@@ -3,6 +3,7 @@ package io.ogwars.cloud.livestate
 import io.ogwars.cloud.domain.overview.LoadSample
 import io.ogwars.cloud.domain.store.LoadHistoryStore
 import io.lettuce.core.Range
+import io.lettuce.core.ZRange
 import org.slf4j.LoggerFactory
 import java.time.Duration
 import java.time.Instant
@@ -33,7 +34,7 @@ class ValkeyLoadHistoryStore(
     override fun since(from: Instant): List<LoadSample> =
         valkey
             .sync()
-            .zrangebyscore(ValkeyKeys.LOAD_HISTORY, Range.create(from.toEpochMilli(), Long.MAX_VALUE))
+            .zrange(ValkeyKeys.LOAD_HISTORY, ZRange.byScore(Range.create(from.toEpochMilli(), Long.MAX_VALUE)))
             .mapNotNull { bytes ->
                 try {
                     RecordCodec.decodeLoadSample(ValkeyKeys.LOAD_HISTORY, bytes)
