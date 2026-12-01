@@ -229,12 +229,13 @@ export const MeRenamePasskeyParams = zod.object({
   "id": zod.string()
 })
 
+export const meRenamePasskeyBodyLabelMin = 1;
 export const meRenamePasskeyBodyLabelMax = 64;
 
 
 
 export const MeRenamePasskeyBody = zod.object({
-  "label": zod.string().min(1).max(meRenamePasskeyBodyLabelMax)
+  "label": zod.string().min(meRenamePasskeyBodyLabelMin).max(meRenamePasskeyBodyLabelMax)
 })
 
 export const MeRenamePasskeyResponse = zod.unknown()
