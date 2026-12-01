@@ -148,7 +148,7 @@ charts:
     namespace: monitoring
     repository: https://prometheus-community.github.io/helm-charts
     chart: kube-prometheus-stack
-    version: 93.11.1
+    version: 94.2.0
     values:
       # The CRDs come from prometheus-operator-crds above (D-0171); the chart's own copies differ from that stripped
       # manifest, so installing them conflicts with it.
