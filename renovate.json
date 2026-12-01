@@ -87,6 +87,12 @@
       "matchFileNames": ["testing/images.properties"],
       "matchDepNames": ["apache/kafka"],
       "allowedVersions": "<4.4"
+    },
+    {
+      "description": "The test database runs the PostgreSQL major CloudNativePG runs (D-0067); raise it with that",
+      "matchFileNames": ["testing/images.properties"],
+      "matchDepNames": ["postgres"],
+      "allowedVersions": "<19"
     }
   ],
   "customManagers": [
