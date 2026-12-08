@@ -58,7 +58,7 @@ charts:
     namespace: traefik
     repository: https://traefik.github.io/charts
     chart: traefik
-    version: 42.4.3
+    version: 43.1.0
     values:
       # OgCloud routes through Gateway API only, so Traefik's own CRDs, which its chart cannot upgrade, stay unused.
       providers:
