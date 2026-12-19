@@ -116,7 +116,7 @@ charts:
     namespace: strimzi
     repository: https://strimzi.io/charts/
     chart: strimzi-kafka-operator
-    version: 1.3.1
+    version: 1.4.0
     values:
       watchNamespaces: [ogcloud]
       # Kafka's pods meet the restricted Pod Security standard, like every pod in OgCloud's namespace.
@@ -128,7 +128,7 @@ charts:
     namespace: cnpg-system
     repository: https://cloudnative-pg.github.io/charts
     chart: cloudnative-pg
-    version: 0.29.2
+    version: 0.30.0
 
   # PostgreSQL's backups into the backup target (D-0166); it needs CloudNativePG's CRDs and cert-manager.
   - name: barman-cloud
@@ -141,14 +141,14 @@ charts:
     namespace: infisical-operator
     repository: https://dl.cloudsmith.io/public/infisical/helm-charts/helm/charts/
     chart: secrets-operator
-    version: 0.11.19
+    version: 0.11.22
 
   - name: kube-prometheus-stack
     when: monitoring
     namespace: monitoring
     repository: https://prometheus-community.github.io/helm-charts
     chart: kube-prometheus-stack
-    version: 94.2.0
+    version: 94.7.1
     values:
       # The CRDs come from prometheus-operator-crds above (D-0171); the chart's own copies differ from that stripped
       # manifest, so installing them conflicts with it.
@@ -192,7 +192,7 @@ charts:
     namespace: monitoring
     repository: https://grafana-community.github.io/helm-charts
     chart: loki
-    version: 21.6.4
+    version: 21.6.7
     # One binary on its own volume, which is all one cluster's logs need; the compactor deletes them after 14 days
     # (D-0043, D-0187).
     values:
@@ -243,7 +243,7 @@ charts:
     namespace: monitoring
     repository: https://grafana.github.io/helm-charts
     chart: alloy
-    version: 1.16.0
+    version: 1.17.0
     values:
       # Its PodLogs CRD stays unused; the file tailing below needs none.
       crds:
@@ -317,7 +317,7 @@ charts:
     namespace: monitoring
     repository: https://grafana-community.github.io/helm-charts
     chart: tempo
-    version: 3.2.1
+    version: 3.2.2
     values:
       tempo:
         retention: 168h
