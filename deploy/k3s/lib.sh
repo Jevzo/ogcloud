@@ -96,8 +96,8 @@ stop_forwards() {
 }
 
 # save_logs <dir>: every pod's log (all containers) and the events of OgCloud's namespaces, kube-system, where k3s
-# runs the HelmChart jobs, and default, where the nodes' land; then the nodes, the kubelet's image and eviction lines
-# and the disk. The scripts call it when they fail, before the cluster goes; CI keeps the directory.
+# runs the HelmChart jobs, and default, where the nodes' land; then the nodes, the kubelet's image and eviction lines,
+# the disk and the memory. The scripts call it when they fail, before the cluster goes; CI keeps the directory.
 save_logs() {
   local dir=$1 namespace pod node
   rm -rf "$dir"
@@ -116,5 +116,7 @@ save_logs() {
     docker logs "$node" 2>&1 | grep -E 'image_gc_manager|eviction_manager' >"$dir/kubelet-$node.log" || true
   done
   df -h >"$dir/disk.txt" 2>&1 || true
+  # The host's memory and its largest processes, since the node and the runner share it.
+  { free -m; ps -eo rss=,args= | sort -rn | head -20 | cut -c1-200; } >"$dir/memory.txt" 2>&1 || true
   echo "Pod logs and events saved in $dir" >&2
 }
