@@ -40,7 +40,7 @@ jobs:
         with:
           ref: v2
           persist-credentials: false
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - id: packages
         run: echo "names=$(deploy/release/publish.sh packages)" >>"$GITHUB_OUTPUT"
       # Tags of the publish workflow's dry runs, 0.0.0-dryrun-<commit> or <server version>-0.0.0-dryrun-<commit>. The
