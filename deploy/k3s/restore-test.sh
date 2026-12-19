@@ -56,7 +56,7 @@ docker run --detach --name "$backups" --network "$network" \
   "$(sed -n 's/^seaweedfs=//p' testing/images.properties)" \
   server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json >/dev/null
 deadline=$((SECONDS + 120))
-until docker exec "$backups" sh -c "echo 's3.bucket.create -name $bucket' | weed shell" 2>/dev/null | grep -q "created bucket"; do
+until docker exec "$backups" sh -c "echo 's3.bucket.create -name $bucket' | weed shell" 2>/dev/null | grep "created bucket" >/dev/null; do
   if [ "$SECONDS" -ge "$deadline" ]; then
     echo "the backup target's SeaweedFS did not create bucket $bucket within 120s" >&2
     docker logs --tail 40 "$backups" >&2
