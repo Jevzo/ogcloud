@@ -213,7 +213,7 @@ infisical:
   # Our own Deployment (D-0150); v0.167.6, as the tests run it.
   image: infisical/infisical:v0.167.28@sha256:05737a6b2b5893f153bd7c627abf9c3b318da0ab9dbad7352572fa3b838edf7a
   # TLS in front of Infisical (D-0149).
-  ghostunnelImage: ghostunnel/ghostunnel:v1.11.5@sha256:65c4e34ec0ee0f30ea1f72b7411ec70a91c32fc50f067a8466ad2adb1e7420f2
+  ghostunnelImage: ghostunnel/ghostunnel:v1.12.0@sha256:c9d3a309429765bf6259ea292049065987ed25d65de7b2fcad31580ce5b5e6dd
   replicas: 1
   # Where people open Infisical's UI: the internal Gateway (T-0603) or a port-forward; the Service by default.
   siteUrl: ""
