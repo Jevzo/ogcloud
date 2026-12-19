@@ -32,7 +32,7 @@ ENTRYPOINT ["/app/service"]
 
 # Caddy's image grants its binary a file capability, which a pod that drops every capability cannot execute; a plain
 # copy leaves the capability behind.
-FROM caddy:2.11.9@sha256:0c2243efcf437ab7f7a978f1027fcf0d4f9be8a75df27b1b3fbc5dbe0ffa8cf0 AS caddy
+FROM caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7 AS caddy
 RUN cp /usr/bin/caddy /tmp/caddy
 
 # The dashboard (D-0214): Caddy's static binary on distroless static, serving the web app's build.
