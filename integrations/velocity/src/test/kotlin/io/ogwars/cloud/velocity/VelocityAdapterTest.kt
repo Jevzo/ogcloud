@@ -177,7 +177,14 @@ class VelocityAdapterTest {
         fun kicked(
             player: Player,
             reason: Component? = null,
-        ) = KickedFromServerEvent(player, failed, reason, true, KickedFromServerEvent.Notify.create(Component.empty()))
+        ) = KickedFromServerEvent(
+            player,
+            failed,
+            reason,
+            Component.empty(),
+            true,
+            KickedFromServerEvent.Notify.create(Component.empty()),
+        )
         val joining = player(currentServer = null)
         val playing = player(currentServer = mockk())
 
@@ -217,6 +224,7 @@ class VelocityAdapterTest {
                 switching,
                 full,
                 reason,
+                Component.empty(),
                 false,
                 KickedFromServerEvent.DisconnectPlayer.create(reason),
             ).also(listeners::onKickedFromServer)
