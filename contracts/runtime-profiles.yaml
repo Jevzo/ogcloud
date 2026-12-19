@@ -59,20 +59,20 @@ profiles:
     protocol: 777
     java: 25
     server:
-      build: 248
-      url: https://fill-data.papermc.io/v1/objects/352dbbf965946456a81305f4c4a8d39cb7a8e55a0b0126b417a24efd944b92c2/paper-26.3-248.jar
-      sha256: 352dbbf965946456a81305f4c4a8d39cb7a8e55a0b0126b417a24efd944b92c2
-      source: https://github.com/PaperMC/Paper/commit/0727243c940172f6731dc63bc195917b629b71f9
+      build: 277
+      url: https://fill-data.papermc.io/v1/objects/7b1ede07ecd07adea3b6fa1f6438a4e05c9ad7884306f9f91529e702be66c425/paper-26.3-277.jar
+      sha256: 7b1ede07ecd07adea3b6fa1f6438a4e05c9ad7884306f9f91529e702be66c425
+      source: https://github.com/PaperMC/Paper/commit/1f0289c0fb4ee09305f07053638e58b2a015975c
   - id: pandaspigot-1.8.8
     platform: pandaspigot
     version: "1.8.8"
     protocol: 47
     java: 25
     server:
-      build: 226
-      url: https://downloads.hpfxd.com/v2/projects/pandaspigot/versions/1.8.8/builds/226/downloads/paperclip
-      sha256: ac73146b275230cbd0612ef0f3d6b40333abd3182beae457cad5321efff6359b
-      source: https://github.com/hpfxd/PandaSpigot/commit/1afa5656056df41dd6fec8383927b925c729623d
+      build: 228
+      url: https://downloads.hpfxd.com/v2/projects/pandaspigot/versions/1.8.8/builds/228/downloads/paperclip
+      sha256: 8cd89465614fa69cb6ce267a85a8f870af2b14224c51732b884f901dd1922794
+      source: https://github.com/hpfxd/PandaSpigot/commit/4223d9a7a16b6dad73bdf282033b02ecffdbfb66
   - id: velocity-4.3.0
     platform: velocity
     version: "4.3.0"
@@ -89,28 +89,28 @@ plugins:
   - id: viaversion
     platforms: [velocity]
     file: ViaVersion.jar
-    version: "5.12.2"
-    url: https://cdn.modrinth.com/data/P1OZGk5p/versions/Fkfcr89K/ViaVersion-5.12.2.jar
-    sha512: c6af11f50e14bc1ba239f5a90be653cce85feee30c473a4b53336b4d5527d790369cf43843f7cb06d3ac3a34fc207e7203436737ca719070644101472453401b
+    version: "5.13.2"
+    url: https://cdn.modrinth.com/data/P1OZGk5p/versions/kKCCUxhD/ViaVersion-5.13.2.jar
+    sha512: 0d296ca31012ebe50d35c34a218be10291d1f670c7ae2b63a5adcb817fdb2607b0a6e3a880c6c7da3ce59e6ebfae5e8fc0649a0e5a8953046ecba3a4e1da0db2
   - id: viabackwards
     platforms: [velocity]
     file: ViaBackwards.jar
-    version: "5.12.2"
-    url: https://cdn.modrinth.com/data/NpvuJQoq/versions/WFO37e8T/ViaBackwards-5.12.2.jar
-    sha512: 78bc7e5fd33ecf13aee31c62e1de46a854e066a1936f294347c6798371357497fe2cc6f23f1d42003ad3050f94ac5382db95e60ffa90d765fada0322b59b0ef9
+    version: "5.13.2"
+    url: https://cdn.modrinth.com/data/NpvuJQoq/versions/dEwi3U1a/ViaBackwards-5.13.2.jar
+    sha512: 6ac2e023ece0e9b2d4a5400fe2ca48a899a5049b5a446e2bdcc0b4e3b9d5f7167b47e546f5ca755e54dbb3ae1265ecf85f75350c5da915bd7ff38fde3749c33b
   - id: viarewind
     platforms: [velocity]
     file: ViaRewind.jar
-    version: "4.2.0"
-    url: https://cdn.modrinth.com/data/TbHIxhx5/versions/EPLCoxMK/ViaRewind-4.2.0.jar
-    sha512: 7f3a2a972a3fe45f9c16b48a2e2b08fca6aa70da77eb8e47644726f19a43dc24116c2f7e126434f9f9388fa1b987a014efe287e3980f773b6e261313e7e939b2
+    version: "4.2.1"
+    url: https://cdn.modrinth.com/data/TbHIxhx5/versions/H1MSXApm/ViaRewind-4.2.1.jar
+    sha512: 70494c368a0f2f8bdaeb7a39aede8f712b229c4e1f6bb88ee2eefa93bb4faa2d7a0d6b635efeecb75f60ede2e7ca6421ce0d2c876c5437d1cf8746c4da010ca3
   # Packet library for OgCloud's NPCs; GPL-3.0, so it runs as its own plugin instead of being shaded (D-0137).
   - id: packetevents
     platforms: [paper, pandaspigot]
     file: packetevents.jar
-    version: "2.14.0+spigot"
-    url: https://cdn.modrinth.com/data/HYKaKraK/versions/m78nFxYg/packetevents-spigot-2.14.0.jar
-    sha512: 18a942cb55f64783a63b28deea2cebbbe782e5d6a1089f6700430e183bfbce0a45398a640ed0dff4361b55190dcf47017f2ca7788f4a5c8c9efad1f549a63fe3
+    version: "2.15.1+spigot"
+    url: https://cdn.modrinth.com/data/HYKaKraK/versions/qayhOCO2/packetevents-spigot-2.15.1.jar
+    sha512: 778350591da94d0bfe81641310a0707c66d5965dd42af65f92ceaedd079266c40a79afb3736968e18bd045b578fce79f692663cff69438e0d00fc945dd8545ae
 
 # Settings the template loader writes into server files on every start (D-0119), so BungeeGuard forwarding
 # (D-0065) works whatever the template holds; the proxies decide who may join, so backends keep no whitelist (Minecraft
