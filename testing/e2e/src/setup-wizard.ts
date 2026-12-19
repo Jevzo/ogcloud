@@ -81,6 +81,8 @@ export async function setUpThroughWizard(
       name: /^(Continue|Accept and continue)$/,
     });
     await eula.waitFor();
+    // The step shows whether the EULA is accepted only once the network settings have loaded.
+    await page.locator("[data-loading]").waitFor({ state: "detached" });
     if ((await eula.textContent())?.includes("Accept") === true) {
       await page.getByRole("checkbox").check();
     }

@@ -207,7 +207,7 @@ run = """
 set -euo pipefail
 chart=deploy/helm/ogcloud
 kubernetes_schemas="https://raw.githubusercontent.com/yannh/kubernetes-json-schema/c416d7b0da0751bd8ebe5be4fa4c8e8274e3bbe2/{{ '{{' }}.NormalizedKubernetesVersion{{ '}}' }}-standalone{{ '{{' }}.StrictSuffix{{ '}}' }}/{{ '{{' }}.ResourceKind{{ '}}' }}{{ '{{' }}.KindSuffix{{ '}}' }}.json"
-crd_schemas="https://raw.githubusercontent.com/datreeio/CRDs-catalog/49729e49e8f062933e3716a26540d41b0cd0856c/{{ '{{' }}.Group{{ '}}' }}/{{ '{{' }}.ResourceKind{{ '}}' }}_{{ '{{' }}.ResourceAPIVersion{{ '}}' }}.json"
+crd_schemas="https://raw.githubusercontent.com/datreeio/CRDs-catalog/3b743852b824013b4c6f16fbe7668882adb3e9af/{{ '{{' }}.Group{{ '}}' }}/{{ '{{' }}.ResourceKind{{ '}}' }}_{{ '{{' }}.ResourceAPIVersion{{ '}}' }}.json"
 for values in "$chart"/ci/*.yaml; do
   echo "== $values"
   helm lint --strict "$chart" -f "$values"

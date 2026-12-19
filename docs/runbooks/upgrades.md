@@ -34,8 +34,8 @@ Upgrade in this order: CRDs, then the operators, then OgCloud.
 - **Terraform and k3s** apply everything at once and converge through retries (D-0159). The CRD manifests are plain
   documents, so the API server takes them before any helm job runs.
 - **Tilt** installs `platform-deps.yaml` in its order and the chart last.
-- **Plain Helm**: apply the manifests in `platform-deps.yaml` server-side, then `helm upgrade` each chart in file
-  order, then OgCloud's.
+- **Plain Helm**: apply the manifests in `platform-deps.yaml` server-side with `--force-conflicts`, then
+  `helm upgrade` each chart in file order, then OgCloud's.
 
 ## CRDs
 
@@ -44,8 +44,9 @@ Prometheus operator with monitoring), `platform-deps.yaml` pins the CRDs as a ma
 (D-0171). When Renovate bumps one of those charts, CI fails until the manifest is bumped too: take the new release's
 CRD file, and set its `url`, `sha256` and `follows.version`.
 
-A cluster installed before these manifests existed has CRDs that Helm created. The first apply then conflicts over
-their fields, so take them over once:
+Helm's server-side install applies a chart's `crds/` as well, so Helm co-owns the fields the manifest pins. The
+installers therefore apply these manifests server-side with `--force-conflicts`, before everything else, on every
+install and upgrade (D-0244); `deploy/k3s/install.sh` does. A plain Helm install does the same:
 
 ```sh
 kubectl apply --server-side --force-conflicts -f <the manifest's url>

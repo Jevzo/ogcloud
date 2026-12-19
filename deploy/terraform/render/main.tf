@@ -1,5 +1,5 @@
 # The k3s HelmCharts (D-0156) for k3s clusters Terraform does not provision: the k3d ordering test (T-0605) and the
-# test server (D-0157). It creates nothing; `terraform output -raw manifest` prints what to apply at once.
+# test server (D-0157). It creates nothing; `terraform output -raw crds` and `-raw manifest` print what to apply.
 
 variable "target" {
   description = "The install target in platform-deps.yaml."
@@ -44,8 +44,14 @@ module "helmcharts" {
   seed           = local.seed
 }
 
-output "manifest" {
-  description = "Every document in one stream; it holds the seed."
+output "crds" {
+  description = "The CRD manifests pinned in platform-deps.yaml, applied with --force-conflicts before the rest (D-0244)."
   sensitive   = true
-  value       = join("\n---\n", values(module.helmcharts.documents))
+  value       = join("\n---\n", [for name, document in module.helmcharts.documents : document if startswith(name, "manifest-")])
+}
+
+output "manifest" {
+  description = "Every other document in one stream; it holds the seed."
+  sensitive   = true
+  value       = join("\n---\n", [for name, document in module.helmcharts.documents : document if !startswith(name, "manifest-")])
 }
