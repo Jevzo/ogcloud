@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.0.0-alpha.3](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.2...v2.0.0-alpha.3) (2026-12-19)
+
+
+### Bug Fixes
+
+* **go:** update gomod non-major ([#70](https://github.com/Jevzo/ogcloud/issues/70)) ([f230ad7](https://github.com/Jevzo/ogcloud/commit/f230ad7bc28015727e4fb940405c1f44c2f01120))
+* **go:** update gomod non-major ([#85](https://github.com/Jevzo/ogcloud/issues/85)) ([f1b8505](https://github.com/Jevzo/ogcloud/commit/f1b850533d5b95837cfa972c1ba49b96766ffc69))
+* **jvm:** update gradle non-major ([#66](https://github.com/Jevzo/ogcloud/issues/66)) ([4362f95](https://github.com/Jevzo/ogcloud/commit/4362f951a9e33e5fb5a7d0acd8bd149cd611ccce))
+* **jvm:** update gradle non-major ([#81](https://github.com/Jevzo/ogcloud/issues/81)) ([d46a675](https://github.com/Jevzo/ogcloud/commit/d46a675923e00ad22472b402103ca76efe06cddf))
+
 ## [2.0.0-alpha.2](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.1...v2.0.0-alpha.2) (2026-11-20)
 
 
