@@ -65,7 +65,7 @@ class KafkaScramTest {
             try {
                 // Its first poll fails to authenticate before the user exists.
                 generateSequence { events.poll(WAIT_SECONDS, TimeUnit.SECONDS) }
-                    .first { it is ConsumerRetryAuthEvent || it is ConsumerStoppedEvent }
+                    .any { it is ConsumerRetryAuthEvent || it is ConsumerStoppedEvent } shouldBe true
                 createUser(kafka)
 
                 publishWithin(template, RECOVERY)

@@ -1,5 +1,6 @@
 package io.ogwars.cloud.node.core.sdk
 
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -30,7 +31,7 @@ class SerialExecutorTest {
         serial.execute { error("a broken listener") }
         serial.execute { ran += 2 }
 
-        runCatching { drains.removeFirst().run() }
+        shouldThrow<IllegalStateException> { drains.removeFirst().run() }
         drains.removeFirstOrNull()?.run()
 
         ran shouldContainExactly listOf(2)
