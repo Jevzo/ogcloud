@@ -10,7 +10,7 @@ import {
   useNetworkGet,
   useRuntimeList,
 } from "@ogcloud/api-client/react";
-import { Button, Checkbox, Note, useToast } from "@ogcloud/ui";
+import { Button, Checkbox, Loading, Note, useToast } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { CircleCheck, ExternalLink, Layers } from "lucide-react";
@@ -71,49 +71,52 @@ function EulaStep({ onNext }: { onNext: () => void }) {
         {t("setup.eula.read")}
         <ExternalLink aria-hidden="true" size={14} />
       </a>
-      {acceptedAt === null ? (
-        <Checkbox
-          label={t("setup.eula.agree")}
-          description={t("setup.eula.agreeHint")}
-          checked={agreed}
-          onCheckedChange={(checked) => setAgreed(checked === true)}
-        />
-      ) : (
-        <Note tone="success" icon={CircleCheck}>
-          <Trans
-            t={t}
-            i18nKey="setup.eula.accepted"
-            components={{ ago: <Ago at={acceptedAt} className="" /> }}
-          />
-        </Note>
-      )}
-      <StepActions>
+      {/* Until the settings arrive the step cannot tell whether the EULA is accepted (D-0228). */}
+      <Loading when={network.isPending}>
         {acceptedAt === null ? (
-          <Button
-            kind="primary"
-            disabled={!agreed}
-            loading={accept.isPending}
-            onClick={() =>
-              accept.mutate(undefined, {
-                onSuccess: () => {
-                  void invalidatePaths(queries, [
-                    getNetworkGetQueryKey()[0],
-                    getOverviewGetQueryKey()[0],
-                  ]);
-                  onNext();
-                },
-                onError: failed,
-              })
-            }
-          >
-            {t("setup.eula.accept")}
-          </Button>
+          <Checkbox
+            label={t("setup.eula.agree")}
+            description={t("setup.eula.agreeHint")}
+            checked={agreed}
+            onCheckedChange={(checked) => setAgreed(checked === true)}
+          />
         ) : (
-          <Button kind="primary" onClick={onNext}>
-            {t("setup.next")}
-          </Button>
+          <Note tone="success" icon={CircleCheck}>
+            <Trans
+              t={t}
+              i18nKey="setup.eula.accepted"
+              components={{ ago: <Ago at={acceptedAt} className="" /> }}
+            />
+          </Note>
         )}
-      </StepActions>
+        <StepActions>
+          {acceptedAt === null ? (
+            <Button
+              kind="primary"
+              disabled={!agreed}
+              loading={accept.isPending}
+              onClick={() =>
+                accept.mutate(undefined, {
+                  onSuccess: () => {
+                    void invalidatePaths(queries, [
+                      getNetworkGetQueryKey()[0],
+                      getOverviewGetQueryKey()[0],
+                    ]);
+                    onNext();
+                  },
+                  onError: failed,
+                })
+              }
+            >
+              {t("setup.eula.accept")}
+            </Button>
+          ) : (
+            <Button kind="primary" onClick={onNext}>
+              {t("setup.next")}
+            </Button>
+          )}
+        </StepActions>
+      </Loading>
     </>
   );
 }
@@ -173,63 +176,66 @@ function GroupsStep() {
         title={t("setup.groups.title")}
         description={t("setup.groups.description")}
       />
-      <div className="flex flex-col gap-3">
-        {STARTERS.map((starter) => (
-          <div
-            key={starter.id}
-            className="flex items-start gap-3 rounded-control border border-border-subtle p-3"
-          >
-            <Layers
-              aria-hidden="true"
-              size={18}
-              className="mt-0.5 shrink-0 text-text-2"
-            />
-            <Checkbox
-              className="flex-1"
-              label={t(`setup.groups.${starter.id}`, {
-                profile: profileOf(starter.type),
-              })}
-              description={
-                existing.has(starter.id)
-                  ? t("setup.groups.exists")
-                  : t(`setup.groups.${starter.id}Hint`)
-              }
-              checked={existing.has(starter.id) || chosen.has(starter.id)}
-              disabled={existing.has(starter.id)}
-              onCheckedChange={(checked) =>
-                setChosen((current) => {
-                  const next = new Set(current);
-                  if (checked === true) next.add(starter.id);
-                  else next.delete(starter.id);
-                  return next;
-                })
-              }
-            />
-          </div>
-        ))}
-      </div>
-      <p className="text-small text-text-3">{t("setup.groups.later")}</p>
-      <StepActions>
-        {toCreate.length === 0 ? (
-          <Button kind="primary" onClick={finish}>
-            {t("setup.groups.finish")}
-          </Button>
-        ) : (
-          <>
-            <Button kind="ghost" onClick={finish}>
-              {t("setup.groups.skip")}
-            </Button>
-            <Button
-              kind="primary"
-              loading={creating}
-              disabled={profiles.length === 0}
-              onClick={() => void createChosen()}
+      {/* Until the groups arrive the step cannot tell which starters exist (D-0228). */}
+      <Loading when={groups.isPending || runtime.isPending}>
+        <div className="flex flex-col gap-3">
+          {STARTERS.map((starter) => (
+            <div
+              key={starter.id}
+              className="flex items-start gap-3 rounded-control border border-border-subtle p-3"
             >
-              {t("setup.groups.create")}
+              <Layers
+                aria-hidden="true"
+                size={18}
+                className="mt-0.5 shrink-0 text-text-2"
+              />
+              <Checkbox
+                className="flex-1"
+                label={t(`setup.groups.${starter.id}`, {
+                  profile: profileOf(starter.type),
+                })}
+                description={
+                  existing.has(starter.id)
+                    ? t("setup.groups.exists")
+                    : t(`setup.groups.${starter.id}Hint`)
+                }
+                checked={existing.has(starter.id) || chosen.has(starter.id)}
+                disabled={existing.has(starter.id)}
+                onCheckedChange={(checked) =>
+                  setChosen((current) => {
+                    const next = new Set(current);
+                    if (checked === true) next.add(starter.id);
+                    else next.delete(starter.id);
+                    return next;
+                  })
+                }
+              />
+            </div>
+          ))}
+        </div>
+        <p className="text-small text-text-3">{t("setup.groups.later")}</p>
+        <StepActions>
+          {toCreate.length === 0 ? (
+            <Button kind="primary" onClick={finish}>
+              {t("setup.groups.finish")}
             </Button>
-          </>
-        )}
-      </StepActions>
+          ) : (
+            <>
+              <Button kind="ghost" onClick={finish}>
+                {t("setup.groups.skip")}
+              </Button>
+              <Button
+                kind="primary"
+                loading={creating}
+                disabled={profiles.length === 0}
+                onClick={() => void createChosen()}
+              >
+                {t("setup.groups.create")}
+              </Button>
+            </>
+          )}
+        </StepActions>
+      </Loading>
     </>
   );
 }

@@ -197,6 +197,26 @@ func TestManagedRolePasswordsReloadInCloudNativePG(t *testing.T) {
 	}
 }
 
+// CloudNativePG 1.31 revokes CONNECT from PUBLIC on the databases it creates, so every managed role but the owner
+// needs its own grant, or it cannot reach the database.
+func TestManagedRolesMayConnectToTheDatabase(t *testing.T) {
+	objects := render(t, minikubeValues)
+	database := objects.find(t, "Database", "ogcloud")
+	granted := map[string]bool{str(database, "spec", "owner"): true}
+	connect, _ := get(database, "spec", "permissions", "connect").([]any)
+	for _, grant := range connect {
+		if str(grant, "type") != "revoke" {
+			granted[str(grant, "name")] = true
+		}
+	}
+	roles, _ := get(objects.find(t, "Cluster", "ogcloud-postgres"), "spec", "managed", "roles").([]any)
+	for _, role := range roles {
+		if name := str(role, "name"); !granted[name] {
+			t.Errorf("role %s may not connect to database %s", name, str(database, "spec", "name"))
+		}
+	}
+}
+
 // Logins whose API tokens review themselves may create TokenReviews; the controller's audience-bound token is
 // reviewed by the reviewer account instead, so it gets no such right (D-0167).
 func TestSelfReviewingAccountsMayReviewTokens(t *testing.T) {

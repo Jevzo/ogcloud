@@ -4,6 +4,7 @@ import {
   type CreateGroupRequest,
   groupCreate,
   groupList,
+  jobList,
   oauthClientCreate,
   rolePermissions,
   serverList,
@@ -163,7 +164,29 @@ export async function seed(target: Target): Promise<SeedState> {
     call,
     GROUP_REQUESTS.map(({ id }) => id),
   );
+  // An upgrade queues bundle rollouts that replace servers and proxies, which would drop the scenarios' players.
+  await awaitFinishedJobs(call);
   return state;
+}
+
+/** Waits until no job is queued or running, failing with the ones left otherwise. */
+async function awaitFinishedJobs(call: Call): Promise<void> {
+  // Jobs are listed newest first, so the first page holds every job still at work.
+  const unfinished = async () =>
+    expectStatus(await jobList({}, call), 200, "Listing the jobs").items.filter(
+      (job) => job.state === "QUEUED" || job.state === "RUNNING",
+    );
+  try {
+    await eventually(
+      "every job to finish",
+      async () => ((await unfinished()).length === 0 ? true : undefined),
+      READY_TIMEOUT_MS,
+    );
+  } catch (error) {
+    const left = (await unfinished()).map((job) => `${job.kind} ${job.state}`);
+    throw new Error(`Jobs still at work: ${left.join("; ")}`, { cause: error });
+  }
+  console.log("No job is at work");
 }
 
 /** Waits until each of [groups] runs a server, failing with the servers' states otherwise. */

@@ -84,6 +84,7 @@ terraform -chdir=deploy/terraform/render apply -input=false -auto-approve -state
   -var "values_files=[$values_files]" -var "seed_files=[$seed_files]" >/dev/null
 # The rendered manifest holds the token as well; the file of it alone is not needed after the render.
 rm -f "$work/cloudflare-seed.yaml"
+terraform -chdir=deploy/terraform/render output -state="$PWD/$work/render.tfstate" -raw crds > "$work/crds.yaml"
 terraform -chdir=deploy/terraform/render output -state="$PWD/$work/render.tfstate" -raw manifest > "$work/manifest.yaml"
 
 start=$(date +%s)
@@ -118,8 +119,10 @@ sed -n -e 's|^diff .*/helm\.cattle\.io\.v1\.HelmChart\.kube-system\.\([^ /]*\)$|
 kubectl -n kube-system get jobs -o go-template='{{range .items}}{{.metadata.name}} {{.metadata.uid}}{{"\n"}}{{end}}' \
   > "$work/jobs-before.txt"
 
-# Everything at once, as kube-hetzner applies its kustomizations; server-side, since the CRDs outgrow the annotation
-# client-side apply keeps.
+# The pinned CRDs first and forced, since Helm's server-side installs co-own the CRDs a chart ships (D-0244); then
+# everything else at once, as kube-hetzner applies its kustomizations. Server-side, since the CRDs outgrow the
+# annotation client-side apply keeps.
+kubectl apply --server-side --force-conflicts -f "$work/crds.yaml" >/dev/null
 kubectl apply --server-side -f "$work/manifest.yaml" >/dev/null
 
 # shellcheck source=deploy/k3s/converged.sh

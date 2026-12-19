@@ -49,9 +49,10 @@ for manifest in deps['manifests']:
     if manifest.get('when') == 'monitoring' and not MONITORING:
         continue
     path = '%s/manifests/%s.yaml' % (DEV, manifest['name'])
+    # Forced, since Helm's server-side installs co-own the CRDs a chart ships (D-0244).
     local_resource(
         manifest['name'],
-        cmd='mkdir -p "$(dirname {p})" && curl -fsSL {url} -o {p} && echo "{sha}  {p}" | shasum -a 256 -c - && kubectl apply --server-side -f {p}'.format(
+        cmd='mkdir -p "$(dirname {p})" && curl -fsSL {url} -o {p} && echo "{sha}  {p}" | shasum -a 256 -c - && kubectl apply --server-side --force-conflicts -f {p}'.format(
             p=path, url=manifest['url'], sha=manifest['sha256']),
         resource_deps=previous,
         labels=['platform'],
