@@ -22,9 +22,9 @@
       "target": "pandaspigot",
       "args": {
         "JVM_FLAGS": "-XX:InitialRAMPercentage=75 -XX:MaxRAMPercentage=75 -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1",
-        "SERVER_SHA256": "ac73146b275230cbd0612ef0f3d6b40333abd3182beae457cad5321efff6359b",
-        "SERVER_SOURCE": "https://github.com/hpfxd/PandaSpigot/commit/1afa5656056df41dd6fec8383927b925c729623d",
-        "SERVER_URL": "https://downloads.hpfxd.com/v2/projects/pandaspigot/versions/1.8.8/builds/226/downloads/paperclip"
+        "SERVER_SHA256": "8cd89465614fa69cb6ce267a85a8f870af2b14224c51732b884f901dd1922794",
+        "SERVER_SOURCE": "https://github.com/hpfxd/PandaSpigot/commit/4223d9a7a16b6dad73bdf282033b02ecffdbfb66",
+        "SERVER_URL": "https://downloads.hpfxd.com/v2/projects/pandaspigot/versions/1.8.8/builds/228/downloads/paperclip"
       },
       "tags": [
         "${REGISTRY}/pandaspigot:1.8.8-${VERSION}"
@@ -35,9 +35,9 @@
       "target": "paper",
       "args": {
         "JVM_FLAGS": "-XX:InitialRAMPercentage=75 -XX:MaxRAMPercentage=75 -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1",
-        "SERVER_SHA256": "352dbbf965946456a81305f4c4a8d39cb7a8e55a0b0126b417a24efd944b92c2",
-        "SERVER_SOURCE": "https://github.com/PaperMC/Paper/commit/0727243c940172f6731dc63bc195917b629b71f9",
-        "SERVER_URL": "https://fill-data.papermc.io/v1/objects/352dbbf965946456a81305f4c4a8d39cb7a8e55a0b0126b417a24efd944b92c2/paper-26.3-248.jar"
+        "SERVER_SHA256": "7b1ede07ecd07adea3b6fa1f6438a4e05c9ad7884306f9f91529e702be66c425",
+        "SERVER_SOURCE": "https://github.com/PaperMC/Paper/commit/1f0289c0fb4ee09305f07053638e58b2a015975c",
+        "SERVER_URL": "https://fill-data.papermc.io/v1/objects/7b1ede07ecd07adea3b6fa1f6438a4e05c9ad7884306f9f91529e702be66c425/paper-26.3-277.jar"
       },
       "tags": [
         "${REGISTRY}/paper:26.3-${VERSION}"
