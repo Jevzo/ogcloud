@@ -5,6 +5,7 @@ import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.server.TransferTarget
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
@@ -140,7 +141,7 @@ class DeadlineSweeperTest {
                 SimpleMeterRegistry(),
             )
 
-        runCatching { sweeper.runOnce() }
+        shouldThrow<IllegalStateException> { sweeper.runOnce() }
         sweeper.runOnce()
 
         f.events.transfers.map { it.first } shouldBe listOf(id)

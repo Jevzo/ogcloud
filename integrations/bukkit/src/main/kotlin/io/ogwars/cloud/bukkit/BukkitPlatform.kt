@@ -58,7 +58,8 @@ class BukkitPlatform(
         line.global {
             runCatching {
                 server.dispatchCommand(server.consoleSender, command)
-            }.fold(known::complete, known::completeExceptionally)
+            }.onSuccess { known.complete(it) }
+                .onFailure { known.completeExceptionally(it) }
         }
         return known
     }
