@@ -4,7 +4,7 @@ on:
   push:
     branches: [v2, main]
   pull_request:
-  # Runs everything, the heavy jobs included, on the chosen branch (D-0165).
+  # Runs everything, the heavy jobs included, on the chosen branch (D-0247).
   workflow_dispatch:
     inputs:
       upgrade_from:
@@ -172,9 +172,9 @@ jobs:
 
   # Builds every image, boots the server images with OgCloud's plugin (D-0139), starts the platform images, runs the
   # node client against the gateway image (T-0510) and scans the platform images.
-  # Heavy: on pushes to main and by hand only (D-0165).
+  # Heavy: on pushes and by hand, never on pull requests (D-0247).
   images:
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -187,9 +187,9 @@ jobs:
 
   # Applies every k3s HelmChart at once to a fresh k3d cluster, waits until OgCloud converges (T-0605, D-0159), then
   # runs the end-to-end suite on it (T-0606).
-  # Heavy: on pushes to main and by hand only (D-0165).
+  # Heavy: on pushes and by hand, never on pull requests (D-0247).
   k3s:
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     # The build's Gradle and Kotlin daemons would keep several GiB beside the k3d cluster on the 16 GiB runner.
@@ -216,9 +216,9 @@ jobs:
           path: build/k3s/logs
           if-no-files-found: ignore
 
-  # The backup and restore drill: two installs on k3d with the cluster deleted in between (T-0607, D-0165).
+  # The backup and restore drill: two installs on k3d with the cluster deleted in between (T-0607, D-0247).
   restore:
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     # The build's Gradle and Kotlin daemons would keep several GiB beside the k3d cluster on the 16 GiB runner.
@@ -241,9 +241,9 @@ jobs:
           path: build/k3s/logs
           if-no-files-found: ignore
 
-  # N-1 upgraded to this commit, with the end-to-end suite after it (T-0608, D-0165, D-0172).
+  # N-1 upgraded to this commit, with the end-to-end suite after it (T-0608, D-0172, D-0247).
   upgrade:
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     # The build's Gradle and Kotlin daemons would keep several GiB beside the k3d cluster on the 16 GiB runner.

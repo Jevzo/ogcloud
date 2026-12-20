@@ -24,8 +24,8 @@ var immutable = map[string][][]string{
 	"DaemonSet":   {{"spec", "selector"}},
 }
 
-// What the heavy upgrade test finds only on main (D-0165), checked on every change: no immutable field differs from
-// the base release's rendering.
+// What the heavy upgrade test finds only after a push (D-0247), checked on every change: no immutable field
+// differs from the base release's rendering.
 func TestTheChartChangesNoFieldAnUpgradeCannotChange(t *testing.T) {
 	ref := os.Getenv(baseRefEnv)
 	if ref == "" {
