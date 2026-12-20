@@ -39,7 +39,7 @@ charts:
     namespace: cert-manager
     repository: https://charts.jetstack.io
     chart: cert-manager
-    version: v1.21.3
+    version: v1.21.4
     values:
       crds:
         enabled: true
@@ -58,7 +58,7 @@ charts:
     namespace: traefik
     repository: https://traefik.github.io/charts
     chart: traefik
-    version: 43.3.0
+    version: 43.3.1
     values:
       # OgCloud routes through Gateway API only, so Traefik's own CRDs, which its chart cannot upgrade, stay unused.
       providers:
@@ -148,7 +148,7 @@ charts:
     namespace: monitoring
     repository: https://prometheus-community.github.io/helm-charts
     chart: kube-prometheus-stack
-    version: 96.5.0
+    version: 96.6.0
     values:
       # The CRDs come from prometheus-operator-crds above (D-0171); the chart's own copies differ from that stripped
       # manifest, so installing them conflicts with it.
