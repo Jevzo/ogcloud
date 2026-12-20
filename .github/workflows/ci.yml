@@ -39,6 +39,7 @@ jobs:
             shared: &shared
               - mise.toml
               - .github/workflows/ci.yml
+              - .github/actions/**
               # Contracts generate code for both languages; the test images serve both test suites (D-0113).
               - contracts/**
               - testing/**
@@ -112,7 +113,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: ./.github/actions/setup-gradle
       # Chromium for the API's browser login test (D-0099).
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -182,7 +183,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/free-disk
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: ./.github/actions/setup-gradle
       - run: mise run check:images
 
   # Applies every k3s HelmChart at once to a fresh k3d cluster, waits until OgCloud converges (T-0605, D-0159), then
@@ -201,7 +202,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/free-disk
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: ./.github/actions/setup-gradle
       - run: pnpm install --frozen-lockfile
       # The seed sets the fresh install up through the dashboard's wizard in Chromium (T-0710).
       - run: pnpm --filter @ogcloud/e2e exec playwright install --with-deps chromium
@@ -230,7 +231,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/free-disk
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: ./.github/actions/setup-gradle
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @ogcloud/e2e exec playwright install --with-deps chromium
       - run: mise run test:restore
@@ -257,7 +258,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/free-disk
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: ./.github/actions/setup-gradle
       - run: pnpm install --frozen-lockfile
       # Both installs are seeded through the setup wizard in Chromium (T-0710).
       - run: pnpm --filter @ogcloud/e2e exec playwright install --with-deps chromium

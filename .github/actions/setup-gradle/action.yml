@@ -1,0 +1,11 @@
+name: Set up Gradle
+description: >-
+  gradle/actions/setup-gradle with OgCloud's cache policy (D-0249): pushes save the Gradle cache and pull requests only
+  read it. The action's default saves only on the default branch, main, so v2 never kept one and every job resolved
+  everything from Maven Central, which answers bursts with 429.
+runs:
+  using: composite
+  steps:
+    - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      with:
+        cache-read-only: ${{ github.event_name == 'pull_request' }}
