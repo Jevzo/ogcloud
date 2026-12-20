@@ -93,6 +93,11 @@
       "matchFileNames": ["testing/images.properties"],
       "matchDepNames": ["postgres"],
       "allowedVersions": "<19"
+    },
+    {
+      "description": "springdoc 3.2.1 and later drop the contract's required lists (D-0096, D-0246); lift this once they keep them",
+      "matchPackageNames": ["org.springdoc:**"],
+      "allowedVersions": "<3.2.1"
     }
   ],
   "customManagers": [
