@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.ogwars.cloud.vanilla.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "server": [
+    "ClientIntentionPacketMixin",
+    "ConnectionMixin",
+    "MinecraftServerMixin",
+    "ServerHandshakePacketListenerImplMixin",
+    "ServerLoginPacketListenerImplMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

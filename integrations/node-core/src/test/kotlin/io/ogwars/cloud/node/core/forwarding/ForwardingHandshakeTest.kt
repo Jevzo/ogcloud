@@ -67,4 +67,11 @@ class ForwardingHandshakeTest {
         tokens.current() shouldBe setOf("old", "new")
         reads shouldBe 2
     }
+
+    @Test
+    fun `a token file that cannot be read refuses the login instead of letting it through`() {
+        val tokens = ForwardingTokens(Path.of("tokens"), Clock.systemUTC()) { throw java.io.IOException("gone") }
+
+        tokens.check(handshake(skin)).shouldBeInstanceOf<HandshakeVerdict.Refused>()
+    }
 }

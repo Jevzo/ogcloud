@@ -1,0 +1,14 @@
+plugins {
+    id("ogcloud.vanilla-mod")
+}
+
+// What OgCloud's Fabric and NeoForge mods share on Minecraft's own classes (D-0261, D-0262). The mods shade
+// node-core themselves; here it only compiles against Minecraft's classpath, whose strict Guava wins.
+dependencies {
+    compileOnly(project(":integrations:node-core")) { exclude(group = "com.google.guava") }
+    // The tests never reach the gateway, so gRPC and its own Guava and Gson stay off Minecraft's classpath.
+    testImplementation(project(":integrations:node-core")) {
+        exclude(group = "com.google.guava")
+        exclude(group = "io.grpc")
+    }
+}

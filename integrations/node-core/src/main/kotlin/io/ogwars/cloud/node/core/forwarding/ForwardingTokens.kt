@@ -31,4 +31,12 @@ class ForwardingTokens(
         cached = tokens to now
         return tokens
     }
+
+    /** Checks a handshake against the current tokens; an unreadable file or handshake refuses, never lets it through. */
+    fun check(handshake: String): HandshakeVerdict =
+        try {
+            ForwardingHandshake.verify(handshake, current())
+        } catch (e: Exception) {
+            HandshakeVerdict.Refused("could not check the handshake: $e")
+        }
 }
