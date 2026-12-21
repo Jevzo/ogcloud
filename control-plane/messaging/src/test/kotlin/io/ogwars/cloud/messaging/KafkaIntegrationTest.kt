@@ -5,12 +5,13 @@ import io.ogwars.cloud.contracts.events.v1.ServerCommand
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.kotest.matchers.collections.shouldHaveSize
-import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import org.apache.kafka.clients.consumer.Consumer
 import org.apache.kafka.clients.consumer.ConsumerConfig
 import org.apache.kafka.clients.consumer.KafkaConsumer
+import org.apache.kafka.common.TopicPartition
 import org.apache.kafka.common.serialization.ByteArrayDeserializer
 import org.apache.kafka.common.serialization.StringDeserializer
 import org.junit.jupiter.api.AfterAll
@@ -19,11 +20,13 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.springframework.kafka.core.KafkaTemplate
 import org.springframework.kafka.listener.ConcurrentMessageListenerContainer
+import org.springframework.kafka.listener.ConsumerAwareRebalanceListener
 import org.springframework.kafka.listener.MessageListener
 import org.testcontainers.kafka.KafkaContainer
 import java.time.Clock
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -81,23 +84,29 @@ class KafkaIntegrationTest {
                 received.add(it.key())
             },
         )
+        // The listener sees what comes after the log's end as its consumer looks it up, which happens after the
+        // assignment; looking it up in the assignment callback fixes that point before the test sends anything.
+        val positioned = CountDownLatch(1)
+        container.containerProperties.setConsumerRebalanceListener(
+            object : ConsumerAwareRebalanceListener {
+                override fun onPartitionsAssigned(
+                    consumer: Consumer<*, *>,
+                    partitions: Collection<TopicPartition>,
+                ) {
+                    partitions.forEach { consumer.position(it) }
+                    positioned.countDown()
+                }
+            },
+        )
         containers.add(container)
         container.start()
         // A fresh broker's first group join also creates its offsets topic, which can take a while.
-        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(JOIN_SECONDS)
-        while (container.assignedPartitions.isEmpty() && System.nanoTime() < deadline) Thread.onSpinWait()
-        container.assignedPartitions.shouldNotBeEmpty()
+        positioned.await(JOIN_SECONDS, TimeUnit.SECONDS) shouldBe true
 
-        // The listener's position is fixed at its first poll after the assignment, so pairs are sent until one arrives;
-        // on a slow CI broker that first poll can lag as long as the join did.
-        val first =
-            generateSequence {
-                template.send(topic, "broken", byteArrayOf()).get()
-                template.send(topic, "new", byteArrayOf()).get()
-                received.poll(1, TimeUnit.SECONDS)
-            }.take(JOIN_SECONDS.toInt()).firstNotNullOfOrNull { it }
+        template.send(topic, "broken", byteArrayOf()).get()
+        template.send(topic, "new", byteArrayOf()).get()
 
-        first shouldBe "new"
+        received.poll(WAIT_SECONDS, TimeUnit.SECONDS) shouldBe "new"
         received shouldNotContain "old"
     }
 

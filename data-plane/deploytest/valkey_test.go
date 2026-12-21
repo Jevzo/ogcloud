@@ -16,6 +16,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -207,6 +208,10 @@ func TestValkeySentinelsFailOverAndTheOldPrimaryRejoins(t *testing.T) {
 		}
 		return true
 	})
+	// Both remaining Sentinels may start the failover in the same epoch and vote for themselves; neither wins, and the
+	// next attempt comes 2 × failover-timeout after the first (D-0258). The wait allows one such split.
+	fields := sentinelFields(t, nodes[1])
+	promotion := millis(t, fields["down-after-milliseconds"]) + 2*millis(t, fields["failover-timeout"]) + promotionMargin
 	// The gateway's own client finds the primary through the Sentinels with its read-only user.
 	store := gatewayStore(t, ca, nodes)
 	if err := store.Ping(context.Background()); err != nil {
@@ -222,7 +227,7 @@ func TestValkeySentinelsFailOverAndTheOldPrimaryRejoins(t *testing.T) {
 		t.Fatal(err)
 	}
 	var promoted string
-	eventually(t, 60*time.Second, "a replica promoted", func() bool {
+	eventually(t, promotion, "a replica promoted", func() bool {
 		promoted = primary(nodes[1])
 		return promoted == nodeName(1) || promoted == nodeName(2)
 	}, func() string { return sentinelView(nodes[1]) })
@@ -239,6 +244,18 @@ func TestValkeySentinelsFailOverAndTheOldPrimaryRejoins(t *testing.T) {
 }
 
 func nodeName(i int) string { return fmt.Sprintf("ogcloud-valkey-%d.%s", i, headless) }
+
+// promotionMargin covers the election itself and the promotion after Sentinel's own timeouts.
+const promotionMargin = 30 * time.Second
+
+func millis(t *testing.T, value string) time.Duration {
+	t.Helper()
+	ms, err := strconv.Atoi(value)
+	if err != nil {
+		t.Fatalf("Sentinel reported %q, not milliseconds: %v", value, err)
+	}
+	return time.Duration(ms) * time.Millisecond
+}
 
 // sentinelFields is what node's Sentinel reports about the primary, which it prints as alternating names and values.
 func sentinelFields(t *testing.T, node testcontainers.Container) map[string]string {
