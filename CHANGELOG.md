@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.0.0-alpha.5](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.4...v2.0.0-alpha.5) (2026-12-21)
+
+
+### Features
+
+* **terraform:** add the Hetzner modules, example and envs/prod ([#116](https://github.com/Jevzo/ogcloud/issues/116)) ([baef551](https://github.com/Jevzo/ogcloud/commit/baef5512b580c06ffa3ccc2f4250364392a09c27))
+
+
+### Bug Fixes
+
+* **api:** keep the contract's required lists on springdoc 3.3.0 ([#120](https://github.com/Jevzo/ogcloud/issues/120)) ([18a410a](https://github.com/Jevzo/ogcloud/commit/18a410aeced71ac838cff38d243a41b33e0a7a9a))
+
 ## [2.0.0-alpha.4](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.3...v2.0.0-alpha.4) (2026-12-20)
 
 
