@@ -280,3 +280,48 @@ run "refuses_a_target_platform_deps_does_not_name" {
 
   expect_failures = [output.documents]
 }
+
+# Values only the caller knows, such as Traefik's PROXY trust for the Hetzner network (T-0802), go on top of the chart's
+# and its target's as a HelmChartConfig, which k3s applies last.
+run "layers_the_callers_values_as_a_helmchartconfig" {
+  command = plan
+
+  variables {
+    chart_values = { tuned = "ports:\n  web:\n    trustedIPs: [10.80.0.0/16]\n" }
+  }
+
+  assert {
+    condition = yamldecode(output.documents["helmchartconfig-tuned.yaml"]) == {
+      apiVersion = "helm.cattle.io/v1"
+      kind       = "HelmChartConfig"
+      metadata   = { name = "tuned", namespace = "kube-system" }
+      spec       = { valuesContent = "ports:\n  web:\n    trustedIPs: [10.80.0.0/16]\n" }
+    }
+    error_message = "the caller's values are not a HelmChartConfig beside their chart"
+  }
+
+  assert {
+    condition     = !contains(keys(output.documents), "helmchartconfig-plain.yaml")
+    error_message = "a chart without the caller's values got a HelmChartConfig"
+  }
+}
+
+run "refuses_values_for_a_chart_it_does_not_install" {
+  command = plan
+
+  variables {
+    chart_values = { dashboards = "replicas: 2\n" }
+  }
+
+  expect_failures = [output.documents]
+}
+
+run "refuses_caller_values_that_are_no_map" {
+  command = plan
+
+  variables {
+    chart_values = { tuned = "- a list\n" }
+  }
+
+  expect_failures = [var.chart_values]
+}

@@ -34,6 +34,16 @@ locals {
     }
   }
 
+  # k3s's helm-controller passes a HelmChartConfig's values after its HelmChart's, so these override both layers above.
+  chart_configs = {
+    for name, values in var.chart_values : name => {
+      apiVersion = "helm.cattle.io/v1"
+      kind       = "HelmChartConfig"
+      metadata   = { name = name, namespace = local.helm_namespace }
+      spec       = { valuesContent = values }
+    }
+  }
+
   # Bootstrap imports the seed into Infisical and deletes it (D-0114); a later apply that brings it again is imported
   # only when it changed.
   seed = {
