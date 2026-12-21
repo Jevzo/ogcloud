@@ -33,6 +33,18 @@ variable "ogcloud_values" {
   nullable    = false
 }
 
+variable "chart_values" {
+  description = "Values only the caller knows for platform charts, by chart name, as YAML; k3s applies each as a HelmChartConfig after the chart's and its target's values."
+  type        = map(string)
+  default     = {}
+  nullable    = false
+
+  validation {
+    condition     = alltrue([for values in var.chart_values : can(keys(yamldecode(values)))])
+    error_message = "Each chart_values entry is a YAML map."
+  }
+}
+
 variable "seed" {
   description = "Bootstrap's seed (D-0114): Infisical's first admin and the keys only the operator brings, applied as the Secret ogcloud-seed, never as a chart value (D-0188)."
   type        = map(string)

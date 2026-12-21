@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars (git-ignored) and fill in; keep tokens and keys in TF_VAR_* instead if you prefer.
+admin_allowlist         = ["198.51.100.7/32"]
+hostnames               = { public = "cloud.example.com", minecraft = "play.example.com" }
+cloudflare_zone_id      = "0123456789abcdef0123456789abcdef"
+buckets                 = { data = "example-ogcloud-data", backup = "example-ogcloud-backups" }
+ogcloud_version         = "2.0.0-alpha.5"
+minecraft_eula_accepted = true

@@ -2,13 +2,7 @@ output "documents" {
   description = "Every manifest to apply at once, by file name; sensitive, since they hold the seed and OgCloud's values."
   sensitive   = true
 
-  value = merge(
-    { "namespace.yaml" = yamlencode(local.namespace) },
-    { for name, manifest in data.http.manifest : "manifest-${name}.yaml" => manifest.response_body },
-    { for name, chart in local.platform_charts : "helmchart-${name}.yaml" => yamlencode(chart) },
-    { "ogcloud-values.yaml" = yamlencode(local.ogcloud_values), "helmchart-ogcloud.yaml" = yamlencode(local.ogcloud) },
-    length(var.seed) > 0 ? { "ogcloud-seed.yaml" = yamlencode(local.seed) } : {},
-  )
+  value = local.documents
 
   precondition {
     condition = alltrue([
@@ -18,7 +12,24 @@ output "documents" {
   }
 
   precondition {
+    condition     = alltrue([for name in keys(var.chart_values) : contains(keys(local.platform_charts), name)])
+    error_message = "chart_values names a chart this install leaves out: ${join(", ", setsubtract(keys(var.chart_values), keys(local.platform_charts)))}."
+  }
+
+  precondition {
     condition     = contains(local.deps.targets, var.target)
     error_message = "target ${var.target} is not one of platform-deps.yaml's targets: ${join(", ", local.deps.targets)}."
   }
+}
+
+output "crds" {
+  description = "The pinned CRD manifests in one stream, applied server-side with --force-conflicts before the rest (D-0244)."
+  sensitive   = true
+  value       = join("\n---\n", [for name, document in local.documents : document if startswith(name, "manifest-")])
+}
+
+output "manifest" {
+  description = "Every other document in one stream; it holds the seed."
+  sensitive   = true
+  value       = join("\n---\n", [for name, document in local.documents : document if !startswith(name, "manifest-")])
 }

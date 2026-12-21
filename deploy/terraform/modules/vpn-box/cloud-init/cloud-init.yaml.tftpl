@@ -1,0 +1,123 @@
+#cloud-config
+# OgCloud's VPN box (D-0045): WireGuard, nftables NAT, the SNI proxy into the private admin load balancer, the peer
+# helper and unattended upgrades. It runs once, and the box makes its own keys, so none reaches git or Terraform state.
+
+package_update: true
+package_upgrade: true
+
+packages:
+  - wireguard
+  - wireguard-tools
+  - nftables
+  - qrencode
+  - curl
+  - nginx
+  # Ubuntu ships nginx's stream module as a package of its own; without it nginx refuses `stream`.
+  - libnginx-mod-stream
+  - unattended-upgrades
+
+write_files:
+  # Forwarding is the box's whole job, so it is on before WireGuard starts.
+  - path: /etc/sysctl.d/99-ogcloud-vpn.conf
+    content: |
+      net.ipv4.ip_forward = 1
+      # nginx binds the tunnel address, which exists only once wg0 is up.
+      net.ipv4.ip_nonlocal_bind = 1
+
+  - path: /etc/ogcloud-vpn/vpn.env
+    content: |
+      TUNNEL_CIDR=${tunnel_cidr}
+      WG_PORT=${wg_port}
+
+  # What a peer's split tunnel routes through the box; edit it here, and the next peer gets the new list.
+  - path: /etc/ogcloud-vpn/client-allowed-ips
+    content: |
+      ${client_allowed_ips}
+
+  # TLS passthrough to the private admin load balancer by SNI: no certificate on the box, the browser completes TLS
+  # with the internal Gateway through the tunnel. Only on the tunnel address, never on the public one.
+  - path: /etc/nginx/stream.d/ogcloud-admin.conf
+    content: |
+      map $ssl_preread_server_name $ogcloud_admin {
+        ${indent(8, proxy_hosts)}
+        # An unknown name gets no backend, so a typo never lands somewhere else.
+        default "";
+      }
+
+      server {
+        listen ${box_address}:443;
+        ssl_preread on;
+        proxy_pass $ogcloud_admin;
+        proxy_connect_timeout 5s;
+      }
+
+  # Applied by nftables.service and again by wg-quick's PostUp. `nft -f` adds rather than replaces, so each table is
+  # declared and deleted before it is defined.
+  - path: /etc/nftables.d/ogcloud-vpn.nft
+    permissions: "0644"
+    content: |
+      define ogcloud_vpn_people = { ${people} }
+      define ogcloud_vpn_destinations = { ${forward_destinations} }
+      # CI peers run code from any branch, so they reach only what is named for them.
+      define ogcloud_vpn_ci = { ${ci} }
+      define ogcloud_vpn_ci_destinations = { ${ci_destinations} }
+
+      table inet ogcloud_vpn {}
+      delete table inet ogcloud_vpn
+      table ip ogcloud_vpn_nat {}
+      delete table ip ogcloud_vpn_nat
+
+      table inet ogcloud_vpn {
+        chain forward {
+          type filter hook forward priority filter; policy drop;
+          ct state established,related accept
+          ip saddr $ogcloud_vpn_ci ip daddr $ogcloud_vpn_ci_destinations accept
+          ip saddr $ogcloud_vpn_people ip daddr $ogcloud_vpn_destinations accept
+        }
+      }
+
+      table ip ogcloud_vpn_nat {
+        chain postrouting {
+          type nat hook postrouting priority srcnat; policy accept;
+          ip saddr ${tunnel_cidr} oifname != "wg0" masquerade
+        }
+      }
+
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+  - path: /etc/apt/apt.conf.d/52ogcloud-vpn-reboot
+    content: |
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "${reboot_time}";
+
+  - path: /usr/local/sbin/ogcloud-vpn-peer
+    permissions: "0755"
+    content: |
+      ${indent(6, peer_script)}
+
+runcmd:
+  - sysctl --system
+  # Ubuntu's nginx.conf has no stream block, so the include is appended rather than dropped into conf.d.
+  - mkdir -p /etc/nginx/stream.d
+  - grep -q 'stream.d' /etc/nginx/nginx.conf || printf 'stream {\n    include /etc/nginx/stream.d/*.conf;\n}\n' >> /etc/nginx/nginx.conf
+  - mkdir -p -m 700 /etc/wireguard
+  - test -f /etc/wireguard/server.key || (umask 077 && wg genkey > /etc/wireguard/server.key)
+  # nftables.service starts with `flush ruleset`, which wipes what wg-quick added, so the rules load from both.
+  - grep -q 'nftables.d' /etc/nftables.conf || printf 'include "/etc/nftables.d/*.nft"\n' >> /etc/nftables.conf
+  - |
+    test -f /etc/wireguard/wg0.conf || (umask 077 && cat > /etc/wireguard/wg0.conf <<CONF
+    # Peers are managed by ogcloud-vpn-peer; cloud-init wrote only the interface.
+    [Interface]
+    Address = ${box_address}/${prefix_length}
+    ListenPort = ${wg_port}
+    PrivateKey = $(cat /etc/wireguard/server.key)
+    PostUp = nft -f /etc/nftables.d/ogcloud-vpn.nft
+    PostDown = nft delete table inet ogcloud_vpn 2>/dev/null || true; nft delete table ip ogcloud_vpn_nat 2>/dev/null || true
+    CONF
+    )
+  - systemctl enable --now nftables
+  - systemctl enable --now wg-quick@wg0
+  - nginx -t && systemctl enable --now nginx

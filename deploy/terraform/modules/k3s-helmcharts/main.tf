@@ -34,6 +34,16 @@ locals {
     }
   }
 
+  # k3s's helm-controller passes a HelmChartConfig's values after its HelmChart's, so these override both layers above.
+  chart_configs = {
+    for name, values in var.chart_values : name => {
+      apiVersion = "helm.cattle.io/v1"
+      kind       = "HelmChartConfig"
+      metadata   = { name = name, namespace = local.helm_namespace }
+      spec       = { valuesContent = values }
+    }
+  }
+
   # Bootstrap imports the seed into Infisical and deletes it (D-0114); a later apply that brings it again is imported
   # only when it changed.
   seed = {
@@ -76,6 +86,18 @@ locals {
       : tomap({ chart = var.ogcloud_chart.chart, version = var.ogcloud_chart.version }),
     )
   }
+}
+
+locals {
+  # Every manifest to apply at once, by file name.
+  documents = merge(
+    { "namespace.yaml" = yamlencode(local.namespace) },
+    { for name, manifest in data.http.manifest : "manifest-${name}.yaml" => manifest.response_body },
+    { for name, chart in local.platform_charts : "helmchart-${name}.yaml" => yamlencode(chart) },
+    { for name, config in local.chart_configs : "helmchartconfig-${name}.yaml" => yamlencode(config) },
+    { "ogcloud-values.yaml" = yamlencode(local.ogcloud_values), "helmchart-ogcloud.yaml" = yamlencode(local.ogcloud) },
+    length(var.seed) > 0 ? { "ogcloud-seed.yaml" = yamlencode(local.seed) } : {},
+  )
 }
 
 data "http" "manifest" {

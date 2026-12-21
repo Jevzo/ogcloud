@@ -74,4 +74,8 @@ infisical:
       - BACKUP_S3_ACCESS_KEY
       - BACKUP_S3_SECRET_KEY
       {{- end }}
+      {{- if not .Values.s3.inCluster }}
+      - S3_ACCESS_KEY
+      - S3_SECRET_KEY
+      {{- end }}
 {{- end -}}

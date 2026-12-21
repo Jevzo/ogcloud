@@ -17,7 +17,8 @@ Building blocks of the NetworkPolicies (D-0154). Peers are list items for `from`
       kubernetes.io/metadata.name: {{ . }}
 {{- end -}}
 
-{{/* Addresses outside the cluster and private networks: Mojang's session servers, Modrinth (D-0154). */}}
+{{/* Addresses outside the cluster and private networks: Mojang's session servers, Modrinth, a public S3 (D-0154,
+D-0254). */}}
 {{- define "ogcloud.np.public" -}}
 - ipBlock:
     cidr: 0.0.0.0/0
@@ -68,7 +69,8 @@ Building blocks of the NetworkPolicies (D-0154). Peers are list items for `from`
     {{- end }}
 {{- end -}}
 
-{{/* Egress to the S3 API: SeaweedFS in the cluster, or the external endpoint's addresses. */}}
+{{/* Egress to the S3 API: SeaweedFS in the cluster, or an external endpoint at the addresses named for it, else at
+any public address, since a public S3 such as Hetzner Object Storage has none fixed (D-0254). */}}
 {{- define "ogcloud.np.s3" -}}
 {{- if .Values.s3.inCluster }}
 - to:
@@ -81,14 +83,20 @@ Building blocks of the NetworkPolicies (D-0154). Peers are list items for `from`
   ports:
     - {protocol: TCP, port: 8333}
 {{- else }}
-{{- if not .Values.networkPolicies.externalS3Cidrs }}
-{{- fail "networkPolicies.externalS3Cidrs must name the external S3 endpoint's addresses" }}
+{{- include "ogcloud.np.external" (dict "root" . "cidrs" .Values.networkPolicies.externalS3Cidrs "port" 443) }}
 {{- end }}
+{{- end -}}
+
+{{/* An external endpoint: its named addresses, or every public one: (dict "root" $ "cidrs" list "port" int). */}}
+{{- define "ogcloud.np.external" -}}
 - to:
-    {{- include "ogcloud.np.cidrs" .Values.networkPolicies.externalS3Cidrs | nindent 4 }}
+    {{- if .cidrs }}
+    {{- include "ogcloud.np.cidrs" .cidrs | nindent 4 }}
+    {{- else }}
+    {{- include "ogcloud.np.public" .root | nindent 4 }}
+    {{- end }}
   ports:
-    - {protocol: TCP, port: 443}
-{{- end }}
+    - {protocol: TCP, port: {{ .port }}}
 {{- end -}}
 
 {{/* Egress to a dependency, in the cluster or external: (dict "root" $ "inCluster" bool "peers" yaml "ports" list). */}}
@@ -179,15 +187,10 @@ Building blocks of the NetworkPolicies (D-0154). Peers are list items for `from`
     - {protocol: TCP, port: 9443}
 {{- end -}}
 
-{{/* Egress to the backup target (D-0166), whose addresses the operator names; nothing while backups are off. */}}
+{{/* Egress to the backup target (D-0166) at the addresses named for it, else at any public one (D-0254); nothing
+while backups are off. */}}
 {{- define "ogcloud.np.backupTarget" -}}
 {{- if .Values.backup.enabled }}
-{{- if not .Values.backup.s3.cidrs }}
-{{- fail "backup.s3.cidrs must name the backup target's addresses" }}
-{{- end }}
-- to:
-    {{- include "ogcloud.np.cidrs" .Values.backup.s3.cidrs | nindent 4 }}
-  ports:
-    - {protocol: TCP, port: {{ .Values.backup.s3.port }}}
+{{- include "ogcloud.np.external" (dict "root" . "cidrs" .Values.backup.s3.cidrs "port" .Values.backup.s3.port) }}
 {{- end }}
 {{- end -}}

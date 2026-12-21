@@ -31,6 +31,25 @@ mise run check           # all quality gates
 mise run gen             # regenerate code from contracts/
 ```
 
+## Hetzner
+
+`deploy/terraform` provisions a Hetzner Cloud cluster with
+[kube-hetzner](https://registry.terraform.io/modules/kube-hetzner/kube-hetzner/hcloud) and lets it install OgCloud itself:
+
+| Path | Contents |
+| --- | --- |
+| `modules/ogcloud-hetzner` | The cluster, its network, load balancers, Object Storage buckets, Cloudflare records and the OgCloud install |
+| `modules/vpn-box` | An optional WireGuard box for admin access (kube API, SSH, Infisical, Grafana) |
+| `modules/k3s-helmcharts` | The k3s HelmCharts that install OgCloud and its dependencies |
+| `examples/hetzner-basic` | A cluster without the VPN, on local state |
+| `envs/prod` | OgCloud's own environment, with the VPN and its state on Object Storage |
+
+`mise run hetzner:snapshots` builds the Leap Micro snapshot kube-hetzner boots its nodes from.
+
+> **Not tested live yet.** To save costs, the Hetzner setup has not been applied to a real Hetzner project. It is
+> checked offline only: `terraform test` with mock providers, `terraform validate` of the roots, chart render tests
+> and the VPN box's cloud-init validated in a container (`mise run check:terraform`, `mise run check:vpn-box`).
+
 ## License
 
 OgCloud is licensed under the [OgCloud License v1.1](LICENSE). The developer

@@ -40,6 +40,21 @@ run "renders_every_document_but_monitoring" {
   }
 }
 
+# The installers apply the pinned CRDs first and forced (D-0244), then everything else.
+run "streams_the_crds_apart_from_the_rest" {
+  command = plan
+
+  assert {
+    condition     = output.crds == "kind: CustomResourceDefinition\n"
+    error_message = "the CRD stream is not the pinned manifests alone"
+  }
+
+  assert {
+    condition     = !strcontains(output.manifest, "CustomResourceDefinition") && strcontains(output.manifest, "\"kind\": \"HelmChart\"")
+    error_message = "the other stream holds the CRDs or misses the HelmCharts"
+  }
+}
+
 run "installs_monitoring_only_when_asked" {
   command = plan
 
@@ -279,4 +294,49 @@ run "refuses_a_target_platform_deps_does_not_name" {
   }
 
   expect_failures = [output.documents]
+}
+
+# Values only the caller knows, such as Traefik's PROXY trust for the Hetzner network (T-0802), go on top of the chart's
+# and its target's as a HelmChartConfig, which k3s applies last.
+run "layers_the_callers_values_as_a_helmchartconfig" {
+  command = plan
+
+  variables {
+    chart_values = { tuned = "ports:\n  web:\n    trustedIPs: [10.80.0.0/16]\n" }
+  }
+
+  assert {
+    condition = yamldecode(output.documents["helmchartconfig-tuned.yaml"]) == {
+      apiVersion = "helm.cattle.io/v1"
+      kind       = "HelmChartConfig"
+      metadata   = { name = "tuned", namespace = "kube-system" }
+      spec       = { valuesContent = "ports:\n  web:\n    trustedIPs: [10.80.0.0/16]\n" }
+    }
+    error_message = "the caller's values are not a HelmChartConfig beside their chart"
+  }
+
+  assert {
+    condition     = !contains(keys(output.documents), "helmchartconfig-plain.yaml")
+    error_message = "a chart without the caller's values got a HelmChartConfig"
+  }
+}
+
+run "refuses_values_for_a_chart_it_does_not_install" {
+  command = plan
+
+  variables {
+    chart_values = { dashboards = "replicas: 2\n" }
+  }
+
+  expect_failures = [output.documents]
+}
+
+run "refuses_caller_values_that_are_no_map" {
+  command = plan
+
+  variables {
+    chart_values = { tuned = "- a list\n" }
+  }
+
+  expect_failures = [var.chart_values]
 }

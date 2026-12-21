@@ -15,8 +15,11 @@ recursive source per project serves every target. The forwarding tokens have a p
 - {path: /, name: VALKEY_{{ upper $service }}_PASSWORD, generate: alnum, length: 40}
 - {path: /, name: KAFKA_{{ upper $service }}_PASSWORD, generate: alnum, length: 40}
 {{- end }}
+{{- /* SeaweedFS's keys are ours to make; an external S3's come from the seed. */}}
+{{- if .Values.s3.inCluster }}
 - {path: /, name: S3_ACCESS_KEY, generate: alnum, length: 20}
 - {path: /, name: S3_SECRET_KEY, generate: alnum, length: 40}
+{{- end }}
 {{- if include "ogcloud.grafanaSso" . }}
 - {path: /, name: GRAFANA_CLIENT_SECRET, generate: alnum, length: 48}
 {{- end }}
