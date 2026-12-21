@@ -1,0 +1,13 @@
+# Copy to prod.tfvars (git-ignored) and fill in; secrets come from TF_VAR_hcloud_token, TF_VAR_cloudflare_api_token,
+# TF_VAR_s3 and TF_VAR_infisical_admin, the state keys from AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.
+admin_allowlist = ["198.51.100.7/32"]
+hostnames = {
+  public    = "cloud.example.com"
+  minecraft = "play.example.com"
+  infisical = "infisical.internal.example.com"
+  grafana   = "grafana.internal.example.com"
+}
+cloudflare_zone_id      = "0123456789abcdef0123456789abcdef"
+game_pool_max           = 10
+ogcloud_version         = "2.0.0-alpha.5"
+minecraft_eula_accepted = true

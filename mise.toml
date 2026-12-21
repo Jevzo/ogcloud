@@ -7,6 +7,8 @@ go = "1.27.5"
 node = "26.15.1"
 pnpm = "12.30.1"
 terraform = "1.17.3"
+# kube-hetzner builds its node snapshots with Packer (D-0253).
+packer = "1.16.3"
 helm = "4.3.3"
 kubectl = "1.38.0"
 minikube = "1.39.0"
@@ -134,7 +136,7 @@ shell = "bash -c"
 run = """
 set -euo pipefail
 terraform fmt -check -recursive deploy/terraform
-for dir in deploy/terraform/modules/* deploy/terraform/render; do
+for dir in deploy/terraform/modules/* deploy/terraform/render deploy/terraform/examples/* deploy/terraform/envs/*; do
   echo "== $dir"
   terraform -chdir="$dir" init -backend=false -input=false >/dev/null
   # A test plans the module, which validates it too; a module whose providers its caller passes (aliases) cannot be
@@ -163,6 +165,25 @@ terraform -chdir="$dir" output -state="$work/terraform.tfstate" -raw user_data >
 image=$(sed -n 's/^vpn-box=//p' testing/images.properties)
 docker run --rm --cap-add NET_ADMIN -v "$work:/work:ro" -v "$PWD/$dir/check.sh:/check.sh:ro" "$image" \
   bash /check.sh /work/user-data.yaml
+"""
+
+# kube-hetzner's Leap Micro snapshot for x86 (D-0250, D-0253), built from the template of the release envs/prod pins.
+# It creates a server and a snapshot in the Hetzner project, so it runs only with the user's approval for that run.
+[tasks."hetzner:snapshots"]
+description = "Build kube-hetzner's Leap Micro x86 snapshot in the Hetzner project of HCLOUD_TOKEN"
+shell = "bash -c"
+run = """
+set -euo pipefail
+: "${HCLOUD_TOKEN:?HCLOUD_TOKEN is the Hetzner project's read and write token}"
+env=deploy/terraform/envs/prod
+terraform -chdir="$env" init -backend=false -input=false >/dev/null
+template=$(find "$env/.terraform/modules" -path '*/packer-template/hcloud-leapmicro-snapshots.pkr.hcl' | head -n 1)
+if [ -z "$template" ]; then
+  echo "kube-hetzner's Leap Micro template is not in $env/.terraform/modules" >&2
+  exit 1
+fi
+packer init "$template"
+packer build -only='hcloud.leapmicro-x86-snapshot' -var x86_location=nbg1 "$template"
 """
 
 # Infisical's root key and bootstrap's state for a restore (D-0166): export it after the first install and keep the
