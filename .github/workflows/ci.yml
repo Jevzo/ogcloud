@@ -122,6 +122,16 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
       - run: mise run check:jvm
+      # Each class's report keeps its output, the services' logs included, and the browser test keeps a trace of a
+      # failed test, so a flaky test leaves what explains it (docs/testing/flaky-tests.md).
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jvm-test-reports
+          path: |
+            **/build/test-results/**/*.xml
+            **/build/playwright-traces/
+          if-no-files-found: ignore
 
   go:
     needs: changes

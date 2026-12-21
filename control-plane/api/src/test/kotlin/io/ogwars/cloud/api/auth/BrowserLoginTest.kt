@@ -16,6 +16,7 @@ import com.microsoft.playwright.BrowserContext
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.Playwright
 import com.microsoft.playwright.Route
+import com.microsoft.playwright.Tracing
 import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.RequestOptions
 import io.kotest.assertions.withClue
@@ -26,7 +27,9 @@ import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 import org.junit.jupiter.api.TestInstance
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -36,6 +39,7 @@ import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import java.net.ServerSocket
 import java.net.URI
+import java.nio.file.Path
 import java.time.Instant
 import java.util.UUID
 
@@ -65,6 +69,14 @@ class BrowserLoginTest(
     // The app callbacks the browser was sent to, oldest first; the web app that would serve them is not running here.
     private val callbacks = ArrayDeque<String>()
 
+    // The running test's name, for the trace a failure keeps.
+    private var testName = ""
+
+    @BeforeEach
+    fun nameTheTest(info: TestInfo) {
+        testName = info.testMethod.map { it.name }.orElse(info.displayName)
+    }
+
     @AfterEach
     fun nothingWasRefused() {
         callbacks.clear()
@@ -82,7 +94,7 @@ class BrowserLoginTest(
     @Test
     fun `a wrong password stays on the login page and says so`() {
         val user = testUsers.create()
-        browser.newContext().use { context ->
+        inContext { context ->
             val page = pageIn(context)
             page.navigate(authorizeUrl())
             signIn(page, user.username, "not the password")
@@ -95,7 +107,7 @@ class BrowserLoginTest(
     @Test
     fun `an owner enrolls an authenticator app and continues to the app`() {
         val owner = testUsers.create(BuiltInRole.OWNER.id)
-        browser.newContext().use { context ->
+        inContext { context ->
             val page = pageIn(context)
             page.navigate(authorizeUrl())
             signIn(page, owner.username, TestUsers.PASSWORD)
@@ -115,7 +127,7 @@ class BrowserLoginTest(
     @Test
     fun `an owner enrolls a passkey and then signs in with it alone`() {
         val owner = testUsers.create(BuiltInRole.OWNER.id)
-        browser.newContext().use { context ->
+        inContext { context ->
             val page = pageIn(context)
             addVirtualAuthenticator(context, page)
             page.navigate(authorizeUrl())
@@ -136,7 +148,7 @@ class BrowserLoginTest(
     @Test
     fun `a user adds a passkey after signing in and goes back to their account`() {
         val user = testUsers.create()
-        browser.newContext().use { context ->
+        inContext { context ->
             val page = pageIn(context)
             addVirtualAuthenticator(context, page)
             page.navigate("$origin/login/passkeys/new")
@@ -169,7 +181,7 @@ class BrowserLoginTest(
     @Test
     fun `a sign-out without the login pages' CSRF token is refused`() {
         val user = testUsers.create()
-        browser.newContext().use { context ->
+        inContext { context ->
             signInAndRedeem(context, user.username)
 
             postLogout(context, withCsrf = false, HttpStatus.FORBIDDEN)
@@ -182,7 +194,7 @@ class BrowserLoginTest(
     /** Signs in, signs out with [signOut], then expects the add-passkey page to ask for a sign-in again. */
     private fun signOutThenOpenAddPasskey(signOut: (Page, String) -> Unit) {
         val user = testUsers.create()
-        browser.newContext().use { context ->
+        inContext { context ->
             val idToken = signInAndRedeem(context, user.username)
             val page = pageIn(context)
             signOut(page, idToken)
@@ -224,6 +236,21 @@ class BrowserLoginTest(
             response.status() shouldBe expected.value()
         }
     }
+
+    /** Runs [block] in a fresh browser context, and keeps its Playwright trace when it fails, for CI to upload. */
+    private fun <T> inContext(block: (BrowserContext) -> T): T =
+        browser.newContext().use { context ->
+            context.tracing().start(Tracing.StartOptions().setSnapshots(true))
+            try {
+                block(context)
+            } catch (failure: Throwable) {
+                val trace = TRACES.resolve(testName.replace(Regex("[^A-Za-z0-9]+"), "-") + ".zip")
+                runCatching { context.tracing().stop(Tracing.StopOptions().setPath(trace)) }
+                    .exceptionOrNull()
+                    ?.let(failure::addSuppressed)
+                throw failure
+            }
+        }
 
     private fun pageIn(context: BrowserContext): Page =
         context.newPage().apply {
@@ -285,6 +312,7 @@ class BrowserLoginTest(
         private const val CALLBACK_PATH = "/auth/callback"
         private const val ACCOUNT_PATH = "/account"
         private val WEB_APP_PATHS = setOf(CALLBACK_PATH, ACCOUNT_PATH)
+        private val TRACES = Path.of("build", "playwright-traces")
         private val port = ServerSocket(0).use { it.localPort }
         private val origin = "http://localhost:$port"
 
