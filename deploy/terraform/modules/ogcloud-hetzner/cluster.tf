@@ -1,0 +1,104 @@
+# kube-hetzner, its options read for its pinned release (AGENTS.md §14, D-0255). platform-deps.yaml owns Traefik,
+# cert-manager and the Gateway API CRDs, so kube-hetzner installs no ingress and no cert-manager.
+
+module "kube_hetzner" {
+  source  = "kube-hetzner/kube-hetzner/hcloud"
+  version = "3.4.0"
+
+  # Some of its submodules name hcloud without a source, so it is passed explicitly, as its kube.tf.example does.
+  providers = {
+    hcloud = hcloud
+  }
+
+  hcloud_token      = var.hcloud_token
+  hcloud_ssh_key_id = hcloud_ssh_key.admin.id
+  ssh_public_key    = var.ssh.public_key
+  ssh_private_key   = var.ssh.private_key
+
+  cluster_name          = var.cluster_name
+  network_region        = var.network_zone
+  existing_network      = { id = tonumber(hcloud_network.cluster.id) }
+  network_ipv4_cidr     = var.network_cidr
+  enabled_architectures = ["x86"]
+
+  k3s_version                      = local.k3s_version
+  automatically_upgrade_kubernetes = false
+  automatically_upgrade_os         = true
+  kured_version                    = "1.23.0"
+  kured_options = {
+    "reboot-days" = join(",", var.kured_window.days)
+    "start-time"  = var.kured_window.start
+    "end-time"    = var.kured_window.end
+    "time-zone"   = var.kured_window.time_zone
+  }
+  hetzner_ccm_version               = "v1.39.3"
+  hetzner_csi_version               = "v2.25.0"
+  system_upgrade_controller_version = "v0.21.1"
+  cluster_autoscaler_version        = "v1.37.0"
+
+  ingress_controller    = "none"
+  enable_cert_manager   = false
+  enable_network_policy = true
+
+  load_balancer_location = var.location
+  # With the VPN the kube API sits behind a load balancer without a public interface: Hetzner load balancers cannot
+  # be firewalled. Without it, the first control plane serves it behind the node firewall (D-0045).
+  enable_control_plane_load_balancer                = var.vpn.enabled
+  control_plane_load_balancer_enable_public_network = false
+  firewall_kube_api_source                          = local.admin_sources
+  firewall_ssh_source                               = local.admin_sources
+
+  enable_delete_protection = {
+    floating_ip   = false
+    load_balancer = var.delete_protection
+    volume        = var.delete_protection
+  }
+
+  control_plane_nodepools = [{
+    name              = "control-plane"
+    server_type       = var.control_plane.server_type
+    location          = var.location
+    labels            = []
+    taints            = []
+    count             = var.control_plane.count
+    delete_protection = var.delete_protection
+  }]
+
+  agent_nodepools = [{
+    name              = "system"
+    server_type       = var.system_pool.server_type
+    location          = var.location
+    labels            = ["${local.pool_label}=system"]
+    taints            = []
+    count             = var.system_pool.count
+    delete_protection = var.delete_protection
+  }]
+
+  # The chart's controller.pods.gamePool matches these (D-0047).
+  autoscaler_nodepools = [{
+    name        = "game"
+    server_type = var.game_pool.server_type
+    location    = var.location
+    min_nodes   = var.game_pool.min
+    max_nodes   = var.game_pool.max
+    labels      = { (local.pool_label) = "game" }
+    taints      = [{ key = local.pool_label, value = "game", effect = "NoSchedule" }]
+  }]
+
+  # The pinned CRDs first, forced (D-0244), then everything else at once (D-0159).
+  user_kustomizations = {
+    "1" = {
+      source_folder        = "${path.module}/kustomize"
+      kustomize_parameters = { documents = module.helmcharts.crds }
+      apply_options        = ["--server-side", "--force-conflicts"]
+    }
+    "2" = {
+      source_folder        = "${path.module}/kustomize"
+      kustomize_parameters = { documents = module.helmcharts.manifest }
+      apply_options        = ["--server-side"]
+    }
+  }
+
+  create_kubeconfig    = false
+  create_kustomization = false
+}

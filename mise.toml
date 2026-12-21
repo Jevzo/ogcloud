@@ -137,9 +137,12 @@ terraform fmt -check -recursive deploy/terraform
 for dir in deploy/terraform/modules/* deploy/terraform/render; do
   echo "== $dir"
   terraform -chdir="$dir" init -backend=false -input=false >/dev/null
-  terraform -chdir="$dir" validate
+  # A test plans the module, which validates it too; a module whose providers its caller passes (aliases) cannot be
+  # validated on its own.
   if [ -d "$dir/tests" ]; then
     terraform -chdir="$dir" test
+  else
+    terraform -chdir="$dir" validate
   fi
 done
 """
