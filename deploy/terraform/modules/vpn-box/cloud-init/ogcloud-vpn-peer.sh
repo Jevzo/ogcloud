@@ -32,7 +32,7 @@ endpoint() {
 next_address() {
   local used host=2
   used="$(grep -oE "AllowedIPs = ${BASE//./\\.}\.[0-9]+/32" "$CONF" | grep -oE '[0-9]+/32$' | cut -d/ -f1 || true)"
-  while printf '%s\n' "$used" | grep -qx "$host"; do
+  while grep -qx "$host" <<<"$used"; do
     host=$((host + 1))
   done
   if [ "$host" -gt "$LAST_PERSON" ]; then
