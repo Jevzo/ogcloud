@@ -97,11 +97,6 @@
       "allowedVersions": "/^v1\\.37\\./"
     },
     {
-      "description": "springdoc 3.2.1 and later drop the contract's required lists (D-0096, D-0246); lift this once they keep them",
-      "matchPackageNames": ["org.springdoc:**"],
-      "allowedVersions": "<3.2.1"
-    },
-    {
       "description": "Every non-major update in one PR, twice a week (D-0256); after the named groups, so it wins over them, which keep their majors together",
       "matchUpdateTypes": ["minor", "patch", "digest"],
       "groupName": "all non-major dependencies",

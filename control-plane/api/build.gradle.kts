@@ -16,8 +16,8 @@ dependencies {
     implementation("org.springframework.security:spring-security-webauthn")
     implementation(libs.webauthn4j.core)
     implementation(libs.springdoc.webmvc.api)
-    // springdoc reads Kotlin nullability through it to mark required fields (D-0096).
-    runtimeOnly("com.fasterxml.jackson.module:jackson-module-kotlin")
+    // springdoc reads Kotlin nullability through it to mark required fields (D-0096, D-0259).
+    runtimeOnly("tools.jackson.module:jackson-module-kotlin")
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-starter-security-test")
