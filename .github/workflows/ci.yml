@@ -79,6 +79,7 @@ jobs:
               - deploy/terraform/**
               - deploy/platform-deps.yaml
               - deploy/namespace.yaml
+              - testing/images.properties
 
   # Repository-wide gates: run on every change.
   baseline:
@@ -158,6 +159,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: mise run check:terraform
+      - run: mise run check:vpn-box
 
   ts:
     needs: changes
