@@ -211,7 +211,7 @@ monitoring:
 
 infisical:
   # Our own Deployment (D-0150); v0.167.6, as the tests run it.
-  image: infisical/infisical:v0.167.28@sha256:05737a6b2b5893f153bd7c627abf9c3b318da0ab9dbad7352572fa3b838edf7a
+  image: infisical/infisical:v0.167.29@sha256:f734ecff139662a9fe37af530706fda2cbef8510ddd35a360ef427a71385542a
   # TLS in front of Infisical (D-0149).
   ghostunnelImage: ghostunnel/ghostunnel:v1.12.0@sha256:c9d3a309429765bf6259ea292049065987ed25d65de7b2fcad31580ce5b5e6dd
   replicas: 1
