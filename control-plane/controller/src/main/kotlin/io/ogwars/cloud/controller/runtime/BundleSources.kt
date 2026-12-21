@@ -40,10 +40,11 @@ class CatalogBundlePlan(
     private val properties: RuntimeProperties,
 ) : BundlePlan {
     override fun sourcesFor(profile: RuntimeProfile): List<BundleSource> {
-        val ownPlugin = "ogcloud-${profile.platform.name.lowercase()}.jar"
+        val ownJar = "ogcloud-${profile.platform.integration}.jar"
+        val directory = profile.platform.bundleDirectory
         val sources =
-            listOf(BundleSource.LocalFile("$PLUGINS/$ownPlugin", properties.pluginsDir.resolve(ownPlugin))) +
-                profile.plugins.map { BundleSource.Download("$PLUGINS/${it.file}", URI(it.url), it.sha512) }
+            listOf(BundleSource.LocalFile("$directory/$ownJar", properties.pluginsDir.resolve(ownJar))) +
+                profile.plugins.map { BundleSource.Download("$directory/${it.file}", URI(it.url), it.sha512) }
         return if (profile.platform == Platform.VELOCITY) {
             sources +
                 listOf(
@@ -59,7 +60,6 @@ class CatalogBundlePlan(
     }
 
     private companion object {
-        const val PLUGINS = "plugins"
         const val VELOCITY_CONFIG = "velocity.toml"
         const val VIAVERSION_CONFIG = "plugins/viaversion/config.yml"
     }

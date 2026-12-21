@@ -50,6 +50,47 @@ jvmFlags:
 minimumMemory:
   paper: 1536Mi
 
+# Every platform OgCloud knows, with what differs between them; codegen turns them into the Go constants and the
+# Kotlin Platform enum. `servers` prefixes the platform's server jar downloads, `stage` is its stage in
+# images/server/Dockerfile, `bundle` the server directory its runtime bundle's jars go to (D-0079), and
+# `integration` names OgCloud's own jar for it, ogcloud-<integration>.jar.
+platforms:
+  - id: paper
+    name: Paper
+    role: backend
+    servers: https://fill-data.papermc.io/
+    stage: paper
+    bundle: plugins
+    integration: paper
+  - id: pandaspigot
+    name: PandaSpigot
+    role: backend
+    servers: https://downloads.hpfxd.com/
+    stage: pandaspigot
+    bundle: plugins
+    integration: pandaspigot
+  - id: velocity
+    name: Velocity
+    role: proxy
+    servers: https://fill-data.papermc.io/
+    stage: velocity
+    bundle: plugins
+    integration: velocity
+  - id: fabric
+    name: Fabric
+    role: backend
+    servers: https://maven.fabricmc.net/
+    stage: fabric
+    bundle: mods
+    integration: fabric
+  - id: neoforge
+    name: NeoForge
+    role: backend
+    servers: https://maven.neoforged.net/
+    stage: neoforge
+    bundle: mods
+    integration: neoforge
+
 # Each profile's server jar is baked into its image (D-0046) and patched there (D-0139). `codegen servers`
 # moves build, url, sha256 and source to the newest stable build of the profile's version.
 profiles:

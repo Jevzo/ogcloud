@@ -18,18 +18,24 @@ func RenderGo(c Catalog) ([]byte, error) {
 	fmt.Fprintf(&b, "// Client protocol range the network admits.\nconst (\n\tMinClientProtocol = %d\n\tMaxClientProtocol = %d\n)\n\n",
 		c.ClientProtocols.Min, c.ClientProtocols.Max)
 	fmt.Fprintf(&b, "// ServerPort is the port every server and proxy listens on inside its pod.\nconst ServerPort = %d\n\n", c.ServerPort)
+	b.WriteString("// Platforms OgCloud knows.\nconst (\n")
+	for _, entry := range c.Platforms {
+		fmt.Fprintf(&b, "\t%s Platform = %q\n", entry.goConst(), entry.ID)
+	}
+	b.WriteString(")\n\n")
 	b.WriteString("// All returns every runtime profile in catalog order.\nfunc All() []Profile {\n\treturn []Profile{\n")
 	for _, p := range c.Profiles {
-		info := platforms[p.Platform]
+		info, _ := c.platform(p.Platform)
 		fmt.Fprintf(&b, "\t\t{ID: %q, Platform: %s, Role: Role%s, Version: %q, Protocol: %d, JavaVersion: %d},\n",
-			p.ID, info.goConst, title(info.role), p.Version, p.Protocol, p.JavaVersion)
+			p.ID, info.goConst(), title(info.Role), p.Version, p.Protocol, p.JavaVersion)
 	}
 	b.WriteString("\t}\n}\n\n")
 	b.WriteString("// Overlays returns the settings the template loader writes on every start (D-0119).\nfunc Overlays() []Overlay {\n\treturn []Overlay{\n")
 	for _, overlay := range c.Overlays {
+		info, _ := c.platform(overlay.Platform)
 		for _, key := range slices.Sorted(maps.Keys(overlay.Set)) {
 			fmt.Fprintf(&b, "\t\t{Platform: %s, File: %q, Format: %s, Key: %q, Value: %q},\n",
-				platforms[overlay.Platform].goConst, overlay.File, overlayFormats[overlay.Format], key, c.value(overlay.Set[key]))
+				info.goConst(), overlay.File, overlayFormats[overlay.Format], key, c.value(overlay.Set[key]))
 		}
 	}
 	b.WriteString("\t}\n}\n")
@@ -43,14 +49,21 @@ func RenderGo(c Catalog) ([]byte, error) {
 // RenderKotlin writes an object holding the catalog for the domain module's RuntimeProfile type.
 func RenderKotlin(packageName string, c Catalog) []byte {
 	var b strings.Builder
-	fmt.Fprintf(&b, "// %s\npackage %s\n\nobject RuntimeProfiles {\n", generatedHeader, packageName)
+	fmt.Fprintf(&b, "// %s\npackage %s\n\n", generatedHeader, packageName)
+	b.WriteString("/** A server platform OgCloud runs, with what differs between platforms. */\nenum class Platform(\n")
+	b.WriteString("    val role: ProfileRole,\n    /** The server directory a runtime bundle's jars go to (D-0079). */\n    val bundleDirectory: String,\n")
+	b.WriteString("    /** Names OgCloud's own jar for the platform, ogcloud-<integration>.jar. */\n    val integration: String,\n) {\n")
+	for _, entry := range c.Platforms {
+		fmt.Fprintf(&b, "    %s(ProfileRole.%s, %q, %q),\n", entry.kotlinEnum(), strings.ToUpper(entry.Role), entry.Bundle, entry.Integration)
+	}
+	b.WriteString("}\n\nobject RuntimeProfiles {\n")
 	fmt.Fprintf(&b, "    const val FORWARDING = %q\n    const val MIN_CLIENT_PROTOCOL = %d\n    const val MAX_CLIENT_PROTOCOL = %d\n    const val SERVER_PORT = %d\n\n",
 		c.Forwarding, c.ClientProtocols.Min, c.ClientProtocols.Max, c.ServerPort)
 	b.WriteString("    val ALL: List<RuntimeProfile> =\n        listOf(\n")
 	for _, p := range c.Profiles {
-		info := platforms[p.Platform]
-		fmt.Fprintf(&b, "            RuntimeProfile(%q, Platform.%s, ProfileRole.%s, %q, %d, %d),\n",
-			p.ID, info.kotlinEnum, strings.ToUpper(info.role), p.Version, p.Protocol, p.JavaVersion)
+		info, _ := c.platform(p.Platform)
+		fmt.Fprintf(&b, "            RuntimeProfile(%q, Platform.%s, %q, %d, %d),\n",
+			p.ID, info.kotlinEnum(), p.Version, p.Protocol, p.JavaVersion)
 	}
 	b.WriteString("        )\n")
 	b.WriteString("\n    /** The smallest memory limit a group of a platform may set (D-0177). */\n")
@@ -61,7 +74,8 @@ func RenderKotlin(packageName string, c Catalog) []byte {
 		for _, name := range slices.Sorted(maps.Keys(c.MinimumMemory)) {
 			// Validate parsed it already.
 			bytes, _ := memoryBytes(c.MinimumMemory[name])
-			fmt.Fprintf(&b, "            Platform.%s to %dL,\n", platforms[name].kotlinEnum, bytes)
+			info, _ := c.platform(name)
+			fmt.Fprintf(&b, "            Platform.%s to %dL,\n", info.kotlinEnum(), bytes)
 		}
 		b.WriteString("        )\n")
 	}
@@ -70,7 +84,8 @@ func RenderKotlin(packageName string, c Catalog) []byte {
 		for _, p := range c.Plugins {
 			enums := make([]string, 0, len(p.Platforms))
 			for _, name := range p.Platforms {
-				enums = append(enums, "Platform."+platforms[name].kotlinEnum)
+				info, _ := c.platform(name)
+				enums = append(enums, "Platform."+info.kotlinEnum())
 			}
 			fmt.Fprintf(&b, "            RuntimePlugin(\n                %q,\n                setOf(%s),\n                %q,\n                %q,\n                %q,\n                %q,\n            ),\n",
 				p.ID, strings.Join(enums, ", "), p.File, p.Version, p.URL, p.SHA512)

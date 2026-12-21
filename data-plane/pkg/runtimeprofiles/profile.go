@@ -2,17 +2,8 @@
 // contracts/runtime-profiles.yaml (D-0006): which server platforms OgCloud runs and how.
 package runtimeprofiles
 
-// Platform is the server software a profile runs.
+// Platform is the server software a profile runs; the catalog's platforms are generated constants.
 type Platform string
-
-// Supported platforms.
-const (
-	PlatformPaper       Platform = "paper"
-	PlatformPandaSpigot Platform = "pandaspigot"
-	PlatformVelocity    Platform = "velocity"
-	PlatformFabric      Platform = "fabric"
-	PlatformNeoForge    Platform = "neoforge"
-)
 
 // Role says whether a profile runs game servers or proxies.
 type Role string

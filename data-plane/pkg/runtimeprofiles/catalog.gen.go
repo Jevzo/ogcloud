@@ -14,6 +14,15 @@ const (
 // ServerPort is the port every server and proxy listens on inside its pod.
 const ServerPort = 25565
 
+// Platforms OgCloud knows.
+const (
+	PlatformPaper       Platform = "paper"
+	PlatformPandaSpigot Platform = "pandaspigot"
+	PlatformVelocity    Platform = "velocity"
+	PlatformFabric      Platform = "fabric"
+	PlatformNeoForge    Platform = "neoforge"
+)
+
 // All returns every runtime profile in catalog order.
 func All() []Profile {
 	return []Profile{

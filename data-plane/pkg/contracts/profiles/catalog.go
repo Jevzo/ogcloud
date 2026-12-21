@@ -14,33 +14,23 @@ import (
 // Forwarding modes the platform supports (D-0065).
 const forwardingBungeeGuard = "bungeeguard"
 
-// platform holds the identifiers generated code uses for one platform value.
-type platform struct {
-	role       string
-	goConst    string
-	kotlinEnum string
-	// serverURL prefixes every server jar download of the platform (D-0139).
-	serverURL string
-}
-
 var (
-	platforms = map[string]platform{
-		"paper":       {"backend", "PlatformPaper", "PAPER", fillDownloads},
-		"pandaspigot": {"backend", "PlatformPandaSpigot", "PANDASPIGOT", "https://downloads.hpfxd.com/"},
-		"velocity":    {"proxy", "PlatformVelocity", "VELOCITY", fillDownloads},
-		"fabric":      {"backend", "PlatformFabric", "FABRIC", ""},
-		"neoforge":    {"backend", "PlatformNeoForge", "NEOFORGE", ""},
-	}
-	idPattern     = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9.]+)+$`)
-	pluginPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
-	sha512Pattern = regexp.MustCompile(`^[0-9a-f]{128}$`)
-	filePattern   = regexp.MustCompile(`^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`)
+	platformIDPattern   = regexp.MustCompile(`^[a-z][a-z0-9]*$`)
+	platformNamePattern = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
+	namePattern         = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+	idPattern           = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9.]+)+$`)
+	pluginPattern       = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+	sha512Pattern       = regexp.MustCompile(`^[0-9a-f]{128}$`)
+	filePattern         = regexp.MustCompile(`^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`)
+)
+
+// Profile roles and the directories a runtime bundle's jars go to.
+var (
+	roles             = map[string]bool{"backend": true, "proxy": true}
+	bundleDirectories = map[string]bool{"plugins": true, "mods": true}
 )
 
 const maxPort = 65535
-
-// fillDownloads is where PaperMC's Fill API serves its jars.
-const fillDownloads = "https://fill-data.papermc.io/"
 
 // Third-party plugins come only from Modrinth's CDN (D-0079).
 const pluginURLPrefix = "https://cdn.modrinth.com/data/"
@@ -55,9 +45,41 @@ type Catalog struct {
 	JVMFlags map[string][]string `yaml:"jvmFlags"`
 	// MinimumMemory is the smallest memory limit a group of a platform may set, as a Kubernetes quantity (D-0177).
 	MinimumMemory map[string]string `yaml:"minimumMemory"`
+	Platforms     []PlatformEntry   `yaml:"platforms"`
 	Profiles      []ProfileEntry    `yaml:"profiles"`
 	Plugins       []PluginEntry     `yaml:"plugins"`
 	Overlays      []OverlayEntry    `yaml:"overlays"`
+}
+
+// PlatformEntry is one server platform OgCloud knows; generated code and the build read everything that differs
+// between platforms from it.
+type PlatformEntry struct {
+	ID string `yaml:"id"`
+	// Name is how the platform writes itself; Go identifiers derive from it (PlatformNeoForge).
+	Name string `yaml:"name"`
+	Role string `yaml:"role"`
+	// Servers prefixes every server jar download of the platform (D-0139).
+	Servers string `yaml:"servers"`
+	// Stage is the stage of images/server/Dockerfile that builds the platform's images.
+	Stage string `yaml:"stage"`
+	// Bundle is the server directory a runtime bundle's jars go to (D-0079).
+	Bundle string `yaml:"bundle"`
+	// Integration names OgCloud's own jar for the platform, ogcloud-<integration>.jar.
+	Integration string `yaml:"integration"`
+}
+
+func (p PlatformEntry) goConst() string { return "Platform" + p.Name }
+
+func (p PlatformEntry) kotlinEnum() string { return strings.ToUpper(p.ID) }
+
+// platform finds a platform entry by id.
+func (c Catalog) platform(id string) (PlatformEntry, bool) {
+	for _, entry := range c.Platforms {
+		if entry.ID == id {
+			return entry, true
+		}
+	}
+	return PlatformEntry{}, false
 }
 
 // OverlayEntry is a file the template loader patches on every start of a platform's servers (D-0119).
@@ -129,7 +151,8 @@ func (c Catalog) Validate() error {
 	if c.ClientProtocols.Min <= 0 || c.ClientProtocols.Max < c.ClientProtocols.Min {
 		problems = append(problems, fmt.Errorf("clientProtocols must be a positive range, got %d..%d", c.ClientProtocols.Min, c.ClientProtocols.Max))
 	}
-	roles := map[string]bool{}
+	problems = append(problems, c.validatePlatforms()...)
+	present := map[string]bool{}
 	seen := map[string]bool{}
 	for i, entry := range c.Profiles {
 		where := fmt.Sprintf("profiles[%d] (%s)", i, entry.ID)
@@ -140,12 +163,12 @@ func (c Catalog) Validate() error {
 			problems = append(problems, fmt.Errorf("%s: duplicate id", where))
 		}
 		seen[entry.ID] = true
-		info, known := platforms[entry.Platform]
+		info, known := c.platform(entry.Platform)
 		if !known {
 			problems = append(problems, fmt.Errorf("%s: unknown platform %q", where, entry.Platform))
 			continue
 		}
-		roles[info.role] = true
+		present[info.Role] = true
 		if entry.Version == "" || entry.JavaVersion <= 0 {
 			problems = append(problems, fmt.Errorf("%s: version and java are required", where))
 		}
@@ -154,13 +177,13 @@ func (c Catalog) Validate() error {
 			problems = append(problems, fmt.Errorf("%s: jvmFlags has no flags for %s", where, entry.Platform))
 		}
 		switch {
-		case info.role == "proxy" && entry.Protocol != 0:
+		case info.Role == "proxy" && entry.Protocol != 0:
 			problems = append(problems, fmt.Errorf("%s: proxies speak every client protocol; omit protocol", where))
-		case info.role == "backend" && (entry.Protocol < c.ClientProtocols.Min || entry.Protocol > c.ClientProtocols.Max):
+		case info.Role == "backend" && (entry.Protocol < c.ClientProtocols.Min || entry.Protocol > c.ClientProtocols.Max):
 			problems = append(problems, fmt.Errorf("%s: protocol %d is outside clientProtocols", where, entry.Protocol))
 		}
 	}
-	if !roles["proxy"] || !roles["backend"] {
+	if !present["proxy"] || !present["backend"] {
 		problems = append(problems, errors.New("the catalog needs at least one proxy and one backend profile"))
 	}
 	problems = append(problems, c.validateJVMFlags()...)
@@ -170,10 +193,38 @@ func (c Catalog) Validate() error {
 	return errors.Join(problems...)
 }
 
+func (c Catalog) validatePlatforms() []error {
+	var problems []error
+	seen := map[string]bool{}
+	for i, entry := range c.Platforms {
+		where := fmt.Sprintf("platforms[%d] (%s)", i, entry.ID)
+		if !platformIDPattern.MatchString(entry.ID) || seen[entry.ID] {
+			problems = append(problems, fmt.Errorf("%s: id must be unique and match %s", where, platformIDPattern))
+		}
+		seen[entry.ID] = true
+		if !platformNamePattern.MatchString(entry.Name) || strings.ToLower(entry.Name) != entry.ID {
+			problems = append(problems, fmt.Errorf("%s: name must spell the id with capitals, e.g. NeoForge", where))
+		}
+		if !roles[entry.Role] {
+			problems = append(problems, fmt.Errorf("%s: role must be backend or proxy", where))
+		}
+		if !strings.HasPrefix(entry.Servers, "https://") || !strings.HasSuffix(entry.Servers, "/") {
+			problems = append(problems, fmt.Errorf("%s: servers must be an https:// prefix ending in /", where))
+		}
+		if !namePattern.MatchString(entry.Stage) || !namePattern.MatchString(entry.Integration) {
+			problems = append(problems, fmt.Errorf("%s: stage and integration must match %s", where, namePattern))
+		}
+		if !bundleDirectories[entry.Bundle] {
+			problems = append(problems, fmt.Errorf("%s: bundle must be plugins or mods", where))
+		}
+	}
+	return problems
+}
+
 func (c Catalog) validateMinimumMemory() []error {
 	var problems []error
 	for name, quantity := range c.MinimumMemory {
-		if _, known := platforms[name]; !known {
+		if _, known := c.platform(name); !known {
 			problems = append(problems, fmt.Errorf("minimumMemory: unknown platform %q", name))
 		}
 		if _, err := memoryBytes(quantity); err != nil {
@@ -201,7 +252,7 @@ func memoryBytes(quantity string) (int64, error) {
 func (c Catalog) validateJVMFlags() []error {
 	var problems []error
 	for name, flags := range c.JVMFlags {
-		if _, known := platforms[name]; !known {
+		if _, known := c.platform(name); !known {
 			problems = append(problems, fmt.Errorf("jvmFlags: unknown platform %q", name))
 		}
 		for _, flag := range flags {
@@ -218,7 +269,7 @@ func (c Catalog) validateOverlays() []error {
 	seen := map[string]bool{}
 	for i, overlay := range c.Overlays {
 		where := fmt.Sprintf("overlays[%d] (%s %s)", i, overlay.Platform, overlay.File)
-		if _, known := platforms[overlay.Platform]; !known {
+		if _, known := c.platform(overlay.Platform); !known {
 			problems = append(problems, fmt.Errorf("%s: unknown platform %q", where, overlay.Platform))
 		}
 		if !filePattern.MatchString(overlay.File) || strings.Contains(overlay.File, "..") {
@@ -256,7 +307,7 @@ func (c Catalog) validatePlugins() []error {
 			problems = append(problems, fmt.Errorf("%s: platforms are required", where))
 		}
 		for _, name := range plugin.Platforms {
-			if _, known := platforms[name]; !known {
+			if _, known := c.platform(name); !known {
 				problems = append(problems, fmt.Errorf("%s: unknown platform %q", where, name))
 			}
 		}

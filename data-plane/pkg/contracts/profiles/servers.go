@@ -27,13 +27,13 @@ var sha256Pattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 // sourcePrefix is where every platform keeps its sources.
 const sourcePrefix = "https://github.com/"
 
-func (s ServerJar) validate(where string, info platform) []error {
+func (s ServerJar) validate(where string, info PlatformEntry) []error {
 	var problems []error
 	if s.Build <= 0 {
 		problems = append(problems, fmt.Errorf("%s: server.build must be positive", where))
 	}
-	if info.serverURL == "" || !strings.HasPrefix(s.URL, info.serverURL) {
-		problems = append(problems, fmt.Errorf("%s: server.url must start with %q", where, info.serverURL))
+	if !strings.HasPrefix(s.URL, info.Servers) {
+		problems = append(problems, fmt.Errorf("%s: server.url must start with %q", where, info.Servers))
 	}
 	if !sha256Pattern.MatchString(s.SHA256) {
 		problems = append(problems, fmt.Errorf("%s: server.sha256 must be 64 lowercase hex characters", where))
