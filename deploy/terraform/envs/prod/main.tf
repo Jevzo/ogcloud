@@ -39,7 +39,7 @@ module "ogcloud" {
 
   hcloud_token = var.hcloud_token
   # The private key stays in ssh-agent.
-  ssh       = { public_key = file(pathexpand("~/.ssh/id_ed25519.pub")) }
+  ssh       = { public_key = file(pathexpand(var.ssh_public_key_file)) }
   game_pool = { max = var.game_pool_max }
   vpn = {
     enabled        = true

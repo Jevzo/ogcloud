@@ -32,6 +32,12 @@ variable "infisical_admin" {
   sensitive = true
 }
 
+variable "ssh_public_key_file" {
+  description = "Public half of the key in your ssh-agent, which Terraform uses on the nodes and the VPN box."
+  type        = string
+  default     = "~/.ssh/id_ed25519.pub"
+}
+
 variable "lockdown" {
   description = "After the operator's device is on the tunnel, true leaves SSH and the kube API to the VPN box and the break-glass list (D-0045, T-0805)."
   type        = bool
