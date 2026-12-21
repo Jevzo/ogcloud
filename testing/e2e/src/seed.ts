@@ -26,6 +26,7 @@ export const GROUPS = {
   proxy: "proxy",
   lobby: "lobby",
   legacy: "legacy",
+  folia: "folia",
 } as const;
 
 // CI's k3d node has four CPUs, most of them requested by the platform; at 250m each, a crashing group's server could
@@ -98,6 +99,28 @@ const GROUP_REQUESTS: readonly CreateGroupRequest[] = [
       resources: {
         memoryRequest: "768Mi",
         memoryLimit: "768Mi",
+        cpuRequest: CPU_REQUEST,
+      },
+      jvmFlags: "",
+    },
+  },
+  // Paper's region-threaded fork, on OgCloud's Paper plugin (D-0135).
+  {
+    id: GROUPS.folia,
+    type: "DYNAMIC",
+    settings: {
+      profileId: "folia-26.3",
+      scaling: {
+        ...SCALING,
+        minOnline: 1,
+        maxInstances: 1,
+        playersPerServer: 10,
+      },
+      drainTimeoutSeconds: 30,
+      maintenance: false,
+      resources: {
+        memoryRequest: "1536Mi",
+        memoryLimit: "1536Mi",
         cpuRequest: CPU_REQUEST,
       },
       jvmFlags: "",
