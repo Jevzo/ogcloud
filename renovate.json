@@ -92,6 +92,11 @@
       "allowedVersions": "<19"
     },
     {
+      "description": "node-core compiles against the oldest Gson a platform ships, PandaSpigot 1.8.8's; raise it with that",
+      "matchPackageNames": ["com.google.code.gson:gson"],
+      "allowedVersions": "<=2.8.0"
+    },
+    {
       "description": "The cluster autoscaler follows the Kubernetes minor of the k3s pin in testing/images.properties (D-0255); raise it with that",
       "matchDepNames": ["registry.k8s.io/autoscaling/cluster-autoscaler"],
       "allowedVersions": "/^v1\\.37\\./"

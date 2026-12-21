@@ -1,5 +1,8 @@
 package io.ogwars.cloud.bukkit
 
+import io.ogwars.cloud.node.core.forwarding.ForwardingHandshake
+import io.ogwars.cloud.node.core.forwarding.ForwardingTokens
+import io.ogwars.cloud.node.core.forwarding.HandshakeVerdict
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.text.toLegacy

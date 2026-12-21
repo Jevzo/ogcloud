@@ -25,12 +25,15 @@ pandaspigot-api = "1.8.8-R0.1-20251003.170525-12"
 mockbukkit = "4.134.1"
 packetevents = "2.15.1"
 adventure = "5.2.0"
+# The oldest Gson a platform ships (PandaSpigot 1.8.8); node-core compiles against it, every platform provides it.
+gson = "2.8.0"
 viaversion-api = "5.13.2"
 
 [libraries]
 pandaspigot-api = { module = "com.hpfxd.pandaspigot:pandaspigot-api", version.ref = "pandaspigot-api" }
 packetevents-api = { module = "com.github.retrooper:packetevents-api", version.ref = "packetevents" }
 adventure-api = { module = "net.kyori:adventure-api", version.ref = "adventure" }
+gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper-api" }
 mockbukkit = { module = "org.mockbukkit.mockbukkit:mockbukkit-v26.3", version.ref = "mockbukkit" }
 velocity-api = { module = "com.velocitypowered:velocity-api", version.ref = "velocity-api" }

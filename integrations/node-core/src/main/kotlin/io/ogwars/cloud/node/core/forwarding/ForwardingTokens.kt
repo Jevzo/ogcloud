@@ -1,4 +1,4 @@
-package io.ogwars.cloud.bukkit
+package io.ogwars.cloud.node.core.forwarding
 
 import java.nio.file.Files
 import java.nio.file.Path

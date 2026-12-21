@@ -1,4 +1,4 @@
-package io.ogwars.cloud.bukkit
+package io.ogwars.cloud.node.core.forwarding
 
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf

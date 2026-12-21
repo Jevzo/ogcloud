@@ -1,4 +1,4 @@
-package io.ogwars.cloud.bukkit
+package io.ogwars.cloud.node.core.forwarding
 
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
