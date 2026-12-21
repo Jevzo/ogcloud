@@ -3,8 +3,6 @@ package deploytest
 import (
 	"fmt"
 	"net/netip"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -56,9 +54,8 @@ var (
 	intruder        = pod("default", "app", "anything")
 	internet        = endpoint{ip: "142.250.74.14"}
 	privateHost     = endpoint{ip: "10.20.30.40"}
-	// externalS3Cidrs in ci/hetzner.yaml.
+	// Hetzner Object Storage's data and backup endpoints (D-0166), public addresses without a CIDR list (D-0254).
 	objectStorage = endpoint{ip: "203.0.113.10"}
-	// backup.s3.cidrs in ci/hetzner.yaml (D-0166).
 	backupStorage = endpoint{ip: "198.51.100.10"}
 )
 
@@ -154,10 +151,14 @@ func TestNetworkPoliciesAllowOnlyWhatEachWorkloadUses(t *testing.T) {
 		tcp(api, tempo, 4318, true, "traces go to Tempo"),
 		tcp(backend, objectStorage, 443, true, "backends download templates from Hetzner Object Storage"),
 		tcp(postgresPod, backupStorage, 443, true, "PostgreSQL archives into the backup target (D-0166)"),
-		tcp(api, backupStorage, 443, false, "the API never reaches the backups"),
+		tcp(api, objectStorage, 443, true, "template uploads stream into Object Storage (D-0087)"),
+		tcp(controller, objectStorage, 443, true, "the controller stores the runtime bundles"),
 		tcp(backupJob, objectStorage, 443, true, "the template copy reads the data bucket"),
 		tcp(backupJob, backupStorage, 443, true, "the template copy writes the backup target"),
-		tcp(backupJob, internet, 443, false, "the template copy reaches nothing else"),
+		tcp(api, privateHost, 443, false, "S3's public egress excludes private ranges (D-0254)"),
+		tcp(backupJob, privateHost, 443, false, "S3's public egress excludes private ranges (D-0254)"),
+		tcp(api, internet, 80, false, "S3 is reached on 443 only"),
+		tcp(loadbalancer, internet, 443, false, "the load balancer never uses S3"),
 	} {
 		if got := monitored.allows(t, f.from, f.to, f.port, f.protocol); got != f.allowed {
 			t.Errorf("hetzner: %s -> %s :%d allowed %v, want %v: %s", describe(f.from), describe(f.to), f.port, got, f.allowed, f.why)
@@ -167,10 +168,8 @@ func TestNetworkPoliciesAllowOnlyWhatEachWorkloadUses(t *testing.T) {
 
 // Without Mojang's egress, for offline development, game pods reach S3's addresses and nothing else outside.
 func TestOfflineGamePodsReachNothingOutside(t *testing.T) {
-	offline := filepath.Join(t.TempDir(), "offline.yaml")
-	if err := os.WriteFile(offline, []byte("networkPolicies:\n  mojang: false\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	offline := valuesFile(t, "networkPolicies:\n  mojang: false\n  externalS3Cidrs: [203.0.113.10/32]\n"+
+		"backup:\n  s3:\n    cidrs: [198.51.100.10/32]\n")
 	objects := render(t, hetznerValues, offline)
 	for _, f := range []flow{
 		tcp(backend, objectStorage, 443, true, "backends download templates from Hetzner Object Storage"),
@@ -333,6 +332,21 @@ func describe(e endpoint) string {
 		return e.ip
 	}
 	return fmt.Sprintf("%s%v", e.namespace, e.labels)
+}
+
+// An external S3 with addresses of its own, say in a private network, is reached there and nowhere else (D-0254).
+func TestAnExternalS3WithCidrsIsReachedOnlyThere(t *testing.T) {
+	objects := render(t, chartDir+"/ci/external.yaml")
+	s3 := endpoint{ip: "198.51.100.20"}
+	for _, f := range []flow{
+		tcp(api, s3, 443, true, "the API reaches the S3 its CIDRs name"),
+		tcp(controller, s3, 443, true, "the controller reaches the S3 its CIDRs name"),
+		tcp(api, internet, 443, false, "with CIDRs named, no other public address"),
+	} {
+		if got := objects.allows(t, f.from, f.to, f.port, f.protocol); got != f.allowed {
+			t.Errorf("external: %s -> %s :%d allowed %v, want %v: %s", describe(f.from), describe(f.to), f.port, got, f.allowed, f.why)
+		}
+	}
 }
 
 // External dependencies are reached on the ports their addresses name, not only the defaults; Sentinel names the

@@ -81,6 +81,40 @@ func syncedKeysAreGenerated(t *testing.T, objects rendered) {
 	}
 }
 
+// An external S3's keys are the operator's, so bootstrap must take them from the seed; a generated pair would sit in
+// another folder under the same names, which one recursive sync cannot tell apart.
+func TestAnExternalS3TakesItsKeysFromTheSeed(t *testing.T) {
+	s3Keys := []string{"S3_ACCESS_KEY", "S3_SECRET_KEY"}
+	for _, values := range []string{chartDir + "/ci/hetzner.yaml", chartDir + "/ci/external.yaml"} {
+		t.Run(values, func(t *testing.T) {
+			setup := bootstrapConfig(t, render(t, values)).Infisical
+			for _, secret := range setup.Secrets {
+				if slices.Contains(s3Keys, secret.Name) {
+					t.Errorf("bootstrap generates %s for an external S3", secret.Name)
+				}
+			}
+			for _, key := range s3Keys {
+				if !slices.Contains(setup.Seed.RequiredKeys, key) {
+					t.Errorf("the seed need not bring %s for an external S3", key)
+				}
+			}
+		})
+	}
+}
+
+func TestNoKeyIsBothGeneratedAndSeeded(t *testing.T) {
+	for _, values := range valueSets(t) {
+		t.Run(values, func(t *testing.T) {
+			setup := bootstrapConfig(t, render(t, values)).Infisical
+			for _, secret := range setup.Secrets {
+				if slices.Contains(setup.Seed.RequiredKeys, secret.Name) {
+					t.Errorf("%s is generated and also required from the seed", secret.Name)
+				}
+			}
+		})
+	}
+}
+
 // secretsTheChartAccountsFor are the Secrets something in the release creates: Infisical syncs, cert-manager
 // certificates, the bootstrap root stage and plain Secrets such as the reviewer's token.
 func secretsTheChartAccountsFor(t *testing.T, objects rendered) []string {

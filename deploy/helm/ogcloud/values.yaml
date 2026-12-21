@@ -110,7 +110,8 @@ valkey:
   addresses: []
   sentinelMaster: ""
 s3:
-  # SeaweedFS in the cluster (D-0010), or an external S3 such as Hetzner Object Storage at endpoint.
+  # SeaweedFS in the cluster (D-0010), or an external S3 such as Hetzner Object Storage at endpoint, whose keys the
+  # bootstrap seed brings as S3_ACCESS_KEY and S3_SECRET_KEY.
   inCluster: true
   endpoint: ""
   region: us-east-1
@@ -195,8 +196,8 @@ networkPolicies:
     ports: [443, 6443]
   # Addresses of external PostgreSQL, Kafka and Valkey (D-0021).
   externalCidrs: [0.0.0.0/0, "::/0"]
-  # Addresses of an external S3 endpoint, required with one: game pods download templates from it, and
-  # anything wider would open more than S3 to their plugins (D-0154).
+  # Addresses of an external S3 endpoint, e.g. one in a private network. Empty, the pods that use S3 reach any public
+  # address on 443, since a public S3 such as Hetzner Object Storage has no fixed addresses (D-0254).
   externalS3Cidrs: []
   # Game pods reach Mojang's session servers and services on public :443 (D-0240); false for offline development.
   mojang: true
@@ -338,7 +339,7 @@ backup:
     endpoint: ""
     region: ""
     bucket: ""
-    # The target's addresses, for the NetworkPolicies.
+    # The target's addresses, for the NetworkPolicies; empty, any public address on port (D-0254).
     cidrs: []
     port: 443
     pathStyle: false

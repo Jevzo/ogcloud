@@ -26,12 +26,9 @@ admin:
 # Hetzner Object Storage (D-0010); Terraform creates the bucket (T-0802).
 s3:
   inCluster: false
-  endpoint: https://fsn1.your-objectstorage.com
-  region: fsn1
+  endpoint: https://nbg1.your-objectstorage.com
+  region: nbg1
   pathStyle: false
-networkPolicies:
-  # Terraform sets the Object Storage endpoint's addresses (T-0802).
-  externalS3Cidrs: [203.0.113.10/32]
 loadbalancer:
   service:
     annotations:
@@ -40,7 +37,7 @@ loadbalancer:
       # The load balancer takes client addresses only from PROXY headers its trustedProxies send (D-0118).
       load-balancer.hetzner.cloud/uses-proxyprotocol: "true"
   trustedProxies:
-    - 10.0.0.0/16
+    - 10.80.0.0/16
 edge:
   tls:
     letsEncrypt:
@@ -51,4 +48,3 @@ backup:
     endpoint: https://hel1.your-objectstorage.com
     region: hel1
     bucket: ogcloud-backups
-    cidrs: [198.51.100.0/24]
