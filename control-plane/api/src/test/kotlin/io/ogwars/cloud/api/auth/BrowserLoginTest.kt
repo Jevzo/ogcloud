@@ -193,21 +193,14 @@ class BrowserLoginTest(
         }
     }
 
-    /**
-     * Signs in with the password on a page of its own, redeems the code and returns the ID token. Here the API answers
-     * the app's callback by sending the page back to sign in, whose state request makes the login's first CSRF token
-     * since the sign-in and whose finished step continues to the app again, over and over. The page is closed once
-     * that request is answered, so neither its token nor its navigations race the test's own requests.
-     */
+    /** Signs in with the password on a page of its own, redeems the code and returns the ID token. */
     private fun signInAndRedeem(
         context: BrowserContext,
         username: String,
     ): String {
         val page = pageIn(context)
         page.navigate(authorizeUrl())
-        page.waitForResponse({ callbacks.isNotEmpty() && URI(it.url()).path == LoginPages.STATE_PATH }) {
-            signIn(page, username, TestUsers.PASSWORD)
-        }
+        signIn(page, username, TestUsers.PASSWORD)
         val code = callbackCode(page).shouldNotBeNull()
         page.close()
         return oauth
@@ -235,8 +228,9 @@ class BrowserLoginTest(
     private fun pageIn(context: BrowserContext): Page =
         context.newPage().apply {
             onRequest { request -> if (URI(request.url()).path == CALLBACK_PATH) callbacks += request.url() }
-            // The web app serves it in a cluster (D-0098); here the API alone would send the page to sign in.
-            route({ URI(it).path == ACCOUNT_PATH }) { it.fulfill(Route.FulfillOptions().setBody("account")) }
+            // The web app serves both in a cluster (D-0098). Here the API alone would send the page to sign in, and a
+            // signed-in page would continue to the app's callback again, navigating on its own while a test drives it.
+            route({ URI(it).path in WEB_APP_PATHS }) { it.fulfill(Route.FulfillOptions().setBody("web app")) }
             onConsoleMessage { message ->
                 if (message.text().contains("Content Security Policy")) refused += message.text()
             }
@@ -253,7 +247,7 @@ class BrowserLoginTest(
         page.waitForLoadState()
     }
 
-    /** The code of the next app callback; the API answers the callback itself with a redirect to sign in. */
+    /** The code of the next app callback. */
     private fun callbackCode(page: Page): String? {
         page.waitForCondition { callbacks.isNotEmpty() }
         return OAuthHttp.query(URI(callbacks.removeFirst()))["code"]
@@ -290,6 +284,7 @@ class BrowserLoginTest(
     companion object {
         private const val CALLBACK_PATH = "/auth/callback"
         private const val ACCOUNT_PATH = "/account"
+        private val WEB_APP_PATHS = setOf(CALLBACK_PATH, ACCOUNT_PATH)
         private val port = ServerSocket(0).use { it.localPort }
         private val origin = "http://localhost:$port"
 
