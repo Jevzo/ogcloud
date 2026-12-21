@@ -92,17 +92,32 @@
       "allowedVersions": "<19"
     },
     {
+      "description": "The cluster autoscaler follows the Kubernetes minor of the k3s pin in testing/images.properties (D-0255); raise it with that",
+      "matchDepNames": ["registry.k8s.io/autoscaling/cluster-autoscaler"],
+      "allowedVersions": "/^v1\\.37\\./"
+    },
+    {
       "description": "springdoc 3.2.1 and later drop the contract's required lists (D-0096, D-0246); lift this once they keep them",
       "matchPackageNames": ["org.springdoc:**"],
       "allowedVersions": "<3.2.1"
     },
     {
-      "description": "Every non-major update in one PR, twice a week (D-0256); last, so it wins over the named groups, which keep their majors together",
+      "description": "Every non-major update in one PR, twice a week (D-0256); after the named groups, so it wins over them, which keep their majors together",
       "matchUpdateTypes": ["minor", "patch", "digest"],
       "groupName": "all non-major dependencies",
       "groupSlug": "all-non-major",
       "semanticCommitType": "fix",
       "semanticCommitScope": "deps"
+    },
+    {
+      "description": "kube-hetzner's options change between releases, so each bump gets a PR of its own; after the batch rule, so it wins",
+      "matchDepNames": ["kube-hetzner/kube-hetzner/hcloud"],
+      "groupName": "kube-hetzner",
+      "groupSlug": "kube-hetzner",
+      "semanticCommitScope": "terraform",
+      "prBodyNotes": [
+        "Before merging, read this release's `variables.tf` and `kube.tf.example` completely against `deploy/terraform/modules/ogcloud-hetzner/cluster.tf` (AGENTS.md §14, D-0255), and check the add-on pins and the k3s line it reviews."
+      ]
     }
   ],
   "customManagers": [
@@ -130,6 +145,14 @@
       "managerFilePatterns": ["/^testing/images\\.properties$/"],
       "matchStrings": ["[a-z0-9-]+=(?<depName>[^:\\s]+):(?<currentValue>\\S+)"],
       "datasourceTemplate": "docker"
+    },
+    {
+      "description": "Versions in Terraform files that no Terraform manager reads, such as kube-hetzner's add-on pins, each under a renovate comment naming its source",
+      "customType": "regex",
+      "managerFilePatterns": ["/^deploy/terraform/.+\\.tf$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s*\\w+\\s*=\\s*\"(?<currentValue>[^\"]+)\""
+      ]
     },
     {
       "description": "Biome's config names the schema of its CLI version, pinned in the pnpm catalog",

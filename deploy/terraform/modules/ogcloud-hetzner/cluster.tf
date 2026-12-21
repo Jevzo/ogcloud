@@ -24,17 +24,22 @@ module "kube_hetzner" {
   k3s_version                      = local.k3s_version
   automatically_upgrade_kubernetes = false
   automatically_upgrade_os         = true
-  kured_version                    = "1.23.0"
+  # renovate: datasource=github-releases depName=kubereboot/kured
+  kured_version = "1.23.0"
   kured_options = {
     "reboot-days" = join(",", var.kured_window.days)
     "start-time"  = var.kured_window.start
     "end-time"    = var.kured_window.end
     "time-zone"   = var.kured_window.time_zone
   }
-  hetzner_ccm_version               = "v1.39.3"
-  hetzner_csi_version               = "v2.25.0"
+  # renovate: datasource=github-releases depName=hetznercloud/hcloud-cloud-controller-manager
+  hetzner_ccm_version = "v1.39.3"
+  # renovate: datasource=github-releases depName=hetznercloud/csi-driver
+  hetzner_csi_version = "v2.25.0"
+  # renovate: datasource=github-releases depName=rancher/system-upgrade-controller
   system_upgrade_controller_version = "v0.21.1"
-  cluster_autoscaler_version        = "v1.37.0"
+  # renovate: datasource=docker depName=registry.k8s.io/autoscaling/cluster-autoscaler
+  cluster_autoscaler_version = "v1.37.0"
 
   ingress_controller    = "none"
   enable_cert_manager   = false
