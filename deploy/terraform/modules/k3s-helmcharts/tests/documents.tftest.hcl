@@ -40,6 +40,21 @@ run "renders_every_document_but_monitoring" {
   }
 }
 
+# The installers apply the pinned CRDs first and forced (D-0244), then everything else.
+run "streams_the_crds_apart_from_the_rest" {
+  command = plan
+
+  assert {
+    condition     = output.crds == "kind: CustomResourceDefinition\n"
+    error_message = "the CRD stream is not the pinned manifests alone"
+  }
+
+  assert {
+    condition     = !strcontains(output.manifest, "CustomResourceDefinition") && strcontains(output.manifest, "\"kind\": \"HelmChart\"")
+    error_message = "the other stream holds the CRDs or misses the HelmCharts"
+  }
+}
+
 run "installs_monitoring_only_when_asked" {
   command = plan
 

@@ -47,11 +47,11 @@ module "helmcharts" {
 output "crds" {
   description = "The CRD manifests pinned in platform-deps.yaml, applied with --force-conflicts before the rest (D-0244)."
   sensitive   = true
-  value       = join("\n---\n", [for name, document in module.helmcharts.documents : document if startswith(name, "manifest-")])
+  value       = module.helmcharts.crds
 }
 
 output "manifest" {
   description = "Every other document in one stream; it holds the seed."
   sensitive   = true
-  value       = join("\n---\n", [for name, document in module.helmcharts.documents : document if !startswith(name, "manifest-")])
+  value       = module.helmcharts.manifest
 }

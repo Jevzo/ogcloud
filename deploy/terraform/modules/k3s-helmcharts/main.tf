@@ -88,6 +88,18 @@ locals {
   }
 }
 
+locals {
+  # Every manifest to apply at once, by file name.
+  documents = merge(
+    { "namespace.yaml" = yamlencode(local.namespace) },
+    { for name, manifest in data.http.manifest : "manifest-${name}.yaml" => manifest.response_body },
+    { for name, chart in local.platform_charts : "helmchart-${name}.yaml" => yamlencode(chart) },
+    { for name, config in local.chart_configs : "helmchartconfig-${name}.yaml" => yamlencode(config) },
+    { "ogcloud-values.yaml" = yamlencode(local.ogcloud_values), "helmchart-ogcloud.yaml" = yamlencode(local.ogcloud) },
+    length(var.seed) > 0 ? { "ogcloud-seed.yaml" = yamlencode(local.seed) } : {},
+  )
+}
+
 data "http" "manifest" {
   for_each = { for manifest in local.manifests : manifest.name => manifest }
 
