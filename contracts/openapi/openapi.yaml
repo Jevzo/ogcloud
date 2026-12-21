@@ -2988,6 +2988,7 @@ components:
           enum:
           - PAPER
           - PANDASPIGOT
+          - FOLIA
           - VELOCITY
           - FABRIC
           - NEOFORGE

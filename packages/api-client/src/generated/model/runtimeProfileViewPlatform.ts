@@ -11,6 +11,7 @@ export type RuntimeProfileViewPlatform = typeof RuntimeProfileViewPlatform[keyof
 export const RuntimeProfileViewPlatform = {
   PAPER: 'PAPER',
   PANDASPIGOT: 'PANDASPIGOT',
+  FOLIA: 'FOLIA',
   VELOCITY: 'VELOCITY',
   FABRIC: 'FABRIC',
   NEOFORGE: 'NEOFORGE',

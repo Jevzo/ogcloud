@@ -276,6 +276,7 @@ func runServers(args []string) error {
 	sources := map[string]profiles.ServerSource{
 		"paper":       profiles.FillBuilds{Client: client, BaseURL: *fill, Project: "paper", Repository: "PaperMC/Paper"},
 		"velocity":    profiles.FillBuilds{Client: client, BaseURL: *fill, Project: "velocity", Repository: "PaperMC/Velocity"},
+		"folia":       profiles.FillBuilds{Client: client, BaseURL: *fill, Project: "folia", Repository: "PaperMC/Folia"},
 		"pandaspigot": profiles.HpfxdBuilds{Client: client, BaseURL: *hpfxd},
 	}
 	return bumpPins("servers", *in, func(ctx context.Context, data []byte) ([]byte, []profiles.Bump, error) {

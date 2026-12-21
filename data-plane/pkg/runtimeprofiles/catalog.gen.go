@@ -18,6 +18,7 @@ const ServerPort = 25565
 const (
 	PlatformPaper       Platform = "paper"
 	PlatformPandaSpigot Platform = "pandaspigot"
+	PlatformFolia       Platform = "folia"
 	PlatformVelocity    Platform = "velocity"
 	PlatformFabric      Platform = "fabric"
 	PlatformNeoForge    Platform = "neoforge"
@@ -28,6 +29,7 @@ func All() []Profile {
 	return []Profile{
 		{ID: "paper-26.3", Platform: PlatformPaper, Role: RoleBackend, Version: "26.3", Protocol: 777, JavaVersion: 25},
 		{ID: "pandaspigot-1.8.8", Platform: PlatformPandaSpigot, Role: RoleBackend, Version: "1.8.8", Protocol: 47, JavaVersion: 25},
+		{ID: "folia-26.3", Platform: PlatformFolia, Role: RoleBackend, Version: "26.3", Protocol: 777, JavaVersion: 25},
 		{ID: "velocity-4.3.0", Platform: PlatformVelocity, Role: RoleProxy, Version: "4.3.0", Protocol: 0, JavaVersion: 25},
 	}
 }
@@ -44,7 +46,13 @@ func Overlays() []Overlay {
 		{Platform: PlatformPandaSpigot, File: "server.properties", Format: OverlayProperties, Key: "server-port", Value: "25565"},
 		{Platform: PlatformPandaSpigot, File: "server.properties", Format: OverlayProperties, Key: "white-list", Value: "false"},
 		{Platform: PlatformPandaSpigot, File: "spigot.yml", Format: OverlayYAML, Key: "settings.bungeecord", Value: "true"},
+		{Platform: PlatformFolia, File: "server.properties", Format: OverlayProperties, Key: "enforce-secure-profile", Value: "false"},
+		{Platform: PlatformFolia, File: "server.properties", Format: OverlayProperties, Key: "online-mode", Value: "false"},
+		{Platform: PlatformFolia, File: "server.properties", Format: OverlayProperties, Key: "server-port", Value: "25565"},
+		{Platform: PlatformFolia, File: "server.properties", Format: OverlayProperties, Key: "white-list", Value: "false"},
+		{Platform: PlatformFolia, File: "spigot.yml", Format: OverlayYAML, Key: "settings.bungeecord", Value: "true"},
 		{Platform: PlatformPaper, File: "eula.txt", Format: OverlayProperties, Key: "eula", Value: "true"},
 		{Platform: PlatformPandaSpigot, File: "eula.txt", Format: OverlayProperties, Key: "eula", Value: "true"},
+		{Platform: PlatformFolia, File: "eula.txt", Format: OverlayProperties, Key: "eula", Value: "true"},
 	}
 }

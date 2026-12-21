@@ -4,14 +4,28 @@ import com.destroystokyo.paper.event.server.ServerTickEndEvent
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
+import org.bukkit.plugin.Plugin
+
+/** A server's tick rate and time per tick, for heartbeats. */
+interface TickSource {
+    fun tps(): Double
+
+    fun mspt(): Double
+
+    /** Starts measuring for [plugin]; the server stops whatever it registered when the plugin is disabled. */
+    fun start(plugin: Plugin)
+}
 
 /**
- * Ticks per second and milliseconds per tick over the last [WINDOW] ticks, for heartbeats. Both Paper and
- * PandaSpigot fire [ServerTickEndEvent], so one measure serves both. [nanoTime] is the monotonic clock.
+ * Ticks per second and milliseconds per tick over the last [WINDOW] ticks. Paper and PandaSpigot fire
+ * [ServerTickEndEvent] for their one main thread, so one measure serves both. [nanoTime] is the monotonic clock.
  */
 class TickSampler(
     private val nanoTime: () -> Long = System::nanoTime,
-) : Listener {
+) : Listener,
+    TickSource {
+    override fun start(plugin: Plugin) = plugin.server.pluginManager.registerEvents(this, plugin)
+
     private val ends = LongArray(WINDOW)
     private val durations = DoubleArray(WINDOW)
     private var count = 0
@@ -30,7 +44,7 @@ class TickSampler(
 
     /** Measured up to now, not the last tick, so a hung main thread shows as falling TPS in the heartbeats. */
     @Synchronized
-    fun tps(): Double {
+    override fun tps(): Double {
         if (count < 2) return MAX_TPS
         val oldest = ends[if (count < WINDOW) 0 else next]
         val seconds = (nanoTime() - oldest) / NANOS_PER_SECOND
@@ -38,7 +52,7 @@ class TickSampler(
     }
 
     @Synchronized
-    fun mspt(): Double = if (count == 0) 0.0 else durations.take(count).average()
+    override fun mspt(): Double = if (count == 0) 0.0 else durations.take(count).average()
 
     private companion object {
         const val WINDOW = 100

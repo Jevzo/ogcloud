@@ -11,6 +11,7 @@ enum class Platform(
 ) {
     PAPER(ProfileRole.BACKEND, "plugins", "paper"),
     PANDASPIGOT(ProfileRole.BACKEND, "plugins", "pandaspigot"),
+    FOLIA(ProfileRole.BACKEND, "plugins", "paper"),
     VELOCITY(ProfileRole.PROXY, "plugins", "velocity"),
     FABRIC(ProfileRole.BACKEND, "mods", "fabric"),
     NEOFORGE(ProfileRole.BACKEND, "mods", "neoforge"),
@@ -26,6 +27,7 @@ object RuntimeProfiles {
         listOf(
             RuntimeProfile("paper-26.3", Platform.PAPER, "26.3", 777, 25),
             RuntimeProfile("pandaspigot-1.8.8", Platform.PANDASPIGOT, "1.8.8", 47, 25),
+            RuntimeProfile("folia-26.3", Platform.FOLIA, "26.3", 777, 25),
             RuntimeProfile("velocity-4.3.0", Platform.VELOCITY, "4.3.0", 0, 25),
         )
 
@@ -63,7 +65,7 @@ object RuntimeProfiles {
             ),
             RuntimePlugin(
                 "packetevents",
-                setOf(Platform.PAPER, Platform.PANDASPIGOT),
+                setOf(Platform.PAPER, Platform.PANDASPIGOT, Platform.FOLIA),
                 "packetevents.jar",
                 "2.15.1+spigot",
                 "https://cdn.modrinth.com/data/HYKaKraK/versions/qayhOCO2/packetevents-spigot-2.15.1.jar",

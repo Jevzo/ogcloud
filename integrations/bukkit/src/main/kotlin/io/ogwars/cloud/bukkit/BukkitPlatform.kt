@@ -20,7 +20,7 @@ class BukkitPlatform(
     private val tablist: TeamTablist,
     private val npcs: NpcHub,
     private val line: BukkitLine,
-    private val ticks: TickSampler,
+    private val ticks: TickSource,
     private val logger: Logger,
 ) : ServerPlatform {
     override fun onlinePlayers(): List<OnlinePlayer> =
