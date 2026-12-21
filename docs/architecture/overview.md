@@ -213,8 +213,21 @@ backups, orphaned objects).
   of its own (D-0188). Everything is applied at once and converges because every HelmChart
   retries a failed release (D-0159). `mise run test:k3s` proves it on a fresh k3d cluster at the pinned k3s; the
   `deploy/terraform/render` root serves clusters Terraform does not provision.
-- **Hetzner:** Terraform with the kube-hetzner module provisions the cluster and installs
-  OgCloud through those HelmChart resources; an optional WireGuard box guards admin access.
+- **Hetzner** (D-0250 to D-0255, built, not yet applied): `modules/ogcloud-hetzner` creates the network
+  (`10.80.0.0/16`) and hands it to kube-hetzner 3.4.0: three control planes, three system agents and the tainted
+  game pool under the cluster autoscaler, k3s at the line `testing/images.properties` pins, no ingress or cert-manager of
+  kube-hetzner's own. Terraform creates the edge load balancers (`ogcloud-https`, `ogcloud-minecraft`, and with the VPN
+  the private `ogcloud-admin`), which the cloud controller adopts by name, the Cloudflare records, and the Object
+  Storage buckets (minio provider, D-0251). kube-hetzner applies `k3s-helmcharts`' streams as two kustomizations, the
+  pinned CRDs first and forced (D-0244), then the HelmCharts, OgCloud's values (identical to the chart's
+  `ci/hetzner.yaml`, which a test enforces) and the seed with the operator's Object Storage keys. With the VPN
+  (`modules/vpn-box`, D-0045) the kube API sits behind a control-plane load balancer without a public interface, the
+  node firewalls admit the admin allowlist and the box until `lockdown`, then only the box and the break-glass list;
+  the box's SNI proxy is the only way to the admin load balancer, and peers come from `ogcloud-vpn-peer` on the box.
+  Without the VPN the kube API is the first control plane behind the allowlist. `examples/hetzner-basic` runs without
+  the VPN on local state; `envs/prod` runs it with its state on Object Storage in HEL1; `mise run hetzner:snapshots`
+  builds kube-hetzner's Leap Micro image with Packer. With an external S3 the pods that use it reach public :443
+  (D-0254).
 - **End-to-end suite:** `testing/e2e` (TypeScript on Node's test runner, mineflayer bots, D-0161) runs against the
   minikube dev profile, or any cluster named by `OGCLOUD_E2E_*`. `mise run seed` creates the first owner through the
   dashboard's setup wizard in Chromium (setup token, login pages with an authenticator enrolled, EULA; it fails on
