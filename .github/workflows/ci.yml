@@ -80,6 +80,7 @@ jobs:
               - deploy/platform-deps.yaml
               - deploy/namespace.yaml
               - testing/images.properties
+              - deploy/helm/ogcloud/ci/hetzner.yaml
 
   # Repository-wide gates: run on every change.
   baseline:

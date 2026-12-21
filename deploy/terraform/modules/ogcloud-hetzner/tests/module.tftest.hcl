@@ -209,6 +209,32 @@ run "gives_ogcloud_its_hetzner_values" {
   }
 }
 
+# The chart's ci/hetzner.yaml is this module's output for these inputs, so the chart's render tests and kubeconform
+# check what a Hetzner install really gets.
+run "renders_the_charts_hetzner_values" {
+  command = apply
+
+  variables {
+    buckets = { data = "ogcloud-data", backup = "ogcloud-backups" }
+    hostnames = {
+      public    = "cloud.example.com"
+      minecraft = "play.example.com"
+      infisical = "infisical.internal.example.com"
+      grafana   = "grafana.internal.example.com"
+    }
+  }
+
+  assert {
+    condition     = yamldecode(output.values.ogcloud[0]) == merge(yamldecode(file("../../../helm/ogcloud/ci/hetzner.yaml")), { admin = { gateway = { enabled = false } } })
+    error_message = "the module's OgCloud values differ from the chart's ci/hetzner.yaml"
+  }
+
+  assert {
+    condition     = yamldecode(output.values.ogcloud[1]) == { admin = yamldecode(file("../../../helm/ogcloud/ci/hetzner.yaml")).admin }
+    error_message = "the module's internal Gateway differs from the chart's ci/hetzner.yaml"
+  }
+}
+
 run "trusts_proxy_headers_from_the_network_only" {
   command = apply
 

@@ -1,9 +1,12 @@
-# Hetzner as Terraform installs it (D-0003): sized for D-0053, behind the Hetzner load balancer.
+# Hetzner as Terraform installs it (D-0003): exactly what modules/ogcloud-hetzner renders for the inputs in its test
+# `renders_the_charts_hetzner_values`, which keeps the two equal, so these render tests check the real install.
 publicOrigin: https://cloud.example.com
 minecraft:
   eulaAccepted: true
+image:
+  registry: ghcr.io/jevzo/ogcloud
 allowedImagePrefixes:
-  - ghcr.io/example/
+  - ghcr.io/jevzo/ogcloud/
 controller:
   pods:
     gamePool:
@@ -23,12 +26,17 @@ admin:
     enabled: true
     infisicalHost: infisical.internal.example.com
     grafanaHost: grafana.internal.example.com
-# Hetzner Object Storage (D-0010); Terraform creates the bucket (T-0802).
+# Hetzner Object Storage (D-0010, D-0251).
 s3:
   inCluster: false
   endpoint: https://nbg1.your-objectstorage.com
   region: nbg1
+  bucket: ogcloud-data
   pathStyle: false
+networkPolicies:
+  apiServer:
+    cidrs: [10.80.0.0/16]
+    ports: [443, 6443]
 loadbalancer:
   service:
     annotations:
