@@ -1,5 +1,17 @@
 pluginManagement {
     includeBuild("build-logic")
+    repositories {
+        gradlePluginPortal()
+        // build-logic's Loom, which the settings plugin below applies, is published only there (D-0269).
+        exclusiveContent {
+            forRepository { maven("https://maven.fabricmc.net/") { name = "fabric" } }
+            filter { includeGroupAndSubgroups("net.fabricmc") }
+        }
+    }
+}
+
+plugins {
+    id("ogcloud.mod-repositories")
 }
 
 dependencyResolutionManagement {
