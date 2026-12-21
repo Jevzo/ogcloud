@@ -7,6 +7,7 @@ set -eu
 /scripts/render-acl.sh
 sentinel_password="$(cat /secrets/root/SENTINEL_PASSWORD)"
 conf=/etc/sentinel/sentinel.conf
+# A failover whose election splits is tried again after 2 × failover-timeout (D-0258).
 {
   cat <<CONF
 port 0
@@ -26,7 +27,7 @@ sentinel auth-pass ${SENTINEL_MASTER} ${sentinel_password}
 sentinel sentinel-user ogcloud-sentinel
 sentinel sentinel-pass ${sentinel_password}
 sentinel down-after-milliseconds ${SENTINEL_MASTER} 5000
-sentinel failover-timeout ${SENTINEL_MASTER} 60000
+sentinel failover-timeout ${SENTINEL_MASTER} 15000
 sentinel parallel-syncs ${SENTINEL_MASTER} 1
 user default off
 CONF
