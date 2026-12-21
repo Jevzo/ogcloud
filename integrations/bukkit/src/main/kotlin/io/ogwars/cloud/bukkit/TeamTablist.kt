@@ -12,6 +12,7 @@ import java.util.UUID
 /**
  * Tablist names by rank, as v1: every player has a board of their own with one team per permission group, so the
  * tablist sorts by weight and shows each group's prefix and the colour its name format shows names in (D-0206).
+ * Synchronized, as Folia calls it from the player's region and turns it on or off from the global region.
  */
 class TeamTablist(
     private val server: Server,
@@ -19,9 +20,11 @@ class TeamTablist(
     private val texts: StoredTexts,
     private val rankOf: (UUID) -> Rank?,
 ) {
+    @Volatile
     var enabled = false
         private set
 
+    @Synchronized
     fun enable(on: Boolean) {
         if (on == enabled) return
         enabled = on
@@ -29,6 +32,7 @@ class TeamTablist(
     }
 
     /** A joining player sees everyone's teams, and everyone sees theirs. */
+    @Synchronized
     fun show(player: Player) {
         if (!enabled) return
         boards.open(player)
@@ -37,11 +41,13 @@ class TeamTablist(
     }
 
     /** A player's rank changed: their entry moves to the new team on every board. */
+    @Synchronized
     fun refresh(player: Player) {
         if (!enabled) return
         (others(player) + player).forEach { place(it, player) }
     }
 
+    @Synchronized
     fun remove(player: Player) {
         boards.forget(player)
         others(player).forEach { boards.leave(it, player.name) }

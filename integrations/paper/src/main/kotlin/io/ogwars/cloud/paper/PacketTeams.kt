@@ -3,7 +3,6 @@ package io.ogwars.cloud.paper
 import io.ogwars.cloud.bukkit.TeamBoards
 import io.ogwars.cloud.text.Color
 import io.ogwars.cloud.text.RichText
-import io.ogwars.cloud.text.nearestNamed
 import io.ogwars.cloud.text.toComponent
 import com.github.retrooper.packetevents.PacketEvents
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerTeams
@@ -72,8 +71,7 @@ internal class PacketTeams(
     private val boards = ConcurrentHashMap<UUID, Board>()
 
     override fun open(viewer: Player) {
-        boards.remove(viewer.uniqueId)?.let { removeAll(viewer, it) }
-        boards[viewer.uniqueId] = Board()
+        boards.put(viewer.uniqueId, Board())?.let { removeAll(viewer, it) }
     }
 
     override fun place(
@@ -84,8 +82,7 @@ internal class PacketTeams(
         nameColor: Color?,
     ) {
         val board = boards[viewer.uniqueId] ?: return
-        // White, as names show without a colour, so a team whose format lost its colour drops the old one.
-        val look = TeamLook(prefix.toComponent(), nameColor?.nearestNamed() ?: NamedTextColor.WHITE)
+        val look = TeamLook(prefix.toComponent(), teamColor(nameColor))
         synchronized(board) {
             leave(viewer, board, entry)
             when (board.looks[team]) {

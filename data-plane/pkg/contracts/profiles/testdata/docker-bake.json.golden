@@ -11,11 +11,25 @@
     "default": {
       "targets": [
         "paper-26_3",
+        "folia-26_3",
         "velocity-4_3_0"
       ]
     }
   },
   "target": {
+    "folia-26_3": {
+      "context": "images/server",
+      "target": "paper",
+      "args": {
+        "JVM_FLAGS": "-XX:+UseG1GC",
+        "SERVER_SHA256": "c6c4db65d72cad13f3c6b3ebb994298c787db4b71e849ce44153876b349a086e",
+        "SERVER_SOURCE": "https://github.com/PaperMC/Folia/commit/78a3f6279967dbc6dc26f7683e29ab7c35106861",
+        "SERVER_URL": "https://fill-data.papermc.io/v1/objects/c6c4db65d72cad13f3c6b3ebb994298c787db4b71e849ce44153876b349a086e/folia-26.3-31.jar"
+      },
+      "tags": [
+        "${REGISTRY}/folia:26.3-${VERSION}"
+      ]
+    },
     "paper-26_3": {
       "context": "images/server",
       "target": "paper",

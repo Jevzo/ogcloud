@@ -34,6 +34,7 @@ object RuntimeProfiles {
     /** The smallest memory limit a group of a platform may set (D-0177). */
     val MINIMUM_MEMORY_BYTES: Map<Platform, Long> =
         mapOf(
+            Platform.FOLIA to 1610612736L,
             Platform.PAPER to 1610612736L,
         )
 

@@ -9,6 +9,7 @@ import net.kyori.adventure.text.format.NamedTextColor
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
+import java.time.Duration
 import java.util.UUID
 
 class FoliaPathsTest {
@@ -70,7 +71,7 @@ class FoliaPathsTest {
 
     @Test
     fun `heartbeats report the slowest region holding players, and full speed without any`() {
-        val samples = RegionSamples()
+        val samples = RegionSamples(Duration.ofSeconds(10)) { now }
         samples.tps() shouldBe 20.0
         samples.mspt() shouldBe 0.0
 
@@ -85,4 +86,20 @@ class FoliaPathsTest {
         samples.tps() shouldBe 20.0
         samples.mspt() shouldBe 4.0
     }
+
+    @Test
+    fun `a region that stops answering falls behind from then on`() {
+        val samples = RegionSamples(Duration.ofSeconds(10)) { now }
+        samples.record(UUID.randomUUID(), 20.0, 5.0)
+
+        now += Duration.ofSeconds(10).toNanos()
+        samples.tps() shouldBe 20.0
+        samples.mspt() shouldBe 5.0
+
+        now += Duration.ofSeconds(30).toNanos()
+        samples.tps() shouldBe 5.0
+        samples.mspt() shouldBe 30_000.0
+    }
+
+    private var now = 0L
 }

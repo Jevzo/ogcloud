@@ -14,6 +14,11 @@ interface TickSource {
 
     /** Starts measuring for [plugin]; the server stops whatever it registered when the plugin is disabled. */
     fun start(plugin: Plugin)
+
+    companion object {
+        /** Minecraft's tick rate; no server reports more. */
+        const val MAX_TPS = 20.0
+    }
 }
 
 /**
@@ -45,10 +50,10 @@ class TickSampler(
     /** Measured up to now, not the last tick, so a hung main thread shows as falling TPS in the heartbeats. */
     @Synchronized
     override fun tps(): Double {
-        if (count < 2) return MAX_TPS
+        if (count < 2) return TickSource.MAX_TPS
         val oldest = ends[if (count < WINDOW) 0 else next]
         val seconds = (nanoTime() - oldest) / NANOS_PER_SECOND
-        return if (seconds <= 0) MAX_TPS else minOf(MAX_TPS, (count - 1) / seconds)
+        return if (seconds <= 0) TickSource.MAX_TPS else minOf(TickSource.MAX_TPS, (count - 1) / seconds)
     }
 
     @Synchronized
@@ -56,7 +61,6 @@ class TickSampler(
 
     private companion object {
         const val WINDOW = 100
-        const val MAX_TPS = 20.0
         const val NANOS_PER_SECOND = 1_000_000_000.0
     }
 }
