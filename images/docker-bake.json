@@ -28,9 +28,9 @@
         "LOADER_VERSION": "0.20.1",
         "MINECRAFT_VERSION": "26.3",
         "SERVER_LICENSE": "Apache-2.0",
-        "SERVER_SHA256": "61e035bf7bf70153e127440ce34de47c9036f0a2d0c65d1529454bd35ceefe4f",
+        "SERVER_SHA256": "156f5daf48d3a50157c79259cb5221ccb775a19ce7ccfb2ebc4c4284e2715f71",
         "SERVER_SOURCE": "https://github.com/FabricMC/fabric-loader/tree/0.20.1",
-        "SERVER_URL": "https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.1.2/fabric-installer-1.1.2.jar"
+        "SERVER_URL": "https://maven.fabricmc.net/net/fabricmc/fabric-installer/2.0.1/fabric-installer-2.0.1.jar"
       },
       "tags": [
         "${REGISTRY}/fabric:26.3-${VERSION}"
