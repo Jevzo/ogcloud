@@ -10,7 +10,6 @@ import io.ogwars.cloud.node.core.query.NodeQueries
 import io.ogwars.cloud.node.core.text.StoredTexts
 import io.ogwars.cloud.text.RichText
 import io.ogwars.cloud.text.toLegacy
-import com.github.retrooper.packetevents.protocol.player.User
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.mockk.every
@@ -23,6 +22,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.CompletableFuture.completedFuture
+import java.util.concurrent.CompletableFuture.failedFuture
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -30,15 +30,15 @@ import io.ogwars.cloud.contracts.node.v1.Npc as ManagedNpc
 import io.ogwars.cloud.sdk.RoutingStrategy as SdkRoutingStrategy
 
 /** Records what each player was sent. */
-class RecordingPackets : NpcPackets {
+class RecordingPackets : NpcPackets<Unit> {
     val sent = mutableListOf<String>()
 
-    override fun prepare(user: User) {
+    override fun prepare(connection: Unit) {
         sent += "prepare"
     }
 
     override fun spawn(
-        user: User,
+        connection: Unit,
         npc: ShownNpc,
         lines: List<RichText>,
     ) {
@@ -46,7 +46,7 @@ class RecordingPackets : NpcPackets {
     }
 
     override fun rename(
-        user: User,
+        connection: Unit,
         lineId: Int,
         text: RichText,
     ) {
@@ -54,7 +54,7 @@ class RecordingPackets : NpcPackets {
     }
 
     override fun look(
-        user: User,
+        connection: Unit,
         npc: ShownNpc,
         yaw: Float,
         pitch: Float,
@@ -63,7 +63,7 @@ class RecordingPackets : NpcPackets {
     }
 
     override fun despawn(
-        user: User,
+        connection: Unit,
         npc: ShownNpc,
     ) {
         sent += "despawn ${npc.spec.id}"
@@ -133,7 +133,7 @@ class NpcHubTest {
     private fun viewer(
         x: Double,
         world: String = "world",
-    ) = NpcViewer(steve, NpcLocation(world, x, 64.0, 0.0), mockk(relaxed = true))
+    ) = NpcViewer(steve, NpcLocation(world, x, 64.0, 0.0), Unit)
 
     @Test
     fun `managed NPCs show to players near them, and leave when they walk away or change worlds`() {
@@ -147,6 +147,29 @@ class NpcHubTest {
 
         packets.sent shouldContainExactly
             listOf("prepare", "spawn $shopId [§aBedwars, 0 playing on 0]", "look $shopId", "despawn $shopId")
+    }
+
+    @Test
+    fun `a refresh that cannot load the NPCs keeps the ones shown`() {
+        npcs += shop
+        hub.reload().join()
+        every { queries.npcs("lobby") } returns failedFuture(IllegalStateException("gateway gone"))
+
+        hub.refresh()
+
+        hub.shownIds() shouldContainExactly listOf(shopId)
+    }
+
+    @Test
+    fun `after a respawn the player's NPCs are sent again, but not their hiding team`() {
+        npcs += shop
+        hub.reload().join()
+        hub.moved(viewer(30.0))
+        packets.sent.clear()
+
+        hub.reset(viewer(30.0))
+
+        packets.sent shouldContainExactly listOf("spawn $shopId [§aBedwars, 0 playing on 0]")
     }
 
     @Test

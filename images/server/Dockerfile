@@ -6,17 +6,18 @@ FROM eclipse-temurin:25.0.5_8-jre-noble@sha256:a98128a57de944a72bd31fbc79b898edd
 ARG SERVER_URL
 ARG SERVER_SHA256
 ARG SERVER_SOURCE
+ARG SERVER_LICENSE
 ARG JVM_FLAGS
 # WORKDIR creates the directory; ADD would give it the jar's mode, leaving it unreadable for the server's user.
 WORKDIR /opt/ogcloud/server
 ADD --chmod=0644 --checksum=sha256:${SERVER_SHA256} ${SERVER_URL} server.jar
 COPY --chmod=0755 start.sh /opt/ogcloud/start.sh
-COPY licenses/ /licenses/
-# The platform is GPL-3.0, so the image says where its exact source is (D-0046). /data belongs to the server's
-# user (uid 1000, as the controller's pods run) for runs without a mounted volume.
+COPY licenses/${SERVER_LICENSE}.txt /licenses/
+# The image says where the platform's exact source is, under the license the catalog names (D-0046). /data belongs
+# to the server's user (uid 1000, as the controller's pods run) for runs without a mounted volume.
 RUN printf '%s\n' \
       "This image contains a server built from ${SERVER_SOURCE}," \
-      "licensed under the GNU General Public License v3 (GPL-3.0.txt). Its complete corresponding source is" \
+      "licensed under ${SERVER_LICENSE} (${SERVER_LICENSE}.txt). Its complete corresponding source is" \
       "at that address; if it ever becomes unavailable there, ask the OgCloud maintainers for a copy at" \
       "https://github.com/Jevzo/ogcloud/issues." > /licenses/SOURCE.txt \
  && install -d -o 1000 -g 1000 /data
@@ -44,4 +45,19 @@ USER 1000:1000
 
 FROM base AS velocity
 ENV SERVER_ARGS="-jar /opt/ogcloud/server/server.jar"
+USER 1000:1000
+
+FROM base AS fabric
+ARG LOADER_VERSION
+ARG MINECRAFT_VERSION
+# Fabric's installer fetches Mojang's server and the loader's libraries here, and the server's bundler unpacks its
+# own libraries next to them, once, so pods never download (D-0139). The pinned download is the installer.
+WORKDIR /opt/ogcloud/server
+RUN mv server.jar fabric-installer.jar \
+ && java -jar fabric-installer.jar server -mcversion "${MINECRAFT_VERSION}" -loader "${LOADER_VERSION}" \
+      -downloadMinecraft -dir /opt/ogcloud/server \
+ && rm fabric-installer.jar \
+ && java -DbundlerRepoDir=/opt/ogcloud/server -jar server.jar --help > /dev/null
+WORKDIR /data
+ENV SERVER_ARGS="-DbundlerRepoDir=/opt/ogcloud/server -Dfabric.gameJarPath=/opt/ogcloud/server/server.jar -jar /opt/ogcloud/server/fabric-server-launch.jar nogui"
 USER 1000:1000

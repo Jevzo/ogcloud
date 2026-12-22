@@ -37,6 +37,7 @@ jvmFlags:
     - -XX:MaxTenuringThreshold=1
   pandaspigot: *backend
   folia: *backend
+  fabric: *backend
   velocity:
     - -XX:InitialRAMPercentage=60
     - -XX:MaxRAMPercentage=60
@@ -55,8 +56,9 @@ minimumMemory:
 
 # Every platform OgCloud knows, with what differs between them; codegen turns them into the Go constants and the
 # Kotlin Platform enum. `servers` prefixes the platform's server jar downloads, `stage` is its stage in
-# images/server/Dockerfile, `bundle` the server directory its runtime bundle's jars go to (D-0079), and
-# `integration` names OgCloud's own jar for it, ogcloud-<integration>.jar.
+# images/server/Dockerfile, `bundle` the server directory its runtime bundle's jars go to (D-0079), `integration`
+# names OgCloud's own jar for it, ogcloud-<integration>.jar, and `license` the server's own license, which the image's
+# source note names (D-0046). An `installer` platform downloads an installer and pins a loader version, not a build.
 platforms:
   - id: paper
     name: Paper
@@ -65,6 +67,7 @@ platforms:
     stage: paper
     bundle: plugins
     integration: paper
+    license: GPL-3.0
   - id: pandaspigot
     name: PandaSpigot
     role: backend
@@ -72,6 +75,7 @@ platforms:
     stage: pandaspigot
     bundle: plugins
     integration: pandaspigot
+    license: GPL-3.0
   # Folia is Paper's region-threaded fork: Paper's image stage and Paper's plugin, which runs on both (D-0135).
   - id: folia
     name: Folia
@@ -80,6 +84,7 @@ platforms:
     stage: paper
     bundle: plugins
     integration: paper
+    license: GPL-3.0
   - id: velocity
     name: Velocity
     role: proxy
@@ -87,6 +92,7 @@ platforms:
     stage: velocity
     bundle: plugins
     integration: velocity
+    license: GPL-3.0
   - id: fabric
     name: Fabric
     role: backend
@@ -94,6 +100,8 @@ platforms:
     stage: fabric
     bundle: mods
     integration: fabric
+    license: Apache-2.0
+    installer: true
   - id: neoforge
     name: NeoForge
     role: backend
@@ -101,6 +109,8 @@ platforms:
     stage: neoforge
     bundle: mods
     integration: neoforge
+    license: LGPL-2.1
+    installer: true
 
 # Each profile's server jar is baked into its image (D-0046) and patched there (D-0139). `codegen servers`
 # moves build, url, sha256 and source to the newest stable build of the profile's version.
@@ -135,6 +145,17 @@ profiles:
       url: https://fill-data.papermc.io/v1/objects/c6c4db65d72cad13f3c6b3ebb994298c787db4b71e849ce44153876b349a086e/folia-26.3-31.jar
       sha256: c6c4db65d72cad13f3c6b3ebb994298c787db4b71e849ce44153876b349a086e
       source: https://github.com/PaperMC/Folia/commit/78a3f6279967dbc6dc26f7683e29ab7c35106861
+  # Fabric's installer pins the loader; the image installs Minecraft's server with it, so pods never download.
+  - id: fabric-26.3
+    platform: fabric
+    version: "26.3"
+    protocol: 777
+    java: 25
+    server:
+      loader: 0.20.1
+      url: https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.1.2/fabric-installer-1.1.2.jar
+      sha256: 61e035bf7bf70153e127440ce34de47c9036f0a2d0c65d1529454bd35ceefe4f
+      source: https://github.com/FabricMC/fabric-loader/tree/0.20.1
   - id: velocity-4.3.0
     platform: velocity
     version: "4.3.0"
@@ -173,6 +194,22 @@ plugins:
     version: "2.15.1+spigot"
     url: https://cdn.modrinth.com/data/HYKaKraK/versions/qayhOCO2/packetevents-spigot-2.15.1.jar
     sha512: 778350591da94d0bfe81641310a0707c66d5965dd42af65f92ceaedd079266c40a79afb3736968e18bd045b578fce79f692663cff69438e0d00fc945dd8545ae
+
+  # The mods OgCloud's Fabric mod needs; each is built for one Minecraft line.
+  - id: fabric-api
+    platforms: [fabric]
+    file: fabric-api.jar
+    version: "0.170.0+26.3"
+    minecraft: "26.3"
+    url: https://cdn.modrinth.com/data/P7dR8mSH/versions/uim1dISX/fabric-api-0.170.0%2B26.3.jar
+    sha512: a6788f663f7ab3744611952a1515d61373beb09d8db2f2646003c0260773da8300f6081eb8b67d485a2a7472b42093b85fb8fade63c4cd0284e24c755c49e854
+  - id: fabric-permissions-api
+    platforms: [fabric]
+    file: fabric-permissions-api.jar
+    version: "0.7.2"
+    minecraft: "26.3"
+    url: https://cdn.modrinth.com/data/lzVo0Dll/versions/SxNeefOw/fabric-permissions-api-0.7.2.jar
+    sha512: 35a52f4be6da34d43e7f0b1b6852f774b95a5ce64466837551d88dee7ca9e9514a5a895123282ea11c439d6e4fea8d9ba9f2d15ad23c0c74f6d9e11dfdc9b019
 
 # Settings the template loader writes into server files on every start (D-0119), so BungeeGuard forwarding
 # (D-0065) works whatever the template holds; the proxies decide who may join, so backends keep no whitelist (Minecraft
@@ -217,6 +254,15 @@ overlays:
     format: yaml
     set:
       settings.bungeecord: "true"
+  # Fabric checks BungeeGuard in OgCloud's own mixin (D-0261), so it needs only vanilla's settings.
+  - platform: fabric
+    file: server.properties
+    format: properties
+    set:
+      online-mode: "false"
+      enforce-secure-profile: "false"
+      white-list: "false"
+      server-port: ${serverPort}
 # Servers start only after the network's owner accepted the Minecraft EULA (D-0100, D-0101), so every backend
 # start accepts it on their behalf (D-0139).
   - platform: paper
@@ -230,6 +276,11 @@ overlays:
     set:
       eula: "true"
   - platform: folia
+    file: eula.txt
+    format: properties
+    set:
+      eula: "true"
+  - platform: fabric
     file: eula.txt
     format: properties
     set:

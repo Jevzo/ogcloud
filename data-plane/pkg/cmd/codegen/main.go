@@ -269,6 +269,7 @@ func runServers(args []string) error {
 	in := flags.String("in", "", "path to runtime-profiles.yaml")
 	fill := flags.String("fill-api", "https://fill.papermc.io", "PaperMC Fill API base URL")
 	hpfxd := flags.String("hpfxd-api", "https://downloads.hpfxd.com", "hpfxd downloads API base URL")
+	fabric := flags.String("fabric-api", "https://meta.fabricmc.net", "Fabric meta API base URL")
 	if err := flags.Parse(args); err != nil {
 		return fmt.Errorf("parse flags: %w", err)
 	}
@@ -278,6 +279,7 @@ func runServers(args []string) error {
 		"velocity":    profiles.FillBuilds{Client: client, BaseURL: *fill, Project: "velocity", Repository: "PaperMC/Velocity"},
 		"folia":       profiles.FillBuilds{Client: client, BaseURL: *fill, Project: "folia", Repository: "PaperMC/Folia"},
 		"pandaspigot": profiles.HpfxdBuilds{Client: client, BaseURL: *hpfxd},
+		"fabric":      profiles.FabricBuilds{Client: client, BaseURL: *fabric},
 	}
 	return bumpPins("servers", *in, func(ctx context.Context, data []byte) ([]byte, []profiles.Bump, error) {
 		return profiles.UpdateServers(ctx, data, sources)

@@ -1,8 +1,8 @@
 package io.ogwars.cloud.legacy
 
 import io.ogwars.cloud.bukkit.BackendNode
+import io.ogwars.cloud.bukkit.LegacyNpcPackets
 import io.ogwars.cloud.bukkit.enableOrStop
-import io.ogwars.cloud.npc.LegacyNpcPackets
 import org.bukkit.plugin.java.JavaPlugin
 
 /** OgCloud's PandaSpigot 1.8.8 plugin; everything it shares with Paper lives in the bukkit module (D-0138). */

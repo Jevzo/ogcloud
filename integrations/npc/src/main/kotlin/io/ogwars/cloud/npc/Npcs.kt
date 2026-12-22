@@ -1,6 +1,5 @@
 package io.ogwars.cloud.npc
 
-import com.github.retrooper.packetevents.protocol.player.User
 import java.util.UUID
 
 data class NpcLocation(
@@ -25,11 +24,11 @@ data class NpcSkin(
     val signature: String,
 )
 
-/** A player who may see NPCs: where they stand and their PacketEvents connection. */
-data class NpcViewer(
+/** A player who may see NPCs: where they stand and the [connection] the platform's [NpcPackets] send to. */
+data class NpcViewer<C>(
     val uuid: UUID,
     val location: NpcLocation,
-    val user: User,
+    val connection: C,
 )
 
 /** What an NPC shows and what a click does; [title] and [subtitle] are tag texts (D-0200), blank lines are left out. */

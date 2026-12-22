@@ -2,12 +2,13 @@ package io.ogwars.cloud.npc
 
 import io.ogwars.cloud.contracts.events.v1.ServerState
 import io.ogwars.cloud.node.core.query.NodeQueries
+import io.ogwars.cloud.node.core.runtime.NodePod
+import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.node.core.text.StoredTexts
 import io.ogwars.cloud.sdk.RoutingStrategy
 import io.ogwars.cloud.text.Placeholders
 import io.ogwars.cloud.text.RichText
 import io.ogwars.cloud.text.toPlain
-import com.github.retrooper.packetevents.protocol.player.UserProfile
 import java.lang.System.Logger.Level.WARNING
 import java.time.Clock
 import java.time.Duration
@@ -39,8 +40,8 @@ fun interface GroupTransfer {
  * Every NPC on this server (D-0136): the group's managed NPCs and plugins' runtime NPCs, shown to players near them,
  * turning to those close by and running clicks. Safe from any thread: changes and moves take one lock.
  */
-class NpcHub(
-    private val packets: NpcPackets,
+class NpcHub<C>(
+    private val packets: NpcPackets<C>,
     private val queries: NodeQueries,
     private val groupId: String,
     private val transfers: GroupTransfer,
@@ -50,7 +51,7 @@ class NpcHub(
 ) {
     private val shown = ConcurrentHashMap<String, ShownNpc>()
     private val managed = ConcurrentHashMap<String, ManagedNpc>()
-    private val viewers = ConcurrentHashMap<UUID, Viewing>()
+    private val viewers = ConcurrentHashMap<UUID, Viewing<C>>()
     private val counts = ConcurrentHashMap<String, Pair<Int, Int>>()
     private val lastClick = ConcurrentHashMap<UUID, Instant>()
     private val entityIds = AtomicInteger(FIRST_ENTITY_ID)
@@ -63,8 +64,8 @@ class NpcHub(
     private var lastReload: CompletableFuture<Unit> = CompletableFuture.completedFuture(Unit)
 
     /** What one player sees. */
-    private class Viewing(
-        @Volatile var viewer: NpcViewer,
+    private class Viewing<C>(
+        @Volatile var viewer: NpcViewer<C>,
     ) {
         val npcs: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
@@ -109,6 +110,17 @@ class NpcHub(
             lastReload
         }
 
+    /** [reload] for every NPC announcement and Welcome (D-0104); a failure is logged and the next one loads them. */
+    fun refresh() {
+        reload().whenComplete { _, error ->
+            if (error !=
+                null
+            ) {
+                log.log(WARNING, "Could not load the group's NPCs", error)
+            }
+        }
+    }
+
     /** Starts refreshing the live counts the NPCs' text shows; a failed round is logged and the next one runs. */
     fun start() {
         val refresh =
@@ -117,10 +129,17 @@ class NpcHub(
     }
 
     /** A player joined, moved or changed world. */
-    fun moved(viewer: NpcViewer) =
+    fun moved(viewer: NpcViewer<C>) =
         synchronized(lock) {
             val viewing = viewers.computeIfAbsent(viewer.uuid) { Viewing(viewer) }.also { it.viewer = viewer }
             shown.values.forEach { npc -> sync(viewing, npc) }
+        }
+
+    /** The player's client dropped every entity, as after a respawn: their NPCs go out again; teams stay. */
+    fun reset(viewer: NpcViewer<C>) =
+        synchronized(lock) {
+            viewers[viewer.uuid]?.npcs?.clear()
+            moved(viewer)
         }
 
     fun left(player: UUID) {
@@ -147,13 +166,16 @@ class NpcHub(
             val previous = shown[spec.id]
             val bodyId = previous?.bodyId ?: entityIds.getAndIncrement()
             // The profile name only has to be unique and at most 16 characters; the team hides it (NpcPackets.TEAM).
-            val name = previous?.profile?.name ?: (PROFILE_PREFIX + bodyId.toString(Character.MAX_RADIX))
-            val profile = UserProfile(previous?.profile?.uuid ?: UUID.randomUUID(), name, NpcPackets.skin(spec))
+            val name = previous?.profileName ?: (PROFILE_PREFIX + bodyId.toString(Character.MAX_RADIX))
             val lineIds = lines(spec).indices.map { previous?.lineIds?.getOrNull(it) ?: entityIds.getAndIncrement() }
-            val current = ShownNpc(spec, bodyId, profile, lineIds)
+            val current = ShownNpc(spec, bodyId, previous?.profileId ?: UUID.randomUUID(), name, lineIds)
             shown[spec.id] = current
             viewers.values.forEach { viewing ->
-                if (previous != null && viewing.npcs.remove(spec.id)) packets.despawn(viewing.viewer.user, previous)
+                if (previous != null &&
+                    viewing.npcs.remove(spec.id)
+                ) {
+                    packets.despawn(viewing.viewer.connection, previous)
+                }
                 sync(viewing, current)
             }
         }
@@ -161,14 +183,14 @@ class NpcHub(
     fun remove(id: String) {
         synchronized(lock) {
             val npc = shown.remove(id) ?: return
-            viewers.values.filter { it.npcs.remove(id) }.forEach { packets.despawn(it.viewer.user, npc) }
+            viewers.values.filter { it.npcs.remove(id) }.forEach { packets.despawn(it.viewer.connection, npc) }
         }
     }
 
     fun shownIds(): Set<String> = shown.keys.toSet()
 
     private fun sync(
-        viewing: Viewing,
+        viewing: Viewing<C>,
         npc: ShownNpc,
     ) {
         val viewer = viewing.viewer
@@ -177,27 +199,27 @@ class NpcHub(
                 npc.spec.location.distanceSquared(viewer.location) <= VIEW_DISTANCE * VIEW_DISTANCE
         when {
             near && viewing.npcs.add(npc.spec.id) -> spawn(viewing, npc)
-            !near && viewing.npcs.remove(npc.spec.id) -> packets.despawn(viewer.user, npc)
+            !near && viewing.npcs.remove(npc.spec.id) -> packets.despawn(viewer.connection, npc)
         }
         if (near && npc.spec.lookAtPlayers &&
             npc.spec.location.distanceSquared(viewer.location) <= LOOK_RADIUS * LOOK_RADIUS
         ) {
             val (yaw, pitch) = facing(npc.spec.location, viewer.location)
-            packets.look(viewer.user, npc, yaw, pitch)
+            packets.look(viewer.connection, npc, yaw, pitch)
         }
     }
 
     private fun spawn(
-        viewing: Viewing,
+        viewing: Viewing<C>,
         npc: ShownNpc,
     ) {
-        val user = viewing.viewer.user
+        val connection = viewing.viewer.connection
         if (!viewing.prepared) {
-            packets.prepare(user)
+            packets.prepare(connection)
             viewing.prepared = true
         }
-        packets.spawn(user, npc, lines(npc.spec))
-        scheduler.schedule({ packets.unlist(user, npc) }, UNLIST_AFTER.toMillis(), TimeUnit.MILLISECONDS)
+        packets.spawn(connection, npc, lines(npc.spec))
+        scheduler.schedule({ packets.unlist(connection, npc) }, UNLIST_AFTER.toMillis(), TimeUnit.MILLISECONDS)
     }
 
     private fun applyManaged(npcs: List<ManagedNpc>) =
@@ -232,7 +254,7 @@ class NpcHub(
             shown.values.filter { it.spec.countsOf == group }.forEach { npc ->
                 val texts = lines(npc.spec)
                 viewers.values.filter { npc.spec.id in it.npcs }.forEach { viewing ->
-                    npc.lineIds.zip(texts).forEach { (id, text) -> packets.rename(viewing.viewer.user, id, text) }
+                    npc.lineIds.zip(texts).forEach { (id, text) -> packets.rename(viewing.viewer.connection, id, text) }
                 }
             }
         }
@@ -330,3 +352,18 @@ class NpcHub(
         }
     }
 }
+
+/** The hub a backend node runs: the pod's queries, group, scheduler and texts, with transfers through the SDK. */
+fun <C> NodePod.npcHub(
+    packets: NpcPackets<C>,
+    runtime: () -> ServerRuntime,
+): NpcHub<C> =
+    NpcHub(
+        packets,
+        connection.queries,
+        identity.groupId,
+        { player, group, strategy -> runtime().api.transferPlayerToGroup(player, group, strategy) },
+        scheduler,
+        Clock.systemUTC(),
+        texts,
+    )

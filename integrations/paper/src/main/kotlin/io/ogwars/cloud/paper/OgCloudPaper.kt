@@ -1,10 +1,10 @@
 package io.ogwars.cloud.paper
 
 import io.ogwars.cloud.bukkit.BackendNode
+import io.ogwars.cloud.bukkit.ModernNpcPackets
 import io.ogwars.cloud.bukkit.ScoreboardBoards
 import io.ogwars.cloud.bukkit.TickSampler
 import io.ogwars.cloud.bukkit.enableOrStop
-import io.ogwars.cloud.npc.ModernNpcPackets
 import org.bukkit.plugin.java.JavaPlugin
 
 /**
@@ -26,7 +26,7 @@ class OgCloudPaper : JavaPlugin() {
                     ModernNpcPackets(),
                     pluginMeta.version,
                     ticks = if (folia) RegionTicks() else TickSampler(),
-                    boards = if (folia) PacketTeams() else ScoreboardBoards(server, line),
+                    boards = if (folia) foliaTeams() else ScoreboardBoards(server, line),
                 ).also { node = it }
             server.maxPlayers = started.identity.maxPlayers
             started.start(PaperChat(started.runtime))

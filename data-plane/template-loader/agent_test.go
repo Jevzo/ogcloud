@@ -135,7 +135,8 @@ func startAgent(t *testing.T, promoted, pushOnShutdown bool) (*Agent, *fakeGatew
 	files := map[string]string{
 		"server.properties": "motd=hi", "world/level.dat": "level", "world/session.lock": "lock",
 		"plugins/Essentials.jar": "group", "plugins/ogcloud.jar": "bundle", "logs/latest.log": "log",
-		"cache/mojang.jar": "cache", ".ogcloud/bundle.txt": "plugins/ogcloud.jar\n",
+		"cache/mojang.jar": "cache", ".fabric/processedMods/fabric-api.jar": "fabric cache",
+		".ogcloud/bundle.txt": "plugins/ogcloud.jar\n",
 	}
 	for name, content := range files {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {

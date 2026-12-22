@@ -3,19 +3,23 @@ package io.ogwars.cloud.bukkit
 import io.ogwars.cloud.contracts.PodEnv
 import io.ogwars.cloud.contracts.events.v1.NodeType
 import io.ogwars.cloud.node.core.command.CommandTree
+import io.ogwars.cloud.node.core.format.TeamBoards
+import io.ogwars.cloud.node.core.format.TeamTablist
+import io.ogwars.cloud.node.core.forwarding.ForwardingTokens
 import io.ogwars.cloud.node.core.runtime.NodePod
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.npc.HubRuntimeNpcs
-import io.ogwars.cloud.npc.NpcClicks
 import io.ogwars.cloud.npc.NpcCommands
-import io.ogwars.cloud.npc.NpcHub
 import io.ogwars.cloud.npc.NpcPackets
+import io.ogwars.cloud.npc.npcHub
 import io.ogwars.cloud.sdk.OgCloud
 import io.ogwars.cloud.sdk.OgCloudInternalApi
 import com.github.retrooper.packetevents.PacketEvents
 import com.github.retrooper.packetevents.event.PacketListenerPriority
+import com.github.retrooper.packetevents.protocol.player.User
 import org.bukkit.Server
+import org.bukkit.entity.Player
 import org.bukkit.event.Listener
 import org.bukkit.plugin.Plugin
 import java.nio.file.Path
@@ -30,25 +34,16 @@ import java.util.logging.Logger
 class BackendNode(
     private val plugin: Plugin,
     private val line: BukkitLine,
-    npcPackets: NpcPackets,
+    npcPackets: NpcPackets<User>,
     integrationVersion: String,
     private val ticks: TickSource = TickSampler(),
-    boards: TeamBoards = ScoreboardBoards(plugin.server, line),
+    boards: TeamBoards<Player> = ScoreboardBoards(plugin.server, line),
 ) : AutoCloseable {
     private val server = plugin.server
     private val pod = NodePod(NodeType.NODE_TYPE_BACKEND, integrationVersion)
     val identity = pod.identity
-    private val tablist = TeamTablist(server, boards, pod.texts) { runtime.permissions.rank(it) }
-    private val npcs =
-        NpcHub(
-            npcPackets,
-            pod.connection.queries,
-            identity.groupId,
-            { player, group, strategy -> runtime.api.transferPlayerToGroup(player, group, strategy) },
-            pod.scheduler,
-            Clock.systemUTC(),
-            pod.texts,
-        )
+    private val tablist = TeamTablist(BukkitPlayers(server), boards, pod.texts) { runtime.permissions.rank(it) }
+    private val npcs = pod.npcHub(npcPackets) { runtime }
     private val npcClicks =
         PacketEvents.getAPI().eventManager.registerListener(
             NpcClicks(npcs),
@@ -57,7 +52,7 @@ class BackendNode(
     val runtime: ServerRuntime =
         ServerRuntime(
             identity,
-            BukkitPlatform(server, identity.serverId, tablist, npcs, line, ticks, plugin.logger),
+            BukkitPlatform(server, identity.serverId, tablist, npcs, line, ticks),
             pod.connection.queries,
             pod.messages,
             pod.texts,

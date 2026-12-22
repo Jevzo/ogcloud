@@ -3005,6 +3005,11 @@ components:
         javaVersion:
           type: integer
           format: int32
+        minimumMemoryBytes:
+          type:
+          - integer
+          - "null"
+          format: int64
         artifacts:
           type: array
           items:

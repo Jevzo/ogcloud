@@ -10,10 +10,10 @@ jvmFlags:
 minimumMemory:
   paper: 1536Mi
 platforms:
-  - {id: paper, name: Paper, role: backend, servers: https://fill-data.papermc.io/, stage: paper, bundle: plugins, integration: paper}
-  - {id: folia, name: Folia, role: backend, servers: https://fill-data.papermc.io/, stage: paper, bundle: plugins, integration: paper}
-  - {id: velocity, name: Velocity, role: proxy, servers: https://fill-data.papermc.io/, stage: velocity, bundle: plugins, integration: velocity}
-  - {id: neoforge, name: NeoForge, role: backend, servers: https://maven.neoforged.net/, stage: neoforge, bundle: mods, integration: neoforge}
+  - {id: paper, name: Paper, role: backend, servers: https://fill-data.papermc.io/, stage: paper, bundle: plugins, integration: paper, license: GPL-3.0}
+  - {id: folia, name: Folia, role: backend, servers: https://fill-data.papermc.io/, stage: paper, bundle: plugins, integration: paper, license: GPL-3.0}
+  - {id: velocity, name: Velocity, role: proxy, servers: https://fill-data.papermc.io/, stage: velocity, bundle: plugins, integration: velocity, license: GPL-3.0}
+  - {id: neoforge, name: NeoForge, role: backend, servers: https://maven.neoforged.net/, stage: neoforge, bundle: mods, integration: neoforge, license: GPL-3.0}
 profiles:
   - id: paper-26.3
     platform: paper

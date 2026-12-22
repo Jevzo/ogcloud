@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -159,4 +160,107 @@ func TestBuildSourcesReportMissingBuilds(t *testing.T) {
 	if _, err := (HpfxdBuilds{Client: api.Client(), BaseURL: api.URL}).Latest(context.Background(), "1.8.8"); err == nil || !strings.Contains(err.Error(), "HTTP 500") {
 		t.Errorf("hpfxd error = %v, want HTTP 500", err)
 	}
+}
+
+const pinnedInstaller = `profiles:
+  - id: fabric-26.3
+    platform: fabric
+    version: "26.3"
+    server:
+      loader: 0.20.1
+      url: https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.1.2/fabric-installer-1.1.2.jar
+      sha256: ` + "1111111111111111111111111111111111111111111111111111111111111111" + `
+      source: https://github.com/FabricMC/fabric-loader/tree/0.20.1
+`
+
+func TestUpdateServersMovesInstallersByLoaderAndByInstaller(t *testing.T) {
+	newHash := strings.Repeat("4", 64)
+	sameInstaller := "https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.1.2/fabric-installer-1.1.2.jar"
+	newInstaller := "https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.2.0/fabric-installer-1.2.0.jar"
+	tests := []struct {
+		name     string
+		latest   ServerJar
+		wantBump *Bump
+		wantLine string
+	}{
+		{"unchanged", ServerJar{Loader: "0.20.1", URL: sameInstaller, SHA256: newHash}, nil, "      loader: 0.20.1"},
+		{"a new loader", ServerJar{Loader: "0.20.2", URL: sameInstaller, SHA256: newHash, Source: "https://github.com/FabricMC/fabric-loader/tree/0.20.2"}, &Bump{ID: "fabric-26.3", From: "0.20.1", To: "0.20.2"}, "      loader: 0.20.2"},
+		{"a new installer for the same loader", ServerJar{Loader: "0.20.1", URL: newInstaller, SHA256: newHash}, &Bump{ID: "fabric-26.3", From: "0.20.1", To: "0.20.1"}, "      url: " + newInstaller},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out, bumps, err := UpdateServers(context.Background(), []byte(pinnedInstaller), map[string]ServerSource{"fabric": fakeBuilds{"26.3": tt.latest}})
+			if err != nil {
+				t.Fatalf("UpdateServers: %v", err)
+			}
+			if (tt.wantBump == nil) != (len(bumps) == 0) || (tt.wantBump != nil && bumps[0] != *tt.wantBump) {
+				t.Errorf("bumps = %v, want %v", bumps, tt.wantBump)
+			}
+			if !strings.Contains(string(out), tt.wantLine+"\n") {
+				t.Errorf("output lacks %q:\n%s", tt.wantLine, out)
+			}
+		})
+	}
+}
+
+func TestFabricBuildsTakesTheNewestStableLoaderAndInstaller(t *testing.T) {
+	installer := fabricInstallerURL + "1.1.2/fabric-installer-1.1.2.jar"
+	hash := strings.Repeat("5", 64)
+	tests := []struct {
+		name      string
+		installer string
+		want      ServerJar
+		wantErr   string
+	}{
+		{
+			name:      "the stable loader and installer, with the installer's published hash",
+			installer: installer,
+			want:      ServerJar{Loader: "0.20.1", URL: installer, SHA256: hash, Source: "https://github.com/FabricMC/fabric-loader/tree/0.20.1"},
+		},
+		{name: "an installer from elsewhere is refused", installer: "https://example.com/fabric-installer.jar", wantErr: "comes from"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/v2/versions/loader/26.3":
+					_, _ = w.Write([]byte(`[{"loader":{"version":"0.21.0-beta","stable":false}},{"loader":{"version":"0.20.1","stable":true}}]`))
+				case "/v2/versions/installer":
+					_, _ = w.Write([]byte(`[{"url":"` + fabricInstallerURL + `2.0.1/fabric-installer-2.0.1.jar","version":"2.0.1","stable":false},` +
+						`{"url":"` + tt.installer + `","version":"1.1.2","stable":true}]`))
+				case "/net/fabricmc/fabric-installer/1.1.2/fabric-installer-1.1.2.jar.sha256":
+					_, _ = w.Write([]byte(hash + "\n"))
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer api.Close()
+			// Every request, Fabric's Maven included, goes to the fake.
+			client := &http.Client{Transport: toServer{api}}
+
+			got, err := FabricBuilds{Client: client, BaseURL: api.URL}.Latest(context.Background(), "26.3")
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("Latest() error = %v, want %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil || got != tt.want {
+				t.Errorf("Latest() = %+v, %v; want %+v", got, err, tt.want)
+			}
+		})
+	}
+}
+
+// toServer sends every request to one test server, whatever its host.
+type toServer struct{ server *httptest.Server }
+
+func (s toServer) RoundTrip(r *http.Request) (*http.Response, error) {
+	target, err := url.Parse(s.server.URL)
+	if err != nil {
+		return nil, err
+	}
+	r = r.Clone(r.Context())
+	r.URL.Scheme, r.URL.Host = target.Scheme, target.Host
+	return s.server.Client().Transport.RoundTrip(r)
 }

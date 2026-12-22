@@ -1,6 +1,7 @@
 package io.ogwars.cloud.paper
 
 import io.ogwars.cloud.bukkit.TickSource
+import io.ogwars.cloud.node.core.runtime.TickWindow
 import org.bukkit.plugin.Plugin
 import java.time.Duration
 import java.util.UUID
@@ -77,7 +78,7 @@ internal class RegionSamples(
     fun tps(): Double {
         val now = nanoTime()
         val slowest = samples.values.minOfOrNull { sample -> sample.tps * staleFactor(now - sample.at) }
-        return minOf(TickSource.MAX_TPS, slowest ?: TickSource.MAX_TPS)
+        return minOf(TickWindow.MAX_TPS, slowest ?: TickWindow.MAX_TPS)
     }
 
     fun mspt(): Double {

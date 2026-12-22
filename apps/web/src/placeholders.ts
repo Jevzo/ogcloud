@@ -220,6 +220,7 @@ export const placeholderRuntime: RuntimeProfileView = {
   version: "26.3",
   protocol: 775,
   javaVersion: 25,
+  minimumMemoryBytes: null,
   artifacts: [],
 };
 

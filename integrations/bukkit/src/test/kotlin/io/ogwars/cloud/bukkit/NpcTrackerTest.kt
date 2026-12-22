@@ -18,7 +18,7 @@ class NpcTrackerTest {
     private val server = MockBukkit.mock()
     private val steve = server.addPlayer("Steve")
     private val world = steve.world
-    private val hub = mockk<NpcHub>(relaxed = true)
+    private val hub = mockk<NpcHub<User>>(relaxed = true)
     private val user = mockk<User>()
     private val tracker = NpcTracker(server, hub, InlineLine()) { if (it == steve) user else null }
 
@@ -37,7 +37,7 @@ class NpcTrackerTest {
                 match {
                     it.uuid == steve.uniqueId &&
                         it.location == NpcLocation(world.name, 3.0, 64.0, 4.0, 90f, 0f) &&
-                        it.user == user
+                        it.connection == user
                 },
             )
             hub.left(steve.uniqueId)

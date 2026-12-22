@@ -1,5 +1,6 @@
-package io.ogwars.cloud.npc
+package io.ogwars.cloud.bukkit
 
+import io.ogwars.cloud.npc.NpcHub
 import com.github.retrooper.packetevents.event.PacketListener
 import com.github.retrooper.packetevents.event.PacketReceiveEvent
 import com.github.retrooper.packetevents.protocol.packettype.PacketType
@@ -11,7 +12,7 @@ import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientIn
  * main-hand interaction counts, so one click acts once.
  */
 class NpcClicks(
-    private val hub: NpcHub,
+    private val hub: NpcHub<*>,
 ) : PacketListener {
     override fun onPacketReceive(event: PacketReceiveEvent) {
         if (event.packetType != PacketType.Play.Client.INTERACT_ENTITY) return

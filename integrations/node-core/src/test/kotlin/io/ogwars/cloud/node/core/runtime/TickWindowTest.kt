@@ -1,12 +1,12 @@
-package io.ogwars.cloud.bukkit
+package io.ogwars.cloud.node.core.runtime
 
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
-class TickSamplerTest {
+class TickWindowTest {
     private var now = 0L
-    private val sampler = TickSampler { now }
+    private val sampler = TickWindow { now }
 
     private fun tick(
         millis: Long,

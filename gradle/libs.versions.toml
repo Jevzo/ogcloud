@@ -5,6 +5,17 @@ spring-boot = "4.2.0"
 spotless = "8.12.0"
 ktlint = "1.8.0"
 shadow = "9.6.1"
+# The Fabric and NeoForge mods' build plugins (D-0269); their settings plugins declare the repositories.
+fabric-loom = "1.20.2"
+moddev = "2.0.151"
+# Minecraft 26.3's own classes for the code both loaders share; Mixin as both loaders ship it (D-0261, D-0269).
+neoform = "26.3-2"
+# The Fabric mod builds against Minecraft 26.3 with the loader and API its profile runs (D-0269).
+minecraft = "26.3"
+fabric-loader = "0.20.1"
+fabric-api = "0.170.0+26.3"
+fabric-permissions-api = "0.7.2"
+sponge-mixin = "0.17.5+mixin.0.8.7"
 maven-publish = "0.37.0"
 junit = "6.1.3"
 kotest = "6.2.7"
@@ -25,12 +36,15 @@ pandaspigot-api = "1.8.8-R0.1-20251003.170525-12"
 mockbukkit = "4.134.1"
 packetevents = "2.15.1"
 adventure = "5.2.0"
+# The oldest Gson a platform ships (PandaSpigot 1.8.8); node-core compiles against it, every platform provides it.
+gson = "2.8.0"
 viaversion-api = "5.13.2"
 
 [libraries]
 pandaspigot-api = { module = "com.hpfxd.pandaspigot:pandaspigot-api", version.ref = "pandaspigot-api" }
 packetevents-api = { module = "com.github.retrooper:packetevents-api", version.ref = "packetevents" }
 adventure-api = { module = "net.kyori:adventure-api", version.ref = "adventure" }
+gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper-api" }
 mockbukkit = { module = "org.mockbukkit.mockbukkit:mockbukkit-v26.3", version.ref = "mockbukkit" }
 velocity-api = { module = "com.velocitypowered:velocity-api", version.ref = "velocity-api" }
@@ -40,6 +54,13 @@ kotlin-allopen-plugin = { module = "org.jetbrains.kotlin:kotlin-allopen", versio
 spring-boot-gradle-plugin = { module = "org.springframework.boot:spring-boot-gradle-plugin", version.ref = "spring-boot" }
 spotless-gradle-plugin = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }
 shadow-gradle-plugin = { module = "com.gradleup.shadow:shadow-gradle-plugin", version.ref = "shadow" }
+fabric-loom-gradle-plugin = { module = "net.fabricmc:fabric-loom", version.ref = "fabric-loom" }
+moddev-gradle-plugin = { module = "net.neoforged:moddev-gradle", version.ref = "moddev" }
+sponge-mixin = { module = "net.fabricmc:sponge-mixin", version.ref = "sponge-mixin" }
+minecraft = { module = "com.mojang:minecraft", version.ref = "minecraft" }
+fabric-loader = { module = "net.fabricmc:fabric-loader", version.ref = "fabric-loader" }
+fabric-api = { module = "net.fabricmc.fabric-api:fabric-api", version.ref = "fabric-api" }
+fabric-permissions-api = { module = "me.lucko:fabric-permissions-api", version.ref = "fabric-permissions-api" }
 maven-publish-gradle-plugin = { module = "com.vanniktech:gradle-maven-publish-plugin", version.ref = "maven-publish" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }

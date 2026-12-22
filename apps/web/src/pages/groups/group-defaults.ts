@@ -15,7 +15,7 @@ const SCALE_DOWN = 0.3;
 const COOLDOWN_SECONDS = 60;
 const DRAIN_SECONDS = 60;
 
-// Starting points only: Paper needs 1.5 GiB at least (D-0177), and the API checks every value like any edit.
+// Starting points only, above every profile's minimum memory (D-0177); the API checks every value like any edit.
 const BY_TYPE: Record<GroupViewType, TypeDefaults> = {
   DYNAMIC: {
     scaling: {

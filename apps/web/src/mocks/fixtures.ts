@@ -282,6 +282,9 @@ const ARTIFACT = (path: string, minutes: number) => ({
   storedAt: minutesAgo(minutes),
 });
 
+// 1536Mi, the catalog's minimum for Paper and Folia (D-0177).
+const PAPER_MINIMUM_BYTES = 1_610_612_736;
+
 export const runtimeProfiles: RuntimeProfileView[] = [
   {
     id: "paper-26.3",
@@ -290,6 +293,7 @@ export const runtimeProfiles: RuntimeProfileView[] = [
     version: "26.3",
     protocol: 777,
     javaVersion: 25,
+    minimumMemoryBytes: PAPER_MINIMUM_BYTES,
     artifacts: [
       ARTIFACT("plugins/ogcloud-paper.jar", 300),
       ARTIFACT("plugins/packetevents.jar", 4000),
@@ -302,7 +306,35 @@ export const runtimeProfiles: RuntimeProfileView[] = [
     version: "1.8.8",
     protocol: 47,
     javaVersion: 25,
+    minimumMemoryBytes: null,
     artifacts: [],
+  },
+  {
+    id: "folia-26.3",
+    platform: "FOLIA",
+    role: "BACKEND",
+    version: "26.3",
+    protocol: 777,
+    javaVersion: 25,
+    minimumMemoryBytes: PAPER_MINIMUM_BYTES,
+    artifacts: [
+      ARTIFACT("plugins/ogcloud-paper.jar", 300),
+      ARTIFACT("plugins/packetevents.jar", 4000),
+    ],
+  },
+  {
+    id: "fabric-26.3",
+    platform: "FABRIC",
+    role: "BACKEND",
+    version: "26.3",
+    protocol: 777,
+    javaVersion: 25,
+    minimumMemoryBytes: null,
+    artifacts: [
+      ARTIFACT("mods/ogcloud-fabric.jar", 300),
+      ARTIFACT("mods/fabric-api.jar", 4000),
+      ARTIFACT("mods/fabric-permissions-api.jar", 4000),
+    ],
   },
   {
     id: "velocity-4.3.0",
@@ -311,6 +343,7 @@ export const runtimeProfiles: RuntimeProfileView[] = [
     version: "4.3.0",
     protocol: 0,
     javaVersion: 25,
+    minimumMemoryBytes: null,
     artifacts: [
       ARTIFACT("plugins/ogcloud-velocity.jar", 300),
       ARTIFACT("plugins/ViaVersion.jar", 9000),

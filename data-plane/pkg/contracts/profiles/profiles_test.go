@@ -49,8 +49,8 @@ func TestRenderersMatchGoldenFiles(t *testing.T) {
 
 func TestValidateRejectsInvalidCatalogs(t *testing.T) {
 	const platforms = "platforms:\n" +
-		"  - {id: paper, name: Paper, role: backend, servers: 'https://fill-data.papermc.io/', stage: paper, bundle: plugins, integration: paper}\n" +
-		"  - {id: velocity, name: Velocity, role: proxy, servers: 'https://fill-data.papermc.io/', stage: velocity, bundle: plugins, integration: velocity}\n"
+		"  - {id: paper, name: Paper, role: backend, servers: 'https://fill-data.papermc.io/', stage: paper, bundle: plugins, integration: paper, license: GPL-3.0}\n" +
+		"  - {id: velocity, name: Velocity, role: proxy, servers: 'https://fill-data.papermc.io/', stage: velocity, bundle: plugins, integration: velocity, license: GPL-3.0}\n"
 	const base = "forwarding: bungeeguard\nclientProtocols: {min: 47, max: 777}\nserverPort: 25565\n" + platforms
 	const flags = "jvmFlags: {paper: [-XX:+UseG1GC], velocity: [-XX:+UseG1GC]}\nprofiles:\n"
 	const header = base + flags
@@ -91,6 +91,8 @@ func TestValidateRejectsInvalidCatalogs(t *testing.T) {
 		{"flag with a space", base + "jvmFlags: {paper: ['-Xmx1G -Xms1G'], velocity: [-XX:+UseG1GC]}\nprofiles:\n" + proxy + paper, "one plain flag"},
 		{"minimum memory unit", header + proxy + paper + "minimumMemory: {paper: 1.5G}\n", "whole Ki, Mi or Gi"},
 		{"minimum memory platform", header + proxy + paper + "minimumMemory: {spigot: 1Gi}\n", "minimumMemory: unknown platform"},
+		{"installer without a loader", base + strings.Replace(platform("fabric", "Fabric", "backend", "mods", "https://maven.fabricmc.net/"), "}", ", installer: true}", 1) + flags + proxy + "  - {id: fabric-26.3, platform: fabric, version: '26.3', protocol: 777, java: 25, server: {build: 1, url: 'https://maven.fabricmc.net/i.jar', sha256: '" + sha256Hex + "', source: 'https://github.com/FabricMC/fabric-loader/tree/0.20.1'}}\n", "pins server.loader"},
+		{"build with a loader", header + proxy + "  - {id: paper-26.3, platform: paper, version: '26.3', protocol: 777, java: 25, server: {build: 238, loader: '1.0', url: '" + fill + "', sha256: '" + sha256Hex + "', source: 'https://github.com/PaperMC/Paper/commit/abc'}}\n", "server.build must be positive"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -117,7 +119,7 @@ func server(url, sha string) string {
 
 // platform is one more entry for the platforms list the test catalogs end their base with.
 func platform(id, name, role, bundle, servers string) string {
-	return "  - {id: " + id + ", name: " + name + ", role: " + role + ", servers: '" + servers + "', stage: " + id + ", bundle: " + bundle + ", integration: " + id + "}\n"
+	return "  - {id: " + id + ", name: " + name + ", role: " + role + ", servers: '" + servers + "', stage: " + id + ", bundle: " + bundle + ", integration: " + id + ", license: GPL-3.0}\n"
 }
 
 func plugin(platform, file, url, sha string) string {

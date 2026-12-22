@@ -13,9 +13,12 @@ import (
 	"strings"
 )
 
-// Never pushed: the runtime bundle comes from the controller, the rest is the server's own churn (D-0119).
+// Never pushed: the runtime bundle comes from the controller, the rest is the server's own churn (D-0119), Fabric's
+// cache of the mods it prepared included.
 var (
-	excludedDirs  = []string{stateDir, "logs", "crash-reports", "cache", "libraries", "versions", "plugins/.paper-remapped"}
+	excludedDirs = []string{
+		stateDir, "logs", "crash-reports", "cache", "libraries", "versions", "plugins/.paper-remapped", ".fabric",
+	}
 	excludedNames = []string{"session.lock"}
 )
 

@@ -28,6 +28,7 @@ object RuntimeProfiles {
             RuntimeProfile("paper-26.3", Platform.PAPER, "26.3", 777, 25),
             RuntimeProfile("pandaspigot-1.8.8", Platform.PANDASPIGOT, "1.8.8", 47, 25),
             RuntimeProfile("folia-26.3", Platform.FOLIA, "26.3", 777, 25),
+            RuntimeProfile("fabric-26.3", Platform.FABRIC, "26.3", 777, 25),
             RuntimeProfile("velocity-4.3.0", Platform.VELOCITY, "4.3.0", 0, 25),
         )
 
@@ -71,6 +72,22 @@ object RuntimeProfiles {
                 "2.15.1+spigot",
                 "https://cdn.modrinth.com/data/HYKaKraK/versions/qayhOCO2/packetevents-spigot-2.15.1.jar",
                 "778350591da94d0bfe81641310a0707c66d5965dd42af65f92ceaedd079266c40a79afb3736968e18bd045b578fce79f692663cff69438e0d00fc945dd8545ae",
+            ),
+            RuntimePlugin(
+                "fabric-api",
+                setOf(Platform.FABRIC),
+                "fabric-api.jar",
+                "0.170.0+26.3",
+                "https://cdn.modrinth.com/data/P7dR8mSH/versions/uim1dISX/fabric-api-0.170.0%2B26.3.jar",
+                "a6788f663f7ab3744611952a1515d61373beb09d8db2f2646003c0260773da8300f6081eb8b67d485a2a7472b42093b85fb8fade63c4cd0284e24c755c49e854",
+            ),
+            RuntimePlugin(
+                "fabric-permissions-api",
+                setOf(Platform.FABRIC),
+                "fabric-permissions-api.jar",
+                "0.7.2",
+                "https://cdn.modrinth.com/data/lzVo0Dll/versions/SxNeefOw/fabric-permissions-api-0.7.2.jar",
+                "35a52f4be6da34d43e7f0b1b6852f774b95a5ce64466837551d88dee7ca9e9514a5a895123282ea11c439d6e4fea8d9ba9f2d15ad23c0c74f6d9e11dfdc9b019",
             ),
         )
 }
