@@ -46,13 +46,15 @@ class PackImporter(
     private val groups: GroupStore,
     private val versions: TemplateVersions,
     private val objects: ObjectStore,
-    private val planner: PackPlanner,
+    private val rules: PackRules,
+    formats: List<PackFormat>,
     private val modrinth: ModrinthPacks,
     fetcher: ArtifactFetcher,
     private val properties: ImportProperties,
     private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
+    private val formats = formats.associateBy { it.id }
     private val downloads = VerifiedDownloads(fetcher)
     private val maxBytes = properties.maxSize.toBytes()
 
@@ -81,7 +83,7 @@ class PackImporter(
         if (versionId != null) return download("The pack", modrinth.find(versionId), maxBytes, use)
         val key = PackKeys.of(job.id)
         val staged = objects.head(key) ?: refuse("The uploaded pack is gone; upload it again")
-        if (staged.sizeBytes > maxBytes) refuse(planner.tooLarge())
+        if (staged.sizeBytes > maxBytes) refuse(rules.tooLarge())
         return withTempFile { file ->
             Files.newOutputStream(file).use { objects.download(key, it) }
             use(file)
@@ -100,19 +102,13 @@ class PackImporter(
             if (zip.size() > properties.maxFiles) {
                 refuse("The pack has ${zip.size()} entries; at most ${properties.maxFiles} are read")
             }
-            val index = PackIndex.parse(indexOf(zip))
-            val entries =
-                zip
-                    .stream()
-                    .filter { !it.isDirectory }
-                    .map { PackEntry(it.name, it.size) }
-                    .toList()
-            val plan = planner.plan(index, entries, profile)
+            val format = job.payload[JobKinds.PACK_FORMAT] ?: JobKinds.MODRINTH_PACK
+            val plan = (formats[format] ?: refuse("Unknown pack format $format")).plan(ZipContent(zip), profile)
             withTempFile { archive ->
                 write(zip, plan, archive, report)
                 report(ImportProgress(plan.files.size, plan.files.size, "Storing the template"))
                 val promoted = store(job, group, archive)
-                describe(index, plan, promoted)
+                describe(plan, promoted)
             }
         }
 
@@ -123,11 +119,24 @@ class PackImporter(
             refuse("The pack is not a readable zip: ${e.message}")
         }
 
-    private fun indexOf(zip: ZipFile): ByteArray {
-        val entry = zip.getEntry(PackIndex.FILE_NAME) ?: refuse("Not a Modrinth pack: it has no ${PackIndex.FILE_NAME}")
-        val json = zip.getInputStream(entry).use { it.readNBytes(MAX_INDEX_BYTES + 1) }
-        if (json.size > MAX_INDEX_BYTES) refuse("${PackIndex.FILE_NAME} is larger than $MAX_INDEX_BYTES bytes")
-        return json
+    private class ZipContent(
+        private val zip: ZipFile,
+    ) : PackContent {
+        override val entries: List<PackEntry> =
+            zip
+                .stream()
+                .filter { !it.isDirectory }
+                .map { PackEntry(it.name, it.size) }
+                .toList()
+
+        override fun read(name: String): ByteArray? {
+            val entry = zip.getEntry(name) ?: return null
+            val bytes = zip.getInputStream(entry).use { it.readNBytes(MAX_READ_BYTES + 1) }
+            if (bytes.size > MAX_READ_BYTES) {
+                throw PackRefusedException("${printable(name)} is larger than $MAX_READ_BYTES bytes")
+            }
+            return bytes
+        }
     }
 
     private fun write(
@@ -154,7 +163,7 @@ class PackImporter(
                         }
                     }
                 // The pack announces its files' sizes, but only the bytes that came count.
-                if (left < 0) refuse(planner.tooLarge())
+                if (left < 0) refuse(rules.tooLarge())
             }
         }
     }
@@ -201,7 +210,7 @@ class PackImporter(
             // A cut-off download fails before its hash is read, so these are other bytes, and would be again.
             refuse("${printable(what)} is not the file the pack names: its hash differs")
         } catch (_: DownloadTooLargeException) {
-            refuse(planner.tooLarge())
+            refuse(rules.tooLarge())
         }
 
     private fun store(
@@ -227,11 +236,10 @@ class PackImporter(
     }
 
     private fun describe(
-        index: PackIndex,
         plan: PackPlan,
         promoted: Boolean,
     ): String {
-        val imported = "${index.name} ${index.version}: ${plan.files.size} files imported${activation(promoted)}"
+        val imported = "${plan.name}: ${plan.files.size} files imported${activation(promoted)}"
         return if (plan.warnings.isEmpty()) imported else "$imported. Note: ${plan.warnings.joinToString("; ")}"
     }
 
@@ -260,8 +268,8 @@ class PackImporter(
     private fun refuse(reason: String): Nothing = throw PackRefusedException(reason)
 
     private companion object {
-        /** Real indexes are a few hundred kilobytes. */
-        const val MAX_INDEX_BYTES = 4 * 1024 * 1024
+        /** Of a file that describes the pack; real ones have a few hundred kilobytes. */
+        const val MAX_READ_BYTES = 4 * 1024 * 1024
         val GONE = setOf(404, 410)
     }
 }

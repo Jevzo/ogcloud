@@ -78,3 +78,15 @@ object PackFixtures {
         content: ByteArray,
     ): String = HexFormat.of().formatHex(MessageDigest.getInstance(algorithm).digest(content))
 }
+
+/** A pack's zip as a map of its files, whose sizes do not matter. */
+class MapContent(
+    private val files: Map<String, ByteArray>,
+) : PackContent {
+    constructor(index: ByteArray, vararg entries: String) :
+        this(mapOf(PackIndex.FILE_NAME to index) + entries.associateWith { byteArrayOf() })
+
+    override val entries = files.keys.map { PackEntry(it, sizeBytes = 1) }
+
+    override fun read(name: String): ByteArray? = files[name]
+}

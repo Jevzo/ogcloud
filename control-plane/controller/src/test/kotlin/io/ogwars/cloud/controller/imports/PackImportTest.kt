@@ -99,14 +99,15 @@ class PackImportTest {
         private val f = fixture.f
         private val versions =
             TemplateVersions(f.servers, f.groupStore, store, readModels, f.pods, { UUID.randomUUID() }, f.clock)
-        private val planner = PackPlanner(CatalogBundlePlan(RuntimeProperties()), properties)
+        private val rules = PackRules(CatalogBundlePlan(RuntimeProperties()), properties)
         val worker =
             PackImportWorker(
                 PackImporter(
                     f.groupStore,
                     versions,
                     objects,
-                    planner,
+                    rules,
+                    listOf(ModrinthFormat(rules, properties)),
                     ModrinthPacks(fetcher, properties),
                     fetcher,
                     properties,

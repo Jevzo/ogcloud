@@ -20,7 +20,7 @@ import { zip } from "../zip.ts";
 // Modpacks become templates in the cluster, which downloads their files from Modrinth (D-0266, D-0273). Both ids are
 // for the Minecraft version of the Fabric profile and move with it.
 const LITHIUM = "W9og9eYF";
-/** Simple Voice Chat for Lunar Client: three server files, Fabric API among them, and an older loader. */
+/** Simple Voice Chat for Lunar Client: three server files and an older loader. */
 const SMALL_PACK = "qoQUxPAZ";
 const GAME_NAMESPACE = "ogcloud-servers";
 const START_TIMEOUT_MS = 300_000;
@@ -95,7 +95,7 @@ test("an uploaded pack's mod and config run on the group's next server", async (
   assert.match(log, /- lithium /);
 });
 
-test("a pack from Modrinth is imported without the mods OgCloud ships", async () => {
+test("a pack from Modrinth is imported, with a note about its older loader", async () => {
   const job = await finished(
     expectStatus(
       await importModrinth(
@@ -108,7 +108,6 @@ test("a pack from Modrinth is imported without the mods OgCloud ships", async ()
     ),
   );
 
-  assert.match(job.message, /left out mods\/fabric-api/);
   assert.match(job.message, /asks for fabric-loader/);
   const versions = expectStatus(
     await templateList(GROUPS.fabric, context.api),
