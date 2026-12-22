@@ -39,6 +39,7 @@ jvmFlags:
   pandaspigot: *backend
   folia: *backend
   fabric: *backend
+  neoforge: *backend
   velocity:
     - -XX:InitialRAMPercentage=60
     - -XX:MaxRAMPercentage=60
@@ -157,6 +158,20 @@ profiles:
       url: https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.1.2/fabric-installer-1.1.2.jar
       sha256: 61e035bf7bf70153e127440ce34de47c9036f0a2d0c65d1529454bd35ceefe4f
       source: https://github.com/FabricMC/fabric-loader/tree/0.20.1
+  # NeoForge's installer gets Mojang's server jar pinned here: its own download times out on slow links.
+  - id: neoforge-26.3
+    platform: neoforge
+    version: "26.3"
+    protocol: 777
+    java: 25
+    server:
+      loader: 26.3.0.119
+      url: https://maven.neoforged.net/releases/net/neoforged/neoforge/26.3.0.119/neoforge-26.3.0.119-installer.jar
+      sha256: 59c2e0cc29382afba2935f8314e42d5f4ce8b22b361a7ed27a15cedcd21a7309
+      source: https://github.com/neoforged/NeoForge/tree/26.3.0.119
+      minecraft:
+        url: https://piston-data.mojang.com/v1/objects/33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c/server.jar
+        sha256: d052f14d7a173734fba553711e5b570162e2f2a313267ee31a21b975a679be64
   - id: velocity-4.3.0
     platform: velocity
     version: "4.3.0"
@@ -286,3 +301,23 @@ overlays:
     format: properties
     set:
       eula: "true"
+  # NeoForge checks BungeeGuard in the same mixin as Fabric (D-0261), and asks OgCloud's handler for permissions,
+  # which grants a rank's nodes and leaves the rest to NeoForge's own (D-0262). TOML values carry their quotes.
+  - platform: neoforge
+    file: server.properties
+    format: properties
+    set:
+      online-mode: "false"
+      enforce-secure-profile: "false"
+      white-list: "false"
+      server-port: ${serverPort}
+  - platform: neoforge
+    file: eula.txt
+    format: properties
+    set:
+      eula: "true"
+  - platform: neoforge
+    file: config/neoforge-synced.toml
+    format: toml
+    set:
+      permissionHandler: '"ogcloud:ranks"'

@@ -28,6 +28,7 @@ export const GROUPS = {
   legacy: "legacy",
   folia: "folia",
   fabric: "fabric",
+  neoforge: "neoforge",
 } as const;
 
 // CI's k3d node has four CPUs, most of them requested by the platform; at 250m each, a crashing group's server could
@@ -39,6 +40,35 @@ const SCALING = {
   scaleDownThreshold: 0.2,
   cooldownSeconds: 30,
 };
+
+/** A group of one server for ten players, as the scenarios move bots to its platform. */
+function singleServer(
+  id: string,
+  profileId: string,
+  memory: string,
+): CreateGroupRequest {
+  return {
+    id,
+    type: "DYNAMIC",
+    settings: {
+      profileId,
+      scaling: {
+        ...SCALING,
+        minOnline: 1,
+        maxInstances: 1,
+        playersPerServer: 10,
+      },
+      drainTimeoutSeconds: 30,
+      maintenance: false,
+      resources: {
+        memoryRequest: memory,
+        memoryLimit: memory,
+        cpuRequest: CPU_REQUEST,
+      },
+      jvmFlags: "",
+    },
+  };
+}
 
 const GROUP_REQUESTS: readonly CreateGroupRequest[] = [
   {
@@ -84,71 +114,13 @@ const GROUP_REQUESTS: readonly CreateGroupRequest[] = [
       jvmFlags: "",
     },
   },
-  {
-    id: GROUPS.legacy,
-    type: "DYNAMIC",
-    settings: {
-      profileId: "pandaspigot-1.8.8",
-      scaling: {
-        ...SCALING,
-        minOnline: 1,
-        maxInstances: 1,
-        playersPerServer: 10,
-      },
-      drainTimeoutSeconds: 30,
-      maintenance: false,
-      resources: {
-        memoryRequest: "768Mi",
-        memoryLimit: "768Mi",
-        cpuRequest: CPU_REQUEST,
-      },
-      jvmFlags: "",
-    },
-  },
+  // A 1.8.8 backend behind the same proxies (D-0006).
+  singleServer(GROUPS.legacy, "pandaspigot-1.8.8", "768Mi"),
   // Paper's region-threaded fork, on OgCloud's Paper plugin (D-0135).
-  {
-    id: GROUPS.folia,
-    type: "DYNAMIC",
-    settings: {
-      profileId: "folia-26.3",
-      scaling: {
-        ...SCALING,
-        minOnline: 1,
-        maxInstances: 1,
-        playersPerServer: 10,
-      },
-      drainTimeoutSeconds: 30,
-      maintenance: false,
-      resources: {
-        memoryRequest: "1536Mi",
-        memoryLimit: "1536Mi",
-        cpuRequest: CPU_REQUEST,
-      },
-      jvmFlags: "",
-    },
-  },
-  // OgCloud's Fabric mod on Minecraft's own classes (D-0262).
-  {
-    id: GROUPS.fabric,
-    type: "DYNAMIC",
-    settings: {
-      profileId: "fabric-26.3",
-      scaling: {
-        ...SCALING,
-        minOnline: 1,
-        maxInstances: 1,
-        playersPerServer: 10,
-      },
-      drainTimeoutSeconds: 30,
-      maintenance: false,
-      resources: {
-        memoryRequest: "1280Mi",
-        memoryLimit: "1280Mi",
-        cpuRequest: CPU_REQUEST,
-      },
-      jvmFlags: "",
-    },
-  },
+  singleServer(GROUPS.folia, "folia-26.3", "1536Mi"),
+  // OgCloud's Fabric and NeoForge mods on Minecraft's own classes (D-0262).
+  singleServer(GROUPS.fabric, "fabric-26.3", "1280Mi"),
+  singleServer(GROUPS.neoforge, "neoforge-26.3", "1536Mi"),
 ];
 
 const READY_TIMEOUT_MS = 900_000;

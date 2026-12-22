@@ -30,6 +30,16 @@ private val shadedPackages =
     )
 private val shadedPrefix = "io.ogwars.cloud.shaded"
 
+// Every mod carries the shared vanilla classes, node-core, the NPC hub and Adventure; the loader brings the rest.
+dependencies {
+    add("compileOnly", project(":integrations:vanilla"))
+    add("compileOnly", project(":integrations:node-core")) { exclude(group = "com.google.guava") }
+    add(shade.name, project(":integrations:vanilla")) { isTransitive = false }
+    add(shade.name, project(":integrations:node-core"))
+    add(shade.name, project(":integrations:npc")) { isTransitive = false }
+    add(shade.name, catalogLibrary("adventure-api"))
+}
+
 tasks.shadowJar {
     configurations = listOf(shade)
     mergeServiceFiles()
@@ -38,8 +48,19 @@ tasks.shadowJar {
     shadedPackages.forEach { relocate(it, "$shadedPrefix.$it") }
     // Guava, protobuf and Google's common protos, but not Gson, which stays Minecraft's.
     relocate("com.google", "$shadedPrefix.com.google") { exclude("com.google.gson.**") }
+    renameGrpcNatives(shadedPrefix)
+    // NeoForge loads mods as Java modules: a carried library's module descriptor would name the jar wrongly.
+    exclude("module-info.class", "META-INF/versions/*/module-info.class")
 }
 
 tasks.assemble {
     dependsOn(tasks.shadowJar)
+}
+
+tasks.processResources {
+    // Loaders parse a mod's version, and NeoForge refuses Gradle's "unspecified": builds outside a release carry the
+    // version git keeps (D-0197).
+    val modVersion = project.version.toString().takeUnless { it == Project.DEFAULT_VERSION } ?: "0.0.0-dev"
+    inputs.property("version", modVersion)
+    filesMatching(listOf("fabric.mod.json", "META-INF/neoforge.mods.toml")) { expand("version" to modVersion) }
 }

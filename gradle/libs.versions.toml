@@ -10,6 +10,7 @@ fabric-loom = "1.20.2"
 moddev = "2.0.151"
 # Minecraft 26.3's own classes for the code both loaders share; Mixin as both loaders ship it (D-0261, D-0269).
 neoform = "26.3-2"
+neoforge = "26.3.0.119"
 # The Fabric mod builds against Minecraft 26.3 with the loader and API its profile runs (D-0269).
 minecraft = "26.3"
 fabric-loader = "0.20.1"
@@ -59,6 +60,7 @@ moddev-gradle-plugin = { module = "net.neoforged:moddev-gradle", version.ref = "
 sponge-mixin = { module = "net.fabricmc:sponge-mixin", version.ref = "sponge-mixin" }
 minecraft = { module = "com.mojang:minecraft", version.ref = "minecraft" }
 fabric-loader = { module = "net.fabricmc:fabric-loader", version.ref = "fabric-loader" }
+neoforge = { module = "net.neoforged:neoforge", version.ref = "neoforge" }
 fabric-api = { module = "net.fabricmc.fabric-api:fabric-api", version.ref = "fabric-api" }
 fabric-permissions-api = { module = "me.lucko:fabric-permissions-api", version.ref = "fabric-permissions-api" }
 maven-publish-gradle-plugin = { module = "com.vanniktech:gradle-maven-publish-plugin", version.ref = "maven-publish" }

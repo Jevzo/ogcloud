@@ -1,0 +1,26 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "LicenseRef-OgCloud"
+
+[[mods]]
+modId = "ogcloud"
+version = "${version}"
+displayName = "OgCloud"
+description = "Connects this server to OgCloud."
+
+[[mixins]]
+config = "ogcloud-vanilla.mixins.json"
+
+[[dependencies.ogcloud]]
+modId = "neoforge"
+type = "required"
+versionRange = "[26.3,)"
+ordering = "NONE"
+side = "SERVER"
+
+[[dependencies.ogcloud]]
+modId = "minecraft"
+type = "required"
+versionRange = "[26.3,26.4)"
+ordering = "NONE"
+side = "SERVER"

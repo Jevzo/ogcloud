@@ -33,6 +33,8 @@ type OverlayFormat string
 const (
 	OverlayProperties OverlayFormat = "properties"
 	OverlayYAML       OverlayFormat = "yaml"
+	// OverlayTOML sets top-level keys; a value is written as given, so strings carry their quotes.
+	OverlayTOML OverlayFormat = "toml"
 )
 
 // Overlay is one setting the template loader writes into a server file on every start (D-0119); YAML keys

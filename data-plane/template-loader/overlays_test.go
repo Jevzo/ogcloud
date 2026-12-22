@@ -91,3 +91,38 @@ func TestDuplicateYAMLKeysAreAllSet(t *testing.T) {
 		t.Errorf("patched:\n%s", patched)
 	}
 }
+
+func TestTOMLOverlaysSetTopLevelKeysOnly(t *testing.T) {
+	handler := runtimeprofiles.Overlay{Format: runtimeprofiles.OverlayTOML, Key: "permissionHandler", Value: `"ogcloud:ranks"`}
+	tests := []struct {
+		name, in, want string
+	}{
+		{
+			name: "a top-level key is replaced in place, comments and the rest kept",
+			in:   "#The permission handler.\npermissionHandler = \"neoforge:default_handler\"\nfullBoundingBoxLadders = false\n",
+			want: "#The permission handler.\npermissionHandler = \"ogcloud:ranks\"\nfullBoundingBoxLadders = false\n",
+		},
+		{
+			name: "a missing key goes before the first table, not into it",
+			in:   "a = 1\n\n[server]\npermissionHandler = \"other\"\n",
+			want: "a = 1\npermissionHandler = \"ogcloud:ranks\"\n\n[server]\npermissionHandler = \"other\"\n",
+		},
+		{
+			name: "a missing file gets just the key",
+			in:   "",
+			want: "permissionHandler = \"ogcloud:ranks\"\n",
+		},
+		{
+			name: "Windows line endings stay",
+			in:   "permissionHandler = \"x\"\r\nb = 2\r\n",
+			want: "permissionHandler = \"ogcloud:ranks\"\r\nb = 2\r\n",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := string(setTOML([]byte(tt.in), []runtimeprofiles.Overlay{handler})); got != tt.want {
+				t.Errorf("setTOML() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

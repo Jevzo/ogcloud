@@ -147,10 +147,10 @@ private data class ImageChecks(
                 }
 
                 // The mixins apply as the server's classes load; one that fails stops the server before "Done".
-                "fabric" -> {
+                "fabric", "neoforge" -> {
                     ImageChecks(
                         "OgCloud is running",
-                        listOf("OgCloud could not start", "Mixin apply", "Incompatible mods"),
+                        listOf("OgCloud could not start", "Mixin apply", "Incompatible mods", "Mod loading has failed"),
                     )
                 }
 

@@ -81,7 +81,7 @@ func TestValidateRejectsInvalidCatalogs(t *testing.T) {
 		{"plugin unknown platform", header + proxy + paper + plugin("spigot", "ViaVersion.jar", modrinth, strings.Repeat("a", 128)), "unknown platform"},
 		{"plugin path", header + proxy + paper + plugin("velocity", "../ViaVersion.jar", modrinth, strings.Repeat("a", 128)), "plain .jar"},
 		{"overlay escaping", header + proxy + paper + overlay("paper", "../server.properties", "properties", "online-mode"), "relative path"},
-		{"overlay format", header + proxy + paper + overlay("paper", "server.toml", "toml", "online-mode"), "properties or yaml"},
+		{"overlay format", header + proxy + paper + overlay("paper", "server.json", "json", "online-mode"), "properties, yaml or toml"},
 		{"overlay key", header + proxy + paper + overlay("paper", "spigot.yml", "yaml", "settings..bungeecord"), "invalid key"},
 		{"overlay platform", header + proxy + paper + overlay("spigot", "spigot.yml", "yaml", "a"), "unknown platform"},
 		{"server from elsewhere", header + proxy + "  - {id: paper-26.3, platform: paper, version: '26.3', protocol: 777, java: 25, server: " + server("https://example.com/paper.jar", sha256Hex) + "}\n", "server.url"},
@@ -92,6 +92,7 @@ func TestValidateRejectsInvalidCatalogs(t *testing.T) {
 		{"minimum memory unit", header + proxy + paper + "minimumMemory: {paper: 1.5G}\n", "whole Ki, Mi or Gi"},
 		{"minimum memory platform", header + proxy + paper + "minimumMemory: {spigot: 1Gi}\n", "minimumMemory: unknown platform"},
 		{"installer without a loader", base + strings.Replace(platform("fabric", "Fabric", "backend", "mods", "https://maven.fabricmc.net/"), "}", ", installer: true}", 1) + flags + proxy + "  - {id: fabric-26.3, platform: fabric, version: '26.3', protocol: 777, java: 25, server: {build: 1, url: 'https://maven.fabricmc.net/i.jar', sha256: '" + sha256Hex + "', source: 'https://github.com/FabricMC/fabric-loader/tree/0.20.1'}}\n", "pins server.loader"},
+		{"minecraft jar from elsewhere", header + proxy + "  - {id: paper-26.3, platform: paper, version: '26.3', protocol: 777, java: 25, server: {build: 238, url: '" + fill + "', sha256: '" + sha256Hex + "', source: 'https://github.com/PaperMC/Paper/commit/abc', minecraft: {url: 'https://example.com/server.jar', sha256: '" + sha256Hex + "'}}}\n", "server.minecraft"},
 		{"build with a loader", header + proxy + "  - {id: paper-26.3, platform: paper, version: '26.3', protocol: 777, java: 25, server: {build: 238, loader: '1.0', url: '" + fill + "', sha256: '" + sha256Hex + "', source: 'https://github.com/PaperMC/Paper/commit/abc'}}\n", "server.build must be positive"},
 	}
 	for _, tt := range tests {
