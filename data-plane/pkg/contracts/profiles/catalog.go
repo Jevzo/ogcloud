@@ -98,7 +98,7 @@ type OverlayEntry struct {
 }
 
 // Overlay formats the loader can patch.
-var overlayFormats = map[string]string{"properties": "OverlayProperties", "yaml": "OverlayYAML"}
+var overlayFormats = map[string]string{"properties": "OverlayProperties", "yaml": "OverlayYAML", "toml": "OverlayTOML"}
 
 // serverPortPlaceholder in an overlay value stands for the catalog's serverPort.
 const serverPortPlaceholder = "${serverPort}"
@@ -290,7 +290,7 @@ func (c Catalog) validateOverlays() []error {
 		}
 		seen[overlay.Platform+"/"+overlay.File] = true
 		if _, known := overlayFormats[overlay.Format]; !known {
-			problems = append(problems, fmt.Errorf("%s: format must be properties or yaml", where))
+			problems = append(problems, fmt.Errorf("%s: format must be properties, yaml or toml", where))
 		}
 		if len(overlay.Set) == 0 {
 			problems = append(problems, fmt.Errorf("%s: set is required", where))

@@ -264,3 +264,35 @@ func (s toServer) RoundTrip(r *http.Request) (*http.Response, error) {
 	r.URL.Scheme, r.URL.Host = target.Scheme, target.Host
 	return s.server.Client().Transport.RoundTrip(r)
 }
+
+func TestNeoForgeBuildsTakesTheLinesNewestStableBuild(t *testing.T) {
+	hash := strings.Repeat("6", 64)
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/releases/net/neoforged/neoforge/maven-metadata.xml":
+			_, _ = w.Write([]byte(`<metadata><versioning><versions>` +
+				`<version>26.3.0.9</version><version>26.3.0.119</version><version>26.3.0.20</version>` +
+				`<version>26.3.1.2-beta</version><version>26.4.0.1-beta</version><version>26.30.0.1</version>` +
+				`</versions></versioning></metadata>`))
+		case "/releases/net/neoforged/neoforge/26.3.0.119/neoforge-26.3.0.119-installer.jar.sha256":
+			_, _ = w.Write([]byte(hash))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer api.Close()
+
+	got, err := NeoForgeBuilds{Client: api.Client(), BaseURL: api.URL}.Latest(context.Background(), "26.3")
+	want := ServerJar{
+		Loader: "26.3.0.119",
+		URL:    api.URL + "/releases/net/neoforged/neoforge/26.3.0.119/neoforge-26.3.0.119-installer.jar",
+		SHA256: hash,
+		Source: "https://github.com/neoforged/NeoForge/tree/26.3.0.119",
+	}
+	if err != nil || got != want {
+		t.Errorf("Latest() = %+v, %v; want %+v", got, err, want)
+	}
+	if _, err := (NeoForgeBuilds{Client: api.Client(), BaseURL: api.URL}).Latest(context.Background(), "26.5"); err == nil {
+		t.Error("a line without builds was accepted")
+	}
+}

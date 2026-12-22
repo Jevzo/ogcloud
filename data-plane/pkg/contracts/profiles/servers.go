@@ -3,11 +3,13 @@ package profiles
 import (
 	"context"
 	"encoding/json"
+	"encoding/xml"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -23,7 +25,18 @@ type ServerJar struct {
 	SHA256 string `yaml:"sha256"`
 	// Source is where the server's exact source is, for the image's source note.
 	Source string `yaml:"source"`
+	// Minecraft is Mojang's server jar an installer is handed, so the build does not depend on its own download.
+	Minecraft *MinecraftJar `yaml:"minecraft,omitempty"`
 }
+
+// MinecraftJar is one of Mojang's server jars, pinned by its SHA-256.
+type MinecraftJar struct {
+	URL    string `yaml:"url"`
+	SHA256 string `yaml:"sha256"`
+}
+
+// minecraftJarPrefix is where Mojang serves its server jars.
+const minecraftJarPrefix = "https://piston-data.mojang.com/"
 
 var sha256Pattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
@@ -46,6 +59,9 @@ func (s ServerJar) validate(where string, info PlatformEntry) []error {
 	}
 	if !strings.HasPrefix(s.Source, sourcePrefix) {
 		problems = append(problems, fmt.Errorf("%s: server.source must start with %q", where, sourcePrefix))
+	}
+	if m := s.Minecraft; m != nil && (!strings.HasPrefix(m.URL, minecraftJarPrefix) || !sha256Pattern.MatchString(m.SHA256)) {
+		problems = append(problems, fmt.Errorf("%s: server.minecraft needs a %q url and a sha256", where, minecraftJarPrefix))
 	}
 	return problems
 }
@@ -301,5 +317,79 @@ func getText(ctx context.Context, client *http.Client, endpoint string) (string,
 	return strings.TrimSpace(string(body)), nil
 }
 
-// A checksum file holds one hash.
-const maxTextBytes = 1024
+// Enough for a checksum file or a Maven metadata listing of every build.
+const maxTextBytes = 1 << 20
+
+// NeoForgeBuilds reads NeoForged's Maven: the newest stable build of a Minecraft line, whose installer Maven pins with a
+// .sha256 file. NeoForge numbers builds `<line>.<minor>.<build>` and marks pre-releases with a suffix such as -beta.
+type NeoForgeBuilds struct {
+	Client  *http.Client
+	BaseURL string
+}
+
+const neoForgePath = "/releases/net/neoforged/neoforge/"
+
+type mavenMetadata struct {
+	Versions []string `xml:"versioning>versions>version"`
+}
+
+// Latest returns the line's newest build without a pre-release suffix.
+func (n NeoForgeBuilds) Latest(ctx context.Context, version string) (ServerJar, error) {
+	var metadata mavenMetadata
+	if err := getXML(ctx, n.Client, n.BaseURL+neoForgePath+"maven-metadata.xml", &metadata); err != nil {
+		return ServerJar{}, err
+	}
+	var newest []int
+	newestName := ""
+	for _, candidate := range metadata.Versions {
+		rest, ok := strings.CutPrefix(candidate, version+".")
+		if !ok || strings.Contains(rest, "-") {
+			continue
+		}
+		parts, err := versionParts(rest)
+		if err != nil {
+			continue
+		}
+		if newest == nil || slices.Compare(parts, newest) > 0 {
+			newest, newestName = parts, candidate
+		}
+	}
+	if newestName == "" {
+		return ServerJar{}, fmt.Errorf("neoforge %s has no stable build", version)
+	}
+	installer := fmt.Sprintf("%s%s%s/neoforge-%s-installer.jar", n.BaseURL, neoForgePath, newestName, newestName)
+	sha256, err := getText(ctx, n.Client, installer+".sha256")
+	if err != nil {
+		return ServerJar{}, err
+	}
+	return ServerJar{
+		Loader: newestName,
+		URL:    installer,
+		SHA256: sha256,
+		Source: sourcePrefix + "neoforged/NeoForge/tree/" + newestName,
+	}, nil
+}
+
+func versionParts(version string) ([]int, error) {
+	fields := strings.Split(version, ".")
+	parts := make([]int, len(fields))
+	for i, field := range fields {
+		number, err := strconv.Atoi(field)
+		if err != nil {
+			return nil, fmt.Errorf("version part %q: %w", field, err)
+		}
+		parts[i] = number
+	}
+	return parts, nil
+}
+
+func getXML(ctx context.Context, client *http.Client, endpoint string, into any) error {
+	body, err := getText(ctx, client, endpoint)
+	if err != nil {
+		return err
+	}
+	if err := xml.Unmarshal([]byte(body), into); err != nil {
+		return fmt.Errorf("decode %s: %w", endpoint, err)
+	}
+	return nil
+}

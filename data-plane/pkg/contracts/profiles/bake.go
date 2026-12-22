@@ -62,6 +62,10 @@ func RenderBake(c Catalog) ([]byte, error) {
 			args["LOADER_VERSION"] = p.Server.Loader
 			args["MINECRAFT_VERSION"] = p.Version
 		}
+		if m := p.Server.Minecraft; m != nil {
+			args["MINECRAFT_SERVER_URL"] = m.URL
+			args["MINECRAFT_SERVER_SHA256"] = m.SHA256
+		}
 		file.Target[name] = bakeTarget{
 			Context: bakeContext,
 			Target:  info.Stage,

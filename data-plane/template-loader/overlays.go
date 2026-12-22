@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -35,6 +36,8 @@ func applyOverlays(root *os.Root, overlays []runtimeprofiles.Overlay) error {
 		switch byFile[file][0].Format {
 		case runtimeprofiles.OverlayProperties:
 			patched = setProperties(content, byFile[file])
+		case runtimeprofiles.OverlayTOML:
+			patched = setTOML(content, byFile[file])
 		case runtimeprofiles.OverlayYAML:
 			if patched, err = setYAML(content, byFile[file]); err != nil {
 				return fmt.Errorf("%s: %w", file, err)
@@ -52,15 +55,7 @@ func applyOverlays(root *os.Root, overlays []runtimeprofiles.Overlay) error {
 // setProperties replaces each key's line in place, keeping comments, order and the file's line endings;
 // keys the file lacks are appended.
 func setProperties(content []byte, overlays []runtimeprofiles.Overlay) []byte {
-	newline := "\n"
-	if bytes.Contains(content, []byte("\r\n")) {
-		newline = "\r\n"
-	}
-	text := strings.TrimSuffix(strings.ReplaceAll(string(content), "\r\n", "\n"), "\n")
-	var lines []string
-	if text != "" {
-		lines = strings.Split(text, "\n")
-	}
+	lines, newline := splitLines(content)
 	for _, overlay := range overlays {
 		line := overlay.Key + "=" + overlay.Value
 		found := false
@@ -74,6 +69,60 @@ func setProperties(content []byte, overlays []runtimeprofiles.Overlay) []byte {
 		}
 	}
 	return []byte(strings.Join(lines, newline) + newline)
+}
+
+// setTOML replaces each top-level key's line in place; a missing key goes before the first table, so it stays
+// top-level. Values are TOML as the catalog writes them.
+func setTOML(content []byte, overlays []runtimeprofiles.Overlay) []byte {
+	lines, newline := splitLines(content)
+	for _, overlay := range overlays {
+		line := overlay.Key + " = " + overlay.Value
+		firstTable, found := len(lines), false
+		for i, existing := range lines {
+			if strings.HasPrefix(strings.TrimSpace(existing), "[") {
+				firstTable = i
+				break
+			}
+			if tomlKey(existing) == overlay.Key {
+				lines[i], found = line, true
+			}
+		}
+		if !found {
+			// Blank lines before the first table stay with it.
+			at := firstTable
+			for at > 0 && strings.TrimSpace(lines[at-1]) == "" {
+				at--
+			}
+			lines = slices.Insert(lines, at, line)
+		}
+	}
+	return []byte(strings.Join(lines, newline) + newline)
+}
+
+// tomlKey returns the key of a key = value line, or "" for comments, blank lines and tables.
+func tomlKey(line string) string {
+	trimmed := strings.TrimSpace(line)
+	if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+		return ""
+	}
+	key, _, found := strings.Cut(trimmed, "=")
+	if !found {
+		return ""
+	}
+	return strings.TrimSpace(key)
+}
+
+// splitLines returns a file's lines without their endings, and the ending it uses.
+func splitLines(content []byte) ([]string, string) {
+	newline := "\n"
+	if bytes.Contains(content, []byte("\r\n")) {
+		newline = "\r\n"
+	}
+	text := strings.TrimSuffix(strings.ReplaceAll(string(content), "\r\n", "\n"), "\n")
+	if text == "" {
+		return nil, newline
+	}
+	return strings.Split(text, "\n"), newline
 }
 
 // propertyKey returns the key of a key=value or key:value line, or "" for comments and blank lines.
