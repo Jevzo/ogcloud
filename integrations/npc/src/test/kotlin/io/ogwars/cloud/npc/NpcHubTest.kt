@@ -22,6 +22,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.CompletableFuture.completedFuture
+import java.util.concurrent.CompletableFuture.failedFuture
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -146,6 +147,17 @@ class NpcHubTest {
 
         packets.sent shouldContainExactly
             listOf("prepare", "spawn $shopId [§aBedwars, 0 playing on 0]", "look $shopId", "despawn $shopId")
+    }
+
+    @Test
+    fun `a refresh that cannot load the NPCs keeps the ones shown`() {
+        npcs += shop
+        hub.reload().join()
+        every { queries.npcs("lobby") } returns failedFuture(IllegalStateException("gateway gone"))
+
+        hub.refresh()
+
+        hub.shownIds() shouldContainExactly listOf(shopId)
     }
 
     @Test

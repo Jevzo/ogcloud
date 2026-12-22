@@ -12,8 +12,6 @@ import org.bukkit.Server
 import org.bukkit.entity.Player
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
-import java.util.logging.Level
-import java.util.logging.Logger
 
 /** node-core's view of a Paper or PandaSpigot server; [line] decides where game work runs. */
 class BukkitPlatform(
@@ -23,7 +21,6 @@ class BukkitPlatform(
     private val npcs: NpcHub<*>,
     private val line: BukkitLine,
     private val ticks: TickSource,
-    private val logger: Logger,
 ) : ServerPlatform {
     override fun onlinePlayers(): List<OnlinePlayer> =
         server.onlinePlayers.map {
@@ -76,17 +73,9 @@ class BukkitPlatform(
         }
     }
 
-    /** Any change to the group's NPCs reloads them from the read model (D-0104). */
-    override fun npcChanged(update: NpcUpdated) = reloadNpcs()
+    override fun npcChanged(update: NpcUpdated) = npcs.refresh()
 
-    override fun welcomed() = reloadNpcs()
-
-    private fun reloadNpcs() {
-        npcs.reload().whenComplete { _, error ->
-            // The next NPC change or Welcome loads them again.
-            if (error != null) logger.log(Level.WARNING, "Could not load the group's NPCs", error)
-        }
-    }
+    override fun welcomed() = npcs.refresh()
 
     override fun settingsChanged(settings: NetworkSettingsUpdated) =
         line.global {

@@ -2,6 +2,8 @@ package io.ogwars.cloud.npc
 
 import io.ogwars.cloud.contracts.events.v1.ServerState
 import io.ogwars.cloud.node.core.query.NodeQueries
+import io.ogwars.cloud.node.core.runtime.NodePod
+import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.node.core.text.StoredTexts
 import io.ogwars.cloud.sdk.RoutingStrategy
 import io.ogwars.cloud.text.Placeholders
@@ -107,6 +109,17 @@ class NpcHub<C>(
                     .thenApply(::applyManaged)
             lastReload
         }
+
+    /** [reload] for every NPC announcement and Welcome (D-0104); a failure is logged and the next one loads them. */
+    fun refresh() {
+        reload().whenComplete { _, error ->
+            if (error !=
+                null
+            ) {
+                log.log(WARNING, "Could not load the group's NPCs", error)
+            }
+        }
+    }
 
     /** Starts refreshing the live counts the NPCs' text shows; a failed round is logged and the next one runs. */
     fun start() {
@@ -339,3 +352,18 @@ class NpcHub<C>(
         }
     }
 }
+
+/** The hub a backend node runs: the pod's queries, group, scheduler and texts, with transfers through the SDK. */
+fun <C> NodePod.npcHub(
+    packets: NpcPackets<C>,
+    runtime: () -> ServerRuntime,
+): NpcHub<C> =
+    NpcHub(
+        packets,
+        connection.queries,
+        identity.groupId,
+        { player, group, strategy -> runtime().api.transferPlayerToGroup(player, group, strategy) },
+        scheduler,
+        Clock.systemUTC(),
+        texts,
+    )

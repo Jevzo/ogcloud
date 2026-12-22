@@ -24,7 +24,6 @@ class VanillaPlatform(
     private val npcs: NpcHub<*>,
     private val ticks: TickWindow,
     private val permitted: (ServerPlayer, String) -> Boolean,
-    private val warn: (String, Throwable?) -> Unit,
 ) : ServerPlatform {
     override fun onlinePlayers(): List<OnlinePlayer> =
         players.online().map { OnlinePlayer(it.uuid, players.name(it), serverId) }
@@ -79,17 +78,9 @@ class VanillaPlatform(
         }
     }
 
-    /** Any change to the group's NPCs reloads them from the read model (D-0104). */
-    override fun npcChanged(update: NpcUpdated) = reloadNpcs()
+    override fun npcChanged(update: NpcUpdated) = npcs.refresh()
 
-    override fun welcomed() = reloadNpcs()
-
-    private fun reloadNpcs() {
-        npcs.reload().whenComplete { _, error ->
-            // The next NPC change or Welcome loads them again.
-            if (error != null) warn("Could not load the group's NPCs", error)
-        }
-    }
+    override fun welcomed() = npcs.refresh()
 
     override fun settingsChanged(settings: NetworkSettingsUpdated) =
         server.execute {

@@ -11,8 +11,8 @@ import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.npc.HubRuntimeNpcs
 import io.ogwars.cloud.npc.NpcCommands
-import io.ogwars.cloud.npc.NpcHub
 import io.ogwars.cloud.npc.NpcPackets
+import io.ogwars.cloud.npc.npcHub
 import io.ogwars.cloud.sdk.OgCloud
 import io.ogwars.cloud.sdk.OgCloudInternalApi
 import com.github.retrooper.packetevents.PacketEvents
@@ -43,16 +43,7 @@ class BackendNode(
     private val pod = NodePod(NodeType.NODE_TYPE_BACKEND, integrationVersion)
     val identity = pod.identity
     private val tablist = TeamTablist(BukkitPlayers(server), boards, pod.texts) { runtime.permissions.rank(it) }
-    private val npcs =
-        NpcHub(
-            npcPackets,
-            pod.connection.queries,
-            identity.groupId,
-            { player, group, strategy -> runtime.api.transferPlayerToGroup(player, group, strategy) },
-            pod.scheduler,
-            Clock.systemUTC(),
-            pod.texts,
-        )
+    private val npcs = pod.npcHub(npcPackets) { runtime }
     private val npcClicks =
         PacketEvents.getAPI().eventManager.registerListener(
             NpcClicks(npcs),
@@ -61,7 +52,7 @@ class BackendNode(
     val runtime: ServerRuntime =
         ServerRuntime(
             identity,
-            BukkitPlatform(server, identity.serverId, tablist, npcs, line, ticks, plugin.logger),
+            BukkitPlatform(server, identity.serverId, tablist, npcs, line, ticks),
             pod.connection.queries,
             pod.messages,
             pod.texts,

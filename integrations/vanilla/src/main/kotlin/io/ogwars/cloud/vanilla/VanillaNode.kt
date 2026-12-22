@@ -14,7 +14,7 @@ import io.ogwars.cloud.node.core.runtime.TickWindow
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.npc.HubRuntimeNpcs
 import io.ogwars.cloud.npc.NpcCommands
-import io.ogwars.cloud.npc.NpcHub
+import io.ogwars.cloud.npc.npcHub
 import io.ogwars.cloud.sdk.OgCloud
 import io.ogwars.cloud.sdk.OgCloudInternalApi
 import io.ogwars.cloud.text.RichText
@@ -62,21 +62,12 @@ class VanillaNode(
     // Only the server thread starts and ends ticks.
     private var tickStart = 0L
     private val tablist = TeamTablist(players, vanillaTeams(), pod.texts) { runtime.permissions.rank(it) }
-    private val npcs =
-        NpcHub(
-            VanillaNpcPackets(),
-            pod.connection.queries,
-            identity.groupId,
-            { player, group, strategy -> runtime.api.transferPlayerToGroup(player, group, strategy) },
-            pod.scheduler,
-            Clock.systemUTC(),
-            pod.texts,
-        )
+    private val npcs = pod.npcHub(VanillaNpcPackets()) { runtime }
     private val npcTracker = VanillaNpcTracker(server, players, npcs)
     val runtime: ServerRuntime =
         ServerRuntime(
             identity,
-            VanillaPlatform(server, identity.serverId, players, tablist, npcs, ticks, ::permitted, loader::warn),
+            VanillaPlatform(server, identity.serverId, players, tablist, npcs, ticks, ::permitted),
             pod.connection.queries,
             pod.messages,
             pod.texts,
