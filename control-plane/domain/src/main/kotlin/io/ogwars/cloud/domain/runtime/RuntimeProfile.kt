@@ -7,7 +7,8 @@ enum class ProfileRole {
 
 /**
  * One runnable server platform version from contracts/runtime-profiles.yaml (D-0006); its [Platform] is generated
- * from the same file. [protocol] is the backend's native Minecraft protocol number, 0 for proxies.
+ * from the same file. [protocol] is the backend's native Minecraft protocol number, 0 for proxies; [loader] is the mod
+ * loader's version the image runs, for platforms that have one.
  */
 data class RuntimeProfile(
     val id: String,
@@ -15,6 +16,7 @@ data class RuntimeProfile(
     val version: String,
     val protocol: Int,
     val javaVersion: Int,
+    val loader: String? = null,
 ) {
     val role: ProfileRole get() = platform.role
 
