@@ -22,7 +22,7 @@ import java.util.UUID
 /** Tells the NPC hub where players are (D-0136), and moves them for `/ogcloud npc`. */
 class NpcTracker(
     private val server: Server,
-    private val hub: NpcHub,
+    private val hub: NpcHub<User>,
     private val line: BukkitLine,
     // PacketEvents knows a player once their connection is set up; until then there is nobody to send to.
     private val userOf: (Player) -> User? = { PacketEvents.getAPI().playerManager.getUser(it) },

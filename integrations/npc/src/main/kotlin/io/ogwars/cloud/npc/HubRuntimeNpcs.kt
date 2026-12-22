@@ -11,10 +11,10 @@ import java.util.function.Consumer
 
 /**
  * The SDK's runtime NPCs (D-0131): created by plugin code, shown by the hub, gone when the server stops. Clicks
- * arrive on PacketEvents' network thread, so [onGameThread] hands each handler to the clicking player's thread.
+ * arrive on a network thread, so [onGameThread] hands each handler to the clicking player's thread.
  */
 class HubRuntimeNpcs(
-    private val hub: NpcHub,
+    private val hub: NpcHub<*>,
     private val onGameThread: (player: UUID, task: Runnable) -> Unit,
 ) : RuntimeNpcs {
     private val npcs = ConcurrentHashMap<String, RuntimeNpc>()

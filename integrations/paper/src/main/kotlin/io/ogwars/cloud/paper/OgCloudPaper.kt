@@ -4,7 +4,7 @@ import io.ogwars.cloud.bukkit.BackendNode
 import io.ogwars.cloud.bukkit.ScoreboardBoards
 import io.ogwars.cloud.bukkit.TickSampler
 import io.ogwars.cloud.bukkit.enableOrStop
-import io.ogwars.cloud.npc.ModernNpcPackets
+import io.ogwars.cloud.bukkit.ModernNpcPackets
 import org.bukkit.plugin.java.JavaPlugin
 
 /**

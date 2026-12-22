@@ -20,7 +20,7 @@ class BukkitPlatform(
     private val server: Server,
     private val serverId: String,
     private val tablist: TeamTablist<Player>,
-    private val npcs: NpcHub,
+    private val npcs: NpcHub<*>,
     private val line: BukkitLine,
     private val ticks: TickSource,
     private val logger: Logger,

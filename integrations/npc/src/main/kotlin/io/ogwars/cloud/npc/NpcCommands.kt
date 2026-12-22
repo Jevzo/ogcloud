@@ -37,7 +37,7 @@ interface NpcPlaces {
  * player as actor, as patches of what they change (D-0140). NPCs are named by their id or a unique end of it.
  */
 class NpcCommands(
-    private val hub: NpcHub,
+    private val hub: NpcHub<*>,
     private val messages: Messages,
     private val texts: StoredTexts,
     private val groupId: String,

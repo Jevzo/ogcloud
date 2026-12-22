@@ -10,7 +10,6 @@ import io.ogwars.cloud.node.core.query.NodeQueries
 import io.ogwars.cloud.node.core.text.StoredTexts
 import io.ogwars.cloud.text.RichText
 import io.ogwars.cloud.text.toLegacy
-import com.github.retrooper.packetevents.protocol.player.User
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.mockk.every
@@ -30,15 +29,15 @@ import io.ogwars.cloud.contracts.node.v1.Npc as ManagedNpc
 import io.ogwars.cloud.sdk.RoutingStrategy as SdkRoutingStrategy
 
 /** Records what each player was sent. */
-class RecordingPackets : NpcPackets {
+class RecordingPackets : NpcPackets<Unit> {
     val sent = mutableListOf<String>()
 
-    override fun prepare(user: User) {
+    override fun prepare(connection: Unit) {
         sent += "prepare"
     }
 
     override fun spawn(
-        user: User,
+        connection: Unit,
         npc: ShownNpc,
         lines: List<RichText>,
     ) {
@@ -46,7 +45,7 @@ class RecordingPackets : NpcPackets {
     }
 
     override fun rename(
-        user: User,
+        connection: Unit,
         lineId: Int,
         text: RichText,
     ) {
@@ -54,7 +53,7 @@ class RecordingPackets : NpcPackets {
     }
 
     override fun look(
-        user: User,
+        connection: Unit,
         npc: ShownNpc,
         yaw: Float,
         pitch: Float,
@@ -63,7 +62,7 @@ class RecordingPackets : NpcPackets {
     }
 
     override fun despawn(
-        user: User,
+        connection: Unit,
         npc: ShownNpc,
     ) {
         sent += "despawn ${npc.spec.id}"
@@ -133,7 +132,7 @@ class NpcHubTest {
     private fun viewer(
         x: Double,
         world: String = "world",
-    ) = NpcViewer(steve, NpcLocation(world, x, 64.0, 0.0), mockk(relaxed = true))
+    ) = NpcViewer(steve, NpcLocation(world, x, 64.0, 0.0), Unit)
 
     @Test
     fun `managed NPCs show to players near them, and leave when they walk away or change worlds`() {

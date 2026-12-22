@@ -10,7 +10,6 @@ import io.ogwars.cloud.node.core.runtime.NodePod
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.npc.HubRuntimeNpcs
-import io.ogwars.cloud.npc.NpcClicks
 import io.ogwars.cloud.npc.NpcCommands
 import io.ogwars.cloud.npc.NpcHub
 import io.ogwars.cloud.npc.NpcPackets
@@ -18,6 +17,7 @@ import io.ogwars.cloud.sdk.OgCloud
 import io.ogwars.cloud.sdk.OgCloudInternalApi
 import com.github.retrooper.packetevents.PacketEvents
 import com.github.retrooper.packetevents.event.PacketListenerPriority
+import com.github.retrooper.packetevents.protocol.player.User
 import org.bukkit.Server
 import org.bukkit.entity.Player
 import org.bukkit.event.Listener
@@ -34,7 +34,7 @@ import java.util.logging.Logger
 class BackendNode(
     private val plugin: Plugin,
     private val line: BukkitLine,
-    npcPackets: NpcPackets,
+    npcPackets: NpcPackets<User>,
     integrationVersion: String,
     private val ticks: TickSource = TickSampler(),
     boards: TeamBoards<Player> = ScoreboardBoards(plugin.server, line),

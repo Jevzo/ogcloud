@@ -3,10 +3,7 @@ plugins {
 }
 
 dependencies {
+    // Platform-neutral: each platform sends the packets its own way (D-0136, D-0267).
     api(project(":integrations:node-core"))
-    // The PacketEvents plugin provides its API and Adventure at runtime (D-0137).
-    compileOnly(libs.packetevents.api)
-    compileOnly(libs.adventure.api)
-    testImplementation(libs.packetevents.api)
     testImplementation(libs.adventure.api)
 }
