@@ -23,20 +23,22 @@ import java.time.Clock
 import java.util.logging.Logger
 
 /**
- * Everything a Paper or PandaSpigot server runs while it is up, connected to the gateway (D-0008). The plugins bring
- * only their [BukkitLine], NPC packets and the listeners that differ (D-0138).
+ * Everything a Paper, Folia or PandaSpigot server runs while it is up, connected to the gateway (D-0008). The plugins
+ * bring only their [BukkitLine], NPC packets and the listeners that differ (D-0138); Folia also its own [ticks] and
+ * team [boards] (D-0135).
  */
 class BackendNode(
     private val plugin: Plugin,
     private val line: BukkitLine,
     npcPackets: NpcPackets,
     integrationVersion: String,
+    private val ticks: TickSource = TickSampler(),
+    boards: TeamBoards = ScoreboardBoards(plugin.server, line),
 ) : AutoCloseable {
     private val server = plugin.server
     private val pod = NodePod(NodeType.NODE_TYPE_BACKEND, integrationVersion)
     val identity = pod.identity
-    private val ticks = TickSampler()
-    private val tablist = TeamTablist(server, line, pod.texts) { runtime.permissions.rank(it) }
+    private val tablist = TeamTablist(server, boards, pod.texts) { runtime.permissions.rank(it) }
     private val npcs =
         NpcHub(
             npcPackets,
@@ -73,8 +75,9 @@ class BackendNode(
                 ?: throw IllegalStateException("${PodEnv.FORWARDING_TOKENS_FILE} is not set")
         val tokens = ForwardingTokens(Path.of(tokensFile), Clock.systemUTC())
         val tracker = NpcTracker(server, npcs, line)
-        (listOf(BackendListeners(runtime, tokens, tablist, plugin.logger), tracker, ticks) + extras)
+        (listOf(BackendListeners(runtime, tokens, tablist, plugin.logger), tracker) + extras)
             .forEach { server.pluginManager.registerEvents(it, plugin) }
+        ticks.start(plugin)
         val npcCommands =
             NpcCommands(npcs, pod.messages, pod.texts, identity.groupId, tracker, runtime::requestNpcChange)
         val command = checkNotNull(server.getPluginCommand(COMMAND)) { "plugin.yml lacks /$COMMAND" }

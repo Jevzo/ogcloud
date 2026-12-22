@@ -49,9 +49,10 @@ func RenderBake(c Catalog) ([]byte, error) {
 	for _, p := range c.Profiles {
 		name := BakeTarget(p.ID)
 		targets = append(targets, name)
+		info, _ := c.platform(p.Platform)
 		file.Target[name] = bakeTarget{
 			Context: bakeContext,
-			Target:  p.Platform,
+			Target:  info.Stage,
 			Args: map[string]string{
 				"SERVER_URL":    p.Server.URL,
 				"SERVER_SHA256": p.Server.SHA256,

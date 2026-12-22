@@ -48,8 +48,12 @@ func TestRenderersMatchGoldenFiles(t *testing.T) {
 }
 
 func TestValidateRejectsInvalidCatalogs(t *testing.T) {
-	const base = "forwarding: bungeeguard\nclientProtocols: {min: 47, max: 777}\nserverPort: 25565\n"
-	const header = base + "jvmFlags: {paper: [-XX:+UseG1GC], velocity: [-XX:+UseG1GC]}\nprofiles:\n"
+	const platforms = "platforms:\n" +
+		"  - {id: paper, name: Paper, role: backend, servers: 'https://fill-data.papermc.io/', stage: paper, bundle: plugins, integration: paper}\n" +
+		"  - {id: velocity, name: Velocity, role: proxy, servers: 'https://fill-data.papermc.io/', stage: velocity, bundle: plugins, integration: velocity}\n"
+	const base = "forwarding: bungeeguard\nclientProtocols: {min: 47, max: 777}\nserverPort: 25565\n" + platforms
+	const flags = "jvmFlags: {paper: [-XX:+UseG1GC], velocity: [-XX:+UseG1GC]}\nprofiles:\n"
+	const header = base + flags
 	proxy := "  - {id: velocity-4.3.0, platform: velocity, version: 4.3.0, java: 25, server: " + server(fill, sha256Hex) + "}\n"
 	paper := "  - {id: paper-26.3, platform: paper, version: '26.3', protocol: 777, java: 25, server: " + server(fill, sha256Hex) + "}\n"
 	tests := []struct {
@@ -57,9 +61,14 @@ func TestValidateRejectsInvalidCatalogs(t *testing.T) {
 		yaml    string
 		wantErr string
 	}{
-		{"modern forwarding", "forwarding: modern\nclientProtocols: {min: 47, max: 777}\nserverPort: 25565\nprofiles:\n" + proxy + paper, "D-0065"},
-		{"bad range", "forwarding: bungeeguard\nclientProtocols: {min: 777, max: 47}\nserverPort: 25565\nprofiles:\n" + proxy + paper, "positive range"},
-		{"no port", "forwarding: bungeeguard\nclientProtocols: {min: 47, max: 777}\nprofiles:\n" + proxy + paper, "serverPort"},
+		{"modern forwarding", "forwarding: modern\nclientProtocols: {min: 47, max: 777}\nserverPort: 25565\n" + platforms + "profiles:\n" + proxy + paper, "D-0065"},
+		{"bad range", "forwarding: bungeeguard\nclientProtocols: {min: 777, max: 47}\nserverPort: 25565\n" + platforms + "profiles:\n" + proxy + paper, "positive range"},
+		{"no port", "forwarding: bungeeguard\nclientProtocols: {min: 47, max: 777}\n" + platforms + "profiles:\n" + proxy + paper, "serverPort"},
+		{"platform name", base + platform("fabric", "Fabrik", "backend", "mods", "https://maven.fabricmc.net/") + flags + proxy + paper, "name must spell the id"},
+		{"platform role", base + platform("fabric", "Fabric", "lobby", "mods", "https://maven.fabricmc.net/") + flags + proxy + paper, "role must be backend or proxy"},
+		{"platform bundle", base + platform("fabric", "Fabric", "backend", "config", "https://maven.fabricmc.net/") + flags + proxy + paper, "bundle must be plugins or mods"},
+		{"platform twice", base + platform("paper", "Paper", "backend", "plugins", "https://fill-data.papermc.io/") + flags + proxy + paper, "id must be unique"},
+		{"platform servers", base + platform("fabric", "Fabric", "backend", "mods", "http://maven.fabricmc.net") + flags + proxy + paper, "https:// prefix"},
 		{"unknown platform", header + proxy + "  - {id: spigot-1.8, platform: spigot, version: '1.8', protocol: 47, java: 25}\n", "unknown platform"},
 		{"duplicate", header + proxy + paper + paper, "duplicate id"},
 		{"bad id", header + proxy + "  - {id: Paper, platform: paper, version: '26.3', protocol: 777, java: 25}\n", "id must match"},
@@ -104,6 +113,11 @@ const (
 
 func server(url, sha string) string {
 	return "{build: 238, url: '" + url + "', sha256: '" + sha + "', source: 'https://github.com/PaperMC/Paper/commit/abc'}"
+}
+
+// platform is one more entry for the platforms list the test catalogs end their base with.
+func platform(id, name, role, bundle, servers string) string {
+	return "  - {id: " + id + ", name: " + name + ", role: " + role + ", servers: '" + servers + "', stage: " + id + ", bundle: " + bundle + ", integration: " + id + "}\n"
 }
 
 func plugin(platform, file, url, sha string) string {

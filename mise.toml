@@ -91,7 +91,7 @@ cp -R apps/web/dist-login "$out/login"
 # The web image serves the dashboard (D-0214).
 mise run build:web
 cp -R apps/web/dist "$out/web"
-# The controller ships OgCloud's plugins as ogcloud-<platform>.jar (D-0079).
+# The controller ships OgCloud's plugins as ogcloud-<integration>.jar, as the catalog names them (D-0079).
 cp integrations/paper/build/libs/paper-all.jar "$out/plugins/ogcloud-paper.jar"
 cp integrations/legacy-paper/build/libs/legacy-paper-all.jar "$out/plugins/ogcloud-pandaspigot.jar"
 cp integrations/velocity/build/libs/velocity-all.jar "$out/plugins/ogcloud-velocity.jar"

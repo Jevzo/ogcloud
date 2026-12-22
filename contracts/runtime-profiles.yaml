@@ -36,6 +36,7 @@ jvmFlags:
     - -XX:+PerfDisableSharedMem
     - -XX:MaxTenuringThreshold=1
   pandaspigot: *backend
+  folia: *backend
   velocity:
     - -XX:InitialRAMPercentage=60
     - -XX:MaxRAMPercentage=60
@@ -46,9 +47,60 @@ jvmFlags:
     - -XX:+PerfDisableSharedMem
 
 # The smallest memory limit a group of a platform may set (D-0177): below it a loaded server runs out of memory.
-# Paper 26.3 at 1 GiB was OOMKilled once players joined, even with a 60% heap; 1.5 GiB held (T-0609).
+# Paper 26.3 at 1 GiB was OOMKilled once players joined, even with a 60% heap; 1.5 GiB held (T-0609). Folia, Paper's
+# fork, starts from the same limit (D-0177).
 minimumMemory:
   paper: 1536Mi
+  folia: 1536Mi
+
+# Every platform OgCloud knows, with what differs between them; codegen turns them into the Go constants and the
+# Kotlin Platform enum. `servers` prefixes the platform's server jar downloads, `stage` is its stage in
+# images/server/Dockerfile, `bundle` the server directory its runtime bundle's jars go to (D-0079), and
+# `integration` names OgCloud's own jar for it, ogcloud-<integration>.jar.
+platforms:
+  - id: paper
+    name: Paper
+    role: backend
+    servers: https://fill-data.papermc.io/
+    stage: paper
+    bundle: plugins
+    integration: paper
+  - id: pandaspigot
+    name: PandaSpigot
+    role: backend
+    servers: https://downloads.hpfxd.com/
+    stage: pandaspigot
+    bundle: plugins
+    integration: pandaspigot
+  # Folia is Paper's region-threaded fork: Paper's image stage and Paper's plugin, which runs on both (D-0135).
+  - id: folia
+    name: Folia
+    role: backend
+    servers: https://fill-data.papermc.io/
+    stage: paper
+    bundle: plugins
+    integration: paper
+  - id: velocity
+    name: Velocity
+    role: proxy
+    servers: https://fill-data.papermc.io/
+    stage: velocity
+    bundle: plugins
+    integration: velocity
+  - id: fabric
+    name: Fabric
+    role: backend
+    servers: https://maven.fabricmc.net/
+    stage: fabric
+    bundle: mods
+    integration: fabric
+  - id: neoforge
+    name: NeoForge
+    role: backend
+    servers: https://maven.neoforged.net/
+    stage: neoforge
+    bundle: mods
+    integration: neoforge
 
 # Each profile's server jar is baked into its image (D-0046) and patched there (D-0139). `codegen servers`
 # moves build, url, sha256 and source to the newest stable build of the profile's version.
@@ -73,6 +125,16 @@ profiles:
       url: https://downloads.hpfxd.com/v2/projects/pandaspigot/versions/1.8.8/builds/228/downloads/paperclip
       sha256: 8cd89465614fa69cb6ce267a85a8f870af2b14224c51732b884f901dd1922794
       source: https://github.com/hpfxd/PandaSpigot/commit/4223d9a7a16b6dad73bdf282033b02ecffdbfb66
+  - id: folia-26.3
+    platform: folia
+    version: "26.3"
+    protocol: 777
+    java: 25
+    server:
+      build: 31
+      url: https://fill-data.papermc.io/v1/objects/c6c4db65d72cad13f3c6b3ebb994298c787db4b71e849ce44153876b349a086e/folia-26.3-31.jar
+      sha256: c6c4db65d72cad13f3c6b3ebb994298c787db4b71e849ce44153876b349a086e
+      source: https://github.com/PaperMC/Folia/commit/78a3f6279967dbc6dc26f7683e29ab7c35106861
   - id: velocity-4.3.0
     platform: velocity
     version: "4.3.0"
@@ -106,7 +168,7 @@ plugins:
     sha512: 70494c368a0f2f8bdaeb7a39aede8f712b229c4e1f6bb88ee2eefa93bb4faa2d7a0d6b635efeecb75f60ede2e7ca6421ce0d2c876c5437d1cf8746c4da010ca3
   # Packet library for OgCloud's NPCs; GPL-3.0, so it runs as its own plugin instead of being shaded (D-0137).
   - id: packetevents
-    platforms: [paper, pandaspigot]
+    platforms: [paper, pandaspigot, folia]
     file: packetevents.jar
     version: "2.15.1+spigot"
     url: https://cdn.modrinth.com/data/HYKaKraK/versions/qayhOCO2/packetevents-spigot-2.15.1.jar
@@ -142,6 +204,19 @@ overlays:
     format: yaml
     set:
       settings.bungeecord: "true"
+  - platform: folia
+    file: server.properties
+    format: properties
+    set:
+      online-mode: "false"
+      enforce-secure-profile: "false"
+      white-list: "false"
+      server-port: ${serverPort}
+  - platform: folia
+    file: spigot.yml
+    format: yaml
+    set:
+      settings.bungeecord: "true"
 # Servers start only after the network's owner accepted the Minecraft EULA (D-0100, D-0101), so every backend
 # start accepts it on their behalf (D-0139).
   - platform: paper
@@ -150,6 +225,11 @@ overlays:
     set:
       eula: "true"
   - platform: pandaspigot
+    file: eula.txt
+    format: properties
+    set:
+      eula: "true"
+  - platform: folia
     file: eula.txt
     format: properties
     set:

@@ -7,63 +7,69 @@ import io.ogwars.cloud.text.Placeholders
 import io.ogwars.cloud.text.colorOf
 import org.bukkit.Server
 import org.bukkit.entity.Player
-import org.bukkit.scoreboard.Scoreboard
 import java.util.UUID
 
 /**
- * Tablist names by rank, as v1: every player gets their own scoreboard with one team per permission group, so the
- * tablist sorts by weight and shows each group's prefix and the colour its name format shows names in (D-0206). Runs
- * on the server thread.
+ * Tablist names by rank, as v1: every player has a board of their own with one team per permission group, so the
+ * tablist sorts by weight and shows each group's prefix and the colour its name format shows names in (D-0206).
+ * Synchronized, as Folia calls it from the player's region and turns it on or off from the global region.
  */
 class TeamTablist(
     private val server: Server,
-    private val line: BukkitLine,
+    private val boards: TeamBoards,
     private val texts: StoredTexts,
     private val rankOf: (UUID) -> Rank?,
 ) {
+    @Volatile
     var enabled = false
         private set
 
+    @Synchronized
     fun enable(on: Boolean) {
         if (on == enabled) return
         enabled = on
-        if (on) server.onlinePlayers.forEach(::show) else clearAll()
+        if (on) server.onlinePlayers.forEach(::show) else server.onlinePlayers.forEach(boards::close)
     }
 
     /** A joining player sees everyone's teams, and everyone sees theirs. */
+    @Synchronized
     fun show(player: Player) {
         if (!enabled) return
-        val board = server.scoreboardManager.newScoreboard
-        player.scoreboard = board
-        server.onlinePlayers.forEach { place(board, it) }
-        others(player).forEach { place(it.scoreboard, player) }
+        boards.open(player)
+        server.onlinePlayers.forEach { place(player, it) }
+        others(player).forEach { place(it, player) }
     }
 
     /** A player's rank changed: their entry moves to the new team on every board. */
+    @Synchronized
     fun refresh(player: Player) {
         if (!enabled) return
-        (others(player) + player).forEach { place(it.scoreboard, player) }
+        (others(player) + player).forEach { place(it, player) }
     }
 
-    fun remove(player: Player) = others(player).forEach { leaveTeams(it.scoreboard, player.name) }
-
-    private fun clearAll() = server.onlinePlayers.forEach { it.scoreboard = server.scoreboardManager.mainScoreboard }
+    @Synchronized
+    fun remove(player: Player) {
+        boards.forget(player)
+        others(player).forEach { boards.leave(it, player.name) }
+    }
 
     private fun place(
-        board: Scoreboard,
+        viewer: Player,
         player: Player,
     ) {
-        leaveTeams(board, player.name)
-        val group = rankOf(player.uniqueId)?.group ?: return
-        val team = board.getTeam(Tablist.teamName(group)) ?: board.registerNewTeam(Tablist.teamName(group))
-        line.styleTeam(team, texts.parse(group.tabPrefix), texts.parse(group.nameFormat).colorOf(Placeholders.NAME))
-        team.addEntry(player.name)
+        val group = rankOf(player.uniqueId)?.group
+        if (group == null) {
+            boards.leave(viewer, player.name)
+            return
+        }
+        boards.place(
+            viewer,
+            player.name,
+            Tablist.teamName(group),
+            texts.parse(group.tabPrefix),
+            texts.parse(group.nameFormat).colorOf(Placeholders.NAME),
+        )
     }
-
-    private fun leaveTeams(
-        board: Scoreboard,
-        entry: String,
-    ) = board.getEntryTeam(entry)?.removeEntry(entry)
 
     private fun others(player: Player) = server.onlinePlayers.filter { it.uniqueId != player.uniqueId }
 }

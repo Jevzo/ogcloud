@@ -2,6 +2,7 @@ package io.ogwars.cloud.images
 
 import io.ogwars.cloud.contracts.PodEnv
 import io.ogwars.cloud.domain.runtime.Platform
+import io.ogwars.cloud.domain.runtime.ProfileRole
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.runtime.RuntimeProfiles
 import io.kotest.matchers.shouldBe
@@ -56,19 +57,18 @@ class ServerImagesSmokeTest {
         profile: RuntimeProfile,
     ) {
         // The jar the controller would put into the bundle (D-0079), as `mise run images:build` staged it.
-        val plugin = Path.of(property("artifacts"), "plugins", "ogcloud-${profile.platform.name.lowercase()}.jar")
-        server.withCopyFileToContainer(MountableFile.forHostPath(plugin), "$SEED/plugins/ogcloud.jar")
+        val bundle = "$SEED/${profile.platform.bundleDirectory}"
+        val plugin = Path.of(property("artifacts"), "plugins", "ogcloud-${profile.platform.integration}.jar")
+        server.withCopyFileToContainer(MountableFile.forHostPath(plugin), "$bundle/ogcloud.jar")
         RuntimeProfiles.PLUGINS
             .filter { profile.platform in it.platforms && it.id in BUNDLE_DEPENDENCIES }
             .forEach {
                 server.withCopyFileToContainer(
                     MountableFile.forHostPath(BundlePlugins.download(it)),
-                    "$SEED/plugins/${it.file}",
+                    "$bundle/${it.file}",
                 )
             }
-        if (profile.platform !=
-            Platform.VELOCITY
-        ) {
+        if (profile.role == ProfileRole.BACKEND) {
             server.withCopyToContainer(Transferable.of("eula=true\n"), "$SEED/eula.txt")
         }
         server
@@ -134,12 +134,12 @@ private data class ImageChecks(
             ImageChecks("[OgCloud] Enabling OgCloud", listOf("Error occurred while enabling OgCloud", "Could not load"))
 
         fun of(platform: Platform) =
-            when (platform) {
-                Platform.PAPER, Platform.PANDASPIGOT -> {
+            when (platform.integration) {
+                "paper", "pandaspigot" -> {
                     bukkit
                 }
 
-                Platform.VELOCITY -> {
+                "velocity" -> {
                     ImageChecks(
                         "Loaded plugin ogcloud",
                         listOf("Couldn't pass ProxyInitializeEvent to ogcloud"),

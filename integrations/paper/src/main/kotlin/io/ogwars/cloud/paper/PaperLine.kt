@@ -46,7 +46,12 @@ internal class PaperLine(
         nameColor: Color?,
     ) {
         team.prefix(prefix.toComponent())
-        // White, as names show without a colour, so a team whose format lost its colour drops the old one.
-        team.color(nameColor?.nearestNamed() ?: NamedTextColor.WHITE)
+        team.color(teamColor(nameColor))
     }
 }
+
+/**
+ * The colour a rank team names its members in: the nearest named one, as teams take no other. White when the name
+ * format shows none, as names show without a colour, so a team whose format lost its colour drops the old one.
+ */
+internal fun teamColor(nameColor: Color?): NamedTextColor = nameColor?.nearestNamed() ?: NamedTextColor.WHITE

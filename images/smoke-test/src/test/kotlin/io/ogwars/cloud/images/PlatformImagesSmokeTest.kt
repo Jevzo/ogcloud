@@ -56,7 +56,7 @@ class PlatformImagesSmokeTest {
     @Test
     fun `the controller image carries OgCloud's plugins for the runtime bundles`() {
         filesIn("controller", PLUGINS) shouldContainAll
-            RuntimeProfiles.ALL.map { "ogcloud-${it.platform.name.lowercase()}.jar" }
+            RuntimeProfiles.ALL.map { "ogcloud-${it.platform.integration}.jar" }.distinct()
     }
 
     @Test

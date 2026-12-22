@@ -18,6 +18,7 @@ import io.ogwars.cloud.persistence.JsonCodec
 import io.ogwars.cloud.persistence.TestDatabase
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
@@ -222,6 +223,14 @@ class RuntimeBundlesTest {
                 .decodeToString()
 
         toml shouldContain "online-mode = false"
+    }
+
+    @Test
+    fun `a platform's bundle holds its integration's jar in its bundle directory`() {
+        CatalogBundlePlan(RuntimeProperties())
+            .sourcesFor(RuntimeProfiles.ALL.first { it.platform == Platform.FOLIA })
+            .map { it.path } shouldContainExactlyInAnyOrder
+            listOf("plugins/ogcloud-paper.jar", "plugins/packetevents.jar")
     }
 
     private fun sha512(bytes: ByteArray) = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-512").digest(bytes))

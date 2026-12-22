@@ -5,9 +5,15 @@ clientProtocols:
 serverPort: 25565
 jvmFlags:
   paper: [-XX:+UseG1GC, -XX:MaxRAMPercentage=75]
+  folia: [-XX:+UseG1GC]
   velocity: [-XX:+UseG1GC]
 minimumMemory:
   paper: 1536Mi
+platforms:
+  - {id: paper, name: Paper, role: backend, servers: https://fill-data.papermc.io/, stage: paper, bundle: plugins, integration: paper}
+  - {id: folia, name: Folia, role: backend, servers: https://fill-data.papermc.io/, stage: paper, bundle: plugins, integration: paper}
+  - {id: velocity, name: Velocity, role: proxy, servers: https://fill-data.papermc.io/, stage: velocity, bundle: plugins, integration: velocity}
+  - {id: neoforge, name: NeoForge, role: backend, servers: https://maven.neoforged.net/, stage: neoforge, bundle: mods, integration: neoforge}
 profiles:
   - id: paper-26.3
     platform: paper
@@ -19,6 +25,17 @@ profiles:
       url: https://fill-data.papermc.io/v1/objects/989f93c29d5b61fe52804f834ea6b3a0a5775d05412e238ec78107197a6b5be6/paper-26.3-238.jar
       sha256: 989f93c29d5b61fe52804f834ea6b3a0a5775d05412e238ec78107197a6b5be6
       source: https://github.com/PaperMC/Paper/commit/df120fd8b5211f61146a59f69497a5a62064b917
+  # Shares Paper's image stage and plugin: the bake target and the Kotlin enum must say so.
+  - id: folia-26.3
+    platform: folia
+    version: "26.3"
+    protocol: 777
+    java: 25
+    server:
+      build: 31
+      url: https://fill-data.papermc.io/v1/objects/c6c4db65d72cad13f3c6b3ebb994298c787db4b71e849ce44153876b349a086e/folia-26.3-31.jar
+      sha256: c6c4db65d72cad13f3c6b3ebb994298c787db4b71e849ce44153876b349a086e
+      source: https://github.com/PaperMC/Folia/commit/78a3f6279967dbc6dc26f7683e29ab7c35106861
   - id: velocity-4.3.0
     platform: velocity
     version: "4.3.0"

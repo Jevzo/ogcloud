@@ -47,7 +47,7 @@ class BackendListenersTest {
                 if (ranks[firstArg()]?.grants(secondArg()) == true) Decision.ALLOW else Decision.DENY
             }
         }
-    private val tablist = TeamTablist(server, InlineLine(), StoredTexts()) { ranks[it] }
+    private val tablist = TeamTablist(server, ScoreboardBoards(server, InlineLine()), StoredTexts()) { ranks[it] }
     private val listeners =
         BackendListeners(
             runtime,
