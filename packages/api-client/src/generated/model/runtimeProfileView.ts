@@ -15,5 +15,7 @@ export interface RuntimeProfileView {
   version: string;
   protocol: number;
   javaVersion: number;
+  /** @nullable */
+  minimumMemoryBytes?: number | null;
   artifacts: RuntimeArtifactView[];
 }

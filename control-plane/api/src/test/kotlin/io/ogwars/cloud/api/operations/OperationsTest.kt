@@ -90,8 +90,11 @@ class OperationsTest(
 
     @Test
     fun `runtime profiles are listed and a rollout starts a job`() {
-        val profiles = oauth.jsonList(oauth.call("GET", RUNTIME, admin)).map { (it as Map<*, *>)["id"] }
-        profiles shouldContain "paper-26.3"
+        val profiles = oauth.jsonList(oauth.call("GET", RUNTIME, admin)).associateBy { (it as Map<*, *>)["id"] }
+        profiles.keys shouldContain "paper-26.3"
+        // The group form shows each profile's minimum memory (D-0271): Paper's 1.5 GiB, none for Fabric.
+        ((profiles["paper-26.3"] as Map<*, *>)["minimumMemoryBytes"] as Number).toLong() shouldBe PAPER_MINIMUM_BYTES
+        (profiles["fabric-26.3"] as Map<*, *>)["minimumMemoryBytes"] shouldBe null
 
         val job = oauth.call("POST", "$RUNTIME/paper-26.3/rollout", admin, mapOf("batchSize" to 3))
         job.statusCode() shouldBe ACCEPTED
@@ -225,6 +228,9 @@ class OperationsTest(
     private companion object {
         const val NPCS = "/api/v1/npcs"
         const val RUNTIME = "/api/v1/runtime"
+
+        // 1536Mi, as the catalog sets it (D-0177).
+        const val PAPER_MINIMUM_BYTES = 1_610_612_736L
         const val LOGS = "/api/v1/logs"
         const val OVERVIEW = "/api/v1/overview"
         const val SUFFIX = 8

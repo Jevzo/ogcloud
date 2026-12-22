@@ -7,6 +7,8 @@ import type {
 import { Card, Field, Input } from "@ogcloud/ui";
 import { useTranslation } from "react-i18next";
 import { withFieldGroup } from "../../form.tsx";
+import { useFormat } from "../../format.ts";
+import { gibOfBytes, gibText } from "./capacity-summary.tsx";
 
 const PERCENT = 100;
 
@@ -19,7 +21,18 @@ export const GroupSettingsFields = withFieldGroup({
   },
   render: function GroupSettingsFieldsRender({ group, type, profiles }) {
     const { t } = useTranslation("web");
+    const format = useFormat();
     const role = type === "PROXY" ? "PROXY" : "BACKEND";
+    // The catalog's minimum limit for the chosen profile (D-0177, D-0271); the API refuses less.
+    const memoryLimitHint = (profile: RuntimeProfileView | undefined) => {
+      const minimum = profile?.minimumMemoryBytes;
+      return minimum == null
+        ? t("groups.form.memoryLimitHint")
+        : t("groups.form.memoryLimitHintMinimum", {
+            profile: profile?.id,
+            minimum: gibText(format, gibOfBytes(minimum)),
+          });
+    };
     const seconds = t("groups.form.seconds");
     return (
       <div className="flex flex-col gap-6">
@@ -111,15 +124,21 @@ export const GroupSettingsFields = withFieldGroup({
                 />
               )}
             </group.AppField>
-            <group.AppField name="resources.memoryLimit">
-              {(field) => (
-                <field.TextField
-                  mono
-                  label={t("groups.form.memoryLimit")}
-                  hint={t("groups.form.memoryLimitHint")}
-                />
+            <group.Subscribe selector={(state) => state.values.profileId}>
+              {(profileId) => (
+                <group.AppField name="resources.memoryLimit">
+                  {(field) => (
+                    <field.TextField
+                      mono
+                      label={t("groups.form.memoryLimit")}
+                      hint={memoryLimitHint(
+                        profiles.find((profile) => profile.id === profileId),
+                      )}
+                    />
+                  )}
+                </group.AppField>
               )}
-            </group.AppField>
+            </group.Subscribe>
             <group.AppField name="resources.cpuRequest">
               {(field) => (
                 <field.TextField

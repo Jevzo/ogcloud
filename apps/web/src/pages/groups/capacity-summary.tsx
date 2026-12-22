@@ -2,7 +2,7 @@ import type { GroupSettings } from "@ogcloud/api-client";
 import { Card } from "@ogcloud/ui";
 import { useTranslation } from "react-i18next";
 import { DetailRow, Details } from "../../details.tsx";
-import { useFormat } from "../../format.ts";
+import { type Formats, useFormat } from "../../format.ts";
 
 const UNITS: Record<string, number> = {
   "": 1,
@@ -16,6 +16,17 @@ const UNITS: Record<string, number> = {
   Ti: 2 ** 40,
 };
 const GIB = 2 ** 30;
+const TENTHS = 10;
+
+/** GiB as the form shows them: one decimal at most, in the interface's digits. */
+export function gibText(format: Formats, gib: number): string {
+  return format.number(Math.round(gib * TENTHS) / TENTHS);
+}
+
+/** Bytes in GiB, as Kubernetes counts memory. */
+export function gibOfBytes(bytes: number): number {
+  return bytes / GIB;
+}
 
 /** A Kubernetes memory quantity such as "2Gi" in GiB, or null while it is not one. */
 export function gibOf(quantity: string): number | null {
@@ -30,7 +41,7 @@ export function CapacitySummary({ settings }: { settings: GroupSettings }) {
   const format = useFormat();
   const { maxInstances, playersPerServer } = settings.scaling;
   const gib = gibOf(settings.resources.memoryLimit);
-  const amount = (value: number) => format.number(Math.round(value * 10) / 10);
+  const amount = (value: number) => gibText(format, value);
   return (
     <Card title={t("groups.create.capacity")}>
       <Details>
