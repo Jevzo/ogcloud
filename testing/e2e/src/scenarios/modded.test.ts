@@ -1,14 +1,22 @@
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
 import { npcCreate, npcDelete } from "@ogcloud/api-client";
 import { expectStatus } from "../api.ts";
-import { join, message, type Player } from "../bots.ts";
+import { join, leave, message, type Player } from "../bots.ts";
 import { GROUPS } from "../seed.ts";
 import { groupOf, moveTo, playerName, scenario } from "../suite.ts";
 import { eventually } from "../wait.ts";
 
 // Fabric and NeoForge backends behind the same proxies (D-0262): moves, rank teams and NPCs, all drawn with
 // Minecraft's own packets (D-0267), and `/ogcloud` from the shared vanilla module.
-const { context, players } = scenario();
+const { context } = scenario();
+
+// The seeded lobby holds four players a server: bots that stayed until the file ended filled it, and a move into a
+// full lobby leaves its player in place (D-0176), so each scenario's bots leave when it ends.
+function playersOf(t: TestContext): Player[] {
+  const players: Player[] = [];
+  t.after(() => leave(...players));
+  return players;
+}
 
 type Entity = Player["bot"]["entity"];
 
@@ -23,7 +31,8 @@ const LOADERS = [
 ] as const;
 
 for (const loader of LOADERS) {
-  test(`the API moves players to the ${loader.name} backend, whose tablist teams arrive as packets`, async () => {
+  test(`the API moves players to the ${loader.name} backend, whose tablist teams arrive as packets`, async (t) => {
+    const players = playersOf(t);
     const first = await join(context.target, playerName("mod"));
     players.push(first);
     await moveTo(context.api, first.name, loader.group);
@@ -39,7 +48,8 @@ for (const loader of LOADERS) {
     await moveTo(context.api, second.name, GROUPS.lobby);
   });
 
-  test(`an NPC on the ${loader.name} backend shows to a player beside it, and a click moves them to the lobby`, async () => {
+  test(`an NPC on the ${loader.name} backend shows to a player beside it, and a click moves them to the lobby`, async (t) => {
+    const players = playersOf(t);
     const player = await join(context.target, playerName("click"));
     players.push(player);
     await moveTo(context.api, player.name, loader.group);
@@ -97,7 +107,8 @@ for (const loader of LOADERS) {
     }
   });
 
-  test(`/ogcloud npc reaches the ${loader.name} server's own command, which refuses a player without the right`, async () => {
+  test(`/ogcloud npc reaches the ${loader.name} server's own command, which refuses a player without the right`, async (t) => {
+    const players = playersOf(t);
     const player = await join(context.target, playerName("command"));
     players.push(player);
     await moveTo(context.api, player.name, loader.group);
