@@ -79,10 +79,31 @@ class TemplateVersions(
                 AGENT,
                 clock.instant(),
             )
+        return add(group, version)
+    }
+
+    /** The version an earlier attempt of the import job [jobId] added, promoted now if that attempt did not get to it. */
+    fun imported(
+        group: Group,
+        jobId: UUID,
+    ): RegisteredVersion? = templates.find(jobId)?.let { activate(group, it.id) }
+
+    /** STATIC groups start from every new version; DYNAMIC groups wait for a promote (D-0042). */
+    fun add(
+        group: Group,
+        version: TemplateVersion,
+    ): RegisteredVersion {
         templates.add(version)
+        return activate(group, version.id)
+    }
+
+    private fun activate(
+        group: Group,
+        versionId: UUID,
+    ): RegisteredVersion {
         val promoted = group.type == GroupType.STATIC
-        if (promoted) promote(group.id, version.id)
-        return RegisteredVersion(version.id, promoted)
+        if (promoted) promote(group.id, versionId)
+        return RegisteredVersion(versionId, promoted)
     }
 
     /** Makes [versionId] the group's active template and republishes it. */

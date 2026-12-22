@@ -65,5 +65,10 @@ object PackFixtures {
     fun hash(
         algorithm: String,
         content: String,
-    ): String = HexFormat.of().formatHex(MessageDigest.getInstance(algorithm).digest(content.toByteArray()))
+    ): String = hash(algorithm, content.toByteArray())
+
+    fun hash(
+        algorithm: String,
+        content: ByteArray,
+    ): String = HexFormat.of().formatHex(MessageDigest.getInstance(algorithm).digest(content))
 }

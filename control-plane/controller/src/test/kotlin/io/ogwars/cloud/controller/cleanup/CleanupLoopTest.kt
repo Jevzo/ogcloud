@@ -19,6 +19,7 @@ import io.ogwars.cloud.domain.retention.RetentionKind
 import io.ogwars.cloud.domain.runtime.RuntimeArtifact
 import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.store.RetentionStore
+import io.ogwars.cloud.domain.template.PackKeys
 import io.ogwars.cloud.domain.template.TemplateSource
 import io.ogwars.cloud.domain.template.TemplateVersion
 import io.ogwars.cloud.livestate.ValkeyReadModelStore
@@ -162,6 +163,26 @@ class CleanupLoopTest {
 
         objects.objects shouldBe emptyMap()
         f.pods.claims.map { it.metadata.name } shouldContainExactly listOf("static-smp")
+    }
+
+    @Test
+    fun `staged modpacks go once no import waits for them`() {
+        val importing = UUID.randomUUID()
+        val refused = UUID.randomUUID()
+        val group = mapOf(JobKinds.GROUP_ID to "bedwars")
+        mapOf(importing to JobState.RUNNING, refused to JobState.FAILED).forEach { (id, state) ->
+            jobs.create(
+                Job(id, JobKinds.TEMPLATE_IMPORT, state, group, emptyMap(), 0, 1, "", ADMIN, Instant.EPOCH),
+            )
+            objects.upload(PackKeys.of(id), "pack".byteInputStream())
+        }
+        objects.now = f.clock.instant()
+        val uploading = UUID.randomUUID()
+        objects.upload(PackKeys.of(uploading), "pack".byteInputStream())
+
+        loop().runOnce()
+
+        objects.objects.keys shouldContainExactlyInAnyOrder listOf(PackKeys.of(importing), PackKeys.of(uploading))
     }
 
     @Test

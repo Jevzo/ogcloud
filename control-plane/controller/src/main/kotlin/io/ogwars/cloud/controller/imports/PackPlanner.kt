@@ -8,7 +8,6 @@ import io.ogwars.cloud.domain.runtime.RuntimePlugin
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import org.springframework.stereotype.Component
 import java.net.URI
-import java.util.SortedMap
 import java.util.TreeMap
 
 /** Where one file of the template comes from. */
@@ -31,9 +30,9 @@ data class PackEntry(
     val sizeBytes: Long,
 )
 
-/** Every file of the template by its path, and what the operator should know. */
+/** Every file of the template by its path, in order, and what the operator should know. */
 data class PackPlan(
-    val files: SortedMap<String, PackSource>,
+    val files: Map<String, PackSource>,
     val warnings: List<String>,
 )
 
@@ -137,7 +136,7 @@ class PackPlanner(
     }
 
     private fun check(
-        files: SortedMap<String, PackSource>,
+        files: Map<String, PackSource>,
         bytes: Long,
     ) {
         if (files.isEmpty()) refuse("The pack holds no files for a server")

@@ -14,11 +14,16 @@ class HashMismatchException(
     expected: String,
 ) : IOException("$url has $algorithm $actual, expected $expected")
 
+class DownloadTooLargeException(
+    url: URI,
+    maxBytes: Long,
+) : IOException("$url is larger than $maxBytes bytes")
+
 /** Downloads once to a temporary file and checks its hashes, so exactly the verified bytes are used. */
 class VerifiedDownloads(
     private val fetcher: ArtifactFetcher,
 ) {
-    /** [hashes] by algorithm ([Digests]); a download above [maxBytes] is cut off and fails. */
+    /** [hashes] by algorithm ([Digests]); a download above [maxBytes] is cut off with [DownloadTooLargeException]. */
     fun <T> use(
         url: URI,
         hashes: Map<String, String>,
@@ -52,7 +57,7 @@ class VerifiedDownloads(
                 val read = source.read(buffer)
                 if (read < 0) break
                 copied += read
-                if (copied > maxBytes) throw IOException("$url is larger than $maxBytes bytes")
+                if (copied > maxBytes) throw DownloadTooLargeException(url, maxBytes)
                 target.write(buffer, 0, read)
             }
         }

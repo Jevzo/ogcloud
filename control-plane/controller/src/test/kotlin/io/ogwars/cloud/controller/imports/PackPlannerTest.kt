@@ -55,7 +55,10 @@ class PackPlannerTest {
             plan(
                 index(
                     listOf(
-                        file("mods/fabric-api-0.169.0.jar", url = "$CDN/data/P7dR8mSH/versions/abcdefgh/fabric-api.jar"),
+                        file(
+                            "mods/fabric-api-0.169.0.jar",
+                            url = "$CDN/data/P7dR8mSH/versions/abcdefgh/fabric-api.jar",
+                        ),
                         file("mods/a.jar"),
                     ),
                 ),
@@ -131,8 +134,11 @@ class PackPlannerTest {
     @ParameterizedTest
     @ValueSource(
         strings = [
-            "https://evil.example/a.jar", "http://cdn.modrinth.com/a.jar", "https://cdn.modrinth.com@evil.example/a.jar",
-            "https://cdn.modrinth.com:8443/a.jar", "not a url",
+            "https://evil.example/a.jar",
+            "http://cdn.modrinth.com/a.jar",
+            "https://cdn.modrinth.com@evil.example/a.jar",
+            "https://cdn.modrinth.com:8443/a.jar",
+            "not a url",
         ],
     )
     fun `files come only from the hosts the format names`(url: String) {
@@ -168,8 +174,7 @@ class PackPlannerTest {
         index: ByteArray,
         vararg entries: String,
         properties: ImportProperties = ImportProperties(),
-    ): String =
-        shouldThrow<PackRefusedException> { plan(index, *entries, properties = properties) }.message.orEmpty()
+    ): String = shouldThrow<PackRefusedException> { plan(index, *entries, properties = properties) }.message.orEmpty()
 
     init {
         // The refusals below assume the fixtures' loader is the catalog's.
