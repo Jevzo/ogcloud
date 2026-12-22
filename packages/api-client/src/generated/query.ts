@@ -49,6 +49,7 @@ import type {
   MeView,
   MinecraftLinkConfirmation,
   MinecraftLinkRequest,
+  ModrinthImportRequest,
   NetworkSettingsView,
   NpcListParams,
   NpcSettings,
@@ -6611,6 +6612,180 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(useTemplateUploadMutationOptions(options), queryClient);
+    }
+
+export type importUploadResponse202 = {
+  data: JobView
+  status: 202
+}
+
+export type importUploadResponseSuccess = (importUploadResponse202) & {
+  headers: Headers;
+};
+;
+
+export type importUploadResponse = (importUploadResponseSuccess)
+
+export const getImportUploadUrl = (groupId: string,) => {
+
+
+
+
+  return `/api/v1/groups/${groupId}/templates/imports`
+}
+
+export const useImportUploadHook = (): (groupId: string,
+    importUploadBody?: Blob, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<importUploadResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (groupId: string,
+    importUploadBody?: Blob, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getImportUploadUrl(groupId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/x-modrinth-modpack+zip' }, options?.headers),
+    body: importUploadBody
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getImportUploadMutationKey = () => ['importUpload'] as const;
+
+export const useImportUploadMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useImportUploadHook>>>, TError,ImportUploadMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useImportUploadHook>>>, TError,ImportUploadMutationVariables, TContext> => {
+
+const mutationKey = getImportUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const importUpload =  useImportUploadHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useImportUploadHook>>>, ImportUploadMutationVariables> = (props) => {
+          const {groupId,data} = props ?? {};
+
+          return  importUpload(groupId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportUploadMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useImportUploadHook>>>>
+    export type ImportUploadMutationBody = Blob | undefined
+    export type ImportUploadMutationError = unknown
+    export type ImportUploadMutationVariables = {groupId: string;data?: Blob}
+
+    export const useImportUpload = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useImportUploadHook>>>, TError,ImportUploadMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useImportUploadHook>>>,
+        TError,
+        ImportUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(useImportUploadMutationOptions(options), queryClient);
+    }
+
+export type importModrinthResponse202 = {
+  data: JobView
+  status: 202
+}
+
+export type importModrinthResponseSuccess = (importModrinthResponse202) & {
+  headers: Headers;
+};
+;
+
+export type importModrinthResponse = (importModrinthResponseSuccess)
+
+export const getImportModrinthUrl = (groupId: string,) => {
+
+
+
+
+  return `/api/v1/groups/${groupId}/templates/imports/modrinth`
+}
+
+export const useImportModrinthHook = (): (groupId: string,
+    modrinthImportRequest: ModrinthImportRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<importModrinthResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (groupId: string,
+    modrinthImportRequest: ModrinthImportRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getImportModrinthUrl(groupId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(modrinthImportRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getImportModrinthMutationKey = () => ['importModrinth'] as const;
+
+export const useImportModrinthMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useImportModrinthHook>>>, TError,ImportModrinthMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useImportModrinthHook>>>, TError,ImportModrinthMutationVariables, TContext> => {
+
+const mutationKey = getImportModrinthMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const importModrinth =  useImportModrinthHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useImportModrinthHook>>>, ImportModrinthMutationVariables> = (props) => {
+          const {groupId,data} = props ?? {};
+
+          return  importModrinth(groupId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportModrinthMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useImportModrinthHook>>>>
+    export type ImportModrinthMutationBody = ModrinthImportRequest
+    export type ImportModrinthMutationError = unknown
+    export type ImportModrinthMutationVariables = {groupId: string;data: ModrinthImportRequest}
+
+    export const useImportModrinth = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useImportModrinthHook>>>, TError,ImportModrinthMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useImportModrinthHook>>>,
+        TError,
+        ImportModrinthMutationVariables,
+        TContext
+      > => {
+      return useMutation(useImportModrinthMutationOptions(options), queryClient);
     }
 
 export type eventTicketResponse200 = {

@@ -41,6 +41,7 @@ import type {
   MeView,
   MinecraftLinkConfirmation,
   MinecraftLinkRequest,
+  ModrinthImportRequest,
   NetworkSettingsView,
   NpcSettings,
   NpcView,
@@ -237,6 +238,14 @@ export const getCrashLoopResumeResponseMock = (overrideResponse: Partial<Extract
 export const getTemplateListResponseMock = (overrideResponse?: TemplateVersionView[]): TemplateVersionView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), sha256: faker.string.alpha({length: {min: 10, max: 20}}), sizeBytes: faker.number.int(), source: faker.helpers.arrayElement(['UPLOAD','PUSH','IMPORT'] as const), createdBy: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', active: faker.datatype.boolean()})))
 
 export const getTemplateUploadResponseMock = (overrideResponse: Partial<Extract<TemplateVersionView, object>> = {}): TemplateVersionView => ({id: faker.string.uuid(), sha256: faker.string.alpha({length: {min: 10, max: 20}}), sizeBytes: faker.number.int(), source: faker.helpers.arrayElement(['UPLOAD','PUSH','IMPORT'] as const), createdBy: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', active: faker.datatype.boolean(), ...overrideResponse})
+
+export const getImportUploadResponseMock = (overrideResponse: Partial<Extract<JobView, object>> = {}): JobView => ({id: faker.string.uuid(), kind: faker.string.alpha({length: {min: 10, max: 20}}), state: faker.helpers.arrayElement(['QUEUED','RUNNING','SUCCEEDED','FAILED'] as const), payload: {
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }, completedSteps: faker.number.int(), totalSteps: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), createdBy: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', startedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), finishedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), ...overrideResponse})
+
+export const getImportModrinthResponseMock = (overrideResponse: Partial<Extract<JobView, object>> = {}): JobView => ({id: faker.string.uuid(), kind: faker.string.alpha({length: {min: 10, max: 20}}), state: faker.helpers.arrayElement(['QUEUED','RUNNING','SUCCEEDED','FAILED'] as const), payload: {
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }, completedSteps: faker.number.int(), totalSteps: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), createdBy: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', startedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), finishedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), ...overrideResponse})
 
 export const getEventTicketResponseMock = (overrideResponse: Partial<Extract<EventTicket, object>> = {}): EventTicket => ({ticket: faker.string.alpha({length: {min: 10, max: 20}}), expiresAt: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
 
@@ -1073,6 +1082,30 @@ export const getTemplateUploadMockHandler = (overrideResponse?: TemplateVersionV
   }, options)
 }
 
+export const getImportUploadMockHandler = (overrideResponse?: JobView | ((info: Parameters<HttpResponseResolver<{ groupId: string }, Blob>>[0]) => Promise<JobView> | JobView), options?: RequestHandlerOptions) => {
+  return http.post<{ groupId: string }, Blob>('*/api/v1/groups/:groupId/templates/imports', async (info: Parameters<HttpResponseResolver<{ groupId: string }, Blob>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getImportUploadResponseMock(),
+      { status: 202
+      })
+  }, options)
+}
+
+export const getImportModrinthMockHandler = (overrideResponse?: JobView | ((info: Parameters<HttpResponseResolver<{ groupId: string }, ModrinthImportRequest>>[0]) => Promise<JobView> | JobView), options?: RequestHandlerOptions) => {
+  return http.post<{ groupId: string }, ModrinthImportRequest>('*/api/v1/groups/:groupId/templates/imports/modrinth', async (info: Parameters<HttpResponseResolver<{ groupId: string }, ModrinthImportRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getImportModrinthResponseMock(),
+      { status: 202
+      })
+  }, options)
+}
+
 export const getEventTicketMockHandler = (overrideResponse?: EventTicket | ((info: Parameters<HttpResponseResolver>[0]) => Promise<EventTicket> | EventTicket), options?: RequestHandlerOptions) => {
   return http.post('*/api/v1/events/tickets', async (info: Parameters<HttpResponseResolver>[0]) => {
 
@@ -1488,6 +1521,8 @@ export const getOgCloudAPIMock = () => [
   getCrashLoopResumeMockHandler(),
   getTemplateListMockHandler(),
   getTemplateUploadMockHandler(),
+  getImportUploadMockHandler(),
+  getImportModrinthMockHandler(),
   getEventTicketMockHandler(),
   getCommandRunMockHandler(),
   getLoginStateMockHandler(),

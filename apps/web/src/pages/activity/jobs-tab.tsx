@@ -43,6 +43,7 @@ const KINDS = {
   "network.restart": "networkRestart",
   "forwarding.rotate": "forwardingRotate",
   "bundle.rollout": "bundleRollout",
+  "template.import": "templateImport",
 } as const;
 
 function useKindLabel() {

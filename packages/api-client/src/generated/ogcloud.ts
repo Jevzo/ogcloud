@@ -30,6 +30,7 @@ import type {
   MeView,
   MinecraftLinkConfirmation,
   MinecraftLinkRequest,
+  ModrinthImportRequest,
   NetworkSettingsView,
   NpcListParams,
   NpcSettings,
@@ -2655,6 +2656,72 @@ export const templateUpload = async (groupId: string,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/gzip' }, options?.headers),
     body: templateUploadBody
+  }
+);}
+
+
+
+export type importUploadResponse202 = {
+  data: JobView
+  status: 202
+}
+
+export type importUploadResponseSuccess = (importUploadResponse202) & {
+  headers: Headers;
+};
+;
+
+export type importUploadResponse = (importUploadResponseSuccess)
+
+export const getImportUploadUrl = (groupId: string,) => {
+
+
+
+
+  return `/api/v1/groups/${groupId}/templates/imports`
+}
+
+export const importUpload = async (groupId: string,
+    importUploadBody?: Blob, options?: Parameters<typeof request>[1]): Promise<importUploadResponse> => {
+
+  return request<importUploadResponse>(getImportUploadUrl(groupId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/x-modrinth-modpack+zip' }, options?.headers),
+    body: importUploadBody
+  }
+);}
+
+
+
+export type importModrinthResponse202 = {
+  data: JobView
+  status: 202
+}
+
+export type importModrinthResponseSuccess = (importModrinthResponse202) & {
+  headers: Headers;
+};
+;
+
+export type importModrinthResponse = (importModrinthResponseSuccess)
+
+export const getImportModrinthUrl = (groupId: string,) => {
+
+
+
+
+  return `/api/v1/groups/${groupId}/templates/imports/modrinth`
+}
+
+export const importModrinth = async (groupId: string,
+    modrinthImportRequest: ModrinthImportRequest, options?: Parameters<typeof request>[1]): Promise<importModrinthResponse> => {
+
+  return request<importModrinthResponse>(getImportModrinthUrl(groupId),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', modrinthImportRequest, options?.headers)
   }
 );}
 

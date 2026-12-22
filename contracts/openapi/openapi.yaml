@@ -1181,6 +1181,54 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/TemplateVersionView"
+  /api/v1/groups/{groupId}/templates/imports:
+    post:
+      tags:
+      - pack-import-controller
+      operationId: importUpload
+      parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/x-modrinth-modpack+zip:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "202":
+          description: Accepted
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/JobView"
+  /api/v1/groups/{groupId}/templates/imports/modrinth:
+    post:
+      tags:
+      - pack-import-controller
+      operationId: importModrinth
+      parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModrinthImportRequest"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/JobView"
   /api/v1/events/tickets:
     post:
       tags:
@@ -2769,6 +2817,13 @@ components:
       required:
       - failures
       - paused
+    ModrinthImportRequest:
+      type: object
+      properties:
+        versionId:
+          type: string
+      required:
+      - versionId
     EventTicket:
       type: object
       properties:
