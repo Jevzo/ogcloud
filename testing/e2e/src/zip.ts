@@ -1,13 +1,15 @@
 import { crc32 } from "node:zlib";
 
-/** An uncompressed zip of [files], as a modpack launcher would export one (D-0273). */
-export function zip(files: Record<string, string>): Uint8Array<ArrayBuffer> {
+/** An uncompressed zip of [files], as pack tools export them (D-0273). */
+export function zip(
+  files: Record<string, string | Uint8Array>,
+): Uint8Array<ArrayBuffer> {
   const entries: Buffer[] = [];
   const directory: Buffer[] = [];
   let offset = 0;
   for (const [path, text] of Object.entries(files)) {
     const name = Buffer.from(path, "utf8");
-    const content = Buffer.from(text, "utf8");
+    const content = Buffer.from(text);
     const fields = Buffer.alloc(26);
     fields.writeUInt16LE(20, 0); // needs version 2.0
     fields.writeUInt16LE(0x0800, 2); // names are UTF-8

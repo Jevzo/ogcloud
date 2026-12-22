@@ -2695,6 +2695,40 @@ export const importUpload = async (groupId: string,
 
 
 
+export type importServerPackResponse202 = {
+  data: JobView
+  status: 202
+}
+
+export type importServerPackResponseSuccess = (importServerPackResponse202) & {
+  headers: Headers;
+};
+;
+
+export type importServerPackResponse = (importServerPackResponseSuccess)
+
+export const getImportServerPackUrl = (groupId: string,) => {
+
+
+
+
+  return `/api/v1/groups/${groupId}/templates/imports/server-pack`
+}
+
+export const importServerPack = async (groupId: string,
+    importServerPackBody?: Blob, options?: Parameters<typeof request>[1]): Promise<importServerPackResponse> => {
+
+  return request<importServerPackResponse>(getImportServerPackUrl(groupId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/zip' }, options?.headers),
+    body: importServerPackBody
+  }
+);}
+
+
+
 export type importModrinthResponse202 = {
   data: JobView
   status: 202

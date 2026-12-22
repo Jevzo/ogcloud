@@ -6,7 +6,7 @@ import java.util.UUID
 object PackKeys {
     /** Every staged pack starts with this. */
     const val PREFIX = "imports/"
-    private const val PACK = ".mrpack"
+    private const val ZIP = ".zip"
 
-    fun of(jobId: UUID): String = "$PREFIX$jobId$PACK"
+    fun of(jobId: UUID): String = "$PREFIX$jobId$ZIP"
 }

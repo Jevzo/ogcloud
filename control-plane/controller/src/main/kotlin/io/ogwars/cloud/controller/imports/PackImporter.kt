@@ -102,7 +102,7 @@ class PackImporter(
             if (zip.size() > properties.maxFiles) {
                 refuse("The pack has ${zip.size()} entries; at most ${properties.maxFiles} are read")
             }
-            val format = job.payload[JobKinds.PACK_FORMAT] ?: JobKinds.MODRINTH_PACK
+            val format = job.payload[JobKinds.PACK_FORMAT]
             val plan = (formats[format] ?: refuse("Unknown pack format $format")).plan(ZipContent(zip), profile)
             withTempFile { archive ->
                 write(zip, plan, archive, report)

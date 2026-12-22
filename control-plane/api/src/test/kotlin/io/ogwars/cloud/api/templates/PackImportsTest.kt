@@ -49,10 +49,29 @@ class PackImportsTest(
         val job = oauth.json(answer)
         job["kind"] shouldBe JobKinds.TEMPLATE_IMPORT
         job["state"] shouldBe "QUEUED"
-        job["payload"] shouldBe mapOf("groupId" to groupId)
+        job["payload"] shouldBe mapOf("groupId" to groupId, "packFormat" to "mrpack")
         val staged = ByteArrayOutputStream().also { objects.download(PackKeys.of(id(job)), it) }
         staged.toByteArray().toList() shouldBe pack.toList()
         jobs.find(id(job))?.kind shouldBe JobKinds.TEMPLATE_IMPORT
+    }
+
+    @Test
+    fun `a server pack is staged the same way, under its own format`() {
+        val groupId = group("neoforge-26.3")
+        val pack = pack()
+
+        val answer = oauth.upload("${imports(groupId)}/server-pack", admin, pack, ZIP)
+
+        answer.statusCode() shouldBe ACCEPTED
+        val job = oauth.json(answer)
+        job["payload"] shouldBe mapOf("groupId" to groupId, "packFormat" to "server-pack")
+        objects.head(PackKeys.of(id(job)))?.sizeBytes shouldBe pack.size.toLong()
+        val wrong = oauth.upload("${imports(groupId)}/server-pack", admin, "not a zip".toByteArray(), ZIP)
+        wrong.statusCode() shouldBe BAD_REQUEST
+        wrong.body() shouldContain "Server packs are .zip files"
+        val viewer = testUsers.token(testUsers.create(BuiltInRole.VIEWER.id))
+        oauth.upload("${imports(groupId)}/server-pack", viewer, pack, ZIP).statusCode() shouldBe FORBIDDEN
+        oauth.upload("${imports(group("paper-26.3"))}/server-pack", admin, pack, ZIP).statusCode() shouldBe BAD_REQUEST
     }
 
     @Test
@@ -63,7 +82,8 @@ class PackImportsTest(
 
         answer.statusCode() shouldBe ACCEPTED
         val job = oauth.json(answer)
-        job["payload"] shouldBe mapOf("groupId" to groupId, "modrinthVersion" to "uim1dISX")
+        job["payload"] shouldBe
+            mapOf("groupId" to groupId, "packFormat" to "mrpack", "modrinthVersion" to "uim1dISX")
         objects.head(PackKeys.of(id(job))) shouldBe null
     }
 
@@ -130,6 +150,7 @@ class PackImportsTest(
 
     private companion object {
         const val MRPACK = "application/x-modrinth-modpack+zip"
+        const val ZIP = "application/zip"
         const val SUFFIX = 8
 
         /** Random bytes barely compress, so the pack stays above the test limit of 1 MB. */

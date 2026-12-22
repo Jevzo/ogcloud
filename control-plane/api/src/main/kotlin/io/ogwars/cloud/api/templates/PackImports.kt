@@ -41,17 +41,33 @@ class PackImports(
     private val jobs: JobManagement,
     private val ids: IdGenerator,
 ) {
-    /** The pack is stored before the job exists, so the job never misses it; one without a job is cleaned up. */
-    fun upload(
+    fun modrinthPack(
         actor: Actor,
         groupId: GroupId,
+        body: InputStream,
+        declaredLength: Long,
+    ): Job = upload(actor, groupId, JobKinds.MODRINTH_PACK, UploadType.MODRINTH_PACK, body, declaredLength)
+
+    fun serverPack(
+        actor: Actor,
+        groupId: GroupId,
+        body: InputStream,
+        declaredLength: Long,
+    ): Job = upload(actor, groupId, JobKinds.SERVER_PACK, UploadType.SERVER_PACK, body, declaredLength)
+
+    /** The pack is stored before the job exists, so the job never misses it; one without a job is cleaned up. */
+    private fun upload(
+        actor: Actor,
+        groupId: GroupId,
+        format: String,
+        type: UploadType,
         body: InputStream,
         declaredLength: Long,
     ): Job {
         requireLoader(groupId)
         val id = ids.next()
-        uploads.store(PackKeys.of(id), UploadType.MODPACK, body, declaredLength)
-        val job = jobs.create(actor, JobKinds.TEMPLATE_IMPORT, mapOf(JobKinds.GROUP_ID to groupId.value), id)
+        uploads.store(PackKeys.of(id), type, body, declaredLength)
+        val job = jobs.create(actor, JobKinds.TEMPLATE_IMPORT, payload(groupId, format), id)
         return jobs.announce(actor, job)
     }
 
@@ -62,9 +78,14 @@ class PackImports(
     ): Job {
         requireLoader(groupId)
         require(MODRINTH_ID.matches(versionId)) { "A Modrinth version id consists of letters and digits" }
-        val payload = mapOf(JobKinds.GROUP_ID to groupId.value, JobKinds.MODRINTH_VERSION to versionId)
+        val payload = payload(groupId, JobKinds.MODRINTH_PACK) + (JobKinds.MODRINTH_VERSION to versionId)
         return jobs.start(actor, JobKinds.TEMPLATE_IMPORT, payload)
     }
+
+    private fun payload(
+        groupId: GroupId,
+        format: String,
+    ) = mapOf(JobKinds.GROUP_ID to groupId.value, JobKinds.PACK_FORMAT to format)
 
     private fun requireLoader(groupId: GroupId) {
         val group = groups.find(groupId)?.value ?: throw NoSuchElementException("Group $groupId does not exist")
@@ -94,7 +115,20 @@ class PackImportController(
         request: HttpServletRequest,
     ): JobView =
         imports
-            .upload(actors.current(), GroupId(groupId), request.inputStream, request.contentLengthLong)
+            .modrinthPack(actors.current(), GroupId(groupId), request.inputStream, request.contentLengthLong)
+            .toView()
+
+    /** The raw `.zip` of a server pack, as CurseForge offers them (D-0265, D-0280). */
+    @Requires(ApiPermission.TEMPLATES_WRITE)
+    @PostMapping("/server-pack", consumes = [ZIP])
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @ApiRequestBody(content = [Content(mediaType = ZIP, schema = Schema(type = "string", format = "binary"))])
+    fun serverPack(
+        @PathVariable groupId: String,
+        request: HttpServletRequest,
+    ): JobView =
+        imports
+            .serverPack(actors.current(), GroupId(groupId), request.inputStream, request.contentLengthLong)
             .toView()
 
     /** A pack from Modrinth, which the controller downloads (D-0266). */
@@ -108,5 +142,6 @@ class PackImportController(
 
     private companion object {
         const val MRPACK = "application/x-modrinth-modpack+zip"
+        const val ZIP = "application/zip"
     }
 }

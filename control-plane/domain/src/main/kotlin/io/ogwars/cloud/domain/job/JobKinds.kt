@@ -32,8 +32,11 @@ object JobKinds {
     const val MODRINTH_VERSION = "modrinthVersion"
     const val PACK_FORMAT = "packFormat"
 
-    /** The [PACK_FORMAT] of a `.mrpack`, also when a job names none. */
+    /** The [PACK_FORMAT] of a `.mrpack`. */
     const val MODRINTH_PACK = "mrpack"
+
+    /** The [PACK_FORMAT] of a CurseForge server pack (D-0280). */
+    const val SERVER_PACK = "server-pack"
 
     /** Jobs that replace servers; only one runs at a time, the rest wait queued. */
     val EXCLUSIVE = setOf(GROUP_RESTART, NETWORK_RESTART, FORWARDING_ROTATE, BUNDLE_ROLLOUT)

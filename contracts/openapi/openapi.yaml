@@ -1205,6 +1205,30 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/JobView"
+  /api/v1/groups/{groupId}/templates/imports/server-pack:
+    post:
+      tags:
+      - pack-import-controller
+      operationId: importServerPack
+      parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/zip:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "202":
+          description: Accepted
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/JobView"
   /api/v1/groups/{groupId}/templates/imports/modrinth:
     post:
       tags:
