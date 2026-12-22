@@ -6,7 +6,9 @@ plugins {
 
 dependencies {
     minecraft(libs.minecraft)
-    implementation(libs.fabric.loader)
+    implementation(libs.fabric.loader) {
+        version { strictly(imageLoaderVersion("fabric", libs.versions.minecraft.get())) }
+    }
     // The runtime bundle carries both mods (D-0079).
     compileOnly(libs.fabric.api)
     compileOnly(libs.fabric.permissions.api)
