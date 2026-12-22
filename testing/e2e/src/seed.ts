@@ -27,6 +27,7 @@ export const GROUPS = {
   lobby: "lobby",
   legacy: "legacy",
   folia: "folia",
+  fabric: "fabric",
 } as const;
 
 // CI's k3d node has four CPUs, most of them requested by the platform; at 250m each, a crashing group's server could
@@ -121,6 +122,28 @@ const GROUP_REQUESTS: readonly CreateGroupRequest[] = [
       resources: {
         memoryRequest: "1536Mi",
         memoryLimit: "1536Mi",
+        cpuRequest: CPU_REQUEST,
+      },
+      jvmFlags: "",
+    },
+  },
+  // OgCloud's Fabric mod on Minecraft's own classes (D-0262).
+  {
+    id: GROUPS.fabric,
+    type: "DYNAMIC",
+    settings: {
+      profileId: "fabric-26.3",
+      scaling: {
+        ...SCALING,
+        minOnline: 1,
+        maxInstances: 1,
+        playersPerServer: 10,
+      },
+      drainTimeoutSeconds: 30,
+      maintenance: false,
+      resources: {
+        memoryRequest: "1280Mi",
+        memoryLimit: "1280Mi",
         cpuRequest: CPU_REQUEST,
       },
       jvmFlags: "",
