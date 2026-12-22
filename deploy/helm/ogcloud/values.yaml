@@ -294,6 +294,11 @@ controller:
     # How long a server may stay in a state, e.g. starting: 5m (D-0179): requested, preparing, starting, heartbeat,
     # stopping, transferGrace. Unset ones keep the controller's defaults.
     timeouts: {}
+  # Modpack imports (D-0273): the largest template a pack may unpack to, which lies on the controller's disk while it is
+  # built, and the most files.
+  imports:
+    maxSize: 8GB
+    maxFiles: 20000
   config: {}
 
 gateway:
