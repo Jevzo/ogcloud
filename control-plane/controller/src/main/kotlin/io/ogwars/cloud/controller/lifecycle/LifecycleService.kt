@@ -15,6 +15,7 @@ import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.server.ServerTransitions
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.ServerStateStore
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.time.Clock
 import java.time.Duration
@@ -45,6 +46,7 @@ class LifecycleService(
     private val clock: Clock,
 ) {
     private val updater = ServerUpdater(servers)
+    private val log = LoggerFactory.getLogger(javaClass)
 
     /**
      * Records a new server; the provisioner creates its pod. A repeated request returns the existing server. A STATIC
@@ -226,6 +228,16 @@ class LifecycleService(
         servers.delete(change.after)
         events.stateChanged(change, SYSTEM, reason)
         val before = change.before
+        // Its pod is deleted next, logs and all, so this line is what is left of why it went.
+        if (before.state != ServerState.STOPPING) {
+            log.warn(
+                "Server {} of group {} ended on its own while {}: {}",
+                before.id,
+                before.groupId,
+                before.state,
+                reason,
+            )
+        }
         if (end == PodEnd.FAILED && before.state in FAILED_START_STATES) {
             breaker.recordFailure(before.groupId, before.id)
         }

@@ -30,7 +30,7 @@ whose runs left no log.
 |---|---|---|---|---|
 | network maintenance turns new players away until it ends | 4 | 11-11, 11-14, 12-19 ×2 | Failed after 120 s | Open; 11-14 came with the disk pressure, 12-19's with the node freeze |
 | a gradient prefix reaches 1.16+ clients in hex and 1.8 clients in named colours | 4 | 11-16, 12-19 ×3 | Failed after 123 s on 11-16 | Open; 12-19's came with the node freeze |
-| rotating the forwarding token rolls the proxies, and players still join | 3 | 12-19 ×3 | The only lobby server stopped itself before the new proxy took players ("No servers are available") | Open, cause unknown |
+| The only lobby stops on its own: rotating the forwarding token rolls the proxies, and players still join (3); the API moves players to the Folia backend, whose tablist teams arrive as packets (1) | 4 | 12-19 ×3, 12-22 | The only lobby server stopped while a bot was on its way ("No servers are available"). On 12-22 kubelet stopped only its sidecar, so the server container exited by itself; the controller deletes the finished pod, so its log and exit reason were gone | Open, cause unknown; from 12-22 the controller logs why a server ended on its own, with Kubernetes' reason (OOMKilled shows) |
 
 ## CI infrastructure
 

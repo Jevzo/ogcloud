@@ -42,6 +42,12 @@ class PodObservationTest {
     }
 
     @Test
+    fun `an exit names Kubernetes' reason, so an out-of-memory kill shows`() {
+        PodObservation.of(pod("Running", exitCode = 137, reason = "OOMKilled")) shouldBe
+            PodObservation.Ended(id, PodEnd.FAILED, "server exited with 137 (OOMKilled)")
+    }
+
+    @Test
     fun `pods without a valid server id are ignored`() {
         PodObservation.of(pod("Failed").apply { metadata.labels[PodLabels.SERVER_ID] = "not-a-uuid" }) shouldBe null
     }
@@ -51,12 +57,13 @@ class PodObservationTest {
         running: Boolean = false,
         ip: String? = null,
         exitCode: Int? = null,
+        reason: String? = null,
     ): Pod {
         val state =
             ContainerStateBuilder()
                 .apply {
                     if (running) withNewRunning().endRunning()
-                    if (exitCode != null) withNewTerminated().withExitCode(exitCode).endTerminated()
+                    if (exitCode != null) withNewTerminated().withExitCode(exitCode).withReason(reason).endTerminated()
                 }.build()
         return PodBuilder()
             .withNewMetadata()

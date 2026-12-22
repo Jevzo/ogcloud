@@ -38,7 +38,9 @@ sealed interface PodObservation {
                 // With a native sidecar the pod outlives its server container, so the container's exit decides.
                 terminated != null -> {
                     val end = if (terminated.exitCode == 0) PodEnd.STOPPED else PodEnd.FAILED
-                    Ended(serverId, end, "server exited with ${terminated.exitCode}")
+                    // Kubernetes' reason tells an out-of-memory kill (137, OOMKilled) from the server stopping itself.
+                    val why = terminated.reason?.let { " ($it)" }.orEmpty()
+                    Ended(serverId, end, "server exited with ${terminated.exitCode}$why")
                 }
 
                 server?.state?.running != null && status.podIP != null -> {
