@@ -6,7 +6,10 @@
   "server": [
     "ClientIntentionPacketMixin",
     "ConnectionMixin",
+    "DedicatedServerMixin",
     "MinecraftServerMixin",
+    "PlayerListMixin",
+    "ServerGamePacketListenerImplMixin",
     "ServerHandshakePacketListenerImplMixin",
     "ServerLoginPacketListenerImplMixin"
   ],

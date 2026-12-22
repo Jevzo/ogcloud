@@ -1,0 +1,174 @@
+package io.ogwars.cloud.vanilla
+
+import io.ogwars.cloud.contracts.PodEnv
+import io.ogwars.cloud.contracts.events.v1.NodeType
+import io.ogwars.cloud.node.core.command.CommandTree
+import io.ogwars.cloud.node.core.format.ChatFormat
+import io.ogwars.cloud.node.core.format.TeamTablist
+import io.ogwars.cloud.node.core.forwarding.ForwardingTokens
+import io.ogwars.cloud.node.core.permission.Decision
+import io.ogwars.cloud.node.core.runtime.NodePod
+import io.ogwars.cloud.node.core.runtime.ServerRuntime
+import io.ogwars.cloud.node.core.runtime.TickWindow
+import io.ogwars.cloud.node.core.text.Message
+import io.ogwars.cloud.sdk.OgCloud
+import io.ogwars.cloud.sdk.OgCloudInternalApi
+import io.ogwars.cloud.sdk.RuntimeNpc
+import io.ogwars.cloud.sdk.RuntimeNpcs
+import io.ogwars.cloud.text.endColor
+import io.ogwars.cloud.vanilla.forwarding.HandshakeGate
+import com.mojang.brigadier.CommandDispatcher
+import net.minecraft.commands.CommandSourceStack
+import net.minecraft.network.chat.Component
+import net.minecraft.server.MinecraftServer
+import net.minecraft.server.level.ServerPlayer
+import java.nio.file.Path
+import java.time.Clock
+import java.util.Optional
+import java.util.UUID
+
+/** What a loader adds to the shared mod: its version, its permission system and its log. */
+interface ModLoader {
+    val integrationVersion: String
+
+    /** Whether the loader's permission system, or vanilla's operators without one, grants [node]. */
+    fun permitted(
+        player: ServerPlayer,
+        node: String,
+    ): Boolean
+
+    fun warn(message: String)
+}
+
+/**
+ * Everything a Fabric or NeoForge server runs while it is up, connected to the gateway (D-0008, D-0262); the mixins
+ * reach it through [VanillaHooks].
+ */
+class VanillaNode(
+    private val server: MinecraftServer,
+    private val loader: ModLoader,
+) : VanillaHooks,
+    AutoCloseable {
+    private val pod = NodePod(NodeType.NODE_TYPE_BACKEND, loader.integrationVersion)
+    val identity = pod.identity
+    private val players = OnlinePlayers()
+    private val ticks = TickWindow()
+
+    // Only the server thread starts and ends ticks.
+    private var tickStart = 0L
+    private val tablist = TeamTablist(players, vanillaTeams(), pod.texts) { runtime.permissions.rank(it) }
+    val runtime: ServerRuntime =
+        ServerRuntime(
+            identity,
+            VanillaPlatform(server, identity.serverId, players, tablist, ticks, ::permitted),
+            pod.connection.queries,
+            pod.messages,
+            pod.texts,
+            pod.scheduler,
+            pod.connection.callbacks,
+            UnavailableNpcs,
+            pod.connection::session,
+        )
+    private val chatFormat = ChatFormat(pod.messages, pod.texts)
+    private val command = VanillaCommand(CommandTree(pod.messages, emptyList(), Message.INFO), ::hasPermission)
+
+    override val gate: HandshakeGate =
+        HandshakeGate(
+            ForwardingTokens(
+                Path.of(
+                    pod.environment[PodEnv.FORWARDING_TOKENS_FILE]
+                        ?: throw IllegalStateException("${PodEnv.FORWARDING_TOKENS_FILE} is not set"),
+                ),
+                Clock.systemUTC(),
+            ),
+            pod.messages.text(Message.KICK_LOGIN_FAILED).toMinecraft(),
+            loader::warn,
+        )
+
+    override val maxPlayers: Int get() = identity.maxPlayers
+
+    /** Hooks the server, installs the SDK and connects; before it, the handshake mixin refuses every login. */
+    @OptIn(OgCloudInternalApi::class)
+    fun start() {
+        (server as OgCloudServer).`ogcloud$hooks`(this)
+        OgCloud.install(runtime.api)
+        runtime.start()
+    }
+
+    fun registerCommands(dispatcher: CommandDispatcher<CommandSourceStack>) = command.register(dispatcher)
+
+    override fun tickStarted() {
+        tickStart = System.nanoTime()
+    }
+
+    override fun tickEnded() = ticks.record((System.nanoTime() - tickStart) / NANOS_PER_MILLI)
+
+    override fun joined(player: ServerPlayer) {
+        players.joined(player)
+        runtime.joined(player.uuid)
+        tablist.show(player)
+    }
+
+    override fun left(player: ServerPlayer) {
+        runtime.left(player.uuid)
+        tablist.remove(player)
+        players.left(player)
+    }
+
+    /** The rank's head, then the message as typed in the head's end colour, as on Paper. */
+    override fun chat(
+        player: ServerPlayer,
+        message: Component,
+    ): Boolean {
+        if (!runtime.network.settings.permissionSystemEnabled) return false
+        val head = chatFormat.head(runtime.permissions.rank(player.uuid), players.name(player))
+        val color = head.endColor()?.toMinecraft()
+        val line =
+            head.toMinecraft().append(
+                message.copy().withStyle {
+                    if (it.color ==
+                        null
+                    ) {
+                        it.withColor(color)
+                    } else {
+                        it
+                    }
+                },
+            )
+        server.playerList.broadcastSystemMessage(line, false)
+        return true
+    }
+
+    @OptIn(OgCloudInternalApi::class)
+    override fun close() {
+        OgCloud.install(null)
+        runtime.close()
+        pod.close()
+    }
+
+    private fun hasPermission(
+        player: UUID,
+        node: String,
+    ): Boolean = players[player]?.let { permitted(it, node) } ?: false
+
+    // As on Paper, OgCloud only grants: whatever decided before, here the loader, keeps the rest.
+    private fun permitted(
+        player: ServerPlayer,
+        node: String,
+    ): Boolean =
+        runtime.permissions.decide(player.uuid, node, runtime.network.settings.permissionSystemEnabled) ==
+            Decision.ALLOW ||
+            loader.permitted(player, node)
+
+    private companion object {
+        const val NANOS_PER_MILLI = 1_000_000.0
+    }
+}
+
+// TODO(plan: phase-09-modded-bedrock) NPCs on vanilla packets (D-0267) replace this before T-0901 ships.
+private object UnavailableNpcs : RuntimeNpcs {
+    override fun create(id: String): RuntimeNpc.Builder =
+        throw UnsupportedOperationException("NPCs are not available yet")
+
+    override fun find(id: String): Optional<RuntimeNpc> = Optional.empty()
+}

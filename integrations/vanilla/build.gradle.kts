@@ -7,6 +7,8 @@ plugins {
 dependencies {
     compileOnly(project(":integrations:node-core")) { exclude(group = "com.google.guava") }
     // The tests never reach the gateway, so gRPC and its own Guava and Gson stay off Minecraft's classpath.
+    // Nearest named colours come from Adventure, which the mods shade (D-0204).
+    testImplementation(libs.adventure.api)
     testImplementation(project(":integrations:node-core")) {
         exclude(group = "com.google.guava")
         exclude(group = "io.grpc")

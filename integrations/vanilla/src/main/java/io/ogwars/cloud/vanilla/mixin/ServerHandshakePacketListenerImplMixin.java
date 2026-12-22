@@ -1,8 +1,8 @@
 package io.ogwars.cloud.vanilla.mixin;
 
+import io.ogwars.cloud.vanilla.OgCloudServer;
+import io.ogwars.cloud.vanilla.VanillaHooks;
 import io.ogwars.cloud.vanilla.forwarding.ForwardedConnection;
-import io.ogwars.cloud.vanilla.forwarding.GatedServer;
-import io.ogwars.cloud.vanilla.forwarding.HandshakeGate;
 import io.ogwars.cloud.vanilla.forwarding.HandshakeOutcome;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
@@ -31,13 +31,13 @@ abstract class ServerHandshakePacketListenerImplMixin {
 
     @Inject(method = "beginLogin", at = @At("HEAD"), cancellable = true)
     private void ogcloud$checkForwarding(ClientIntentionPacket packet, boolean transfer, CallbackInfo login) {
-        HandshakeGate gate = ((GatedServer) server).ogcloud$gate();
-        if (gate == null) {
+        VanillaHooks hooks = ((OgCloudServer) server).ogcloud$hooks();
+        if (hooks == null) {
             // Logins before OgCloud started cannot be checked, so none gets in.
             refuse(Component.literal("This server is still starting."), login);
             return;
         }
-        HandshakeOutcome outcome = gate.check(packet.hostName(), connection.getRemoteAddress());
+        HandshakeOutcome outcome = hooks.getGate().check(packet.hostName(), connection.getRemoteAddress());
         if (outcome instanceof HandshakeOutcome.Forwarded forwarded) {
             ((ForwardedConnection) connection).ogcloud$forward(forwarded.getLogin(), forwarded.getAddress());
         } else if (outcome instanceof HandshakeOutcome.Refused refused) {
