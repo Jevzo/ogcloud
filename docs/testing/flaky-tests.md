@@ -28,7 +28,6 @@ whose runs left no log.
 
 | Scenario | Count | Dates (2026) | What it shows | Status |
 |---|---|---|---|---|
-| network maintenance turns new players away until it ends | 6 | 11-11, 11-14, 12-19 ×2, 12-22 ×2 | Failed after 120 s: the bot was never kicked. On 12-22 (upgrade job, run 51034941123) it reported `ended: socketClosed`: its connection closed without the proxy's refusal, which a port-forward, the load balancer or the proxy could have cut; none logs single connections | Open; from 12-22 the port-forward's restarts are timestamped and its logs kept with the job's |
 | a gradient prefix reaches 1.16+ clients in hex and 1.8 clients in named colours | 4 | 11-16, 12-19 ×3 | Failed after 123 s on 11-16 | Open; 12-19's came with the node freeze |
 
 ## CI infrastructure
@@ -39,6 +38,7 @@ whose runs left no log.
 | Docker Hub refusing pulls | 7 | 12-16 ×7 | `401 authentication required` for every Testcontainers image | Outage |
 | GitHub release downloads | 4 | 12-01 ×4 | `helm pull` of a chart from GitHub releases: `618 jwt:expired` | Outage |
 | Plugin Portal without `kotlin-stdlib` | 2 | 11-19, 11-20 | build-logic's `kotlin-stdlib` not found on plugins.gradle.org while Central answered 429 | Mitigated by D-0249 |
+| GHCR refusing a chart tag | 1 | 12-22 | `helm push`: `failed to perform "Tag" on destination: sha256:…: not found` for the manifest it had just pushed (Release run 51054728343); the same helm 4.3.3 pushed alpha.5 a day before | Outage |
 | HTTP 502 from a repository | 1 | 11-16 | `Received status code 502 from server: Bad Gateway` | Outage |
 | repo.papermc.io outage | 1 | 11-16 (noted) | The server images' Paper download failed | Outage |
 | Runner lost or stopped | 3 | 12-19 ×3 (noted) | A stalled runner, a lost runner after 72 minutes, a SIGTERM after 51 minutes, without logs | Two of them probably the same memory starvation as the node freeze |

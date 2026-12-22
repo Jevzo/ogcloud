@@ -15,7 +15,6 @@ export KUBECONFIG="$PWD/$work/kubeconfig"
 
 finish() {
   local status=$?
-  stop_forwards
   if [ "$status" -ne 0 ]; then
     save_logs "$work/logs"
   fi
@@ -38,7 +37,7 @@ kubectl apply --server-side -f "$work/manifest.yaml" >/dev/null
 echo "The documents apply again without conflicts"
 
 if [ "${OGCLOUD_K3S_E2E:-}" = true ]; then
-  forward_ogcloud "$work"
+  await_origin
   # A fresh cluster has a fresh owner, so the suite's state from earlier runs must not be reused.
   rm -rf "$work/e2e"
   OGCLOUD_E2E_KUBE_CONTEXT="k3d-$cluster" OGCLOUD_E2E_STATE="$PWD/$work/e2e" mise run test:e2e

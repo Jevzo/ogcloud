@@ -24,7 +24,6 @@ export OGCLOUD_E2E_KUBE_CONTEXT="k3d-$cluster" OGCLOUD_E2E_STATE="$state"
 
 finish() {
   local status=$?
-  stop_forwards
   if [ "$status" -ne 0 ]; then
     save_logs "$work/logs"
   fi
@@ -95,7 +94,7 @@ EOF
 install() {
   OGCLOUD_TAG=$tag OGCLOUD_PUBLIC_ORIGIN=https://ogcloud.localhost:8443 OGCLOUD_PROXY_ONLINE_MODE=false \
     OGCLOUD_VALUES="$k3d_values $*" OGCLOUD_SEED_FILES="$PWD/$work/backup-seed.yaml" deploy/k3s/install.sh
-  forward_ogcloud "$work"
+  await_origin
 }
 
 echo "== The cluster that is lost"
@@ -126,7 +125,6 @@ kubectl -n ogcloud wait --for=condition=Complete job/restore-drill-templates --t
 OGCLOUD_NAMESPACE=ogcloud deploy/backup/root-key.sh export "$work/root-key.yaml"
 
 echo "== The restored cluster"
-stop_forwards
 k3d cluster delete "$cluster" >/dev/null
 k3d_cluster "$cluster" "$network"
 k3d_images "$cluster"

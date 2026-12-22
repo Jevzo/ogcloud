@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# Shared by the k3s scripts (sourced, not run): a k3d cluster at the pinned k3s with OgCloud's images, and
-# port-forwards that outlive broken connections. KUBECONFIG names where the cluster's kubeconfig goes.
+# Shared by the k3s scripts (sourced, not run): a k3d cluster at the pinned k3s with OgCloud's images, reached on the
+# host's loopback. KUBECONFIG names where the cluster's kubeconfig goes.
 
 registry=ogcloud-local
 tag=k3s
@@ -9,15 +9,25 @@ tag=k3s
 k3d_values="$PWD/deploy/k3s/k3d.yaml"
 
 # k3d_cluster <name> [network]: a fresh single-node cluster at the k3s line the Kotlin and Go tests pin (D-0070,
-# D-0113). k3s's own Traefik and Gateway API CRDs stay off, since platform-deps brings both.
+# D-0113). k3s's own Traefik and Gateway API CRDs stay off, since platform-deps brings both. The node publishes
+# ServiceLB's ports for Traefik and the load balancer on the ports the suite expects (testing/e2e), so players reach the
+# edge as on k3s. kubectl's port-forward exits when a player the proxies kick breaks its connection, and cuts off
+# everyone else it carries.
 k3d_cluster() {
-  local name=$1 network=${2:-} image
-  local args=(--servers 1 --agents 0 --no-lb --kubeconfig-update-default=false --kubeconfig-switch-context=false)
+  local name=$1 network=${2:-} image port
+  local args=(--servers 1 --agents 0 --no-lb --kubeconfig-update-default=false --kubeconfig-switch-context=false
+    --port "127.0.0.1:8443:443@server:0:direct" --port "127.0.0.1:25565:25565@server:0:direct")
   if [ -n "$network" ]; then
     args+=(--network "$network")
   fi
   image=$(sed -n 's/^k3s=//p' testing/images.properties)
   k3d cluster delete "$name" >/dev/null 2>&1 || true
+  for port in 8443 25565; do
+    if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+      echo "port $port is taken, maybe by a cluster an earlier run kept (k3d cluster list) or a port-forward" >&2
+      return 1
+    fi
+  done
   k3d cluster create "$name" --image "$image" "${args[@]}" \
     --k3s-arg '--disable=traefik@server:0' --k3s-arg '--disable=gateway-api-crd@server:0' --wait --timeout 300s
   k3d kubeconfig get "$name" > "$KUBECONFIG"
@@ -44,62 +54,22 @@ k3d_images() {
   xargs k3d image import --cluster "$name" <<< "$images"
 }
 
-# forward <log> <port-forward args>: kubectl's port-forward ends for good after one broken connection, which refused
-# players cause, so it runs in a loop, as Tilt's do. Run it in the background.
-forward() {
-  local log=$1
-  shift
-  while true; do
-    kubectl port-forward "$@" >>"$log" 2>&1 || true
-    # When it ended is the evidence a scenario whose player was cut off needs (docs/testing/flaky-tests.md).
-    echo "$(date -u +%FT%TZ) port-forward ended; restarting" >>"$log"
-    sleep 1
-  done
-}
-
-# forward_ogcloud <work dir>: the public origin and the Minecraft edge on the ports the suite expects (testing/e2e).
-# A port another process holds, such as a forward left over from an earlier run, would serve the wrong cluster.
-forward_ogcloud() {
-  local port deadline
-  for port in 8443 25565; do
-    # Forwards stopped a moment ago may still be closing.
-    deadline=$((SECONDS + 10))
-    while [ "$SECONDS" -lt "$deadline" ]; do
-      (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null || continue 2
-      sleep 1
-    done
-    echo "port $port is taken, maybe by a port-forward an earlier run left behind" >&2
-    return 1
-  done
-  forward "$1/forward-https.log" --namespace traefik svc/traefik 8443:443 &
-  forward "$1/forward-minecraft.log" --namespace ogcloud svc/ogcloud-loadbalancer 25565:25565 &
-  await_origin
-}
-
-# await_origin: until the public origin answers through its forward, which reconnects when Traefik's pod changes.
+# await_origin: until the public origin answers on the node's published port.
 await_origin() {
   local deadline=$((SECONDS + 300))
   until curl -fsk --resolve ogcloud.localhost:8443:127.0.0.1 -o /dev/null \
     https://ogcloud.localhost:8443/.well-known/openid-configuration; do
     if [ "$SECONDS" -ge "$deadline" ]; then
-      echo "the origin did not answer through its forward within 300 s" >&2
+      echo "the origin did not answer within 300 s" >&2
       return 1
     fi
     sleep 1
   done
 }
 
-stop_forwards() {
-  local job
-  for job in $(jobs -p); do
-    pkill -P "$job" 2>/dev/null || true
-    kill "$job" 2>/dev/null || true
-  done
-}
-
 # save_logs <dir>: every pod's log (all containers) and the events of OgCloud's namespaces, kube-system, where k3s
 # runs the HelmChart jobs, and default, where the nodes' land; then the nodes, the kubelet's image and eviction lines,
-# the port-forwards' logs, the disk and the memory. The scripts call it when they fail, before the cluster goes; CI keeps the directory.
+# the disk and the memory. The scripts call it when they fail, before the cluster goes; CI keeps the directory.
 save_logs() {
   local dir=$1 namespace pod node
   rm -rf "$dir"
@@ -117,8 +87,6 @@ save_logs() {
     node=${node#node/}
     docker logs "$node" 2>&1 | grep -E 'image_gc_manager|eviction_manager' >"$dir/kubelet-$node.log" || true
   done
-  # The forwards' logs sit in the work directory beside it.
-  cp "$(dirname "$dir")"/forward-*.log "$dir/" 2>/dev/null || true
   df -h >"$dir/disk.txt" 2>&1 || true
   # The host's memory and its largest processes, since the node and the runner share it.
   { free -m; ps -eo rss=,args= | sort -rn | head -20 | cut -c1-200; } >"$dir/memory.txt" 2>&1 || true

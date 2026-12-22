@@ -30,7 +30,6 @@ export OGCLOUD_E2E_KUBE_CONTEXT="k3d-$cluster" OGCLOUD_E2E_STATE="$state"
 
 finish() {
   local status=$?
-  stop_forwards
   if [ "$status" -ne 0 ]; then
     save_logs "$work/logs"
   fi
@@ -55,7 +54,7 @@ mise trust --quiet "$old/mise.toml"
 k3d_cluster "$cluster"
 k3d_images "$cluster" "$old_tag" "$old"
 (cd "$old" && install "$old_tag")
-forward_ogcloud "$work"
+await_origin
 rm -rf "$state"
 (cd "$old" && mise run seed)
 mise x -- pnpm --filter @ogcloud/e2e run restore snapshot
@@ -65,9 +64,8 @@ k3d_images "$cluster"
 # The same Terraform inputs: the seed N-1 was installed with.
 cp "$old/$work/seed.yaml" "$work/seed.yaml"
 install "$tag"
-# The upgrade replaced the pods behind the forwards, which notice only when the next connection breaks.
-stop_forwards
-forward_ogcloud "$work"
+# The upgrade may have replaced Traefik's pod.
+await_origin
 mise x -- pnpm --filter @ogcloud/e2e run restore verify
 mise run test:e2e
 echo "The upgrade from $from passed"
