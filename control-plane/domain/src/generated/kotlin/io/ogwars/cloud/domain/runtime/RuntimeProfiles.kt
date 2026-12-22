@@ -29,6 +29,7 @@ object RuntimeProfiles {
             RuntimeProfile("pandaspigot-1.8.8", Platform.PANDASPIGOT, "1.8.8", 47, 25),
             RuntimeProfile("folia-26.3", Platform.FOLIA, "26.3", 777, 25),
             RuntimeProfile("fabric-26.3", Platform.FABRIC, "26.3", 777, 25),
+            RuntimeProfile("neoforge-26.3", Platform.NEOFORGE, "26.3", 777, 25),
             RuntimeProfile("velocity-4.3.0", Platform.VELOCITY, "4.3.0", 0, 25),
         )
 

@@ -61,3 +61,22 @@ RUN mv server.jar fabric-installer.jar \
 WORKDIR /data
 ENV SERVER_ARGS="-DbundlerRepoDir=/opt/ogcloud/server -Dfabric.gameJarPath=/opt/ogcloud/server/server.jar -jar /opt/ogcloud/server/fabric-server-launch.jar nogui"
 USER 1000:1000
+
+FROM base AS neoforge
+ARG LOADER_VERSION
+ARG MINECRAFT_SERVER_URL
+ARG MINECRAFT_SERVER_SHA256
+# NeoForge's installer gets Mojang's pinned server jar (its own download times out on slow links) and installs Minecraft
+# and its libraries here, once, so pods never download (D-0139). Its argument file names them relative to this
+# directory, so it is rewritten for a server running in /data.
+WORKDIR /opt/ogcloud/server
+ADD --checksum=sha256:${MINECRAFT_SERVER_SHA256} ${MINECRAFT_SERVER_URL} minecraft-server.jar
+RUN mv server.jar neoforge-installer.jar \
+ && java -jar neoforge-installer.jar --install-server /opt/ogcloud/server --server-jar minecraft-server.jar \
+ && rm -f neoforge-installer.jar neoforge-installer.jar.log minecraft-server.jar server.jar run.sh run.bat user_jvm_args.txt \
+ && sed -e 's#-DlibraryDirectory=libraries#-DlibraryDirectory=/opt/ogcloud/server/libraries#' \
+        -e 's#\(^\|[ :]\)libraries/#\1/opt/ogcloud/server/libraries/#g' \
+        "libraries/net/neoforged/neoforge/${LOADER_VERSION}/unix_args.txt" > unix_args.txt
+WORKDIR /data
+ENV SERVER_ARGS="@/opt/ogcloud/server/unix_args.txt nogui"
+USER 1000:1000

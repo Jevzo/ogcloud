@@ -24,11 +24,12 @@ import net.minecraft.commands.CommandSourceStack
 import net.minecraft.network.chat.Component
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
+import org.slf4j.LoggerFactory
 import java.nio.file.Path
 import java.time.Clock
 import java.util.UUID
 
-/** What a loader adds to the shared mod: its version, its permission system and its log. */
+/** What a loader adds to the shared mod: its version and its permission system. */
 interface ModLoader {
     val integrationVersion: String
 
@@ -37,11 +38,6 @@ interface ModLoader {
         player: ServerPlayer,
         node: String,
     ): Boolean
-
-    fun warn(
-        message: String,
-        error: Throwable? = null,
-    )
 }
 
 /**
@@ -57,7 +53,7 @@ class VanillaNode(
     val identity = pod.identity
     private val players = OnlinePlayers()
     private val ticks = TickWindow()
-    private val guard = HookGuard(loader::warn)
+    private val guard = HookGuard { message, error -> log.warn(message, error) }
 
     // Only the server thread starts and ends ticks.
     private var tickStart = 0L
@@ -102,8 +98,7 @@ class VanillaNode(
                 Clock.systemUTC(),
             ),
             pod.messages.text(Message.KICK_LOGIN_FAILED).toMinecraft(),
-            loader::warn,
-        )
+        ) { log.warn(it) }
 
     override val maxPlayers: Int get() = identity.maxPlayers
 
@@ -230,7 +225,26 @@ class VanillaNode(
         override fun reply(text: RichText) = source.sendSystemMessage(text.toMinecraft())
     }
 
-    private companion object {
-        const val NANOS_PER_MILLI = 1_000_000.0
+    companion object {
+        private const val NANOS_PER_MILLI = 1_000_000.0
+
+        // Both loaders log through the SLF4J Minecraft ships.
+        private val log = LoggerFactory.getLogger("OgCloud")
+
+        /** Starts OgCloud; without it the server would take any forwarded login unchecked, so it stops instead (D-0065). */
+        fun startOrStop(
+            server: MinecraftServer,
+            loader: ModLoader,
+        ): VanillaNode =
+            try {
+                VanillaNode(server, loader).also {
+                    it.start()
+                    log.info("OgCloud is running, version {}", loader.integrationVersion)
+                }
+            } catch (e: Exception) {
+                log.error("OgCloud could not start, so the server stops instead of taking unchecked logins", e)
+                server.halt(false)
+                throw e
+            }
     }
 }

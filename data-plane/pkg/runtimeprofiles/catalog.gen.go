@@ -31,6 +31,7 @@ func All() []Profile {
 		{ID: "pandaspigot-1.8.8", Platform: PlatformPandaSpigot, Role: RoleBackend, Version: "1.8.8", Protocol: 47, JavaVersion: 25},
 		{ID: "folia-26.3", Platform: PlatformFolia, Role: RoleBackend, Version: "26.3", Protocol: 777, JavaVersion: 25},
 		{ID: "fabric-26.3", Platform: PlatformFabric, Role: RoleBackend, Version: "26.3", Protocol: 777, JavaVersion: 25},
+		{ID: "neoforge-26.3", Platform: PlatformNeoForge, Role: RoleBackend, Version: "26.3", Protocol: 777, JavaVersion: 25},
 		{ID: "velocity-4.3.0", Platform: PlatformVelocity, Role: RoleProxy, Version: "4.3.0", Protocol: 0, JavaVersion: 25},
 	}
 }
@@ -60,5 +61,11 @@ func Overlays() []Overlay {
 		{Platform: PlatformPandaSpigot, File: "eula.txt", Format: OverlayProperties, Key: "eula", Value: "true"},
 		{Platform: PlatformFolia, File: "eula.txt", Format: OverlayProperties, Key: "eula", Value: "true"},
 		{Platform: PlatformFabric, File: "eula.txt", Format: OverlayProperties, Key: "eula", Value: "true"},
+		{Platform: PlatformNeoForge, File: "server.properties", Format: OverlayProperties, Key: "enforce-secure-profile", Value: "false"},
+		{Platform: PlatformNeoForge, File: "server.properties", Format: OverlayProperties, Key: "online-mode", Value: "false"},
+		{Platform: PlatformNeoForge, File: "server.properties", Format: OverlayProperties, Key: "server-port", Value: "25565"},
+		{Platform: PlatformNeoForge, File: "server.properties", Format: OverlayProperties, Key: "white-list", Value: "false"},
+		{Platform: PlatformNeoForge, File: "eula.txt", Format: OverlayProperties, Key: "eula", Value: "true"},
+		{Platform: PlatformNeoForge, File: "config/neoforge-synced.toml", Format: OverlayTOML, Key: "permissionHandler", Value: "\"ogcloud:ranks\""},
 	}
 }
