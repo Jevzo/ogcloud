@@ -24,7 +24,7 @@ class VanillaPlatform(
     private val npcs: NpcHub<*>,
     private val ticks: TickWindow,
     private val permitted: (ServerPlayer, String) -> Boolean,
-    private val warn: (String) -> Unit,
+    private val warn: (String, Throwable?) -> Unit,
 ) : ServerPlatform {
     override fun onlinePlayers(): List<OnlinePlayer> =
         players.online().map { OnlinePlayer(it.uuid, players.name(it), serverId) }
@@ -87,7 +87,7 @@ class VanillaPlatform(
     private fun reloadNpcs() {
         npcs.reload().whenComplete { _, error ->
             // The next NPC change or Welcome loads them again.
-            if (error != null) warn("Could not load the group's NPCs: $error")
+            if (error != null) warn("Could not load the group's NPCs", error)
         }
     }
 

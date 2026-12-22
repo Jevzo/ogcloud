@@ -38,7 +38,10 @@ interface ModLoader {
         node: String,
     ): Boolean
 
-    fun warn(message: String)
+    fun warn(
+        message: String,
+        error: Throwable? = null,
+    )
 }
 
 /**
@@ -54,6 +57,7 @@ class VanillaNode(
     val identity = pod.identity
     private val players = OnlinePlayers()
     private val ticks = TickWindow()
+    private val guard = HookGuard(loader::warn)
 
     // Only the server thread starts and ends ticks.
     private var tickStart = 0L
@@ -138,36 +142,45 @@ class VanillaNode(
 
     override fun tickEnded() {
         ticks.record((System.nanoTime() - tickStart) / NANOS_PER_MILLI)
-        npcTracker.tick()
+        guard.run("the NPC tracker", npcTracker::tick)
     }
 
-    override fun joined(player: ServerPlayer) {
-        players.joined(player)
-        runtime.joined(player.uuid)
-        tablist.show(player)
-        npcTracker.joined(player)
-    }
+    override fun joined(player: ServerPlayer) =
+        guard.run("a join") {
+            players.joined(player)
+            runtime.joined(player.uuid)
+            tablist.show(player)
+            npcTracker.joined(player)
+        }
 
-    override fun respawned(player: ServerPlayer) {
-        players.joined(player)
-        npcTracker.respawned(player)
-    }
+    override fun respawned(player: ServerPlayer) =
+        guard.run("a respawn") {
+            players.joined(player)
+            npcTracker.respawned(player)
+        }
 
-    override fun left(player: ServerPlayer) {
-        runtime.left(player.uuid)
-        tablist.remove(player)
-        npcTracker.left(player)
-        players.left(player)
-    }
+    override fun left(player: ServerPlayer) =
+        guard.run("a quit") {
+            runtime.left(player.uuid)
+            tablist.remove(player)
+            npcTracker.left(player)
+            players.left(player)
+        }
 
     override fun npcClicked(
         player: ServerPlayer,
         entityId: Int,
         rightClick: Boolean,
-    ) = npcs.clicked(player.uuid, entityId, rightClick)
+    ) = guard.run("a click") { npcs.clicked(player.uuid, entityId, rightClick) }
 
     /** The rank's head, then the message as typed in the head's end colour, as on Paper. */
     override fun chat(
+        player: ServerPlayer,
+        message: Component,
+    ): Boolean = guard.ask("a chat line", false) { rankChat(player, message) }
+
+    // False leaves the line to vanilla's broadcast.
+    private fun rankChat(
         player: ServerPlayer,
         message: Component,
     ): Boolean {

@@ -51,7 +51,10 @@ class OgCloudFabric :
         node: String,
     ): Boolean = Permissions.check(player, node, PermissionLevel.GAMEMASTERS)
 
-    override fun warn(message: String) = log.warn(message)
+    override fun warn(
+        message: String,
+        error: Throwable?,
+    ) = log.warn(message, error)
 
     /** Without OgCloud the server would take any forwarded login unchecked, so it stops instead (D-0065). */
     private fun startOrStop(server: MinecraftServer): VanillaNode =
