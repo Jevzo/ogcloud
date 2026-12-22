@@ -15,7 +15,6 @@ import com.microsoft.playwright.Browser
 import com.microsoft.playwright.BrowserContext
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.Playwright
-import com.microsoft.playwright.Route
 import com.microsoft.playwright.Tracing
 import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.RequestOptions
@@ -25,6 +24,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
+import jakarta.servlet.Filter
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -33,6 +33,10 @@ import org.junit.jupiter.api.TestInfo
 import org.junit.jupiter.api.TestInstance
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.boot.web.servlet.FilterRegistrationBean
+import org.springframework.context.annotation.Bean
+import org.springframework.core.Ordered
 import org.springframework.http.HttpStatus
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.test.context.DynamicPropertyRegistry
@@ -66,7 +70,7 @@ class BrowserLoginTest(
     // What the pages' CSP refused (D-0219); any refusal fails the test that caused it.
     private val refused = mutableListOf<String>()
 
-    // The app callbacks the browser was sent to, oldest first; the web app that would serve them is not running here.
+    // The app callbacks the browser was sent to, oldest first.
     private val callbacks = ArrayDeque<String>()
 
     // The running test's name, for the trace a failure keeps.
@@ -255,9 +259,6 @@ class BrowserLoginTest(
     private fun pageIn(context: BrowserContext): Page =
         context.newPage().apply {
             onRequest { request -> if (URI(request.url()).path == CALLBACK_PATH) callbacks += request.url() }
-            // The web app serves both in a cluster (D-0098). Here the API alone would send the page to sign in, and a
-            // signed-in page would continue to the app's callback again, navigating on its own while a test drives it.
-            route({ URI(it).path in WEB_APP_PATHS }) { it.fulfill(Route.FulfillOptions().setBody("web app")) }
             onConsoleMessage { message ->
                 if (message.text().contains("Content Security Policy")) refused += message.text()
             }
@@ -274,10 +275,12 @@ class BrowserLoginTest(
         page.waitForLoadState()
     }
 
-    /** The code of the next app callback. */
+    /** The code of the next app callback, once the browser rests on it: a page still loading would cut off the next step. */
     private fun callbackCode(page: Page): String? {
         page.waitForCondition { callbacks.isNotEmpty() }
-        return OAuthHttp.query(URI(callbacks.removeFirst()))["code"]
+        val callback = callbacks.removeFirst()
+        page.waitForURL(callback)
+        return OAuthHttp.query(URI(callback))["code"]
     }
 
     /** Redeems a callback's code as the web app would, which reads back everything the sign-in stored. */
@@ -308,10 +311,24 @@ class BrowserLoginTest(
                 verifier,
             )}&code_challenge_method=S256"
 
+    /**
+     * Stands in for the web app, which serves these paths in a cluster (D-0098). The API alone would send them to sign
+     * in, where a signed-in page moves on by itself while a test drives it. Playwright's routes cannot do this: they
+     * never see a request that a redirect made.
+     */
+    @TestConfiguration(proxyBeanMethods = false)
+    class WebAppStandIn {
+        @Bean
+        fun webApp() =
+            FilterRegistrationBean(Filter { _, response, _ -> response.writer.write("web app") }).apply {
+                order = Ordered.HIGHEST_PRECEDENCE
+                setUrlPatterns(listOf(CALLBACK_PATH, ACCOUNT_PATH))
+            }
+    }
+
     companion object {
         private const val CALLBACK_PATH = "/auth/callback"
         private const val ACCOUNT_PATH = "/account"
-        private val WEB_APP_PATHS = setOf(CALLBACK_PATH, ACCOUNT_PATH)
         private val TRACES = Path.of("build", "playwright-traces")
         private val port = ServerSocket(0).use { it.localPort }
         private val origin = "http://localhost:$port"
