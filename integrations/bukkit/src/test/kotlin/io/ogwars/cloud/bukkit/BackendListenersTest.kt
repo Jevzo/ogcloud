@@ -3,6 +3,7 @@ package io.ogwars.cloud.bukkit
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.node.core.format.Tablist
+import io.ogwars.cloud.node.core.format.TeamTablist
 import io.ogwars.cloud.node.core.forwarding.ForwardingTokens
 import io.ogwars.cloud.node.core.permission.Decision
 import io.ogwars.cloud.node.core.permission.Rank
@@ -48,7 +49,8 @@ class BackendListenersTest {
                 if (ranks[firstArg()]?.grants(secondArg()) == true) Decision.ALLOW else Decision.DENY
             }
         }
-    private val tablist = TeamTablist(server, ScoreboardBoards(server, InlineLine()), StoredTexts()) { ranks[it] }
+    private val tablist =
+        TeamTablist(BukkitPlayers(server), ScoreboardBoards(server, InlineLine()), StoredTexts()) { ranks[it] }
     private val listeners =
         BackendListeners(
             runtime,

@@ -26,7 +26,7 @@ class OgCloudPaper : JavaPlugin() {
                     ModernNpcPackets(),
                     pluginMeta.version,
                     ticks = if (folia) RegionTicks() else TickSampler(),
-                    boards = if (folia) PacketTeams() else ScoreboardBoards(server, line),
+                    boards = if (folia) foliaTeams() else ScoreboardBoards(server, line),
                 ).also { node = it }
             server.maxPlayers = started.identity.maxPlayers
             started.start(PaperChat(started.runtime))

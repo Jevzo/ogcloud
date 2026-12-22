@@ -1,11 +1,13 @@
 package io.ogwars.cloud.bukkit
 
+import io.ogwars.cloud.node.core.format.TeamTablist
 import io.ogwars.cloud.node.core.forwarding.ForwardingTokens
 import io.ogwars.cloud.node.core.forwarding.HandshakeVerdict
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.text.toLegacy
 import com.destroystokyo.paper.event.player.PlayerHandshakeEvent
+import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
@@ -17,7 +19,7 @@ import java.util.logging.Logger
 class BackendListeners(
     private val runtime: ServerRuntime,
     private val tokens: ForwardingTokens,
-    private val tablist: TeamTablist,
+    private val tablist: TeamTablist<Player>,
     private val logger: Logger,
 ) : Listener {
     /** Only OgCloud's proxies may forward players here (D-0065); first, so no other plugin sees a forged login. */

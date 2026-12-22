@@ -2,12 +2,14 @@ package io.ogwars.cloud.bukkit
 
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.events.v1.NpcUpdated
+import io.ogwars.cloud.node.core.format.TeamTablist
 import io.ogwars.cloud.node.core.runtime.HeartbeatSample
 import io.ogwars.cloud.node.core.runtime.OnlinePlayer
 import io.ogwars.cloud.node.core.runtime.ServerPlatform
 import io.ogwars.cloud.npc.NpcHub
 import io.ogwars.cloud.text.RichText
 import org.bukkit.Server
+import org.bukkit.entity.Player
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.logging.Level
@@ -17,7 +19,7 @@ import java.util.logging.Logger
 class BukkitPlatform(
     private val server: Server,
     private val serverId: String,
-    private val tablist: TeamTablist,
+    private val tablist: TeamTablist<Player>,
     private val npcs: NpcHub,
     private val line: BukkitLine,
     private val ticks: TickSource,
