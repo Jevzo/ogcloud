@@ -30,6 +30,7 @@ whose runs left no log.
 | Scenario | Count | Dates (2026) | What it shows | Status |
 |---|---|---|---|---|
 | a gradient prefix reaches 1.16+ clients in hex and 1.8 clients in named colours | 4 | 11-16, 12-19 ×3 | Failed after 123 s on 11-16 | Open; 12-19's came with the node freeze |
+| any scenario that joins (nine at once) | 1 | 12-22 | `No servers are available`: the only lobby was OOMKilled while running (upgrade job, run 51193875290, 23:36:34, exit 137, no machine-wide OOM event), at 1536Mi with a 65% heap. The fix of 12-22 (97506421, D-0272) made more room outside the heap but did not hold | Open; what grows outside the heap is being measured |
 
 ## CI infrastructure
 

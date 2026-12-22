@@ -124,8 +124,8 @@ class ServerPackNeeds(
         private val NEOFORGE_VARIABLE = Regex("""NEOFORGE_VERSION=["']?([0-9][^\s"']*)""")
         private val NEOFORGE_LIBRARY = Regex("""libraries/net/neoforged/neoforge/([^/]+)/""")
         private val NEOFORGE_INSTALLER = Regex("""^neoforge-(.+)-installer\.jar$""")
-        private val FABRIC_LAUNCHER = Regex("""^fabric-server-mc\.(.+)-loader\.(.+)-launcher\..+\.jar$""")
-        private val FABRIC_SERVER = Regex("""^\.fabric/server/fabric-loader-server-(.+)-minecraft-(.+)\.jar$""")
+        private val FABRIC_LAUNCHER = Regex("""^fabric-server-mc\.([^-]+)-loader\.([^-]+)-launcher\.[^-]+\.jar$""")
+        private val FABRIC_SERVER = Regex("""^\.fabric/server/fabric-loader-server-([^-]+)-minecraft-([^-]+)\.jar$""")
         private val FABRIC_LIBRARY = Regex("""^libraries/net/fabricmc/fabric-loader/([^/]+)/""")
         private val FORGE_LIBRARY = Regex("""^libraries/net/minecraftforge/forge/([^/-]+)-([^/]+)/""")
         private val FORGE_INSTALLER = Regex("""^forge-([^-]+)-(.+)-installer\.jar$""")
@@ -135,11 +135,13 @@ class ServerPackNeeds(
             yaml: String,
             key: String,
         ): String? =
-            Regex("""(?m)^\s*$key:[ \t]*["']?([^"'#\r\n]*)""")
-                .find(yaml)
-                ?.groupValues
-                ?.get(1)
-                ?.trim()
+            yaml
+                .lineSequence()
+                .map(String::trim)
+                .find { it.startsWith("$key:") }
+                ?.removePrefix("$key:")
+                ?.substringBefore(" #")
+                ?.trim(' ', '\t', '"', '\'')
                 ?.ifEmpty { null }
 
         /** NeoForge's versions start with Minecraft's, without the leading `1.` it had before 2026. */
@@ -147,7 +149,7 @@ class ServerPackNeeds(
             val (major, minor, patch) =
                 Regex("""^(\d+)\.(\d+)(?:\.(\d+))?""").find(version)?.destructured?.toList()
                     ?: return null
-            return if (major.toInt() >= FIRST_YEAR) {
+            return if ((major.toIntOrNull() ?: return null) >= FIRST_YEAR) {
                 listOf(major, minor, patch).filterIndexed { i, part -> i < 2 || part !in setOf("", "0") }
             } else {
                 listOf("1", major, minor).filterIndexed { i, part -> i < 2 || part != "0" }

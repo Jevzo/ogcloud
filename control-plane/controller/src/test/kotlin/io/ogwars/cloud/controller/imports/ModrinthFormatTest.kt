@@ -75,6 +75,20 @@ class ModrinthFormatTest {
     }
 
     @Test
+    fun `a stranger's operators get in neither as an override nor as a file`() {
+        val plan =
+            plan(
+                index(listOf(file("mods/a.jar"), file("whitelist.json"))),
+                "overrides/ops.json",
+                "server-overrides/./OPS.json",
+                "overrides/config/ops.json",
+            )
+
+        plan.files.keys shouldContainExactly setOf("config/ops.json", "mods/a.jar")
+        plan.warnings shouldBe listOf("left out the pack's operators, whitelist or bans")
+    }
+
+    @Test
     fun `another loader version and unknown needs are warnings`() {
         val needs = mapOf("minecraft" to "26.3", "fabric-loader" to "0.19.4", "new-loader-api" to "2")
 

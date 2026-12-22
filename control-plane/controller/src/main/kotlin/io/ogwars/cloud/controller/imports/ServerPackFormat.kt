@@ -6,8 +6,8 @@ import org.springframework.stereotype.Component
 
 /**
  * A server pack as CurseForge offers them (D-0265): a server's directory in a zip, without any fixed format. The template
- * keeps the world, the settings, the mods and whatever else the pack brings, but not what OgCloud's image provides, and
- * no player lists, since a stranger's operators would be operators here (D-0280).
+ * keeps the world, the settings, the mods and whatever else the pack brings, but not what OgCloud's image provides
+ * (D-0280).
  */
 @Component
 class ServerPackFormat(
@@ -19,10 +19,11 @@ class ServerPackFormat(
         pack: PackContent,
         profile: RuntimeProfile,
     ): PackPlan {
-        val files = filesByPath(pack.entries)
+        val files = serverFiles(pack.entries)
         val texts = Texts(pack, files)
         refuseOtherPacks(files.keys, texts)
-        val kept = files.filterKeys { !leftOut(it) }
+        // Only what is kept must be a good path; a log with a strange name is no reason to refuse a pack.
+        val kept = files.filterKeys { !leftOut(it) }.mapKeys { (path, _) -> rules.serverPath(path) }
         val downloadsMods = downloadsMods(files.keys, texts)
         if (kept.keys.none(MOD::matches)) {
             refuse(
@@ -36,7 +37,6 @@ class ServerPackFormat(
                     "the pack's start script may download more mods, which OgCloud does not run".takeIf {
                         downloadsMods
                     },
-                    "left out the pack's operators, whitelist or bans".takeIf { files.keys.any(PLAYER_LIST::matches) },
                     "left out the pack's JVM arguments; the group has its own".takeIf { setsJvmArguments(texts) },
                 )
         return rules.finish(
@@ -53,30 +53,56 @@ class ServerPackFormat(
         private val pack: PackContent,
         private val files: Map<String, PackEntry>,
     ) {
-        fun of(path: String): String? = files[path]?.let { pack.read(it.name) }?.decodeToString()
+        fun of(path: String): String? = files[path]?.let { pack.read(it.name) }?.decodeToString()?.removePrefix(MARK)
+
+        private companion object {
+            /** What Windows editors put in front of a text. */
+            const val MARK = "\uFEFF"
+        }
     }
 
     /**
-     * The pack's files below the server's directory. Old Windows tools write backslashes, and many packs put everything
-     * into one folder of their own.
+     * The pack's files by their path below the server's directory, which is where its `mods` folder is: many packs put
+     * everything into a folder of their own, some with a readme beside it. Old Windows tools write backslashes.
      */
-    private fun filesByPath(entries: List<PackEntry>): Map<String, PackEntry> {
-        var files =
+    private fun serverFiles(entries: List<PackEntry>): Map<String, PackEntry> {
+        val files =
             entries
                 .map { it.name.replace('\\', '/') to it }
                 .filterNot { (name, _) -> name.endsWith('/') || JUNK.containsMatchIn(name) }
-                .associate { (name, entry) -> rules.serverPath(name) to entry }
-        while (true) {
-            val folder =
-                files.keys
-                    .map { it.substringBefore('/', "") }
-                    .distinct()
-                    .singleOrNull() ?: return files
-            if (folder.isEmpty() || folder.lowercase() in SERVER_FOLDERS) return files
-            // Checked again, as the path is a new one without its folder.
-            files = files.mapKeys { (path, _) -> rules.serverPath(path.removePrefix("$folder/")) }
-        }
+                .associate { (name, entry) -> tidy(name) to entry }
+        val folder = serverFolder(files.keys)
+        return files.filterKeys { it.startsWith(folder) }.mapKeys { (path, _) -> path.removePrefix(folder) }
     }
+
+    /** One spelling for each path. A path that starts at the root keeps its slash and is refused for it later. */
+    private fun tidy(name: String): String {
+        val path = name.split('/').filterNot { it == "." || it.isEmpty() }.joinToString("/")
+        return if (name.startsWith('/')) "/$path" else path
+    }
+
+    /** With its slash at the end; empty when the server's files are at the top of the pack. */
+    private fun serverFolder(paths: Set<String>): String {
+        val withMods =
+            paths
+                .mapNotNull { MODS_FOLDER.find(it)?.groupValues?.get(1) }
+                // Of a pack for players or for Modrinth, which is recognised at its top.
+                .map { it.replace(OVERRIDES, "$1") }
+                .distinct()
+        val highest = withMods.minOfOrNull { folder -> folder.count { it == '/' } } ?: return onlyFolder(paths)
+        return withMods.filter { folder -> folder.count { it == '/' } == highest }.singleOrNull()
+            ?: refuse("The zip holds more than one server; upload one server pack")
+    }
+
+    /** Without mods anywhere, the folder everything is in, so the refusal can say what the pack is. */
+    private fun onlyFolder(paths: Set<String>): String =
+        paths
+            .map { it.substringBefore('/', "") }
+            .distinct()
+            .singleOrNull()
+            ?.takeIf { it.isNotEmpty() && it.lowercase() !in SERVER_FOLDERS }
+            ?.let { "$it/" }
+            .orEmpty()
 
     private fun refuseOtherPacks(
         paths: Set<String>,
@@ -90,11 +116,7 @@ class ServerPackFormat(
     }
 
     private fun leftOut(path: String): Boolean =
-        if ('/' in path) {
-            path.substringBefore('/').lowercase() in PROVIDED_FOLDERS
-        } else {
-            PROVIDED_FILE.matches(path) || PLAYER_LIST.matches(path)
-        }
+        if ('/' in path) path.substringBefore('/').lowercase() in PROVIDED_FOLDERS else PROVIDED_FILE.matches(path)
 
     /** Whether the pack fetches mods when it starts: through ServerStarter's settings or packwiz's installer. */
     private fun downloadsMods(
@@ -117,7 +139,9 @@ class ServerPackFormat(
     private companion object {
         const val NAME = "Server pack"
         val MOD = Regex("""mods/.+\.jar""")
-        val JUNK = Regex("""(^|/)(__MACOSX/|\.DS_Store$|Thumbs\.db$)""")
+        val MODS_FOLDER = Regex("""^((?:[^/]+/)*?)mods/[^/]+\.jar$""")
+        val OVERRIDES = Regex("""(^|/)(?:client-|server-)?overrides/$""")
+        val JUNK = Regex("""(^|/)(__MACOSX/|\.DS_Store$|Thumbs\.db$|desktop\.ini$)""")
 
         /** What the server image provides, or a run of the pack left behind. */
         val PROVIDED_FOLDERS = setOf("libraries", "versions", ".fabric", "logs", "crash-reports", ".mixin.out")
@@ -130,14 +154,8 @@ class ServerPackFormat(
         val PROVIDED_FILE =
             Regex(
                 """.+\.(jar|jar\.log|sh|bat|cmd|ps1|command)|variables\.txt|manifest\.json|modlist\.html|""" +
-                    """server-setup-config\.yaml|serverstarter\.lock|minecraftinstance\.json|user_jvm_args\.txt|eula\.txt""",
-                RegexOption.IGNORE_CASE,
-            )
-
-        /** Minecraft's lists of players, those of old versions included, which a server would convert. */
-        val PLAYER_LIST =
-            Regex(
-                """(ops|whitelist|white-list|banned-players|banned-ips|usercache|usernamecache)\.(json|txt)""",
+                    """server-setup-config\.yaml|serverstarter\.lock|minecraftinstance\.json|""" +
+                    """fabric-server-launcher\.properties|user_jvm_args\.txt|eula\.txt""",
                 RegexOption.IGNORE_CASE,
             )
     }

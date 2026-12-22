@@ -181,6 +181,8 @@ class PackImporter(
             damaged(name, e)
         } catch (e: EOFException) {
             damaged(name, e)
+        } catch (e: WrongSizeException) {
+            damaged(name, e)
         }
         return entry.size
     }

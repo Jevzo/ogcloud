@@ -75,8 +75,16 @@ class PackRules(
     ): PackPlan {
         val sorted = TreeMap(files)
         val replaced = bundles.sourcesFor(profile).map { it.path }.filter { sorted.remove(it) != null }
+        // A stranger's operators would be operators here (D-0280).
+        val playerLists = sorted.keys.removeIf(PLAYER_LIST::matches)
         check(sorted, bytes)
-        return PackPlan(name, sorted, warnings + replaced.map { "left out $it, since OgCloud writes that file" })
+        return PackPlan(
+            name,
+            sorted,
+            warnings +
+                listOfNotNull("left out the pack's operators, whitelist or bans".takeIf { playerLists }) +
+                replaced.map { "left out $it, since OgCloud writes that file" },
+        )
     }
 
     private fun check(
@@ -110,6 +118,13 @@ class PackRules(
 
         /** The loaders a pack can name, as Modrinth writes them; null for those OgCloud does not run (D-0031). */
         val LOADERS = mapOf(FABRIC to Platform.FABRIC, NEOFORGE to Platform.NEOFORGE, FORGE to null, QUILT to null)
+
+        /** Minecraft's lists of players in the server's directory, those of old versions included, which it converts. */
+        private val PLAYER_LIST =
+            Regex(
+                """(ops|whitelist|white-list|banned-players|banned-ips|usercache|usernamecache)\.(json|txt)""",
+                RegexOption.IGNORE_CASE,
+            )
 
         private const val MAX_PATH = 1024
 

@@ -9,10 +9,12 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
+import java.time.Duration
 
 class ServerPackFormatTest {
     private val fabric = requireNotNull(RuntimeProfile.find("fabric-26.3"))
@@ -72,8 +74,12 @@ class ServerPackFormatTest {
 
         plan.files.keys shouldContainExactly setOf("mods/a.jar")
         plan.warnings shouldBe listOf("left out the pack's operators, whitelist or bans")
-        // Also not from a folder around the server, or with other letters.
-        plan("My Pack/mods/a.jar" to "", "My Pack/OPS.json" to "[]").files.keys shouldContainExactly setOf("mods/a.jar")
+        // Also not from a folder around the server, with other letters or behind another spelling of the path.
+        listOf("My Pack/OPS.json", "My Pack/./ops.json", "My Pack//ops.json", "My Pack\\ops.json").forEach {
+            plan("My Pack/mods/a.jar" to "", it to "[]").files.keys shouldContainExactly setOf("mods/a.jar")
+        }
+        plan("A/B/mods/a.jar" to "", "A/B/ops.json" to "", "A/ops.json" to "").files.keys shouldContainExactly
+            setOf("mods/a.jar")
     }
 
     @Test
@@ -89,8 +95,39 @@ class ServerPackFormatTest {
             )
 
         plan.files["mods/a.jar"] shouldBe PackSource.Entry("ServerFiles-1.2\\pack\\mods\\a.jar")
+        // Windows editors put a mark in front of a text.
+        plan("mods/a.jar" to "", "variables.txt" to "\uFEFF$variables").warnings shouldBe emptyList()
         plan.files.keys shouldContainExactly setOf("config/a.toml", "mods/a.jar")
         plan.warnings shouldBe emptyList()
+    }
+
+    @Test
+    fun `files beside the server's folder do not hide it`() {
+        val plan =
+            plan("Server/mods/a.jar" to "", "Server/config/a.toml" to "", "README.txt" to "", "desktop.ini" to "")
+
+        plan.files.keys shouldContainExactly setOf("config/a.toml", "mods/a.jar")
+        refusal("one/mods/a.jar" to "", "two/mods/b.jar" to "") shouldContain "more than one server"
+    }
+
+    @Test
+    fun `a name no disk can hold matters only where it is kept`() {
+        val long = "x".repeat(300)
+
+        plan("mods/a.jar" to "", "logs/$long.log" to "").files.keys shouldContainExactly setOf("mods/a.jar")
+        refusal("mods/a.jar" to "", "config/$long.toml" to "") shouldContain "too long"
+    }
+
+    @Test
+    fun `hostile text is read in no time and is no reason to try again`() {
+        val lines = "\n".repeat(4_000_000)
+        val name = "fabric-server-mc." + "-loader.-launcher.".repeat(50)
+
+        assertTimeoutPreemptively(Duration.ofSeconds(10)) {
+            plan("mods/a.jar" to "", "server-setup-config.yaml" to lines, "variables.txt" to lines, "run.sh" to lines)
+            val names = (0..5_000).map { "$name$it.jar.log" to "" }.toTypedArray()
+            plan("mods/a.jar" to "", *names)
+        }
     }
 
     @Test
@@ -163,11 +200,11 @@ class ServerPackFormatTest {
     }
 
     @ParameterizedTest
-    @ValueSource(
-        strings = ["../evil.jar", "pack/../../evil.jar", "/etc/passwd", "C:\\evil.jar", "pack/.ogcloud/template"],
-    )
+    @ValueSource(strings = ["../evil.txt", "config/../../evil", "/etc/passwd", "C:\\evil.txt", ".ogcloud/template"])
     fun `paths that leave the server directory are refused`(path: String) {
-        refusal("pack/mods/a.jar" to "", path to "") shouldContain "not a path below the server"
+        refusal("mods/a.jar" to "", path to "") shouldContain "not a path below the server"
+        // Beside the server's own folder they are not part of it.
+        plan("pack/mods/a.jar" to "", path to "").files.keys shouldContainExactly setOf("mods/a.jar")
     }
 
     private fun plan(vararg files: Pair<String, String>) =
@@ -224,6 +261,9 @@ class ServerPackFormatTest {
                         "  installerUrl: \"https://maven.neoforged.net/neoforge-installer.jar\"\n",
                 ),
                 source("26.3", "neoforge", "26.3.0.119", "libraries/net/neoforged/neoforge/26.3.0.119/a.jar" to ""),
+                source(null, "neoforge", "99999999999.1", "run.sh" to "NEOFORGE_VERSION=99999999999.1"),
+                source("1.20.4", "neoforge", "20.4.237", "neoforge-20.4.237-installer.jar" to ""),
+                source("26.3.1", "neoforge", "26.3.1.4", "neoforge-26.3.1.4-installer.jar" to ""),
                 source("26.3", "neoforge", "26.3.0.119", "startserver.sh" to "NEOFORGE_VERSION=26.3.0.119\nset -e"),
                 source(
                     "1.21",

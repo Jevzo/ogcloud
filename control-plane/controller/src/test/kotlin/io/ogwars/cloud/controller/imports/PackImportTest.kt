@@ -261,6 +261,20 @@ class PackImportTest {
     }
 
     @Test
+    fun `a pack that lies about a file's size is refused, not tried again`() {
+        val pack = pack(index(), mapOf("overrides/config/a.toml" to "a = 1"))
+        // The directory at the zip's end names the size a second time, 22 bytes before the name.
+        val at = pack.lastIndexOf("overrides/config/a.toml") - 22
+        pack[at] = 3
+
+        val done = Leader().end(upload(pack))
+
+        done.state shouldBe JobState.FAILED
+        done.message shouldContain "damaged"
+        fixture.progress.none { "trying again" in it.message } shouldBe true
+    }
+
+    @Test
     fun `an outage that lasts ends the import after three attempts`() {
         val job = upload(pack(index(listOf(served("mods/a.jar")))))
         var opened = 0
@@ -382,9 +396,13 @@ class PackImportTest {
             }
         }
 
-    private fun ByteArray.indexOf(text: String): Int {
+    private fun ByteArray.indexOf(text: String): Int = positions(text).first()
+
+    private fun ByteArray.lastIndexOf(text: String): Int = positions(text).last()
+
+    private fun ByteArray.positions(text: String): List<Int> {
         val wanted = text.toByteArray().toList()
-        return (0..size - wanted.size).first { asList().subList(it, it + wanted.size) == wanted }
+        return (0..size - wanted.size).filter { asList().subList(it, it + wanted.size) == wanted }
     }
 
     private fun served(
