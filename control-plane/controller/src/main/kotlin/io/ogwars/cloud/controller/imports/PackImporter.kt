@@ -1,9 +1,11 @@
 package io.ogwars.cloud.controller.imports
 
 import io.ogwars.cloud.controller.config.ImportProperties
+import io.ogwars.cloud.controller.imports.PackIndex.Companion.printable
 import io.ogwars.cloud.controller.runtime.ArtifactFetcher
 import io.ogwars.cloud.controller.runtime.Digests
 import io.ogwars.cloud.controller.runtime.DownloadTooLargeException
+import io.ogwars.cloud.controller.runtime.HashMismatchException
 import io.ogwars.cloud.controller.runtime.HttpStatusException
 import io.ogwars.cloud.controller.runtime.VerifiedDownloads
 import io.ogwars.cloud.controller.template.TemplateVersions
@@ -20,6 +22,8 @@ import io.ogwars.cloud.domain.template.TemplateSource
 import io.ogwars.cloud.domain.template.TemplateVersion
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
+import java.io.EOFException
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
@@ -92,6 +96,10 @@ class PackImporter(
         report: (ImportProgress) -> Unit,
     ): String =
         open(pack).use { zip ->
+            // Checked first, so a zip of millions of empty entries never becomes a list of them.
+            if (zip.size() > properties.maxFiles) {
+                refuse("The pack has ${zip.size()} entries; at most ${properties.maxFiles} are read")
+            }
             val index = PackIndex.parse(indexOf(zip))
             val entries =
                 zip
@@ -136,8 +144,7 @@ class PackImporter(
                 left -=
                     when (source) {
                         is PackSource.Entry -> {
-                            val entry = zip.getEntry(source.name)
-                            entry.size.also { archive.add(path, it, zip.getInputStream(entry)) }
+                            addEntry(archive, path, zip, source.name)
                         }
 
                         is PackSource.Download -> {
@@ -151,6 +158,28 @@ class PackImporter(
             }
         }
     }
+
+    private fun addEntry(
+        archive: PackArchive,
+        path: String,
+        zip: ZipFile,
+        name: String,
+    ): Long {
+        val entry = zip.getEntry(name)
+        try {
+            archive.add(path, entry.size, zip.getInputStream(entry))
+        } catch (e: ZipException) {
+            damaged(name, e)
+        } catch (e: EOFException) {
+            damaged(name, e)
+        }
+        return entry.size
+    }
+
+    private fun damaged(
+        name: String,
+        cause: IOException,
+    ): Nothing = refuse("The pack's zip is damaged at ${printable(name)}: ${cause.message}")
 
     private fun <T> download(
         what: String,
@@ -166,8 +195,11 @@ class PackImporter(
                 use,
             )
         } catch (e: HttpStatusException) {
-            if (e.status in GONE) refuse("$what is no longer at ${source.url}")
+            if (e.status in GONE) refuse("${printable(what)} is no longer at ${printable(source.url.toString())}")
             throw e
+        } catch (_: HashMismatchException) {
+            // A cut-off download fails before its hash is read, so these are other bytes, and would be again.
+            refuse("${printable(what)} is not the file the pack names: its hash differs")
         } catch (_: DownloadTooLargeException) {
             refuse(planner.tooLarge())
         }
@@ -229,7 +261,7 @@ class PackImporter(
 
     private companion object {
         /** Real indexes are a few hundred kilobytes. */
-        const val MAX_INDEX_BYTES = 16 * 1024 * 1024
+        const val MAX_INDEX_BYTES = 4 * 1024 * 1024
         val GONE = setOf(404, 410)
     }
 }

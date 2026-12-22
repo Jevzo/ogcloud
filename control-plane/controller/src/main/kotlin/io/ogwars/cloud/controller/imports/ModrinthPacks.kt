@@ -29,9 +29,11 @@ class ModrinthPacks(
         if (file == null || !file.path("filename").asString("").endsWith(PACK)) {
             throw PackRefusedException("Modrinth's version $versionId is not a modpack")
         }
+        val url = URI(file.path("url").asString())
+        if (!properties.allows(url)) throw PackRefusedException("Modrinth's version $versionId is not on its own hosts")
         val hashes = file.path("hashes")
         return PackSource.Download(
-            URI(file.path("url").asString()),
+            url,
             hashes.path("sha1").asString(),
             hashes.path("sha512").asString(),
         )

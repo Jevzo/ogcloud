@@ -82,11 +82,18 @@ class TemplateVersions(
         return add(group, version)
     }
 
-    /** The version an earlier attempt of the import job [jobId] added, promoted now if that attempt did not get to it. */
+    /**
+     * The version an earlier attempt of the import job [jobId] added, promoted now if that attempt did not get to it. A
+     * version that came after it stays: a STATIC server's push holds newer world data (D-0123).
+     */
     fun imported(
         group: Group,
         jobId: UUID,
-    ): RegisteredVersion? = templates.find(jobId)?.let { activate(group, it.id) }
+    ): RegisteredVersion? {
+        val version = templates.find(jobId) ?: return null
+        val newest = templates.findByGroup(group.id).maxBy { it.createdAt }
+        return if (newest.id == version.id) activate(group, version.id) else RegisteredVersion(version.id, false)
+    }
 
     /** STATIC groups start from every new version; DYNAMIC groups wait for a promote (D-0042). */
     fun add(

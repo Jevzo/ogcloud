@@ -112,7 +112,7 @@ class PackPlanner(
             ?.get(1)
 
     private fun allowed(file: PackFile): URI =
-        file.downloads.find { origin(it) in properties.allowedOrigins }
+        file.downloads.find(properties::allows)
             ?: refuse(
                 "${printable(file.path)} can only be downloaded from " +
                     file.downloads
@@ -122,9 +122,6 @@ class PackPlanner(
                     ", which packs may not use",
             )
 
-    private fun origin(url: URI): URI? =
-        url.host?.let { URI(url.scheme?.lowercase(), null, it.lowercase(), url.port, null, null, null) }
-
     /** The path below the server's directory. Refuses what the template loader would, before a server meets it. */
     private fun serverPath(raw: String): String {
         val segments = raw.split('/').filterNot { it == "." || it.isEmpty() }
@@ -132,6 +129,10 @@ class PackPlanner(
             raw.startsWith('/') || '\\' in raw || DRIVE.containsMatchIn(raw) || raw.any(Char::isISOControl) ||
                 ".." in segments || segments.isEmpty() || segments.first().startsWith(STATE_DIRECTORY)
         if (unsafe) refuse("The pack writes to '${printable(raw)}', which is not a path below the server")
+        // A longer name would stop every server that starts from the template.
+        if (raw.length > MAX_PATH || segments.any { it.toByteArray().size > MAX_NAME_BYTES }) {
+            refuse("The pack's path '${printable(raw)}' is too long")
+        }
         return segments.joinToString("/")
     }
 
@@ -172,6 +173,11 @@ class PackPlanner(
 
         /** In the order they apply; `client-overrides/` is not for servers. */
         val OVERRIDES = listOf("overrides/", "server-overrides/")
+
+        const val MAX_PATH = 1024
+
+        /** What Linux file systems take for one name. */
+        const val MAX_NAME_BYTES = 255
 
         /** What the template loader keeps in the server's directory for itself. */
         const val STATE_DIRECTORY = ".ogcloud"

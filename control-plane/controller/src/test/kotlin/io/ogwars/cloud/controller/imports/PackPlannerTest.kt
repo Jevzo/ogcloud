@@ -10,6 +10,7 @@ import io.ogwars.cloud.controller.runtime.CatalogBundlePlan
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
@@ -123,6 +124,17 @@ class PackPlannerTest {
     fun `paths that leave the server directory are refused, from files and overrides alike`(path: String) {
         refusal(index(listOf(file(path)))) shouldContain "not a path below the server"
         refusal(index(), "overrides/$path") shouldContain "not a path below the server"
+    }
+
+    @Test
+    fun `names no server's disk can hold are refused, without repeating them in full`() {
+        val long = "mods/${"ä".repeat(130)}.jar"
+
+        refusal(index(listOf(file(long)))) shouldContain "too long"
+        refusal(index(listOf(file("a/".repeat(600) + "b")))) shouldContain "too long"
+        refusal(index(listOf(file("mods/" + "x".repeat(100_000))))).length shouldBeLessThan 300
+        refusal(index(listOf(file("mods/a.jar", url = "https://${"x".repeat(100_000)}/a.jar")))).length shouldBeLessThan
+            300
     }
 
     @Test

@@ -99,17 +99,23 @@ class PackImportWorker(
         val since = clock.instant()
         attempt.state =
             try {
-                ImportState.Imported(importer.import(job) { attempt.state = ImportState.Running(it, since) })
+                ImportState.Imported(short(importer.import(job) { attempt.state = ImportState.Running(it, since) }))
             } catch (e: PackRefusedException) {
-                ImportState.Refused(e.message.orEmpty())
+                ImportState.Refused(short(e.message.orEmpty()))
             } catch (e: Exception) {
                 log.error("Import job {} broke off", job.id, e)
-                ImportState.Broken(e.message ?: e.javaClass.simpleName)
+                ImportState.Broken(short(e.message ?: e.javaClass.simpleName))
             }
         attempt.endedAt = clock.instant()
     }
 
+    /** A job's message is stored and sent with every event about it, and a pack can have thousands of notes. */
+    private fun short(message: String): String =
+        if (message.length <= MAX_MESSAGE) message else message.take(MAX_MESSAGE) + "…"
+
     private companion object {
+        const val MAX_MESSAGE = 2_000
+
         /** Two, so one large pack does not hold up a small one. */
         const val CONCURRENT = 2
         const val STOP_TIMEOUT_SECONDS = 10L

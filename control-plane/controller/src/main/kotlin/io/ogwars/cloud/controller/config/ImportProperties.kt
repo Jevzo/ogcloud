@@ -8,7 +8,10 @@ import java.time.Duration
 /** Limits and sources of modpack imports (D-0263, D-0266). */
 @ConfigurationProperties("ogcloud.controller.imports")
 data class ImportProperties(
-    /** The largest template a pack may unpack to; the pack and the template lie on the controller's disk meanwhile. */
+    /**
+     * The largest template a pack may unpack to, and the largest pack. Both lie on the controller's disk while an import
+     * runs, and two may run at once, so it needs four times this.
+     */
     val maxSize: DataSize = DataSize.ofGigabytes(DEFAULT_MAX_GIGABYTES),
     val maxFiles: Int = 20_000,
     /** An import that takes longer is stopped and tried again, so a download that hangs cannot block others. */
@@ -23,7 +26,13 @@ data class ImportProperties(
         ),
     val modrinthApi: URI = URI("https://api.modrinth.com"),
 ) {
+    /** Whether [url]'s scheme, host and port are those of an allowed origin. */
+    fun allows(url: URI): Boolean {
+        val host = url.host ?: return false
+        return URI(url.scheme?.lowercase(), null, host.lowercase(), url.port, null, null, null) in allowedOrigins
+    }
+
     private companion object {
-        const val DEFAULT_MAX_GIGABYTES = 8L
+        const val DEFAULT_MAX_GIGABYTES = 4L
     }
 }

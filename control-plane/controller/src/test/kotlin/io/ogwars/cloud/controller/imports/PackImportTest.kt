@@ -22,11 +22,13 @@ import io.ogwars.cloud.domain.job.JobKinds
 import io.ogwars.cloud.domain.job.JobState
 import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.template.PackKeys
+import io.ogwars.cloud.domain.template.TemplateKeys
 import io.ogwars.cloud.domain.template.TemplateSource
 import io.ogwars.cloud.livestate.ValkeyReadModelStore
 import com.sun.net.httpserver.HttpServer
 import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import kotlinx.coroutines.runBlocking
@@ -81,6 +83,7 @@ class PackImportTest {
     private val properties =
         ImportProperties(
             maxSize = DataSize.ofKilobytes(MAX_KILOBYTES),
+            maxFiles = MAX_FILES,
             allowedOrigins = setOf(URI(origin)),
             modrinthApi = URI(origin),
         )
@@ -195,6 +198,8 @@ class PackImportTest {
             "mods/gone.jar is no longer at"
         leader.end(upload(pack(), paper.id.value)).message shouldContain "lobby runs paper-26.3"
         leader.end(upload(pack(), "deleted")).message shouldContain "no longer exists"
+        val many = (0..properties.maxFiles).associate { "client-overrides/$it" to "" }
+        leader.end(upload(pack(overrides = many))).message shouldContain "entries"
         // The index says one byte, the server sends more than the limit.
         val large = served("mods/large.jar", "x".repeat(MAX_KILOBYTES.toInt() * 2048)) + ("fileSize" to 1)
         leader.end(upload(pack(index(listOf(large))))).message shouldContain "unpacks to more than"
@@ -207,16 +212,44 @@ class PackImportTest {
     }
 
     @Test
-    fun `a file with other bytes is tried three times and never imported`() {
+    fun `a file with other bytes is refused, not tried again`() {
         val job = upload(pack(index(listOf(served("mods/a.jar", "expected")))))
         files["/mods/a.jar"] = "tampered".toByteArray()
 
         val done = Leader().end(job)
 
         done.state shouldBe JobState.FAILED
-        done.message shouldContain "expected ${hash("SHA-1", "expected")}"
-        requested.count { it == "/mods/a.jar" } shouldBe 3
+        done.message shouldContain "mods/a.jar is not the file the pack names"
+        requested.count { it == "/mods/a.jar" } shouldBe 1
         store.find(job) shouldBe null
+    }
+
+    @Test
+    fun `a pack with a damaged entry is refused`() {
+        val pack = pack(index(), mapOf("overrides/config/a.toml" to "a = 1".repeat(100)))
+        // The entry's compressed bytes follow its name; the directory at the end still lists it.
+        val name = "overrides/config/a.toml"
+        val at = pack.indexOf(name) + name.length
+        (at until at + 4).forEach { pack[it] = -1 }
+
+        Leader().end(upload(pack)).message shouldContain "damaged"
+    }
+
+    @Test
+    fun `an outage that lasts ends the import after three attempts`() {
+        val job = upload(pack(index(listOf(served("mods/a.jar")))))
+        var opened = 0
+
+        val done =
+            Leader {
+                opened++
+                throw IOException("no route " + "x".repeat(100_000))
+            }.end(job)
+
+        done.state shouldBe JobState.FAILED
+        done.message shouldContain "Attempt 3 failed as well: no route"
+        done.message.length shouldBeLessThan 3000
+        opened shouldBe 3
     }
 
     @Test
@@ -293,6 +326,27 @@ class PackImportTest {
         requested shouldBe emptyList()
     }
 
+    @Test
+    fun `a repeated import leaves a STATIC server's newer push active`() {
+        val job = upload(pack(index(listOf(served("mods/a.jar")))), smp.id.value)
+        Leader().end(job)
+        val saved = requireNotNull(fixture.jobs.find(job))
+        fixture.jobs.update(saved.copy(state = JobState.RUNNING, finishedAt = null))
+        val f = fixture.f
+        f.clock.advance(JobsFixture.TICK)
+        val versions =
+            TemplateVersions(f.servers, f.groupStore, store, readModels, f.pods, { UUID.randomUUID() }, f.clock)
+        val server = f.request(smp)
+        val pushed = versions.register(server, TemplateKeys.of(smp.id, UUID.randomUUID()), "a".repeat(64), 1)
+
+        Leader().end(job).state shouldBe JobState.SUCCEEDED
+
+        f.groupStore
+            .find(smp.id)
+            ?.value
+            ?.activeTemplateVersionId shouldBe pushed.id
+    }
+
     /** Ticks the job runner in real time, since the import runs beside it, while the test's clock passes the waits. */
     private fun Leader.end(id: UUID): Job =
         runBlocking {
@@ -302,6 +356,11 @@ class PackImportTest {
                 requireNotNull(fixture.jobs.find(id)).also { it.state.isFinished shouldBe true }
             }
         }
+
+    private fun ByteArray.indexOf(text: String): Int {
+        val wanted = text.toByteArray().toList()
+        return (0..size - wanted.size).first { asList().subList(it, it + wanted.size) == wanted }
+    }
 
     private fun served(
         path: String,
@@ -347,6 +406,7 @@ class PackImportTest {
         const val OK = 200
         const val NOT_FOUND = 404
         const val MAX_KILOBYTES = 64L
+        const val MAX_FILES = 50
         const val HANG_SECONDS = 20L
         val END_TIMEOUT = 20.seconds
     }
