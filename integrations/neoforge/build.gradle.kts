@@ -5,7 +5,7 @@ plugins {
 }
 
 neoForge {
-    version = libs.versions.neoforge.get()
+    version = imageLoaderVersion("neoforge", libs.versions.minecraft.get())
     addModdingDependenciesTo(sourceSets["test"])
 }
 
