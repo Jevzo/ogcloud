@@ -3,7 +3,6 @@ package io.ogwars.cloud.controller.imports
 import io.ogwars.cloud.controller.config.ImportProperties
 import io.ogwars.cloud.controller.config.RuntimeProperties
 import io.ogwars.cloud.controller.imports.PackFixtures.CDN
-import io.ogwars.cloud.controller.imports.PackFixtures.FABRIC
 import io.ogwars.cloud.controller.imports.PackFixtures.file
 import io.ogwars.cloud.controller.imports.PackFixtures.index
 import io.ogwars.cloud.controller.runtime.CatalogBundlePlan
@@ -187,9 +186,4 @@ class PackPlannerTest {
         vararg entries: String,
         properties: ImportProperties = ImportProperties(),
     ): String = shouldThrow<PackRefusedException> { plan(index, *entries, properties = properties) }.message.orEmpty()
-
-    init {
-        // The refusals below assume the fixtures' loader is the catalog's.
-        check(FABRIC["fabric-loader"] == fabric.loader) { "PackFixtures.FABRIC names another loader than the catalog" }
-    }
 }

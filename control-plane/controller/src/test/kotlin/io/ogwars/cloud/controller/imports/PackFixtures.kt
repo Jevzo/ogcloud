@@ -1,5 +1,6 @@
 package io.ogwars.cloud.controller.imports
 
+import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import tools.jackson.databind.json.JsonMapper
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
@@ -10,7 +11,12 @@ import java.util.zip.ZipOutputStream
 /** Modrinth packs as launchers write them, for the profile `fabric-26.3` unless a test says otherwise. */
 object PackFixtures {
     const val CDN = "https://cdn.modrinth.com"
-    val FABRIC = mapOf("minecraft" to "26.3", "fabric-loader" to "0.20.1")
+
+    /** What a pack made for the Fabric profile needs; the weekly bump moves its loader. */
+    val FABRIC =
+        requireNotNull(RuntimeProfile.find("fabric-26.3")).let {
+            mapOf("minecraft" to it.version, "fabric-loader" to requireNotNull(it.loader))
+        }
 
     fun file(
         path: String,
