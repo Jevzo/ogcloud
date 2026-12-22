@@ -50,16 +50,23 @@ func RenderBake(c Catalog) ([]byte, error) {
 		name := BakeTarget(p.ID)
 		targets = append(targets, name)
 		info, _ := c.platform(p.Platform)
+		args := map[string]string{
+			"SERVER_URL":     p.Server.URL,
+			"SERVER_SHA256":  p.Server.SHA256,
+			"SERVER_SOURCE":  p.Server.Source,
+			"SERVER_LICENSE": info.License,
+			"JVM_FLAGS":      strings.Join(c.JVMFlags[p.Platform], " "),
+		}
+		if info.Installer {
+			// The installer's stage installs this loader for this Minecraft version.
+			args["LOADER_VERSION"] = p.Server.Loader
+			args["MINECRAFT_VERSION"] = p.Version
+		}
 		file.Target[name] = bakeTarget{
 			Context: bakeContext,
 			Target:  info.Stage,
-			Args: map[string]string{
-				"SERVER_URL":    p.Server.URL,
-				"SERVER_SHA256": p.Server.SHA256,
-				"SERVER_SOURCE": p.Server.Source,
-				"JVM_FLAGS":     strings.Join(c.JVMFlags[p.Platform], " "),
-			},
-			Tags: []string{fmt.Sprintf("${%s}/%s:%s-${%s}", bakeRegistry, p.Platform, p.Version, bakeVersion)},
+			Args:    args,
+			Tags:    []string{fmt.Sprintf("${%s}/%s:%s-${%s}", bakeRegistry, p.Platform, p.Version, bakeVersion)},
 		}
 	}
 	file.Group[bakeDefault] = bakeGroup{Targets: targets}

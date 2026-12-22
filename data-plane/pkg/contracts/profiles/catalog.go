@@ -18,6 +18,7 @@ var (
 	platformIDPattern   = regexp.MustCompile(`^[a-z][a-z0-9]*$`)
 	platformNamePattern = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
 	namePattern         = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+	licensePattern      = regexp.MustCompile(`^[A-Za-z0-9.+-]+$`)
 	idPattern           = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9.]+)+$`)
 	pluginPattern       = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 	sha512Pattern       = regexp.MustCompile(`^[0-9a-f]{128}$`)
@@ -66,6 +67,10 @@ type PlatformEntry struct {
 	Bundle string `yaml:"bundle"`
 	// Integration names OgCloud's own jar for the platform, ogcloud-<integration>.jar.
 	Integration string `yaml:"integration"`
+	// License is the server's own license, which the image's source note names (D-0046).
+	License string `yaml:"license"`
+	// Installer marks a platform whose download installs the server, pinned by a loader version, not a build.
+	Installer bool `yaml:"installer,omitempty"`
 }
 
 func (p PlatformEntry) goConst() string { return "Platform" + p.Name }
@@ -112,6 +117,8 @@ type PluginEntry struct {
 	Version string `yaml:"version"`
 	URL     string `yaml:"url"`
 	SHA512  string `yaml:"sha512"`
+	// Minecraft names the line a mod is built for; bumps stay on it.
+	Minecraft string `yaml:"minecraft,omitempty"`
 }
 
 // ProtocolRange is the inclusive range of client protocol numbers the network admits.
@@ -216,6 +223,9 @@ func (c Catalog) validatePlatforms() []error {
 		}
 		if !bundleDirectories[entry.Bundle] {
 			problems = append(problems, fmt.Errorf("%s: bundle must be plugins or mods", where))
+		}
+		if !licensePattern.MatchString(entry.License) {
+			problems = append(problems, fmt.Errorf("%s: license must be an SPDX id such as GPL-3.0", where))
 		}
 	}
 	return problems

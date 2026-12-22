@@ -27,7 +27,7 @@ plugins:
 
 type fakeReleases map[string]Release
 
-func (f fakeReleases) Latest(_ context.Context, project string, loaders []string) (Release, error) {
+func (f fakeReleases) Latest(_ context.Context, project string, loaders, _ []string) (Release, error) {
 	if len(loaders) != 1 || loaders[0] != "velocity" {
 		return Release{}, errors.New("unexpected loaders")
 	}
@@ -111,14 +111,14 @@ func TestModrinthReleasesPicksTheNewestStableRelease(t *testing.T) {
 	}))
 	defer server.Close()
 
-	release, err := ModrinthReleases{Client: server.Client(), BaseURL: server.URL}.Latest(context.Background(), "P1OZGk5p", []string{"velocity"})
+	release, err := ModrinthReleases{Client: server.Client(), BaseURL: server.URL}.Latest(context.Background(), "P1OZGk5p", []string{"velocity"}, nil)
 	if err != nil {
 		t.Fatalf("Latest: %v", err)
 	}
 	if release.Version != "5.13.0" || release.URL != "https://cdn.modrinth.com/stable.jar" || release.SHA512 != "y" {
 		t.Errorf("Latest = %+v", release)
 	}
-	if _, err := (ModrinthReleases{Client: server.Client(), BaseURL: server.URL}).Latest(context.Background(), "missing", nil); err == nil {
+	if _, err := (ModrinthReleases{Client: server.Client(), BaseURL: server.URL}).Latest(context.Background(), "missing", nil, nil); err == nil {
 		t.Error("Latest of an unknown project succeeded")
 	}
 }

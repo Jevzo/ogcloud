@@ -22,6 +22,7 @@
       "target": "paper",
       "args": {
         "JVM_FLAGS": "-XX:+UseG1GC",
+        "SERVER_LICENSE": "GPL-3.0",
         "SERVER_SHA256": "c6c4db65d72cad13f3c6b3ebb994298c787db4b71e849ce44153876b349a086e",
         "SERVER_SOURCE": "https://github.com/PaperMC/Folia/commit/78a3f6279967dbc6dc26f7683e29ab7c35106861",
         "SERVER_URL": "https://fill-data.papermc.io/v1/objects/c6c4db65d72cad13f3c6b3ebb994298c787db4b71e849ce44153876b349a086e/folia-26.3-31.jar"
@@ -35,6 +36,7 @@
       "target": "paper",
       "args": {
         "JVM_FLAGS": "-XX:+UseG1GC -XX:MaxRAMPercentage=75",
+        "SERVER_LICENSE": "GPL-3.0",
         "SERVER_SHA256": "989f93c29d5b61fe52804f834ea6b3a0a5775d05412e238ec78107197a6b5be6",
         "SERVER_SOURCE": "https://github.com/PaperMC/Paper/commit/df120fd8b5211f61146a59f69497a5a62064b917",
         "SERVER_URL": "https://fill-data.papermc.io/v1/objects/989f93c29d5b61fe52804f834ea6b3a0a5775d05412e238ec78107197a6b5be6/paper-26.3-238.jar"
@@ -48,6 +50,7 @@
       "target": "velocity",
       "args": {
         "JVM_FLAGS": "-XX:+UseG1GC",
+        "SERVER_LICENSE": "GPL-3.0",
         "SERVER_SHA256": "85be73b90f295acd8d5d45a00ad10bac791d4b72b7554172612a89565ebaaa8f",
         "SERVER_SOURCE": "https://github.com/PaperMC/Velocity/commit/4d93ece85bb38b80d82aaf5b03bb33c1355bd6b4",
         "SERVER_URL": "https://fill-data.papermc.io/v1/objects/85be73b90f295acd8d5d45a00ad10bac791d4b72b7554172612a89565ebaaa8f/velocity-4.3.0-44.jar"

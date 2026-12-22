@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -15,10 +16,12 @@ import (
 
 // ServerJar is the server jar a profile's image bakes in (D-0046), pinned with its hash (D-0139).
 type ServerJar struct {
-	Build  int    `yaml:"build"`
+	// Build numbers the server jar; installer platforms pin a Loader version instead.
+	Build  int    `yaml:"build,omitempty"`
+	Loader string `yaml:"loader,omitempty"`
 	URL    string `yaml:"url"`
 	SHA256 string `yaml:"sha256"`
-	// Source is the commit the build was made from, for the image's GPL source offer.
+	// Source is where the server's exact source is, for the image's source note.
 	Source string `yaml:"source"`
 }
 
@@ -29,7 +32,10 @@ const sourcePrefix = "https://github.com/"
 
 func (s ServerJar) validate(where string, info PlatformEntry) []error {
 	var problems []error
-	if s.Build <= 0 {
+	switch {
+	case info.Installer && (s.Loader == "" || s.Build != 0):
+		problems = append(problems, fmt.Errorf("%s: an installer pins server.loader, not server.build", where))
+	case !info.Installer && (s.Build <= 0 || s.Loader != ""):
 		problems = append(problems, fmt.Errorf("%s: server.build must be positive", where))
 	}
 	if !strings.HasPrefix(s.URL, info.Servers) {
@@ -68,21 +74,30 @@ func updateServer(ctx context.Context, entry *yaml.Node, lines []string, sources
 	if err != nil {
 		return nil, fmt.Errorf("profile %s: %w", id, err)
 	}
-	build := mappingValue(server, "build")
-	if build == nil || build.Value == strconv.Itoa(latest.Build) {
+	// Build-numbered servers move with their build; installers with their loader or their own new release.
+	key, to := "build", strconv.Itoa(latest.Build)
+	if latest.Loader != "" {
+		key, to = "loader", latest.Loader
+	}
+	pinned := mappingValue(server, key)
+	if pinned == nil {
+		return nil, fmt.Errorf("profile %s: no server.%s pin", id, key)
+	}
+	unchanged := pinned.Value == to && (latest.Loader == "" || scalarValue(server, "url") == latest.URL)
+	if unchanged {
 		return nil, nil
 	}
 	if !sha256Pattern.MatchString(latest.SHA256) {
-		return nil, fmt.Errorf("profile %s: build %d has no valid sha256", id, latest.Build)
+		return nil, fmt.Errorf("profile %s: %s %s has no valid sha256", id, key, to)
 	}
-	from := build.Value
-	replaceOnLine(lines, build, strconv.Itoa(latest.Build))
-	for key, value := range map[string]string{"url": latest.URL, "sha256": latest.SHA256, "source": latest.Source} {
-		if node := mappingValue(server, key); node != nil {
+	from := pinned.Value
+	replaceOnLine(lines, pinned, to)
+	for field, value := range map[string]string{"url": latest.URL, "sha256": latest.SHA256, "source": latest.Source} {
+		if node := mappingValue(server, field); node != nil {
 			replaceOnLine(lines, node, value)
 		}
 	}
-	return &Bump{ID: id, From: from, To: strconv.Itoa(latest.Build)}, nil
+	return &Bump{ID: id, From: from, To: to}, nil
 }
 
 // FillBuilds reads PaperMC's Fill API (v3), which serves Paper, Velocity and Folia.
@@ -203,3 +218,88 @@ func getJSON(ctx context.Context, client *http.Client, endpoint string, into any
 	}
 	return nil
 }
+
+// FabricBuilds reads Fabric's meta API (v2): the newest stable loader for a Minecraft version and the newest stable
+// installer, whose jar Fabric's Maven pins with a .sha256 file.
+type FabricBuilds struct {
+	Client  *http.Client
+	BaseURL string
+}
+
+type fabricLoader struct {
+	Loader struct {
+		Version string `json:"version"`
+		Stable  bool   `json:"stable"`
+	} `json:"loader"`
+}
+
+type fabricInstaller struct {
+	URL     string `json:"url"`
+	Version string `json:"version"`
+	Stable  bool   `json:"stable"`
+}
+
+// fabricInstallerURL is where Fabric's installers come from; the catalog's fabric platform pins this prefix.
+const fabricInstallerURL = "https://maven.fabricmc.net/net/fabricmc/fabric-installer/"
+
+// Latest returns the newest stable loader for the version with the newest stable installer; meta lists newest first.
+func (f FabricBuilds) Latest(ctx context.Context, version string) (ServerJar, error) {
+	var loaders []fabricLoader
+	if err := getJSON(ctx, f.Client, fmt.Sprintf("%s/v2/versions/loader/%s", f.BaseURL, url.PathEscape(version)), &loaders); err != nil {
+		return ServerJar{}, err
+	}
+	var installers []fabricInstaller
+	if err := getJSON(ctx, f.Client, f.BaseURL+"/v2/versions/installer", &installers); err != nil {
+		return ServerJar{}, err
+	}
+	loader := ""
+	for _, candidate := range loaders {
+		if candidate.Loader.Stable {
+			loader = candidate.Loader.Version
+			break
+		}
+	}
+	for _, installer := range installers {
+		if !installer.Stable || loader == "" {
+			continue
+		}
+		if !strings.HasPrefix(installer.URL, fabricInstallerURL) {
+			return ServerJar{}, fmt.Errorf("fabric installer %s comes from %s", installer.Version, installer.URL)
+		}
+		sha256, err := getText(ctx, f.Client, installer.URL+".sha256")
+		if err != nil {
+			return ServerJar{}, err
+		}
+		return ServerJar{
+			Loader: loader,
+			URL:    installer.URL,
+			SHA256: sha256,
+			Source: sourcePrefix + "FabricMC/fabric-loader/tree/" + loader,
+		}, nil
+	}
+	return ServerJar{}, fmt.Errorf("fabric %s has no stable loader and installer", version)
+}
+
+func getText(ctx context.Context, client *http.Client, endpoint string) (string, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return "", fmt.Errorf("build request: %w", err)
+	}
+	request.Header.Set("User-Agent", userAgent)
+	response, err := client.Do(request)
+	if err != nil {
+		return "", fmt.Errorf("query %s: %w", endpoint, err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	if response.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("query %s: HTTP %d", endpoint, response.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(response.Body, maxTextBytes))
+	if err != nil {
+		return "", fmt.Errorf("read %s: %w", endpoint, err)
+	}
+	return strings.TrimSpace(string(body)), nil
+}
+
+// A checksum file holds one hash.
+const maxTextBytes = 1024
