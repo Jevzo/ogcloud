@@ -149,6 +149,18 @@ class NpcHubTest {
     }
 
     @Test
+    fun `after a respawn the player's NPCs are sent again, but not their hiding team`() {
+        npcs += shop
+        hub.reload().join()
+        hub.moved(viewer(30.0))
+        packets.sent.clear()
+
+        hub.reset(viewer(30.0))
+
+        packets.sent shouldContainExactly listOf("spawn $shopId [§aBedwars, 0 playing on 0]")
+    }
+
+    @Test
     fun `an NPC update replaces it for its viewers, and a removal takes it away`() {
         npcs += shop
         hub.reload().join()

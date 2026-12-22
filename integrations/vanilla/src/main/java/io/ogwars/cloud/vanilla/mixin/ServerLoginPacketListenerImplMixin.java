@@ -3,7 +3,7 @@ package io.ogwars.cloud.vanilla.mixin;
 import com.mojang.authlib.GameProfile;
 import io.ogwars.cloud.node.core.forwarding.ForwardedLogin;
 import io.ogwars.cloud.vanilla.forwarding.ForwardedConnection;
-import io.ogwars.cloud.vanilla.forwarding.ForwardedProfiles;
+import io.ogwars.cloud.vanilla.GameProfiles;
 import net.minecraft.network.Connection;
 import net.minecraft.server.network.ServerLoginPacketListenerImpl;
 import org.spongepowered.asm.mixin.Final;
@@ -22,6 +22,6 @@ abstract class ServerLoginPacketListenerImplMixin {
     @ModifyVariable(method = "startClientVerification", at = @At("HEAD"), argsOnly = true)
     private GameProfile ogcloud$forwardedProfile(GameProfile offline) {
         ForwardedLogin login = ((ForwardedConnection) connection).ogcloud$forwarded();
-        return login == null ? offline : ForwardedProfiles.INSTANCE.of(login, offline.name());
+        return login == null ? offline : GameProfiles.INSTANCE.forwarded(login, offline.name());
     }
 }

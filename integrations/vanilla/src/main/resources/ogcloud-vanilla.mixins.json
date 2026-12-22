@@ -5,8 +5,11 @@
   "compatibilityLevel": "JAVA_25",
   "server": [
     "ClientIntentionPacketMixin",
+    "ClientboundPlayerInfoUpdatePacketAccessor",
+    "ClientboundRotateHeadPacketAccessor",
     "ConnectionMixin",
     "DedicatedServerMixin",
+    "EntityAccessor",
     "MinecraftServerMixin",
     "PlayerListMixin",
     "ServerGamePacketListenerImplMixin",

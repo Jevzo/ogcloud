@@ -1,11 +1,13 @@
 package io.ogwars.cloud.vanilla
 
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
+import io.ogwars.cloud.contracts.events.v1.NpcUpdated
 import io.ogwars.cloud.node.core.format.TeamTablist
 import io.ogwars.cloud.node.core.runtime.HeartbeatSample
 import io.ogwars.cloud.node.core.runtime.OnlinePlayer
 import io.ogwars.cloud.node.core.runtime.ServerPlatform
 import io.ogwars.cloud.node.core.runtime.TickWindow
+import io.ogwars.cloud.npc.NpcHub
 import io.ogwars.cloud.text.RichText
 import net.minecraft.commands.Commands
 import net.minecraft.server.MinecraftServer
@@ -19,8 +21,10 @@ class VanillaPlatform(
     private val serverId: String,
     private val players: OnlinePlayers,
     private val tablist: TeamTablist<ServerPlayer>,
+    private val npcs: NpcHub<*>,
     private val ticks: TickWindow,
     private val permitted: (ServerPlayer, String) -> Boolean,
+    private val warn: (String) -> Unit,
 ) : ServerPlatform {
     override fun onlinePlayers(): List<OnlinePlayer> =
         players.online().map { OnlinePlayer(it.uuid, players.name(it), serverId) }
@@ -72,6 +76,18 @@ class VanillaPlatform(
                 // The command tree a client sees follows its permissions.
                 server.commands.sendCommands(player)
             }
+        }
+    }
+
+    /** Any change to the group's NPCs reloads them from the read model (D-0104). */
+    override fun npcChanged(update: NpcUpdated) = reloadNpcs()
+
+    override fun welcomed() = reloadNpcs()
+
+    private fun reloadNpcs() {
+        npcs.reload().whenComplete { _, error ->
+            // The next NPC change or Welcome loads them again.
+            if (error != null) warn("Could not load the group's NPCs: $error")
         }
     }
 

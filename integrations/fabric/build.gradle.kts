@@ -15,6 +15,7 @@ dependencies {
 
     "shade"(project(":integrations:vanilla")) { isTransitive = false }
     "shade"(project(":integrations:node-core"))
+    "shade"(project(":integrations:npc")) { isTransitive = false }
     "shade"(libs.adventure.api)
 }
 

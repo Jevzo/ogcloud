@@ -12,10 +12,11 @@ import io.ogwars.cloud.node.core.runtime.NodePod
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.node.core.runtime.TickWindow
 import io.ogwars.cloud.node.core.text.Message
+import io.ogwars.cloud.npc.HubRuntimeNpcs
+import io.ogwars.cloud.npc.NpcCommands
+import io.ogwars.cloud.npc.NpcHub
 import io.ogwars.cloud.sdk.OgCloud
 import io.ogwars.cloud.sdk.OgCloudInternalApi
-import io.ogwars.cloud.sdk.RuntimeNpc
-import io.ogwars.cloud.sdk.RuntimeNpcs
 import io.ogwars.cloud.text.RichText
 import io.ogwars.cloud.text.endColor
 import io.ogwars.cloud.vanilla.forwarding.HandshakeGate
@@ -25,7 +26,6 @@ import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import java.nio.file.Path
 import java.time.Clock
-import java.util.Optional
 import java.util.UUID
 
 /** What a loader adds to the shared mod: its version, its permission system and its log. */
@@ -58,20 +58,44 @@ class VanillaNode(
     // Only the server thread starts and ends ticks.
     private var tickStart = 0L
     private val tablist = TeamTablist(players, vanillaTeams(), pod.texts) { runtime.permissions.rank(it) }
+    private val npcs =
+        NpcHub(
+            VanillaNpcPackets(),
+            pod.connection.queries,
+            identity.groupId,
+            { player, group, strategy -> runtime.api.transferPlayerToGroup(player, group, strategy) },
+            pod.scheduler,
+            Clock.systemUTC(),
+            pod.texts,
+        )
+    private val npcTracker = VanillaNpcTracker(server, players, npcs)
     val runtime: ServerRuntime =
         ServerRuntime(
             identity,
-            VanillaPlatform(server, identity.serverId, players, tablist, ticks, ::permitted),
+            VanillaPlatform(server, identity.serverId, players, tablist, npcs, ticks, ::permitted, loader::warn),
             pod.connection.queries,
             pod.messages,
             pod.texts,
             pod.scheduler,
             pod.connection.callbacks,
-            UnavailableNpcs,
+            // Clicks arrive on the server thread already; handlers from other threads go there too.
+            HubRuntimeNpcs(npcs) { _, task -> server.execute(task) },
             pod.connection::session,
         )
     private val chatFormat = ChatFormat(pod.messages, pod.texts)
-    private val commands = CommandTree(pod.messages, emptyList(), Message.INFO)
+    private val commands =
+        CommandTree(
+            pod.messages,
+            NpcCommands(
+                npcs,
+                pod.messages,
+                pod.texts,
+                identity.groupId,
+                npcTracker,
+                runtime::requestNpcChange,
+            ).subcommands,
+            Message.INFO,
+        )
 
     override val gate: HandshakeGate =
         HandshakeGate(
@@ -94,6 +118,7 @@ class VanillaNode(
         (server as OgCloudServer).`ogcloud$hooks`(this)
         OgCloud.install(runtime.api)
         runtime.start()
+        npcs.start()
     }
 
     /** Runs `/ogcloud` for [source]. */
@@ -111,19 +136,35 @@ class VanillaNode(
         tickStart = System.nanoTime()
     }
 
-    override fun tickEnded() = ticks.record((System.nanoTime() - tickStart) / NANOS_PER_MILLI)
+    override fun tickEnded() {
+        ticks.record((System.nanoTime() - tickStart) / NANOS_PER_MILLI)
+        npcTracker.tick()
+    }
 
     override fun joined(player: ServerPlayer) {
         players.joined(player)
         runtime.joined(player.uuid)
         tablist.show(player)
+        npcTracker.joined(player)
+    }
+
+    override fun respawned(player: ServerPlayer) {
+        players.joined(player)
+        npcTracker.respawned(player)
     }
 
     override fun left(player: ServerPlayer) {
         runtime.left(player.uuid)
         tablist.remove(player)
+        npcTracker.left(player)
         players.left(player)
     }
+
+    override fun npcClicked(
+        player: ServerPlayer,
+        entityId: Int,
+        rightClick: Boolean,
+    ) = npcs.clicked(player.uuid, entityId, rightClick)
 
     /** The rank's head, then the message as typed in the head's end colour, as on Paper. */
     override fun chat(
@@ -188,12 +229,4 @@ class VanillaNode(
     private companion object {
         const val NANOS_PER_MILLI = 1_000_000.0
     }
-}
-
-// TODO(plan: phase-09-modded-bedrock) NPCs on vanilla packets (D-0267) replace this before T-0901 ships.
-private object UnavailableNpcs : RuntimeNpcs {
-    override fun create(id: String): RuntimeNpc.Builder =
-        throw UnsupportedOperationException("NPCs are not available yet")
-
-    override fun find(id: String): Optional<RuntimeNpc> = Optional.empty()
 }

@@ -2,6 +2,7 @@ package io.ogwars.cloud.vanilla.forwarding
 
 import io.ogwars.cloud.node.core.forwarding.ForwardedLogin
 import io.ogwars.cloud.node.core.forwarding.ForwardingTokens
+import io.ogwars.cloud.vanilla.GameProfiles
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -42,7 +43,7 @@ class ForwardingTest {
 
     @Test
     fun `the forwarded profile carries the proxy's UUID and signed skin under the name the player asked for`() {
-        val profile = ForwardedProfiles.of(ForwardedLogin("lobby.local", "203.0.113.9", uuid, "[$skin]"), "Steve")
+        val profile = GameProfiles.forwarded(ForwardedLogin("lobby.local", "203.0.113.9", uuid, "[$skin]"), "Steve")
 
         profile.id() shouldBe uuid
         profile.name() shouldBe "Steve"

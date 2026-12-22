@@ -122,6 +122,13 @@ class NpcHub<C>(
             shown.values.forEach { npc -> sync(viewing, npc) }
         }
 
+    /** The player's client dropped every entity, as after a respawn: their NPCs go out again; teams stay. */
+    fun reset(viewer: NpcViewer<C>) =
+        synchronized(lock) {
+            viewers[viewer.uuid]?.npcs?.clear()
+            moved(viewer)
+        }
+
     fun left(player: UUID) {
         viewers.remove(player)
         lastClick.remove(player)
