@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.0.0-alpha.6](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.5...v2.0.0-alpha.6) (2026-12-22)
+
+
+### Features
+
+* **fabric:** run OgCloud on Fabric 26.3 ([#123](https://github.com/Jevzo/ogcloud/issues/123)) ([588a97e](https://github.com/Jevzo/ogcloud/commit/588a97e3bc6cdf48f6355cd90e4f6d185636d1be))
+* **neoforge:** run OgCloud on NeoForge 26.3 ([#124](https://github.com/Jevzo/ogcloud/issues/124)) ([291da1a](https://github.com/Jevzo/ogcloud/commit/291da1ab4d75570da4e3497d2bf610e1e5f3ea31))
+* **paper:** run OgCloud on Folia 26.3 ([#121](https://github.com/Jevzo/ogcloud/issues/121)) ([a473697](https://github.com/Jevzo/ogcloud/commit/a473697f8d483c294e557ff4e82f235ff9b91b46))
+
+
+### Bug Fixes
+
+* **controller:** log why a server ended on its own ([59f04d8](https://github.com/Jevzo/ogcloud/commit/59f04d8211af414b8289fa9fe812f08d42ecce30))
+* **images:** give backend heaps 65% of the memory limit ([9750642](https://github.com/Jevzo/ogcloud/commit/975064215799d8d95435f1c9de582e24f4280cc8))
+
 ## [2.0.0-alpha.5](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.4...v2.0.0-alpha.5) (2026-12-21)
 
 
