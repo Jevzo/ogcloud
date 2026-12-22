@@ -28,7 +28,7 @@ whose runs left no log.
 
 | Scenario | Count | Dates (2026) | What it shows | Status |
 |---|---|---|---|---|
-| network maintenance turns new players away until it ends | 5 | 11-11, 11-14, 12-19 ×2, 12-22 | Failed after 120 s: the bot was never kicked, and no log says whether it was dropped, kept waiting or let in | Open; 11-14 came with the disk pressure, 12-19's with the node freeze; from 12-22 the timeout names how far the bot got |
+| network maintenance turns new players away until it ends | 6 | 11-11, 11-14, 12-19 ×2, 12-22 ×2 | Failed after 120 s: the bot was never kicked. On 12-22 (upgrade job, run 51034941123) it reported `ended: socketClosed`: its connection closed without the proxy's refusal, which a port-forward, the load balancer or the proxy could have cut; none logs single connections | Open; from 12-22 the port-forward's restarts are timestamped and its logs kept with the job's |
 | a gradient prefix reaches 1.16+ clients in hex and 1.8 clients in named colours | 4 | 11-16, 12-19 ×3 | Failed after 123 s on 11-16 | Open; 12-19's came with the node freeze |
 
 ## CI infrastructure

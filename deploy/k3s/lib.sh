@@ -51,6 +51,8 @@ forward() {
   shift
   while true; do
     kubectl port-forward "$@" >>"$log" 2>&1 || true
+    # When it ended is the evidence a scenario whose player was cut off needs (docs/testing/flaky-tests.md).
+    echo "$(date -u +%FT%TZ) port-forward ended; restarting" >>"$log"
     sleep 1
   done
 }
@@ -97,7 +99,7 @@ stop_forwards() {
 
 # save_logs <dir>: every pod's log (all containers) and the events of OgCloud's namespaces, kube-system, where k3s
 # runs the HelmChart jobs, and default, where the nodes' land; then the nodes, the kubelet's image and eviction lines,
-# the disk and the memory. The scripts call it when they fail, before the cluster goes; CI keeps the directory.
+# the port-forwards' logs, the disk and the memory. The scripts call it when they fail, before the cluster goes; CI keeps the directory.
 save_logs() {
   local dir=$1 namespace pod node
   rm -rf "$dir"
@@ -115,6 +117,8 @@ save_logs() {
     node=${node#node/}
     docker logs "$node" 2>&1 | grep -E 'image_gc_manager|eviction_manager' >"$dir/kubelet-$node.log" || true
   done
+  # The forwards' logs sit in the work directory beside it.
+  cp "$(dirname "$dir")"/forward-*.log "$dir/" 2>/dev/null || true
   df -h >"$dir/disk.txt" 2>&1 || true
   # The host's memory and its largest processes, since the node and the runner share it.
   { free -m; ps -eo rss=,args= | sort -rn | head -20 | cut -c1-200; } >"$dir/memory.txt" 2>&1 || true
