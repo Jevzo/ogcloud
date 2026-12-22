@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.0-alpha.7](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.6...v2.0.0-alpha.7) (2026-12-22)
+
+
+### Bug Fixes
+
+* **fabric:** build the mod on Linux arm64 ([932d96f](https://github.com/Jevzo/ogcloud/commit/932d96ff5e816b53a8556367395eb795228b7013))
+
 ## [2.0.0-alpha.6](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.5...v2.0.0-alpha.6) (2026-12-22)
 
 
