@@ -189,7 +189,12 @@ jobs:
   # Heavy: on pushes and by hand, never on pull requests (D-0247).
   images:
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The publish workflow's runners: what builds on one architecture only must fail here, before a tag (D-0276).
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

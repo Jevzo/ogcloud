@@ -15,15 +15,27 @@ Images and the chart are signed keyless with cosign by the publish workflow (D-0
 
 1. Every push to `v2` updates release-please's pull request, which bumps `.release-please-manifest.json` and
    `CHANGELOG.md` from the Conventional Commits since the last release.
-2. Merging that pull request tags `v<version>` and creates the GitHub release. GitHub does not run CI on pull requests
+2. Check `v2`'s newest commit before merging: its CI run must be finished with every job green, `images` on both
+   architectures included (`gh run list --branch v2 --workflow ci.yml`). A merge cancels a run still going, and the tag
+   it creates can only publish what that commit builds (D-0276).
+3. Merging that pull request tags `v<version>` and creates the GitHub release. GitHub does not run CI on pull requests
    opened with the workflow token; start CI by hand on the pull request's branch if the release should be checked
    again first.
-3. The release workflow then calls the publish workflow, which waits for your approval in the `release` environment
+4. The release workflow then calls the publish workflow, which waits for your approval in the `release` environment
    (D-0196). One review approves the publishing and, for real releases, the SDK's job.
-4. After approval it builds each architecture on its own runner, merges the images into one manifest list per tag,
+5. After approval it builds each architecture on its own runner, merges the images into one manifest list per tag,
    signs the lists and the chart, and verifies every signature, SBOM and provenance before it finishes.
 
 Run `mise run test:upgrade` before merging the release pull request (D-0172).
+
+## When a publish fails
+
+- **An outage** (a registry or a download answering with an error): rerun the failed jobs of the same Release run. Record
+  it in `docs/testing/flaky-tests.md`.
+- **The tagged commit cannot build:** a rerun builds the same commit and fails again. Never move the tag. Fix it on
+  `v2`, release the next version, and write into the broken release's notes on GitHub that it was never published and
+  which version replaces it. `v2.0.0-alpha.6` went this way: Fabric Loom adds a repository on Linux arm64 only, which
+  the build refuses, and CI had built the images on amd64 only.
 
 ## Verifying an artifact
 
