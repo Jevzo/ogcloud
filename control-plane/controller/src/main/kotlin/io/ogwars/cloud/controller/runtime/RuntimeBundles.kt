@@ -25,13 +25,9 @@ import org.springframework.stereotype.Component
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
-import java.security.DigestInputStream
-import java.security.MessageDigest
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
-import java.util.HexFormat
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -42,7 +38,7 @@ import java.util.concurrent.ConcurrentHashMap
 @Component
 class RuntimeBundles(
     private val plan: BundlePlan,
-    private val fetcher: ArtifactFetcher,
+    fetcher: ArtifactFetcher,
     private val objects: ObjectStore,
     private val artifacts: RuntimeArtifactStore,
     private val readModels: ReadModelStore,
@@ -54,6 +50,7 @@ class RuntimeBundles(
     private val meters: MeterRegistry,
 ) : LeaderLoop {
     private val log = LoggerFactory.getLogger(javaClass)
+    private val downloads = VerifiedDownloads(fetcher)
 
     // When each object was last seen in storage, so a sync a minute does not ask for every one.
     private val seen = ConcurrentHashMap<String, Instant>()
@@ -120,9 +117,17 @@ class RuntimeBundles(
         source: BundleSource,
     ): RuntimeArtifact =
         when (source) {
-            is BundleSource.Download -> withVerifiedDownload(source) { file -> storeFile(profile, source, file) }
-            is BundleSource.LocalFile -> storeFile(profile, source, source.file)
-            is BundleSource.Generated -> storeBytes(profile, source, source.content)
+            is BundleSource.Download -> {
+                downloads.use(source.url, mapOf(Digests.SHA_512 to source.sha512)) { storeFile(profile, source, it) }
+            }
+
+            is BundleSource.LocalFile -> {
+                storeFile(profile, source, source.file)
+            }
+
+            is BundleSource.Generated -> {
+                storeBytes(profile, source, source.content)
+            }
         }
 
     private fun storeFile(
@@ -145,22 +150,6 @@ class RuntimeBundles(
         val key = objectKey(profile, source, sha256)
         objects.upload(key, content.inputStream())
         return record(profile, source, key, sha256, content.size.toLong())
-    }
-
-    /** Downloads once to a temporary file and checks the pinned SHA-512, so exactly the verified bytes are stored. */
-    private fun <T> withVerifiedDownload(
-        source: BundleSource.Download,
-        use: (Path) -> T,
-    ): T {
-        val file = Files.createTempFile("ogcloud-bundle-", ".jar")
-        try {
-            fetcher.open(source.url).use { Files.copy(it, file, StandardCopyOption.REPLACE_EXISTING) }
-            val actual = Files.newInputStream(file).use { digest(it, SHA_512) }
-            check(actual == source.sha512) { "${source.url} has SHA-512 $actual, the catalog pins ${source.sha512}" }
-            return use(file)
-        } finally {
-            Files.deleteIfExists(file)
-        }
     }
 
     private fun record(
@@ -238,34 +227,11 @@ class RuntimeBundles(
             is BundleSource.Generated -> GENERATED
         }
 
-    private fun sha256(input: InputStream): String = digest(input, SHA_256)
-
-    private fun digest(
-        input: InputStream,
-        algorithm: String,
-    ): String {
-        val digest = MessageDigest.getInstance(algorithm)
-        input.use { DigestInputStream(it, digest).transferTo(OutputSink) }
-        return HEX.formatHex(digest.digest())
-    }
-
-    /** Discards bytes that only need to be hashed. */
-    private object OutputSink : java.io.OutputStream() {
-        override fun write(b: Int) = Unit
-
-        override fun write(
-            b: ByteArray,
-            off: Int,
-            len: Int,
-        ) = Unit
-    }
+    private fun sha256(input: InputStream): String = Digests.of(input, Digests.SHA_256)
 
     private companion object {
         val ACTOR = Actor.system("runtime-bundles")
-        val HEX: HexFormat = HexFormat.of()
         const val GENERATED = "generated"
-        const val SHA_256 = "SHA-256"
-        const val SHA_512 = "SHA-512"
         const val FAILURES_METRIC = "ogcloud.controller.runtime.sync.failures"
     }
 }

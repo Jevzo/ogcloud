@@ -9,10 +9,16 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 
-/** Opens a third-party jar for download; the caller verifies its hash. */
+/** Opens a third-party file for download; the caller verifies its hash ([VerifiedDownloads]). */
 fun interface ArtifactFetcher {
     fun open(url: URI): InputStream
 }
+
+/** The server answered, but not with the file. */
+class HttpStatusException(
+    url: URI,
+    val status: Int,
+) : IOException("Downloading $url failed with HTTP $status")
 
 @Component
 class HttpArtifactFetcher(
@@ -35,7 +41,7 @@ class HttpArtifactFetcher(
         val response = http.send(request, HttpResponse.BodyHandlers.ofInputStream())
         if (response.statusCode() != OK) {
             response.body().close()
-            throw IOException("Downloading $url failed with HTTP ${response.statusCode()}")
+            throw HttpStatusException(url, response.statusCode())
         }
         return response.body()
     }
