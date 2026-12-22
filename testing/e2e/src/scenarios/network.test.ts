@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { connect, join, LEGACY_VERSION } from "../bots.ts";
+import { connect, join, LEGACY_VERSION, refusal } from "../bots.ts";
 import { GROUPS } from "../seed.ts";
 import { moveTo, playerName, scenario, withNetworkSettings } from "../suite.ts";
 import { eventually } from "../wait.ts";
@@ -48,10 +48,7 @@ test("network maintenance turns new players away until it ends", async () => {
     async () => {
       const refused = connect(context.target, playerName("maint"));
       players.push(refused);
-      assert.match(
-        await eventually("the proxy to refuse the player", refused.kicked),
-        new RegExp(marker),
-      );
+      assert.match(await refusal(refused), new RegExp(marker));
     },
   );
   // The load balancer and the proxies hear of the change a moment later.

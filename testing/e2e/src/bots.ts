@@ -12,12 +12,14 @@ export const CURRENT_VERSION = "26.1";
 export const STEADY_VERSION = "1.20.4";
 export const LEGACY_VERSION = "1.8.8";
 
-/** A bot and what happened to it: chat in arrival order, and why it was disconnected. */
+/** A bot and what happened to it: chat in arrival order, why it was disconnected, and how far it got. */
 export interface Player {
   readonly name: string;
   readonly bot: Bot;
   readonly messages: readonly string[];
   readonly kicked: () => string | undefined;
+  /** The connection's last step, such as "logged in" or "ended: socketClosed", for failures to report. */
+  readonly progress: () => string;
 }
 
 const SPAWN_TIMEOUT_MS = 90_000;
@@ -74,13 +76,32 @@ export function connect(
   dropPlayPacketsWhileConfiguring(bot);
   const messages: string[] = [];
   let kickReason: string | undefined;
+  let progress = "connecting";
   bot.on("messagestr", (message) => {
     messages.push(message);
   });
   bot.on("kicked", (reason) => {
     kickReason = text(reason);
   });
-  return { name, bot, messages, kicked: () => kickReason };
+  bot.on("login", () => {
+    progress = "logged in";
+  });
+  bot.on("spawn", () => {
+    progress = "spawned";
+  });
+  bot.on("end", (reason) => {
+    progress = `ended: ${reason}`;
+  });
+  bot.on("error", (error: NodeJS.ErrnoException) => {
+    progress = `error: ${error.message || error.code}`;
+  });
+  return {
+    name,
+    bot,
+    messages,
+    kicked: () => kickReason,
+    progress: () => progress,
+  };
 }
 
 /**
@@ -119,6 +140,19 @@ export function message(
         .find((match) => match !== null) ?? undefined,
     timeoutMs,
   );
+}
+
+/** Why [player] was turned away, once they are; until then the wait fails with how far they got. */
+export function refusal(player: Player): Promise<string> {
+  return eventually(`${player.name} to be turned away`, () => {
+    const reason = player.kicked();
+    if (reason === undefined) {
+      throw new Error(
+        `${player.name} is not turned away; ${player.progress()}`,
+      );
+    }
+    return reason;
+  });
 }
 
 export function leave(...players: readonly Player[]): void {
