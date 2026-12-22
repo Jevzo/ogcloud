@@ -81,7 +81,7 @@ set -euo pipefail
 out=build/images
 rm -rf "$out"
 mkdir -p "$out/plugins"
-./gradlew :control-plane:api:bootJar :control-plane:controller:bootJar :integrations:paper:shadowJar :integrations:legacy-paper:shadowJar :integrations:velocity:shadowJar
+./gradlew :control-plane:api:bootJar :control-plane:controller:bootJar :integrations:paper:shadowJar :integrations:legacy-paper:shadowJar :integrations:velocity:shadowJar :integrations:fabric:shadowJar
 for service in api controller; do
   java -Djarmode=tools -jar "control-plane/$service/build/libs/$service.jar" extract --layers --launcher --destination "$out/$service"
 done
@@ -95,6 +95,7 @@ cp -R apps/web/dist "$out/web"
 cp integrations/paper/build/libs/paper-all.jar "$out/plugins/ogcloud-paper.jar"
 cp integrations/legacy-paper/build/libs/legacy-paper-all.jar "$out/plugins/ogcloud-pandaspigot.jar"
 cp integrations/velocity/build/libs/velocity-all.jar "$out/plugins/ogcloud-velocity.jar"
+cp integrations/fabric/build/libs/fabric-all.jar "$out/plugins/ogcloud-fabric.jar"
 arch=$(docker version --format '{% raw %}{{.Server.Arch}}{% endraw %}')
 build() { (cd data-plane && CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -ldflags="-s -w" "$@"); }
 for binary in gateway loadbalancer template-loader bootstrap backup; do

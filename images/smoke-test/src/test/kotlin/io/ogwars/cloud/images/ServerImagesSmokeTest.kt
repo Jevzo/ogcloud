@@ -110,8 +110,8 @@ class ServerImagesSmokeTest {
         private const val DONE = ".*Done \\(.*"
         private val STARTUP = Duration.ofMinutes(3)
 
-        /** Bundle plugins OgCloud's plugins cannot start without; the Via plugins are optional on the proxy. */
-        private val BUNDLE_DEPENDENCIES = setOf("packetevents")
+        /** Bundle jars OgCloud's plugins and mods cannot start without; the Via plugins are optional on the proxy. */
+        private val BUNDLE_DEPENDENCIES = setOf("packetevents", "fabric-api", "fabric-permissions-api")
 
         @JvmStatic
         fun profiles() = RuntimeProfiles.ALL.map { Named.of(it.id, it) }
@@ -143,6 +143,14 @@ private data class ImageChecks(
                     ImageChecks(
                         "Loaded plugin ogcloud",
                         listOf("Couldn't pass ProxyInitializeEvent to ogcloud"),
+                    )
+                }
+
+                // The mixins apply as the server's classes load; one that fails stops the server before "Done".
+                "fabric" -> {
+                    ImageChecks(
+                        "OgCloud is running",
+                        listOf("OgCloud could not start", "Mixin apply", "Incompatible mods"),
                     )
                 }
 

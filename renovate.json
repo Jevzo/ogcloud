@@ -92,6 +92,11 @@
       "allowedVersions": "<19"
     },
     {
+      "description": "The mods build for the Minecraft line their profiles run (D-0269); Fabric API's versions name the line they are for",
+      "matchPackageNames": ["net.fabricmc.fabric-api:fabric-api"],
+      "allowedVersions": "/\\+26\\.3$/"
+    },
+    {
       "description": "node-core compiles against the oldest Gson a platform ships, PandaSpigot 1.8.8's; raise it with that",
       "matchPackageNames": ["com.google.code.gson:gson"],
       "allowedVersions": "<=2.8.0"

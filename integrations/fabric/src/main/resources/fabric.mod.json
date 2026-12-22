@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "ogcloud",
+  "version": "${version}",
+  "name": "OgCloud",
+  "description": "Connects this server to OgCloud.",
+  "license": "LicenseRef-OgCloud",
+  "environment": "server",
+  "entrypoints": {
+    "server": ["io.ogwars.cloud.fabric.OgCloudFabric"]
+  },
+  "mixins": ["ogcloud-vanilla.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.3",
+    "java": ">=25",
+    "fabric-api": "*",
+    "fabric-permissions-api-v0": "*"
+  }
+}

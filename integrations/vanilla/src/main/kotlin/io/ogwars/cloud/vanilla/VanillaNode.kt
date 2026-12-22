@@ -2,6 +2,7 @@ package io.ogwars.cloud.vanilla
 
 import io.ogwars.cloud.contracts.PodEnv
 import io.ogwars.cloud.contracts.events.v1.NodeType
+import io.ogwars.cloud.node.core.command.CommandSender
 import io.ogwars.cloud.node.core.command.CommandTree
 import io.ogwars.cloud.node.core.format.ChatFormat
 import io.ogwars.cloud.node.core.format.TeamTablist
@@ -15,9 +16,9 @@ import io.ogwars.cloud.sdk.OgCloud
 import io.ogwars.cloud.sdk.OgCloudInternalApi
 import io.ogwars.cloud.sdk.RuntimeNpc
 import io.ogwars.cloud.sdk.RuntimeNpcs
+import io.ogwars.cloud.text.RichText
 import io.ogwars.cloud.text.endColor
 import io.ogwars.cloud.vanilla.forwarding.HandshakeGate
-import com.mojang.brigadier.CommandDispatcher
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.network.chat.Component
 import net.minecraft.server.MinecraftServer
@@ -70,7 +71,7 @@ class VanillaNode(
             pod.connection::session,
         )
     private val chatFormat = ChatFormat(pod.messages, pod.texts)
-    private val command = VanillaCommand(CommandTree(pod.messages, emptyList(), Message.INFO), ::hasPermission)
+    private val commands = CommandTree(pod.messages, emptyList(), Message.INFO)
 
     override val gate: HandshakeGate =
         HandshakeGate(
@@ -95,7 +96,16 @@ class VanillaNode(
         runtime.start()
     }
 
-    fun registerCommands(dispatcher: CommandDispatcher<CommandSourceStack>) = command.register(dispatcher)
+    /** Runs `/ogcloud` for [source]. */
+    fun command(
+        source: CommandSourceStack,
+        arguments: List<String>,
+    ) = commands.execute(Sender(source), arguments)
+
+    fun complete(
+        source: CommandSourceStack,
+        words: List<String>,
+    ): List<String> = commands.complete(Sender(source), words)
 
     override fun tickStarted() {
         tickStart = System.nanoTime()
@@ -151,14 +161,29 @@ class VanillaNode(
         node: String,
     ): Boolean = players[player]?.let { permitted(it, node) } ?: false
 
+    /** Whether OgCloud's rank grants [node]; loaders answer their permission systems' checks with it. */
+    fun grants(
+        player: UUID,
+        node: String,
+    ): Boolean =
+        runtime.permissions.decide(player, node, runtime.network.settings.permissionSystemEnabled) == Decision.ALLOW
+
     // As on Paper, OgCloud only grants: whatever decided before, here the loader, keeps the rest.
     private fun permitted(
         player: ServerPlayer,
         node: String,
-    ): Boolean =
-        runtime.permissions.decide(player.uuid, node, runtime.network.settings.permissionSystemEnabled) ==
-            Decision.ALLOW ||
-            loader.permitted(player, node)
+    ): Boolean = grants(player.uuid, node) || loader.permitted(player, node)
+
+    private inner class Sender(
+        private val source: CommandSourceStack,
+    ) : CommandSender {
+        override val player: UUID? = source.player?.uuid
+
+        // The console holds every node.
+        override fun hasPermission(node: String) = player?.let { hasPermission(it, node) } ?: true
+
+        override fun reply(text: RichText) = source.sendSystemMessage(text.toMinecraft())
+    }
 
     private companion object {
         const val NANOS_PER_MILLI = 1_000_000.0
