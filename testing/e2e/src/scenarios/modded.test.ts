@@ -12,9 +12,9 @@ const { context, players } = scenario();
 
 type Entity = Player["bot"]["entity"];
 
-// The hub names its fake players so, and they live in the world the mod names by its dimension.
+// The hub names its fake players so; the mod names the overworld as Paper does (D-0270).
 const NPC_PROFILE = /^ogcnpc/;
-const OVERWORLD = "minecraft:overworld";
+const OVERWORLD = "world";
 const TITLE = "E2E NPC";
 
 test("the API moves players to the Fabric backend, whose tablist teams arrive as packets", async () => {

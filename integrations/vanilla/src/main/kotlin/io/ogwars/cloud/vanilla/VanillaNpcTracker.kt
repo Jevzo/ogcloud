@@ -5,7 +5,6 @@ import io.ogwars.cloud.npc.NpcLocation
 import io.ogwars.cloud.npc.NpcPlaces
 import io.ogwars.cloud.npc.NpcViewer
 import net.minecraft.core.registries.Registries
-import net.minecraft.resources.Identifier
 import net.minecraft.resources.ResourceKey
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
@@ -13,7 +12,7 @@ import java.util.UUID
 
 /**
  * Tells the NPC hub where players are (D-0136), as Paper's move events do, and moves them for `/ogcloud npc`. Worlds
- * are named by their dimension, such as `minecraft:overworld`. Runs on the server thread only.
+ * go by Paper's names (D-0270). Runs on the server thread only.
  */
 class VanillaNpcTracker(
     private val server: MinecraftServer,
@@ -45,9 +44,8 @@ class VanillaNpcTracker(
         location: NpcLocation,
     ): Boolean {
         val online = players[player] ?: return false
-        val key =
-            Identifier.tryParse(location.world)?.let { ResourceKey.create(Registries.DIMENSION, it) } ?: return false
-        val level = server.getLevel(key) ?: return false
+        val dimension = WorldNames.dimension(location.world) ?: return false
+        val level = server.getLevel(ResourceKey.create(Registries.DIMENSION, dimension)) ?: return false
         return online.teleportTo(
             level,
             location.x,
@@ -67,5 +65,5 @@ class VanillaNpcTracker(
     }
 
     private fun ServerPlayer.npcLocation() =
-        NpcLocation(level().dimension().identifier().toString(), x, y, z, yRot, xRot)
+        NpcLocation(WorldNames.name(level().dimension().identifier()), x, y, z, yRot, xRot)
 }
