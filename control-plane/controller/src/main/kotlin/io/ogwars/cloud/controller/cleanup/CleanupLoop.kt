@@ -19,6 +19,7 @@ import io.ogwars.cloud.domain.store.RetentionStore
 import io.ogwars.cloud.domain.store.RuntimeArtifactStore
 import io.ogwars.cloud.domain.store.ServerStateStore
 import io.ogwars.cloud.domain.store.TemplateVersionStore
+import io.ogwars.cloud.domain.template.PackKeys
 import io.ogwars.cloud.domain.template.TemplateKeys
 import io.micrometer.core.instrument.Counter
 import io.micrometer.core.instrument.MeterRegistry
@@ -61,6 +62,7 @@ class CleanupLoop(
         category("deleted-groups") { deletedGroups(now) }
         category("runtime-objects") { runtimeObjects(now) }
         category("template-objects") { templateObjects(now) }
+        category("staged-packs") { stagedPacks(now) }
         category("volume-claims") { orphanVolumeClaims() }
         category("multipart-uploads") {
             if (properties.dryRun) 0 else objects.abortStaleUploads(now.minus(properties.orphanGrace))
@@ -153,6 +155,21 @@ class CleanupLoop(
             objects.list(TemplateKeys.PREFIX).filter {
                 it.key !in referenced &&
                     it.lastModified.isBefore(now.minus(properties.orphanGrace))
+            }
+        return deleteObjects(orphans.map { it.key })
+    }
+
+    /** Uploaded modpacks no import job waits for: refused ones, and uploads whose job was never created (D-0273). */
+    private fun stagedPacks(now: Instant): Int {
+        val waiting =
+            jobs
+                .findActive()
+                .filter { it.kind == JobKinds.TEMPLATE_IMPORT }
+                .map { PackKeys.of(it.id) }
+                .toSet()
+        val orphans =
+            objects.list(PackKeys.PREFIX).filter {
+                it.key !in waiting && it.lastModified.isBefore(now.minus(properties.orphanGrace))
             }
         return deleteObjects(orphans.map { it.key })
     }

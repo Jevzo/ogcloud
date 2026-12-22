@@ -353,6 +353,21 @@ func TestTheControllerTakesOnlyTheLifecycleTimeoutsGiven(t *testing.T) {
 	}
 }
 
+func TestTheControllerTakesTheImportLimits(t *testing.T) {
+	given := valuesFile(t, "controller: {imports: {maxSize: 2GB, maxFiles: 2000000}}\n")
+	var config map[string]any
+	data := str(render(t, minikubeValues, given).find(t, "ConfigMap", "ogcloud-controller"), "data", "application.yaml")
+	if err := yaml.Unmarshal([]byte(data), &config); err != nil {
+		t.Fatalf("the controller's config: %v", err)
+	}
+
+	got, _ := get(config, "ogcloud", "controller", "imports").(map[string]any)
+
+	if want := (map[string]any{"max-size": "2GB", "max-files": 2000000}); !maps.Equal(got, want) {
+		t.Errorf("imports = %v, want %v", got, want)
+	}
+}
+
 // An install's own Spring settings merge into the chart's, so a key named in both is one key: Spring rejects a
 // document with a key twice, and the chart's settings must not be lost either.
 func TestTheServicesOwnSettingsMergeIntoTheCharts(t *testing.T) {

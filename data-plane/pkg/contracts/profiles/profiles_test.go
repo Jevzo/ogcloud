@@ -47,6 +47,17 @@ func TestRenderersMatchGoldenFiles(t *testing.T) {
 	}
 }
 
+func TestRenderKotlinNamesTheLoaderOfInstallerPlatforms(t *testing.T) {
+	catalog := parseFixture(t)
+	catalog.Profiles[0].Server.Loader = "0.20.1"
+
+	got := string(RenderKotlin("io.ogwars.cloud.domain.runtime", catalog))
+
+	if !strings.Contains(got, `, 25, "0.20.1"),`) || strings.Count(got, `"0.20.1"`) != 1 {
+		t.Errorf("only the first profile should name its loader:\n%s", got)
+	}
+}
+
 func TestValidateRejectsInvalidCatalogs(t *testing.T) {
 	const platforms = "platforms:\n" +
 		"  - {id: paper, name: Paper, role: backend, servers: 'https://fill-data.papermc.io/', stage: paper, bundle: plugins, integration: paper, license: GPL-3.0}\n" +

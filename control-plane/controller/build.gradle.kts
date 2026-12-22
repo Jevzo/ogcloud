@@ -14,6 +14,9 @@ dependencies {
     // Renders the load balancer's server-list texts (D-0202); legacy text's nearest colours come from Adventure.
     implementation(project(":contracts:text"))
     implementation(libs.adventure.api)
+    // Writes the templates built from modpacks (D-0274).
+    implementation(libs.commons.compress)
+    implementation("tools.jackson.core:jackson-databind")
     implementation("org.springframework.boot:spring-boot-starter-grpc-server")
 
     testImplementation("org.testcontainers:testcontainers-k3s")

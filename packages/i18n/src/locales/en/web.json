@@ -188,7 +188,7 @@
     },
     "jobs": {
       "empty": "No jobs yet",
-      "emptyDescription": "Restarts, deletes, rollouts and token rotations run as jobs and show their progress here.",
+      "emptyDescription": "Restarts, deletes, rollouts, modpack imports and token rotations run as jobs and show their progress here.",
       "kind": "Job",
       "kindFor": "{{kind}}: {{subject}}",
       "kinds": {
@@ -196,7 +196,8 @@
         "forwardingRotate": "Forwarding token rotation",
         "groupDelete": "Group delete",
         "groupRestart": "Group restart",
-        "networkRestart": "Network restart"
+        "networkRestart": "Network restart",
+        "templateImport": "Modpack import"
       },
       "message": "Status",
       "progress": "Progress",

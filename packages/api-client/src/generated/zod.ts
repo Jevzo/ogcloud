@@ -666,6 +666,24 @@ export const TemplateUploadParams = zod.object({
 export const TemplateUploadResponse = zod.void()
 
 
+export const ImportUploadParams = zod.object({
+  "groupId": zod.string()
+})
+
+export const ImportUploadResponse = zod.void()
+
+
+export const ImportModrinthParams = zod.object({
+  "groupId": zod.string()
+})
+
+export const ImportModrinthBody = zod.object({
+  "versionId": zod.string()
+})
+
+export const ImportModrinthResponse = zod.void()
+
+
 export const EventTicketResponse = zod.unknown()
 
 

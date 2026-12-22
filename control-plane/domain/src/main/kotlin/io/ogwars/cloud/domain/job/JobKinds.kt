@@ -17,12 +17,19 @@ object JobKinds {
     /** Payload: `profileId`. Replaces the servers of a profile whose runtime bundle changed (D-0079). */
     const val BUNDLE_ROLLOUT = "bundle.rollout"
 
+    /**
+     * Payload: `groupId`, and `modrinthVersion` for a pack from Modrinth; without it the pack is staged under the
+     * job's id. Builds the template version of that id (D-0273).
+     */
+    const val TEMPLATE_IMPORT = "template.import"
+
     const val GROUP_ID = "groupId"
     const val BATCH_SIZE = "batchSize"
 
     /** Servers replaced at once when the payload sets no [BATCH_SIZE]. */
     const val DEFAULT_BATCH_SIZE = 5
     const val PROFILE_ID = "profileId"
+    const val MODRINTH_VERSION = "modrinthVersion"
 
     /** Jobs that replace servers; only one runs at a time, the rest wait queued. */
     val EXCLUSIVE = setOf(GROUP_RESTART, NETWORK_RESTART, FORWARDING_ROTATE, BUNDLE_ROLLOUT)

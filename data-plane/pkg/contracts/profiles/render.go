@@ -62,8 +62,12 @@ func RenderKotlin(packageName string, c Catalog) []byte {
 	b.WriteString("    val ALL: List<RuntimeProfile> =\n        listOf(\n")
 	for _, p := range c.Profiles {
 		info, _ := c.platform(p.Platform)
-		fmt.Fprintf(&b, "            RuntimeProfile(%q, Platform.%s, %q, %d, %d),\n",
-			p.ID, info.kotlinEnum(), p.Version, p.Protocol, p.JavaVersion)
+		loader := ""
+		if p.Server.Loader != "" {
+			loader = fmt.Sprintf(", %q", p.Server.Loader)
+		}
+		fmt.Fprintf(&b, "            RuntimeProfile(%q, Platform.%s, %q, %d, %d%s),\n",
+			p.ID, info.kotlinEnum(), p.Version, p.Protocol, p.JavaVersion, loader)
 	}
 	b.WriteString("        )\n")
 	b.WriteString("\n    /** The smallest memory limit a group of a platform may set (D-0177). */\n")

@@ -72,8 +72,9 @@ class JobManagement(
         actor: Actor,
         kind: String,
         payload: Map<String, String> = emptyMap(),
+        id: UUID = ids.next(),
     ): Job {
-        val job = Job(ids.next(), kind, JobState.QUEUED, payload, emptyMap(), 0, 0, "", actor, clock.instant())
+        val job = Job(id, kind, JobState.QUEUED, payload, emptyMap(), 0, 0, "", actor, clock.instant())
         jobs.create(job)
         return job
     }
@@ -104,16 +105,12 @@ class JobManagement(
     private fun visible(job: Job) = readPermission(job.kind).scope in callerPermissions()
 
     companion object {
-        private val GROUP_KINDS = setOf(JobKinds.GROUP_RESTART, JobKinds.GROUP_DELETE)
-
         /** Jobs belong to the area that started them (D-0092). */
         fun readPermission(kind: String): ApiPermission =
-            if (kind in
-                GROUP_KINDS
-            ) {
-                ApiPermission.GROUPS_READ
-            } else {
-                ApiPermission.NETWORK_READ
+            when (kind) {
+                JobKinds.GROUP_RESTART, JobKinds.GROUP_DELETE -> ApiPermission.GROUPS_READ
+                JobKinds.TEMPLATE_IMPORT -> ApiPermission.TEMPLATES_READ
+                else -> ApiPermission.NETWORK_READ
             }
     }
 }

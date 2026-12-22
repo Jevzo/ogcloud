@@ -39,6 +39,9 @@ ogcloud:
         game: {{ .Values.priorityClasses.game.name }}
     runtime:
       proxy-online-mode: {{ .Values.minecraft.proxyOnlineMode }}
+    imports:
+      max-size: {{ .Values.controller.imports.maxSize }}
+      max-files: {{ int .Values.controller.imports.maxFiles }}
     {{- with .Values.controller.lifecycle.timeouts }}
     lifecycle:
       timeouts:

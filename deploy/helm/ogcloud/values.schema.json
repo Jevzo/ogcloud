@@ -116,6 +116,18 @@
               }
             }
           }
+        },
+        "imports": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxSize": {
+              "description": "A size such as 8GB or 500MB (D-0273).",
+              "type": "string",
+              "pattern": "^[0-9]+(KB|MB|GB)$"
+            },
+            "maxFiles": { "type": "integer", "minimum": 1 }
+          }
         }
       }
     },

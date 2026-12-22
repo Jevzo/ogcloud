@@ -52,6 +52,8 @@ POST /api/v1/commands servers:command
 POST /api/v1/events/tickets any-caller
 POST /api/v1/groups groups:write
 POST /api/v1/groups/{groupId}/templates templates:write
+POST /api/v1/groups/{groupId}/templates/imports templates:write
+POST /api/v1/groups/{groupId}/templates/imports/modrinth templates:write
 POST /api/v1/groups/{id}/crash-loop/resume groups:write
 POST /api/v1/groups/{id}/restart groups:write
 POST /api/v1/groups/{id}/restore groups:write

@@ -49,6 +49,7 @@ export * from './logScalingParams.ts';
 export * from './meView.ts';
 export * from './minecraftLinkConfirmation.ts';
 export * from './minecraftLinkRequest.ts';
+export * from './modrinthImportRequest.ts';
 export * from './networkSettingsFields.ts';
 export * from './networkSettingsFieldsRoutingStrategy.ts';
 export * from './networkSettingsView.ts';
