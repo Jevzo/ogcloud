@@ -147,6 +147,41 @@
         }
       }
     },
+    "bedrock": {
+      "description": "Bedrock players through Geyser (D-0286).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "hostname": {
+          "description": "A host name without scheme or port.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9.-]*$"
+        },
+        "advertiseAddresses": {
+          "description": "IP addresses or host names without a port.",
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Za-z0-9.:-]+$" }
+        },
+        "nodePort": { "type": "integer", "minimum": 30000, "maximum": 32767 },
+        "replicas": { "type": "integer", "minimum": 1 },
+        "serverName": { "type": "string" },
+        "nodePool": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["nodeLabel", "nodeLabelValue", "taintKey", "taintValue"],
+          "properties": {
+            "nodeLabel": { "type": "string" },
+            "nodeLabelValue": { "type": "string" },
+            "taintKey": { "type": "string" },
+            "taintValue": { "type": "string" }
+          }
+        },
+        "resources": { "type": "object" },
+        "geyser": { "$ref": "#/definitions/bedrockBuild" },
+        "floodgate": { "$ref": "#/definitions/bedrockBuild" }
+      }
+    },
     "retention": { "type": "object" },
     "edge": { "type": "object" },
     "bootstrap": {
@@ -228,6 +263,15 @@
       "description": "In the cluster, or an external endpoint (D-0021).",
       "type": "object",
       "properties": { "inCluster": { "type": "boolean" } }
+    },
+    "bedrockBuild": {
+      "description": "A build in place of this release's (D-0284); needs both.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": { "type": "string", "pattern": "^(https://.+)?$" },
+        "sha256": { "type": "string", "pattern": "^([0-9a-f]{64})?$" }
+      }
     }
   }
 }

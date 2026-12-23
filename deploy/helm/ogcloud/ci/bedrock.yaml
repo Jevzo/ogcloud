@@ -1,0 +1,25 @@
+# Bedrock on (D-0286) with everything it offers: two Geysers on a node of their own, a certificate and builds the network
+# names itself (D-0284).
+publicOrigin: https://cloud.example.com
+minecraft:
+  eulaAccepted: true
+edge:
+  tls:
+    issuer:
+      name: letsencrypt
+bedrock:
+  enabled: true
+  hostname: play.example.com
+  advertiseAddresses: [203.0.113.7, "2001:db8::7"]
+  replicas: 2
+  nodePool:
+    nodeLabel: ogcloud.io/pool
+    nodeLabelValue: bedrock
+    taintKey: ogcloud.io/pool
+    taintValue: bedrock
+  geyser:
+    url: https://download.example.com/geyser.jar
+    sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  floodgate:
+    url: https://download.example.com/floodgate.jar
+    sha256: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb

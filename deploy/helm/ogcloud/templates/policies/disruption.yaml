@@ -12,6 +12,9 @@ their own budgets.
 {{- if and .Values.valkey.inCluster .Values.valkey.sentinel }}
 {{- $_ := set $workloads "valkey" 3 }}
 {{- end }}
+{{- if .Values.bedrock.enabled }}
+{{- $_ := set $workloads "geyser" .Values.bedrock.replicas }}
+{{- end }}
 {{- range $component, $replicas := $workloads }}
 {{- if gt (int $replicas) 1 }}
 ---

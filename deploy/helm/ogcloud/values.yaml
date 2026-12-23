@@ -330,6 +330,34 @@ loadbalancer:
   # whole network.
   limits: {}
 
+# Bedrock players (D-0283, D-0286). They join over TCP 19132 at the load balancer and play over UDP straight at a Geyser's
+# node; Geyser logs in to the proxies, where Floodgate knows its key. Turning it on or off replaces the proxies.
+bedrock:
+  enabled: false
+  # The name Bedrock players connect to, usually the Minecraft address: it gets a certificate from the public issuer.
+  # Empty, joins go over plain HTTP and players confirm the server's key once.
+  hostname: ""
+  # Public addresses of every node Geyser may run on, as Bedrock clients reach them.
+  advertiseAddresses: []
+  # The first Geyser's UDP port on its node; each further one takes the next. The nodes' firewall must let them in.
+  nodePort: 30130
+  replicas: 1
+  # What Bedrock's pause menu calls the server.
+  serverName: OgCloud
+  # The node pool Geyser runs on: nodeLabel, nodeLabelValue, taintKey, taintValue. Players see its nodes' addresses, so
+  # it is best kept apart from the databases.
+  nodePool: null
+  resources:
+    requests:
+      cpu: 250m
+      memory: 1Gi
+    limits:
+      memory: 2Gi
+  # Builds in place of this release's, each with url and sha256 (D-0284): Bedrock clients update themselves, and an
+  # older Geyser refuses them.
+  geyser: {url: "", sha256: ""}
+  floodgate: {url: "", sha256: ""}
+
 # Backups (D-0166): PostgreSQL through CloudNativePG's Barman Cloud plugin, and the template objects through the
 # backup CronJob, into an S3 target of their own; on Hetzner a bucket in another location than the data bucket. The
 # bootstrap seed carries its credentials as BACKUP_S3_ACCESS_KEY and BACKUP_S3_SECRET_KEY.

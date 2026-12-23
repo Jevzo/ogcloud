@@ -23,6 +23,11 @@ recursive source per project serves every target. The forwarding tokens have a p
 {{- if include "ogcloud.grafanaSso" . }}
 - {path: /, name: GRAFANA_CLIENT_SECRET, generate: alnum, length: 48}
 {{- end }}
+{{- if .Values.bedrock.enabled }}
+{{- /* AES-128, as Floodgate makes its own; Geyser's identity is what players without a certificate confirm (D-0286). */}}
+- {path: /, name: FLOODGATE_KEY, generate: base64, bytes: 16}
+- {path: /, name: GEYSER_IDENTITY, generate: ec-p384}
+{{- end }}
 - {project: {{ .Values.infisical.forwardingProject }}, path: /, name: TOKENS, generate: alnum, length: 48}
 {{- end -}}
 
@@ -100,6 +105,18 @@ ogcloud-forwarding:
   project: {{ .Values.infisical.forwardingProject }}
   keys:
     tokens: TOKENS
+{{- if .Values.bedrock.enabled }}
+{{- /* Whoever holds Floodgate's key logs in as any Bedrock player, so only Geyser and the proxies mount it (D-0286). */}}
+ogcloud-floodgate:
+  namespace: {{ include "ogcloud.serversNamespace" . }}
+  keys:
+    key.pem: FLOODGATE_KEY
+ogcloud-geyser:
+  namespace: {{ .Release.Namespace }}
+  keys:
+    key.pem: FLOODGATE_KEY
+    identity.pem: GEYSER_IDENTITY
+{{- end }}
 {{- if .Values.valkey.inCluster }}
 ogcloud-valkey-users:
   namespace: {{ .Release.Namespace }}

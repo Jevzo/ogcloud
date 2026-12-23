@@ -283,12 +283,17 @@ func TestTheControllerMayMakeEveryCallItMakes(t *testing.T) {
 	}
 }
 
+func loadBalancerEnv(t *testing.T, objects rendered) map[string]string {
+	t.Helper()
+	return podEnv(t, firstContainer(t, objects.find(t, "Deployment", "ogcloud-loadbalancer")), nil)
+}
+
 // The load balancer's per-address limits keep its own defaults unless set (D-0118); load runs raise them, since a
 // test host's bots share one address (D-0175).
 func TestTheLoadBalancerTakesOnlyTheLimitsItIsGiven(t *testing.T) {
 	limits := func(values ...string) map[string]string {
 		t.Helper()
-		env := podEnv(t, firstContainer(t, render(t, values...).find(t, "Deployment", "ogcloud-loadbalancer")), nil)
+		env := loadBalancerEnv(t, render(t, values...))
 		set := map[string]string{}
 		for _, name := range []string{"OGCLOUD_LB_MAX_OPEN_PER_IP", "OGCLOUD_LB_NEW_PER_SECOND", "OGCLOUD_LB_NEW_BURST"} {
 			if value, ok := env[name]; ok {
@@ -336,12 +341,7 @@ func TestHetznersMinecraftLoadBalancerSendsTheProxyProtocol(t *testing.T) {
 func TestTheControllerTakesOnlyTheLifecycleTimeoutsGiven(t *testing.T) {
 	timeouts := func(values ...string) any {
 		t.Helper()
-		var config map[string]any
-		data := str(render(t, values...).find(t, "ConfigMap", "ogcloud-controller"), "data", "application.yaml")
-		if err := yaml.Unmarshal([]byte(data), &config); err != nil {
-			t.Fatalf("the controller's config: %v", err)
-		}
-		return get(config, "ogcloud", "controller", "lifecycle", "timeouts")
+		return get(controllerSettings(t, render(t, values...)), "ogcloud", "controller", "lifecycle", "timeouts")
 	}
 	if got := timeouts(minikubeValues); got != nil {
 		t.Errorf("the chart sets timeouts nobody asked for: %v", got)
@@ -353,15 +353,20 @@ func TestTheControllerTakesOnlyTheLifecycleTimeoutsGiven(t *testing.T) {
 	}
 }
 
-func TestTheControllerTakesTheImportLimits(t *testing.T) {
-	given := valuesFile(t, "controller: {imports: {maxSize: 2GB, maxFiles: 2000000}}\n")
-	var config map[string]any
-	data := str(render(t, minikubeValues, given).find(t, "ConfigMap", "ogcloud-controller"), "data", "application.yaml")
-	if err := yaml.Unmarshal([]byte(data), &config); err != nil {
+func controllerSettings(t *testing.T, objects rendered) map[string]any {
+	t.Helper()
+	var settings map[string]any
+	data := str(objects.find(t, "ConfigMap", "ogcloud-controller"), "data", "application.yaml")
+	if err := yaml.Unmarshal([]byte(data), &settings); err != nil {
 		t.Fatalf("the controller's config: %v", err)
 	}
+	return settings
+}
 
-	got, _ := get(config, "ogcloud", "controller", "imports").(map[string]any)
+func TestTheControllerTakesTheImportLimits(t *testing.T) {
+	given := valuesFile(t, "controller: {imports: {maxSize: 2GB, maxFiles: 2000000}}\n")
+
+	got, _ := get(controllerSettings(t, render(t, minikubeValues, given)), "ogcloud", "controller", "imports").(map[string]any)
 
 	if want := (map[string]any{"max-size": "2GB", "max-files": 2000000}); !maps.Equal(got, want) {
 		t.Errorf("imports = %v, want %v", got, want)
