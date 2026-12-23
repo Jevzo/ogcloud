@@ -1,6 +1,7 @@
 package io.ogwars.cloud.controller.kube
 
 import io.ogwars.cloud.contracts.PodEnv
+import io.ogwars.cloud.controller.config.BedrockProperties
 import io.ogwars.cloud.controller.config.PodProperties
 import io.ogwars.cloud.controller.runtime.GeneratedConfigs
 import io.ogwars.cloud.domain.group.Group
@@ -29,10 +30,12 @@ import io.fabric8.kubernetes.api.model.VolumeMountBuilder
 
 /**
  * Turns a server into its pod: pure, so every field is covered by snapshot tests. Game pods hold no infrastructure
- * credentials, only a gateway token bound to the pod (D-0013) and the forwarding tokens (D-0065).
+ * credentials, only a gateway token bound to the pod (D-0013), the forwarding tokens (D-0065) and, on proxies while
+ * Bedrock is on, Floodgate's key (D-0286).
  */
 class PodSpecBuilder(
     private val settings: PodProperties,
+    private val bedrock: BedrockProperties,
 ) {
     fun pod(
         server: Server,
@@ -184,11 +187,17 @@ class PodSpecBuilder(
             .withResources(resources(group))
             .withSecurityContext(restricted())
             .withVolumeMounts(
-                mount(DATA_VOLUME, DATA_PATH),
-                mount(TMP_VOLUME, TMP_PATH),
-                mount(GATEWAY_TOKEN_VOLUME, GATEWAY_TOKEN_PATH, readOnly = true),
-                mount(FORWARDING_VOLUME, FORWARDING_PATH, readOnly = true),
+                listOfNotNull(
+                    mount(DATA_VOLUME, DATA_PATH),
+                    mount(TMP_VOLUME, TMP_PATH),
+                    mount(GATEWAY_TOKEN_VOLUME, GATEWAY_TOKEN_PATH, readOnly = true),
+                    mount(FORWARDING_VOLUME, FORWARDING_PATH, readOnly = true),
+                    mount(FLOODGATE_VOLUME, FLOODGATE_PATH, readOnly = true).takeIf { runsFloodgate(group) },
+                ),
             ).build()
+
+    // Backends run third-party plugins and never see the key: it signs in anyone as any Bedrock player.
+    private fun runsFloodgate(group: Group) = bedrock.enabled && group.type == GroupType.PROXY
 
     // Velocity's config names one secret file, which the entrypoint fills with the newest token (D-0065).
     private fun proxyEnv(group: Group): List<EnvVar> =
@@ -252,7 +261,7 @@ class PodSpecBuilder(
                     .endEmptyDir()
                     .build()
             }
-        return listOf(
+        return listOfNotNull(
             data,
             VolumeBuilder()
                 .withName(TMP_VOLUME)
@@ -280,15 +289,22 @@ class PodSpecBuilder(
                 .endSource()
                 .endProjected()
                 .build(),
-            VolumeBuilder()
-                .withName(FORWARDING_VOLUME)
-                .withNewSecret()
-                .withSecretName(settings.forwardingSecret)
-                .withDefaultMode(SECRET_FILE_MODE)
-                .endSecret()
-                .build(),
+            secretVolume(FORWARDING_VOLUME, settings.forwardingSecret),
+            secretVolume(FLOODGATE_VOLUME, bedrock.floodgateSecret).takeIf { runsFloodgate(group) },
         )
     }
+
+    private fun secretVolume(
+        volume: String,
+        secret: String,
+    ): Volume =
+        VolumeBuilder()
+            .withName(volume)
+            .withNewSecret()
+            .withSecretName(secret)
+            .withDefaultMode(SECRET_FILE_MODE)
+            .endSecret()
+            .build()
 
     private fun identityEnv(server: Server): List<EnvVar> =
         listOf(
@@ -353,6 +369,10 @@ class PodSpecBuilder(
         const val GATEWAY_TOKEN_FILE = "token"
         const val GATEWAY_CA_FILE = "ca.crt"
         const val FORWARDING_PATH = "/var/run/secrets/ogcloud/forwarding"
+        private const val FLOODGATE_PATH = "/var/run/secrets/ogcloud/floodgate"
+
+        /** The key Floodgate shares with Geyser: the `key.pem` entry of its Secret. */
+        const val FLOODGATE_KEY_FILE = "$FLOODGATE_PATH/key.pem"
 
         /** OgCloud's images run as this user and group (T-0508). */
         const val IMAGE_UID = 1000L
@@ -365,6 +385,7 @@ class PodSpecBuilder(
         private const val TMP_VOLUME = "tmp"
         private const val GATEWAY_TOKEN_VOLUME = "gateway-token"
         private const val FORWARDING_VOLUME = "forwarding"
+        private const val FLOODGATE_VOLUME = "floodgate"
         private const val PROBE_PERIOD_SECONDS = 5
         private const val SECRET_FILE_MODE = 0b100_100_000 // 0440: readable by the server's group only
 

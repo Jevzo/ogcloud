@@ -92,4 +92,8 @@ object RuntimeProfiles {
                 "35a52f4be6da34d43e7f0b1b6852f774b95a5ce64466837551d88dee7ca9e9514a5a895123282ea11c439d6e4fea8d9ba9f2d15ad23c0c74f6d9e11dfdc9b019",
             ),
         )
+
+    /** Floodgate for Velocity, in the proxies' bundle while Bedrock is on (D-0284). */
+    const val FLOODGATE_URL = "https://download.geysermc.org/v2/projects/floodgate/versions/2.2.5/builds/143/downloads/velocity"
+    const val FLOODGATE_SHA256 = "6f07bb5e0c7ba31c91cc24e7bbf83b1b6b48105fd23ac54f7b5190edd7720113"
 }

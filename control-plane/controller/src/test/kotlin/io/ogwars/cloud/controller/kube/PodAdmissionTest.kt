@@ -1,6 +1,7 @@
 package io.ogwars.cloud.controller.kube
 
 import io.ogwars.cloud.controller.TestCluster
+import io.ogwars.cloud.controller.config.BedrockProperties
 import io.ogwars.cloud.controller.config.PodProperties
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.GroupType
@@ -24,7 +25,7 @@ class PodAdmissionTest {
             gatewayAddress = "ogcloud-gateway.ogcloud.svc:9443",
             namespace = NAMESPACE,
         )
-    private val builder = PodSpecBuilder(settings)
+    private val builder = PodSpecBuilder(settings, BedrockProperties())
 
     @Test
     fun `every pod variant is admitted under the restricted policy`() {

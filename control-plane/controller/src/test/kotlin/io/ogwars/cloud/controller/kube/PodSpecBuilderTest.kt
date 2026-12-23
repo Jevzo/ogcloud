@@ -1,6 +1,7 @@
 package io.ogwars.cloud.controller.kube
 
 import io.ogwars.cloud.contracts.PodEnv
+import io.ogwars.cloud.controller.config.BedrockProperties
 import io.ogwars.cloud.controller.config.PodProperties
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.GroupType
@@ -20,7 +21,7 @@ import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
 class PodSpecBuilderTest {
-    private val builder = PodSpecBuilder(HETZNER)
+    private val builder = PodSpecBuilder(HETZNER, BedrockProperties())
     private val lobby = GroupId("lobby")
 
     @Test
@@ -80,13 +81,39 @@ class PodSpecBuilderTest {
     }
 
     @Test
+    fun `only proxies mount Floodgate's key, and only while Bedrock is on`() {
+        val bedrock = BedrockProperties(enabled = true)
+        val withBedrock = PodSpecBuilder(HETZNER, bedrock)
+
+        fun mountsOf(
+            type: GroupType,
+            with: PodSpecBuilder,
+        ): List<String> {
+            val spec = build(type, "g-${type.name.lowercase()}", with).spec
+            val volumes = spec.volumes.filter { it.secret?.secretName == bedrock.floodgateSecret }.map { it.name }
+            return (spec.containers + spec.initContainers).flatMap { container ->
+                container.volumeMounts.filter { it.name in volumes }.map { "${container.name}:${it.mountPath}" }
+            }
+        }
+
+        mountsOf(GroupType.PROXY, withBedrock) shouldContainExactly listOf("server:/var/run/secrets/ogcloud/floodgate")
+        mountsOf(GroupType.DYNAMIC, withBedrock).shouldBeEmpty()
+        mountsOf(GroupType.STATIC, withBedrock).shouldBeEmpty()
+        mountsOf(GroupType.PROXY, builder).shouldBeEmpty()
+    }
+
+    @Test
     fun `the group type label is the group's real type`() {
         build(GroupType.STATIC, "smp").metadata.labels[PodLabels.GROUP_TYPE] shouldBe "static"
     }
 
     @Test
     fun `minikube pods have no game-pool scheduling`() {
-        val spec = PodSpecBuilder(HETZNER.copy(gamePool = null)).let { build(GroupType.DYNAMIC, "bedwars", it) }.spec
+        val spec =
+            PodSpecBuilder(HETZNER.copy(gamePool = null), BedrockProperties())
+                .let {
+                    build(GroupType.DYNAMIC, "bedwars", it)
+                }.spec
 
         spec.tolerations.shouldBeEmpty()
         spec.affinity shouldBe null
@@ -100,7 +127,8 @@ class PodSpecBuilderTest {
             ).copy(imageOverride = ImageOverride("registry.example.com/paper:custom", "pull"))
         val denied = allowed.copy(imageOverride = ImageOverride("docker.io/evil/paper:latest", null))
         val profile = profile("paper-26.3")
-        val withAllowList = PodSpecBuilder(HETZNER.copy(allowedImagePrefixes = listOf("registry.example.com/")))
+        val withAllowList =
+            PodSpecBuilder(HETZNER.copy(allowedImagePrefixes = listOf("registry.example.com/")), BedrockProperties())
 
         withAllowList.image(allowed, profile) shouldBe "registry.example.com/paper:custom"
         shouldThrow<IllegalArgumentException> { withAllowList.image(denied, profile) }

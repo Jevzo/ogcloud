@@ -2,6 +2,7 @@ package io.ogwars.cloud.controller.imports
 
 import io.ogwars.cloud.contracts.internal.v1.ActiveTemplate
 import io.ogwars.cloud.controller.TestValkey
+import io.ogwars.cloud.controller.config.BedrockProperties
 import io.ogwars.cloud.controller.config.ImportProperties
 import io.ogwars.cloud.controller.config.RuntimeProperties
 import io.ogwars.cloud.controller.imports.PackFixtures.file
@@ -99,7 +100,7 @@ class PackImportTest {
         private val f = fixture.f
         private val versions =
             TemplateVersions(f.servers, f.groupStore, store, readModels, f.pods, { UUID.randomUUID() }, f.clock)
-        private val rules = PackRules(CatalogBundlePlan(RuntimeProperties()), properties)
+        private val rules = PackRules(CatalogBundlePlan(RuntimeProperties(), BedrockProperties()), properties)
         val worker =
             PackImportWorker(
                 PackImporter(
