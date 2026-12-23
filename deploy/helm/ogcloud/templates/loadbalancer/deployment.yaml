@@ -48,7 +48,7 @@ spec:
             - name: OGCLOUD_LB_INTERNAL_LISTEN
               value: ":25566"
             - name: OGCLOUD_LB_GEYSERS
-              value: {{ include "ogcloud.geysers" . | quote }}
+              value: ogcloud-geyser:19132
             {{- if .Values.bedrock.hostname }}
             - name: OGCLOUD_LB_BEDROCK_CERT_FILE
               value: /var/run/secrets/ogcloud/bedrock-tls/tls.crt

@@ -48,15 +48,6 @@ config-version: 12
 {{- add (int .root.Values.bedrock.nodePort) .index -}}
 {{- end -}}
 
-{{/* Every Geyser's join endpoint, for the load balancer. */}}
-{{- define "ogcloud.geysers" -}}
-{{- $geysers := list }}
-{{- range $index := until (int .Values.bedrock.replicas) }}
-{{- $geysers = append $geysers (printf "ogcloud-geyser-%d.ogcloud-geyser:19132" $index) }}
-{{- end }}
-{{- join "," $geysers }}
-{{- end -}}
-
 {{/* A build a network names in place of the pinned one (D-0284), or nothing: (dict "name" "geyser" "build" dict). */}}
 {{- define "ogcloud.bedrockBuild" -}}
 {{- if and .build.url .build.sha256 }}true

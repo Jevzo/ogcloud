@@ -107,6 +107,8 @@ spec:
               path: /v1/join
               port: join
             periodSeconds: 5
+            {{- /* As long as the load balancer waits for a Geyser. */}}
+            timeoutSeconds: 3
           livenessProbe:
             httpGet:
               path: /v1/join
@@ -150,7 +152,7 @@ spec:
           emptyDir: {}
         {{- end }}
 ---
-{{- /* The pods' names, for the load balancer. */}}
+{{- /* The load balancer looks up here which Geysers take joins. */}}
 apiVersion: v1
 kind: Service
 metadata:
@@ -168,7 +170,10 @@ spec:
       targetPort: join
 {{- range $index := until (int $bedrock.replicas) }}
 ---
-{{- /* A player's game traffic goes to the Geyser that took the join, at its node's own address. */}}
+{{- /*
+A player's game traffic goes to the Geyser that took the join, at its node's own address. It keeps going there while that
+Geyser is not ready: that ends new joins, not the games being played.
+*/}}
 apiVersion: v1
 kind: Service
 metadata:
@@ -179,6 +184,7 @@ metadata:
 spec:
   type: NodePort
   externalTrafficPolicy: Local
+  publishNotReadyAddresses: true
   selector:
     {{- include "ogcloud.selector" $component | nindent 4 }}
     apps.kubernetes.io/pod-index: {{ $index | quote }}

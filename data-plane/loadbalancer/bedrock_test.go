@@ -9,7 +9,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -59,6 +61,11 @@ func startBedrock(t *testing.T, options Options, bedrock Bedrock, trusted ...net
 	return &lb{address: listener.Addr().String(), metrics: metrics}
 }
 
+// fixed stands in for the lookup of the Geysers' Service.
+func fixed(geysers ...string) func(context.Context) ([]string, error) {
+	return func(context.Context) ([]string, error) { return geysers, nil }
+}
+
 type reply struct {
 	status int
 	header http.Header
@@ -97,7 +104,7 @@ func (l *lb) counted(outcome string) float64 {
 
 func TestJoinsReachAGeyserWithTheClientsOwnAddress(t *testing.T) {
 	geyser, requests := fakeGeyser(t, "answer")
-	l := startBedrock(t, testOptions, Bedrock{Geysers: []string{geyser}})
+	l := startBedrock(t, testOptions, Bedrock{Geysers: fixed(geyser)})
 
 	got := call(t, plainClient(), http.MethodPost, "http://"+l.address+"/v1/join/42?v=2", "offer", http.Header{
 		"Content-Type": {"application/sdp"}, "X-Forwarded-For": {"198.51.100.9"}, "Forwarded": {"for=198.51.100.9"}, "Cookie": {"a=b"},
@@ -123,7 +130,7 @@ func TestJoinsReachAGeyserWithTheClientsOwnAddress(t *testing.T) {
 
 func TestTheServerListAndNothingElseIsAnsweredBesidesJoins(t *testing.T) {
 	geyser, requests := fakeGeyser(t, "status")
-	l := startBedrock(t, testOptions, Bedrock{Geysers: []string{geyser}})
+	l := startBedrock(t, testOptions, Bedrock{Geysers: fixed(geyser)})
 	base := "http://" + l.address
 
 	if got := call(t, plainClient(), http.MethodGet, base+"/v1/join", "", nil); got.status != http.StatusCreated || got.body != "status" {
@@ -153,7 +160,7 @@ func TestJoinsAreSpreadAndSkipAGeyserThatIsDown(t *testing.T) {
 	down := httptest.NewServer(http.NotFoundHandler())
 	gone := down.Listener.Addr().String()
 	down.Close()
-	l := startBedrock(t, testOptions, Bedrock{Geysers: []string{first, gone, second}})
+	l := startBedrock(t, testOptions, Bedrock{Geysers: fixed(first, gone, second)})
 
 	answers := map[string]int{}
 	for range 6 {
@@ -165,7 +172,7 @@ func TestJoinsAreSpreadAndSkipAGeyserThatIsDown(t *testing.T) {
 		t.Errorf("answers %v", answers)
 	}
 
-	alone := startBedrock(t, testOptions, Bedrock{Geysers: []string{gone}})
+	alone := startBedrock(t, testOptions, Bedrock{Geysers: fixed(gone)})
 	if got := call(t, plainClient(), http.MethodPost, "http://"+alone.address+"/v1/join/42", "offer", nil); got.status != http.StatusServiceUnavailable {
 		t.Errorf("without a Geyser the client got %d", got.status)
 	}
@@ -182,7 +189,7 @@ func TestAGeyserThatHangsIsSkipped(t *testing.T) {
 	geyser, _ := fakeGeyser(t, "answer")
 	options := testOptions
 	options.DialTimeout = 100 * time.Millisecond
-	l := startBedrock(t, options, Bedrock{Geysers: []string{hanging.Listener.Addr().String(), geyser}})
+	l := startBedrock(t, options, Bedrock{Geysers: fixed(hanging.Listener.Addr().String(), geyser)})
 
 	for range 2 {
 		if got := call(t, plainClient(), http.MethodPost, "http://"+l.address+"/v1/join/42", "offer", nil); got.body != "answer" {
@@ -191,9 +198,74 @@ func TestAGeyserThatHangsIsSkipped(t *testing.T) {
 	}
 }
 
+// Scanners and impatient players hang up all day; that says nothing about the Geysers.
+func TestAClientThatHangsUpIsNoFailureOfTheGeysers(t *testing.T) {
+	client, hangUp := context.WithCancel(context.Background())
+	defer hangUp()
+	var asked atomic.Int32
+	slow := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		asked.Add(1)
+		_, _ = io.Copy(io.Discard, r.Body)
+		hangUp()
+		<-r.Context().Done()
+	}))
+	t.Cleanup(slow.Close)
+	geyser := slow.Listener.Addr().String()
+	metrics := NewMetrics(prometheus.NewRegistry())
+	server, err := NewServer(NewPool(), testOptions, metrics, slog.New(slog.NewTextHandler(io.Discard, nil)), time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	server.joins(fixed(geyser, geyser)).ServeHTTP(httptest.NewRecorder(),
+		httptest.NewRequestWithContext(client, http.MethodPost, "/v1/join/42", strings.NewReader("offer")))
+
+	if unanswered := testutil.ToFloat64(metrics.connections.WithLabelValues(outcomeNoGeyser)); asked.Load() != 1 || unanswered != 0 {
+		t.Errorf("%d Geysers were asked, %v joins counted as unanswered", asked.Load(), unanswered)
+	}
+}
+
+func TestGeysersAreLookedUpForEveryJoin(t *testing.T) {
+	addresses := []string{"10.42.0.9", "10.42.0.7"}
+	find, err := GeysersBehind("ogcloud-geyser:19132", func(_ context.Context, host string) ([]string, error) {
+		if host != "ogcloud-geyser" {
+			t.Errorf("looked up %s", host)
+		}
+		return addresses, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Sorted, since DNS shuffles its answers and joins are spread by position.
+	if got, err := find(context.Background()); err != nil || !slices.Equal(got, []string{"10.42.0.7:19132", "10.42.0.9:19132"}) {
+		t.Errorf("found %v, %v", got, err)
+	}
+	addresses = []string{"10.42.0.8"}
+	if got, err := find(context.Background()); err != nil || !slices.Equal(got, []string{"10.42.0.8:19132"}) {
+		t.Errorf("after one was replaced found %v, %v", got, err)
+	}
+	if _, err := GeysersBehind("ogcloud-geyser", nil); err == nil {
+		t.Error("an address without a port was taken")
+	}
+}
+
+func TestWithoutAReadyGeyserAJoinIsRefused(t *testing.T) {
+	l := startBedrock(t, testOptions, Bedrock{Geysers: func(context.Context) ([]string, error) {
+		return nil, &net.DNSError{Err: "no such host", IsNotFound: true}
+	}})
+
+	if got := call(t, plainClient(), http.MethodPost, "http://"+l.address+"/v1/join/42", "offer", nil); got.status != http.StatusServiceUnavailable {
+		t.Errorf("the client got %d", got.status)
+	}
+	if l.counted(outcomeNoGeyser) != 1 {
+		t.Error("the refused join was not counted")
+	}
+}
+
 func TestAnOfferIsBounded(t *testing.T) {
 	geyser, requests := fakeGeyser(t, "answer")
-	l := startBedrock(t, testOptions, Bedrock{Geysers: []string{geyser}})
+	l := startBedrock(t, testOptions, Bedrock{Geysers: fixed(geyser)})
 
 	got := call(t, plainClient(), http.MethodPost, "http://"+l.address+"/v1/join/42", strings.Repeat("x", maxSignalBytes+1), nil)
 
@@ -206,7 +278,7 @@ func TestJoinsCountTowardsTheirAddressesLimits(t *testing.T) {
 	geyser, _ := fakeGeyser(t, "answer")
 	options := testOptions
 	options.Limits = Limits{Open: 1, Rate: 0.001, Burst: 2}
-	l := startBedrock(t, options, Bedrock{Geysers: []string{geyser}})
+	l := startBedrock(t, options, Bedrock{Geysers: fixed(geyser)})
 	url := "http://" + l.address + "/v1/join"
 
 	// Each connection ends with its answer, so a second one finds the only slot free again.
@@ -230,7 +302,7 @@ func TestJoinsCountTowardsTheirAddressesLimits(t *testing.T) {
 
 func TestJoinsBehindTheCloudLoadBalancerCarryTheAddressItNames(t *testing.T) {
 	geyser, requests := fakeGeyser(t, "answer")
-	l := startBedrock(t, testOptions, Bedrock{Geysers: []string{geyser}}, netip.MustParsePrefix("127.0.0.0/8"))
+	l := startBedrock(t, testOptions, Bedrock{Geysers: fixed(geyser)}, netip.MustParsePrefix("127.0.0.0/8"))
 	named := &proxyproto.Header{Version: 2, Command: proxyproto.PROXY, TransportProtocol: proxyproto.TCPv4,
 		SourceAddr: &net.TCPAddr{IP: net.ParseIP("198.51.100.9"), Port: 4000}, DestinationAddr: &net.TCPAddr{IP: net.ParseIP("10.0.0.1"), Port: 19132}}
 	behind := &http.Client{Timeout: patience, Transport: &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
@@ -257,27 +329,12 @@ func TestJoinsAreServedOverHTTPSAndPlainHTTPAlike(t *testing.T) {
 	// httptest's certificate stands in for the public one.
 	issuer := httptest.NewTLSServer(http.NotFoundHandler())
 	defer issuer.Close()
-	l := startBedrock(t, testOptions, Bedrock{Geysers: []string{geyser}, TLS: &tls.Config{MinVersion: tls.VersionTLS12, Certificates: issuer.TLS.Certificates}})
+	l := startBedrock(t, testOptions, Bedrock{Geysers: fixed(geyser), TLS: &tls.Config{MinVersion: tls.VersionTLS12, Certificates: issuer.TLS.Certificates}})
 
 	if got := call(t, issuer.Client(), http.MethodPost, "https://"+l.address+"/v1/join/42", "offer", nil); got.body != "answer" {
 		t.Errorf("over HTTPS the client got %+v", got)
 	}
 	if got := call(t, plainClient(), http.MethodPost, "http://"+l.address+"/v1/join/42", "offer", nil); got.body != "answer" {
 		t.Errorf("over plain HTTP the client got %+v", got)
-	}
-}
-
-func TestBedrockNeedsAGeyser(t *testing.T) {
-	server, err := NewServer(NewPool(), testOptions, NewMetrics(prometheus.NewRegistry()), slog.New(slog.NewTextHandler(io.Discard, nil)), time.Now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	listener, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = listener.Close() }()
-	if err := server.ServeBedrock(context.Background(), listener, Bedrock{}); err == nil {
-		t.Error("joins were served without a Geyser")
 	}
 }

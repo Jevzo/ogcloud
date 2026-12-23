@@ -5,7 +5,6 @@ package main
 import (
 	"context"
 	"crypto/rand"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -51,8 +50,9 @@ type bedrockSettings struct {
 	// listen takes Bedrock clients' joins; empty while Bedrock is off.
 	listen string
 	// internalListen takes Geyser's Java connections, which always name the player's address.
-	internalListen    string
-	geysers           []string
+	internalListen string
+	// geysers is the host:port of the headless Service in front of every Geyser.
+	geysers           string
 	certFile, keyFile string
 }
 
@@ -86,9 +86,7 @@ func load(env *config.Source) (settings, error) {
 		s.bedrock.internalListen = env.Required("OGCLOUD_LB_INTERNAL_LISTEN")
 		s.bedrock.certFile = env.String("OGCLOUD_LB_BEDROCK_CERT_FILE", "")
 		s.bedrock.keyFile = env.String("OGCLOUD_LB_BEDROCK_KEY_FILE", "")
-		if s.bedrock.geysers = env.List("OGCLOUD_LB_GEYSERS"); len(s.bedrock.geysers) == 0 {
-			return settings{}, errors.New("OGCLOUD_LB_GEYSERS names no Geyser, but OGCLOUD_LB_BEDROCK_LISTEN is set")
-		}
+		s.bedrock.geysers = env.Required("OGCLOUD_LB_GEYSERS")
 	}
 	for _, cidr := range env.List("OGCLOUD_LB_TRUSTED_PROXIES") {
 		prefix, err := netip.ParsePrefix(cidr)
@@ -175,7 +173,11 @@ func (s settings) listenAll(ctx context.Context, server *loadbalancer.Server, lo
 		if err != nil {
 			return nil, err
 		}
-		target := loadbalancer.Bedrock{Geysers: s.bedrock.geysers}
+		geysers, err := loadbalancer.GeysersBehind(s.bedrock.geysers, net.DefaultResolver.LookupHost)
+		if err != nil {
+			return nil, err
+		}
+		target := loadbalancer.Bedrock{Geysers: geysers}
 		if s.bedrock.certFile != "" {
 			target.TLS = tlsfiles.PublicServer(s.bedrock.certFile, s.bedrock.keyFile, logger)
 		}

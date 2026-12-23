@@ -2,6 +2,7 @@ package deploytest
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -35,9 +36,7 @@ func TestEachGeyserIsReachedAtThePortItAdvertises(t *testing.T) {
 	if replicas != 2 {
 		t.Fatalf("%d Geysers, want 2", replicas)
 	}
-	joins := make([]string, 0, replicas)
 	for index := range replicas {
-		joins = append(joins, fmt.Sprintf("ogcloud-geyser-%d.ogcloud-geyser:19132", index))
 		service := objects.find(t, "Service", fmt.Sprintf("ogcloud-geyser-%d", index))
 		if got := str(service, "spec", "selector", "apps.kubernetes.io/pod-index"); got != fmt.Sprint(index) {
 			t.Errorf("Service %d selects pod %q", index, got)
@@ -45,6 +44,10 @@ func TestEachGeyserIsReachedAtThePortItAdvertises(t *testing.T) {
 		// The player's own address, and no detour over a node Geyser does not run on.
 		if got := str(service, "spec", "externalTrafficPolicy"); got != "Local" {
 			t.Errorf("Service %d has externalTrafficPolicy %q", index, got)
+		}
+		// A Geyser too slow for its readiness probe still has players on it.
+		if get(service, "spec", "publishNotReadyAddresses") != true {
+			t.Errorf("Service %d drops the players of a Geyser that is not ready", index)
 		}
 		ports, _ := get(service, "spec", "ports").([]any)
 		if len(ports) != 1 || str(ports[0], "protocol") != "UDP" {
@@ -56,8 +59,22 @@ func TestEachGeyserIsReachedAtThePortItAdvertises(t *testing.T) {
 			t.Errorf("Geyser %d advertises %s, want %s", index, got, want)
 		}
 	}
-	if got := loadBalancerEnv(t, objects)["OGCLOUD_LB_GEYSERS"]; got != strings.Join(joins, ",") {
-		t.Errorf("the load balancer knows %q, want %v", got, joins)
+	joins := objects.find(t, "Service", "ogcloud-geyser")
+	if got := loadBalancerEnv(t, objects)["OGCLOUD_LB_GEYSERS"]; got != joins.name()+":19132" || str(joins, "spec", "clusterIP") != "None" {
+		t.Errorf("the load balancer looks Geysers up at %q", got)
+	}
+	if get(joins, "spec", "publishNotReadyAddresses") == true {
+		t.Error("joins go to a Geyser that is not ready")
+	}
+}
+
+// Every player is connected through the load balancer, so its restart drops them all.
+func TestAnotherGeyserDoesNotRestartTheLoadBalancer(t *testing.T) {
+	two := render(t, bedrockValues).find(t, "Deployment", "ogcloud-loadbalancer")
+	three := render(t, bedrockValues, valuesFile(t, "bedrock: {replicas: 3}")).find(t, "Deployment", "ogcloud-loadbalancer")
+
+	if !reflect.DeepEqual(get(two, "spec", "template"), get(three, "spec", "template")) {
+		t.Error("the load balancer's pods change with the number of Geysers")
 	}
 }
 

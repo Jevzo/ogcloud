@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -19,6 +20,9 @@ import (
 
 // maxSignalBytes bounds a join's offer and its answer; both are a few kilobytes of SDP.
 const maxSignalBytes = 64 << 10
+
+// maxGeysersAsked bounds how long a client waits while Geysers do not answer.
+const maxGeysersAsked = 3
 
 const headerContentType = "Content-Type"
 
@@ -28,22 +32,42 @@ const tlsHandshake = 0x16
 // Bedrock says where Bedrock clients' joins go (D-0286). A join is HTTP: the client posts an offer, and the answer
 // names the UDP address of the Geyser that made it, where the game itself is played.
 type Bedrock struct {
-	// Geysers are the host:port of each Geyser pod's HTTP endpoint.
-	Geysers []string
+	// Geysers finds the host:port of each Geyser that takes joins now.
+	Geysers func(context.Context) ([]string, error)
 	// TLS serves HTTPS beside plain HTTP, where players confirm the server's key once.
 	TLS *tls.Config
 }
 
+// GeysersBehind looks the host of a headless Service up on every call, so Geysers come and go without a restart here,
+// which would drop every player.
+func GeysersBehind(address string, lookup func(context.Context, string) ([]string, error)) (func(context.Context) ([]string, error), error) {
+	host, port, err := net.SplitHostPort(address)
+	if err != nil {
+		return nil, fmt.Errorf("address of the Geysers: %w", err)
+	}
+	return func(ctx context.Context) ([]string, error) {
+		addresses, err := lookup(ctx, host)
+		if err != nil {
+			return nil, err
+		}
+		geysers := make([]string, 0, len(addresses))
+		for _, address := range addresses {
+			geysers = append(geysers, net.JoinHostPort(address, port))
+		}
+		// DNS shuffles its answers, while joins are spread by position.
+		slices.Sort(geysers)
+		return geysers, nil
+	}, nil
+}
+
 // ServeBedrock passes Bedrock clients' server list requests and joins on to a Geyser until ctx ends.
 func (s *Server) ServeBedrock(ctx context.Context, listener net.Listener, bedrock Bedrock) error {
-	if len(bedrock.Geysers) == 0 {
-		return errors.New("bedrock needs at least one Geyser")
-	}
 	admitted := &admittedListener{addr: listener.Addr(), conns: make(chan net.Conn), closed: make(chan struct{})}
 	web := &http.Server{
-		Handler:        s.joins(bedrock.Geysers),
-		ReadTimeout:    s.options.HandshakeTimeout,
-		WriteTimeout:   s.options.HandshakeTimeout + time.Duration(len(bedrock.Geysers)+1)*s.options.DialTimeout,
+		Handler:     s.joins(bedrock.Geysers),
+		ReadTimeout: s.options.HandshakeTimeout,
+		// The lookup, every Geyser asked, and the answer's way back.
+		WriteTimeout:   s.options.HandshakeTimeout + (maxGeysersAsked+2)*s.options.DialTimeout,
 		MaxHeaderBytes: s.options.MaxPacketBytes,
 		// Clients that hang up or fail the TLS handshake are everyday noise.
 		ErrorLog: slog.NewLogLogger(s.logger.Handler(), slog.LevelDebug),
@@ -68,7 +92,7 @@ func (s *Server) ServeBedrock(ctx context.Context, listener net.Listener, bedroc
 }
 
 // joins answers the two requests of a join and nothing else, so no other path of Geyser's is public.
-func (s *Server) joins(geysers []string) http.Handler {
+func (s *Server) joins(geysers func(context.Context) ([]string, error)) http.Handler {
 	forward := &forwarder{
 		server:  s,
 		geysers: geysers,
@@ -91,7 +115,7 @@ func (s *Server) joins(geysers []string) http.Handler {
 
 type forwarder struct {
 	server    *Server
-	geysers   []string
+	geysers   func(context.Context) ([]string, error)
 	transport *http.Transport
 	next      atomic.Uint64
 }
@@ -108,10 +132,17 @@ func (f *forwarder) send(w http.ResponseWriter, r *http.Request, outcome, path s
 		http.Error(w, http.StatusText(status), status)
 		return
 	}
+	geysers, err := f.find(r.Context())
+	if err != nil && r.Context().Err() == nil {
+		f.server.logger.Warn("no Geyser found", "error", err)
+	}
 	first := f.next.Add(1)
-	for i := range uint64(len(f.geysers)) {
-		geyser := f.geysers[(first+i)%uint64(len(f.geysers))]
+	for i := range uint64(min(len(geysers), maxGeysersAsked)) {
+		geyser := geysers[(first+i)%uint64(len(geysers))]
 		answer, err := f.ask(r, geyser, path, body)
+		if r.Context().Err() != nil {
+			break
+		}
 		if err != nil {
 			f.server.logger.Warn("Geyser did not answer", "geyser", geyser, "error", err)
 			continue
@@ -124,8 +155,18 @@ func (f *forwarder) send(w http.ResponseWriter, r *http.Request, outcome, path s
 		_, _ = w.Write(answer.body)
 		return
 	}
+	// A client that hung up says nothing about the Geysers.
+	if r.Context().Err() != nil {
+		return
+	}
 	f.server.metrics.outcome(outcomeNoGeyser)
 	http.Error(w, http.StatusText(http.StatusServiceUnavailable), http.StatusServiceUnavailable)
+}
+
+func (f *forwarder) find(ctx context.Context) ([]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, f.server.options.DialTimeout)
+	defer cancel()
+	return f.geysers(ctx)
 }
 
 type geyserAnswer struct {
