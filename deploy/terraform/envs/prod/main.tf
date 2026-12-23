@@ -41,6 +41,7 @@ module "ogcloud" {
   # The private key stays in ssh-agent.
   ssh       = { public_key = file(pathexpand(var.ssh_public_key_file)) }
   game_pool = { max = var.game_pool_max }
+  bedrock   = { enabled = var.bedrock }
   vpn = {
     enabled        = true
     lockdown       = var.lockdown

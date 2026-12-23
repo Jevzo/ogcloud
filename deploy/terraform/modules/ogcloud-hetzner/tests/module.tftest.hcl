@@ -235,6 +235,51 @@ run "renders_the_charts_hetzner_values" {
   }
 }
 
+run "has_no_bedrock_node_unless_asked" {
+  command = apply
+
+  assert {
+    condition     = output.bedrock == null && length(hcloud_primary_ip.bedrock) == 0 && length(hcloud_firewall.bedrock) == 0 && length(local.bedrock_pools) == 0
+    error_message = "Bedrock is off, but its node costs money (D-0283)"
+  }
+}
+
+run "gives_bedrock_a_node_of_its_own_that_players_reach" {
+  command = apply
+
+  variables {
+    bedrock = { enabled = true }
+  }
+
+  assert {
+    condition     = local.bedrock_pools[0].primary_ipv4_id == 400 && local.bedrock_pools[0].extra_firewall_ids == [500] && local.bedrock_pools[0].count == 1
+    error_message = "the node has neither its own address nor its firewall"
+  }
+
+  assert {
+    condition     = local.bedrock_pools[0].labels == ["ogcloud.io/pool=bedrock"] && local.bedrock_pools[0].taints == ["ogcloud.io/pool=bedrock:NoSchedule"]
+    error_message = "other pods could run on the node whose address players see"
+  }
+
+  assert {
+    condition     = [for rule in hcloud_firewall.bedrock[0].rule : "${rule.direction} ${rule.protocol} ${rule.port}"] == ["in udp 30130"]
+    error_message = "the firewall opens anything but Geyser's UDP port"
+  }
+
+  assert {
+    condition = yamldecode(output.values.ogcloud[2]) == {
+      bedrock = {
+        enabled            = true
+        hostname           = "play.example.test"
+        advertiseAddresses = ["203.0.113.5"]
+        nodePort           = 30130
+        nodePool           = { nodeLabel = "ogcloud.io/pool", nodeLabelValue = "bedrock", taintKey = "ogcloud.io/pool", taintValue = "bedrock" }
+      }
+    }
+    error_message = "Geyser does not run on that node, or names another address or port"
+  }
+}
+
 run "trusts_proxy_headers_from_the_network_only" {
   command = apply
 

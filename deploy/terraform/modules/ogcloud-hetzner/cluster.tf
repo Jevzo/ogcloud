@@ -69,7 +69,8 @@ module "kube_hetzner" {
     delete_protection = var.delete_protection
   }]
 
-  agent_nodepools = [{
+  # Bedrock's pool stays last: kube-hetzner numbers the pools' subnets by position.
+  agent_nodepools = concat([{
     name              = "system"
     server_type       = var.system_pool.server_type
     location          = var.location
@@ -77,7 +78,7 @@ module "kube_hetzner" {
     taints            = []
     count             = var.system_pool.count
     delete_protection = var.delete_protection
-  }]
+  }], local.bedrock_pools)
 
   # The chart's controller.pods.gamePool matches these (D-0047).
   autoscaler_nodepools = [{

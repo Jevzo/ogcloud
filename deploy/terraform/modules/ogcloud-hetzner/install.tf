@@ -2,7 +2,7 @@
 # OgCloud from its registry with the values below.
 
 locals {
-  # The node label and taint of the game pool (D-0047), shared by kube-hetzner's pool and the chart.
+  # The node label and taint of the game and Bedrock pools (D-0047, D-0283), shared by kube-hetzner's pools and the chart.
   pool_label = "ogcloud.io/pool"
 
   ogcloud_values = {
@@ -53,7 +53,11 @@ locals {
   # With the VPN, Infisical and Grafana sit on the internal Gateway behind the private admin load balancer (D-0045).
   admin_values = { admin = { gateway = { enabled = true, infisicalHost = var.hostnames.infisical, grafanaHost = var.hostnames.grafana } } }
 
-  ogcloud_values_files = concat([yamlencode(local.ogcloud_values)], var.vpn.enabled ? [yamlencode(local.admin_values)] : [])
+  ogcloud_values_files = concat(
+    [yamlencode(local.ogcloud_values)],
+    var.vpn.enabled ? [yamlencode(local.admin_values)] : [],
+    [for values in local.bedrock_values : yamlencode(values)],
+  )
 
   # Values only this module knows, layered on platform-deps.yaml's (k3s-helmcharts' chart_values).
   chart_values = {
