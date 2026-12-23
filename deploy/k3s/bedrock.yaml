@@ -1,0 +1,13 @@
+# Bedrock (D-0286) on a k3d test cluster, on top of k3d.yaml. A file of its own, since the upgrade test hands k3d.yaml
+# to older releases, whose charts refuse values they do not know. The node publishes both ports on the host's loopback.
+bedrock:
+  enabled: true
+  hostname: ogcloud.localhost
+  advertiseAddresses: [127.0.0.1]
+  # A crashing or a second server of the scenarios must still fit on the node, which the chart's request left no room for.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 1Gi

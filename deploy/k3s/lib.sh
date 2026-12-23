@@ -7,6 +7,9 @@ tag=k3s
 # Smaller CPU requests for the k3d test clusters, which a CI runner's four CPUs must hold.
 # shellcheck disable=SC2034 # read by the test scripts that source this file
 k3d_values="$PWD/deploy/k3s/k3d.yaml"
+# Where k3d_cluster publishes the Bedrock join; the UDP port of the game itself is in bedrock.yaml too.
+# shellcheck disable=SC2034 # as above
+k3d_bedrock=ogcloud.localhost:19132
 
 # k3d_cluster <name> [network]: a fresh single-node cluster at the k3s line the Kotlin and Go tests pin (D-0070,
 # D-0113). k3s's own Traefik and Gateway API CRDs stay off, since platform-deps brings both. The node publishes
@@ -16,13 +19,14 @@ k3d_values="$PWD/deploy/k3s/k3d.yaml"
 k3d_cluster() {
   local name=$1 network=${2:-} image port
   local args=(--servers 1 --agents 0 --no-lb --kubeconfig-update-default=false --kubeconfig-switch-context=false
-    --port "127.0.0.1:8443:443@server:0:direct" --port "127.0.0.1:25565:25565@server:0:direct")
+    --port "127.0.0.1:8443:443@server:0:direct" --port "127.0.0.1:25565:25565@server:0:direct"
+    --port "127.0.0.1:19132:19132@server:0:direct" --port "127.0.0.1:30130:30130/udp@server:0:direct")
   if [ -n "$network" ]; then
     args+=(--network "$network")
   fi
   image=$(sed -n 's/^k3s=//p' testing/images.properties)
   k3d cluster delete "$name" >/dev/null 2>&1 || true
-  for port in 8443 25565; do
+  for port in 8443 25565 19132; do
     if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
       echo "port $port is taken, maybe by a cluster an earlier run kept (k3d cluster list) or a port-forward" >&2
       return 1

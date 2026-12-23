@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { permissionGroupGet, permissionGroupUpdate } from "@ogcloud/api-client";
 import { expectStatus } from "../api.ts";
-import { join, LEGACY_VERSION, type Player } from "../bots.ts";
+import {
+  join,
+  LEGACY_VERSION,
+  type Player,
+  recordComponents,
+} from "../bots.ts";
 import { GROUPS } from "../seed.ts";
 import { HEX_PROTOCOL, LEGACY_PROTOCOL, serverList } from "../status.ts";
 import { moveTo, playerName, scenario, withNetworkSettings } from "../suite.ts";
@@ -14,25 +19,6 @@ import { eventually } from "../wait.ts";
 const { context, players } = scenario();
 const DEFAULT_GROUP = "default";
 const GRADIENT = "<gradient:#ff0000:#0000ff>[E2E]</gradient> ";
-
-/** The chat components [player] receives from now on, as JSON. */
-function recordComponents(player: Player): readonly string[] {
-  const components: string[] = [];
-  player.bot.on("message", (message) => {
-    components.push(JSON.stringify(message.json));
-  });
-  // Since 1.19 a server's chat renderer travels as a player chat's unsigned content, which clients show instead of
-  // the plain message; mineflayer reports only the plain one.
-  player.bot._client.on(
-    "player_chat",
-    (packet: { unsignedChatContent?: unknown }) => {
-      if (packet.unsignedChatContent !== undefined) {
-        components.push(JSON.stringify(packet.unsignedChatContent));
-      }
-    },
-  );
-  return components;
-}
 
 /** Chats until the player's own line comes back with what [shows] looks for, as a changed rank reaches a moment later. */
 function ownLine(
