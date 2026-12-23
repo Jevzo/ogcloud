@@ -3,7 +3,8 @@ import { type ApiConnection, callOptions } from "@ogcloud/api-client/react";
 
 /**
  * Sends a file as a request body and reports how much went out; fetch cannot report upload progress, so this uses
- * XMLHttpRequest. Answers outside 2xx throw an ApiError like every other call (D-0189).
+ * XMLHttpRequest. Answers outside 2xx throw an ApiError like every other call (D-0189); aborting the signal ends the
+ * upload.
  */
 export async function uploadWithProgress<T>(
   connection: ApiConnection,
@@ -11,6 +12,7 @@ export async function uploadWithProgress<T>(
   file: Blob,
   contentType: string,
   onProgress: (sent: number, total: number) => void,
+  signal?: AbortSignal,
 ): Promise<T> {
   const call = await callOptions(connection);
   return new Promise<T>((resolve, reject) => {
@@ -23,6 +25,7 @@ export async function uploadWithProgress<T>(
       onProgress(event.loaded, event.total);
     request.onerror = () =>
       reject(new Error(`POST ${path} failed before an answer`));
+    request.onabort = () => reject(new Error(`POST ${path} was cancelled`));
     request.onload = () => {
       const text = request.responseText;
       if (request.status < 200 || request.status >= 300) {
@@ -41,6 +44,7 @@ export async function uploadWithProgress<T>(
         );
       }
     };
+    signal?.addEventListener("abort", () => request.abort(), { once: true });
     request.send(file);
   });
 }

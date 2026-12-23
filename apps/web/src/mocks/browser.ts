@@ -4,6 +4,7 @@ import {
   getGroupDeletedMockHandler,
   getGroupGetMockHandler,
   getGroupListMockHandler,
+  getImportModrinthMockHandler,
   getJobListMockHandler,
   getLogAuditMockHandler,
   getLogScalingMockHandler,
@@ -42,6 +43,7 @@ import {
   deletedGroups,
   groupById,
   groups,
+  importedPack,
   jobs,
   knownPlayers,
   loadHistory,
@@ -66,6 +68,7 @@ import {
   userById,
   users,
 } from "./fixtures.ts";
+import { modrinthHandlers } from "./modrinth.ts";
 
 // The generated mocks draw from faker; one seed keeps every screenshot run identical.
 const SEED = 20261111;
@@ -87,6 +90,8 @@ export async function startMocks(): Promise<void> {
     getTemplateListMockHandler(({ params }) =>
       templatesOf(String(params.groupId)),
     ),
+    getImportModrinthMockHandler(importedPack),
+    ...modrinthHandlers,
     // `?eulaPending` shows a network whose owner has not accepted the EULA yet, for the setup's screenshots.
     getNetworkGetMockHandler(() =>
       new URLSearchParams(window.location.search).has("eulaPending")

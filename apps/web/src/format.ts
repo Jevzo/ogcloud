@@ -21,10 +21,14 @@ export interface Formats {
   number: (value: number) => string;
   /** A change, with its sign: "+212", "−40", "0". */
   signed: (value: number) => string;
+  /** A large count, shortened: "2.8M". */
+  compact: (value: number) => string;
   /** A size in the largest fitting unit: "812 kB", "1.4 GB". */
   bytes: (value: number) => string;
   /** A time of day, such as a chart's axis labels. */
   clock: (at: Date) => string;
+  /** A date alone: "Nov 12, 2026". */
+  date: (at: Date) => string;
   /** A date with its time: "Nov 12, 2026, 2:07 PM". */
   dateTime: (at: Date) => string;
   /** How long ago, in the largest whole unit: "4 minutes ago". */
@@ -54,6 +58,13 @@ export function useFormat(): Formats {
       hour: "2-digit",
       minute: "2-digit",
     });
+    const compact = new Intl.NumberFormat(i18n.language, {
+      notation: "compact",
+      maximumFractionDigits: 1,
+    });
+    const date = new Intl.DateTimeFormat(i18n.language, {
+      dateStyle: "medium",
+    });
     const dateTime = new Intl.DateTimeFormat(i18n.language, {
       dateStyle: "medium",
       timeStyle: "short",
@@ -79,6 +90,7 @@ export function useFormat(): Formats {
     return {
       number: (value) => number.format(value),
       signed: (value) => signed.format(value),
+      compact: (value) => compact.format(value),
       bytes: (value) => {
         const step = Math.min(
           BYTE_UNITS.length - 1,
@@ -90,6 +102,7 @@ export function useFormat(): Formats {
         return bytes[step]?.format(value / BYTE_STEP ** step) ?? String(value);
       },
       clock: (at) => clock.format(at),
+      date: (at) => date.format(at),
       dateTime: (at) => dateTime.format(at),
       ago: (at, now) => {
         const seconds = Math.round((at.getTime() - now) / SECOND_MS);

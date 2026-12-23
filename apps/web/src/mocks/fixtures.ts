@@ -382,34 +382,64 @@ export const groups: GroupView[] = FLEETS.map((fleet, index) => ({
     image: null,
     storageSize: fleet.type === "STATIC" ? "10Gi" : null,
   },
-})).concat({
-  id: "skywars",
-  type: "DYNAMIC",
-  version: 9,
-  activeTemplateVersionId: null,
-  settings: {
-    profileId: "paper-26.3",
-    scaling: {
-      minOnline: 2,
-      maxInstances: 12,
-      playersPerServer: 16,
-      scaleUpThreshold: 0.75,
-      scaleDownThreshold: 0.25,
-      cooldownSeconds: 45,
+})).concat(
+  {
+    id: "skywars",
+    type: "DYNAMIC",
+    version: 9,
+    activeTemplateVersionId: null,
+    settings: {
+      profileId: "paper-26.3",
+      scaling: {
+        minOnline: 2,
+        maxInstances: 12,
+        playersPerServer: 16,
+        scaleUpThreshold: 0.75,
+        scaleDownThreshold: 0.25,
+        cooldownSeconds: 45,
+      },
+      drainTimeoutSeconds: 30,
+      maintenance: false,
+      resources: {
+        memoryRequest: "2Gi",
+        memoryLimit: "2Gi",
+        cpuRequest: "1",
+        cpuLimit: null,
+      },
+      jvmFlags: "",
+      image: null,
+      storageSize: null,
     },
-    drainTimeoutSeconds: 30,
-    maintenance: false,
-    resources: {
-      memoryRequest: "2Gi",
-      memoryLimit: "2Gi",
-      cpuRequest: "1",
-      cpuLimit: null,
-    },
-    jvmFlags: "",
-    image: null,
-    storageSize: null,
   },
-});
+  {
+    id: "modded",
+    type: "DYNAMIC",
+    version: 2,
+    activeTemplateVersionId: null,
+    settings: {
+      profileId: "fabric-26.3",
+      scaling: {
+        minOnline: 1,
+        maxInstances: 4,
+        playersPerServer: 20,
+        scaleUpThreshold: 0.8,
+        scaleDownThreshold: 0.3,
+        cooldownSeconds: 60,
+      },
+      drainTimeoutSeconds: 60,
+      maintenance: false,
+      resources: {
+        memoryRequest: "4Gi",
+        memoryLimit: "4Gi",
+        cpuRequest: "2",
+        cpuLimit: null,
+      },
+      jvmFlags: "",
+      image: null,
+      storageSize: null,
+    },
+  },
+);
 
 /** A group by id; unknown ids get the first one. */
 export function groupById(id: string): GroupView {
@@ -680,6 +710,11 @@ export function templatesOf(groupId: string): TemplateVersionView[] {
     createdAt: minutesAgo(minutes),
     active,
   });
+  if (groupId === importedPack.payload.groupId)
+    return [
+      { ...version(5, 2, "IMPORT", false), id: importedPack.id },
+      version(4, 60 * 24 * 3, "UPLOAD", true),
+    ];
   return [
     version(3, 45, "PUSH", true),
     version(2, 60 * 26, "UPLOAD", false),
@@ -755,7 +790,37 @@ export const auditEntries: AuditEntryView[] = [
   metadata: {},
 }));
 
+/** An import that ended with notes; its version has the job's id (D-0273). */
+export const importedPack: JobView = {
+  id: "0195b1d2-7c4e-7a10-9f3e-0000000c0005",
+  kind: "template.import",
+  state: "SUCCEEDED",
+  payload: { groupId: "modded", packFormat: "MODRINTH" },
+  completedSteps: 148,
+  totalSteps: 148,
+  message:
+    "Vanilla Perfected: 148 files imported, promote it to use it. Note: the pack asks for fabric-loader 0.19.4, the server runs 0.20.1",
+  createdBy: "user:mira",
+  createdAt: minutesAgo(4),
+  startedAt: minutesAgo(4),
+  finishedAt: minutesAgo(2),
+};
+
 export const jobs: JobView[] = [
+  {
+    id: "0195b1d2-7c4e-7a10-9f3e-0000000c0006",
+    kind: "template.import",
+    state: "RUNNING",
+    payload: { groupId: "modded", packFormat: "MODRINTH" },
+    completedSteps: 61,
+    totalSteps: 94,
+    message: "Adding mods/lithium-fabric-0.21.2+mc26.3.jar",
+    createdBy: "user:mira",
+    createdAt: minutesAgo(1),
+    startedAt: minutesAgo(1),
+    finishedAt: null,
+  },
+  importedPack,
   {
     id: "0195b1d2-7c4e-7a10-9f3e-0000000c0001",
     kind: "group.restart",
