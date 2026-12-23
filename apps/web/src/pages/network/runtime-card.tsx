@@ -1,13 +1,6 @@
 import type { RuntimeProfileView } from "@ogcloud/api-client";
 import { useRuntimeList, useRuntimeRollout } from "@ogcloud/api-client/react";
-import {
-  Card,
-  ConfirmDialog,
-  columnsFor,
-  DataTable,
-  EmptyState,
-  useToast,
-} from "@ogcloud/ui";
+import { Card, columnsFor, DataTable, EmptyState, useToast } from "@ogcloud/ui";
 import { Package, RefreshCw } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,6 +9,7 @@ import { loadFailure, useConfirmFailure } from "../../errors.ts";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan } from "../../permissions.ts";
 import { placeholderRuntime } from "../../placeholders.ts";
+import { RollDialog } from "../../roll-dialog.tsx";
 
 const columns = columnsFor<RuntimeProfileView>();
 
@@ -113,15 +107,15 @@ export function RuntimeCard({ anchor }: { anchor: string }) {
           />
         }
       />
-      <ConfirmDialog
+      <RollDialog
         open={pending.isOpen("rollout")}
         onOpenChange={pending.onOpenChange}
         title={t("network.runtime.confirmTitle", { id })}
         description={t("network.runtime.confirmDescription")}
         confirmLabel={t("network.runtime.rollout")}
-        onConfirm={() =>
+        onConfirm={(batchSize) =>
           rollout
-            .mutateAsync({ profileId: id, data: {} })
+            .mutateAsync({ profileId: id, data: { batchSize } })
             .then(
               () => toast({ message: t("network.runtime.started", { id }) }),
               keepOpen,

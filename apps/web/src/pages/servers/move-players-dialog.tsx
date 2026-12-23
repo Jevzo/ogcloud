@@ -2,7 +2,7 @@ import { useServerTransferAll } from "@ogcloud/api-client/react";
 import { useToast } from "@ogcloud/ui";
 import { useTranslation } from "react-i18next";
 import { useFailureToast } from "../../errors.ts";
-import { GroupPickerDialog } from "../groups/group-picker-dialog.tsx";
+import { MoveDialog } from "../players/move-dialog.tsx";
 
 interface MovePlayersDialogProps {
   open: boolean;
@@ -11,7 +11,7 @@ interface MovePlayersDialogProps {
   groupIds: readonly string[];
 }
 
-/** Sends everyone on a server to another group, placed by the network's routing strategy (D-0101). */
+/** Sends everyone on a server to another group or to one other server. */
 export function MovePlayersDialog({
   open,
   onOpenChange,
@@ -24,22 +24,22 @@ export function MovePlayersDialog({
   const move = useServerTransferAll();
 
   return (
-    <GroupPickerDialog
+    <MoveDialog
       open={open}
       onOpenChange={onOpenChange}
       title={t("servers.move.title", { name: server.name })}
       description={t("servers.move.description")}
-      fieldLabel={t("servers.move.target")}
       submitLabel={t("servers.move.submit")}
       groupIds={groupIds.filter((id) => id !== server.groupId)}
+      fromServerId={server.id}
       busy={move.isPending}
-      onPick={(group) =>
+      onMove={(to, target) =>
         move.mutate(
-          { id: server.id, data: { groupId: group } },
+          { id: server.id, data: to },
           {
             onSuccess: () => {
               toast({
-                message: t("servers.move.done", { name: server.name, group }),
+                message: t("servers.move.done", { name: server.name, target }),
               });
               onOpenChange(false);
             },

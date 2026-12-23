@@ -3,6 +3,7 @@ import { Button, Card, KpiTile, Loading, PageHeader, Value } from "@ogcloud/ui";
 import { Link, useParams } from "@tanstack/react-router";
 import {
   ArrowRightLeft,
+  LogOut,
   OctagonX,
   ServerOff,
   Square,
@@ -81,18 +82,28 @@ export function ServerPage() {
           ],
         ]
       : []),
-    ...(actions.can.command
-      ? [
-          [
+    [
+      ...(actions.can.players
+        ? [
+            {
+              label: t("servers.actions.kick"),
+              icon: LogOut,
+              danger: true,
+              onSelect: () => actions.open("kick", ref),
+            },
+          ]
+        : []),
+      ...(actions.can.command
+        ? [
             {
               label: t("servers.actions.kill"),
               icon: OctagonX,
               danger: true,
               onSelect: () => actions.open("kill", ref),
             },
-          ],
-        ]
-      : []),
+          ]
+        : []),
+    ],
   ];
 
   return (
@@ -105,26 +116,25 @@ export function ServerPage() {
             <>
               <MoreMenu groups={more} />
               {actions.can.command ? (
-                <>
-                  <Button
-                    icon={SquareTerminal}
-                    onClick={() => actions.open("command", ref)}
-                  >
-                    {t("servers.actions.command")}
-                  </Button>
-                  <Button
-                    icon={ArrowRightLeft}
-                    onClick={() => actions.open("move", ref)}
-                  >
-                    {t("servers.actions.move")}
-                  </Button>
-                  <Button
-                    icon={Square}
-                    onClick={() => actions.open("stop", ref)}
-                  >
-                    {t("servers.actions.stop")}
-                  </Button>
-                </>
+                <Button
+                  icon={SquareTerminal}
+                  onClick={() => actions.open("command", ref)}
+                >
+                  {t("servers.actions.command")}
+                </Button>
+              ) : null}
+              {actions.can.players ? (
+                <Button
+                  icon={ArrowRightLeft}
+                  onClick={() => actions.open("move", ref)}
+                >
+                  {t("servers.actions.move")}
+                </Button>
+              ) : null}
+              {actions.can.command ? (
+                <Button icon={Square} onClick={() => actions.open("stop", ref)}>
+                  {t("servers.actions.stop")}
+                </Button>
               ) : null}
             </>
           }

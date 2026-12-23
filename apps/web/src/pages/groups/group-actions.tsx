@@ -32,6 +32,7 @@ import { useConfirmFailure, useFailureToast } from "../../errors.ts";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
+import { RollDialog } from "../../roll-dialog.tsx";
 
 /** What the actions need to know about a group, from the overview or the groups list. */
 export interface GroupState {
@@ -83,7 +84,8 @@ function useGroupMutations(restoreOutcome: RestoreOutcome) {
       ...settle,
     }),
     restart: useMutation({
-      mutationFn: (id: string) => restart(id, {}),
+      mutationFn: (roll: { id: string; batchSize: number }) =>
+        restart(roll.id, { batchSize: roll.batchSize }),
       ...settle,
     }),
     resume: useMutation({ mutationFn: (id: string) => resume(id), ...settle }),
@@ -228,15 +230,15 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
             )
         }
       />
-      <ConfirmDialog
+      <RollDialog
         open={confirming.isOpen("restart")}
         onOpenChange={confirming.onOpenChange}
         title={t("groups.confirm.restartTitle", { id })}
         description={t("groups.confirm.restartDescription", { id })}
         confirmLabel={t("groups.actions.restart")}
-        onConfirm={() =>
+        onConfirm={(batchSize) =>
           mutations.restart
-            .mutateAsync(id)
+            .mutateAsync({ id, batchSize })
             .then(done(t("groups.actions.restarting", { id })), keepOpen)
         }
       />
