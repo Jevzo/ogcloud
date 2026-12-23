@@ -8,15 +8,20 @@ import { eventually } from "../wait.ts";
 // Players come in through the load balancer and the proxies (D-0118) and land in the network's default group.
 const { context, players } = scenario();
 
-test("a current client joins through the load balancer and lands in the lobby", async () => {
+test("a current client joins through the load balancer, lands in the lobby and sees its rank team", async () => {
   const name = playerName("join");
-  players.push(await join(context.target, name, CURRENT_VERSION));
+  const player = await join(context.target, name, CURRENT_VERSION);
+  players.push(player);
 
   assert.equal(
     await eventually(`${name} to be on a backend`, () =>
       groupOf(context.api, name),
     ),
     GROUPS.lobby,
+  );
+  await eventually(
+    `${name} to see its rank team in the tablist`,
+    () => player.bot.teamMap[name],
   );
 });
 

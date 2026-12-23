@@ -9,8 +9,7 @@ import io.ogwars.cloud.text.colorOf
 import java.util.UUID
 
 /**
- * The teams each viewer's tablist shows players in: a platform's scoreboards, or team packets where it has no
- * per-player scoreboards (Folia, Fabric and NeoForge).
+ * The teams each viewer's tablist shows players in: a scoreboard per player on 1.8.8, team packets everywhere else.
  */
 interface TeamBoards<P> {
     /** [viewer] gets an empty board of its own. */

@@ -17,6 +17,7 @@ class OgCloudLegacyPaper : JavaPlugin() {
                     this,
                     LegacyLine(this),
                     LegacyNpcPackets(),
+                    ScoreboardTeams(server),
                     description.version,
                 ).also { node = it }
             started.start(

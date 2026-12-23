@@ -1,13 +1,14 @@
 package io.ogwars.cloud.paper
 
+import io.ogwars.cloud.bukkit.BukkitPlayers
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
+import io.ogwars.cloud.node.core.format.TeamTablist
 import io.ogwars.cloud.node.core.permission.Rank
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
 import io.ogwars.cloud.text.Color
-import io.ogwars.cloud.text.RichText
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -18,6 +19,7 @@ import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextColor
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
+import org.bukkit.entity.Player
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
@@ -25,7 +27,6 @@ import java.util.UUID
 
 class PaperAdapterTest {
     private val server = MockBukkit.mock()
-    private val plugin = MockBukkit.createMockPlugin()
     private val steve = server.addPlayer("Steve")
     private val admins =
         PermissionGroup
@@ -83,22 +84,26 @@ class PaperAdapterTest {
     }
 
     @Test
-    fun `teams get the group's prefix as a component and the nearest named colour of the name's`() {
-        val team = server.scoreboardManager.newScoreboard.registerNewTeam("t")
-        val line = PaperLine(plugin)
+    fun `teams name their members in the nearest named colour, white without one`() {
+        teamColor(Color.Hex(0xff5555)) shouldBe NamedTextColor.RED
+        teamColor(null) shouldBe NamedTextColor.WHITE
+    }
 
-        line.styleTeam(team, RichText.parseValid(admins.tabPrefix), Color.Hex(0xff5555))
+    @Test
+    fun `rank teams never touch the server's scoreboards, as each change there rebuilds every locator bar`() {
+        val alex = server.addPlayer("Alex")
+        ranks[steve.uniqueId] = Rank(PlayerProfile.getDefaultInstance(), admins)
+        val main = server.scoreboardManager.mainScoreboard
+        val told = mutableListOf<Player>()
 
-        // The prefix keeps its hex colours; the team colour is a named one (D-0206).
-        team.prefix() shouldBe
-            Component
-                .text()
-                .append(Component.text("[", TextColor.color(0x000000)))
-                .append(Component.text("A", TextColor.color(0x808080)))
-                .append(Component.text("]", TextColor.color(0xffffff)))
-                .build()
-        team.color() shouldBe NamedTextColor.RED
-        line.styleTeam(team, RichText.plain(""), null)
-        team.color() shouldBe NamedTextColor.WHITE
+        TeamTablist(
+            BukkitPlayers(server),
+            packetTeams { to, _ -> told += to },
+            StoredTexts(),
+        ) { ranks[it] }.enable(true)
+
+        told.toSet() shouldBe setOf(steve, alex)
+        listOf(steve, alex).map { it.scoreboard } shouldBe listOf(main, main)
+        main.teams shouldBe emptySet()
     }
 }

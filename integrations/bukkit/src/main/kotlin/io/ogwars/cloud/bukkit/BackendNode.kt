@@ -28,16 +28,16 @@ import java.util.logging.Logger
 
 /**
  * Everything a Paper, Folia or PandaSpigot server runs while it is up, connected to the gateway (D-0008). The plugins
- * bring only their [BukkitLine], NPC packets and the listeners that differ (D-0138); Folia also its own [ticks] and
- * team [boards] (D-0135).
+ * bring only their [BukkitLine], NPC packets, tablist team [boards] and the listeners that differ (D-0138); Folia also its
+ * own [ticks] (D-0135).
  */
 class BackendNode(
     private val plugin: Plugin,
     private val line: BukkitLine,
     npcPackets: NpcPackets<User>,
+    boards: TeamBoards<Player>,
     integrationVersion: String,
     private val ticks: TickSource = TickSampler(),
-    boards: TeamBoards<Player> = ScoreboardBoards(plugin.server, line),
 ) : AutoCloseable {
     private val server = plugin.server
     private val pod = NodePod(NodeType.NODE_TYPE_BACKEND, integrationVersion)
