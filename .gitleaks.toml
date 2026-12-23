@@ -6,3 +6,7 @@ useDefault = true
 [[allowlists]]
 description = "Git-ignored build output"
 paths = ['''(^|/)build/''']
+
+[[allowlists]]
+description = "Git-ignored downloads and logs: Terraform's module cache and the Playwright MCP's browser logs"
+paths = ['''(^|/)\.terraform/''', '''^\.playwright-mcp/''']
