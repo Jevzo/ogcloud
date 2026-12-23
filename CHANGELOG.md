@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.0.0-alpha.8](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.7...v2.0.0-alpha.8) (2026-12-23)
+
+
+### Features
+
+* import CurseForge server packs as templates ([#129](https://github.com/Jevzo/ogcloud/issues/129)) ([da65364](https://github.com/Jevzo/ogcloud/commit/da6536405129681cba92a2934cacb989e91eb671))
+* import Modrinth modpacks as templates ([#126](https://github.com/Jevzo/ogcloud/issues/126)) ([3721a33](https://github.com/Jevzo/ogcloud/commit/3721a33ec7497215aeee2eb05dab177cb98137f0))
+
+
+### Bug Fixes
+
+* **images:** leave 700 MB of a server's memory beside its heap ([e4ad286](https://github.com/Jevzo/ogcloud/commit/e4ad286f265f8e93ec33dab4d6b30e19f0ea2851))
+
 ## [2.0.0-alpha.7](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.6...v2.0.0-alpha.7) (2026-12-22)
 
 
