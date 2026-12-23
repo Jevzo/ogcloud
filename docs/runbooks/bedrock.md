@@ -40,8 +40,8 @@ Players see the UDP address. Keep Geyser on a node of its own (`bedrock.nodePool
 ## How many players
 
 One Geyser at the default 2 GiB limit held 95 players standing in one spot, the worst case, with 1.4 to 1.75 GiB and
-about 1.4 cores (measured on k3d on a laptop, not on Hetzner). At 1 GiB it held 60 safely and once ran out of heap near
-90. Out of heap, it exits and restarts, and its players rejoin.
+about 1.4 cores (measured on k3d on a laptop, not on Hetzner). At 1 GiB it held 78, and ran out of heap near 90 in
+one of two runs. Out of heap, it exits and restarts, and its players rejoin.
 
 For more players, raise `bedrock.resources.limits.memory`, or `bedrock.replicas`: joins spread over the replicas. The Hetzner
 module runs one Geyser; its node has 2 vCPUs and 4 GB by default, and `bedrock.server_type` names a larger one.
