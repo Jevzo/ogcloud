@@ -87,7 +87,8 @@ USER 1000:1000
 # The way in for Bedrock players (D-0286); the chart starts it, not the controller, and mounts a network's own Geyser build
 # over the server directory (D-0284). Below 2 GB the JVM would choose the serial collector and its long pauses.
 FROM base AS geyser
-ENV DEFAULT_JVM_FLAGS="-XX:+UseG1GC -XX:MaxGCPauseMillis=50 --enable-native-access=ALL-UNNAMED"
+# Out of heap, Geyser would run on with some of its threads gone; the pod's restart is faster.
+ENV DEFAULT_JVM_FLAGS="-XX:+UseG1GC -XX:MaxGCPauseMillis=50 -XX:+ExitOnOutOfMemoryError --enable-native-access=ALL-UNNAMED"
 ENV SERVER_ARGS="-jar /opt/ogcloud/server/server.jar --nogui"
 EXPOSE 19132/tcp 19133/udp
 USER 1000:1000
