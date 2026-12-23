@@ -9,6 +9,7 @@ import {
   playerOnline,
   playerTransfer,
   serverGet,
+  serverList,
 } from "@ogcloud/api-client";
 import { asClient, expectStatus } from "./api.ts";
 import { leave, type Player } from "./bots.ts";
@@ -16,6 +17,9 @@ import { trustInternalCa } from "./cluster.ts";
 import { loadState, type SeedState } from "./state.ts";
 import { type Target, targetFromEnv } from "./target.ts";
 import { eventually } from "./wait.ts";
+
+/** How long a server may take to start on a busy test node. */
+export const SERVER_START_MS = 300_000;
 
 /** What every scenario starts from: the target, the seed's logins, and the API as the suite's machine client. */
 export interface Suite {
@@ -106,7 +110,28 @@ export async function groupOf(
   ).groupId;
 }
 
-/** Moves the named player to [groupId] through the API and waits until they are there. */
+/** The id of a server of [groupId], once one runs. */
+export async function runningServer(
+  api: Call,
+  groupId: string,
+): Promise<string> {
+  const { id } = await eventually(
+    `a ${groupId} server to run`,
+    async () =>
+      expectStatus(
+        await serverList({ groupId }, api),
+        200,
+        "Listing the servers",
+      ).find(({ state }) => state === "RUNNING"),
+    SERVER_START_MS,
+  );
+  return id;
+}
+
+/**
+ * Moves the named player to [groupId] through the API and waits until they are there. The group may have no server for
+ * a while: on a full test node, one more lobby pushes a lower-priority server off, and nobody can move there meanwhile.
+ */
 export async function moveTo(
   api: Call,
   name: string,
@@ -115,6 +140,7 @@ export async function moveTo(
   const player = await eventually(`${name} to be online`, () =>
     onlinePlayer(api, name),
   );
+  await runningServer(api, groupId);
   expectStatus(
     await playerTransfer(player.uuid, { groupId }, api),
     202,

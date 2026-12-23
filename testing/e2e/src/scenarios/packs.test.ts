@@ -6,7 +6,6 @@ import {
   importUpload,
   type JobView,
   jobGet,
-  serverList,
   serverStop,
   templateList,
   templatePromote,
@@ -14,7 +13,7 @@ import {
 import { expectStatus } from "../api.ts";
 import { kubectl } from "../cluster.ts";
 import { GROUPS } from "../seed.ts";
-import { scenario } from "../suite.ts";
+import { runningServer, SERVER_START_MS, scenario } from "../suite.ts";
 import { eventually } from "../wait.ts";
 import { zip } from "../zip.ts";
 
@@ -25,7 +24,6 @@ const LITHIUM_NEOFORGE = "30ONJwHt";
 /** Simple Voice Chat for Lunar Client: three server files and an older loader. */
 const SMALL_PACK = "qoQUxPAZ";
 const GAME_NAMESPACE = "ogcloud-servers";
-const START_TIMEOUT_MS = 300_000;
 const { context } = scenario();
 
 test("an uploaded pack's mod and config run on the group's next server", async () => {
@@ -172,7 +170,7 @@ async function serverWith(groupId: string, job: JobView): Promise<string> {
     200,
     "Promoting the imported version",
   );
-  const before = await runningServer(groupId);
+  const before = await runningServer(context.api, groupId);
   expectStatus(
     await serverStop(before, context.api),
     202,
@@ -181,29 +179,12 @@ async function serverWith(groupId: string, job: JobView): Promise<string> {
   const server = await eventually(
     "a server with the pack to run",
     async () => {
-      const id = await runningServer(groupId);
+      const id = await runningServer(context.api, groupId);
       return id === before ? undefined : id;
     },
-    START_TIMEOUT_MS,
+    SERVER_START_MS,
   );
   return `${groupId}-${server.replaceAll("-", "")}`;
-}
-
-/** The one server of [groupId], once it runs. */
-async function runningServer(groupId: string): Promise<string> {
-  const { id } = await eventually(
-    `the ${groupId} server to run`,
-    async () => {
-      const servers = expectStatus(
-        await serverList({ groupId }, context.api),
-        200,
-        "Listing the servers",
-      );
-      return servers.find(({ state }) => state === "RUNNING");
-    },
-    START_TIMEOUT_MS,
-  );
-  return id;
 }
 
 /** The index entry of a mod's file, as Modrinth describes it. */

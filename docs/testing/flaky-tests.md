@@ -30,6 +30,7 @@ whose runs left no log.
 | Scenario | Count | Dates (2026) | What it shows | Status |
 |---|---|---|---|---|
 | a gradient prefix reaches 1.16+ clients in hex and 1.8 clients in named colours | 4 | 11-16, 12-19 ×3 | Failed after 123 s on 11-16 | Open; 12-19's came with the node freeze |
+| a Bedrock player's rank shows to them and to Java players | 1 | 12-23 | Geyser reached the load balancer's internal port and was cut off 5 ms later (`End of stream`), run 51448529569. The proxy's log of that minute was gone, since a later scenario had replaced it. The same happened once in about 1,000 joins on a local k3d | Open |
 
 ## CI infrastructure
 
