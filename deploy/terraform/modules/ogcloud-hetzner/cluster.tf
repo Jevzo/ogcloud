@@ -1,6 +1,19 @@
 # kube-hetzner, its options read for its pinned release (AGENTS.md §14, D-0255). platform-deps.yaml owns Traefik,
 # cert-manager and the Gateway API CRDs, so kube-hetzner installs no ingress and no cert-manager.
 
+locals {
+  # Bedrock's pool stays last: kube-hetzner numbers the pools' subnets by position.
+  agent_nodepools = concat([{
+    name              = "system"
+    server_type       = var.system_pool.server_type
+    location          = var.location
+    labels            = ["${local.pool_label}=system"]
+    taints            = []
+    count             = var.system_pool.count
+    delete_protection = var.delete_protection
+  }], local.bedrock_pools)
+}
+
 module "kube_hetzner" {
   source  = "kube-hetzner/kube-hetzner/hcloud"
   version = "3.4.0"
@@ -69,16 +82,7 @@ module "kube_hetzner" {
     delete_protection = var.delete_protection
   }]
 
-  # Bedrock's pool stays last: kube-hetzner numbers the pools' subnets by position.
-  agent_nodepools = concat([{
-    name              = "system"
-    server_type       = var.system_pool.server_type
-    location          = var.location
-    labels            = ["${local.pool_label}=system"]
-    taints            = []
-    count             = var.system_pool.count
-    delete_protection = var.delete_protection
-  }], local.bedrock_pools)
+  agent_nodepools = local.agent_nodepools
 
   # The chart's controller.pods.gamePool matches these (D-0047).
   autoscaler_nodepools = [{

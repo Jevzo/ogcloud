@@ -239,7 +239,7 @@ run "has_no_bedrock_node_unless_asked" {
   command = apply
 
   assert {
-    condition     = output.bedrock == null && length(hcloud_primary_ip.bedrock) == 0 && length(hcloud_firewall.bedrock) == 0 && length(local.bedrock_pools) == 0
+    condition     = output.bedrock == null && length(hcloud_primary_ip.bedrock) == 0 && length(hcloud_firewall.bedrock) == 0 && local.agent_nodepools[*].name == ["system"]
     error_message = "Bedrock is off, but its node costs money (D-0283)"
   }
 }
@@ -251,14 +251,25 @@ run "gives_bedrock_a_node_of_its_own_that_players_reach" {
     bedrock = { enabled = true }
   }
 
+  # kube-hetzner numbers the pools' subnets by position, so turning Bedrock on may only add one at the end.
   assert {
-    condition     = local.bedrock_pools[0].primary_ipv4_id == 400 && local.bedrock_pools[0].extra_firewall_ids == [500] && local.bedrock_pools[0].count == 1
+    condition     = local.agent_nodepools[*].name == ["system", "bedrock"]
+    error_message = "the system nodes would move to another subnet, or Bedrock gets no node"
+  }
+
+  assert {
+    condition     = local.agent_nodepools[1].primary_ipv4_id == 400 && local.agent_nodepools[1].extra_firewall_ids == [500] && local.agent_nodepools[1].count == 1
     error_message = "the node has neither its own address nor its firewall"
   }
 
   assert {
-    condition     = local.bedrock_pools[0].labels == ["ogcloud.io/pool=bedrock"] && local.bedrock_pools[0].taints == ["ogcloud.io/pool=bedrock:NoSchedule"]
+    condition     = local.agent_nodepools[1].labels[0] == "ogcloud.io/pool=bedrock" && local.agent_nodepools[1].taints == ["ogcloud.io/pool=bedrock:NoSchedule"]
     error_message = "other pods could run on the node whose address players see"
+  }
+
+  assert {
+    condition     = contains(local.agent_nodepools[1].labels, "node.kubernetes.io/exclude-from-external-load-balancers=true")
+    error_message = "the load balancers send Java players and the dashboard through the node whose address players see (D-0283)"
   }
 
   assert {
@@ -371,6 +382,17 @@ run "refuses_backups_beside_the_data" {
   }
 
   expect_failures = [var.buckets]
+}
+
+run "refuses_a_geyser_whose_port_the_firewall_keeps_shut" {
+  command = plan
+
+  variables {
+    bedrock = { enabled = true }
+    values  = ["bedrock: {replicas: 2}"]
+  }
+
+  expect_failures = [var.values]
 }
 
 run "refuses_an_even_control_plane" {

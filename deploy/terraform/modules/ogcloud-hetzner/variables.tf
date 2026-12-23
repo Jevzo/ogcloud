@@ -237,6 +237,11 @@ variable "values" {
   type        = list(string)
   default     = []
   nullable    = false
+
+  validation {
+    condition     = alltrue([for values in var.values : try(yamldecode(values).bedrock.replicas, 1) == 1])
+    error_message = "bedrock.replicas must stay 1: the firewall of Bedrock's one node opens one Geyser's port. A larger bedrock.server_type and bedrock.resources hold more players."
+  }
 }
 
 variable "kured_window" {
