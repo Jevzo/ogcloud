@@ -172,6 +172,16 @@ func TestANetworksOwnBuildsReplaceThePinnedOnes(t *testing.T) {
 	}
 }
 
+// The game's server list takes its second line from Geyser when the network's text has only one.
+func TestGeyserGoesByTheNetworksName(t *testing.T) {
+	config := geyserConfig(t, render(t, bedrockValues, valuesFile(t, "bedrock: {serverName: Skyline}")), 0)
+	for _, path := range [][]string{{"gameplay", "server-name"}, {"motd", "secondary-motd"}} {
+		if got := get(config, path...); got != "Skyline" {
+			t.Errorf("%s is %v", strings.Join(path, "."), got)
+		}
+	}
+}
+
 func TestHalfSetBedrockIsRefused(t *testing.T) {
 	for name, test := range map[string]struct{ set, want string }{
 		"no address":        {"bedrock.advertiseAddresses=null", "advertiseAddresses is required"},

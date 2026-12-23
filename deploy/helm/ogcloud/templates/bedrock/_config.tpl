@@ -23,6 +23,7 @@ java:
   port: 25566
   auth-type: floodgate
 motd:
+  secondary-motd: {{ $bedrock.serverName | quote }}
   passthrough-motd: true
   passthrough-player-counts: true
 gameplay:
