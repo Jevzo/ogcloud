@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.0.0-alpha.9](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.8...v2.0.0-alpha.9) (2026-12-23)
+
+
+### Features
+
+* **web:** import modpacks from the dashboard ([#132](https://github.com/Jevzo/ogcloud/issues/132)) ([2dac63d](https://github.com/Jevzo/ogcloud/commit/2dac63d8afef88a6cac0053893331fd45aa3f7f6))
+
+
+### Bug Fixes
+
+* **images:** return freed native memory, proxies need 768 MiB ([#131](https://github.com/Jevzo/ogcloud/issues/131)) ([43574cf](https://github.com/Jevzo/ogcloud/commit/43574cf81a1f0d37fed8e0be3f8bde395a97b564))
+* **paper:** send rank teams as packets, not scoreboards ([#130](https://github.com/Jevzo/ogcloud/issues/130)) ([29044d4](https://github.com/Jevzo/ogcloud/commit/29044d46e6422aca8878937da6119228fb48662b))
+
 ## [2.0.0-alpha.8](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.7...v2.0.0-alpha.8) (2026-12-23)
 
 
