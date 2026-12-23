@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"os"
 
@@ -53,4 +54,12 @@ func install(ctx context.Context, client *http.Client, root *os.Root, name strin
 		return fmt.Errorf("install %s: %w", name, err)
 	}
 	return nil
+}
+
+// Fetch puts the file at url into root as name, checked against its hash: a build of Geyser a network names itself
+// (D-0284). It retries like Loader.Run.
+func Fetch(ctx context.Context, client *http.Client, root *os.Root, name, url, sha256 string, logger *slog.Logger) error {
+	return retry(ctx, logger, func(ctx context.Context) error {
+		return install(ctx, client, root, name, &nodev1.Download{Url: url, Sha256: sha256})
+	})
 }

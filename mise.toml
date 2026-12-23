@@ -277,12 +277,14 @@ for module in $(go list -m -f '{% raw %}{{.Dir}}{% endraw %}'); do
   else
     # One command per line: set -e ignores a failure inside an && list.
     go vet ./...
-    go test -race ./...
+    go test -race $(go list ./... | grep -v /deploytest$)
     golangci-lint run ./...
   fi
 done
-# The gateway's contract-test variant (T-0510) only compiles with its build tag.
 cd "{{config_root}}/data-plane"
+# These test the chart and the install scripts, whose changes Go's test cache does not see outside the module.
+go test -race -count=1 ./deploytest
+# The gateway's contract-test variant (T-0510) only compiles with its build tag.
 go vet -tags contracttest ./cmd/gateway
 golangci-lint run --build-tags contracttest ./cmd/gateway/...
 """
@@ -473,9 +475,10 @@ for module in $(go list -m -f '{% raw %}{{.Dir}}{% endraw %}'); do
     (cd "$module" && govulncheck ./...)
   fi
 done
-# build/charts caches the third-party charts check:chart renders; their operators' RBAC is upstream's.
+# build/charts caches the third-party charts check:chart renders; their operators' RBAC is upstream's, as are the
+# manifests in Terraform's module cache.
 trivy fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 --skip-dirs node_modules \
-  --skip-dirs build/charts --quiet .
+  --skip-dirs build/charts --skip-dirs '**/.terraform' --quiet .
 """
 
 [tasks."check:actions"]

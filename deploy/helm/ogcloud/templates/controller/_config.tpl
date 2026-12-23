@@ -39,6 +39,15 @@ ogcloud:
         game: {{ .Values.priorityClasses.game.name }}
     runtime:
       proxy-online-mode: {{ .Values.minecraft.proxyOnlineMode }}
+    bedrock:
+      enabled: {{ .Values.bedrock.enabled }}
+      {{- with .Values.bedrock.floodgate }}
+      {{- if include "ogcloud.bedrockBuild" (dict "name" "floodgate" "build" .) }}
+      floodgate:
+        url: {{ .url }}
+        sha256: {{ .sha256 | quote }}
+      {{- end }}
+      {{- end }}
     imports:
       max-size: {{ .Values.controller.imports.maxSize }}
       max-files: {{ int .Values.controller.imports.maxFiles }}

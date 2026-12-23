@@ -190,6 +190,33 @@ func TestPermanentFailuresAreNotRetried(t *testing.T) {
 	}
 }
 
+func TestAPinnedBuildIsFetchedByItsHashAlone(t *testing.T) {
+	jar := []byte("geyser")
+	server := storage(t, map[string][]byte{"/geyser.jar": jar})
+	tests := map[string]struct {
+		sha256, installed string
+		wantErr           error
+	}{
+		"the named build": {sum(jar), "geyser", nil},
+		"another build":   {sum([]byte("other")), "", ErrPermanent},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			root, dir := dataRoot(t)
+
+			err := Fetch(context.Background(), server.Client(), root, "server.jar", server.URL+"/geyser.jar", tt.sha256, quiet())
+
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("Fetch() error = %v, want %v", err, tt.wantErr)
+			}
+			installed, _ := os.ReadFile(filepath.Join(dir, "server.jar")) //nolint:gosec // G304: the test's own directory.
+			if string(installed) != tt.installed {
+				t.Errorf("installed %q, want %q", installed, tt.installed)
+			}
+		})
+	}
+}
+
 func TestBundleFilesTheCatalogDroppedAreRemoved(t *testing.T) {
 	jar := []byte("via")
 	server := storage(t, map[string][]byte{"/jar": jar})

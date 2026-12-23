@@ -1,6 +1,7 @@
 package io.ogwars.cloud.controller.lifecycle
 
 import io.ogwars.cloud.controller.TestValkey
+import io.ogwars.cloud.controller.config.BedrockProperties
 import io.ogwars.cloud.controller.config.LifecycleProperties
 import io.ogwars.cloud.controller.config.PodProperties
 import io.ogwars.cloud.controller.kube.PodSpecBuilder
@@ -32,7 +33,11 @@ class LifecycleFixture(
     val policy = LifecyclePolicy(properties.timeouts)
     val breaker = CrashLoopBreaker(failures, CrashLoopPolicy(properties.crashLoop), properties, events, clock)
     val lifecycle = LifecycleService(servers, groupStore, pods, events, breaker, policy, clock)
-    val builder = PodSpecBuilder(PodProperties("ghcr.io/jevzo/ogcloud", "2.0.0", "ogcloud-gateway.ogcloud.svc:9443"))
+    val builder =
+        PodSpecBuilder(
+            PodProperties("ghcr.io/jevzo/ogcloud", "2.0.0", "ogcloud-gateway.ogcloud.svc:9443"),
+            BedrockProperties(),
+        )
 
     init {
         TestValkey.flush()

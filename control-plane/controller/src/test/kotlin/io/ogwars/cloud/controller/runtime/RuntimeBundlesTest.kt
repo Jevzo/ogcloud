@@ -2,6 +2,7 @@ package io.ogwars.cloud.controller.runtime
 
 import io.ogwars.cloud.contracts.internal.v1.RuntimeBundle
 import io.ogwars.cloud.controller.TestValkey
+import io.ogwars.cloud.controller.config.BedrockProperties
 import io.ogwars.cloud.controller.config.RuntimeProperties
 import io.ogwars.cloud.controller.lifecycle.LifecycleFixture
 import io.ogwars.cloud.domain.group.GroupType
@@ -16,6 +17,7 @@ import io.ogwars.cloud.livestate.ValkeyReadModelStore
 import io.ogwars.cloud.persistence.JdbcJobStore
 import io.ogwars.cloud.persistence.JsonCodec
 import io.ogwars.cloud.persistence.TestDatabase
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -39,7 +41,8 @@ class RuntimeBundlesTest {
     private val pluginsDir = Files.createTempDirectory("ogcloud-plugins")
     private val viaUrl = URI("https://cdn.modrinth.com/data/test/ViaVersion.jar")
     private var viaBytes = "via-1".toByteArray()
-    private var viaSha512 = sha512(viaBytes)
+    private var viaAlgorithm = Digests.SHA_512
+    private var viaHash = digest("SHA-512", viaBytes)
     private val downloads = mutableListOf<URI>()
 
     // The real catalog pins real jars; these tests plan a Velocity bundle with their own bytes and hashes.
@@ -50,7 +53,7 @@ class RuntimeBundlesTest {
             } else {
                 listOf(
                     BundleSource.LocalFile("plugins/ogcloud-velocity.jar", pluginsDir.resolve("ogcloud-velocity.jar")),
-                    BundleSource.Download("plugins/ViaVersion.jar", viaUrl, viaSha512),
+                    BundleSource.Download("plugins/ViaVersion.jar", viaUrl, viaAlgorithm, viaHash),
                     BundleSource.Generated(
                         "velocity.toml",
                         GeneratedConfigs.velocityToml(onlineMode = true).toByteArray(),
@@ -150,6 +153,24 @@ class RuntimeBundlesTest {
             listOf(JobKinds.BUNDLE_ROLLOUT to "velocity-4.3.0")
     }
 
+    // A network may name a build by a link whose bytes change, such as "latest" (D-0284).
+    @Test
+    fun `a new hash behind the same link is downloaded again`() {
+        viaAlgorithm = Digests.SHA_256
+        viaHash = digest("SHA-256", viaBytes)
+        bundles.runOnce()
+
+        viaBytes = "via-2".toByteArray()
+        viaHash = digest("SHA-256", viaBytes)
+        bundles.runOnce()
+
+        RuntimeBundle
+            .parseFrom(readModels.get(ReadModelKind.RUNTIME_BUNDLE, "velocity-4.3.0"))
+            .artifactsList
+            .single { it.path == "plugins/ViaVersion.jar" }
+            .sha256 shouldBe viaHash
+    }
+
     @Test
     fun `a rollout that failed to be queued is queued by the next run`() {
         bundles.runOnce()
@@ -179,7 +200,7 @@ class RuntimeBundlesTest {
 
     @Test
     fun `a download that does not match the pinned hash is not stored`() {
-        viaSha512 = "0".repeat(128)
+        viaHash = "0".repeat(128)
 
         bundles.runOnce()
 
@@ -215,7 +236,7 @@ class RuntimeBundlesTest {
     @Test
     fun `the Velocity bundle carries the configured online mode`() {
         val toml =
-            CatalogBundlePlan(RuntimeProperties(proxyOnlineMode = false))
+            CatalogBundlePlan(RuntimeProperties(proxyOnlineMode = false), BedrockProperties())
                 .sourcesFor(RuntimeProfiles.ALL.first { it.platform == Platform.VELOCITY })
                 .filterIsInstance<BundleSource.Generated>()
                 .single { it.path == "velocity.toml" }
@@ -227,11 +248,68 @@ class RuntimeBundlesTest {
 
     @Test
     fun `a platform's bundle holds its integration's jar in its bundle directory`() {
-        CatalogBundlePlan(RuntimeProperties())
+        CatalogBundlePlan(RuntimeProperties(), BedrockProperties())
             .sourcesFor(RuntimeProfiles.ALL.first { it.platform == Platform.FOLIA })
             .map { it.path } shouldContainExactlyInAnyOrder
             listOf("plugins/ogcloud-paper.jar", "plugins/packetevents.jar")
     }
 
-    private fun sha512(bytes: ByteArray) = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-512").digest(bytes))
+    @Test
+    fun `only proxies carry Floodgate, and only while Bedrock is on`() {
+        val on = CatalogBundlePlan(RuntimeProperties(), BedrockProperties(enabled = true))
+        val off = CatalogBundlePlan(RuntimeProperties(), BedrockProperties())
+        val withFloodgate =
+            { plan: BundlePlan ->
+                RuntimeProfiles.ALL
+                    .filter { profile -> plan.sourcesFor(profile).any { "floodgate" in it.path } }
+                    .map { it.platform }
+            }
+
+        withFloodgate(on) shouldBe listOf(Platform.VELOCITY)
+        withFloodgate(off) shouldBe emptyList()
+    }
+
+    @Test
+    fun `Floodgate comes from the catalog unless the network names a build of its own`() {
+        val own = BedrockProperties.Build(URI("https://example.com/floodgate.jar"), "a".repeat(64))
+
+        floodgateJar(BedrockProperties(enabled = true)) shouldBe
+            BundleSource.Download(
+                "plugins/floodgate.jar",
+                URI(RuntimeProfiles.FLOODGATE_URL),
+                Digests.SHA_256,
+                RuntimeProfiles.FLOODGATE_SHA256,
+            )
+        floodgateJar(BedrockProperties(enabled = true, floodgate = own)) shouldBe
+            BundleSource.Download("plugins/floodgate.jar", own.url, Digests.SHA_256, own.sha256)
+    }
+
+    @Test
+    fun `Floodgate reads the mounted key and links no accounts`() {
+        val config = GeneratedConfigs.floodgateConfig()
+
+        config shouldContain "key-file-name: \"/var/run/secrets/ogcloud/floodgate/key.pem\""
+        config shouldContain "username-prefix: \".\""
+        config shouldContain "enable-global-linking: false"
+    }
+
+    @Test
+    fun `a Floodgate build needs https and a whole hash`() {
+        shouldThrow<IllegalArgumentException> {
+            BedrockProperties.Build(URI("http://example.com/floodgate.jar"), "a".repeat(64))
+        }
+        shouldThrow<IllegalArgumentException> {
+            BedrockProperties.Build(URI("https://example.com/floodgate.jar"), "abc")
+        }
+    }
+
+    private fun floodgateJar(bedrock: BedrockProperties) =
+        CatalogBundlePlan(RuntimeProperties(), bedrock)
+            .sourcesFor(RuntimeProfiles.ALL.first { it.platform == Platform.VELOCITY })
+            .single { it.path == "plugins/floodgate.jar" }
+
+    private fun digest(
+        algorithm: String,
+        bytes: ByteArray,
+    ) = HexFormat.of().formatHex(MessageDigest.getInstance(algorithm).digest(bytes))
 }

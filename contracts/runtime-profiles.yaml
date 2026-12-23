@@ -228,6 +228,23 @@ plugins:
     url: https://cdn.modrinth.com/data/lzVo0Dll/versions/SxNeefOw/fabric-permissions-api-0.7.2.jar
     sha512: 35a52f4be6da34d43e7f0b1b6852f774b95a5ce64466837551d88dee7ca9e9514a5a895123282ea11c439d6e4fea8d9ba9f2d15ad23c0c74f6d9e11dfdc9b019
 
+# GeyserMC's way in for Bedrock players, while a network turns it on (D-0283): Geyser runs in an image of its own, Floodgate
+# in the proxies' runtime bundle. GeyserMC numbers its builds and has no stable channel; `codegen bedrock` takes the newest
+# one in the weekly pin PR (D-0284).
+bedrock:
+  - id: geyser
+    version: "2.12.2"
+    build: 1351
+    url: https://download.geysermc.org/v2/projects/geyser/versions/2.12.2/builds/1351/downloads/standalone
+    sha256: b9dfa9f55362dcb86f72c185e3d41cfdda55ef2d8bbc3179dd9e41b7011cccab
+    source: https://github.com/GeyserMC/Geyser/commit/58c6313e8fab39991e7463d28e5182e7f98a64c4
+  - id: floodgate
+    version: "2.2.5"
+    build: 143
+    url: https://download.geysermc.org/v2/projects/floodgate/versions/2.2.5/builds/143/downloads/velocity
+    sha256: 6f07bb5e0c7ba31c91cc24e7bbf83b1b6b48105fd23ac54f7b5190edd7720113
+    source: https://github.com/GeyserMC/Floodgate/commit/d7c92f13c36817e6d742cee7b06e48ff8d1fd0db
+
 # Settings the template loader writes into server files on every start (D-0119), so BungeeGuard forwarding
 # (D-0065) works whatever the template holds; the proxies decide who may join, so backends keep no whitelist (Minecraft
 # 26 turns it on in a fresh server.properties). YAML keys are dotted paths; ${serverPort} is the port above.

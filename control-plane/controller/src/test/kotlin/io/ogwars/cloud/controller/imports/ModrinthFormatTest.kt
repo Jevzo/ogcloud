@@ -1,5 +1,6 @@
 package io.ogwars.cloud.controller.imports
 
+import io.ogwars.cloud.controller.config.BedrockProperties
 import io.ogwars.cloud.controller.config.ImportProperties
 import io.ogwars.cloud.controller.config.RuntimeProperties
 import io.ogwars.cloud.controller.imports.PackFixtures.CDN
@@ -188,7 +189,7 @@ class ModrinthFormatTest {
     }
 
     private fun format(properties: ImportProperties = ImportProperties()) =
-        ModrinthFormat(PackRules(CatalogBundlePlan(RuntimeProperties()), properties), properties)
+        ModrinthFormat(PackRules(CatalogBundlePlan(RuntimeProperties(), BedrockProperties()), properties), properties)
 
     private fun plan(
         index: ByteArray,

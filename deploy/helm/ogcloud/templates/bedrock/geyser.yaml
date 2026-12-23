@@ -1,0 +1,217 @@
+{{- /*
+Bedrock players' way in (D-0283, D-0286): Geyser answers their joins, which the load balancer passes on, plays with them
+over UDP at its node's own address, and logs in to the proxies as a Java client.
+*/}}
+{{- if .Values.bedrock.enabled }}
+{{- $bedrock := .Values.bedrock }}
+{{- $component := dict "root" . "component" "geyser" }}
+{{- $ownBuild := include "ogcloud.bedrockBuild" (dict "name" "geyser" "build" $bedrock.geyser) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ogcloud-geyser
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ogcloud.componentLabels" $component | nindent 4 }}
+data:
+  {{- range $index := until (int $bedrock.replicas) }}
+  geyser-{{ $index }}.yml: |
+    {{- include "ogcloud.geyserConfig" (dict "root" $ "index" $index) | nindent 4 }}
+  {{- end }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: ogcloud-geyser
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ogcloud.componentLabels" $component | nindent 4 }}
+  annotations:
+    {{- include "ogcloud.autoReload" . | nindent 4 }}
+spec:
+  serviceName: ogcloud-geyser
+  replicas: {{ $bedrock.replicas }}
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      {{- include "ogcloud.selector" $component | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ogcloud.selector" $component | nindent 8 }}
+      annotations:
+        checksum/config: {{ include "ogcloud.geyserConfig" (dict "root" . "index" 0) | sha256sum }}
+    spec:
+      {{- include "ogcloud.platformPod" (dict "root" .) | nindent 6 }}
+      {{- with $bedrock.nodePool }}
+      nodeSelector:
+        {{ .nodeLabel }}: {{ .nodeLabelValue | quote }}
+      tolerations:
+        - {key: {{ .taintKey }}, operator: Equal, value: {{ .taintValue | quote }}, effect: NoSchedule}
+      {{- end }}
+      {{- if $ownBuild }}
+      initContainers:
+        - name: build
+          image: {{ include "ogcloud.image" (dict "root" . "name" "template-loader") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: [fetch]
+          env:
+            - name: OGCLOUD_FETCH_URL
+              value: {{ $bedrock.geyser.url | quote }}
+            - name: OGCLOUD_FETCH_SHA256
+              value: {{ $bedrock.geyser.sha256 | quote }}
+            - name: OGCLOUD_FETCH_DIR
+              value: /build
+            - name: OGCLOUD_FETCH_FILE
+              value: server.jar
+          securityContext:
+            {{- include "ogcloud.containerSecurity" . | nindent 12 }}
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: build
+              mountPath: /build
+      {{- end }}
+      containers:
+        - name: geyser
+          image: {{ include "ogcloud.image" (dict "root" . "name" "geyser") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: OGCLOUD_GEYSER_INDEX
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['apps.kubernetes.io/pod-index']
+            - name: OGCLOUD_GEYSER_CONFIG_FILE
+              value: /etc/ogcloud/geyser/geyser-$(OGCLOUD_GEYSER_INDEX).yml
+            - name: OGCLOUD_GEYSER_IDENTITY_FILE
+              value: /var/run/secrets/ogcloud/geyser/identity.pem
+          ports:
+            - name: join
+              containerPort: 19132
+            - name: game
+              containerPort: 19133
+              protocol: UDP
+          {{- /* Geyser runs on when its join port or native library fails, so only an answer shows that it works. */}}
+          startupProbe:
+            httpGet:
+              path: /v1/join
+              port: join
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /v1/join
+              port: join
+            periodSeconds: 5
+            {{- /* As long as the load balancer waits for a Geyser. */}}
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /v1/join
+              port: join
+            periodSeconds: 20
+            timeoutSeconds: 5
+          securityContext:
+            {{- include "ogcloud.containerSecurity" . | nindent 12 }}
+          resources:
+            {{- toYaml $bedrock.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/ogcloud/geyser
+              readOnly: true
+            - name: keys
+              mountPath: /var/run/secrets/ogcloud/geyser
+              readOnly: true
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+            {{- if $ownBuild }}
+            - name: build
+              mountPath: /opt/ogcloud/server
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: ogcloud-geyser
+        - name: keys
+          secret:
+            secretName: ogcloud-geyser
+        - name: data
+          emptyDir: {}
+        {{- /* Geyser loads its native libraries from here. */}}
+        - name: tmp
+          emptyDir: {}
+        {{- if $ownBuild }}
+        - name: build
+          emptyDir: {}
+        {{- end }}
+---
+{{- /* The load balancer looks up here which Geysers take joins. */}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: ogcloud-geyser
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ogcloud.componentLabels" $component | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- include "ogcloud.selector" $component | nindent 4 }}
+  ports:
+    - name: join
+      port: 19132
+      targetPort: join
+{{- range $index := until (int $bedrock.replicas) }}
+---
+{{- /*
+A player's game traffic goes to the Geyser that took the join, at its node's own address. It keeps going there while that
+Geyser is not ready: that ends new joins, not the games being played.
+*/}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: ogcloud-geyser-{{ $index }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "ogcloud.componentLabels" $component | nindent 4 }}
+spec:
+  type: NodePort
+  externalTrafficPolicy: Local
+  publishNotReadyAddresses: true
+  selector:
+    {{- include "ogcloud.selector" $component | nindent 4 }}
+    apps.kubernetes.io/pod-index: {{ $index | quote }}
+  ports:
+    - name: game
+      protocol: UDP
+      port: 19133
+      targetPort: game
+      nodePort: {{ include "ogcloud.geyserNodePort" (dict "root" $ "index" $index) }}
+{{- end }}
+{{- with $bedrock.hostname }}
+---
+{{- /* Bedrock clients join over HTTPS; without a certificate players confirm the server's key once. */}}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ogcloud-bedrock
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "ogcloud.labels" $ | nindent 4 }}
+spec:
+  secretName: ogcloud-bedrock-tls
+  privateKey:
+    encoding: PKCS8
+  dnsNames:
+    - {{ . }}
+  issuerRef:
+    {{- include "ogcloud.publicIssuerRef" $ | nindent 4 }}
+{{- end }}
+{{- end }}

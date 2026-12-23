@@ -119,7 +119,7 @@ func TestFillBuildsTakesTheNewestStableBuild(t *testing.T) {
 	}
 }
 
-func TestHpfxdBuildsTakesTheNewestDefaultBuild(t *testing.T) {
+func TestBibliothekBuildsTakesTheNewestDefaultBuild(t *testing.T) {
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"builds": [
 			{"build": 129, "channel": "experimental", "changes": [{"commit": "exp"}], "downloads": {"paperclip": {"sha256": "e"}}},
@@ -129,7 +129,7 @@ func TestHpfxdBuildsTakesTheNewestDefaultBuild(t *testing.T) {
 	}))
 	defer api.Close()
 
-	got, err := HpfxdBuilds{Client: api.Client(), BaseURL: api.URL}.Latest(context.Background(), "1.8.8")
+	got, err := pandaSpigot(api).Latest(context.Background(), "1.8.8")
 	if err != nil {
 		t.Fatalf("Latest: %v", err)
 	}
@@ -142,6 +142,10 @@ func TestHpfxdBuildsTakesTheNewestDefaultBuild(t *testing.T) {
 	if got != want {
 		t.Errorf("Latest() = %+v, want %+v", got, want)
 	}
+}
+
+func pandaSpigot(api *httptest.Server) BibliothekBuilds {
+	return BibliothekBuilds{Client: api.Client(), BaseURL: api.URL, Project: "pandaspigot", Download: "paperclip", Repository: "hpfxd/PandaSpigot"}
 }
 
 func TestBuildSourcesReportMissingBuilds(t *testing.T) {
@@ -157,8 +161,8 @@ func TestBuildSourcesReportMissingBuilds(t *testing.T) {
 	if _, err := (FillBuilds{Client: api.Client(), BaseURL: api.URL, Project: "folia"}).Latest(context.Background(), "26.3"); err == nil || !strings.Contains(err.Error(), "no STABLE build") {
 		t.Errorf("Fill error = %v, want no STABLE build", err)
 	}
-	if _, err := (HpfxdBuilds{Client: api.Client(), BaseURL: api.URL}).Latest(context.Background(), "1.8.8"); err == nil || !strings.Contains(err.Error(), "HTTP 500") {
-		t.Errorf("hpfxd error = %v, want HTTP 500", err)
+	if _, err := pandaSpigot(api).Latest(context.Background(), "1.8.8"); err == nil || !strings.Contains(err.Error(), "HTTP 500") {
+		t.Errorf("bibliothek error = %v, want HTTP 500", err)
 	}
 }
 

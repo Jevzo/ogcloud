@@ -1,6 +1,7 @@
 package io.ogwars.cloud.controller.cleanup
 
 import io.ogwars.cloud.controller.TestValkey
+import io.ogwars.cloud.controller.config.BedrockProperties
 import io.ogwars.cloud.controller.config.CleanupProperties
 import io.ogwars.cloud.controller.config.PodProperties
 import io.ogwars.cloud.controller.kube.PodSpecBuilder
@@ -45,7 +46,8 @@ class CleanupLoopTest {
     private val readModels = ValkeyReadModelStore(TestValkey.connection)
     private val jobs = JdbcJobStore(TestDatabase.jdbc, JsonCodec())
     private val records = FakeRetentionStore(mapOf(RetentionKind.AUDIT_LOG to 2500))
-    private val claims = PodSpecBuilder(PodProperties("ghcr.io/jevzo/ogcloud", "2.0.0", "gateway:9443"))
+    private val claims =
+        PodSpecBuilder(PodProperties("ghcr.io/jevzo/ogcloud", "2.0.0", "gateway:9443"), BedrockProperties())
 
     init {
         TestDatabase.jdbc.sql("delete from jobs").update()

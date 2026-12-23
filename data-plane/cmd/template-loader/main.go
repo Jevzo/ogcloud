@@ -1,5 +1,6 @@
 // Command template-loader runs in every game pod: `load` fills the data directory before the server starts
-// (init container), `agent` pushes it back as a template version (native sidecar).
+// (init container), `agent` pushes it back as a template version (native sidecar). A Geyser pod runs `fetch` for a build
+// its network names itself (init container).
 package main
 
 import (
@@ -42,26 +43,28 @@ func main() {
 }
 
 func run(args []string) error {
-	subcommand, err := command.Subcommand(component, args, "load", "agent")
+	subcommand, err := command.Subcommand(component, args, "load", "agent", "fetch")
 	if err != nil {
 		return err
 	}
 	env := config.FromEnvironment()
+	logger, err := logging.New(os.Stdout, component, env.String("OGCLOUD_LOG_LEVEL", "info"))
+	if err != nil {
+		return err
+	}
+	if subcommand == "fetch" {
+		return fetch(env, logger)
+	}
 	address := env.Required(podenv.GatewayAddress)
 	tokenFile := env.Required(podenv.GatewayTokenFile)
 	caFile := env.Required(podenv.GatewayCaFile)
 	dataDir := env.String("OGCLOUD_DATA_DIR", "/data")
-	logLevel := env.String("OGCLOUD_LOG_LEVEL", "info")
 	profileID := env.String(podenv.ProfileId, "")
 	pushOnShutdown := env.Bool(podenv.PushOnShutdown, false)
 	timeouts := struct{ load, push time.Duration }{
 		env.Duration("OGCLOUD_LOAD_TIMEOUT", loadTimeout), env.Duration("OGCLOUD_PUSH_TIMEOUT", pushTimeout),
 	}
 	if err := env.Err(); err != nil {
-		return err
-	}
-	logger, err := logging.New(os.Stdout, component, logLevel)
-	if err != nil {
 		return err
 	}
 	gateway, err := dial(address, caFile, tokenFile)
@@ -96,6 +99,26 @@ func run(args []string) error {
 		ShutdownTimeout: timeouts.push, Version: version, Logger: logger.With(slog.Bool("pushOnShutdown", pushOnShutdown)),
 	}
 	return agent.Run(ctx)
+}
+
+// fetch needs no gateway: the pod names the file itself.
+func fetch(env *config.Source, logger *slog.Logger) error {
+	url, sha256 := env.Required("OGCLOUD_FETCH_URL"), env.Required("OGCLOUD_FETCH_SHA256")
+	name, dir := env.Required("OGCLOUD_FETCH_FILE"), env.Required("OGCLOUD_FETCH_DIR")
+	timeout := env.Duration("OGCLOUD_LOAD_TIMEOUT", loadTimeout)
+	if err := env.Err(); err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return fmt.Errorf("target directory: %w", err)
+	}
+	defer func() { _ = root.Close() }()
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	return templateloader.Fetch(ctx, http.DefaultClient, root, name, url, sha256, logger)
 }
 
 // dial reaches the gateway over TLS from the internal CA with the pod's projected token (D-0013, D-0041).

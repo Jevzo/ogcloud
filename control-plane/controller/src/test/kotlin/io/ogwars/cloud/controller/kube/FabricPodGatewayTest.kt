@@ -1,6 +1,7 @@
 package io.ogwars.cloud.controller.kube
 
 import io.ogwars.cloud.controller.TestCluster
+import io.ogwars.cloud.controller.config.BedrockProperties
 import io.ogwars.cloud.controller.config.PodProperties
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
@@ -51,7 +52,7 @@ class FabricPodGatewayTest {
 
     @Test
     fun `the static volume claim can be applied repeatedly`() {
-        val claim = PodSpecBuilder(settings).staticVolumeClaim(group(GroupType.STATIC, id = "smp"))
+        val claim = PodSpecBuilder(settings, BedrockProperties()).staticVolumeClaim(group(GroupType.STATIC, id = "smp"))
 
         gateway.ensureVolumeClaim(claim)
         gateway.ensureVolumeClaim(claim)

@@ -15,7 +15,9 @@
   "dependencies": {
     "@ogcloud/api-client": "workspace:*",
     "@playwright/test": "catalog:",
-    "mineflayer": "catalog:"
+    "bedrock-protocol": "catalog:",
+    "mineflayer": "catalog:",
+    "nethernet": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

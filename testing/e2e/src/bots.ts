@@ -142,6 +142,25 @@ export function message(
   );
 }
 
+/** The chat components [player] receives from now on, as JSON. */
+export function recordComponents(player: Player): readonly string[] {
+  const components: string[] = [];
+  player.bot.on("message", (message) => {
+    components.push(JSON.stringify(message.json));
+  });
+  // Since 1.19 a server's chat renderer travels as a player chat's unsigned content, which clients show instead of
+  // the plain message; mineflayer reports only the plain one.
+  player.bot._client.on(
+    "player_chat",
+    (packet: { unsignedChatContent?: unknown }) => {
+      if (packet.unsignedChatContent !== undefined) {
+        components.push(JSON.stringify(packet.unsignedChatContent));
+      }
+    },
+  );
+  return components;
+}
+
 /** Why [player] was turned away, once they are; until then the wait fails with how far they got. */
 export function refusal(player: Player): Promise<string> {
   return eventually(`${player.name} to be turned away`, () => {

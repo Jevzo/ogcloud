@@ -67,6 +67,12 @@ func deadLettered(topics []Topic) []string {
 func RenderStrimzi(topics []Topic) []byte {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s\n", generatedHeader)
+	partitions := 0
+	for _, topic := range topics {
+		partitions += topic.Partitions
+	}
+	// The broker config shares Kafka's volume out among them (D-0287).
+	fmt.Fprintf(&b, "{{- define \"ogcloud.kafkaPartitions\" }}%d{{ end }}\n", partitions)
 	// An external Kafka has no Strimzi to read these (D-0021).
 	b.WriteString("{{- if .Values.kafka.inCluster }}\n")
 	for _, topic := range topics {

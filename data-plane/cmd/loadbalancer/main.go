@@ -1,10 +1,12 @@
-// Command loadbalancer serves Minecraft clients in front of Velocity, with health and metrics on the admin port.
+// Command loadbalancer serves Minecraft clients in front of Velocity, and Bedrock clients' joins in front of Geyser,
+// with health and metrics on the admin port.
 package main
 
 import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/netip"
 	"time"
@@ -36,10 +38,22 @@ const (
 type settings struct {
 	listen  string
 	trusted []netip.Prefix
+	bedrock bedrockSettings
 	refresh time.Duration
 	kafka   kafka.Settings
 	valkey  valkey.Settings
 	options loadbalancer.Options
+}
+
+// bedrockSettings are the two more ports of a network with Bedrock on (D-0286).
+type bedrockSettings struct {
+	// listen takes Bedrock clients' joins; empty while Bedrock is off.
+	listen string
+	// internalListen takes Geyser's Java connections, which always name the player's address.
+	internalListen string
+	// geysers is the host:port of the headless Service in front of every Geyser.
+	geysers           string
+	certFile, keyFile string
 }
 
 func main() {
@@ -67,6 +81,12 @@ func load(env *config.Source) (settings, error) {
 				Burst: float64(env.Int("OGCLOUD_LB_NEW_BURST", newBurst)),
 			},
 		},
+	}
+	if s.bedrock.listen = env.String("OGCLOUD_LB_BEDROCK_LISTEN", ""); s.bedrock.listen != "" {
+		s.bedrock.internalListen = env.Required("OGCLOUD_LB_INTERNAL_LISTEN")
+		s.bedrock.certFile = env.String("OGCLOUD_LB_BEDROCK_CERT_FILE", "")
+		s.bedrock.keyFile = env.String("OGCLOUD_LB_BEDROCK_KEY_FILE", "")
+		s.bedrock.geysers = env.Required("OGCLOUD_LB_GEYSERS")
 	}
 	for _, cidr := range env.List("OGCLOUD_LB_TRUSTED_PROXIES") {
 		prefix, err := netip.ParsePrefix(cidr)
@@ -100,12 +120,6 @@ func serve(ctx context.Context, s settings, env service.Env) error {
 	if err := refresher.Refresh(ctx); err != nil {
 		return err
 	}
-	tcp, err := (&net.ListenConfig{}).Listen(ctx, "tcp", s.listen)
-	if err != nil {
-		return fmt.Errorf("listener: %w", err)
-	}
-	listener := &proxyproto.Listener{Listener: tcp, ConnPolicy: loadbalancer.ProxyPolicy(s.trusted), ReadHeaderTimeout: s.options.HandshakeTimeout}
-
 	server, err := loadbalancer.NewServer(pool, s.options, metrics, logger, time.Now)
 	if err != nil {
 		return err
@@ -113,15 +127,17 @@ func serve(ctx context.Context, s settings, env service.Env) error {
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	served, err := s.listenAll(ctx, server, logger)
+	if err != nil {
+		return err
+	}
 	go refresher.Run(ctx, s.refresh)
 	consumed := make(chan error, 1)
 	go func() {
 		consumed <- broadcast.Run(ctx, func(ctx context.Context, record *kgo.Record) { refresher.Handle(ctx, record.Topic, record.Value) })
 	}()
-	served := make(chan error, 1)
-	go func() { served <- server.Serve(ctx, listener) }()
 	env.Readiness.Set(true)
-	logger.Info("serving", "address", s.listen, "replica", replica)
+	logger.Info("serving", "address", s.listen, "bedrock", s.bedrock.listen, "replica", replica)
 
 	select {
 	case err := <-served:
@@ -134,4 +150,52 @@ func serve(ctx context.Context, s settings, env service.Env) error {
 	case <-ctx.Done():
 		return nil
 	}
+}
+
+// listenAll opens every port and serves it in the background; the channel gets the first port's end.
+func (s settings) listenAll(ctx context.Context, server *loadbalancer.Server, logger *slog.Logger) (<-chan error, error) {
+	type port struct {
+		listener net.Listener
+		serve    func(net.Listener) error
+	}
+	java, err := s.open(ctx, s.listen, loadbalancer.ProxyPolicy(s.trusted))
+	if err != nil {
+		return nil, err
+	}
+	serveJava := func(listener net.Listener) error { return server.Serve(ctx, listener) }
+	ports := []port{{java, serveJava}}
+	if s.bedrock.listen != "" {
+		joins, err := s.open(ctx, s.bedrock.listen, loadbalancer.ProxyPolicy(s.trusted))
+		if err != nil {
+			return nil, err
+		}
+		internal, err := s.open(ctx, s.bedrock.internalListen, loadbalancer.RequireProxyHeader)
+		if err != nil {
+			return nil, err
+		}
+		geysers, err := loadbalancer.GeysersBehind(s.bedrock.geysers, net.DefaultResolver.LookupHost)
+		if err != nil {
+			return nil, err
+		}
+		target := loadbalancer.Bedrock{Geysers: geysers}
+		if s.bedrock.certFile != "" {
+			target.TLS = tlsfiles.PublicServer(s.bedrock.certFile, s.bedrock.keyFile, logger)
+		}
+		ports = append(ports, port{internal, serveJava}, port{joins, func(listener net.Listener) error {
+			return server.ServeBedrock(ctx, listener, target)
+		}})
+	}
+	served := make(chan error, len(ports))
+	for _, p := range ports {
+		go func() { served <- p.serve(p.listener) }()
+	}
+	return served, nil
+}
+
+func (s settings) open(ctx context.Context, address string, policy proxyproto.ConnPolicyFunc) (net.Listener, error) {
+	tcp, err := (&net.ListenConfig{}).Listen(ctx, "tcp", address)
+	if err != nil {
+		return nil, fmt.Errorf("listener: %w", err)
+	}
+	return &proxyproto.Listener{Listener: tcp, ConnPolicy: policy, ReadHeaderTimeout: s.options.HandshakeTimeout}, nil
 }

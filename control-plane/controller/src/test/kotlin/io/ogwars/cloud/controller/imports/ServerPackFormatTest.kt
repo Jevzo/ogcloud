@@ -1,5 +1,6 @@
 package io.ogwars.cloud.controller.imports
 
+import io.ogwars.cloud.controller.config.BedrockProperties
 import io.ogwars.cloud.controller.config.ImportProperties
 import io.ogwars.cloud.controller.config.RuntimeProperties
 import io.ogwars.cloud.controller.runtime.CatalogBundlePlan
@@ -19,7 +20,8 @@ import java.time.Duration
 class ServerPackFormatTest {
     private val fabric = requireNotNull(RuntimeProfile.find("fabric-26.3"))
     private val neoforge = requireNotNull(RuntimeProfile.find("neoforge-26.3"))
-    private val format = ServerPackFormat(PackRules(CatalogBundlePlan(RuntimeProperties()), ImportProperties()))
+    private val format =
+        ServerPackFormat(PackRules(CatalogBundlePlan(RuntimeProperties(), BedrockProperties()), ImportProperties()))
 
     /** Says what the Fabric group runs, as ServerPackCreator writes it. */
     private val variables =

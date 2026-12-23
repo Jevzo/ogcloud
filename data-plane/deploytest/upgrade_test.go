@@ -34,7 +34,6 @@ func TestTheChartChangesNoFieldAnUpgradeCannotChange(t *testing.T) {
 	if err := exec.CommandContext(t.Context(), "git", "rev-parse", "--verify", "-q", ref+"^{commit}").Run(); err != nil {
 		t.Skipf("%s is not in this clone; set %s to the release to upgrade from", ref, baseRefEnv)
 	}
-	trackChart(t)
 	base := baseChart(t, ref)
 	for _, values := range []string{"minikube.yaml", "hetzner.yaml", "external.yaml"} {
 		t.Run(values, func(t *testing.T) {

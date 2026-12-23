@@ -1,5 +1,6 @@
-# Server images (D-0046, D-0128, D-0139): a shared base and one stage per platform. images/docker-bake.json,
-# generated from contracts/runtime-profiles.yaml, picks the stage and passes the pinned jar and JVM flags.
+# Server images (D-0046, D-0128, D-0139): a shared base, one stage per platform, and Geyser's (D-0286).
+# images/docker-bake.json, generated from contracts/runtime-profiles.yaml, picks the stage and passes the pinned jar and
+# JVM flags.
 
 # Temurin's JRE on Ubuntu; its shell runs the entrypoint (D-0128).
 FROM eclipse-temurin:25.0.5_8-jre-noble@sha256:a98128a57de944a72bd31fbc79b898edd5a5864d3652071d5bbd2160ab7d7dce AS base
@@ -81,4 +82,13 @@ RUN mv server.jar neoforge-installer.jar \
         "libraries/net/neoforged/neoforge/${LOADER_VERSION}/unix_args.txt" > unix_args.txt
 WORKDIR /data
 ENV SERVER_ARGS="@/opt/ogcloud/server/unix_args.txt nogui"
+USER 1000:1000
+
+# The way in for Bedrock players (D-0286); the chart starts it, not the controller, and mounts a network's own Geyser build
+# over the server directory (D-0284). Below 2 GB the JVM would choose the serial collector and its long pauses.
+FROM base AS geyser
+# Out of heap, Geyser would run on with some of its threads gone; the pod's restart is faster.
+ENV DEFAULT_JVM_FLAGS="-XX:+UseG1GC -XX:MaxGCPauseMillis=50 -XX:+ExitOnOutOfMemoryError --enable-native-access=ALL-UNNAMED"
+ENV SERVER_ARGS="-jar /opt/ogcloud/server/server.jar --nogui"
+EXPOSE 19132/tcp 19133/udp
 USER 1000:1000

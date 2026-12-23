@@ -22,6 +22,11 @@ output "load_balancer_ips" {
   value       = { for name in ["https", "minecraft"] : name => { ipv4 = hcloud_load_balancer.edge[name].ipv4, ipv6 = hcloud_load_balancer.edge[name].ipv6 } }
 }
 
+output "bedrock" {
+  description = "Where Bedrock players' game traffic goes: Geyser's node and its UDP port; null without Bedrock."
+  value       = var.bedrock.enabled ? { ipv4 = hcloud_primary_ip.bedrock[0].ip_address, udp_port = local.bedrock_port } : null
+}
+
 output "vpn" {
   description = "The VPN box, to onboard devices (docs/runbooks/vpn.md); null without it."
   value = var.vpn.enabled ? {

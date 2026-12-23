@@ -50,6 +50,27 @@ func TestServersPickUpRenewedCertificates(t *testing.T) {
 	}
 }
 
+func TestAPublicServerStartsBeforeItsCertificateIsIssued(t *testing.T) {
+	dir := t.TempDir()
+	ca := newAuthority(t)
+	writeFile(t, filepath.Join(dir, "ca.crt"), ca.certPEM)
+	client, err := Client(filepath.Join(dir, "ca.crt"), "gateway.ogcloud.svc")
+	if err != nil {
+		t.Fatalf("Client: %v", err)
+	}
+	client.MinVersion, client.MaxVersion = tls.VersionTLS12, tls.VersionTLS12
+
+	server := PublicServer(filepath.Join(dir, "tls.crt"), filepath.Join(dir, "tls.key"), slog.New(slog.DiscardHandler))
+
+	if served, err := connect(t, server, client); err == nil {
+		t.Errorf("served %q before there was a certificate", served)
+	}
+	ca.issue(t, dir, "issued")
+	if served, err := connect(t, server, client); err != nil || served != "issued" {
+		t.Errorf("served %q (%v), want issued over TLS 1.2", served, err)
+	}
+}
+
 func TestMissingOrForeignFilesAreRefused(t *testing.T) {
 	dir := t.TempDir()
 	if _, err := Server(filepath.Join(dir, "tls.crt"), filepath.Join(dir, "tls.key"), slog.New(slog.NewTextHandler(io.Discard, nil))); err == nil {
@@ -134,6 +155,15 @@ func writeFile(t *testing.T, path string, content []byte) {
 // handshake connects client to a TLS listener serving server and returns the organization it was shown.
 func handshake(t *testing.T, server, client *tls.Config) string {
 	t.Helper()
+	served, err := connect(t, server, client)
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	return served
+}
+
+func connect(t *testing.T, server, client *tls.Config) (string, error) {
+	t.Helper()
 	plain, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen: %v", err)
@@ -151,8 +181,8 @@ func handshake(t *testing.T, server, client *tls.Config) string {
 	dialer := &tls.Dialer{Config: client}
 	conn, err := dialer.DialContext(context.Background(), "tcp", listener.Addr().String())
 	if err != nil {
-		t.Fatalf("dial: %v", err)
+		return "", err //nolint:wrapcheck // The test reads it.
 	}
 	defer func() { _ = conn.Close() }()
-	return conn.(*tls.Conn).ConnectionState().PeerCertificates[0].Subject.Organization[0]
+	return conn.(*tls.Conn).ConnectionState().PeerCertificates[0].Subject.Organization[0], nil
 }

@@ -98,6 +98,16 @@ variable "game_pool" {
   }
 }
 
+variable "bedrock" {
+  description = "Bedrock players through Geyser (D-0286), on a small node of its own with a public address (D-0283). They join at hostnames.minecraft. A larger server_type needs higher bedrock.resources in values."
+  type = object({
+    enabled     = optional(bool, false)
+    server_type = optional(string, "cx23")
+  })
+  default  = {}
+  nullable = false
+}
+
 variable "vpn" {
   description = "The optional WireGuard box (D-0045). With it the kube API sits behind a private load balancer; lockdown then limits SSH and the kube API to the box and the break-glass list. ssh_source_ips may SSH into the box itself."
   type = object({
@@ -227,6 +237,11 @@ variable "values" {
   type        = list(string)
   default     = []
   nullable    = false
+
+  validation {
+    condition     = alltrue([for values in var.values : try(yamldecode(values).bedrock.replicas, 1) == 1])
+    error_message = "bedrock.replicas must stay 1: the firewall of Bedrock's one node opens one Geyser's port. A larger bedrock.server_type and bedrock.resources hold more players."
+  }
 }
 
 variable "kured_window" {

@@ -39,6 +39,7 @@ var (
 	controller      = component("controller")
 	gateway         = component("gateway")
 	loadbalancer    = component("loadbalancer")
+	geyser          = component("geyser")
 	infisicalPod    = component("infisical")
 	infisicalValkey = component("infisical-valkey")
 	appValkey       = component("valkey")

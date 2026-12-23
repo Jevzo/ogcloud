@@ -160,6 +160,8 @@ charts:
           serviceMonitorSelectorNilUsesHelmValues: false
           podMonitorSelectorNilUsesHelmValues: false
           retention: 15d
+          # Whichever comes first: the volume enforces no size on every storage class (D-0287).
+          retentionSize: 10GB
       # Grafana loads every namespace's dashboard ConfigMaps, OgCloud's included, and signs in through OgCloud
       # with the environment OgCloud's chart syncs into this namespace (D-0153); without it, its own login.
       grafana:
@@ -303,6 +305,13 @@ charts:
 
             loki.process "pods" {
               stage.cri {}
+              // Loki deletes by age alone, so a pod stuck in an error loop must not fill its disk (D-0287).
+              stage.limit {
+                rate          = 100
+                burst         = 5000
+                by_label_name = "pod"
+                drop          = true
+              }
               forward_to = [loki.write.loki.receiver]
             }
 

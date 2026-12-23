@@ -34,7 +34,7 @@ class LoginGrpcService(
     private fun String.toUuidOrNull(): UUID? = runCatching { UUID.fromString(this) }.getOrNull()
 
     private companion object {
-        /** Java Edition names; Bedrock names arrive prefixed by the proxy (T-0907). */
-        val MINECRAFT_NAME = Regex("^[A-Za-z0-9_]{1,16}$")
+        /** Java Edition names, or Bedrock ones behind the dot Floodgate puts in front, 16 characters in all (D-0286). */
+        val MINECRAFT_NAME = Regex("^(?=.{1,16}$)\\.?[A-Za-z0-9_]+$")
     }
 }

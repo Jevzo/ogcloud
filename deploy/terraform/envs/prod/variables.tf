@@ -55,6 +55,12 @@ variable "break_glass_allowlist" {
   default     = []
 }
 
+variable "bedrock" {
+  description = "Admits Bedrock players, on one more CX23 (D-0283)."
+  type        = bool
+  default     = false
+}
+
 variable "hostnames" {
   description = "The dashboard and API host, the players' address, and the internal names of Infisical and Grafana."
   type = object({

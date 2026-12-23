@@ -98,6 +98,10 @@ func RenderKotlin(packageName string, c Catalog) []byte {
 	} else {
 		b.WriteString("\n    val PLUGINS: List<RuntimePlugin> = emptyList()\n")
 	}
+	// Validate made sure there is one.
+	floodgate, _ := c.bedrock(floodgateID)
+	b.WriteString("\n    /** Floodgate for Velocity, in the proxies' bundle while Bedrock is on (D-0284). */\n")
+	fmt.Fprintf(&b, "    const val FLOODGATE_URL = %q\n    const val FLOODGATE_SHA256 = %q\n", floodgate.URL, floodgate.SHA256)
 	b.WriteString("}\n")
 	return []byte(b.String())
 }

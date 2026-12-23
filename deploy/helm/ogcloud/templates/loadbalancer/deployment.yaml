@@ -42,10 +42,30 @@ spec:
               value: {{ . | quote }}
             {{- end }}
             {{- end }}
+            {{- if .Values.bedrock.enabled }}
+            - name: OGCLOUD_LB_BEDROCK_LISTEN
+              value: ":19132"
+            - name: OGCLOUD_LB_INTERNAL_LISTEN
+              value: ":25566"
+            - name: OGCLOUD_LB_GEYSERS
+              value: ogcloud-geyser:19132
+            {{- if .Values.bedrock.hostname }}
+            - name: OGCLOUD_LB_BEDROCK_CERT_FILE
+              value: /var/run/secrets/ogcloud/bedrock-tls/tls.crt
+            - name: OGCLOUD_LB_BEDROCK_KEY_FILE
+              value: /var/run/secrets/ogcloud/bedrock-tls/tls.key
+            {{- end }}
+            {{- end }}
             {{- include "ogcloud.goDependencies" (dict "root" . "user" "loadbalancer") | nindent 12 }}
           ports:
             - name: minecraft
               containerPort: 25565
+            {{- if .Values.bedrock.enabled }}
+            - name: bedrock
+              containerPort: 19132
+            - name: internal
+              containerPort: 25566
+            {{- end }}
             - name: admin
               containerPort: 8081
           {{- include "ogcloud.goProbes" . | nindent 10 }}
@@ -58,11 +78,23 @@ spec:
             - name: secrets
               mountPath: /var/run/secrets/ogcloud/secrets
               readOnly: true
+            {{- if and .Values.bedrock.enabled .Values.bedrock.hostname }}
+            - name: bedrock-tls
+              mountPath: /var/run/secrets/ogcloud/bedrock-tls
+              readOnly: true
+            {{- end }}
       volumes:
         {{- include "ogcloud.commonVolumes" . | nindent 8 }}
         - name: secrets
           secret:
             secretName: ogcloud-loadbalancer-secrets
+        {{- if and .Values.bedrock.enabled .Values.bedrock.hostname }}
+        {{- /* Optional: Java players never wait for a public issuer. */}}
+        - name: bedrock-tls
+          secret:
+            secretName: ogcloud-bedrock-tls
+            optional: true
+        {{- end }}
 ---
 {{- /* The players' entry; on Hetzner the cloud controller adopts the load balancer Terraform created (T-0801). */}}
 apiVersion: v1
@@ -88,3 +120,26 @@ spec:
     - name: minecraft
       port: 25565
       targetPort: minecraft
+    {{- if .Values.bedrock.enabled }}
+    - name: bedrock
+      port: 19132
+      targetPort: bedrock
+    {{- end }}
+{{- if .Values.bedrock.enabled }}
+---
+{{- /* Geyser's logins, on a port that always requires a PROXY header and that only Geyser reaches (network policy). */}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: ogcloud-loadbalancer-internal
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ogcloud.componentLabels" (dict "root" . "component" "loadbalancer") | nindent 4 }}
+spec:
+  selector:
+    {{- include "ogcloud.selector" (dict "root" . "component" "loadbalancer") | nindent 4 }}
+  ports:
+    - name: internal
+      port: 25566
+      targetPort: internal
+{{- end }}

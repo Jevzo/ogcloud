@@ -6,6 +6,7 @@
 //	codegen constants -in contracts/pod-labels.yaml -go-package … -go-out … -kotlin-package … -kotlin-out …
 //	codegen plugins -in contracts/runtime-profiles.yaml   (bumps the bundle plugin pins, D-0082)
 //	codegen servers -in contracts/runtime-profiles.yaml   (bumps the server jar pins, D-0139)
+//	codegen bedrock -in contracts/runtime-profiles.yaml   (bumps the Geyser and Floodgate pins, D-0284)
 package main
 
 import (
@@ -39,7 +40,7 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: codegen <topics|profiles|livestate|constants|plugins|servers> [flags]")
+		return errors.New("usage: codegen <topics|profiles|livestate|constants|plugins|servers|bedrock> [flags]")
 	}
 	switch args[0] {
 	case "topics":
@@ -54,6 +55,8 @@ func run(args []string) error {
 		return runPlugins(args[1:])
 	case "servers":
 		return runServers(args[1:])
+	case "bedrock":
+		return runBedrock(args[1:])
 	default:
 		return fmt.Errorf("unknown generator %q", args[0])
 	}
@@ -279,12 +282,30 @@ func runServers(args []string) error {
 		"paper":       profiles.FillBuilds{Client: client, BaseURL: *fill, Project: "paper", Repository: "PaperMC/Paper"},
 		"velocity":    profiles.FillBuilds{Client: client, BaseURL: *fill, Project: "velocity", Repository: "PaperMC/Velocity"},
 		"folia":       profiles.FillBuilds{Client: client, BaseURL: *fill, Project: "folia", Repository: "PaperMC/Folia"},
-		"pandaspigot": profiles.HpfxdBuilds{Client: client, BaseURL: *hpfxd},
+		"pandaspigot": profiles.BibliothekBuilds{Client: client, BaseURL: *hpfxd, Project: "pandaspigot", Download: "paperclip", Repository: "hpfxd/PandaSpigot"},
 		"fabric":      profiles.FabricBuilds{Client: client, BaseURL: *fabric},
 		"neoforge":    profiles.NeoForgeBuilds{Client: client, BaseURL: *neoforge},
 	}
 	return bumpPins("servers", *in, func(ctx context.Context, data []byte) ([]byte, []profiles.Bump, error) {
 		return profiles.UpdateServers(ctx, data, sources)
+	})
+}
+
+// runBedrock moves the Geyser and Floodgate pins to GeyserMC's newest builds (D-0284).
+func runBedrock(args []string) error {
+	flags := flag.NewFlagSet("bedrock", flag.ContinueOnError)
+	in := flags.String("in", "", "path to runtime-profiles.yaml")
+	geysermc := flags.String("geysermc-api", "https://download.geysermc.org", "GeyserMC downloads API base URL")
+	if err := flags.Parse(args); err != nil {
+		return fmt.Errorf("parse flags: %w", err)
+	}
+	client := lookupClient()
+	sources := map[string]profiles.BedrockSource{
+		"geyser":    profiles.BibliothekBuilds{Client: client, BaseURL: *geysermc, Project: "geyser", Download: "standalone", Repository: "GeyserMC/Geyser"},
+		"floodgate": profiles.BibliothekBuilds{Client: client, BaseURL: *geysermc, Project: "floodgate", Download: "velocity", Repository: "GeyserMC/Floodgate"},
+	}
+	return bumpPins("bedrock", *in, func(ctx context.Context, data []byte) ([]byte, []profiles.Bump, error) {
+		return profiles.UpdateBedrock(ctx, data, sources)
 	})
 }
 

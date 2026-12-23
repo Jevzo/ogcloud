@@ -1,6 +1,9 @@
 package bootstrap
 
 import (
+	"bytes"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/x509"
 	"encoding/pem"
@@ -27,6 +30,15 @@ func TestGeneratorsProduceTheirKind(t *testing.T) {
 			_, err := x509.ParsePKCS8PrivateKey(block.Bytes)
 			return err == nil
 		}},
+		{Generator{Generate: "ec-p384"}, func(v string) bool {
+			block, _ := pem.Decode([]byte(v))
+			if block == nil || block.Type != "EC PRIVATE KEY" {
+				return false
+			}
+			key, err := x509.ParseECPrivateKey(block.Bytes)
+			// Geyser refuses a key file without the public key.
+			return err == nil && key.Curve == elliptic.P384() && bytes.Contains(block.Bytes, mustPublic(key))
+		}},
 	}
 	for _, tt := range tests {
 		value, err := tt.generator.Make(rand.Reader)
@@ -34,6 +46,14 @@ func TestGeneratorsProduceTheirKind(t *testing.T) {
 			t.Errorf("%+v made %q (%v)", tt.generator, value, err)
 		}
 	}
+}
+
+func mustPublic(key *ecdsa.PrivateKey) []byte {
+	point, err := key.PublicKey.Bytes()
+	if err != nil {
+		panic(err)
+	}
+	return point
 }
 
 func TestBadConfigsAreRefusedBeforeAnythingIsWritten(t *testing.T) {

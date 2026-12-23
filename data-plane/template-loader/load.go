@@ -52,13 +52,17 @@ type Loader struct {
 // Run loads until it succeeds, fails for good, or ctx ends; the pod does not restart a failed init
 // container, so transient failures are retried here.
 func (l *Loader) Run(ctx context.Context) error {
+	return retry(ctx, l.Logger, l.load)
+}
+
+func retry(ctx context.Context, logger *slog.Logger, load func(context.Context) error) error {
 	wait := firstRetry
 	for {
-		err := l.load(ctx)
+		err := load(ctx)
 		if err == nil || permanent(err) {
 			return err
 		}
-		l.Logger.Warn("loading failed, retrying", "error", err, "in", wait)
+		logger.Warn("loading failed, retrying", "error", err, "in", wait)
 		select {
 		case <-ctx.Done():
 			return errors.Join(err, ctx.Err())

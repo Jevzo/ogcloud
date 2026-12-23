@@ -21,11 +21,14 @@ type client struct {
 	refilled time.Time
 }
 
-// limiter tracks clients by address; idle ones are forgotten by sweep.
+const sweepInterval = 10 * time.Second
+
+// limiter tracks clients by address over every port they reach; idle ones are forgotten by sweep.
 type limiter struct {
 	limits Limits
 	mu     sync.Mutex
 	byAddr map[netip.Addr]*client
+	swept  time.Time
 }
 
 func newLimiter(limits Limits) *limiter {
@@ -36,6 +39,9 @@ func newLimiter(limits Limits) *limiter {
 func (l *limiter) acquire(addr netip.Addr, now time.Time) (func(), bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if now.Sub(l.swept) >= sweepInterval {
+		l.sweep(now)
+	}
 	c, ok := l.byAddr[addr]
 	if !ok {
 		c = &client{tokens: l.limits.Burst, refilled: now}
@@ -58,10 +64,9 @@ func (l *limiter) acquire(addr netip.Addr, now time.Time) (func(), bool) {
 	}, true
 }
 
-// sweep forgets clients without connections whose budget has refilled.
+// sweep forgets clients without connections whose budget has refilled. The caller holds the lock.
 func (l *limiter) sweep(now time.Time) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	l.swept = now
 	refill := time.Duration(l.limits.Burst / l.limits.Rate * float64(time.Second))
 	for addr, c := range l.byAddr {
 		if c.open == 0 && now.Sub(c.refilled) >= refill {

@@ -1,5 +1,6 @@
 package io.ogwars.cloud.controller.lifecycle
 
+import io.ogwars.cloud.controller.config.BedrockProperties
 import io.ogwars.cloud.controller.config.LifecycleProperties
 import io.ogwars.cloud.controller.config.PodProperties
 import io.ogwars.cloud.controller.kube.PodSpecBuilder
@@ -25,5 +26,8 @@ class LifecycleConfiguration {
     fun restartPlanner() = RestartPlanner()
 
     @Bean
-    fun podSpecBuilder(properties: PodProperties) = PodSpecBuilder(properties)
+    fun podSpecBuilder(
+        properties: PodProperties,
+        bedrock: BedrockProperties,
+    ) = PodSpecBuilder(properties, bedrock)
 }

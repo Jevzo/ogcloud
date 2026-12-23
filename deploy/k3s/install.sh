@@ -110,7 +110,8 @@ if [ "$status" -gt 1 ]; then
   echo "kubectl diff failed; on a cluster whose CRDs Helm created, see docs/runbooks/upgrades.md"
   exit 1
 fi
-if [ "$status" -eq 1 ] && ! grep -q '^diff -u -N ' "$work/diff.txt"; then
+# By kubectl's directory, not by the flags, which macOS's diff repeats wrongly.
+if [ "$status" -eq 1 ] && ! grep -q '^diff .*/LIVE-' "$work/diff.txt"; then
   echo "kubectl diff reported changes in a form this script cannot read, so it would not know which charts to wait for"
   exit 1
 fi

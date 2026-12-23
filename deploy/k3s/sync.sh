@@ -12,6 +12,7 @@ git ls-files -co --exclude-standard -z \
   | ssh "${ssh_args[@]}" 'set -euo pipefail
       rm -rf /tmp/ogcloud-src && mkdir -p /tmp/ogcloud-src
       tar -xzf - -C /tmp/ogcloud-src
-      rsync -a --delete --exclude "**/build/" --exclude "**/.gradle/" --exclude "**/.terraform/" --exclude /.git/ \
+      rsync -a --delete --exclude "**/build/" --exclude "**/.gradle/" --exclude "**/.terraform/" --exclude "**/node_modules/" \
+        --exclude /.git/ \
         /tmp/ogcloud-src/ /opt/ogcloud/
       rm -rf /tmp/ogcloud-src'

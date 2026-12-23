@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
@@ -28,10 +30,12 @@ func (g Generator) Make(random io.Reader) (string, error) {
 	if g.Generate == "" {
 		return g.Value, nil
 	}
-	if g.Generate == "rsa" {
+	switch g.Generate {
+	case "rsa":
 		return rsaKey(random, g.Bits)
-	}
-	if g.Generate == "alnum" {
+	case "ec-p384":
+		return ecKey(random)
+	case "alnum":
 		return alnum(random, g.Length)
 	}
 	raw := make([]byte, g.Bytes)
@@ -72,4 +76,17 @@ func rsaKey(random io.Reader, bits int) (string, error) {
 		return "", fmt.Errorf("encode RSA key: %w", err)
 	}
 	return string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})), nil
+}
+
+// ecKey returns a P-384 private key as openssl writes it, with its public key: Geyser's identity (D-0286).
+func ecKey(random io.Reader) (string, error) {
+	key, err := ecdsa.GenerateKey(elliptic.P384(), random)
+	if err != nil {
+		return "", fmt.Errorf("generate EC key: %w", err)
+	}
+	der, err := x509.MarshalECPrivateKey(key)
+	if err != nil {
+		return "", fmt.Errorf("encode EC key: %w", err)
+	}
+	return string(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der})), nil
 }

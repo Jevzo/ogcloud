@@ -1,7 +1,7 @@
 name: Runtime pin bumps
 
-# Renovate cannot recompute Modrinth's SHA-512 hashes or follow PaperMC and hpfxd builds, so the bundle plugin pins
-# (D-0082) and the server jar pins (D-0139) are bumped here.
+# Renovate cannot recompute Modrinth's SHA-512 hashes or follow PaperMC, hpfxd and GeyserMC builds, so the bundle plugin
+# pins (D-0082), the server jar pins (D-0139) and the Geyser and Floodgate pins (D-0284) are bumped here.
 on:
   # GitHub runs schedules only from the default branch; until v2 is main, main's pointer workflow calls this (D-0199).
   schedule:
@@ -47,6 +47,7 @@ jobs:
         run: |
           go run ./data-plane/pkg/cmd/codegen plugins -in contracts/runtime-profiles.yaml > bumps.txt
           go run ./data-plane/pkg/cmd/codegen servers -in contracts/runtime-profiles.yaml >> bumps.txt
+          go run ./data-plane/pkg/cmd/codegen bedrock -in contracts/runtime-profiles.yaml >> bumps.txt
           if [ -s bumps.txt ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
       # PRs opened with the workflow token start no CI run, so the checks that matter run here.
       - uses: ./.github/actions/setup-gradle
@@ -96,5 +97,5 @@ jobs:
           git add contracts/runtime-profiles.yaml control-plane/domain/src/generated data-plane/pkg/runtimeprofiles images/docker-bake.json
           git commit -m "chore(contracts): bump runtime pins"
           git push origin "$BRANCH"
-          { echo "Newest stable bundle plugins (D-0082) and server builds (D-0139):"; echo; sed 's/^/- /' "$BUMP_DIR/bumps.txt"; } > body.md
+          { echo "Newest bundle plugins (D-0082), server builds (D-0139) and Bedrock builds (D-0284):"; echo; sed 's/^/- /' "$BUMP_DIR/bumps.txt"; } > body.md
           gh pr create --base v2 --head "$BRANCH" --title "chore(contracts): bump runtime pins" --body-file body.md

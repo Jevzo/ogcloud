@@ -6,6 +6,8 @@ export interface Target {
   readonly origin: string;
   readonly minecraftHost: string;
   readonly minecraftPort: number;
+  /** host:port of the Bedrock join (D-0286), on clusters that run Geyser; its scenarios are skipped elsewhere. */
+  readonly bedrock: string | undefined;
   readonly kubeContext: string;
   readonly namespace: string;
   /** Holds the internal CA (D-0041), which the suite trusts for the origin's certificate on private clusters. */
@@ -33,6 +35,7 @@ export function targetFromEnv(env: NodeJS.ProcessEnv = process.env): Target {
     origin: value("OGCLOUD_E2E_ORIGIN"),
     minecraftHost: host,
     minecraftPort: Number(port),
+    bedrock: env.OGCLOUD_E2E_BEDROCK || undefined,
     kubeContext: value("OGCLOUD_E2E_KUBE_CONTEXT"),
     namespace: value("OGCLOUD_E2E_NAMESPACE"),
     certManagerNamespace: value("OGCLOUD_E2E_CERT_MANAGER_NAMESPACE"),

@@ -144,6 +144,15 @@ spec:
   ingress:
     - ports:
         - {protocol: TCP, port: 25565}
+        {{- if .Values.bedrock.enabled }}
+        - {protocol: TCP, port: 19132}
+        {{- end }}
+    {{- if .Values.bedrock.enabled }}
+    - from:
+        {{- include "ogcloud.np.component" (dict "root" . "component" "geyser") | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 25566}
+    {{- end }}
     {{- include "ogcloud.np.metrics" (dict "root" . "port" 8081) | nindent 4 }}
   egress:
     {{- include "ogcloud.np.dns" . | nindent 4 }}
@@ -157,6 +166,48 @@ spec:
               cloud.ogwars.io/role: proxy
       ports:
         - {protocol: TCP, port: 25565}
+    {{- if .Values.bedrock.enabled }}
+    - to:
+        {{- include "ogcloud.np.component" (dict "root" . "component" "geyser") | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 19132}
+    {{- end }}
+{{- if .Values.bedrock.enabled }}
+---
+{{- /*
+Geyser: joins come through the load balancer only, game traffic over UDP from anywhere; it logs in through the load
+balancer's internal port and asks Xbox, Mojang and GeyserMC on public :443 (D-0286).
+*/}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ogcloud-geyser
+  namespace: {{ $ns }}
+  labels:
+    {{- include "ogcloud.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "ogcloud.selector" (dict "root" . "component" "geyser") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        {{- include "ogcloud.np.component" (dict "root" . "component" "loadbalancer") | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 19132}
+    - ports:
+        - {protocol: UDP, port: 19133}
+  egress:
+    {{- include "ogcloud.np.dns" . | nindent 4 }}
+    - to:
+        {{- include "ogcloud.np.component" (dict "root" . "component" "loadbalancer") | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 25566}
+    - to:
+        {{- include "ogcloud.np.public" . | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 443}
+{{- end }}
 ---
 {{- /* Both bootstrap stages: the API server, and Infisical in the second. */}}
 apiVersion: networking.k8s.io/v1

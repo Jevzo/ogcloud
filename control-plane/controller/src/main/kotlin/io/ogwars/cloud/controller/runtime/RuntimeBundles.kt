@@ -98,11 +98,17 @@ class RuntimeBundles(
         existing: RuntimeArtifact,
     ): Boolean =
         when (source) {
-            is BundleSource.Download -> existing.sourceUrl == source.url.toString()
+            is BundleSource.Download -> existing.sourceUrl == source.url.toString() && hashStands(source, existing)
             is BundleSource.LocalFile -> existing.sha256 == Files.newInputStream(source.file).use { sha256(it) }
             is BundleSource.Generated -> existing.sha256 == sha256(source.content.inputStream())
         } &&
             stored(existing.objectKey)
+
+    // Only the SHA-256 is recorded; the catalog's SHA-512 pins come with a URL of their own per version.
+    private fun hashStands(
+        source: BundleSource.Download,
+        existing: RuntimeArtifact,
+    ) = source.algorithm != Digests.SHA_256 || source.hash == existing.sha256
 
     // A restored database outlives the bucket it described, so the record alone does not prove the object exists.
     private fun stored(key: String): Boolean {
@@ -118,7 +124,7 @@ class RuntimeBundles(
     ): RuntimeArtifact =
         when (source) {
             is BundleSource.Download -> {
-                downloads.use(source.url, mapOf(Digests.SHA_512 to source.sha512)) { storeFile(profile, source, it) }
+                downloads.use(source.url, mapOf(source.algorithm to source.hash)) { storeFile(profile, source, it) }
             }
 
             is BundleSource.LocalFile -> {
