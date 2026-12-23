@@ -5,13 +5,16 @@ import io.ogwars.cloud.domain.runtime.Platform
 import io.ogwars.cloud.domain.runtime.ProfileRole
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.runtime.RuntimeProfiles
+import io.kotest.matchers.longs.shouldBeInRange
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Named
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.MethodSource
 import org.testcontainers.containers.GenericContainer
+import org.testcontainers.containers.startupcheck.OneShotStartupCheckStrategy
 import org.testcontainers.containers.wait.strategy.Wait
 import org.testcontainers.images.builder.Transferable
 import org.testcontainers.utility.DockerImageName
@@ -49,6 +52,42 @@ class ServerImagesSmokeTest {
                 // The proxy forwards with the newest token (D-0065).
                 server.execInContainer("cat", VELOCITY_SECRET).stdout shouldBe "smoke-forwarding"
             }
+        }
+    }
+
+    /** What a server needs besides its heap hardly depends on its limit, so small ones must not give the heap most. */
+    @ParameterizedTest
+    @CsvSource(
+        "paper-26.3, 768, '', 384",
+        "paper-26.3, 1536, '', 836",
+        "paper-26.3, 2048, '', 1348",
+        "paper-26.3, 4096, '', 3072",
+        "paper-26.3, 1536, -Xmx512m, 512",
+        "paper-26.3, 1536, -XX:MaxRAMPercentage=80, 1229",
+        "velocity-4.3.0, 1024, '', 614",
+    )
+    fun `the heap leaves room for the rest of the server`(
+        profileId: String,
+        limitMb: Long,
+        groupFlags: String,
+        heapMb: Long,
+    ) {
+        val profile = requireNotNull(RuntimeProfile.find(profileId))
+        GenericContainer(DockerImageName.parse(imageOf(profile))).use { server ->
+            server
+                .withEnv(PodEnv.JVM_FLAGS, "$groupFlags -XX:+PrintFlagsFinal -version".trim())
+                .withCreateContainerCmdModifier { it.hostConfig?.withMemory(limitMb * MEBIBYTE) }
+                .withStartupCheckStrategy(OneShotStartupCheckStrategy().withTimeout(STARTUP))
+                .start()
+
+            val bytes =
+                MAX_HEAP
+                    .find(server.logs)
+                    ?.groupValues
+                    ?.get(1)
+                    ?.toLong()
+            // G1 rounds the heap up to whole regions.
+            requireNotNull(bytes) / MEBIBYTE shouldBeInRange heapMb - 1..heapMb + LARGEST_REGION_MB
         }
     }
 
@@ -108,6 +147,9 @@ class ServerImagesSmokeTest {
         // Velocity's default config, which the smoke test keeps, reads its secret from here.
         private const val VELOCITY_SECRET = "/data/forwarding.secret"
         private const val DONE = ".*Done \\(.*"
+        private const val MEBIBYTE = 1024L * 1024
+        private const val LARGEST_REGION_MB = 8L
+        private val MAX_HEAP = Regex("""MaxHeapSize\s+=\s+(\d+)""")
         private val STARTUP = Duration.ofMinutes(3)
 
         /** Bundle jars OgCloud's plugins and mods cannot start without; the Via plugins are optional on the proxy. */

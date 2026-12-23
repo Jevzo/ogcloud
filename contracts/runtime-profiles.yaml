@@ -14,11 +14,10 @@ serverPort: 25565
 
 # JVM flags every server of a platform starts with, baked into its image; a group's own come after and win (D-0139).
 # Backends get Aikar's G1 flags without AlwaysPreTouch (fast autoscaled starts), proxies Velocity's recommended ones.
-# The heap takes 65% of the limit, so metaspace, compiled code, threads and Netty's buffers keep the rest (D-0272).
+# Backends name no heap size: images/server/start.sh gives the heap what the memory limit leaves beside a reserve
+# (D-0281).
 jvmFlags:
   paper: &backend
-    - -XX:InitialRAMPercentage=65
-    - -XX:MaxRAMPercentage=65
     - -XX:+UseG1GC
     - -XX:+ParallelRefProcEnabled
     - -XX:MaxGCPauseMillis=200

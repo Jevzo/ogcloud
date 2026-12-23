@@ -12,6 +12,19 @@ if [ -n "${OGCLOUD_FORWARDING_SECRET_FILE:-}" ]; then
   mkdir -p "$(dirname "${OGCLOUD_FORWARDING_SECRET_FILE}")"
   (umask 077 && printf '%s' "${token}" > "${OGCLOUD_FORWARDING_SECRET_FILE}")
 fi
+# The heap's share of the memory limit. Beside its heap a server needs up to 500 MB for classes, compiled code, the
+# garbage collector and native memory, whatever its limit is, so a flat share would leave a small one nothing (D-0281).
+# It comes first: flags that name a share or a size of their own win, the proxies' and a group's.
+heap_reserve_mb=700
+heap_permille=500
+limit=$(cat /sys/fs/cgroup/memory.max 2>/dev/null || echo max)
+if [ "${limit}" != max ]; then
+  limit_mb=$((limit / 1048576))
+  heap_permille=$(((limit_mb - heap_reserve_mb) * 1000 / limit_mb))
+  [ "${heap_permille}" -ge 500 ] || heap_permille=500
+  [ "${heap_permille}" -le 750 ] || heap_permille=750
+fi
+heap_share="$((heap_permille / 10)).$((heap_permille % 10))"
 # Each variable holds space-separated flags, so word splitting is wanted.
 # shellcheck disable=SC2086
-exec java ${DEFAULT_JVM_FLAGS} ${OGCLOUD_JVM_FLAGS:-} ${SERVER_ARGS}
+exec java "-XX:InitialRAMPercentage=${heap_share}" "-XX:MaxRAMPercentage=${heap_share}" ${DEFAULT_JVM_FLAGS} ${OGCLOUD_JVM_FLAGS:-} ${SERVER_ARGS}
