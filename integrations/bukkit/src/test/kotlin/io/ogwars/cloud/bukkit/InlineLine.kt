@@ -1,15 +1,12 @@
 package io.ogwars.cloud.bukkit
 
-import io.ogwars.cloud.text.Color
 import io.ogwars.cloud.text.RichText
-import io.ogwars.cloud.text.legacyTeamPrefix
 import io.ogwars.cloud.text.toLegacy
 import org.bukkit.Location
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
-import org.bukkit.scoreboard.Team
 
-/** Runs everything at once on the test thread, with legacy text and prefixes as 1.8 has them. */
+/** Runs everything at once on the test thread, with legacy text as 1.8 has it. */
 class InlineLine : BukkitLine {
     override fun global(task: Runnable) = task.run()
 
@@ -30,13 +27,4 @@ class InlineLine : BukkitLine {
         to: CommandSender,
         text: RichText,
     ) = to.sendMessage(text.toLegacy())
-
-    override fun styleTeam(
-        team: Team,
-        prefix: RichText,
-        nameColor: Color?,
-    ) {
-        @Suppress("DEPRECATION") // The 1.8 API the shared code targets has only string prefixes.
-        team.prefix = legacyTeamPrefix(prefix, nameColor)
-    }
 }

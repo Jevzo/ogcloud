@@ -2,7 +2,10 @@ package io.ogwars.cloud.bukkit
 
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
+import io.ogwars.cloud.node.core.format.PacketTeams
 import io.ogwars.cloud.node.core.format.Tablist
+import io.ogwars.cloud.node.core.format.TeamChange
+import io.ogwars.cloud.node.core.format.TeamLook
 import io.ogwars.cloud.node.core.format.TeamTablist
 import io.ogwars.cloud.node.core.forwarding.ForwardingTokens
 import io.ogwars.cloud.node.core.permission.Decision
@@ -10,13 +13,15 @@ import io.ogwars.cloud.node.core.permission.Rank
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.text.RichText
 import com.destroystokyo.paper.event.player.PlayerHandshakeEvent
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.shouldNotBe
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import net.kyori.adventure.text.Component
+import org.bukkit.entity.Player
 import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import org.junit.jupiter.api.AfterEach
@@ -49,8 +54,13 @@ class BackendListenersTest {
                 if (ranks[firstArg()]?.grants(secondArg()) == true) Decision.ALLOW else Decision.DENY
             }
         }
+    private val changes = mutableListOf<Pair<Player, TeamChange>>()
     private val tablist =
-        TeamTablist(BukkitPlayers(server), ScoreboardBoards(server, InlineLine()), StoredTexts()) { ranks[it] }
+        TeamTablist(
+            BukkitPlayers(server),
+            PacketTeams(Player::getUniqueId) { to, change -> changes += to to change },
+            StoredTexts(),
+        ) { ranks[it] }
     private val listeners =
         BackendListeners(
             runtime,
@@ -136,15 +146,14 @@ class BackendListenersTest {
         ranks[steve.uniqueId] = Rank(PlayerProfile.getDefaultInstance(), admins)
         tablist.enable(true)
 
-        val team = alex.scoreboard.getEntryTeam("Steve")
-        team?.name shouldBe Tablist.teamName(admins)
-        @Suppress("DEPRECATION")
-        team?.prefix shouldBe "§c[Admin] "
-        alex.scoreboard.getEntryTeam("Alex") shouldBe null
-        alex.scoreboard shouldNotBe steve.scoreboard
+        // Alex has no rank, so both see one team, with Steve in it.
+        val team = Tablist.teamName(admins)
+        val steves = TeamChange.Create(team, TeamLook(RichText.parseValid(admins.tabPrefix), null), "Steve")
+        changes shouldContainExactlyInAnyOrder listOf(steve to steves, alex to steves)
+        changes.clear()
 
         listeners.onQuit(PlayerQuitEvent(steve, Component.empty(), PlayerQuitEvent.QuitReason.DISCONNECTED))
-        alex.scoreboard.getEntryTeam("Steve") shouldBe null
+        changes shouldBe listOf(alex to TeamChange.Leave(team, "Steve"))
         verify { runtime.left(steve.uniqueId) }
     }
 

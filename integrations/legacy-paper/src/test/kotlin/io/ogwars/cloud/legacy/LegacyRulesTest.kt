@@ -20,6 +20,7 @@ import org.bukkit.Server
 import org.bukkit.entity.Player
 import org.bukkit.event.player.AsyncPlayerChatEvent
 import org.bukkit.event.player.PlayerLoginEvent
+import org.bukkit.scoreboard.Scoreboard
 import org.bukkit.scoreboard.Team
 import org.junit.jupiter.api.Test
 import java.net.InetAddress
@@ -46,8 +47,18 @@ class LegacyRulesTest {
         nameColor: Color?,
     ): String {
         val prefix = slot<String>()
-        val team = mockk<Team> { every { setPrefix(capture(prefix)) } just Runs }
-        LegacyLine(mockk()).styleTeam(team, RichText.parseValid(tabPrefix), nameColor)
+        val team =
+            mockk<Team> {
+                every { setPrefix(capture(prefix)) } just Runs
+                every { addEntry("Steve") } just Runs
+            }
+        val board =
+            mockk<Scoreboard> {
+                every { getEntryTeam("Steve") } returns null
+                every { getTeam("0100admin") } returns team
+            }
+        every { steve.scoreboard } returns board
+        ScoreboardTeams(mockk()).place(steve, "Steve", "0100admin", RichText.parseValid(tabPrefix), nameColor)
         return prefix.captured
     }
 

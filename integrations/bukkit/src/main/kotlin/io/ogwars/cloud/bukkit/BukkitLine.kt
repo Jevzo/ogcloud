@@ -1,15 +1,13 @@
 package io.ogwars.cloud.bukkit
 
-import io.ogwars.cloud.text.Color
 import io.ogwars.cloud.text.RichText
 import org.bukkit.Location
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
-import org.bukkit.scoreboard.Team
 
 /** What differs between the Paper line and 1.8 (PandaSpigot) for the shared backend code (D-0138). */
 interface BukkitLine {
-    /** Work that touches the whole server, e.g. console commands and every player's scoreboard. */
+    /** Work that touches the whole server, e.g. console commands and the rank tablist. */
     fun global(task: Runnable)
 
     /** Work on one player. */
@@ -30,12 +28,5 @@ interface BukkitLine {
     fun send(
         to: CommandSender,
         text: RichText,
-    )
-
-    /** Shows a permission group on its tablist team: its tab prefix, and the colour its name format shows names in. */
-    fun styleTeam(
-        team: Team,
-        prefix: RichText,
-        nameColor: Color?,
     )
 }

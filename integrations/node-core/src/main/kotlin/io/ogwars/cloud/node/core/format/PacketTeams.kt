@@ -42,8 +42,8 @@ sealed interface TeamChange {
 }
 
 /**
- * Tablist teams as packets, for servers without per-player scoreboards: each viewer's teams live only in their client,
- * and this remembers what each client holds; the platform turns each change into its packet. Any thread may call it.
+ * Tablist teams as packets, without the server's scoreboards: each viewer's teams live only in their client, and this
+ * remembers what each client holds; the platform turns each change into its packet. Any thread may call it.
  */
 class PacketTeams<P>(
     private val idOf: (P) -> UUID,
