@@ -49,6 +49,7 @@ type Catalog struct {
 	Platforms     []PlatformEntry   `yaml:"platforms"`
 	Profiles      []ProfileEntry    `yaml:"profiles"`
 	Plugins       []PluginEntry     `yaml:"plugins"`
+	Bedrock       []BedrockEntry    `yaml:"bedrock"`
 	Overlays      []OverlayEntry    `yaml:"overlays"`
 }
 
@@ -196,6 +197,7 @@ func (c Catalog) Validate() error {
 	problems = append(problems, c.validateJVMFlags()...)
 	problems = append(problems, c.validateMinimumMemory()...)
 	problems = append(problems, c.validatePlugins()...)
+	problems = append(problems, c.validateBedrock()...)
 	problems = append(problems, c.validateOverlays()...)
 	return errors.Join(problems...)
 }

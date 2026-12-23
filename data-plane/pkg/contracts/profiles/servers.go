@@ -162,13 +162,23 @@ func (f FillBuilds) Latest(ctx context.Context, version string) (ServerJar, erro
 	return ServerJar{}, fmt.Errorf("%s %s has no STABLE build", f.Project, version)
 }
 
-// HpfxdBuilds reads hpfxd's downloads API (v2), which serves PandaSpigot.
-type HpfxdBuilds struct {
+// BibliothekBuilds reads a downloads API of PaperMC's bibliothek (v2): hpfxd's serves PandaSpigot, GeyserMC's Geyser and
+// Floodgate.
+type BibliothekBuilds struct {
 	Client  *http.Client
 	BaseURL string
+	Project string
+	// Download names the jar among a build's downloads, e.g. velocity.
+	Download string
+	// Repository is the project's GitHub repository, e.g. hpfxd/PandaSpigot.
+	Repository string
 }
 
-type hpfxdBuilds struct {
+type bibliothekProject struct {
+	Versions []string `json:"versions"`
+}
+
+type bibliothekBuilds struct {
 	Builds []struct {
 		Build   int    `json:"build"`
 		Channel string `json:"channel"`
@@ -181,37 +191,50 @@ type hpfxdBuilds struct {
 	} `json:"builds"`
 }
 
-const (
-	pandaSpigotProject = "pandaspigot"
-	// hpfxd has no stable channel; "default" holds every regular build, as opposed to experimental ones.
-	hpfxdDefault  = "default"
-	hpfxdDownload = "paperclip"
-)
+// These APIs have no stable channel; "default" holds every regular build, as opposed to experimental ones.
+const bibliothekDefault = "default"
 
-// Latest returns the newest build of the default channel.
-func (h HpfxdBuilds) Latest(ctx context.Context, version string) (ServerJar, error) {
-	var listing hpfxdBuilds
-	base := fmt.Sprintf("%s/v2/projects/%s/versions/%s/builds", h.BaseURL, pandaSpigotProject, url.PathEscape(version))
-	if err := getJSON(ctx, h.Client, base, &listing); err != nil {
+// Latest returns the version's newest build of the default channel.
+func (b BibliothekBuilds) Latest(ctx context.Context, version string) (ServerJar, error) {
+	var listing bibliothekBuilds
+	base := fmt.Sprintf("%s/versions/%s/builds", b.project(), url.PathEscape(version))
+	if err := getJSON(ctx, b.Client, base, &listing); err != nil {
 		return ServerJar{}, err
 	}
 	var newest ServerJar
 	for _, build := range listing.Builds {
-		download, ok := build.Downloads[hpfxdDownload]
-		if build.Channel != hpfxdDefault || !ok || len(build.Changes) == 0 || build.Build <= newest.Build {
+		download, ok := build.Downloads[b.Download]
+		if build.Channel != bibliothekDefault || !ok || len(build.Changes) == 0 || build.Build <= newest.Build {
 			continue
 		}
 		newest = ServerJar{
 			Build:  build.Build,
-			URL:    fmt.Sprintf("%s/%d/downloads/%s", base, build.Build, hpfxdDownload),
+			URL:    fmt.Sprintf("%s/%d/downloads/%s", base, build.Build, b.Download),
 			SHA256: download.SHA256,
-			Source: sourcePrefix + "hpfxd/PandaSpigot/commit/" + build.Changes[0].Commit,
+			Source: sourcePrefix + b.Repository + "/commit/" + build.Changes[0].Commit,
 		}
 	}
 	if newest.Build == 0 {
-		return ServerJar{}, fmt.Errorf("%s %s has no build", pandaSpigotProject, version)
+		return ServerJar{}, fmt.Errorf("%s %s has no build", b.Project, version)
 	}
 	return newest, nil
+}
+
+// LatestVersion returns the project's newest version without a pre-release suffix.
+func (b BibliothekBuilds) LatestVersion(ctx context.Context) (string, error) {
+	var project bibliothekProject
+	if err := getJSON(ctx, b.Client, b.project(), &project); err != nil {
+		return "", err
+	}
+	version := newestVersion(project.Versions)
+	if version == "" {
+		return "", fmt.Errorf("%s has no stable version", b.Project)
+	}
+	return version, nil
+}
+
+func (b BibliothekBuilds) project() string {
+	return fmt.Sprintf("%s/v2/projects/%s", b.BaseURL, url.PathEscape(b.Project))
 }
 
 func getJSON(ctx context.Context, client *http.Client, endpoint string, into any) error {
@@ -339,24 +362,17 @@ func (n NeoForgeBuilds) Latest(ctx context.Context, version string) (ServerJar, 
 	if err := getXML(ctx, n.Client, n.BaseURL+neoForgePath+"maven-metadata.xml", &metadata); err != nil {
 		return ServerJar{}, err
 	}
-	var newest []int
-	newestName := ""
+	var builds []string
 	for _, candidate := range metadata.Versions {
-		rest, ok := strings.CutPrefix(candidate, version+".")
-		if !ok || strings.Contains(rest, "-") {
-			continue
-		}
-		parts, err := versionParts(rest)
-		if err != nil {
-			continue
-		}
-		if newest == nil || slices.Compare(parts, newest) > 0 {
-			newest, newestName = parts, candidate
+		if build, ok := strings.CutPrefix(candidate, version+"."); ok {
+			builds = append(builds, build)
 		}
 	}
-	if newestName == "" {
+	newest := newestVersion(builds)
+	if newest == "" {
 		return ServerJar{}, fmt.Errorf("neoforge %s has no stable build", version)
 	}
+	newestName := version + "." + newest
 	installer := fmt.Sprintf("%s%s%s/neoforge-%s-installer.jar", n.BaseURL, neoForgePath, newestName, newestName)
 	sha256, err := getText(ctx, n.Client, installer+".sha256")
 	if err != nil {
@@ -368,6 +384,23 @@ func (n NeoForgeBuilds) Latest(ctx context.Context, version string) (ServerJar, 
 		SHA256: sha256,
 		Source: sourcePrefix + "neoforged/NeoForge/tree/" + newestName,
 	}, nil
+}
+
+// newestVersion returns the highest of the dotted numbers in versions, or "" when there is none; names with a pre-release
+// suffix are no such numbers.
+func newestVersion(versions []string) string {
+	var newest []int
+	name := ""
+	for _, candidate := range versions {
+		parts, err := versionParts(candidate)
+		if err != nil {
+			continue
+		}
+		if newest == nil || slices.Compare(parts, newest) > 0 {
+			newest, name = parts, candidate
+		}
+	}
+	return name
 }
 
 func versionParts(version string) ([]int, error) {
