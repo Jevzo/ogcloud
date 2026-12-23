@@ -475,9 +475,10 @@ for module in $(go list -m -f '{% raw %}{{.Dir}}{% endraw %}'); do
     (cd "$module" && govulncheck ./...)
   fi
 done
-# build/charts caches the third-party charts check:chart renders; their operators' RBAC is upstream's.
+# build/charts caches the third-party charts check:chart renders; their operators' RBAC is upstream's, as are the
+# manifests in Terraform's module cache.
 trivy fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 --skip-dirs node_modules \
-  --skip-dirs build/charts --quiet .
+  --skip-dirs build/charts --skip-dirs '**/.terraform' --quiet .
 """
 
 [tasks."check:actions"]
