@@ -2,6 +2,9 @@
 # ci/minikube.yaml: back to the chart's k3s defaults where minikube differs.
 api:
   trustedProxies: '10\.42\.\d{1,3}\.\d{1,3}'
+  # Everything shares one disk, whose local volumes enforce no size (D-0287).
+  templates:
+    maxUploadSize: 5GB
 loadbalancer:
   # k3s's servicelb binds it on the node.
   service:
@@ -11,6 +14,13 @@ loadbalancer:
     openPerAddress: 200
     newPerSecond: 50
     newBurst: 100
+servers:
+  containerDefaults:
+    # What a game pod writes outside a STATIC server's volume; one that takes more is evicted.
+    defaultRequest:
+      ephemeral-storage: 100Mi
+    default:
+      ephemeral-storage: 5Gi
 networkPolicies:
   # k3s's API server listens on 6443 behind the kubernetes Service.
   apiServer:
