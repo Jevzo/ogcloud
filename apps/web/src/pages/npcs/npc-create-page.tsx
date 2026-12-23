@@ -59,6 +59,8 @@ export function NpcCreatePage() {
   const form = useAppForm({
     defaultValues: { settings: NEW_NPC },
     validators: { onChange: CreateForm },
+    // As in useSettingsForm: creating waits for a text check that is still running.
+    canSubmitWhenInvalid: true,
     onSubmit: ({ value }) =>
       create.mutateAsync({ data: value.settings }).then((answer) => {
         toast({ message: t("npcs.create.done") });

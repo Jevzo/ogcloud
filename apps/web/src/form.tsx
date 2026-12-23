@@ -344,6 +344,8 @@ export function useSettingsForm<V, S extends object, A>({
   const form = useAppForm({
     defaultValues: { settings: settingsOf(base) },
     validators: { onChange: schema },
+    // Without it, a Save pressed while a text is still being checked is dropped; saving checks every field anyway.
+    canSubmitWhenInvalid: true,
     onSubmit: async ({ value }) => {
       try {
         const answer = await save(value.settings, base);
