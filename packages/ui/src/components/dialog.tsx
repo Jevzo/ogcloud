@@ -72,6 +72,10 @@ interface ConfirmDialogProps {
   confirmLabel: string;
   /** Irreversible or network-wide: a danger button, and the target's name must be typed (D-0210). */
   typedName?: string;
+  /** What the action still needs to know, above the typed name. */
+  children?: ReactNode;
+  /** While what `children` asks for is missing or wrong. */
+  disabled?: boolean;
   /** Rejects to keep the dialog open, e.g. to try again; reporting why is the action's own job. */
   onConfirm: () => Promise<void> | void;
 }
@@ -84,13 +88,15 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   typedName,
+  children,
+  disabled = false,
   onConfirm,
 }: ConfirmDialogProps) {
   const { t } = useTranslation("ui");
   const inputId = useId();
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
-  const ready = typedName === undefined || typed === typedName;
+  const ready = !disabled && (typedName === undefined || typed === typedName);
 
   const close = (next: boolean) => {
     if (!next) setTyped("");
@@ -130,6 +136,7 @@ export function ConfirmDialog({
         </>
       }
     >
+      {children}
       {typedName === undefined ? null : (
         <div className="flex flex-col gap-1.5 pt-1">
           <label htmlFor={inputId} className="font-label">

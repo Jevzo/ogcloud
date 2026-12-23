@@ -47,6 +47,7 @@ import { MoreMenu } from "../../more-menu.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan, useIsOwner } from "../../permissions.ts";
 import { placeholderNetwork } from "../../placeholders.ts";
+import { RollDialog } from "../../roll-dialog.tsx";
 import { useTextValidator } from "../../texts.ts";
 import { useBackendGroupIds } from "../groups/group-ids.ts";
 import { MaintenanceBadge } from "./maintenance-badge.tsx";
@@ -416,16 +417,16 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
             .then(started(t("overview.maintenanceStarted")), keepOpen)
         }
       />
-      <ConfirmDialog
+      <RollDialog
         open={pending.isOpen("restart")}
         onOpenChange={pending.onOpenChange}
         title={t("network.restart.title")}
         description={t("network.restart.description")}
         confirmLabel={t("network.restart.action")}
         typedName={t("network.typed")}
-        onConfirm={() =>
+        onConfirm={(batchSize) =>
           restart
-            .mutateAsync({ data: {} })
+            .mutateAsync({ data: { batchSize } })
             .then(started(t("network.restart.started")), keepOpen)
         }
       />

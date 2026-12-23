@@ -17,6 +17,7 @@ import { useNavigate } from "@tanstack/react-router";
 import {
   ArrowRightLeft,
   ArrowUpRight,
+  LogOut,
   type LucideIcon,
   OctagonX,
   Square,
@@ -30,6 +31,7 @@ import { usePendingAction } from "../../pending-action.ts";
 import { useCan } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
 import { CommandDialog } from "./command-dialog.tsx";
+import { KickPlayersDialog } from "./kick-players-dialog.tsx";
 import { MovePlayersDialog } from "./move-players-dialog.tsx";
 
 /** What the actions need to know about a server. */
@@ -40,7 +42,8 @@ export interface ServerRef {
   groupType: ServerViewGroupType;
 }
 
-export type ServerAction = "stop" | "kill" | "push" | "move" | "command";
+export type ServerAction =
+  "stop" | "kill" | "push" | "move" | "kick" | "command";
 
 /**
  * A server's actions with their dialogs (D-0210): stopping asks first, killing wants the server's name typed, pushing
@@ -49,7 +52,7 @@ export type ServerAction = "stop" | "kill" | "push" | "move" | "command";
 export function useServerActions(groupIds: readonly string[]): {
   actionsFor: (server: ServerRef) => RowActions;
   open: (action: ServerAction, server: ServerRef) => void;
-  can: { command: boolean; push: boolean };
+  can: { command: boolean; players: boolean; push: boolean };
   dialogs: ReactNode;
 } {
   const { t } = useTranslation("web");
@@ -59,6 +62,7 @@ export function useServerActions(groupIds: readonly string[]): {
   const client = useQueryClient();
   const can = {
     command: useCan("servers:command"),
+    players: useCan("players:write"),
     push: useCan("templates:write"),
   };
   const pending = usePendingAction<ServerAction, ServerRef>();
@@ -85,22 +89,26 @@ export function useServerActions(groupIds: readonly string[]): {
   });
 
   const actionsFor = (server: ServerRef): RowActions => ({
-    ...(can.command
-      ? {
-          inline: [
+    inline: [
+      ...(can.players
+        ? [
             {
               label: t("servers.actions.move"),
               icon: ArrowRightLeft,
               onPress: () => open("move", server),
             },
+          ]
+        : []),
+      ...(can.command
+        ? [
             {
               label: t("servers.actions.stop"),
               icon: Square,
               onPress: () => open("stop", server),
             },
-          ],
-        }
-      : {}),
+          ]
+        : []),
+    ],
     menu: [
       [
         {
@@ -112,17 +120,15 @@ export function useServerActions(groupIds: readonly string[]): {
               params: { serverId: server.id },
             }),
         },
-        ...(can.command
-          ? [
-              item("command", server, SquareTerminal),
-              item("move", server, ArrowRightLeft),
-            ]
-          : []),
+        ...(can.command ? [item("command", server, SquareTerminal)] : []),
+        ...(can.players ? [item("move", server, ArrowRightLeft)] : []),
       ],
       ...(can.push ? [[item("push", server, Upload)]] : []),
-      ...(can.command
-        ? [[item("stop", server, Square), item("kill", server, OctagonX, true)]]
-        : []),
+      [
+        ...(can.command ? [item("stop", server, Square)] : []),
+        ...(can.players ? [item("kick", server, LogOut, true)] : []),
+        ...(can.command ? [item("kill", server, OctagonX, true)] : []),
+      ],
     ],
   });
 
@@ -182,6 +188,11 @@ export function useServerActions(groupIds: readonly string[]): {
           onOpenChange={close}
           server={{ id: server.id, name, groupId: server.groupId }}
           groupIds={groupIds}
+        />
+        <KickPlayersDialog
+          open={isOpen("kick")}
+          onOpenChange={close}
+          server={{ id: server.id, name }}
         />
         <CommandDialog
           open={isOpen("command")}

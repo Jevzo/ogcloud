@@ -953,9 +953,14 @@
     },
     "open": "Open role"
   },
+  "roll": {
+    "batch": "Servers at a time",
+    "batchHint": "More at once finishes sooner but needs more free memory and CPU while it runs."
+  },
   "servers": {
     "actions": {
       "command": "Run command",
+      "kick": "Kick players",
       "kill": "Kill",
       "killed": "Killed {{name}}",
       "move": "Move players",
@@ -1030,11 +1035,16 @@
       "INGAME": "In game",
       "LOBBY": "Lobby"
     },
+    "kick": {
+      "description": "Every player on it is disconnected and sees this message; they can join again.",
+      "done": "Kicked the players on {{name}}",
+      "submit": "Kick players",
+      "title": "Kick everyone on {{name}}?"
+    },
     "move": {
-      "description": "Everyone on the server goes to another group, placed by the network's routing strategy.",
-      "done": "Moving players from {{name}} to {{group}}",
+      "description": "Everyone on it moves: to a group, placed by the network's routing strategy, or to one server while it has room.",
+      "done": "Moving players from {{name}} to {{target}}",
       "submit": "Move players",
-      "target": "Move to",
       "title": "Move the players on {{name}}"
     },
     "request": {

@@ -5,10 +5,12 @@ import {
 } from "@ogcloud/api-client/react";
 import { useToast } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ActionDialog, useOnOpen } from "../../action-dialog.tsx";
 import { useFailureToast } from "../../errors.ts";
 import { invalidatePaths } from "../../queries.ts";
-import { GroupPickerDialog } from "../groups/group-picker-dialog.tsx";
+import { GroupSelectField } from "../groups/group-select-field.tsx";
 
 interface RequestServerDialogProps {
   open: boolean;
@@ -26,6 +28,10 @@ export function RequestServerDialog({
   const toast = useToast();
   const failed = useFailureToast();
   const client = useQueryClient();
+  const [group, setGroup] = useState<string>();
+  useOnOpen(open, () => {
+    setGroup(undefined);
+  });
   const request = useServerRequest({
     mutation: {
       onSettled: () =>
@@ -36,28 +42,37 @@ export function RequestServerDialog({
     },
   });
 
+  const submit = () => {
+    if (group === undefined) return;
+    request.mutate(
+      { data: { groupId: group } },
+      {
+        onSuccess: () => {
+          toast({ message: t("servers.request.done", { group }) });
+          onOpenChange(false);
+        },
+        onError: failed,
+      },
+    );
+  };
+
   return (
-    <GroupPickerDialog
+    <ActionDialog
       open={open}
       onOpenChange={onOpenChange}
       title={t("servers.request.title")}
       description={t("servers.request.description")}
-      fieldLabel={t("servers.request.group")}
       submitLabel={t("servers.request.submit")}
-      groupIds={groupIds}
+      onSubmit={submit}
+      disabled={group === undefined}
       busy={request.isPending}
-      onPick={(group) =>
-        request.mutate(
-          { data: { groupId: group } },
-          {
-            onSuccess: () => {
-              toast({ message: t("servers.request.done", { group }) });
-              onOpenChange(false);
-            },
-            onError: failed,
-          },
-        )
-      }
-    />
+    >
+      <GroupSelectField
+        label={t("servers.request.group")}
+        groupIds={groupIds}
+        value={group}
+        onValueChange={setGroup}
+      />
+    </ActionDialog>
   );
 }

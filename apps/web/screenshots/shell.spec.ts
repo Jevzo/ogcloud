@@ -272,6 +272,33 @@ for (const theme of THEMES) {
     await page.screenshot({ path: `${OUT}jobs-${theme}.png` });
   });
 
+  test(`everyone on a server, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, `/servers/${SERVER}`, theme);
+    await page.getByRole("button", { name: "Move players" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: "Server" }).click();
+    await dialog.getByRole("combobox").click();
+    await page.getByRole("option").first().click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}move-players-${theme}.png` });
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "More actions" }).first().click();
+    await page.getByRole("menuitem", { name: "Kick players" }).click();
+    await page.getByLabel("Message").fill("<red>Back in 5 minutes");
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${OUT}kick-players-${theme}.png` });
+  });
+
+  test(`a rollout, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/network", theme);
+    await page.getByRole("button", { name: "Roll out" }).first().click();
+    await page.getByLabel("Servers at a time").fill("2");
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}rollout-dialog-${theme}.png` });
+  });
+
   test(`a typed confirmation, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, `/servers/${SERVER}`, theme);
