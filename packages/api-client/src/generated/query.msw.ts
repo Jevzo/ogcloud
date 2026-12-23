@@ -243,6 +243,10 @@ export const getImportUploadResponseMock = (overrideResponse: Partial<Extract<Jo
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }, completedSteps: faker.number.int(), totalSteps: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), createdBy: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', startedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), finishedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), ...overrideResponse})
 
+export const getImportServerPackResponseMock = (overrideResponse: Partial<Extract<JobView, object>> = {}): JobView => ({id: faker.string.uuid(), kind: faker.string.alpha({length: {min: 10, max: 20}}), state: faker.helpers.arrayElement(['QUEUED','RUNNING','SUCCEEDED','FAILED'] as const), payload: {
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }, completedSteps: faker.number.int(), totalSteps: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), createdBy: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', startedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), finishedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), ...overrideResponse})
+
 export const getImportModrinthResponseMock = (overrideResponse: Partial<Extract<JobView, object>> = {}): JobView => ({id: faker.string.uuid(), kind: faker.string.alpha({length: {min: 10, max: 20}}), state: faker.helpers.arrayElement(['QUEUED','RUNNING','SUCCEEDED','FAILED'] as const), payload: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }, completedSteps: faker.number.int(), totalSteps: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), createdBy: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', startedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), finishedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), ...overrideResponse})
@@ -1094,6 +1098,18 @@ export const getImportUploadMockHandler = (overrideResponse?: JobView | ((info: 
   }, options)
 }
 
+export const getImportServerPackMockHandler = (overrideResponse?: JobView | ((info: Parameters<HttpResponseResolver<{ groupId: string }, Blob>>[0]) => Promise<JobView> | JobView), options?: RequestHandlerOptions) => {
+  return http.post<{ groupId: string }, Blob>('*/api/v1/groups/:groupId/templates/imports/server-pack', async (info: Parameters<HttpResponseResolver<{ groupId: string }, Blob>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getImportServerPackResponseMock(),
+      { status: 202
+      })
+  }, options)
+}
+
 export const getImportModrinthMockHandler = (overrideResponse?: JobView | ((info: Parameters<HttpResponseResolver<{ groupId: string }, ModrinthImportRequest>>[0]) => Promise<JobView> | JobView), options?: RequestHandlerOptions) => {
   return http.post<{ groupId: string }, ModrinthImportRequest>('*/api/v1/groups/:groupId/templates/imports/modrinth', async (info: Parameters<HttpResponseResolver<{ groupId: string }, ModrinthImportRequest>>[0]) => {
 
@@ -1522,6 +1538,7 @@ export const getOgCloudAPIMock = () => [
   getTemplateListMockHandler(),
   getTemplateUploadMockHandler(),
   getImportUploadMockHandler(),
+  getImportServerPackMockHandler(),
   getImportModrinthMockHandler(),
   getEventTicketMockHandler(),
   getCommandRunMockHandler(),

@@ -18,8 +18,8 @@ object JobKinds {
     const val BUNDLE_ROLLOUT = "bundle.rollout"
 
     /**
-     * Payload: `groupId`, and `modrinthVersion` for a pack from Modrinth; without it the pack is staged under the
-     * job's id. Builds the template version of that id (D-0273).
+     * Payload: `groupId`, `packFormat`, and `modrinthVersion` for a pack from Modrinth; without it the pack is staged
+     * under the job's id. Builds the template version of that id (D-0273).
      */
     const val TEMPLATE_IMPORT = "template.import"
 
@@ -30,6 +30,13 @@ object JobKinds {
     const val DEFAULT_BATCH_SIZE = 5
     const val PROFILE_ID = "profileId"
     const val MODRINTH_VERSION = "modrinthVersion"
+    const val PACK_FORMAT = "packFormat"
+
+    /** The [PACK_FORMAT] of a `.mrpack`. */
+    const val MODRINTH_PACK = "mrpack"
+
+    /** The [PACK_FORMAT] of a CurseForge server pack (D-0280). */
+    const val SERVER_PACK = "server-pack"
 
     /** Jobs that replace servers; only one runs at a time, the rest wait queued. */
     val EXCLUSIVE = setOf(GROUP_RESTART, NETWORK_RESTART, FORWARDING_ROTATE, BUNDLE_ROLLOUT)

@@ -3,9 +3,16 @@ package io.ogwars.cloud.controller.imports
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
 import java.io.Closeable
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.zip.GZIPOutputStream
+
+/** A file does not have the size it announced. */
+class WrongSizeException(
+    path: String,
+    sizeBytes: Long,
+) : IOException("$path does not have its $sizeBytes bytes")
 
 /**
  * Writes a template's `.tar.gz` (D-0274). Nothing in it depends on when or where it is written, so two controllers that
@@ -21,7 +28,7 @@ class PackArchive(
             setAddPaxHeadersForNonAsciiNames(true)
         }
 
-    /** [content] must hold exactly [sizeBytes]; it is closed. */
+    /** Closes [content], which must hold exactly [sizeBytes]; if not, this throws [WrongSizeException]. */
     fun add(
         path: String,
         sizeBytes: Long,
@@ -37,7 +44,16 @@ class PackArchive(
             }
         content.use {
             tar.putArchiveEntry(entry)
-            it.transferTo(tar)
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            var left = sizeBytes
+            while (true) {
+                val read = it.read(buffer)
+                if (read < 0) break
+                left -= read
+                if (left < 0) throw WrongSizeException(path, sizeBytes)
+                tar.write(buffer, 0, read)
+            }
+            if (left > 0) throw WrongSizeException(path, sizeBytes)
             tar.closeArchiveEntry()
         }
     }

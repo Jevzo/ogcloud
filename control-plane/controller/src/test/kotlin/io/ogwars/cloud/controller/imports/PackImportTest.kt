@@ -99,14 +99,15 @@ class PackImportTest {
         private val f = fixture.f
         private val versions =
             TemplateVersions(f.servers, f.groupStore, store, readModels, f.pods, { UUID.randomUUID() }, f.clock)
-        private val planner = PackPlanner(CatalogBundlePlan(RuntimeProperties()), properties)
+        private val rules = PackRules(CatalogBundlePlan(RuntimeProperties()), properties)
         val worker =
             PackImportWorker(
                 PackImporter(
                     f.groupStore,
                     versions,
                     objects,
-                    planner,
+                    rules,
+                    listOf(ModrinthFormat(rules, properties), ServerPackFormat(rules)),
                     ModrinthPacks(fetcher, properties),
                     fetcher,
                     properties,
@@ -160,6 +161,29 @@ class PackImportTest {
     }
 
     @Test
+    fun `a server pack becomes a version without its operators and server jar`() {
+        val files =
+            mapOf(
+                "My Pack/mods/a.jar" to "jar",
+                "My Pack/config/a.toml" to "a = 1",
+                "My Pack/world/level.dat" to "level",
+                "My Pack/ops.json" to "[]",
+                "My Pack/server.jar" to "server",
+                "My Pack/run.sh" to "java -jar server.jar",
+            )
+        val job = upload(pack(index = null, overrides = files), format = JobKinds.SERVER_PACK)
+
+        val done = Leader().end(job)
+
+        done.state shouldBe JobState.SUCCEEDED
+        done.message shouldBe
+            "Server pack: 3 files imported, promote it to use it. Note: the pack does not name its Minecraft version " +
+            "or mod loader, so the group's fabric-26.3 is assumed; left out the pack's operators, whitelist or bans"
+        unpacked(objects.objects.getValue(requireNotNull(store.find(job)).objectKey)) shouldBe
+            mapOf("config/a.toml" to "a = 1", "mods/a.jar" to "jar", "world/level.dat" to "level")
+    }
+
+    @Test
     fun `a Modrinth version is looked up and its pack downloaded`() {
         val pack = pack(index(listOf(served("mods/a.jar"))))
         modrinthVersion("cobble14", "Cobble Pack 1.4.0.mrpack", pack)
@@ -204,7 +228,8 @@ class PackImportTest {
         val large = served("mods/large.jar", "x".repeat(MAX_KILOBYTES.toInt() * 2048)) + ("fileSize" to 1)
         leader.end(upload(pack(index(listOf(large))))).message shouldContain "unpacks to more than"
         requested.count { it == "/mods/large.jar" } shouldBe 1
-        val staged = fixture.create(JobKinds.TEMPLATE_IMPORT, mapOf(JobKinds.GROUP_ID to "modded"))
+        leader.end(upload(pack(), format = "rar")).message shouldContain "Unknown pack format rar"
+        val staged = fixture.create(JobKinds.TEMPLATE_IMPORT, payload("modded", JobKinds.MODRINTH_PACK))
         leader.end(staged).message shouldContain "upload it again"
 
         store.findByGroup(modded.id) shouldBe emptyList()
@@ -233,6 +258,20 @@ class PackImportTest {
         (at until at + 4).forEach { pack[it] = -1 }
 
         Leader().end(upload(pack)).message shouldContain "damaged"
+    }
+
+    @Test
+    fun `a pack that lies about a file's size is refused, not tried again`() {
+        val pack = pack(index(), mapOf("overrides/config/a.toml" to "a = 1"))
+        // The directory at the zip's end names the size a second time, 22 bytes before the name.
+        val at = pack.lastIndexOf("overrides/config/a.toml") - 22
+        pack[at] = 3
+
+        val done = Leader().end(upload(pack))
+
+        done.state shouldBe JobState.FAILED
+        done.message shouldContain "damaged"
+        fixture.progress.none { "trying again" in it.message } shouldBe true
     }
 
     @Test
@@ -357,9 +396,13 @@ class PackImportTest {
             }
         }
 
-    private fun ByteArray.indexOf(text: String): Int {
+    private fun ByteArray.indexOf(text: String): Int = positions(text).first()
+
+    private fun ByteArray.lastIndexOf(text: String): Int = positions(text).last()
+
+    private fun ByteArray.positions(text: String): List<Int> {
         val wanted = text.toByteArray().toList()
-        return (0..size - wanted.size).first { asList().subList(it, it + wanted.size) == wanted }
+        return (0..size - wanted.size).filter { asList().subList(it, it + wanted.size) == wanted }
     }
 
     private fun served(
@@ -373,8 +416,9 @@ class PackImportTest {
     private fun upload(
         pack: ByteArray,
         groupId: String = "modded",
+        format: String = JobKinds.MODRINTH_PACK,
     ): UUID {
-        val id = fixture.create(JobKinds.TEMPLATE_IMPORT, mapOf(JobKinds.GROUP_ID to groupId))
+        val id = fixture.create(JobKinds.TEMPLATE_IMPORT, payload(groupId, format))
         objects.upload(PackKeys.of(id), pack.inputStream())
         return id
     }
@@ -382,8 +426,13 @@ class PackImportTest {
     private fun link(versionId: String): UUID =
         fixture.create(
             JobKinds.TEMPLATE_IMPORT,
-            mapOf(JobKinds.GROUP_ID to "modded", JobKinds.MODRINTH_VERSION to versionId),
+            payload("modded", JobKinds.MODRINTH_PACK) + (JobKinds.MODRINTH_VERSION to versionId),
         )
+
+    private fun payload(
+        groupId: String,
+        format: String,
+    ) = mapOf(JobKinds.GROUP_ID to groupId, JobKinds.PACK_FORMAT to format)
 
     private fun modrinthVersion(
         id: String,

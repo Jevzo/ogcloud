@@ -673,6 +673,13 @@ export const ImportUploadParams = zod.object({
 export const ImportUploadResponse = zod.void()
 
 
+export const ImportServerPackParams = zod.object({
+  "groupId": zod.string()
+})
+
+export const ImportServerPackResponse = zod.void()
+
+
 export const ImportModrinthParams = zod.object({
   "groupId": zod.string()
 })

@@ -27,16 +27,16 @@ class UploadTooLargeException(
     limit: DataSize,
 ) : RuntimeException("Uploads may be at most ${limit.toMegabytes()} MB")
 
+private val ZIP = listOf('P'.code.toByte(), 'K'.code.toByte(), 0x03, 0x04)
+
 /** What an upload must start with, and what the caller is told when it does not. */
 enum class UploadType(
     val magic: List<Byte>,
     val refusal: String,
 ) {
     TEMPLATE(listOf(0x1f, 0x8b.toByte()), "Templates are .tar.gz archives"),
-    MODPACK(
-        listOf('P'.code.toByte(), 'K'.code.toByte(), 0x03, 0x04),
-        "Modrinth packs are .mrpack files, which are zips",
-    ),
+    MODRINTH_PACK(ZIP, "Modrinth packs are .mrpack files, which are zips"),
+    SERVER_PACK(ZIP, "Server packs are .zip files"),
 }
 
 /** The bytes an upload stored. */

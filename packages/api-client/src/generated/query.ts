@@ -6701,6 +6701,93 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(useImportUploadMutationOptions(options), queryClient);
     }
 
+export type importServerPackResponse202 = {
+  data: JobView
+  status: 202
+}
+
+export type importServerPackResponseSuccess = (importServerPackResponse202) & {
+  headers: Headers;
+};
+;
+
+export type importServerPackResponse = (importServerPackResponseSuccess)
+
+export const getImportServerPackUrl = (groupId: string,) => {
+
+
+
+
+  return `/api/v1/groups/${groupId}/templates/imports/server-pack`
+}
+
+export const useImportServerPackHook = (): (groupId: string,
+    importServerPackBody?: Blob, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<importServerPackResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (groupId: string,
+    importServerPackBody?: Blob, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getImportServerPackUrl(groupId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/zip' }, options?.headers),
+    body: importServerPackBody
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getImportServerPackMutationKey = () => ['importServerPack'] as const;
+
+export const useImportServerPackMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useImportServerPackHook>>>, TError,ImportServerPackMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useImportServerPackHook>>>, TError,ImportServerPackMutationVariables, TContext> => {
+
+const mutationKey = getImportServerPackMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const importServerPack =  useImportServerPackHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useImportServerPackHook>>>, ImportServerPackMutationVariables> = (props) => {
+          const {groupId,data} = props ?? {};
+
+          return  importServerPack(groupId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportServerPackMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useImportServerPackHook>>>>
+    export type ImportServerPackMutationBody = Blob | undefined
+    export type ImportServerPackMutationError = unknown
+    export type ImportServerPackMutationVariables = {groupId: string;data?: Blob}
+
+    export const useImportServerPack = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useImportServerPackHook>>>, TError,ImportServerPackMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useImportServerPackHook>>>,
+        TError,
+        ImportServerPackMutationVariables,
+        TContext
+      > => {
+      return useMutation(useImportServerPackMutationOptions(options), queryClient);
+    }
+
 export type importModrinthResponse202 = {
   data: JobView
   status: 202

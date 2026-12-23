@@ -9,6 +9,7 @@ import io.ogwars.cloud.controller.runtime.CatalogBundlePlan
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -18,7 +19,7 @@ import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.util.unit.DataSize
 
-class PackPlannerTest {
+class ModrinthFormatTest {
     private val fabric = requireNotNull(RuntimeProfile.find("fabric-26.3"))
     private val neoforge = requireNotNull(RuntimeProfile.find("neoforge-26.3"))
 
@@ -50,26 +51,41 @@ class PackPlannerTest {
     }
 
     @Test
-    fun `what the bundle ships stays out, with a warning`() {
+    fun `the pack's own Fabric API stays beside the bundle's, but OgCloud's files are its own`() {
         val plan =
             plan(
                 index(
                     listOf(
                         file(
-                            "mods/fabric-api-0.169.0.jar",
+                            "mods/fabric-api-0.171.0.jar",
                             url = "$CDN/data/P7dR8mSH/versions/abcdefgh/fabric-api.jar",
                         ),
-                        file("mods/a.jar"),
+                        file("mods/fabric-api.jar"),
                     ),
                 ),
                 "overrides/mods/ogcloud-fabric.jar",
             )
 
-        plan.files.keys shouldContainExactly setOf("mods/a.jar")
-        plan.warnings.size shouldBe 2
-        plan.warnings[0] shouldContain "mods/fabric-api-0.169.0.jar"
-        plan.warnings[0] shouldContain "OgCloud ships fabric-api"
-        plan.warnings[1] shouldContain "mods/ogcloud-fabric.jar"
+        plan.files.keys shouldContainExactly setOf("mods/fabric-api-0.171.0.jar")
+        plan.warnings shouldContainExactlyInAnyOrder
+            listOf(
+                "mods/fabric-api.jar",
+                "mods/ogcloud-fabric.jar",
+            ).map { "left out $it, since OgCloud writes that file" }
+    }
+
+    @Test
+    fun `a stranger's operators get in neither as an override nor as a file`() {
+        val plan =
+            plan(
+                index(listOf(file("mods/a.jar"), file("whitelist.json"))),
+                "overrides/ops.json",
+                "server-overrides/./OPS.json",
+                "overrides/config/ops.json",
+            )
+
+        plan.files.keys shouldContainExactly setOf("config/ops.json", "mods/a.jar")
+        plan.warnings shouldBe listOf("left out the pack's operators, whitelist or bans")
     }
 
     @Test
@@ -105,9 +121,8 @@ class PackPlannerTest {
     @Test
     fun `a NeoForge pack fits a NeoForge group`() {
         val needs = mapOf("minecraft" to "26.3", "neoforge" to requireNotNull(neoforge.loader))
-        val planner = planner()
 
-        val plan = planner.plan(PackIndex.parse(index(listOf(file("mods/a.jar")), needs)), emptyList(), neoforge)
+        val plan = format().plan(MapContent(index(listOf(file("mods/a.jar")), needs)), neoforge)
 
         plan.files.keys shouldContainExactly setOf("mods/a.jar")
         plan.warnings shouldBe emptyList()
@@ -172,14 +187,14 @@ class PackPlannerTest {
         refusal(two, properties = ImportProperties(maxSize = DataSize.ofBytes(1))) shouldContain "unpacks to more than"
     }
 
-    private fun planner(properties: ImportProperties = ImportProperties()) =
-        PackPlanner(CatalogBundlePlan(RuntimeProperties()), properties)
+    private fun format(properties: ImportProperties = ImportProperties()) =
+        ModrinthFormat(PackRules(CatalogBundlePlan(RuntimeProperties()), properties), properties)
 
     private fun plan(
         index: ByteArray,
         vararg entries: String,
         properties: ImportProperties = ImportProperties(),
-    ) = planner(properties).plan(PackIndex.parse(index), entries.map { PackEntry(it, sizeBytes = 1) }, fabric)
+    ) = format(properties).plan(MapContent(index, *entries), fabric)
 
     private fun refusal(
         index: ByteArray,
