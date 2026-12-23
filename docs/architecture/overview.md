@@ -114,7 +114,7 @@ image carries the tag.
 | --- | --- |
 | PostgreSQL 18 (CloudNativePG) | Groups, network settings, permission groups, players, NPCs, users and OAuth data, audit and scaling logs, jobs, template versions, runtime artifacts |
 | Valkey | Live server records and player sessions (Protobuf `ServerRecord`/`PlayerSession` with a revision for compare-and-set), locks, cooldowns, crash-loop failures, read models. Every key except read models has a TTL or self-healing index. |
-| Kafka (Strimzi) | Commands and events between services; retention 7 days, dead letters 14 days |
+| Kafka (Strimzi) | Commands and events between services; retention 7 days, dead letters 14 days, and never more than four fifths of its volume, shared equally by the partitions (D-0287) |
 | S3 (Hetzner Object Storage or SeaweedFS) | Templates and runtime bundles |
 | Infisical | Every cluster secret except its own root |
 
