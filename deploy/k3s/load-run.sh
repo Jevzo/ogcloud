@@ -4,12 +4,14 @@
 # Service admits only this host and the pods' range, and ufw drops the public rule. It reinstalls with offline proxies
 # and room for the load, seeds, runs the load, then reinstalls the public install and reopens the port only once
 # every proxy runs in online mode again. OGCLOUD_PUBLIC_ORIGIN and OGCLOUD_LOAD_ADDRESS (this host's public address)
-# are required; the Cloudflare token comes on stdin, as install.sh gets it.
+# are required, OGCLOUD_VALUES names the public install's own values files; the Cloudflare token comes on stdin, as
+# install.sh gets it.
 set -euo pipefail
 
 : "${OGCLOUD_TAG:?OGCLOUD_TAG names the images to install}"
 origin=${OGCLOUD_PUBLIC_ORIGIN:?OGCLOUD_PUBLIC_ORIGIN is the public origin of the install}
 address=${OGCLOUD_LOAD_ADDRESS:?OGCLOUD_LOAD_ADDRESS is the public address of this host}
+usual_values=${OGCLOUD_VALUES:-}
 work=build/k3s
 pods_range=10.42.0.0/16
 online_timeout_seconds=1200
@@ -38,6 +40,9 @@ servers:
   quota:
     requests.cpu: "12"
     requests.memory: 56Gi
+# With offline proxies Geyser would not check who its players are.
+bedrock:
+  enabled: false
 EOF
 
 close_port() {
@@ -75,7 +80,7 @@ restore() {
   local status=$?
   trap - EXIT
   echo "== Putting the public install back"
-  if OGCLOUD_PROXY_ONLINE_MODE=true OGCLOUD_VALUES='' deploy/k3s/install.sh && await_online; then
+  if OGCLOUD_PROXY_ONLINE_MODE=true OGCLOUD_VALUES="$usual_values" deploy/k3s/install.sh && await_online; then
     open_port
     echo "Every proxy runs in online mode; the Minecraft port is public again"
   else
@@ -88,7 +93,7 @@ restore() {
 trap restore EXIT
 close_port
 echo "== Installing with offline proxies and room for the load"
-OGCLOUD_PROXY_ONLINE_MODE=false OGCLOUD_VALUES="$PWD/$work/load.yaml" deploy/k3s/install.sh
+OGCLOUD_PROXY_ONLINE_MODE=false OGCLOUD_VALUES="$usual_values $PWD/$work/load.yaml" deploy/k3s/install.sh
 timeout 5 bash -c "</dev/tcp/$address/25565"
 pnpm install --frozen-lockfile
 mise run seed
