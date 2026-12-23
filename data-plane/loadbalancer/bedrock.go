@@ -22,12 +22,15 @@ const maxSignalBytes = 64 << 10
 
 const headerContentType = "Content-Type"
 
+// tlsHandshake is the first byte of a TLS connection, which no HTTP request starts with.
+const tlsHandshake = 0x16
+
 // Bedrock says where Bedrock clients' joins go (D-0286). A join is HTTP: the client posts an offer, and the answer
 // names the UDP address of the Geyser that made it, where the game itself is played.
 type Bedrock struct {
 	// Geysers are the host:port of each Geyser pod's HTTP endpoint.
 	Geysers []string
-	// TLS serves HTTPS. Without it players confirm the server's key once.
+	// TLS serves HTTPS beside plain HTTP, where players confirm the server's key once.
 	TLS *tls.Config
 }
 
@@ -37,10 +40,6 @@ func (s *Server) ServeBedrock(ctx context.Context, listener net.Listener, bedroc
 		return errors.New("bedrock needs at least one Geyser")
 	}
 	admitted := &admittedListener{addr: listener.Addr(), conns: make(chan net.Conn), closed: make(chan struct{})}
-	var incoming net.Listener = admitted
-	if bedrock.TLS != nil {
-		incoming = tls.NewListener(admitted, bedrock.TLS)
-	}
 	web := &http.Server{
 		Handler:        s.joins(bedrock.Geysers),
 		ReadTimeout:    s.options.HandshakeTimeout,
@@ -52,14 +51,19 @@ func (s *Server) ServeBedrock(ctx context.Context, listener net.Listener, bedroc
 	// A connection takes one of its client's slots, so it ends with its answer.
 	web.SetKeepAlivesEnabled(false)
 	defer func() { _ = web.Close() }()
-	go func() { _ = web.Serve(incoming) }()
+	go func() { _ = web.Serve(admitted) }()
 	return s.accept(ctx, listener, func(ctx context.Context, conn net.Conn) {
 		reader, release, ok := s.admit(conn)
 		if !ok || conn.SetDeadline(time.Time{}) != nil {
 			_ = conn.Close()
 			return
 		}
-		admitted.hand(ctx, &admittedConn{Conn: conn, reader: reader, release: release})
+		var client net.Conn = &admittedConn{Conn: conn, reader: reader, release: release}
+		// Clients whose HTTPS attempt fails, as on an expired certificate, join over plain HTTP on the same port.
+		if first, err := reader.Peek(1); bedrock.TLS != nil && err == nil && first[0] == tlsHandshake {
+			client = tls.Server(client, bedrock.TLS)
+		}
+		admitted.hand(ctx, client)
 	})
 }
 

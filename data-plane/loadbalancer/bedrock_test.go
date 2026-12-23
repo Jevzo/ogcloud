@@ -251,7 +251,8 @@ func TestJoinsBehindTheCloudLoadBalancerCarryTheAddressItNames(t *testing.T) {
 	}
 }
 
-func TestJoinsAreServedOverHTTPS(t *testing.T) {
+// Clients turn to plain HTTP themselves when HTTPS fails, as with a certificate that is missing or has expired.
+func TestJoinsAreServedOverHTTPSAndPlainHTTPAlike(t *testing.T) {
 	geyser, _ := fakeGeyser(t, "answer")
 	// httptest's certificate stands in for the public one.
 	issuer := httptest.NewTLSServer(http.NotFoundHandler())
@@ -259,7 +260,10 @@ func TestJoinsAreServedOverHTTPS(t *testing.T) {
 	l := startBedrock(t, testOptions, Bedrock{Geysers: []string{geyser}, TLS: &tls.Config{MinVersion: tls.VersionTLS12, Certificates: issuer.TLS.Certificates}})
 
 	if got := call(t, issuer.Client(), http.MethodPost, "https://"+l.address+"/v1/join/42", "offer", nil); got.body != "answer" {
-		t.Errorf("the client got %+v", got)
+		t.Errorf("over HTTPS the client got %+v", got)
+	}
+	if got := call(t, plainClient(), http.MethodPost, "http://"+l.address+"/v1/join/42", "offer", nil); got.body != "answer" {
+		t.Errorf("over plain HTTP the client got %+v", got)
 	}
 }
 
