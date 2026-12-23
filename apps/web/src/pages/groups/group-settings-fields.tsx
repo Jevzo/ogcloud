@@ -5,6 +5,7 @@ import type {
   RuntimeProfileView,
 } from "@ogcloud/api-client";
 import { Card, Field, Input } from "@ogcloud/ui";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { withFieldGroup } from "../../form.tsx";
 import { useFormat } from "../../format.ts";
@@ -12,14 +13,23 @@ import { gibOfBytes, gibText } from "./capacity-summary.tsx";
 
 const PERCENT = 100;
 
+interface GroupSettingsFieldsProps {
+  type: GroupViewType;
+  profiles: readonly RuntimeProfileView[];
+  /** What the chosen runtime calls for, below its card, such as a new group's modpack. */
+  afterRuntime?: ReactNode;
+}
+
 /** Every editable setting of a group, in cards; the create page and a group's page share them (D-0210). */
 export const GroupSettingsFields = withFieldGroup({
   defaultValues: {} as GroupSettings,
-  props: {
-    type: "DYNAMIC" as GroupViewType,
-    profiles: [] as readonly RuntimeProfileView[],
-  },
-  render: function GroupSettingsFieldsRender({ group, type, profiles }) {
+  props: { type: "DYNAMIC", profiles: [] } as GroupSettingsFieldsProps,
+  render: function GroupSettingsFieldsRender({
+    group,
+    type,
+    profiles,
+    afterRuntime,
+  }) {
     const { t } = useTranslation("web");
     const format = useFormat();
     const role = type === "PROXY" ? "PROXY" : "BACKEND";
@@ -56,6 +66,7 @@ export const GroupSettingsFields = withFieldGroup({
             )}
           </group.AppField>
         </Card>
+        {afterRuntime}
         <Card title={t("groups.form.scaling")}>
           <div className="grid grid-cols-2 gap-x-4 gap-y-3">
             <group.AppField name="scaling.minOnline">

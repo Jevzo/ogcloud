@@ -144,6 +144,55 @@ for (const theme of THEMES) {
     await page.screenshot({ path: `${OUT}templates-${theme}.png` });
   });
 
+  test(`modpack import, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/groups/modded?section=templates", theme);
+    const start = page.getByRole("button", { name: "Import modpack" });
+    await start.click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: /Vanilla Perfected/ }).waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}import-search-${theme}.png` });
+    await dialog.getByRole("button", { name: /Vanilla Perfected/ }).click();
+    await dialog.getByText("4.1.0+26.3").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}import-release-${theme}.png` });
+    await dialog.getByRole("button", { name: "Import", exact: true }).click();
+    await page
+      .getByRole("note")
+      .filter({ hasText: "Modpack imported" })
+      .waitFor();
+    for (const viewport of VIEWPORTS) {
+      await page.setViewportSize(viewport);
+      await page.waitForTimeout(400);
+      await page.screenshot({
+        path: `${OUT}import-status-${theme}-${viewport.name}.png`,
+      });
+    }
+    await start.click();
+    await dialog.getByRole("radio", { name: "File" }).click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}import-file-${theme}.png` });
+  });
+
+  test(`new group from a modpack, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/groups/new", theme);
+    await page.getByLabel("Profile").click();
+    await page.getByRole("option", { name: /fabric/ }).click();
+    await page.getByRole("button", { name: "Choose modpack" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: /Hearthside/ }).click();
+    await dialog.getByRole("button", { name: "Use this pack" }).click();
+    for (const viewport of VIEWPORTS) {
+      await page.setViewportSize(viewport);
+      await page.waitForTimeout(400);
+      await page.screenshot({
+        path: `${OUT}groups-new-pack-${theme}-${viewport.name}.png`,
+      });
+    }
+  });
+
   test(`administration flows, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/account", theme);

@@ -2,6 +2,7 @@ import {
   type GroupViewType,
   getTemplateDownloadUrl,
   getTemplateUploadUrl,
+  type RuntimeProfileView,
   type TemplateVersionView,
 } from "@ogcloud/api-client";
 import {
@@ -28,12 +29,20 @@ import {
   CircleCheck,
   Download,
   FileArchive,
+  PackagePlus,
   Trash2,
   TriangleAlert,
   Undo2,
   Upload,
 } from "lucide-react";
-import { type ChangeEvent, useContext, useMemo, useRef, useState } from "react";
+import {
+  type ChangeEvent,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { agoColumn, monoColumn } from "../../columns.tsx";
 import {
@@ -47,6 +56,9 @@ import { usePendingAction } from "../../pending-action.ts";
 import { useCan } from "../../permissions.ts";
 import { placeholderTemplate } from "../../placeholders.ts";
 import { invalidatePaths } from "../../queries.ts";
+import { ImportDialog } from "./import-dialog.tsx";
+import { ImportStatus, useImports } from "./import-status.tsx";
+import { takesPacks } from "./pack-import.ts";
 
 const GZIP = "application/gzip";
 const SHORT_HASH = 12;
@@ -55,6 +67,8 @@ const columns = columnsFor<TemplateVersionView>();
 interface TemplatesPanelProps {
   groupId: string;
   type: GroupViewType;
+  /** What the group runs, once it is known: modpacks need a mod loader. */
+  profile: RuntimeProfileView | undefined;
   /** A running STATIC server overwrites the active version when it stops (D-0123). */
   staticRunning: boolean;
 }
@@ -63,6 +77,7 @@ interface TemplatesPanelProps {
 export function TemplatesPanel({
   groupId,
   type,
+  profile,
   staticRunning,
 }: TemplatesPanelProps) {
   const { t } = useTranslation("web");
@@ -80,11 +95,16 @@ export function TemplatesPanel({
     "activate" | "delete",
     TemplateVersionView
   >();
-  const refresh = () =>
-    invalidatePaths(client, [
-      getTemplateListQueryKey(groupId)[0],
-      getGroupGetQueryKey(groupId)[0],
-    ]);
+  const refresh = useCallback(
+    () =>
+      invalidatePaths(client, [
+        getTemplateListQueryKey(groupId)[0],
+        getGroupGetQueryKey(groupId)[0],
+      ]),
+    [client, groupId],
+  );
+  const [importing, setImporting] = useState(false);
+  const imports = useImports(groupId, refresh);
   const promote = useTemplatePromote({ mutation: { onSettled: refresh } });
   const remove = useTemplateDelete({ mutation: { onSettled: refresh } });
   const rows = [...(versions.data?.data ?? [])].sort((a, b) =>
@@ -186,6 +206,16 @@ export function TemplatesPanel({
           {t("templates.staticWarning")}
         </Note>
       ) : null}
+      <ImportStatus
+        imports={imports}
+        activate={(jobId) => {
+          // The imported version has its job's id (D-0273).
+          const version = rows.find(({ id }) => id === jobId);
+          return !canWrite || version === undefined || version.active
+            ? undefined
+            : () => pending.open("activate", version);
+        }}
+      />
       <Card
         flush
         title={t("templates.title")}
@@ -199,6 +229,16 @@ export function TemplatesPanel({
                 hidden
                 onChange={upload}
               />
+              {takesPacks(profile) ? (
+                <Button
+                  size="sm"
+                  icon={PackagePlus}
+                  disabled={imports.starting !== null}
+                  onClick={() => setImporting(true)}
+                >
+                  {t("templates.import.open")}
+                </Button>
+              ) : null}
               <Button
                 size="sm"
                 icon={Upload}
@@ -285,6 +325,26 @@ export function TemplatesPanel({
           }
         />
       </Card>
+      {takesPacks(profile) ? (
+        <ImportDialog
+          open={importing}
+          onOpenChange={setImporting}
+          profile={profile}
+          submitLabel={t("templates.import.submit")}
+          effect={
+            type === "STATIC" ? (
+              <Note tone="warning" icon={TriangleAlert}>
+                {t("templates.import.effectStatic")}
+              </Note>
+            ) : (
+              <p className="text-text-2">
+                {t("templates.import.effectDynamic")}
+              </p>
+            )
+          }
+          onPick={imports.start}
+        />
+      ) : null}
       <ConfirmDialog
         open={pending.isOpen("activate")}
         onOpenChange={pending.onOpenChange}

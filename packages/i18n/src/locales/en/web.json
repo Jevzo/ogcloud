@@ -342,7 +342,15 @@
       "slots": "Player slots",
       "slotsValue": "{{slots}}, {{each}} a server",
       "submit": "Create group",
-      "title": "Create group"
+      "title": "Create group",
+      "pack": {
+        "title": "Modpack",
+        "none": "Start the group from a modpack, or leave it out and add mods later through its templates.",
+        "choose": "Choose modpack",
+        "use": "Use this pack",
+        "remove": "Remove",
+        "maintenance": "The group is created in maintenance, so no server starts before the pack is in. End maintenance once it is imported and active."
+      }
     },
     "deleted": {
       "description": "Deleted groups can be restored while they are kept, 7 days by default.",
@@ -1174,7 +1182,38 @@
     "upload": "Upload template",
     "uploaded": "Uploaded a new version; make it active to use it",
     "uploadedActive": "Uploaded and made active",
-    "uploading": "Uploading {{percent}} %"
+    "uploading": "Uploading {{percent}} %",
+    "import": {
+      "open": "Import modpack",
+      "title": "Import a modpack",
+      "submit": "Import",
+      "source": "Where the pack comes from",
+      "modrinth": "Modrinth",
+      "file": "File",
+      "search": "Search Modrinth",
+      "searchHint": "Packs that run on a server and have a version for {{profile}}. Your browser asks Modrinth directly.",
+      "packs": "Modpacks",
+      "noPacks": "No server modpack for {{profile}} matches.",
+      "downloads_one": "{{formatted}} download",
+      "downloads_other": "{{formatted}} downloads",
+      "change": "Change",
+      "release": "Release",
+      "noReleases": "This pack has no release for {{profile}}. Pick another one.",
+      "packFile": "Pack file",
+      "fileHint": "A .mrpack from Modrinth, or the server pack (.zip) a CurseForge pack offers next to the one for players.",
+      "choose": "Choose file",
+      "chooseOther": "Choose another file",
+      "fileRefused": "{{name}} is neither a .mrpack nor a .zip.",
+      "effectDynamic": "The pack becomes a new version you make active when you are ready.",
+      "effectStatic": "The pack becomes active at once and replaces this group's world and files at the next start. A running server pushes its files when it stops, and that push would replace the pack: start maintenance and stop the server first.",
+      "uploading": "Uploading {{name}}",
+      "sent": "{{percent}} %",
+      "running": "Importing a modpack",
+      "queued": "Waiting to start",
+      "done": "Modpack imported",
+      "failed": "Modpack not imported",
+      "dismiss": "Dismiss"
+    }
   },
   "texts": {
     "errors": {

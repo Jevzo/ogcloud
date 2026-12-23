@@ -34,6 +34,7 @@ class WebImageTest {
             policy shouldContain "script-src 'self';"
             policy shouldContain "frame-ancestors 'none'"
             policy shouldContain "img-src 'self' data: https://mc-heads.net;"
+            policy shouldContain "connect-src 'self' https://api.modrinth.com;"
             first.headers().firstValue("Cache-Control").orElse("") shouldBe "no-store"
             first.headers().firstValue("X-Content-Type-Options").orElse("") shouldBe "nosniff"
         }

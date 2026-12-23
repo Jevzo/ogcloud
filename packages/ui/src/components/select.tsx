@@ -40,7 +40,8 @@ export function Select<T extends string>({
   const nonce = useNonce();
   return (
     <Primitive.Root
-      value={value}
+      // Radix shows the placeholder for "", while undefined would hand the value over to Radix itself.
+      value={value ?? ""}
       onValueChange={(next) => onValueChange(next as T)}
     >
       <Primitive.Trigger

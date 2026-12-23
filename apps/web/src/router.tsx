@@ -14,7 +14,7 @@ import { Callback } from "./pages/callback.tsx";
 import { ClientPage } from "./pages/clients/client-page.tsx";
 import { ClientsPage } from "./pages/clients/clients-page.tsx";
 import { GroupCreatePage } from "./pages/groups/group-create-page.tsx";
-import { GroupPage } from "./pages/groups/group-page.tsx";
+import { GroupPage, groupSearch } from "./pages/groups/group-page.tsx";
 import { GroupsPage } from "./pages/groups/groups-page.tsx";
 import { NetworkPage } from "./pages/network/network-page.tsx";
 import { NotFound } from "./pages/not-found.tsx";
@@ -83,6 +83,7 @@ const groupCreate = createRoute({
 const group = createRoute({
   getParentRoute: () => app,
   path: "/groups/$groupId",
+  validateSearch: groupSearch,
   component: GroupPage,
 });
 const players = createRoute({

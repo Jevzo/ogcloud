@@ -24,7 +24,12 @@ import {
   TimeSeriesChart,
   Value,
 } from "@ogcloud/ui";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearch,
+} from "@tanstack/react-router";
 import {
   Construction,
   Info,
@@ -70,6 +75,13 @@ const FULL_AT = 0.9;
 const SettingsForm = contractSchema<{ settings: GroupSettings }>(
   z.object({ settings: GroupUpdateBody.shape.settings }),
 );
+
+/** The group page's search: a link can open it on its templates, as creating a group from a modpack does. */
+export function groupSearch(search: Record<string, unknown>): {
+  section?: "templates";
+} {
+  return search.section === "templates" ? { section: "templates" } : {};
+}
 
 /** One group's page: its settings edited in place with a save bar, its live load beside them (D-0210). */
 export function GroupPage() {
@@ -120,7 +132,11 @@ function GroupEditor({ view }: { view: GroupView }) {
     onDeleted: () => void navigate({ to: "/groups" }),
   });
   const [requesting, setRequesting] = useState(false);
-  const [tab, setTab] = useState<"settings" | "templates">("settings");
+  const { section } = useSearch({ from: "/app/groups/$groupId" });
+  // Only opens on the tab: writing it back would count as leaving, which unsaved settings question.
+  const [tab, setTab] = useState<"settings" | "templates">(
+    section ?? "settings",
+  );
   const update = useGroupUpdate();
   const live = overview.data?.data.groups.find((group) => group.id === view.id);
   const outcome = useDetailSave(getGroupGetQueryKey(view.id));
@@ -243,10 +259,15 @@ function GroupEditor({ view }: { view: GroupView }) {
           {
             value: "templates",
             label: t("groups.detail.templates"),
+            // An upload or import on its way keeps its progress while the settings show.
+            keepMounted: true,
             content: (
               <TemplatesPanel
                 groupId={view.id}
                 type={view.type}
+                profile={runtime.data?.data.find(
+                  (profile) => profile.id === view.settings.profileId,
+                )}
                 // Without the live load the warning shows, since a running server cannot be ruled out.
                 staticRunning={
                   !canSeeLoad || (live?.running ?? 0) + (live?.pending ?? 0) > 0

@@ -10,7 +10,7 @@ import { Card, Field, PageHeader, Segmented, useToast } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   CreateActions,
@@ -20,10 +20,13 @@ import {
 } from "../../editing.tsx";
 import { useFailureToast } from "../../errors.ts";
 import { contractSchema, useAppForm } from "../../form.tsx";
+import { useCan } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
 import { CapacitySummary } from "./capacity-summary.tsx";
 import { newGroupSettings } from "./group-defaults.ts";
 import { GroupSettingsFields } from "./group-settings-fields.tsx";
+import { NewGroupPack } from "./new-group-pack.tsx";
+import { type PackChoice, takesPacks, usePackImport } from "./pack-import.ts";
 
 const TYPES: readonly GroupViewType[] = ["DYNAMIC", "STATIC", "PROXY"];
 
@@ -46,6 +49,24 @@ export function GroupCreatePage() {
     },
   });
 
+  const canImport = useCan("templates:write");
+  const importPack = usePackImport();
+  // A pack fits the runtime it was picked for; another runtime drops it.
+  const [picked, setPicked] = useState<{
+    profileId: string;
+    pack: PackChoice;
+  }>();
+  const [sent, setSent] = useState<number>();
+  // Leaving the page ends a pack's upload, which nothing would show any more.
+  const leaving = useRef<AbortController>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    leaving.current = controller;
+    return () => controller.abort();
+  }, []);
+  const packFor = (profileId: string) =>
+    picked?.profileId === profileId ? picked.pack : undefined;
+
   const form = useAppForm({
     defaultValues: {
       id: "",
@@ -55,14 +76,35 @@ export function GroupCreatePage() {
     validators: {
       onChange: contractSchema<CreateGroupRequest>(GroupCreateBody),
     },
-    onSubmit: ({ value }) =>
-      create.mutateAsync({ data: value }).then(() => {
-        toast({ message: t("groups.create.done", { id: value.id }) });
-        void navigate({
-          to: "/groups/$groupId",
-          params: { groupId: value.id },
+    onSubmit: async ({ value }) => {
+      const pack = packFor(value.settings.profileId);
+      try {
+        // No server may start before the pack is in: a STATIC one would push its empty world over it (D-0123).
+        const settings =
+          pack === undefined
+            ? value.settings
+            : { ...value.settings, maintenance: true };
+        await create.mutateAsync({ data: { ...value, settings } });
+      } catch (error) {
+        failed(error);
+        return;
+      }
+      toast({ message: t("groups.create.done", { id: value.id }) });
+      if (pack !== undefined) {
+        // The group exists either way; its templates offer the import again.
+        const left = leaving.current?.signal;
+        await importPack(value.id, pack, setSent, left).catch((error) => {
+          if (left?.aborted !== true) failed(error);
         });
-      }, failed),
+        if (left?.aborted === true) return;
+        setSent(undefined);
+      }
+      void navigate({
+        to: "/groups/$groupId",
+        params: { groupId: value.id },
+        search: pack === undefined ? {} : { section: "templates" },
+      });
+    },
   });
   const submitting = useStore(form.store, (state) => state.isSubmitting);
 
@@ -134,12 +176,41 @@ export function GroupCreatePage() {
                 fields="settings"
                 type={type}
                 profiles={profiles}
+                afterRuntime={
+                  <form.Subscribe
+                    selector={(state) => state.values.settings.profileId}
+                  >
+                    {(profileId) => {
+                      const profile = profiles.find(
+                        ({ id }) => id === profileId,
+                      );
+                      return canImport && takesPacks(profile) ? (
+                        <NewGroupPack
+                          key={profileId}
+                          profile={profile}
+                          pack={packFor(profileId)}
+                          onPackChange={(pack) =>
+                            setPicked(
+                              pack === undefined
+                                ? undefined
+                                : { profileId, pack },
+                            )
+                          }
+                        />
+                      ) : null;
+                    }}
+                  </form.Subscribe>
+                }
               />
             )}
           </form.Subscribe>
           <CreateActions
             onCancel={() => void navigate({ to: "/groups" })}
-            submitLabel={t("groups.create.submit")}
+            submitLabel={
+              sent === undefined
+                ? t("groups.create.submit")
+                : t("templates.uploading", { percent: Math.floor(sent * 100) })
+            }
             submitting={submitting}
           />
         </div>
