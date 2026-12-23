@@ -16,20 +16,21 @@ const UNITS: Record<string, number> = {
   Ti: 2 ** 40,
 };
 const GIB = 2 ** 30;
-const TENTHS = 10;
+const MIB = 2 ** 20;
+const HUNDREDTHS = 100;
 
-/** GiB as the form shows them: one decimal at most, in the interface's digits. */
-export function gibText(format: Formats, gib: number): string {
-  return format.number(Math.round(gib * TENTHS) / TENTHS);
+/** GiB as the form shows them: two decimals at most, in the interface's digits. */
+function gibText(format: Formats, gib: number): string {
+  return format.number(Math.round(gib * HUNDREDTHS) / HUNDREDTHS);
 }
 
-/** Bytes in GiB, as Kubernetes counts memory. */
-export function gibOfBytes(bytes: number): number {
-  return bytes / GIB;
+/** Bytes as the Kubernetes quantity a memory field takes, such as "768Mi". */
+export function memoryQuantity(bytes: number): string {
+  return `${bytes / MIB}Mi`;
 }
 
 /** A Kubernetes memory quantity such as "2Gi" in GiB, or null while it is not one. */
-export function gibOf(quantity: string): number | null {
+function gibOf(quantity: string): number | null {
   const match = /^(\d+(?:\.\d+)?)(Ki|Mi|Gi|Ti|K|M|G|T)?$/.exec(quantity.trim());
   if (match === null) return null;
   return (Number(match[1]) * (UNITS[match[2] ?? ""] ?? 1)) / GIB;

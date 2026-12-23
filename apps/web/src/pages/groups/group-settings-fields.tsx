@@ -8,8 +8,7 @@ import { Card, Field, Input } from "@ogcloud/ui";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { withFieldGroup } from "../../form.tsx";
-import { useFormat } from "../../format.ts";
-import { gibOfBytes, gibText } from "./capacity-summary.tsx";
+import { memoryQuantity } from "./capacity-summary.tsx";
 
 const PERCENT = 100;
 
@@ -31,7 +30,6 @@ export const GroupSettingsFields = withFieldGroup({
     afterRuntime,
   }) {
     const { t } = useTranslation("web");
-    const format = useFormat();
     const role = type === "PROXY" ? "PROXY" : "BACKEND";
     // The catalog's minimum limit for the chosen profile (D-0177, D-0271); the API refuses less.
     const memoryLimitHint = (profile: RuntimeProfileView | undefined) => {
@@ -40,7 +38,7 @@ export const GroupSettingsFields = withFieldGroup({
         ? t("groups.form.memoryLimitHint")
         : t("groups.form.memoryLimitHintMinimum", {
             profile: profile?.id,
-            minimum: gibText(format, gibOfBytes(minimum)),
+            minimum: memoryQuantity(minimum),
           });
     };
     const seconds = t("groups.form.seconds");

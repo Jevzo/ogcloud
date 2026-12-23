@@ -76,7 +76,11 @@ export const NpcFields = withFieldGroup({
             <div className="col-span-3">
               <group.AppField name="location.world">
                 {(field) => (
-                  <field.TextField mono label={t("npcs.form.world")} />
+                  <field.TextField
+                    mono
+                    label={t("npcs.form.world")}
+                    hint={t("npcs.form.worldHint")}
+                  />
                 )}
               </group.AppField>
             </div>
