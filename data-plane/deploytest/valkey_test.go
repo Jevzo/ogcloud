@@ -14,6 +14,7 @@ import (
 	"io"
 	"math/big"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -219,7 +220,8 @@ func TestValkeySentinelsFailOverAndTheOldPrimaryRejoins(t *testing.T) {
 	}
 
 	sentinelView := func(from testcontainers.Container) string {
-		return cli(t, from, "ogcloud-admin", adminPassword, "-p", "26379", "SENTINEL", "master", "ogcloud") + "\n" +
+		return cli(t, from, "ogcloud-admin", adminPassword, "-p", "26379", "INFO", "sentinel") + "\n" +
+			cli(t, from, "ogcloud-admin", adminPassword, "-p", "26379", "SENTINEL", "master", "ogcloud") + "\n" +
 			cli(t, from, "ogcloud-admin", adminPassword, "-p", "26379", "SENTINEL", "sentinels", "ogcloud") + "\n" +
 			runIn(t, from, "sh", "-c", "tail -n 30 /etc/sentinel/sentinel.conf")
 	}
@@ -348,6 +350,11 @@ func startValkeyNode(t *testing.T, ca testCA, chart valkeyChart, dockerNetwork s
 		testcontainers.WithEntrypoint(command...),
 		testcontainers.WithEnv(chart.env),
 		testcontainers.WithConfigModifier(func(config *container.Config) { config.Hostname = hostname }),
+		// A cluster's DNS says at once that a lost pod's name is gone. Docker asks the host's resolver instead, and while
+		// Sentinel waits for that answer it stops acting (TILT); nothing listens here, so the lookup fails at once.
+		testcontainers.WithHostConfigModifier(func(host *container.HostConfig) {
+			host.DNS = []netip.Addr{netip.AddrFrom4([4]byte{127, 0, 0, 1})}
+		}),
 		files.restricted("/data", "/etc/valkey", "/etc/sentinel", "/tmp"),
 		testcontainers.WithWaitStrategy(wait.ForLog("Ready to accept connections").WithStartupTimeout(time.Minute)),
 	}
