@@ -12,7 +12,8 @@
       "targets": [
         "paper-26_3",
         "folia-26_3",
-        "velocity-4_3_0"
+        "velocity-4_3_0",
+        "geyser"
       ]
     }
   },
@@ -29,6 +30,19 @@
       },
       "tags": [
         "${REGISTRY}/folia:26.3-${VERSION}"
+      ]
+    },
+    "geyser": {
+      "context": "images/server",
+      "target": "geyser",
+      "args": {
+        "SERVER_LICENSE": "MIT",
+        "SERVER_SHA256": "b9dfa9f55362dcb86f72c185e3d41cfdda55ef2d8bbc3179dd9e41b7011cccab",
+        "SERVER_SOURCE": "https://github.com/GeyserMC/Geyser/commit/58c6313e8fab39991e7463d28e5182e7f98a64c4",
+        "SERVER_URL": "https://download.geysermc.org/v2/projects/geyser/versions/2.12.2/builds/1351/downloads/standalone"
+      },
+      "tags": [
+        "${REGISTRY}/geyser:${VERSION}"
       ]
     },
     "paper-26_3": {

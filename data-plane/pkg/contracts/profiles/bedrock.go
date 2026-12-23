@@ -16,6 +16,9 @@ const (
 	floodgateID = "floodgate"
 )
 
+// geyserLicense names the text the Geyser image carries.
+const geyserLicense = "MIT"
+
 // bedrockURLPrefix is where GeyserMC serves its numbered builds.
 const bedrockURLPrefix = "https://download.geysermc.org/v2/projects/"
 

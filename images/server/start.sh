@@ -12,6 +12,11 @@ if [ -n "${OGCLOUD_FORWARDING_SECRET_FILE:-}" ]; then
   mkdir -p "$(dirname "${OGCLOUD_FORWARDING_SECRET_FILE}")"
   (umask 077 && printf '%s' "${token}" > "${OGCLOUD_FORWARDING_SECRET_FILE}")
 fi
+# Geyser sets the mode of its identity file, so it gets a copy of the mounted one (D-0286).
+if [ -n "${OGCLOUD_GEYSER_IDENTITY_FILE:-}" ]; then
+  mkdir -p nethernet
+  (umask 077 && cat "${OGCLOUD_GEYSER_IDENTITY_FILE}" > nethernet/identity.pem)
+fi
 # The heap's share of the memory limit. Beside its heap a server needs up to 500 MB for classes, compiled code, the
 # garbage collector and native memory, whatever its limit is, so a flat share would leave a small one nothing (D-0281).
 # It comes first: flags that name a share or a size of their own win, the proxies' and a group's.

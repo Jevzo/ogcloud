@@ -38,7 +38,8 @@ type bakeTarget struct {
 }
 
 // RenderBake writes a docker buildx bake file with one server image per profile (D-0139): the Dockerfile's stage
-// for the platform, the pinned jar and the platform's JVM flags as build args.
+// for the platform, the pinned jar and the platform's JVM flags as build args. Geyser's image follows them (D-0286); its
+// tag names no version, since the chart, which starts it, knows only the platform's.
 func RenderBake(c Catalog) ([]byte, error) {
 	file := bakeFile{
 		Variable: map[string]bakeVariable{bakeRegistry: {defaultImageNS}, bakeVersion: {devVersion}},
@@ -72,6 +73,20 @@ func RenderBake(c Catalog) ([]byte, error) {
 			Args:    args,
 			Tags:    []string{fmt.Sprintf("${%s}/%s:%s-${%s}", bakeRegistry, p.Platform, p.Version, bakeVersion)},
 		}
+	}
+	// Validate made sure there is one.
+	geyser, _ := c.bedrock(geyserID)
+	targets = append(targets, geyserID)
+	file.Target[geyserID] = bakeTarget{
+		Context: bakeContext,
+		Target:  geyserID,
+		Args: map[string]string{
+			"SERVER_URL":     geyser.URL,
+			"SERVER_SHA256":  geyser.SHA256,
+			"SERVER_SOURCE":  geyser.Source,
+			"SERVER_LICENSE": geyserLicense,
+		},
+		Tags: []string{fmt.Sprintf("${%s}/%s:${%s}", bakeRegistry, geyserID, bakeVersion)},
 	}
 	file.Group[bakeDefault] = bakeGroup{Targets: targets}
 	encoded, err := json.MarshalIndent(file, "", "  ")
