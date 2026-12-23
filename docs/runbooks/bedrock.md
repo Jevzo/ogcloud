@@ -11,7 +11,8 @@ With `bedrock.enabled`, Bedrock players join the same network as Java players (D
 3. Geyser logs in to a proxy as a Java client, through a port of the load balancer that only Geyser reaches. Floodgate on
    the proxy checks who the player is.
 
-Names start with a dot (`.Steve`), so they never clash with Java names. Ranks, moves, kicks and maintenance work as for
+Names start with a dot (`.Steve`), so they never clash with Java names. Floodgate keeps only a gamertag's first 15
+characters, so two longer ones can share a name; look such players up by UUID. Ranks, moves, kicks and maintenance work as for
 Java players.
 
 **Not supported:** clients older than 26.60, consoles (they cannot add a server by its address), and linking a Bedrock
@@ -33,7 +34,11 @@ player to a Java account.
 
 Without `hostname`, players join over plain HTTP and confirm the server's key once.
 
-Turning Bedrock on or off changes the proxies' runtime bundle, so the controller replaces every proxy through a rollout.
+**Turning Bedrock on or off disconnects every player once:** the load balancer restarts for its new ports. The proxies'
+runtime bundle changes too, so the controller replaces every proxy through a rollout. Pick a quiet hour.
+
+A first install with Bedrock on, or a restore onto an empty bucket, starts its proxies only after Floodgate was downloaded
+from GeyserMC. While that fails, Java players cannot join either.
 
 Players see the UDP address. Keep Geyser on a node of its own (`bedrock.nodePool`), away from the databases.
 
@@ -43,8 +48,9 @@ One Geyser at the default 2 GiB limit held 95 players standing in one spot, the 
 about 1.4 cores (measured on k3d on a laptop, not on Hetzner). At 1 GiB it held 78, and ran out of heap near 90 in
 one of two runs. Out of heap, it exits and restarts, and its players rejoin.
 
-For more players, raise `bedrock.resources.limits.memory`, or `bedrock.replicas`: joins spread over the replicas. The Hetzner
-module runs one Geyser; its node has 2 vCPUs and 4 GB by default, and `bedrock.server_type` names a larger one.
+For more players, raise `bedrock.resources.limits.memory`, or `bedrock.replicas`: joins spread over the replicas, and nobody
+else notices. On Hetzner there is one Geyser on one node, whose firewall opens one port: raise `bedrock.server_type` (2 vCPUs
+and 4 GB by default) and the resources instead.
 
 ## What reaches GeyserMC
 
@@ -88,6 +94,7 @@ Both live in Infisical's `ogcloud` project.
 | The server is not in the list | TCP 19132 is closed, or no Geyser is ready (`kubectl -n ogcloud get pods -l app.kubernetes.io/component=geyser`) |
 | "Outdated server" or "outdated client" | The client's version and Geyser's do not match: see above |
 | A key to confirm on every new device | Joins go over plain HTTP: `kubectl -n ogcloud describe certificate ogcloud-bedrock` says why there is no certificate |
+| Java players cannot join either, and no proxy starts | Floodgate's download failed: the controller logs "Runtime bundle of velocity-… is not updated" with the reason. Turn Bedrock off, or fix the `bedrock.floodgate` override |
 | "Already logged in" after a crash | The network drops a client that vanished after about 25 seconds |
 | The join takes several seconds | Clients also try port 443 of the hostname. A firewall that drops it instead of refusing it makes them wait |
 
