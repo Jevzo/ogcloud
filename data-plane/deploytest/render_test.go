@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -76,7 +75,6 @@ func decodeRendered(t *testing.T, output []byte) rendered {
 // helmTemplate renders the chart with the value files; args are further helm flags such as --set.
 func helmTemplate(t *testing.T, values []string, args ...string) ([]byte, error) {
 	t.Helper()
-	trackChart(t)
 	command := []string{"template", "ogcloud", chartDir, "--namespace", namespace}
 	for _, file := range values {
 		command = append(command, "-f", file)
@@ -89,21 +87,6 @@ func helmTemplate(t *testing.T, values []string, args ...string) ([]byte, error)
 		return nil, fmt.Errorf("%w\n%s", err, stderr.String())
 	}
 	return output, nil
-}
-
-// trackChart reads every chart file, so Go's test cache sees chart changes that only helm reads otherwise.
-func trackChart(t *testing.T) {
-	t.Helper()
-	err := filepath.WalkDir(chartDir, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
-			return err
-		}
-		_, err = os.ReadFile(path) //nolint:gosec // G304: test reads its own repository's chart.
-		return err
-	})
-	if err != nil {
-		t.Fatalf("read the chart: %v", err)
-	}
 }
 
 // find returns the one object of kind and name, failing the test when it is missing.
