@@ -85,8 +85,8 @@ const GROUP_REQUESTS: readonly CreateGroupRequest[] = [
       drainTimeoutSeconds: 30,
       maintenance: false,
       resources: {
-        memoryRequest: "512Mi",
-        memoryLimit: "512Mi",
+        memoryRequest: "768Mi",
+        memoryLimit: "768Mi",
         cpuRequest: CPU_REQUEST,
       },
       jvmFlags: "",

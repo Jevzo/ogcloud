@@ -50,10 +50,12 @@ jvmFlags:
 
 # The smallest memory limit a group of a platform may set (D-0177): below it a loaded server runs out of memory.
 # Paper 26.3 at 1 GiB was OOMKilled once players joined, even with a 60% heap; 1.5 GiB held (T-0609). Folia, Paper's
-# fork, starts from the same limit (D-0177).
+# fork, starts from the same limit (D-0177). Velocity at 512 MiB was OOMKilled with 80 players on 1.20.4, whose packets
+# the Via plugins translate; 768 MiB held 140 of them (D-0282).
 minimumMemory:
   paper: 1536Mi
   folia: 1536Mi
+  velocity: 768Mi
 
 # Every platform OgCloud knows, with what differs between them; codegen turns them into the Go constants and the
 # Kotlin Platform enum. `servers` prefixes the platform's server jar downloads, `stage` is its stage in

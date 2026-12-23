@@ -83,6 +83,8 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
   - The load balancer shows an empty MOTD until the new controller renders the server list's texts, and warns once.
   - Servers that still run the older plugins show the new texts' tags as written until the bundle rollout replaces
     them.
+- Upgrading from 2.0.0-alpha.8 or older: proxy groups need a memory limit of at least 768Mi (D-0282). A smaller group
+  keeps running, but the API refuses edits to its settings until the limit is raised.
 - Rolling the chart back with Helm is safe only if no migration ran. Otherwise, restore the backup from above as in
   the restore drill (`mise run test:restore`).
 - The seed (Infisical's first admin, the Cloudflare token, the backup target's keys) is the Secret `ogcloud-seed`

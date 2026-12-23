@@ -22,6 +22,8 @@ RUN printf '%s\n' \
       "https://github.com/Jevzo/ogcloud/issues." > /licenses/SOURCE.txt \
  && install -d -o 1000 -g 1000 /data
 ENV DEFAULT_JVM_FLAGS="${JVM_FLAGS}"
+# Netty takes its buffers from malloc; without a fixed threshold glibc raises it and keeps what Netty frees (D-0282).
+ENV MALLOC_MMAP_THRESHOLD_=131072
 WORKDIR /data
 EXPOSE 25565
 ENTRYPOINT ["/opt/ogcloud/start.sh"]

@@ -48,6 +48,8 @@ class ServerImagesSmokeTest {
             val logs = server.logs
             logs shouldContain checks.enabled
             checks.failures.forEach { logs shouldNotContain it }
+            // Without it glibc keeps the network buffers Netty frees, until the server outgrows its limit (D-0282).
+            server.execInContainer("cat", "/proc/1/environ").stdout shouldContain "MALLOC_MMAP_THRESHOLD_=131072"
             if (profile.platform == Platform.VELOCITY) {
                 // The proxy forwards with the newest token (D-0065).
                 server.execInContainer("cat", VELOCITY_SECRET).stdout shouldBe "smoke-forwarding"
