@@ -167,7 +167,7 @@ class VelocityAdapterTest {
     }
 
     @Test
-    fun `a failed backend sends a joining player elsewhere, never back to it, and tells one already playing`() {
+    fun `a failed backend sends a joining player elsewhere and tells one already playing`() {
         val runtime = mockk<ProxyRuntime> { every { messages } returns Messages.load() }
         val failed = registered(backend.id)
         val other = registered("other")
@@ -189,17 +189,22 @@ class VelocityAdapterTest {
         val playing = player(currentServer = mockk())
 
         val banned = kicked(joining, Component.text("banned")).also(listeners::onKickedFromServer)
-        val elsewhere = kicked(playing).also(listeners::onKickedFromServer)
-        every { runtime.initialServer(steve) } returns Route.To(backend.copy(id = "other"))
-        val redirected = kicked(joining).also(listeners::onKickedFromServer)
-        every { runtime.initialServer(steve) } returns Route.To(backend)
+        // A server that closes the connection while the player joins says nothing; the reason is Velocity's own.
+        val velocitys = Component.translatable("velocity.error.internal-server-connection-error")
+        val elsewhere = listOf(null, velocitys).map { kicked(playing, it).also(listeners::onKickedFromServer) }
+        every { runtime.failed(steve, backend.id) } returns Route.To(backend.copy(id = "other"))
+        val redirected = listOf(null, velocitys).map { kicked(joining, it).also(listeners::onKickedFromServer) }
+        every { runtime.failed(steve, backend.id) } returns Route.NoRoom
         val stranded = kicked(joining).also(listeners::onKickedFromServer)
 
         (banned.result as KickedFromServerEvent.Notify).messageComponent shouldBe Component.empty()
-        plain((elsewhere.result as KickedFromServerEvent.Notify).messageComponent) shouldBe
-            Messages.load().text(Message.KICK_SERVER_DOWN).toPlain()
-        (redirected.result as KickedFromServerEvent.RedirectPlayer).server shouldBe other
-        redirected.result.shouldBeInstanceOf<KickedFromServerEvent.RedirectPlayer>()
+        elsewhere.forEach {
+            plain((it.result as KickedFromServerEvent.Notify).messageComponent) shouldBe
+                Messages.load().text(Message.KICK_SERVER_DOWN).toPlain()
+        }
+        redirected.forEach {
+            it.result.shouldBeInstanceOf<KickedFromServerEvent.RedirectPlayer>().server shouldBe other
+        }
         stranded.result.shouldBeInstanceOf<KickedFromServerEvent.DisconnectPlayer>()
     }
 

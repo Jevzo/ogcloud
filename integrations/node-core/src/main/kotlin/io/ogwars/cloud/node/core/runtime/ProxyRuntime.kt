@@ -151,6 +151,15 @@ class ProxyRuntime(
         return sending(player) { full, players -> router.instead(backend, bypass(player), full, players) }
     }
 
+    /** Another default-group backend for a joining player whose connection to [backendId] broke, as when it stops. */
+    fun failed(
+        player: UUID,
+        backendId: String,
+    ): Route =
+        // Left out for this player only: the proxy hears of a stopping server a moment later, and until then an
+        // empty one is the first pick; one player's broken connection must not close it to the others.
+        sending(player) { full, players -> router.initial(bypass(player), full + backendId, players) }
+
     fun joined(
         player: UUID,
         name: String,

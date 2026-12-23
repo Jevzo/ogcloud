@@ -293,6 +293,20 @@ class ProxyRuntimeTest {
         runtime.refused(player, "gone") shouldBe Route.NoRoom
     }
 
+    // An empty server that is stopping has the fewest players, so the usual pick would be the same one again.
+    @Test
+    fun `a joining player whose backend failed goes to another one, which others may still use`() {
+        welcomeLobby(maxPlayers = 10, "l-7", "l-8")
+        platform.players += OnlinePlayer(UUID.randomUUID(), "First", "l-8")
+        val player = UUID.randomUUID()
+        val backend = { route: Route -> route.shouldBeInstanceOf<Route.To>().backend.id }
+
+        backend(runtime.initialServer(player)) shouldBe "l-7"
+        backend(runtime.failed(player, "l-7")) shouldBe "l-8"
+        // One player's broken connection must not close the server to everyone.
+        backend(runtime.initialServer(UUID.randomUUID())) shouldBe "l-7"
+    }
+
     // Its heartbeat may still show room; trying it again would only bounce players off it.
     @Test
     fun `a backend that turned a player away counts as full for a while`() {

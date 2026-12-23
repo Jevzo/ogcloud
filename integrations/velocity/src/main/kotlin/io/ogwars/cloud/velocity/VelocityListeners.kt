@@ -103,19 +103,23 @@ internal class VelocityListeners(
                 return
             }
         }
-        if (event.serverKickReason.isPresent) return
+        if (event.serverKickReason.isPresent && !isVelocitysOwn(event)) return
         if (event.player.currentServer.isPresent) {
             event.result = KickedFromServerEvent.Notify.create(text(Message.KICK_SERVER_DOWN))
             return
         }
-        val route = runtime.initialServer(event.player.uniqueId)
-        val fallback = (route as? Route.To)?.backend?.takeIf { it.id != event.server.serverInfo.name }
+        val route = runtime.failed(event.player.uniqueId, event.server.serverInfo.name)
         event.result =
-            fallback
+            (route as? Route.To)
+                ?.backend
                 ?.let { proxy.getServer(it.id).orElse(null) }
                 ?.let { KickedFromServerEvent.RedirectPlayer.create(it) }
                 ?: KickedFromServerEvent.DisconnectPlayer.create(text(Message.KICK_NO_SERVERS))
     }
+
+    // A server that closes the connection during the join, as one that stops, gives no reason; Velocity fills in its own.
+    private fun isVelocitysOwn(event: KickedFromServerEvent): Boolean =
+        (event.serverKickReason.orElse(null) as? TranslatableComponent)?.key() == CONNECTION_CLOSED
 
     // OgCloud's PandaSpigot plugin refuses with the catalog's text, since it lifts the server's own (D-0134).
     private val fullTexts by lazy {
@@ -160,6 +164,8 @@ internal class VelocityListeners(
     private fun text(message: Message) = runtime.messages.text(message).toComponent()
 
     companion object {
+        private const val CONNECTION_CLOSED = "velocity.error.internal-server-connection-error"
+
         // Vanilla's reason when a server is at its player limit, and the text 1.8 servers such as PandaSpigot send.
         private const val SERVER_FULL = "multiplayer.disconnect.server_full"
         private const val LEGACY_SERVER_FULL = "The server is full!"
