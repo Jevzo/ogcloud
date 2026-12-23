@@ -38,6 +38,7 @@ object RuntimeProfiles {
         mapOf(
             Platform.FOLIA to 1610612736L,
             Platform.PAPER to 1610612736L,
+            Platform.VELOCITY to 805306368L,
         )
 
     val PLUGINS: List<RuntimePlugin> =

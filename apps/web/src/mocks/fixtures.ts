@@ -284,6 +284,8 @@ const ARTIFACT = (path: string, minutes: number) => ({
 
 // 1536Mi, the catalog's minimum for Paper and Folia (D-0177).
 const PAPER_MINIMUM_BYTES = 1_610_612_736;
+// 768Mi, Velocity's (D-0282).
+const VELOCITY_MINIMUM_BYTES = 805_306_368;
 
 export const runtimeProfiles: RuntimeProfileView[] = [
   {
@@ -343,7 +345,7 @@ export const runtimeProfiles: RuntimeProfileView[] = [
     version: "4.3.0",
     protocol: 0,
     javaVersion: 25,
-    minimumMemoryBytes: null,
+    minimumMemoryBytes: VELOCITY_MINIMUM_BYTES,
     artifacts: [
       ARTIFACT("plugins/ogcloud-velocity.jar", 300),
       ARTIFACT("plugins/ViaVersion.jar", 9000),

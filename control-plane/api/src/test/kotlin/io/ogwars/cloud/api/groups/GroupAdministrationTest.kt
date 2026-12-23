@@ -82,6 +82,24 @@ class GroupAdministrationTest(
         oauth.call("POST", GROUPS, admin, memory("lots")).statusCode() shouldBe BAD_REQUEST
     }
 
+    @Test
+    fun `a proxy group needs its platform's minimum memory`() {
+        val refused = oauth.call("POST", GROUPS, admin, proxy("512Mi"))
+
+        refused.statusCode() shouldBe BAD_REQUEST
+        refused.body() shouldContain "at least 768Mi"
+        oauth.call("POST", GROUPS, admin, proxy("768Mi")).statusCode() shouldBe CREATED
+    }
+
+    private fun proxy(limit: String) =
+        mapOf(
+            "id" to groupId(),
+            "type" to "PROXY",
+            "settings" to
+                settings(profileId = "velocity-4.3.0") +
+                ("resources" to mapOf("memoryRequest" to limit, "memoryLimit" to limit, "cpuRequest" to "500m")),
+        )
+
     // Kubernetes refuses such a pod, so the group could never start a server.
     @Test
     fun `a memory request above the limit is refused`() {
