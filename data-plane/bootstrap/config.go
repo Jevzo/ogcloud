@@ -32,7 +32,7 @@ type RootSecret struct {
 
 // Generator makes a value: a fixed Value, or random data of the given kind.
 type Generator struct {
-	// hex, base64, base64url, alnum or rsa; empty with Value.
+	// hex, base64, base64url, alnum, rsa or ec-p384; empty with Value.
 	Generate string `yaml:"generate"`
 	Bytes    int    `yaml:"bytes"`
 	Length   int    `yaml:"length"`
@@ -271,6 +271,7 @@ func (g Generator) Validate() error {
 		if g.Bits < minRSABits {
 			return fmt.Errorf("rsa needs at least %d bits", minRSABits)
 		}
+	case "ec-p384":
 	default:
 		return fmt.Errorf("unknown generator %q", g.Generate)
 	}
