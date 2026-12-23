@@ -18,7 +18,6 @@ import (
 const (
 	// Accept errors such as running out of file descriptors are retried after a pause.
 	acceptBackoff = 50 * time.Millisecond
-	sweepInterval = 10 * time.Second
 	proxyHeaderV2 = 2
 	// The PROXY protocol's signatures, version 1 and version 2.
 	proxyV1Signature = "PROXY "
@@ -69,13 +68,22 @@ func ProxyPolicy(trusted []netip.Prefix) proxyproto.ConnPolicyFunc {
 	}
 }
 
-// Serve accepts connections until ctx ends.
+// RequireProxyHeader is the policy of the port only Geyser pods reach: they name the player's address (D-0286).
+func RequireProxyHeader(proxyproto.ConnPolicyOptions) (proxyproto.Policy, error) {
+	return proxyproto.REQUIRE, nil
+}
+
+// Serve accepts Java clients until ctx ends.
 func (s *Server) Serve(ctx context.Context, listener net.Listener) error {
+	return s.accept(ctx, listener, s.handle)
+}
+
+// accept hands each connection to handle, which closes it, until ctx ends.
+func (s *Server) accept(ctx context.Context, listener net.Listener, handle func(context.Context, net.Conn)) error {
 	go func() {
 		<-ctx.Done()
 		_ = listener.Close()
 	}()
-	go s.sweep(ctx)
 	for {
 		conn, err := listener.Accept()
 		if ctx.Err() != nil {
@@ -89,47 +97,48 @@ func (s *Server) Serve(ctx context.Context, listener net.Listener) error {
 			time.Sleep(acceptBackoff)
 			continue
 		}
-		go s.handle(ctx, conn)
+		go handle(ctx, conn)
 	}
 }
 
-func (s *Server) sweep(ctx context.Context) {
-	ticker := time.NewTicker(sweepInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			s.limiter.sweep(s.now())
-		}
-	}
-}
-
-// handle answers a status ping or hands a login to a proxy.
-func (s *Server) handle(ctx context.Context, conn net.Conn) {
-	defer func() { _ = conn.Close() }()
+// admit waits for a connection's first byte and checks its client's limits and PROXY header. It returns the reader
+// that holds what already arrived and the release of the client's slot; the handshake's deadline stays set.
+func (s *Server) admit(conn net.Conn) (*bufio.Reader, func(), bool) {
 	if err := conn.SetDeadline(s.now().Add(s.options.HandshakeTimeout)); err != nil {
-		return
+		return nil, nil, false
 	}
 	// With a PROXY header this is the client's address, read from the header.
 	release, ok := s.limiter.acquire(addrOf(conn.RemoteAddr()), s.now())
 	if !ok {
 		s.metrics.outcome(outcomeLimited)
+		return nil, nil, false
+	}
+	reader := bufio.NewReader(conn)
+	_, err := reader.Peek(1)
+	switch {
+	case errors.Is(err, proxyproto.ErrNoProxyProtocol):
+		s.misconfigured(conn, outcomeProxyHeaderMissing, "a PROXY header is required here and none came; does the load balancer in front send one?")
+	case err != nil:
+		s.metrics.outcome(outcomeMalformed)
+	case untrustedProxyHeader(reader):
+		s.misconfigured(conn, outcomeProxyHeaderUntrusted, "a PROXY header came from a network outside OGCLOUD_LB_TRUSTED_PROXIES")
+	default:
+		return reader, release, true
+	}
+	release()
+	return nil, nil, false
+}
+
+// handle answers a status ping or hands a login to a proxy.
+func (s *Server) handle(ctx context.Context, conn net.Conn) {
+	defer func() { _ = conn.Close() }()
+	reader, release, ok := s.admit(conn)
+	if !ok {
 		return
 	}
 	defer release()
-	reader := bufio.NewReader(conn)
-	first, err := reader.Peek(1)
-	switch {
-	case errors.Is(err, proxyproto.ErrNoProxyProtocol):
-		s.misconfigured(conn, outcomeProxyHeaderMissing, "a trusted network sent no PROXY header; does the cloud load balancer send one?")
-		return
-	case err != nil || first[0] == legacyPing:
+	if first, err := reader.Peek(1); err != nil || first[0] == legacyPing {
 		s.metrics.outcome(outcomeMalformed)
-		return
-	case untrustedProxyHeader(reader):
-		s.misconfigured(conn, outcomeProxyHeaderUntrusted, "a PROXY header came from a network outside OGCLOUD_LB_TRUSTED_PROXIES")
 		return
 	}
 	id, payload, raw, err := readPacket(reader, s.options.MaxPacketBytes)

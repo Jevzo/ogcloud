@@ -33,6 +33,11 @@ type lb struct {
 // startLB serves on a local port; trusted networks must send a PROXY header.
 func startLB(t *testing.T, options Options, trusted ...netip.Prefix) *lb {
 	t.Helper()
+	return startLBWith(t, options, ProxyPolicy(trusted))
+}
+
+func startLBWith(t *testing.T, options Options, policy proxyproto.ConnPolicyFunc) *lb {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
@@ -46,7 +51,7 @@ func startLB(t *testing.T, options Options, trusted ...netip.Prefix) *lb {
 		t.Fatal(err)
 	}
 	go func() {
-		_ = server.Serve(ctx, &proxyproto.Listener{Listener: listener, ConnPolicy: ProxyPolicy(trusted), ReadHeaderTimeout: patience})
+		_ = server.Serve(ctx, &proxyproto.Listener{Listener: listener, ConnPolicy: policy, ReadHeaderTimeout: patience})
 	}()
 	return &lb{address: listener.Addr().String(), pool: pool, metrics: metrics}
 }
@@ -214,6 +219,38 @@ func TestProxyHeadersAreTakenOnlyFromTrustedNetworks(t *testing.T) {
 	}
 	if _, err := direct.Read(make([]byte, 1)); err == nil {
 		t.Error("an untrusted PROXY header was accepted")
+	}
+}
+
+func TestGeysersPortTakesNobodyWhoDoesNotNameThePlayer(t *testing.T) {
+	login := append(handshakePacket(777, "x", 1, nextLogin), loginStart()...)
+	l := startLBWith(t, testOptions, RequireProxyHeader)
+	upstream := fakeProxy(t, l)
+
+	bare := dial(t, l.address)
+	if _, err := bare.Write(login); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bare.Read(make([]byte, 1)); err == nil {
+		t.Error("a login without a PROXY header was served")
+	}
+	if testutil.ToFloat64(l.metrics.connections.WithLabelValues(outcomeProxyHeaderMissing)) != 1 {
+		t.Error("the missing header was not counted")
+	}
+
+	named := &proxyproto.Header{Version: 2, Command: proxyproto.PROXY, TransportProtocol: proxyproto.TCPv6,
+		SourceAddr: &net.TCPAddr{IP: net.ParseIP("2001:db8::9"), Port: 4000}, DestinationAddr: &net.TCPAddr{IP: net.ParseIP("2001:db8::1"), Port: 25566}}
+	geyser := dial(t, l.address)
+	if _, err := named.WriteTo(geyser); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := geyser.Write(login); err != nil {
+		t.Fatal(err)
+	}
+	proxy := <-upstream
+	_ = proxy.conn.Close()
+	if source := proxy.header.SourceAddr.(*net.TCPAddr); !source.IP.Equal(net.ParseIP("2001:db8::9")) {
+		t.Errorf("the proxy was told the player is %v", source)
 	}
 }
 
