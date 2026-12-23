@@ -12,9 +12,11 @@ if [ -n "${OGCLOUD_FORWARDING_SECRET_FILE:-}" ]; then
   mkdir -p "$(dirname "${OGCLOUD_FORWARDING_SECRET_FILE}")"
   (umask 077 && printf '%s' "${token}" > "${OGCLOUD_FORWARDING_SECRET_FILE}")
 fi
-# Geyser sets the mode of its identity file, so it gets a copy of the mounted one (D-0286).
-if [ -n "${OGCLOUD_GEYSER_IDENTITY_FILE:-}" ]; then
+# Geyser rewrites a config older than itself and sets its identity file's mode, so it gets copies of the mounted ones
+# (D-0286).
+if [ -n "${OGCLOUD_GEYSER_CONFIG_FILE:-}" ]; then
   mkdir -p nethernet
+  cat "${OGCLOUD_GEYSER_CONFIG_FILE}" > config.yml
   (umask 077 && cat "${OGCLOUD_GEYSER_IDENTITY_FILE}" > nethernet/identity.pem)
 fi
 # The heap's share of the memory limit. Beside its heap a server needs up to 500 MB for classes, compiled code, the

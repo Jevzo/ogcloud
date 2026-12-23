@@ -27,12 +27,13 @@ class GeyserImageTest {
         val identity = ecKey()
         GenericContainer(DockerImageName.parse("${property("registry")}/geyser:${property("version")}")).use { geyser ->
             geyser
-                .withEnv("OGCLOUD_GEYSER_IDENTITY_FILE", "$KEYS/identity.pem")
-                .withCopyToContainer(Transferable.of(identity), "$KEYS/identity.pem")
+                .withEnv("OGCLOUD_GEYSER_CONFIG_FILE", "$MOUNTED/config.yml")
+                .withEnv("OGCLOUD_GEYSER_IDENTITY_FILE", "$MOUNTED/identity.pem")
+                .withCopyToContainer(Transferable.of(identity), "$MOUNTED/identity.pem")
                 .withCopyToContainer(
                     Transferable.of(Base64.getEncoder().encodeToString(ByteArray(16))),
-                    "$KEYS/key.pem",
-                ).withCopyToContainer(Transferable.of(CONFIG), "/etc/ogcloud/geyser/config.yml")
+                    "$MOUNTED/key.pem",
+                ).withCopyToContainer(Transferable.of(CONFIG), "$MOUNTED/config.yml")
                 .withExposedPorts(JOIN_PORT)
                 .waitingFor(Wait.forHttp("/v1/join").forPort(JOIN_PORT).withStartupTimeout(Duration.ofMinutes(3)))
                 .start()
@@ -69,12 +70,13 @@ class GeyserImageTest {
 
     private companion object {
         const val JOIN_PORT = 19132
-        const val KEYS = "/smoke-keys"
+        const val MOUNTED = "/smoke"
         const val PEM_LINE = 64
         const val HEX_RADIX = 16
         const val COORDINATE_DIGITS = 96
 
-        // Nothing answers as the Java server, so Geyser shows the texts configured here.
+        // Nothing answers as the Java server, so Geyser shows the texts configured here. The config is a version older than
+        // the image's Geyser, as the chart's is for a newer build that a network names (D-0284).
         val CONFIG =
             """
             bedrock:
@@ -88,9 +90,9 @@ class GeyserImageTest {
             motd:
               primary-motd: Smoke
             advanced:
-              floodgate-key-file: $KEYS/key.pem
+              floodgate-key-file: $MOUNTED/key.pem
             enable-metrics: false
-            config-version: 12
+            config-version: 11
             """.trimIndent()
     }
 }
