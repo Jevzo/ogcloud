@@ -55,7 +55,23 @@ k3d_images() {
     echo "no $registry images tagged $version to import; build them, or unset OGCLOUD_K3S_SKIP_IMAGES" >&2
     return 1
   fi
-  xargs k3d image import --cluster "$name" <<< "$images"
+  k3d_import "$name" "$images"
+}
+
+# k3d_import <name> <images>: k3d says "Successfully imported" even when the node could not read the archive it saved,
+# and the install then waits for an image that never comes. So the node itself is asked, and a failed import tried again.
+k3d_import() {
+  local name=$1 images=$2 attempt present missing
+  for attempt in 1 2 3; do
+    xargs k3d image import --cluster "$name" <<< "$images"
+    present=$(docker exec "k3d-$name-server-0" ctr -n k8s.io images ls -q | sed 's|^docker.io/||')
+    missing=$(grep -vxF "$present" <<< "$images" || true)
+    if [ -z "$missing" ]; then
+      return 0
+    fi
+    echo "attempt $attempt left images out of the cluster: ${missing//$'\n'/ }" >&2
+  done
+  return 1
 }
 
 # await_origin: until the public origin answers on the node's published port.
