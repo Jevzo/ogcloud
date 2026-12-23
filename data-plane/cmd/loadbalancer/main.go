@@ -5,7 +5,6 @@ package main
 import (
 	"context"
 	"crypto/rand"
-	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -168,10 +167,6 @@ func (s settings) listenAll(ctx context.Context, server *loadbalancer.Server, lo
 	serveJava := func(listener net.Listener) error { return server.Serve(ctx, listener) }
 	ports := []port{{java, serveJava}}
 	if s.bedrock.listen != "" {
-		clientTLS, err := s.bedrock.tls(logger)
-		if err != nil {
-			return nil, err
-		}
 		joins, err := s.open(ctx, s.bedrock.listen, loadbalancer.ProxyPolicy(s.trusted))
 		if err != nil {
 			return nil, err
@@ -180,7 +175,10 @@ func (s settings) listenAll(ctx context.Context, server *loadbalancer.Server, lo
 		if err != nil {
 			return nil, err
 		}
-		target := loadbalancer.Bedrock{Geysers: s.bedrock.geysers, TLS: clientTLS}
+		target := loadbalancer.Bedrock{Geysers: s.bedrock.geysers}
+		if s.bedrock.certFile != "" {
+			target.TLS = tlsfiles.PublicServer(s.bedrock.certFile, s.bedrock.keyFile, logger)
+		}
 		ports = append(ports, port{internal, serveJava}, port{joins, func(listener net.Listener) error {
 			return server.ServeBedrock(ctx, listener, target)
 		}})
@@ -198,17 +196,4 @@ func (s settings) open(ctx context.Context, address string, policy proxyproto.Co
 		return nil, fmt.Errorf("listener: %w", err)
 	}
 	return &proxyproto.Listener{Listener: tcp, ConnPolicy: policy, ReadHeaderTimeout: s.options.HandshakeTimeout}, nil
-}
-
-// tls serves the public certificate, or nothing without one. Bedrock on Windows 10 speaks TLS 1.2 at most.
-func (b bedrockSettings) tls(logger *slog.Logger) (*tls.Config, error) {
-	if b.certFile == "" {
-		return nil, nil //nolint:nilnil // No certificate means plain HTTP.
-	}
-	config, err := tlsfiles.Server(b.certFile, b.keyFile, logger)
-	if err != nil {
-		return nil, err
-	}
-	config.MinVersion = tls.VersionTLS12
-	return config, nil
 }

@@ -20,12 +20,17 @@ func Server(certFile, keyFile string, logger *slog.Logger) (*tls.Config, error) 
 	if _, err := reloader.certificate(); err != nil {
 		return nil, err
 	}
-	return &tls.Config{
-		MinVersion: tls.VersionTLS13,
-		GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
-			return reloader.certificate()
-		},
-	}, nil
+	return reloader.config(tls.VersionTLS13), nil
+}
+
+// PublicServer is Server for clients outside the cluster: TLS 1.2 is enough, and while a public issuer has not issued
+// the certificate yet only the handshakes fail, not the service's start.
+func PublicServer(certFile, keyFile string, logger *slog.Logger) *tls.Config {
+	reloader := &reloader{certFile: certFile, keyFile: keyFile, logger: logger}
+	if _, err := reloader.certificate(); err != nil {
+		logger.Warn("no certificate yet, clients are refused until there is one", "certFile", certFile, "error", err)
+	}
+	return reloader.config(tls.VersionTLS12)
 }
 
 // Client returns a configuration that trusts only the CA in caFile, e.g. the internal CA for Kafka, Valkey
@@ -49,6 +54,13 @@ type reloader struct {
 	mu       sync.Mutex
 	current  *tls.Certificate
 	modified [2]time.Time
+}
+
+func (r *reloader) config(minVersion uint16) *tls.Config {
+	return &tls.Config{
+		MinVersion:     minVersion, //nolint:gosec // G402: the callers name 1.2 or 1.3.
+		GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) { return r.certificate() },
+	}
 }
 
 // certificate returns the cached certificate, reloading it first if a file's modification time changed.
