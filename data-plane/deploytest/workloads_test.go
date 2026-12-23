@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"go.yaml.in/yaml/v3"
+	"k8s.io/apimachinery/pkg/api/resource"
 )
 
 // workloads are the pods the release runs itself, subcharts included.
@@ -400,4 +401,37 @@ func TestTheServicesOwnSettingsMergeIntoTheCharts(t *testing.T) {
 			t.Errorf("api.config did not override max-upload-size: %v", got)
 		}
 	}
+}
+
+// Age alone does not bound a topic: a plugin may publish 12 MB a second (D-0116), and k3s's local volumes enforce no
+// size, so Kafka would fill the node's disk (D-0287).
+func TestKafkaNeverOutgrowsItsVolume(t *testing.T) {
+	for _, values := range []string{hetznerValues, minikubeValues} {
+		t.Run(values, func(t *testing.T) {
+			objects := render(t, values)
+			config := get(objects.find(t, "Kafka", "ogcloud"), "spec", "kafka", "config")
+			volume := resource.MustParse(str(objects.find(t, "KafkaNodePool", "nodes"), "spec", "storage", "size"))
+			// Kafka keeps the segment it writes on top of the limit.
+			perPartition := number(t, config, "log.retention.bytes") + number(t, config, "log.segment.bytes")
+			partitions := 0
+			for _, topic := range objects.all("KafkaTopic") {
+				partitions += number(t, get(topic, "spec"), "partitions")
+				if overrides, _ := get(topic, "spec", "config").(map[string]any); overrides["retention.bytes"] != nil || overrides["segment.bytes"] != nil {
+					t.Errorf("%s has a limit of its own", topic.name())
+				}
+			}
+			if used, room := int64(partitions)*int64(perPartition), volume.Value()*8/10; partitions == 0 || used > room || used < room*9/10 {
+				t.Errorf("%d partitions may take %d bytes of the %d meant for them", partitions, used, room)
+			}
+		})
+	}
+}
+
+func number(t *testing.T, from any, key string) int {
+	t.Helper()
+	value, ok := get(from, key).(int)
+	if !ok {
+		t.Fatalf("%s is %v", key, get(from, key))
+	}
+	return value
 }

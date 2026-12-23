@@ -5,6 +5,16 @@ themselves keep Strimzi's own CA.
 */}}
 {{- if .Values.kafka.inCluster }}
 {{- $kafka := .Values.kafka }}
+{{- /*
+Age alone does not bound a topic, and local volumes enforce no size (D-0287): every partition gets an equal share of four
+fifths of the volume, a quarter of it the segment being written, which Kafka keeps on top of the limit. The last fifth is
+for what arrives between two checks and for Kafka's own topics.
+*/}}
+{{- $volume := include "ogcloud.bytes" $kafka.nodes.storage | int64 }}
+{{- $segment := div (mul $volume 4) (mul 5 4 (include "ogcloud.kafkaPartitions" . | int64)) }}
+{{- if lt $segment 2097152 }}
+{{- fail (printf "kafka.nodes.storage: %s is too small for %s partitions" $kafka.nodes.storage (include "ogcloud.kafkaPartitions" .)) }}
+{{- end }}
 {{- $brokers := printf "%s-kafka-brokers.%s.svc" $kafka.clusterName .Release.Namespace }}
 {{ include "ogcloud.internalCertificate" (dict "root" . "name" "ogcloud-kafka-tls"
   "labels" (dict "root" . "component" "kafka") "services" (list (printf "%s-kafka-bootstrap" $kafka.clusterName))
@@ -72,6 +82,11 @@ spec:
       transaction.state.log.min.isr: {{ $isr }}
       # Topics come only from topics.yaml (D-0011).
       auto.create.topics.enable: false
+      # Per partition; topics.yaml sets each topic's age.
+      log.segment.bytes: {{ $segment }}
+      log.retention.bytes: {{ mul 3 $segment }}
+      log.retention.check.interval.ms: 60000
+      offsets.topic.segment.bytes: {{ $segment }}
   entityOperator:
     topicOperator: {}
     userOperator: {}

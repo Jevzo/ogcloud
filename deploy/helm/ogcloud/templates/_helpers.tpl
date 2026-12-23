@@ -422,3 +422,13 @@ spec:
     kind: ClusterIssuer
     name: ogcloud-internal
 {{- end -}}
+
+
+{{/* A volume size such as 20Gi in bytes. */}}
+{{- define "ogcloud.bytes" -}}
+{{- $units := dict "Mi" 1048576 "Gi" 1073741824 "Ti" 1099511627776 }}
+{{- if not (regexMatch "^[0-9]+(Mi|Gi|Ti)$" .) }}
+{{- fail (printf "%s is not a size in Mi, Gi or Ti" .) }}
+{{- end }}
+{{- mul (regexFind "^[0-9]+" . | int64) (get $units (regexFind "[A-Z]i$" .) | int64) }}
+{{- end -}}
