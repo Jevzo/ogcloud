@@ -32,7 +32,7 @@ func TestADrainingProxyNeverTakesLogins(t *testing.T) {
 			t.Fatalf("selected %s, %v", id, err)
 		}
 	}
-	if _, online := pool.Status(); online != 90 {
+	if _, online, _ := pool.Status(); online != 90 {
 		t.Errorf("online = %d; draining proxies' players still count", online)
 	}
 }

@@ -21,6 +21,7 @@ import (
 type fakeSource struct {
 	records []*internalv1.ServerRecord
 	network []byte
+	icon    []byte
 }
 
 func (f *fakeSource) Servers(context.Context) ([]*internalv1.ServerRecord, error) {
@@ -28,10 +29,17 @@ func (f *fakeSource) Servers(context.Context) ([]*internalv1.ServerRecord, error
 }
 
 func (f *fakeSource) ReadModel(_ context.Context, kind valkeykeys.ReadModelKind, id string) ([]byte, error) {
-	if kind != valkeykeys.ReadModelNetworkSettings || id != valkeykeys.NetworkSettingsId {
+	if id != valkeykeys.NetworkSettingsId {
 		return nil, nil
 	}
-	return f.network, nil
+	switch kind {
+	case valkeykeys.ReadModelNetworkSettings:
+		return f.network, nil
+	case valkeykeys.ReadModelServerIcon:
+		return f.icon, nil
+	default:
+		return nil, nil
+	}
 }
 
 func TestTheRefresherFollowsValkeyAndDropsLeavingProxiesAtOnce(t *testing.T) {
@@ -55,7 +63,7 @@ func TestTheRefresherFollowsValkeyAndDropsLeavingProxiesAtOnce(t *testing.T) {
 	}
 	refresher.Handle(context.Background(), kafkatopics.ServerLifecycle, draining)
 
-	settings, online := pool.Status()
+	settings, online, _ := pool.Status()
 	if settings.GetServerList().GetMotdJson() != network.GetServerList().GetMotdJson() || online != 7 || testutil.ToFloat64(metrics.proxies) != 2 {
 		t.Errorf("status %v %d, proxies %v", settings, online, testutil.ToFloat64(metrics.proxies))
 	}
@@ -68,6 +76,22 @@ func TestTheRefresherFollowsValkeyAndDropsLeavingProxiesAtOnce(t *testing.T) {
 	case <-refresher.nudges:
 	default:
 		t.Error("the event did not nudge a refresh")
+	}
+}
+
+func TestTheIconFollowsValkeyAndGoesWhenRemoved(t *testing.T) {
+	source := &fakeSource{}
+	pool := NewPool()
+	refresher := NewRefresher(source, pool, NewMetrics(prometheus.NewRegistry()), slog.New(slog.DiscardHandler))
+
+	for _, step := range []struct{ stored, shown string }{{"aWNvbg==", "data:image/png;base64,aWNvbg=="}, {"", ""}} {
+		source.icon = []byte(step.stored)
+		if err := refresher.Refresh(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, favicon := pool.Status(); favicon != step.shown {
+			t.Errorf("stored %q shows %q, want %q", step.stored, favicon, step.shown)
+		}
 	}
 }
 
