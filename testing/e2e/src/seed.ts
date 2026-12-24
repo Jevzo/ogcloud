@@ -89,7 +89,8 @@ const GROUP_REQUESTS: readonly CreateGroupRequest[] = [
         memoryLimit: "768Mi",
         cpuRequest: CPU_REQUEST,
       },
-      jvmFlags: "",
+      // Names the packet when the proxy ends a connection over one it cannot read.
+      jvmFlags: "-Dvelocity.packet-decode-logging=true",
     },
   },
   // The network's default group (V1's seed data); few players per server, so a handful of bots makes it scale.
