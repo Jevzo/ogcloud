@@ -37,11 +37,31 @@ class PlayerSnapshotHandlerTest {
     private val proxy = UUID.randomUUID()
     private val otherProxy = UUID.randomUUID()
     private val takenAt = f.clock.instant()
+    private val longAgo = takenAt.minus(Duration.ofMinutes(5))
 
     private fun session(
         holder: UUID,
         connectedAt: Instant,
     ) = UUID.randomUUID().also { sessions.put(PlayerSession(it, "p", holder, null, "default", 0, connectedAt)) }
+
+    private fun onServer(
+        holder: UUID,
+        server: UUID,
+        since: Instant,
+    ) = UUID.randomUUID().also {
+        sessions.put(PlayerSession(it, "Steve", holder, server, "default", 0, longAgo, serverSince = since))
+    }
+
+    private fun entry(
+        player: UUID,
+        server: UUID? = null,
+    ): SnapshotPlayer =
+        SnapshotPlayer
+            .newBuilder()
+            .setPlayerUuid(player.toString())
+            .setPlayerName("Steve")
+            .setServerId(server?.toString().orEmpty())
+            .build()
 
     private fun snapshot(vararg players: SnapshotPlayer) =
         ProxyPlayersSnapshot
@@ -56,22 +76,43 @@ class PlayerSnapshotHandlerTest {
         val lost = UUID.randomUUID()
         val server = UUID.randomUUID()
 
-        handler.handle(
-            snapshot(
-                SnapshotPlayer
-                    .newBuilder()
-                    .setPlayerUuid(
-                        lost.toString(),
-                    ).setPlayerName("Steve")
-                    .setServerId(server.toString())
-                    .build(),
-            ),
-        )
+        handler.handle(snapshot(entry(lost, server)))
 
         val restored = sessions.get(lost)?.value
         restored?.proxyId shouldBe proxy
         restored?.serverId shouldBe server
         restored?.permissionGroupId shouldBe "default"
+    }
+
+    @Test
+    fun `a player whose switch got lost is put on the server the proxy lists`() {
+        val server = UUID.randomUUID()
+        val moved = onServer(proxy, UUID.randomUUID(), since = longAgo)
+        val firstServer = session(proxy, longAgo)
+
+        handler.handle(snapshot(entry(moved, server), entry(firstServer, server)))
+
+        sessions.get(moved)?.value?.serverId shouldBe server
+        sessions.get(moved)?.value?.serverSince shouldBe takenAt
+        sessions.get(firstServer)?.value?.serverId shouldBe server
+    }
+
+    @Test
+    fun `a snapshot does not undo a fresh switch, an unknown server or another proxy's session`() {
+        val current = UUID.randomUUID()
+        val stale = UUID.randomUUID()
+        // Velocity reports a switch a moment before its own player list shows the new server.
+        val switching = onServer(proxy, current, since = takenAt.minusMillis(5))
+        val switchedSince = onServer(proxy, current, since = takenAt.plusSeconds(1))
+        val between = onServer(proxy, current, since = longAgo)
+        val elsewhere = onServer(otherProxy, current, since = longAgo)
+
+        handler.handle(
+            snapshot(entry(switching, stale), entry(switchedSince, stale), entry(between), entry(elsewhere, stale)),
+        )
+
+        listOf(switching, switchedSince, between, elsewhere)
+            .map { sessions.get(it)?.value?.serverId } shouldBe List(4) { current }
     }
 
     @Test
@@ -86,7 +127,7 @@ class PlayerSnapshotHandlerTest {
 
     @Test
     fun `stale sessions beyond the first page are dropped too`() {
-        val stale = List(STALE_PAGES) { session(proxy, takenAt.minus(Duration.ofMinutes(5))) }
+        val stale = List(STALE_PAGES) { session(proxy, longAgo) }
 
         handler.handle(snapshot())
 
@@ -105,20 +146,12 @@ class PlayerSnapshotHandlerTest {
 
     @Test
     fun `only this proxy's older sessions it no longer lists are dropped`() {
-        val stale = session(proxy, takenAt.minus(Duration.ofMinutes(5)))
+        val stale = session(proxy, longAgo)
         val joinedSince = session(proxy, takenAt.plusSeconds(1))
-        val elsewhere = session(otherProxy, takenAt.minus(Duration.ofMinutes(5)))
-        val listed = session(proxy, takenAt.minus(Duration.ofMinutes(5)))
+        val elsewhere = session(otherProxy, longAgo)
+        val listed = session(proxy, longAgo)
 
-        handler.handle(
-            snapshot(
-                SnapshotPlayer
-                    .newBuilder()
-                    .setPlayerUuid(listed.toString())
-                    .setPlayerName("p")
-                    .build(),
-            ),
-        )
+        handler.handle(snapshot(entry(listed)))
 
         sessions.get(stale) shouldBe null
         sessions.get(joinedSince) shouldNotBe null

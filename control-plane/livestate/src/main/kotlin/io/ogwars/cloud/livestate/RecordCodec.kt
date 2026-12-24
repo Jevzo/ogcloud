@@ -68,6 +68,7 @@ internal object RecordCodec {
             .setPermissionGroupId(session.permissionGroupId)
             .setRankVersion(session.rankVersion)
             .setConnectedAt(session.connectedAt.toTimestamp())
+            .apply { session.serverSince?.let { setServerSince(it.toTimestamp()) } }
             .build()
             .toByteArray()
 
@@ -85,6 +86,7 @@ internal object RecordCodec {
                 permissionGroupId = record.permissionGroupId,
                 rankVersion = record.rankVersion,
                 connectedAt = record.connectedAt.toInstant(),
+                serverSince = if (record.hasServerSince()) record.serverSince.toInstant() else null,
             )
         }
 

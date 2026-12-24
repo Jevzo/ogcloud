@@ -13,4 +13,6 @@ data class PlayerSession(
     val permissionGroupId: String,
     val rankVersion: Long,
     val connectedAt: Instant,
+    /** When [serverId] last changed; null while it dates from [connectedAt]. */
+    val serverSince: Instant? = null,
 )

@@ -58,7 +58,9 @@ class PlayerActivityHandler(
                 repeat(MAX_ATTEMPTS) {
                     val session = sessions.get(player) ?: return
                     if (session.value.serverId == target) return
-                    if (sessions.compareAndSet(session.revision, session.value.copy(serverId = target))) return
+                    val switched =
+                        session.value.copy(serverId = target, serverSince = activity.metadata.occurredAt.toInstant())
+                    if (sessions.compareAndSet(session.revision, switched)) return
                 }
                 throw IllegalStateException("Session of $player kept changing; retrying the switch")
             }

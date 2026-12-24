@@ -61,9 +61,10 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
         sessions.put(session(alice, "Alice"))
         val current = sessions.get(alice).shouldNotBeNull()
 
-        sessions.compareAndSet(current.revision, current.value.copy(serverId = UUID(3, 1))) shouldBe true
+        val switched = current.value.copy(serverId = UUID(3, 1), serverSince = NOW)
+        sessions.compareAndSet(current.revision, switched) shouldBe true
         sessions.compareAndSet(current.revision, current.value.copy(serverId = UUID(3, 2))) shouldBe false
-        sessions.get(alice)?.value?.serverId shouldBe UUID(3, 1)
+        sessions.get(alice)?.value shouldBe switched
     }
 
     @Test

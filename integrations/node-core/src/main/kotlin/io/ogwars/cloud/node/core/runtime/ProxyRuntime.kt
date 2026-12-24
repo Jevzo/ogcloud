@@ -232,6 +232,8 @@ class ProxyRuntime(
                 groups.forEach(network::know)
             }
         }
+        // Joins, switches and leaves reported while the session was gone never arrived.
+        snapshot()
     }
 
     override fun lifecycle(event: ServerLifecycleChanged) {

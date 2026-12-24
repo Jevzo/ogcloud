@@ -158,6 +158,7 @@ class ConsumerHandlersTest {
 
         activity.handle(events.switched(player, backend))
         sessions.get(player)?.value?.serverId shouldBe backend
+        sessions.get(player)?.value?.serverSince shouldBe f.clock.instant()
 
         activity.handle(events.disconnected(player, UUID.randomUUID()))
         sessions.get(player)?.value?.proxyId shouldBe proxy

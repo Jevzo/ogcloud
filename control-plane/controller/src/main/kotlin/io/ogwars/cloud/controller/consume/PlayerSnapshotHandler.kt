@@ -3,16 +3,19 @@ package io.ogwars.cloud.controller.consume
 import io.ogwars.cloud.contracts.events.v1.ProxyPlayersSnapshot
 import io.ogwars.cloud.contracts.toInstant
 import io.ogwars.cloud.controller.login.LoginResolver
+import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.SessionStore
 import io.ogwars.cloud.messaging.toUuid
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 
 /**
- * `ogcloud.player.snapshot`, every 60 s (D-0130): a listed player without a session gets one back; an unlisted
- * session of that proxy older than the snapshot by [LOGIN_GRACE] is dropped, so lost joins and leaves heal.
+ * `ogcloud.player.snapshot`, every 60 s and after a reconnect (D-0130), so lost joins, switches and leaves heal: a
+ * listed player without a session gets one back, one on another server than their session says is put there, and an
+ * unlisted session of that proxy is dropped. What changed within [GRACE] before the snapshot stands.
  */
 @Component
 class PlayerSnapshotHandler(
@@ -24,19 +27,22 @@ class PlayerSnapshotHandler(
     fun handle(snapshot: ProxyPlayersSnapshot) {
         val proxy = snapshot.proxyId.toUuid("proxy_id")
         val takenAt = snapshot.metadata.occurredAt.toInstant()
-        val cutoff = takenAt.minus(LOGIN_GRACE)
+        val cutoff = takenAt.minus(GRACE)
         val listed = snapshot.playersList.associateBy { it.playerUuid.toUuid("player_uuid") }
         listed.forEach { (player, entry) ->
-            val restored =
-                sessions.get(player) == null &&
-                    logins.restore(
-                        player,
-                        entry.playerName,
-                        proxy,
-                        entry.serverId.takeIf(String::isNotEmpty)?.toUuid("server_id"),
-                        takenAt,
-                    )
-            if (restored) log.info("Restored the lost session of {} on proxy {}", player, proxy)
+            val server = entry.serverId.takeIf(String::isNotEmpty)?.toUuid("server_id")
+            val session = sessions.get(player)
+            if (session == null) {
+                if (logins.restore(player, entry.playerName, proxy, server, takenAt)) {
+                    log.info("Restored the lost session of {} on proxy {}", player, proxy)
+                }
+            } else if (server != null && session.value.missedSwitch(proxy, server, cutoff)) {
+                val corrected = session.value.copy(serverId = server, serverSince = takenAt)
+                // A session that changed meanwhile is left to the next snapshot.
+                if (sessions.compareAndSet(session.revision, corrected)) {
+                    log.info("Put the session of {} on server {}, where proxy {} has them", player, server, proxy)
+                }
+            }
         }
         var after: UUID? = null
         do {
@@ -55,13 +61,20 @@ class PlayerSnapshotHandler(
         } while (page.size == PAGE_SIZE)
     }
 
+    private fun PlayerSession.missedSwitch(
+        proxy: UUID,
+        server: UUID,
+        cutoff: Instant,
+    ) = proxyId == proxy && serverId != server && (serverSince ?: connectedAt).isBefore(cutoff)
+
     private companion object {
         const val PAGE_SIZE = 500
 
         /**
-         * A session is written while the proxy still holds the login, before the proxy lists the player; logins
-         * resolve within the proxy's 5-second query deadline, and the next snapshot comes after 60 seconds.
+         * The proxy's player list runs behind what it reports: a session is written while the proxy still holds the
+         * login, which resolves within its 5-second query deadline, and a switch is reported just before the list
+         * shows it. The next snapshot comes after 60 seconds.
          */
-        val LOGIN_GRACE: Duration = Duration.ofSeconds(30)
+        val GRACE: Duration = Duration.ofSeconds(30)
     }
 }

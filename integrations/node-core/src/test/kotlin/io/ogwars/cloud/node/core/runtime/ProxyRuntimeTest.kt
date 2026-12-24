@@ -79,6 +79,8 @@ class ProxyRuntimeTest {
                 .addServers(server("b-1", "bedwars"))
                 .build(),
         )
+        // The first Welcome's snapshot, with nobody online yet.
+        session.sent.clear()
         platform.players += OnlinePlayer(steve, "Steve", "b-1")
         platform.players += OnlinePlayer(admin, "Admin", "l-1")
         platform.granted[admin] = mutableSetOf(PermissionNodes.NOTIFY, PermissionNodes.MAINTENANCE_BYPASS)
@@ -110,6 +112,17 @@ class ProxyRuntimeTest {
         session.sent.map { it.messageCase } shouldContainExactly
             listOf(SessionRequest.MessageCase.HEARTBEAT, SessionRequest.MessageCase.PLAYER_SNAPSHOT)
         session.sent[1]
+            .playerSnapshot.playersList
+            .map { it.playerName to it.serverId } shouldContainExactlyInAnyOrder
+            listOf("Steve" to "b-1", "Admin" to "l-1")
+    }
+
+    @Test
+    fun `a reconnect tells the gateway at once where every player is`() {
+        session.listener.welcomed(Welcome.newBuilder().addServers(server("b-1", "bedwars")).build())
+
+        session.sent
+            .single()
             .playerSnapshot.playersList
             .map { it.playerName to it.serverId } shouldContainExactlyInAnyOrder
             listOf("Steve" to "b-1", "Admin" to "l-1")
