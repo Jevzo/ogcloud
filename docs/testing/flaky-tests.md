@@ -39,7 +39,7 @@ whose runs left no log.
 | Cause | Count | Dates (2026) | What it shows | Status |
 |---|---|---|---|---|
 | Maven Central rate limit | 12 | 11-20, 11-23, 11-29, 12-01, 12-16, 12-17, 12-19 ×5, 12-20 (noted) | `Received status code 429 from server: Too Many Requests` while Gradle resolves | Mitigated by the Gradle cache on pushes (D-0249, 12-20) |
-| Docker Hub refusing pulls | 7 | 12-16 ×7 | `401 authentication required` for every Testcontainers image | Outage |
+| Docker Hub refusing pulls | 8 | 12-16 ×7, 12-24 | `401 authentication required` for every Testcontainers image; on 12-24 `403 Forbidden` from auth.docker.io for the restore drill's SeaweedFS (run 51552462329, passed on its rerun) | Outage |
 | GitHub release downloads | 4 | 12-01 ×4 | `helm pull` of a chart from GitHub releases: `618 jwt:expired` | Outage |
 | Plugin Portal without `kotlin-stdlib` | 2 | 11-19, 11-20 | build-logic's `kotlin-stdlib` not found on plugins.gradle.org while Central answered 429 | Mitigated by D-0249 |
 | GHCR refusing a chart tag | 1 | 12-22 | `helm push`: `failed to perform "Tag" on destination: sha256:…: not found` for the manifest it had just pushed (Release run 51054728343); the same helm 4.3.3 pushed alpha.5 a day before | Outage |

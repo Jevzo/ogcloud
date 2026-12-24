@@ -87,8 +87,9 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
   keeps running, but the API refuses edits to its settings until the limit is raised.
 - Upgrading from 2.0.0-alpha.9 or older: proxies give Java half their memory limit instead of 60%, and ViaVersion no
   longer keeps every block and the light around players on 1.8.8 servers (D-0289). Fences and glass panes there stop
-  connecting to walls for players on 1.13 and newer. A proxy group whose players switch to 1.8.8 servers in crowds
-  needs more than 1 GiB: 12 at once fit in it, 40 needed 2 GiB. Existing groups keep their limit.
+  connecting to walls for players on 1.13 and newer. Give a proxy
+  group whose players switch to 1.8.8 servers at least 2 GiB: 12 switching at once have still got a 1 GiB proxy killed.
+  New groups get 2 GiB; existing ones keep their limit.
 - Rolling the chart back with Helm is safe only if no migration ran. Otherwise, restore the backup from above as in
   the restore drill (`mise run test:restore`).
 - The seed (Infisical's first admin, the Cloudflare token, the backup target's keys) is the Secret `ogcloud-seed`
