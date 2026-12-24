@@ -1,5 +1,6 @@
 package io.ogwars.cloud.controller
 
+import io.ogwars.cloud.contracts.SessionKeepalive
 import io.ogwars.cloud.contracts.internal.v1.LoginServiceGrpc
 import io.ogwars.cloud.contracts.internal.v1.ResolveLoginRequest
 import io.ogwars.cloud.controller.leader.LeaderGate
@@ -33,6 +34,7 @@ import org.junit.jupiter.api.Order
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestMethodOrder
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.grpc.server.autoconfigure.GrpcServerProperties
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.test.web.server.LocalServerPort
@@ -47,6 +49,7 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import javax.sql.DataSource
@@ -63,9 +66,18 @@ import kotlin.time.Duration.Companion.seconds
 class ControllerApplicationTest(
     @Autowired private val dataSource: DataSource,
     @Autowired private val leaderGate: LeaderGate,
+    @Autowired private val grpc: GrpcServerProperties,
     @LocalServerPort private val httpPort: Int,
 ) {
     private val http = HttpClient.newHttpClient()
+
+    @Test
+    fun `the gateway may ping as often as it does`() {
+        val permit = grpc.keepalive.permit
+
+        permit.time shouldBe Duration.ofSeconds(SessionKeepalive.MINIMUM_PING_SECONDS.toLong())
+        permit.isWithoutCalls shouldBe true
+    }
 
     // Runs first: the other tests migrate the schema too.
     @Test

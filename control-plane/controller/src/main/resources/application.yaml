@@ -17,6 +17,12 @@ spring:
       ssl:
         enabled: true
         bundle: grpc
+      # The gateway's pings (contracts/session-keepalive.yaml); by default, one in 5 minutes is all a server takes
+      # before it cuts the client off.
+      keepalive:
+        permit:
+          time: 15s
+          without-calls: true
 
 # The management port, like the API's (D-0190): the controller serves nothing else over HTTP.
 server:

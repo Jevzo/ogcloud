@@ -23,6 +23,7 @@ import (
 	"github.com/jevzo/ogcloud/data-plane/pkg/kube"
 	"github.com/jevzo/ogcloud/data-plane/pkg/objects"
 	"github.com/jevzo/ogcloud/data-plane/pkg/service"
+	"github.com/jevzo/ogcloud/data-plane/pkg/sessionkeepalive"
 	"github.com/jevzo/ogcloud/data-plane/pkg/valkey"
 )
 
@@ -125,6 +126,7 @@ func serve(ctx context.Context, s settings, env service.Env) error {
 		grpc.WithTransportCredentials(credentials.NewTLS(s.security.clientTLS())),
 		grpc.WithPerRPCCredentials(kube.NewTokenFile(s.controllerToken, os.ReadFile, time.Now)),
 		grpc.WithDefaultServiceConfig(controllerServiceConfig),
+		sessionkeepalive.Pinging(),
 	)
 	if err != nil {
 		return fmt.Errorf("controller client: %w", err)
