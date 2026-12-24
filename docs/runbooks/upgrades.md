@@ -104,6 +104,14 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
   - The SDK moves only players on the plugin's own server, as it kicks only those (D-0296). A plugin on a proxy still
     moves anyone.
   - A plugin gets no server beyond its group's most servers, and may ask 10 times a minute (D-0295).
+- Upgrading from 2.0.0-alpha.10 or older changes the API for custom roles and scripts:
+  - Grafana lets in holders of `logs:read` instead of `overview:read` (D-0303), and someone with `users:write` can no
+    longer reset the password of a user who may do more than they may (D-0304).
+  - Groups' CPU, memory and storage values are checked when a group is saved (D-0301). An existing group with a value
+    Kubernetes cannot read keeps it until its next edit, which the API refuses until the value is right.
+  - `GET /api/v1/jobs/{id}` and `GET /api/v1/groups/{id}/crash-loop` are gone; the job list and the overview say the
+    same. A group's active template is in its template list alone, runtime artifacts lose their download address, and
+    resuming a crash-looping group or asking for a link code answers without a body.
 - Upgrading a k3s install (`deploy/k3s/install.sh`) from 2.0.0-alpha.10 or older: Traefik's and the load balancer's
   Services no longer open node ports, which answered from the internet past `ufw` (D-0290). Kubernetes keeps the ports
   a Service already has, so close them once, after the upgrade:
