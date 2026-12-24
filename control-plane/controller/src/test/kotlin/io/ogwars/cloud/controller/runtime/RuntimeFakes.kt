@@ -6,8 +6,6 @@ import io.ogwars.cloud.domain.store.RuntimeArtifactStore
 import io.ogwars.cloud.domain.store.StoredObject
 import java.io.InputStream
 import java.io.OutputStream
-import java.net.URI
-import java.time.Duration
 import java.time.Instant
 
 /** Objects are stamped with [now] when uploaded, so tests can age them. */
@@ -45,16 +43,6 @@ class InMemoryObjectStore(
     override fun delete(key: String) {
         objects.remove(key)
     }
-
-    override fun presignDownload(
-        key: String,
-        validFor: Duration,
-    ): URI = throw UnsupportedOperationException("not used by these tests")
-
-    override fun presignUpload(
-        key: String,
-        validFor: Duration,
-    ): URI = throw UnsupportedOperationException("not used by these tests")
 
     override fun abortStaleUploads(cutoff: Instant): Int = 0
 }

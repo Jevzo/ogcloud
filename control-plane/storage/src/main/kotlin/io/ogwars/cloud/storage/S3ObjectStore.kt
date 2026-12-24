@@ -9,16 +9,12 @@ import software.amazon.awssdk.core.checksums.ResponseChecksumValidation
 import software.amazon.awssdk.core.sync.RequestBody
 import software.amazon.awssdk.regions.Region
 import software.amazon.awssdk.services.s3.S3Client
-import software.amazon.awssdk.services.s3.S3Configuration
 import software.amazon.awssdk.services.s3.model.CompletedMultipartUpload
 import software.amazon.awssdk.services.s3.model.CompletedPart
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException
-import software.amazon.awssdk.services.s3.presigner.S3Presigner
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.net.URI
-import java.time.Duration
 import java.time.Instant
 
 class S3ObjectStore(
@@ -40,15 +36,6 @@ class S3ObjectStore(
             // S3-compatible stores do not all support the SDK's newer default checksums.
             .requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED)
             .responseChecksumValidation(ResponseChecksumValidation.WHEN_REQUIRED)
-            .build()
-
-    private val presigner: S3Presigner =
-        S3Presigner
-            .builder()
-            .endpointOverride(settings.endpoint)
-            .region(Region.of(settings.region))
-            .credentialsProvider(credentials)
-            .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(settings.pathStyle).build())
             .build()
 
     override fun upload(
@@ -145,30 +132,6 @@ class S3ObjectStore(
         s3.deleteObject { it.bucket(settings.bucket).key(key) }
     }
 
-    override fun presignDownload(
-        key: String,
-        validFor: Duration,
-    ): URI =
-        presigner
-            .presignGetObject {
-                it.signatureDuration(validFor).getObjectRequest { r ->
-                    r.bucket(settings.bucket).key(key)
-                }
-            }.url()
-            .toURI()
-
-    override fun presignUpload(
-        key: String,
-        validFor: Duration,
-    ): URI =
-        presigner
-            .presignPutObject {
-                it.signatureDuration(validFor).putObjectRequest { r ->
-                    r.bucket(settings.bucket).key(key)
-                }
-            }.url()
-            .toURI()
-
     override fun abortStaleUploads(cutoff: Instant): Int {
         val stale =
             s3
@@ -181,10 +144,7 @@ class S3ObjectStore(
         return stale.size
     }
 
-    override fun close() {
-        presigner.close()
-        s3.close()
-    }
+    override fun close() = s3.close()
 }
 
 class StorageException(

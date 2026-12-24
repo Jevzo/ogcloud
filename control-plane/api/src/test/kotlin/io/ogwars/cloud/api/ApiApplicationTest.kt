@@ -39,7 +39,7 @@ class ApiApplicationTest(
 
     @Test
     fun `the API migrates the schema and reports ready`() {
-        schema.isCurrent() shouldBe true
+        schema.appliedVersion() shouldBe schema.requiredVersion
         management.get("/actuator/health/readiness").statusCode() shouldBe OK
         management.get("/actuator/prometheus").body() shouldContain "jvm_threads"
         // Only Traefik reaches the API's own port, where X-Forwarded-For counts (D-0108, D-0190).

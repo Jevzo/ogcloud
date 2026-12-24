@@ -17,9 +17,6 @@ import java.io.OutputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
@@ -34,7 +31,6 @@ class S3ObjectStoreTest {
     private val admin = seaweed.s3Admin().also { client -> client.createBucket { it.bucket(BUCKET) } }
 
     private val store = S3ObjectStore(settings(TEST_SECRET_KEY))
-    private val http = HttpClient.newHttpClient()
 
     @AfterAll
     fun stop() {
@@ -62,20 +58,6 @@ class S3ObjectStoreTest {
         store.upload("templates/smp/1.tar.gz", ByteArrayInputStream(data))
 
         download("templates/smp/1.tar.gz") shouldBe data.toList()
-    }
-
-    @Test
-    fun `presigned links work without credentials`() {
-        val upload = store.presignUpload("runtime/velocity/ViaVersion.jar", Duration.ofMinutes(5))
-        http
-            .send(
-                HttpRequest.newBuilder(upload).PUT(HttpRequest.BodyPublishers.ofString("jar")).build(),
-                HttpResponse.BodyHandlers.discarding(),
-            ).statusCode() shouldBe 200
-
-        val download = store.presignDownload("runtime/velocity/ViaVersion.jar", Duration.ofMinutes(5))
-        http.send(HttpRequest.newBuilder(download).GET().build(), HttpResponse.BodyHandlers.ofString()).body() shouldBe
-            "jar"
     }
 
     // Closing the SDK's stream reads the rest first: gigabytes, for a browser that closed the tab.

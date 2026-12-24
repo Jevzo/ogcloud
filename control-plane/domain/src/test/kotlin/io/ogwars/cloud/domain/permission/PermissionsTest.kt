@@ -19,12 +19,12 @@ class PermissionsTest {
     }
 
     @Test
-    fun `timed ranks expire back to the default group`() {
+    fun `timed ranks expire`() {
         val rank = PlayerRank.assign(player, "vip", Duration.ofDays(30), T0)
 
         rank.expiresAt shouldBe T0.plus(Duration.ofDays(30))
-        rank.effectiveGroupId(T0.plus(Duration.ofDays(29)), "default") shouldBe "vip"
-        rank.effectiveGroupId(T0.plus(Duration.ofDays(30)), "default") shouldBe "default"
+        rank.isExpired(T0.plus(Duration.ofDays(29))) shouldBe false
+        rank.isExpired(T0.plus(Duration.ofDays(30))) shouldBe true
     }
 
     @Test

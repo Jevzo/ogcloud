@@ -51,9 +51,4 @@ class RetentionPolicy(
         kind: RetentionKind,
         now: Instant,
     ): Instant = now.minus(settings.ages.getValue(kind))
-
-    fun isGroupPurgeDue(
-        deletedAt: Instant,
-        now: Instant,
-    ): Boolean = !now.isBefore(deletedAt.plus(settings.deletedGroupGrace))
 }

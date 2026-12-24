@@ -64,12 +64,6 @@ data class PlayerRank(
 ) {
     fun isExpired(now: Instant): Boolean = expiresAt != null && !now.isBefore(expiresAt)
 
-    /** The group that applies now: an expired timed rank falls back to the default group. */
-    fun effectiveGroupId(
-        now: Instant,
-        defaultGroupId: String,
-    ): String = if (isExpired(now)) defaultGroupId else groupId
-
     companion object {
         /** A null [duration] makes the rank permanent. */
         fun assign(
