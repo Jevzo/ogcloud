@@ -90,6 +90,12 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
   connecting to walls for players on 1.13 and newer. Give a proxy
   group whose players switch to 1.8.8 servers at least 2 GiB: 12 switching at once have still got a 1 GiB proxy killed.
   New groups get 2 GiB; existing ones keep their limit.
+- Upgrading from 2.0.0-alpha.10 or older limits what plugins on backends may do:
+  - Velocity's BungeeCord channel is off (D-0294), so plugins that send players with its `Connect` stop working. Use
+    the SDK's `transferPlayer` or `transferPlayerToGroup`.
+  - The SDK moves only players on the plugin's own server, as it kicks only those (D-0296). A plugin on a proxy still
+    moves anyone.
+  - A plugin gets no server beyond its group's most servers, and may ask 10 times a minute (D-0295).
 - Upgrading a k3s install (`deploy/k3s/install.sh`) from 2.0.0-alpha.10 or older: Traefik's and the load balancer's
   Services no longer open node ports, which answered from the internet past `ufw` (D-0290). Kubernetes keeps the ports
   a Service already has, so close them once, after the upgrade:

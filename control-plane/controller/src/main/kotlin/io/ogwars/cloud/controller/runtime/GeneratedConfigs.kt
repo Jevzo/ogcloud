@@ -37,6 +37,8 @@ object GeneratedConfigs {
         |login-ratelimit = 0
         |log-player-connections = true
         |accepts-transfers = false
+        |# Over BungeeCord's channel any backend could kick and move anyone, past the gateway's rules (D-0294).
+        |bungee-plugin-message-channel = false
         |
         """.trimMargin()
 
