@@ -102,6 +102,21 @@ func TestClientsAreLimitedPerAddress(t *testing.T) {
 	}
 	releaseOther()
 
+	// An IPv6 connection comes with 2^64 addresses of one network, which are one client here.
+	neighbours := 0
+	for _, address := range []string{"2001:db8:1:2::1", "2001:db8:1:2::2", "2001:db8:1:2:ffff::3", "2001:db8:1:3::1"} {
+		if release, ok := limits.acquire(netip.MustParseAddr(address), now); ok {
+			neighbours++
+			defer release()
+		}
+	}
+	if neighbours != 3 {
+		t.Errorf("%d of 4 IPv6 connections were let in, want 2 of the first network and 1 of the second", neighbours)
+	}
+	for _, address := range []string{"2001:db8:1:2::", "2001:db8:1:3::"} {
+		delete(limits.byAddr, netip.MustParseAddr(address))
+	}
+
 	limits.sweep(now.Add(10 * time.Second))
 	if len(limits.byAddr) != 1 {
 		t.Errorf("tracked %d addresses; only the one with open connections should stay", len(limits.byAddr))

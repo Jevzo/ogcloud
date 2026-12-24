@@ -21,6 +21,8 @@ import org.springframework.security.web.util.matcher.OrRequestMatcher
 import org.springframework.security.web.util.matcher.ParameterRequestMatcher
 import org.springframework.security.web.util.matcher.RequestMatcher
 import org.springframework.web.filter.OncePerRequestFilter
+import java.net.Inet6Address
+import java.net.InetAddress
 import java.time.Clock
 
 /** `ogcloud.rate-limits.*`, per client address (D-0086, D-0097). */
@@ -35,7 +37,7 @@ data class RateLimitProperties(
     val api: RateLimit = RateLimit(capacity = 600, perMinute = 600),
 )
 
-/** Answers 429 once a client address used up its bucket; the address is the real one behind trusted proxies. */
+/** Answers 429 once a client used up its bucket; its address is the real one behind trusted proxies. */
 class RateLimitFilter(
     private val limiter: RateLimiter,
     private val limits: RateLimitProperties,
@@ -57,7 +59,7 @@ class RateLimitFilter(
                 SIGN_IN_PAGES.matches(request) -> PAGES_BUCKET to limits.pages
                 else -> API_BUCKET to limits.api
             }
-        val decision = limiter.tryAcquire(bucket, request.remoteAddr, limit, clock.instant())
+        val decision = limiter.tryAcquire(bucket, clientOf(request.remoteAddr), limit, clock.instant())
         if (decision.allowed) {
             chain.doFilter(request, response)
             return
@@ -71,7 +73,16 @@ class RateLimitFilter(
         )
     }
 
+    /** An IPv6 connection comes with 2^64 addresses of one network, so the network is the client. */
+    private fun clientOf(address: String): String {
+        val parsed = runCatching { InetAddress.ofLiteral(address) }.getOrNull() ?: return address
+        if (parsed !is Inet6Address) return parsed.hostAddress
+        return InetAddress.getByAddress(parsed.address.copyOf(IPV6_NETWORK_BYTES).copyOf(IPV6_BYTES)).hostAddress
+    }
+
     companion object {
+        private const val IPV6_NETWORK_BYTES = 8
+        private const val IPV6_BYTES = 16
         const val AUTH_BUCKET = "auth"
         const val REFRESH_BUCKET = "refresh"
         const val PAGES_BUCKET = "pages"

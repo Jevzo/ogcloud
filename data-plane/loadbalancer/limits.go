@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Limits bound what one client address may hold and open (D-0118).
+// Limits bound what one client may hold and open (D-0118): an IPv4 address, or an IPv6 network.
 type Limits struct {
 	// Open connections per address.
 	Open int
@@ -21,7 +21,11 @@ type client struct {
 	refilled time.Time
 }
 
-const sweepInterval = 10 * time.Second
+const (
+	sweepInterval = 10 * time.Second
+	// networkBits is what an IPv6 provider gives a customer at least, 2^64 addresses to come from.
+	networkBits = 64
+)
 
 // limiter tracks clients by address over every port they reach; idle ones are forgotten by sweep.
 type limiter struct {
@@ -37,6 +41,9 @@ func newLimiter(limits Limits) *limiter {
 
 // acquire admits a new connection from addr and returns its release, or false when over a limit.
 func (l *limiter) acquire(addr netip.Addr, now time.Time) (func(), bool) {
+	if addr.Is6() {
+		addr = netip.PrefixFrom(addr, networkBits).Masked().Addr()
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if now.Sub(l.swept) >= sweepInterval {
