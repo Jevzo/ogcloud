@@ -8,7 +8,6 @@ import io.ogwars.cloud.api.auth.mfa.PasskeyManagement
 import io.ogwars.cloud.api.auth.mfa.PasskeyView
 import io.ogwars.cloud.api.auth.mfa.TotpEnrollment
 import io.ogwars.cloud.api.auth.mfa.TotpService
-import io.ogwars.cloud.api.link.LinkCodeSent
 import io.ogwars.cloud.api.link.MinecraftLinks
 import io.ogwars.cloud.api.web.Anonymous
 import io.ogwars.cloud.api.web.AnyCaller
@@ -154,9 +153,9 @@ class MeController(
     @ResponseStatus(HttpStatus.ACCEPTED)
     fun requestMinecraftLink(
         @RequestBody request: MinecraftLinkRequest,
-    ): LinkCodeSent {
+    ) {
         val actor = actors.current()
-        return links.request(actor, users.self(actor).id, request.playerName)
+        links.request(actor, users.self(actor).id, request.playerName)
     }
 
     /** One try per code. Permissions that depend on the link need a new access token. */

@@ -184,7 +184,7 @@ export function loadHistory(): LoadHistoryView {
       running: Math.max(4, Math.round(players / 56)),
     };
   });
-  return { intervalSeconds: 60, points };
+  return { points };
 }
 
 interface Fleet {
@@ -278,7 +278,6 @@ const ARTIFACT = (path: string, minutes: number) => ({
   path,
   sha256: "9f2c4e7a1b3d5f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4",
   sizeBytes: 4_812_345,
-  sourceUrl: `https://cdn.modrinth.com/${path}`,
   storedAt: minutesAgo(minutes),
 });
 
@@ -360,7 +359,6 @@ export const groups: GroupView[] = FLEETS.map((fleet, index) => ({
   id: fleet.group,
   type: fleet.type,
   version: 3 + index,
-  activeTemplateVersionId: null,
   settings: {
     profileId: fleet.profile,
     scaling: {
@@ -389,7 +387,6 @@ export const groups: GroupView[] = FLEETS.map((fleet, index) => ({
     id: "skywars",
     type: "DYNAMIC",
     version: 9,
-    activeTemplateVersionId: null,
     settings: {
       profileId: "paper-26.3",
       scaling: {
@@ -417,7 +414,6 @@ export const groups: GroupView[] = FLEETS.map((fleet, index) => ({
     id: "modded",
     type: "DYNAMIC",
     version: 2,
-    activeTemplateVersionId: null,
     settings: {
       profileId: "fabric-26.3",
       scaling: {

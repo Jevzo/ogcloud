@@ -1,7 +1,10 @@
+import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { after, before, type TestContext } from "node:test";
 import {
   type Call,
+  type JobView,
+  jobList,
   type NetworkSettingsFields,
   networkGet,
   networkUpdate,
@@ -136,6 +139,29 @@ export async function runningServer(
     SERVER_START_MS,
   );
   return id;
+}
+
+/** Waits until [job] has ended and returns it, failing with its message unless it succeeded. */
+export async function finishedJob(
+  api: Call,
+  job: JobView,
+  timeoutMs?: number,
+): Promise<JobView> {
+  const ended = await eventually(
+    `${job.kind} ${job.id} to end`,
+    async () => {
+      // Newest first, so the first page holds a job that has just started.
+      const { items } = expectStatus(
+        await jobList({}, api),
+        200,
+        "Listing the jobs",
+      );
+      return items.find(({ id, finishedAt }) => id === job.id && finishedAt);
+    },
+    timeoutMs,
+  );
+  assert.equal(ended.state, "SUCCEEDED", ended.message);
+  return ended;
 }
 
 /**

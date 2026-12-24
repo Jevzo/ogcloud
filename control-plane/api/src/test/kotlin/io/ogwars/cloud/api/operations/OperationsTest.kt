@@ -186,7 +186,6 @@ class OperationsTest(
         val network = oauth.json(oauth.call("GET", "$OVERVIEW/history", admin))
         val group = oauth.json(oauth.call("GET", "$OVERVIEW/history?groupId=$groupId", admin))
 
-        network["intervalSeconds"] shouldBe LoadHistory.INTERVAL.toSeconds().toInt()
         val networkPoints = (network["points"] as List<*>).map { it as Map<*, *> }
         networkPoints.none { it["at"] == now.minus(Duration.ofHours(25)).toString() } shouldBe true
         networkPoints.single { it["at"] == now.minusSeconds(60).toString() } shouldBe

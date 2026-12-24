@@ -358,6 +358,10 @@ class OAuthHttp(
 
     fun jsonList(response: HttpResponse<String>): List<*> = json.readValue(response.body(), List::class.java)
 
+    /** The newest jobs the caller may see. */
+    fun jobIds(token: String): List<Any?> =
+        (json(call("GET", "/api/v1/jobs", token))["items"] as List<*>).map { (it as Map<*, *>)["id"] }
+
     private fun token(vararg parameters: Pair<String, String>) = post("/oauth2/token", form(parameters.toList()))
 
     private fun post(

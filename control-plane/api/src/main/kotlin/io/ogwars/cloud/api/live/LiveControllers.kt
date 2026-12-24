@@ -164,34 +164,22 @@ class SearchController(
     ): SearchResult = search.find(q)
 }
 
-/** A group's crash-loop breaker; resuming clears the latch and the failures (D-0069). */
+/** A group's crash-loop breaker, whose pause the overview shows. */
 @RestController
 @RequestMapping("/api/v1/groups/{id}/crash-loop")
 class CrashLoopController(
     private val failures: CrashFailureStore,
     private val groups: GroupStore,
 ) {
-    @Requires(ApiPermission.GROUPS_READ)
-    @GetMapping
-    fun get(
-        @PathVariable id: String,
-    ): CrashLoopView = view(existing(id))
-
+    /** Clears the pause and the failures that led to it (D-0069). */
     @Requires(ApiPermission.GROUPS_WRITE)
     @PostMapping("/resume")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     fun resume(
         @PathVariable id: String,
-    ): CrashLoopView {
-        val group = existing(id)
+    ) {
+        val group = GroupId(id)
+        groups.find(group) ?: throw NoSuchElementException("Group $group does not exist")
         failures.clear(group)
-        return view(group)
     }
-
-    private fun existing(id: String): GroupId =
-        GroupId(id).also {
-            groups.find(it)
-                ?: throw NoSuchElementException("Group $it does not exist")
-        }
-
-    private fun view(group: GroupId) = CrashLoopView(failures.failures(group).sorted(), failures.isPaused(group))
 }

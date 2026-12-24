@@ -23,7 +23,6 @@ import com.google.protobuf.Parser
 import org.springframework.stereotype.Component
 import java.util.UUID
 import io.ogwars.cloud.contracts.events.v1.AlertSeverity as ProtoAlertSeverity
-import io.ogwars.cloud.contracts.events.v1.ServerState as ProtoServerState
 
 /** `server`: a server changed state. */
 data class ServerEvent(
@@ -31,8 +30,6 @@ data class ServerEvent(
     val groupId: String,
     val groupType: GroupType,
     val state: ServerState,
-    /** Null for a server's first event. */
-    val previousState: ServerState?,
     val reason: String,
 )
 
@@ -95,7 +92,6 @@ class LiveEventFeed(
                 event.groupId,
                 event.groupType.toDomain(),
                 event.state.toDomain(),
-                event.previousState.takeUnless { it == ProtoServerState.SERVER_STATE_UNSPECIFIED }?.toDomain(),
                 event.reason,
             ),
             ApiPermission.SERVERS_READ.scope,

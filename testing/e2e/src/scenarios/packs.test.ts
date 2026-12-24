@@ -5,7 +5,6 @@ import {
   importServerPack,
   importUpload,
   type JobView,
-  jobGet,
   serverStop,
   templateList,
   templatePromote,
@@ -13,7 +12,12 @@ import {
 import { expectStatus } from "../api.ts";
 import { kubectl, SERVERS_NAMESPACE } from "../cluster.ts";
 import { GROUPS } from "../seed.ts";
-import { runningServer, SERVER_START_MS, scenario } from "../suite.ts";
+import {
+  finishedJob,
+  runningServer,
+  SERVER_START_MS,
+  scenario,
+} from "../suite.ts";
 import { eventually } from "../wait.ts";
 import { zip } from "../zip.ts";
 
@@ -41,7 +45,8 @@ test("an uploaded pack's mod and config run on the group's next server", async (
     "client-overrides/options.txt": "guiScale:3",
   });
 
-  const job = await finished(
+  const job = await finishedJob(
+    context.api,
     expectStatus(
       await importUpload(GROUPS.fabric, new Blob([pack]), context.api),
       202,
@@ -75,7 +80,8 @@ test("an uploaded pack's mod and config run on the group's next server", async (
 });
 
 test("a pack from Modrinth is imported, with a note about its older loader", async () => {
-  const job = await finished(
+  const job = await finishedJob(
+    context.api,
     expectStatus(
       await importModrinth(
         GROUPS.fabric,
@@ -119,7 +125,8 @@ test("a CurseForge server pack runs on NeoForge without its operators and start 
     [`${folder}/server.jar`]: "not a jar",
   });
 
-  const job = await finished(
+  const job = await finishedJob(
+    context.api,
     expectStatus(
       await importServerPack(GROUPS.neoforge, new Blob([pack]), context.api),
       202,
@@ -148,19 +155,6 @@ test("a CurseForge server pack runs on NeoForge without its operators and start 
   assert.match(files, /lithium-neoforge/);
   assert.doesNotMatch(files, /stranger|run\.sh|^server\.jar$/m);
 });
-
-async function finished(job: JobView): Promise<JobView> {
-  const ended = await eventually(`${job.kind} ${job.id} to end`, async () => {
-    const now = expectStatus(
-      await jobGet(job.id, context.api),
-      200,
-      "Reading the job",
-    );
-    return now.finishedAt === null ? undefined : now;
-  });
-  assert.equal(ended.state, "SUCCEEDED", ended.message);
-  return ended;
-}
 
 /** Promotes the version [job] imported and replaces the group's server; returns the new server's pod. */
 async function serverWith(groupId: string, job: JobView): Promise<string> {

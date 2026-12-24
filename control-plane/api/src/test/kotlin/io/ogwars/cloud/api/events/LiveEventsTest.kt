@@ -104,7 +104,6 @@ class LiveEventsTest(
                 val server = first.await("server", serverId) { publishLifecycle(serverId) }
 
                 server shouldContain "\"state\":\"RUNNING\""
-                server shouldContain "\"previousState\":\"STARTING\""
                 first.names() shouldNotContain "scaling"
             }
         }

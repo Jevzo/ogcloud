@@ -17,9 +17,7 @@ GET /api/v1/groups/deleted groups:read
 GET /api/v1/groups/{groupId}/templates templates:read
 GET /api/v1/groups/{groupId}/templates/{versionId}/content templates:read
 GET /api/v1/groups/{id} groups:read
-GET /api/v1/groups/{id}/crash-loop groups:read
 GET /api/v1/jobs any-caller
-GET /api/v1/jobs/{id} any-caller
 GET /api/v1/logs/audit logs:read
 GET /api/v1/logs/scaling logs:read
 GET /api/v1/me any-caller

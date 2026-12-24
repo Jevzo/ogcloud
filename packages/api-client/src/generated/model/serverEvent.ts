@@ -5,7 +5,6 @@
  * OpenAPI spec version: v1
  */
 import type { ServerEventGroupType } from './serverEventGroupType.ts';
-import type { ServerEventPreviousState } from './serverEventPreviousState.ts';
 import type { ServerEventState } from './serverEventState.ts';
 
 export interface ServerEvent {
@@ -13,7 +12,5 @@ export interface ServerEvent {
   groupId: string;
   groupType: ServerEventGroupType;
   state: ServerEventState;
-  /** @nullable */
-  previousState?: ServerEventPreviousState;
   reason: string;
 }

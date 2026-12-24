@@ -79,7 +79,6 @@ export const placeholderGroup: GroupView = {
   id: "lobby",
   type: "DYNAMIC",
   settings: { ...newGroupSettings("DYNAMIC", []), profileId: PROFILE },
-  activeTemplateVersionId: ID,
   version: 0,
 };
 
@@ -291,7 +290,6 @@ const HISTORY_HOURS = 24;
 /** A day of samples ending [now], so every range of a history chart has points to draw as a skeleton. */
 export function placeholderHistory(now: number): LoadHistoryView {
   return {
-    intervalSeconds: 60,
     points: Array.from({ length: HISTORY_HOURS + 1 }, (_, hour) => ({
       at: new Date(now - (HISTORY_HOURS - hour) * HOUR_MS).toISOString(),
       players: 1,

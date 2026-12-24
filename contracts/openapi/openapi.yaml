@@ -1018,10 +1018,6 @@ paths:
       responses:
         "202":
           description: Accepted
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/LinkCodeSent"
     delete:
       tags:
       - me-controller
@@ -1132,12 +1128,8 @@ paths:
         schema:
           type: string
       responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/CrashLoopView"
+        "204":
+          description: No Content
   /api/v1/groups/{groupId}/templates:
     get:
       tags:
@@ -1671,43 +1663,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PageJobView"
-  /api/v1/jobs/{id}:
-    get:
-      tags:
-      - job-controller
-      operationId: jobGet
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/JobView"
-  /api/v1/groups/{id}/crash-loop:
-    get:
-      tags:
-      - crash-loop-controller
-      operationId: crashLoopGet
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/CrashLoopView"
   /api/v1/groups/{groupId}/templates/{versionId}/content:
     get:
       tags:
@@ -2383,11 +2338,6 @@ components:
           - PROXY
         settings:
           $ref: "#/components/schemas/GroupSettings"
-        activeTemplateVersionId:
-          type:
-          - string
-          - "null"
-          format: uuid
         version:
           type: integer
           format: int64
@@ -2763,18 +2713,6 @@ components:
           type: string
       required:
       - playerName
-    LinkCodeSent:
-      type: object
-      properties:
-        playerUuid:
-          type: string
-          format: uuid
-        expiresAt:
-          type: string
-          format: date-time
-      required:
-      - expiresAt
-      - playerUuid
     MinecraftLinkConfirmation:
       type: object
       properties:
@@ -2834,19 +2772,6 @@ components:
       - id
       - settings
       - type
-    CrashLoopView:
-      type: object
-      properties:
-        failures:
-          type: array
-          items:
-            type: string
-            format: date-time
-        paused:
-          type: boolean
-      required:
-      - failures
-      - paused
     ModrinthImportRequest:
       type: object
       properties:
@@ -3052,8 +2977,6 @@ components:
         sizeBytes:
           type: integer
           format: int64
-        sourceUrl:
-          type: string
         storedAt:
           type: string
           format: date-time
@@ -3061,7 +2984,6 @@ components:
       - path
       - sha256
       - sizeBytes
-      - sourceUrl
       - storedAt
     RuntimeProfileView:
       type: object
@@ -3412,15 +3334,11 @@ components:
     LoadHistoryView:
       type: object
       properties:
-        intervalSeconds:
-          type: integer
-          format: int64
         points:
           type: array
           items:
             $ref: "#/components/schemas/LoadPointView"
       required:
-      - intervalSeconds
       - points
     LoadPointView:
       type: object
@@ -3529,18 +3447,6 @@ components:
           - PROXY
         state:
           type: string
-          enum:
-          - REQUESTED
-          - PREPARING
-          - STARTING
-          - RUNNING
-          - DRAINING
-          - STOPPING
-          - STOPPED
-        previousState:
-          type:
-          - string
-          - "null"
           enum:
           - REQUESTED
           - PREPARING

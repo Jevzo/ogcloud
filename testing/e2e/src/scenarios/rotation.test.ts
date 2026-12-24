@@ -1,15 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  jobGet,
-  networkRotateForwardingToken,
-  serverList,
-} from "@ogcloud/api-client";
+import { networkRotateForwardingToken, serverList } from "@ogcloud/api-client";
 import { expectStatus } from "../api.ts";
 import { join } from "../bots.ts";
 import { SERVERS_NAMESPACE, secretValue } from "../cluster.ts";
 import { GROUPS } from "../seed.ts";
-import { groupOf, playerName, scenario } from "../suite.ts";
+import { finishedJob, groupOf, playerName, scenario } from "../suite.ts";
 import { eventually } from "../wait.ts";
 
 // The forwarding token rotates end to end (D-0078, D-0152): a new token in Infisical, synced into the Secret, the
@@ -46,21 +42,7 @@ test("rotating the forwarding token rolls the proxies, and players still join", 
     "Starting the rotation",
   );
 
-  const done = await eventually(
-    "the rotation job to finish",
-    async () => {
-      const current = expectStatus(
-        await jobGet(job.id, context.api),
-        200,
-        "Reading the rotation job",
-      );
-      return current.state === "SUCCEEDED" || current.state === "FAILED"
-        ? current
-        : undefined;
-    },
-    ROTATION_TIMEOUT_MS,
-  );
-  assert.equal(done.state, "SUCCEEDED", done.message);
+  await finishedJob(context.api, job, ROTATION_TIMEOUT_MS);
   const after = await proxies();
   assert.ok(
     before.every((id) => !after.includes(id)),

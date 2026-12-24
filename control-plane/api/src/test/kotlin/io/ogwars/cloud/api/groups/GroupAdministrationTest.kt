@@ -159,7 +159,7 @@ class GroupAdministrationTest(
         oauth.json(job)["kind"] shouldBe "group.delete"
         oauth.call("GET", "$GROUPS/$id", admin).statusCode() shouldBe NOT_FOUND
         deletedIds() shouldContain id
-        oauth.call("GET", "/api/v1/jobs/${oauth.json(job)["id"]}", admin).statusCode() shouldBe OK
+        oauth.jobIds(admin) shouldContain oauth.json(job)["id"]
 
         oauth.call("POST", "$GROUPS/$id/restore", admin).statusCode() shouldBe OK
         deletedIds() shouldNotContain id
@@ -188,11 +188,9 @@ class GroupAdministrationTest(
 
         oauth.call("GET", GROUPS, viewer).statusCode() shouldBe OK
         oauth.call("POST", GROUPS, viewer, create(groupId())).statusCode() shouldBe FORBIDDEN
-        oauth.call("GET", "/api/v1/jobs/${job["id"]}", viewer).statusCode() shouldBe OK
+        oauth.jobIds(viewer) shouldContain job["id"]
         val networkOnly = testUsers.token(testUsers.create(BuiltInRole.ADMIN.id), listOf(ApiPermission.NETWORK_READ))
-        oauth.call("GET", "/api/v1/jobs/${job["id"]}", networkOnly).statusCode() shouldBe FORBIDDEN
-        val listed = oauth.json(oauth.call("GET", "/api/v1/jobs", networkOnly))["items"] as List<*>
-        listed.none { (it as Map<*, *>)["id"] == job["id"] } shouldBe true
+        oauth.jobIds(networkOnly) shouldNotContain job["id"]
     }
 
     private fun deletedIds() =

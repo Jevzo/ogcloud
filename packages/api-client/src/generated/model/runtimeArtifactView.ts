@@ -9,6 +9,5 @@ export interface RuntimeArtifactView {
   path: string;
   sha256: string;
   sizeBytes: number;
-  sourceUrl: string;
   storedAt: string;
 }

@@ -16,15 +16,8 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.time.Clock
 import java.time.Duration
-import java.time.Instant
 import java.util.UUID
-
-data class LinkCodeSent(
-    val playerUuid: UUID,
-    val expiresAt: Instant,
-)
 
 /**
  * Links web users to Minecraft accounts with a code shown in game, and keeps their usernames equal to their
@@ -39,7 +32,6 @@ class MinecraftLinks(
     private val commands: Commands,
     private val owners: Owners,
     private val random: SecureRandom,
-    private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -48,7 +40,7 @@ class MinecraftLinks(
         actor: Actor,
         userId: UUID,
         playerName: String,
-    ): LinkCodeSent {
+    ) {
         val player = sessions.findByName(playerName)?.value ?: throw NoSuchElementException("$playerName is not online")
         val code = random.nextInt(CODE_BOUND).toString().padStart(CODE_DIGITS, '0')
         codes.put(
@@ -58,7 +50,6 @@ class MinecraftLinks(
             LIFETIME,
         )
         commands.linkCode(actor, player.playerUuid, code)
-        return LinkCodeSent(player.playerUuid, clock.instant().plus(LIFETIME))
     }
 
     /** Links the account the pending code was sent to; a wrong code is used up as well. */
