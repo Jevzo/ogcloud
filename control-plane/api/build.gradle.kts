@@ -34,5 +34,12 @@ val installChromium by tasks.registering(JavaExec::class) {
 
 tasks.test {
     dependsOn(installChromium)
+    // Files outside the module that the tests compare with or serve: without them here, the cache answers for old ones.
+    inputs
+        .files(
+            rootDir.resolve("contracts/openapi/openapi.yaml"),
+            fileTree(rootDir.resolve("apps/web/dist-login")),
+        ).withPropertyName("contractAndLoginPages")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
     environment("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")
 }
