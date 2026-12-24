@@ -45,6 +45,15 @@ class NpcTrackerTest {
     }
 
     @Test
+    fun `a teleport tells the hub at once, as Bukkit reports none as a move`() {
+        server.pluginManager.registerEvents(tracker, MockBukkit.createMockPlugin())
+
+        steve.teleport(Location(world, 200.0, 80.0, -7.0, 0f, 0f))
+
+        verify { hub.moved(match { it.location == NpcLocation(world.name, 200.0, 80.0, -7.0, 0f, 0f) }) }
+    }
+
+    @Test
     fun `admins are placed and moved through the line`() {
         tracker.teleport(steve.uniqueId, NpcLocation(world.name, 10.0, 70.0, -2.0, 45f, 10f))
 

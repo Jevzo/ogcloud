@@ -44,11 +44,10 @@ class BackendNode(
     val identity = pod.identity
     private val tablist = TeamTablist(BukkitPlayers(server), boards, pod.texts) { runtime.permissions.rank(it) }
     private val npcs = pod.npcHub(npcPackets) { runtime }
-    private val npcClicks =
-        PacketEvents.getAPI().eventManager.registerListener(
-            NpcClicks(npcs),
-            PacketListenerPriority.NORMAL,
-        )
+    private val npcListeners =
+        listOf(NpcClicks(npcs), NpcRespawns(npcs)).map {
+            PacketEvents.getAPI().eventManager.registerListener(it, PacketListenerPriority.NORMAL)
+        }
     val runtime: ServerRuntime =
         ServerRuntime(
             identity,
@@ -85,7 +84,7 @@ class BackendNode(
     @OptIn(OgCloudInternalApi::class)
     override fun close() {
         OgCloud.install(null)
-        PacketEvents.getAPI().eventManager.unregisterListener(npcClicks)
+        PacketEvents.getAPI().eventManager.unregisterListeners(*npcListeners.toTypedArray())
         runtime.close()
         pod.close()
     }

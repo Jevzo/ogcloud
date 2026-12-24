@@ -142,6 +142,11 @@ class NpcHub<C>(
             moved(viewer)
         }
 
+    /** [reset] where the player was last seen. */
+    fun reset(player: UUID) {
+        synchronized(lock) { viewers[player]?.let { reset(it.viewer) } }
+    }
+
     fun left(player: UUID) {
         viewers.remove(player)
         lastClick.remove(player)

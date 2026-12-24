@@ -17,6 +17,7 @@ import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerMoveEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.event.player.PlayerRespawnEvent
+import org.bukkit.event.player.PlayerTeleportEvent
 import java.util.UUID
 
 /** Tells the NPC hub where players are (D-0136), and moves them for `/ogcloud npc`. */
@@ -33,6 +34,10 @@ class NpcTracker(
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onMove(event: PlayerMoveEvent) = show(event.player, event.to)
+
+    // A move event by its class, but Bukkit hands it only to listeners of its own.
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun onTeleport(event: PlayerTeleportEvent) = show(event.player, event.to)
 
     @EventHandler(priority = EventPriority.MONITOR)
     fun onWorldChange(event: PlayerChangedWorldEvent) = show(event.player, event.player.location)

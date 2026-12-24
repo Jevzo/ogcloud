@@ -170,6 +170,11 @@ class NpcHubTest {
         hub.reset(viewer(30.0))
 
         packets.sent shouldContainExactly listOf("spawn $shopId [§aBedwars, 0 playing on 0]")
+        packets.sent.clear()
+
+        hub.reset(viewer(30.0).uuid)
+
+        packets.sent shouldContainExactly listOf("spawn $shopId [§aBedwars, 0 playing on 0]")
     }
 
     @Test
