@@ -10,7 +10,8 @@ COPY --from=artifacts ${SERVICE}/spring-boot-loader/ ./
 COPY --from=artifacts ${SERVICE}/snapshot-dependencies/ ./
 COPY --from=artifacts ${SERVICE}/application/ ./
 USER 1000:1000
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "org.springframework.boot.loader.launch.JarLauncher"]
+# Out of heap, a service would run on with some of its threads dead; Kubernetes starts a fresh one instead.
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-XX:+ExitOnOutOfMemoryError", "org.springframework.boot.loader.launch.JarLauncher"]
 
 FROM spring AS api
 # The branded login pages the API serves (D-0212), built from apps/web.

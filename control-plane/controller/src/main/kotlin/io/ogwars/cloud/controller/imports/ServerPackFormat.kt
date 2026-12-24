@@ -85,13 +85,20 @@ class ServerPackFormat(
     private fun serverFolder(paths: Set<String>): String {
         val withMods =
             paths
-                .mapNotNull { MODS_FOLDER.find(it)?.groupValues?.get(1) }
+                .mapNotNull(::folderOfMod)
                 // Of a pack for players or for Modrinth, which is recognised at its top.
                 .map { it.replace(OVERRIDES, "$1") }
                 .distinct()
         val highest = withMods.minOfOrNull { folder -> folder.count { it == '/' } } ?: return onlyFolder(paths)
         return withMods.filter { folder -> folder.count { it == '/' } == highest }.singleOrNull()
             ?: refuse("The zip holds more than one server; upload one server pack")
+    }
+
+    /** What stands before `mods/<name>.jar`; no regular expression, which thousands of folders in a name would break. */
+    private fun folderOfMod(path: String): String? {
+        val folder = path.substringBeforeLast('/', "")
+        val isMod = !path.startsWith('/') && path.endsWith(".jar") && folder.substringAfterLast('/') == "mods"
+        return if (isMod) folder.removeSuffix("mods") else null
     }
 
     /** Without mods anywhere, the folder everything is in, so the refusal can say what the pack is. */
@@ -139,7 +146,6 @@ class ServerPackFormat(
     private companion object {
         const val NAME = "Server pack"
         val MOD = Regex("""mods/.+\.jar""")
-        val MODS_FOLDER = Regex("""^((?:[^/]+/)*?)mods/[^/]+\.jar$""")
         val OVERRIDES = Regex("""(^|/)(?:client-|server-)?overrides/$""")
         val JUNK = Regex("""(^|/)(__MACOSX/|\.DS_Store$|Thumbs\.db$|desktop\.ini$)""")
 

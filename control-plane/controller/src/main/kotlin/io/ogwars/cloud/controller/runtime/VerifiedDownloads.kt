@@ -29,20 +29,16 @@ class VerifiedDownloads(
         hashes: Map<String, String>,
         maxBytes: Long = Long.MAX_VALUE,
         use: (Path) -> T,
-    ): T {
-        val file = Files.createTempFile("ogcloud-download-", null)
-        try {
+    ): T =
+        withTempFile { file ->
             fetcher.open(url).use { source -> copy(source, file, maxBytes, url) }
             val actual = Digests.of(Files.newInputStream(file), hashes.keys)
             hashes.forEach { (algorithm, expected) ->
                 val found = actual.getValue(algorithm)
                 if (found != expected) throw HashMismatchException(url, algorithm, found, expected)
             }
-            return use(file)
-        } finally {
-            Files.deleteIfExists(file)
+            use(file)
         }
-    }
 
     private fun copy(
         source: InputStream,

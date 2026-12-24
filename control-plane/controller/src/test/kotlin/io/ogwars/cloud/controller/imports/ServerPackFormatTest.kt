@@ -118,6 +118,8 @@ class ServerPackFormatTest {
 
         plan("mods/a.jar" to "", "logs/$long.log" to "").files.keys shouldContainExactly setOf("mods/a.jar")
         refusal("mods/a.jar" to "", "config/$long.toml" to "") shouldContain "too long"
+        refusal("mods/a.jar" to "", "a/".repeat(30_000) + "b.txt" to "") shouldContain "too long"
+        plan("a/".repeat(30_000) + "mods/a.jar" to "").files.keys shouldContainExactly setOf("mods/a.jar")
     }
 
     @Test

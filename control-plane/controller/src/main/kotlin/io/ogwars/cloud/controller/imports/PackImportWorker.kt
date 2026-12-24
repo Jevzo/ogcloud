@@ -102,7 +102,8 @@ class PackImportWorker(
                 ImportState.Imported(short(importer.import(job) { attempt.state = ImportState.Running(it, since) }))
             } catch (e: PackRefusedException) {
                 ImportState.Refused(short(e.message.orEmpty()))
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // Errors too: an attempt that never ends keeps its slot until the hour is up.
                 log.error("Import job {} broke off", job.id, e)
                 ImportState.Broken(short(e.message ?: e.javaClass.simpleName))
             }
