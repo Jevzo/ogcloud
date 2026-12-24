@@ -28,8 +28,22 @@ class MemoryQuantityTest {
     }
 
     @ParameterizedTest
-    // 8Ei and 1e19 are past a Long's bytes; 1e-3 and 1Gie3 are no whole quantity of bytes.
-    @CsvSource("lots", "1.5", "-1Gi", "2gi", "500m", "''", "8Ei", "1e19", "1e-3", "1Gie3")
+    // 8Ei and 1e19 are past a Long's bytes; 1e-3 and 1Gie3 are no whole quantity of bytes; written out, 1e99999999 is
+    // a hundred million digits.
+    @CsvSource(
+        "lots",
+        "1.5",
+        "-1Gi",
+        "2gi",
+        "500m",
+        "''",
+        "8Ei",
+        "1e19",
+        "1e-3",
+        "1Gie3",
+        "1e99999999",
+        "1e9999999999",
+    )
     fun `anything else is not a memory quantity`(quantity: String) {
         MemoryQuantity.bytes(quantity) shouldBe null
     }

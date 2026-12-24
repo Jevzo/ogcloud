@@ -10,6 +10,7 @@ import io.ogwars.cloud.text.TextErrorCode
 import io.ogwars.cloud.text.TextField
 import io.ogwars.cloud.text.legacySpans
 import io.ogwars.cloud.text.spans
+import io.ogwars.cloud.text.toPlain
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -100,11 +101,19 @@ class TextController {
 
             is ParseResult.Valid -> {
                 val text = result.text.fill(field.samples + values)
+                require(values.isEmpty() || text.toPlain().length <= MAX_FILLED_LENGTH) {
+                    "with these values the text has more than $MAX_FILLED_LENGTH characters"
+                }
                 val legacy = text.legacySpans(field.collapsesOnLegacy, field.legacyMaxLength).map { it.toView() }
                 val modern = if (field.legacyOnly) legacy else text.spans().map { it.toView() }
                 TextPreview(emptyList(), TextRendering(modern, legacy), placeholders)
             }
         }
+    }
+
+    private companion object {
+        /** Every letter comes back with its colour, so a value repeated hundreds of times would fill the memory. */
+        const val MAX_FILLED_LENGTH = 4 * TextField.MAX_LENGTH
     }
 }
 
