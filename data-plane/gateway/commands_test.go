@@ -134,6 +134,11 @@ func TestPluginsMayRequestOnlyAFewServersAMinute(t *testing.T) {
 	if got := request("over"); got != nodeerrors.RateLimited {
 		t.Errorf("one more: %q", got)
 	}
+	// The budget is the server's, so a plugin gets no new one by connecting again.
+	backend = h.welcomed(t, lobbyToken, eventsv1.NodeType_NODE_TYPE_BACKEND)
+	if got := request("reconnected"); got != nodeerrors.RateLimited {
+		t.Errorf("after a reconnect: %q", got)
+	}
 	*h.now = h.now.Add(time.Minute / serverRequestsPerMinute)
 	if got := request("later"); got != "" {
 		t.Errorf("after a while: %q", got)

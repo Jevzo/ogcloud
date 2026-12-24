@@ -16,27 +16,19 @@ type Limits struct {
 	New tokenbucket.Limits
 }
 
-type client struct {
-	open   int
-	opened tokenbucket.Bucket
-}
+// networkBits is what an IPv6 provider gives a customer at least, 2^64 addresses to come from.
+const networkBits = 64
 
-const (
-	sweepInterval = 10 * time.Second
-	// networkBits is what an IPv6 provider gives a customer at least, 2^64 addresses to come from.
-	networkBits = 64
-)
-
-// limiter tracks clients by address over every port they reach; idle ones are forgotten by sweep.
+// limiter tracks clients by address over every port they reach.
 type limiter struct {
-	limits Limits
+	open   int
+	opened *tokenbucket.Buckets[netip.Addr]
 	mu     sync.Mutex
-	byAddr map[netip.Addr]*client
-	swept  time.Time
+	held   map[netip.Addr]int
 }
 
 func newLimiter(limits Limits) *limiter {
-	return &limiter{limits: limits, byAddr: map[netip.Addr]*client{}}
+	return &limiter{open: limits.Open, opened: tokenbucket.NewBuckets[netip.Addr](limits.New), held: map[netip.Addr]int{}}
 }
 
 // acquire admits a new connection from addr and returns its release, or false when over a limit.
@@ -46,34 +38,18 @@ func (l *limiter) acquire(addr netip.Addr, now time.Time) (func(), bool) {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if now.Sub(l.swept) >= sweepInterval {
-		l.sweep(now)
-	}
-	c, ok := l.byAddr[addr]
-	if !ok {
-		c = &client{}
-		l.byAddr[addr] = c
-	}
-	if c.open >= l.limits.Open || !c.opened.Take(l.limits.New, now) {
+	if l.held[addr] >= l.open || !l.opened.Take(addr, now) {
 		return nil, false
 	}
-	c.open++
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			l.mu.Lock()
-			defer l.mu.Unlock()
-			c.open--
-		})
-	}, true
+	l.held[addr]++
+	return sync.OnceFunc(func() { l.release(addr) }), true
 }
 
-// sweep forgets clients without connections whose budget has refilled. The caller holds the lock.
-func (l *limiter) sweep(now time.Time) {
-	l.swept = now
-	for addr, c := range l.byAddr {
-		if c.open == 0 && c.opened.Idle(l.limits.New, now) {
-			delete(l.byAddr, addr)
-		}
+func (l *limiter) release(addr netip.Addr) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.held[addr]--
+	if l.held[addr] == 0 {
+		delete(l.held, addr)
 	}
 }

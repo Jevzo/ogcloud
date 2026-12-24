@@ -7,7 +7,6 @@ import (
 
 	eventsv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/events/v1"
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
-	"github.com/jevzo/ogcloud/data-plane/pkg/tokenbucket"
 )
 
 var (
@@ -29,8 +28,6 @@ type Session struct {
 	deliveries pendingDeliveries
 	// Holds a slot for each move that waits for its player to show on this backend.
 	arrivals chan struct{}
-	// Only the session's receive loop spends it.
-	serverRequests tokenbucket.Bucket
 }
 
 func newSession(peer Peer, hello *nodev1.Hello, queueSize int, cancel context.CancelCauseFunc) *Session {

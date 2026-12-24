@@ -114,13 +114,8 @@ func TestClientsAreLimitedPerAddress(t *testing.T) {
 	if neighbours != 3 {
 		t.Errorf("%d of 4 IPv6 connections were let in, want 2 of the first network and 1 of the second", neighbours)
 	}
-	for _, address := range []string{"2001:db8:1:2::", "2001:db8:1:3::"} {
-		delete(limits.byAddr, netip.MustParseAddr(address))
-	}
-
-	limits.sweep(now.Add(10 * time.Second))
-	if len(limits.byAddr) != 1 {
-		t.Errorf("tracked %d addresses; only the one with open connections should stay", len(limits.byAddr))
+	if len(limits.held) != 3 {
+		t.Errorf("tracks %d addresses, want the 3 with open connections", len(limits.held))
 	}
 }
 

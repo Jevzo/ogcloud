@@ -21,6 +21,7 @@ import (
 	"github.com/jevzo/ogcloud/data-plane/pkg/ids"
 	"github.com/jevzo/ogcloud/data-plane/pkg/runtimeprofiles"
 	"github.com/jevzo/ogcloud/data-plane/pkg/sessionkeepalive"
+	"github.com/jevzo/ogcloud/data-plane/pkg/tokenbucket"
 	"github.com/jevzo/ogcloud/data-plane/pkg/valkeykeys"
 )
 
@@ -111,6 +112,8 @@ type Service struct {
 	nodev1.UnimplementedGatewayServiceServer
 	Dependencies
 	options Options
+	// Servers asked for by plugins, by the server they run on, so a reconnect does not refill the budget (D-0295).
+	requests *tokenbucket.Buckets[string]
 }
 
 // NewService serves node sessions.
@@ -118,7 +121,9 @@ func NewService(dependencies Dependencies, options Options) (*Service, error) {
 	if err := options.validate(); err != nil {
 		return nil, err
 	}
-	return &Service{Dependencies: dependencies, options: options}, nil
+	return &Service{
+		Dependencies: dependencies, options: options, requests: tokenbucket.NewBuckets[string](serverRequests),
+	}, nil
 }
 
 // NewServer serves the gateway's services with every call authenticated (D-0013); opts add e.g. TLS.

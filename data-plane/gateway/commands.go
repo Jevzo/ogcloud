@@ -110,7 +110,7 @@ func (s *Service) authorizeServerCommand(ctx context.Context, session *Session, 
 		return events.Player(player), nil
 	}
 	if request := command.GetRequest(); request != nil {
-		if !session.serverRequests.Take(serverRequests, s.Now()) {
+		if !s.requests.Take(session.Peer.ServerID, s.Now()) {
 			return nil, errRateLimited
 		}
 		return events.System(component), s.hasRoom(ctx, request.GetGroupId())

@@ -38,3 +38,22 @@ func TestABucketIsIdleOnceFullAgain(t *testing.T) {
 		t.Error("not idle after the time it takes to fill")
 	}
 }
+
+func TestBucketsLimitEachKeyAndForgetTheFullOnes(t *testing.T) {
+	buckets := NewBuckets[string](Limits{Burst: 2, PerSecond: 0.1})
+	start := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+
+	for _, step := range []struct {
+		key  string
+		want bool
+	}{{"a", true}, {"a", true}, {"a", false}, {"b", true}} {
+		if got := buckets.Take(step.key, start); got != step.want {
+			t.Errorf("Take(%s) = %v, want %v", step.key, got, step.want)
+		}
+	}
+	// By then a and b have filled up again.
+	buckets.Take("c", start.Add(20*time.Second))
+	if len(buckets.byKey) != 1 {
+		t.Errorf("tracks %d keys, want only c", len(buckets.byKey))
+	}
+}
