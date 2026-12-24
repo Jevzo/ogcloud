@@ -121,7 +121,7 @@ run = """
 set -euo pipefail
 mise run images:build
 ./gradlew :images:smoke-test:test -Pogcloud.smoke
-for image in api controller gateway loadbalancer template-loader bootstrap backup web; do
+for image in api controller gateway loadbalancer template-loader bootstrap backup web geyser; do
   trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 --quiet "$REGISTRY/$image:$VERSION"
 done
 """
