@@ -72,7 +72,7 @@ for (const loader of LOADERS) {
       await eventually(
         `a click to move ${player.name} to the lobby`,
         async () => {
-          rightClick(player, seen);
+          await rightClick(player, seen);
           return (await groupOf(context.api, player.name)) === GROUPS.lobby
             ? true
             : undefined;

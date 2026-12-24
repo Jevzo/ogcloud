@@ -46,9 +46,10 @@ export function looksAt(npc: Entity, player: Player): boolean {
   return Math.abs(off) < LOOK_TOLERANCE;
 }
 
-/** Clicks [npc] as a vanilla client does: "at" a point first; ViaBackwards drops the plain interact for 26.x servers. */
-export function rightClick(player: Player, npc: Entity): void {
-  player.bot.activateEntityAt(npc, npc.position.offset(0, 1, 0));
+/** Clicks [npc] as vanilla clients before 26.1 do, "at" a point and plainly; ViaBackwards passes 26.x servers the first. */
+export async function rightClick(player: Player, npc: Entity): Promise<void> {
+  await player.bot.activateEntityAt(npc, npc.position.offset(0, 1, 0));
+  await player.bot.activateEntity(npc);
 }
 
 /** Runs [body] while the NPC [settings] describes stands on its group's servers. */
@@ -69,7 +70,7 @@ export async function withNpc<T>(
   }
 }
 
-/** A lit strip of flat ground in the air, from a player's feet eastwards. */
+/** A lit strip of flat ground in the air with a kerb along both sides, from a player's feet eastwards. */
 export interface Strip {
   readonly x: number;
   readonly y: number;
@@ -78,7 +79,7 @@ export interface Strip {
 
 // Above any terrain and below 1.8's height limit; lit, so that nothing hostile spawns on it.
 const STRIP_HEIGHT = 250;
-const STRIP_HALF_WIDTH = 3;
+const STRIP_HALF_WIDTH = 4;
 const STRIP_BLOCK = "glowstone";
 
 /** Builds a strip of [length] blocks on [player]'s server and puts them on its western end. */
@@ -99,12 +100,22 @@ export async function standOnStrip(
   const at = await eventually(`${name} to stand on a server`, () =>
     bot.entity?.position.floored(),
   );
-  const from = `${at.x - 2} ${STRIP_HEIGHT} ${at.z - STRIP_HALF_WIDTH}`;
-  const to = `${at.x + length} ${STRIP_HEIGHT} ${at.z + STRIP_HALF_WIDTH}`;
+  const row = (z: number, y: number) => [
+    `${at.x - 2} ${y} ${at.z + z}`,
+    `${at.x + length} ${y} ${at.z + z}`,
+  ];
+  const [north, south] = [-STRIP_HALF_WIDTH, STRIP_HALF_WIDTH];
+  const fills = [
+    [row(north, STRIP_HEIGHT)[0], row(south, STRIP_HEIGHT)[1]],
+    row(north, STRIP_HEIGHT + 1),
+    row(south, STRIP_HEIGHT + 1),
+  ];
   const strip = { x: at.x + 0.5, y: STRIP_HEIGHT + 1, z: at.z + 0.5 };
   // Chunks the player has not loaded yet refuse blocks, so both are repeated until the player stands there.
   await eventually(`${name} to stand on the strip`, async () => {
-    await run(`fill ${from} ${to} ${STRIP_BLOCK}`);
+    for (const [from, to] of fills) {
+      await run(`fill ${from} ${to} ${STRIP_BLOCK}`);
+    }
     await run(`tp ${name} ${strip.x} ${strip.y} ${strip.z}`);
     const ground = (x: number) =>
       bot.blockAt(at.offset(x, STRIP_HEIGHT - at.y, 0))?.name;

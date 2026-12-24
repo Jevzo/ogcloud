@@ -71,7 +71,7 @@ for (const { name, group, to, version } of SERVERS) {
         looksAt(seen, player) ? true : undefined,
       );
       await eventually(`a click to move ${player.name} to ${to}`, async () => {
-        rightClick(player, seen);
+        await rightClick(player, seen);
         return (await groupOf(context.api, player.name)) === to
           ? true
           : undefined;
