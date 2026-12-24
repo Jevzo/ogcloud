@@ -105,8 +105,9 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
     moves anyone.
   - A plugin gets no server beyond its group's most servers, and may ask 10 times a minute (D-0295).
 - Upgrading from 2.0.0-alpha.10 or older changes the API for custom roles and scripts:
-  - Grafana lets in holders of `logs:read` instead of `overview:read` (D-0303), and someone with `users:write` can no
-    longer reset the password of a user who may do more than they may (D-0304).
+  - Grafana lets in holders of `logs:read` instead of `overview:read` (D-0303) and asks everyone to sign in again
+    after an hour (D-0308). Someone with `users:write` can no longer reset the password of a user who may do more than
+    they may (D-0304).
   - Groups' CPU, memory and storage values are checked when a group is saved (D-0301). An existing group with a value
     Kubernetes cannot read keeps it until its next edit, which the API refuses until the value is right.
   - `GET /api/v1/jobs/{id}` and `GET /api/v1/groups/{id}/crash-loop` are gone; the job list and the overview say the
@@ -122,6 +123,9 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
       | jq 'del(.spec.ports[].nodePort)' | kubectl replace -f -
   done
   ```
+
+  Players also come under their own addresses there (D-0310), so one address may again hold 8 connections and open 10 a
+  second. Where many players or bots share one, raise `loadbalancer.limits`.
 
 - Rolling the chart back with Helm is safe only if no migration ran. Otherwise, restore the backup from above as in
   the restore drill (`mise run test:restore`).

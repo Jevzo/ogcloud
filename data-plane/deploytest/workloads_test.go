@@ -314,6 +314,22 @@ func TestTheLoadBalancerTakesOnlyTheLimitsItIsGiven(t *testing.T) {
 	}
 }
 
+// On k3s players come under their own addresses, so the limits are the load balancer's own again (D-0310); the k3d
+// clusters raise them for the bots, which all come from one.
+func TestOnK3sTheMinecraftServiceKeepsPlayersAddresses(t *testing.T) {
+	const k3dValues = "../../deploy/k3s/k3d.yaml"
+	k3s := render(t, minikubeValues, k3sValues)
+	if got := get(k3s.find(t, "Service", "ogcloud-loadbalancer"), "spec", "externalTrafficPolicy"); got != "Local" {
+		t.Errorf("externalTrafficPolicy = %v, want Local", got)
+	}
+	if got := loadBalancerEnv(t, k3s)["OGCLOUD_LB_MAX_OPEN_PER_IP"]; got != "" {
+		t.Errorf("one address may hold %s connections, want the default", got)
+	}
+	if got := loadBalancerEnv(t, render(t, minikubeValues, k3sValues, k3dValues))["OGCLOUD_LB_MAX_OPEN_PER_IP"]; got == "" {
+		t.Error("the bots of a k3d cluster share one player's limits")
+	}
+}
+
 // A load run admits only its own host to the Minecraft port (D-0175); by default the Service admits everyone.
 func TestTheMinecraftServiceAdmitsOnlyTheGivenSources(t *testing.T) {
 	ranges := func(values ...string) []string {

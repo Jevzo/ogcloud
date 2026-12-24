@@ -332,7 +332,7 @@ loadbalancer:
   # CIDRs whose connections must start with a PROXY header, e.g. the Hetzner load balancer's range (D-0118).
   trustedProxies: []
   # Per client address, as openPerAddress, newPerSecond and newBurst; a key left out keeps the load balancer's own
-  # default (D-0118). Behind k3s's ServiceLB every client shares one masqueraded address, so there they limit the
+  # default (D-0118). Unless clients keep their own addresses (externalTrafficPolicy, trustedProxies), they limit the
   # whole network.
   limits: {}
 
