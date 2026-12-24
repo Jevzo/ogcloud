@@ -184,97 +184,59 @@ class VelocityAdapterTest {
     }
 
     @Test
-    fun `a failed backend sends a joining player elsewhere and tells one already playing`() {
+    fun `a player whose server goes down goes on to another one, and one on another server stays there`() {
         val runtime = mockk<ProxyRuntime> { every { messages } returns Messages.load() }
-        val failed = registered(backend.id)
+        val down = registered(backend.id)
         val other = registered("other")
         val proxy = mockk<ProxyServer> { every { getServer("other") } returns Optional.of(other) }
         val listeners = VelocityListeners(proxy, runtime)
+        // A server that breaks off, as 1.8 ones do when they stop, gives no reason, or Velocity fills in its own.
+        // One that closes says so: Fabric and NeoForge with vanilla's reason, Bukkit's servers in plain text.
+        val reasons =
+            listOf(
+                null,
+                Component.translatable("velocity.error.internal-server-connection-error"),
+                Component.translatable("multiplayer.disconnect.server_shutdown"),
+                Component.text("Server closed"),
+            )
+        val joining = player(currentServer = null)
+        // Velocity still names the server that went down as the player's current one.
+        val playing = player(currentServer = mockk())
 
         fun kicked(
             player: Player,
-            reason: Component? = null,
+            reason: Component?,
+            duringSwitch: Boolean = false,
         ) = KickedFromServerEvent(
             player,
-            failed,
+            down,
             reason,
             Component.empty(),
-            true,
-            KickedFromServerEvent.Notify.create(Component.empty()),
-        )
-        val joining = player(currentServer = null)
-        val playing = player(currentServer = mockk())
-
-        val banned = kicked(joining, Component.text("banned")).also(listeners::onKickedFromServer)
-        // A server that closes the connection while the player joins says nothing; the reason is Velocity's own.
-        val velocitys = Component.translatable("velocity.error.internal-server-connection-error")
-        val elsewhere = listOf(null, velocitys).map { kicked(playing, it).also(listeners::onKickedFromServer) }
-        every { runtime.failed(steve, backend.id) } returns Route.To(backend.copy(id = "other"))
-        val redirected = listOf(null, velocitys).map { kicked(joining, it).also(listeners::onKickedFromServer) }
-        every { runtime.failed(steve, backend.id) } returns Route.NoRoom
-        val stranded = kicked(joining).also(listeners::onKickedFromServer)
-
-        (banned.result as KickedFromServerEvent.Notify).messageComponent shouldBe Component.empty()
-        elsewhere.forEach {
-            plain((it.result as KickedFromServerEvent.Notify).messageComponent) shouldBe
-                Messages.load().text(Message.KICK_SERVER_DOWN).toPlain()
-        }
-        redirected.forEach {
-            it.result.shouldBeInstanceOf<KickedFromServerEvent.RedirectPlayer>().server shouldBe other
-        }
-        stranded.result.shouldBeInstanceOf<KickedFromServerEvent.DisconnectPlayer>()
-    }
-
-    // The autoscaler may stop an empty lobby just as somebody arrives there.
-    @Test
-    fun `a player whose server closes goes on to another one`() {
-        val runtime = mockk<ProxyRuntime> { every { messages } returns Messages.load() }
-        val closing = registered(backend.id)
-        val other = registered("other")
-        val proxy = mockk<ProxyServer> { every { getServer("other") } returns Optional.of(other) }
-        val listeners = VelocityListeners(proxy, runtime)
-        val serverDown = Messages.load().text(Message.KICK_SERVER_DOWN).toPlain()
-        // Vanilla's reason, as Fabric and NeoForge send it, and the text of Bukkit's servers.
-        val closed =
-            listOf(Component.translatable("multiplayer.disconnect.server_shutdown"), Component.text("Server closed"))
-
-        fun kicked(
-            reason: Component,
-            whileConnecting: Boolean = false,
-        ) = KickedFromServerEvent(
-            // Velocity still names the closing server as the player's current one.
-            player(currentServer = mockk()),
-            closing,
-            reason,
-            Component.empty(),
-            whileConnecting,
-            if (whileConnecting) {
-                KickedFromServerEvent.Notify.create(reason)
-            } else {
-                KickedFromServerEvent.DisconnectPlayer.create(reason)
-            },
+            duringSwitch,
+            KickedFromServerEvent.DisconnectPlayer.create(Component.text("Velocity's")),
         ).also(listeners::onKickedFromServer)
 
         every { runtime.failed(steve, backend.id) } returns Route.To(backend.copy(id = "other"))
-        val redirected = closed.map { kicked(it) }
-        val stayed = closed.map { kicked(it, whileConnecting = true) }
-        val banned = kicked(Component.text("banned"))
+        val joinersSentOn = reasons.map { kicked(joining, it) }
+        val playersSentOn = reasons.map { kicked(playing, it) }
+        val stayed = reasons.map { kicked(playing, it, duringSwitch = true) }
+        val banned = listOf(joining, playing).map { kicked(it, Component.text("banned")) }
         every { runtime.failed(steve, backend.id) } returns Route.NoRoom
-        val stranded = closed.map { kicked(it) }
+        val joinersStranded = reasons.map { kicked(joining, it) }
+        val playersStranded = reasons.map { kicked(playing, it) }
 
-        redirected.forEach {
-            val result = it.result.shouldBeInstanceOf<KickedFromServerEvent.RedirectPlayer>()
-            result.server shouldBe other
-            plain(result.messageComponent!!) shouldBe serverDown
-        }
-        // On another server meanwhile, they stay there with the reason.
-        stayed.zip(closed).forEach { (event, reason) ->
-            (event.result as KickedFromServerEvent.Notify).messageComponent shouldBe reason
-        }
-        plain((banned.result as KickedFromServerEvent.DisconnectPlayer).reasonComponent) shouldBe "banned"
-        stranded.forEach {
-            plain((it.result as KickedFromServerEvent.DisconnectPlayer).reasonComponent) shouldBe serverDown
-        }
+        fun redirect(event: KickedFromServerEvent) =
+            event.result.shouldBeInstanceOf<KickedFromServerEvent.RedirectPlayer>().also { it.server shouldBe other }
+
+        fun disconnect(event: KickedFromServerEvent) =
+            plain(event.result.shouldBeInstanceOf<KickedFromServerEvent.DisconnectPlayer>().reasonComponent)
+        val serverDown = Messages.load().text(Message.KICK_SERVER_DOWN).toPlain()
+        joinersSentOn.forEach { redirect(it).messageComponent shouldBe null }
+        playersSentOn.forEach { plain(redirect(it).messageComponent!!) shouldBe serverDown }
+        stayed.forEach { plain((it.result as KickedFromServerEvent.Notify).messageComponent) shouldBe serverDown }
+        banned.forEach { disconnect(it) shouldBe "Velocity's" }
+        joinersStranded.forEach { disconnect(it) shouldBe Messages.load().text(Message.KICK_NO_SERVERS).toPlain() }
+        playersStranded.forEach { disconnect(it) shouldBe serverDown }
     }
 
     // Paper checks its limit only at the end of a switch, when the player can no longer go back (D-0142).

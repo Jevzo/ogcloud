@@ -86,11 +86,10 @@ internal class VelocityListeners(
     }
 
     /**
-     * As v1: a backend that kicks with a reason has the last word. One that just failed sends a player still
-     * joining to another default-group server, and tells a player already playing elsewhere. One that closes sends the
-     * players on it there too, since the autoscaler may stop an empty lobby as somebody arrives. A full backend that
-     * turns away a player who has no server to stay on, as Paper does at the end of a switch, sends them to another
-     * backend of its group instead (D-0142).
+     * A backend that kicks with a reason has the last word, as in v1. One that went down sends its players, those
+     * still joining included, to another default-group server; a player who was only switching to it stays where they
+     * are. A full backend that turns away a player who has no server to stay on, as Paper does at the end of a switch,
+     * sends them to another backend of its group instead (D-0142).
      */
     @Subscribe
     fun onKickedFromServer(event: KickedFromServerEvent) {
@@ -104,16 +103,15 @@ internal class VelocityListeners(
                 return
             }
         }
-        val closedOnThem = !event.kickedDuringServerConnect() && isClosing(event)
-        if (event.serverKickReason.isPresent && !closedOnThem && !isVelocitysOwn(event)) return
-        // Velocity still names a server that closes as the current one of the players on it.
-        val wasPlaying = event.player.currentServer.isPresent
-        if (wasPlaying && !closedOnThem) {
+        if (!wentDown(event)) return
+        if (event.kickedDuringServerConnect()) {
             event.result = KickedFromServerEvent.Notify.create(text(Message.KICK_SERVER_DOWN))
             return
         }
         val route = runtime.failed(event.player.uniqueId, event.server.serverInfo.name)
         val server = (route as? Route.To)?.let { proxy.getServer(it.backend.id).orElse(null) }
+        // Velocity still names the server that went down as the current one of a player who was on it.
+        val wasPlaying = event.player.currentServer.isPresent
         event.result =
             when {
                 server == null -> {
@@ -131,9 +129,11 @@ internal class VelocityListeners(
             }
     }
 
-    // A server that closes the connection during the join, as one that stops, gives no reason; Velocity fills in its own.
-    private fun isVelocitysOwn(event: KickedFromServerEvent): Boolean =
-        (event.serverKickReason.orElse(null) as? TranslatableComponent)?.key() == CONNECTION_CLOSED
+    // A server that breaks off, as a stopping 1.8 one does, gives no reason, or Velocity fills in its own.
+    private fun wentDown(event: KickedFromServerEvent): Boolean =
+        event.serverKickReason.isEmpty ||
+            gives(event, CONNECTION_CLOSED) ||
+            gives(event, SERVER_CLOSED, setOf(BUKKIT_CLOSED))
 
     // OgCloud's PandaSpigot plugin refuses with the catalog's text, since it lifts the server's own (D-0134).
     private val fullTexts by lazy {
@@ -145,13 +145,11 @@ internal class VelocityListeners(
 
     private fun isFull(event: KickedFromServerEvent): Boolean = gives(event, SERVER_FULL, fullTexts)
 
-    private fun isClosing(event: KickedFromServerEvent): Boolean = gives(event, SERVER_CLOSED, setOf(BUKKIT_CLOSED))
-
-    /** Whether the backend's reason is vanilla's [key] or, from a server that sends plain text, one of [texts]. */
+    /** Whether the reason is the translation [key] or, from a server that sends plain text, one of [texts]. */
     private fun gives(
         event: KickedFromServerEvent,
         key: String,
-        texts: Set<String>,
+        texts: Set<String> = emptySet(),
     ): Boolean =
         when (val reason = event.serverKickReason.orElse(null)) {
             is TranslatableComponent -> reason.key() == key
