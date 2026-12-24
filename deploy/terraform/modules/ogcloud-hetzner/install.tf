@@ -34,7 +34,13 @@ locals {
           "load-balancer.hetzner.cloud/name"               = local.load_balancers.minecraft.name
           "load-balancer.hetzner.cloud/use-private-ip"     = "true"
           "load-balancer.hetzner.cloud/uses-proxyprotocol" = "true"
+          # Nodes without one of the pods fail this check and get nobody, so a pod that moved is noticed soon.
+          "load-balancer.hetzner.cloud/health-check-interval" = "5s"
+          "load-balancer.hetzner.cloud/health-check-timeout"  = "3s"
+          "load-balancer.hetzner.cloud/health-check-retries"  = "2"
         }
+        # PROXY headers are trusted by their sender's address, which the default policy would rewrite.
+        externalTrafficPolicy = "Local"
       }
       # Only the Hetzner load balancer, in the network, may send PROXY headers (D-0118).
       trustedProxies = [var.network_cidr]

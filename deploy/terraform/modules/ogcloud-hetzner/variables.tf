@@ -244,6 +244,12 @@ variable "values" {
   }
 }
 
+variable "snapshot_id" {
+  description = "The Leap Micro snapshot new nodes boot from, to pin one or go back to it; empty, the newest (mise run hetzner:snapshots)."
+  type        = string
+  default     = ""
+}
+
 variable "kured_window" {
   description = "When kured may reboot nodes after OS updates (kured's reboot-days, start-time, end-time, time-zone)."
   type = object({

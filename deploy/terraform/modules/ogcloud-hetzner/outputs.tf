@@ -4,7 +4,7 @@ output "access" {
     vpn              = var.vpn.enabled
     lockdown         = local.lockdown
     kube_api         = var.vpn.enabled ? "private control-plane load balancer" : "first control plane, behind the node firewall"
-    firewall_sources = local.admin_sources
+    firewall_sources = concat(local.admin_sources, var.vpn.enabled ? ["${module.vpn_box[0].ipv4}/32"] : [])
     load_balancers   = local.load_balancers
   }
 }
