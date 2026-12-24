@@ -192,6 +192,33 @@ class OtherJobsTest {
             .map { it.value.state } shouldBe listOf(ServerState.RUNNING)
     }
 
+    // Its one volume makes a STATIC server stop first, which must not take the lobbies on the same profile down with it.
+    @Test
+    fun `a rollout keeps a dynamic group running although a STATIC one shares its profile`() {
+        val lobby = group(id = "lobby")
+        val smp = group(GroupType.STATIC, id = "smp")
+        val j = JobsFixture(listOf(lobby, smp))
+        val old = listOf(j.running(lobby), j.running(smp))
+        val job =
+            j.create(
+                JobKinds.BUNDLE_ROLLOUT,
+                mapOf(JobKinds.PROFILE_ID to lobby.profileId, JobKinds.BATCH_SIZE to "2"),
+            )
+        val running = mutableListOf<Int>()
+
+        val done =
+            j.runToEnd(j.runner(BundleRolloutJob(j.f.groupStore, j.roll)), job, between = {
+                running +=
+                    j.f.servers
+                        .listByGroup(lobby.id)
+                        .count { it.value.state == ServerState.RUNNING }
+            })
+
+        done.state shouldBe JobState.SUCCEEDED
+        running.min() shouldBe 1
+        old.map(j.f.servers::get) shouldBe listOf(null, null)
+    }
+
     @Test
     fun `an unknown job kind fails`() {
         val j = JobsFixture(listOf(group(id = "lobby")))
