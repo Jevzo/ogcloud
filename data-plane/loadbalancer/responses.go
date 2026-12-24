@@ -17,7 +17,7 @@ const (
 	pingPayloadBytes      = 8
 )
 
-// maxStatusChars is the longest status answer a client reads; it shows the entry as unreachable past it.
+// maxStatusChars is the longest status answer a client reads.
 const maxStatusChars = 32767
 
 // faviconPrefix goes before the icon's base64.
