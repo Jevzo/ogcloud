@@ -9,9 +9,3 @@ dependencies {
     compileOnly(libs.viaversion.api)
     testImplementation(libs.velocity.api)
 }
-
-tasks.processResources {
-    val version = project.version.toString()
-    inputs.property("version", version)
-    filesMatching("velocity-plugin.json") { expand("version" to version) }
-}

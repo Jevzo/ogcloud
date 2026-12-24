@@ -12,9 +12,3 @@ dependencies {
     testImplementation(libs.mockbukkit)
     testImplementation(libs.packetevents.api)
 }
-
-tasks.processResources {
-    val version = project.version.toString()
-    inputs.property("version", version)
-    filesMatching("plugin.yml") { expand("version" to version) }
-}

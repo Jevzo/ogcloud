@@ -72,6 +72,19 @@ class ConventionPluginsTest {
     }
 
     @Test
+    fun `mc-plugin writes the platform's version into the plugin's descriptor`() {
+        project("ogcloud.mc-plugin")
+        write("src/main/resources/plugin.yml", "name: Fixture\nversion: \"\${version}\"\n")
+        val descriptor = File(projectDir, "build/resources/main/plugin.yml")
+
+        run("processResources", "-PogcloudVersion=2.0.0-alpha.11")
+        descriptor.readText() shouldContain "version: \"2.0.0-alpha.11\""
+
+        run("processResources")
+        descriptor.readText() shouldContain "version: \"0.0.0-dev\""
+    }
+
+    @Test
     fun `spring-service applies Spring Boot`() {
         project("ogcloud.spring-service")
 

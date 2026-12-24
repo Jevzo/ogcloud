@@ -57,10 +57,4 @@ tasks.assemble {
     dependsOn(tasks.shadowJar)
 }
 
-tasks.processResources {
-    // Loaders parse a mod's version, and NeoForge refuses Gradle's "unspecified": builds outside a release carry the
-    // version git keeps (D-0197).
-    val modVersion = project.version.toString().takeUnless { it == Project.DEFAULT_VERSION } ?: "0.0.0-dev"
-    inputs.property("version", modVersion)
-    filesMatching(listOf("fabric.mod.json", "META-INF/neoforge.mods.toml")) { expand("version" to modVersion) }
-}
+writeVersionInto("fabric.mod.json", "META-INF/neoforge.mods.toml")

@@ -19,3 +19,5 @@ tasks.shadowJar {
 tasks.assemble {
     dependsOn(tasks.shadowJar)
 }
+
+writeVersionInto("plugin.yml", "velocity-plugin.json")

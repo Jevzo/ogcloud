@@ -10,11 +10,10 @@ mavenPublishing {
     if (providers.gradleProperty("signingInMemoryKey").isPresent) {
         signAllPublications()
     }
-    // The release workflow names the version (D-0193); every other build stays at the development version.
     coordinates(
         group.toString(),
         "ogcloud-${project.name}",
-        providers.gradleProperty("ogcloudVersion").getOrElse(DEVELOPMENT_VERSION),
+        platformVersion(),
     )
     pom {
         name = "ogcloud-${project.name}"
