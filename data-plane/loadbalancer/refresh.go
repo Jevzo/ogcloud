@@ -41,7 +41,7 @@ func NewRefresher(source Source, pool *Pool, metrics *Metrics, logger *slog.Logg
 	return &Refresher{source: source, pool: pool, metrics: metrics, logger: logger, nudges: make(chan struct{}, 1)}
 }
 
-// Refresh reads every server record and the network settings once.
+// Refresh reads every server record, the network settings and the server icon once.
 func (r *Refresher) Refresh(ctx context.Context) error {
 	since := r.pool.Generation()
 	records, err := r.source.Servers(ctx)
@@ -60,7 +60,12 @@ func (r *Refresher) Refresh(ctx context.Context) error {
 		}
 		r.checkServerList(network)
 	}
+	icon, err := r.source.ReadModel(ctx, valkeykeys.ReadModelServerIcon, valkeykeys.NetworkSettingsId)
+	if err != nil {
+		return fmt.Errorf("server icon: %w", err)
+	}
 	r.pool.Update(since, records, network)
+	r.pool.SetIcon(icon)
 	r.metrics.proxies.Set(float64(r.pool.size()))
 	return nil
 }

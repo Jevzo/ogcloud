@@ -56,6 +56,7 @@ import { type LookFocus, NetworkLook } from "./network-look.tsx";
 import { ROUTING_STRATEGIES } from "./routing.ts";
 import { RuntimeCard } from "./runtime-card.tsx";
 import { useSectionInView } from "./section-in-view.ts";
+import { ServerIconField } from "./server-icon-field.tsx";
 
 // The header owns maintenance: the form shows no field for it, and a save keeps the value the edits began from.
 const SettingsForm = contractSchema<{ settings: NetworkSettingsFields }>(
@@ -258,6 +259,14 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
       >
         <Card id="network-server-list" title={t("network.form.serverList")}>
           <div className="flex flex-col gap-3">
+            <form.AppField name="settings.serverIcon">
+              {(field) => (
+                <ServerIconField
+                  value={field.state.value ?? null}
+                  onValueChange={field.handleChange}
+                />
+              )}
+            </form.AppField>
             <form.AppField name="settings.motd" validators={validators.motd}>
               {(field) => (
                 <field.TagTextFormField

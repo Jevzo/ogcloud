@@ -2188,6 +2188,12 @@ components:
           type: string
         maintenanceKickMessage:
           type: string
+        serverIcon:
+          type:
+          - string
+          - "null"
+          description: "A 64 x 64 PNG in base64, at most 17 KiB; null shows Minecraft's\
+            \ default icon"
       required:
       - defaultGroupId
       - maintenance

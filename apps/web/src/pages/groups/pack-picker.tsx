@@ -2,6 +2,7 @@ import type { RuntimeProfileView } from "@ogcloud/api-client";
 import {
   Button,
   Field,
+  FileButton,
   Input,
   Loading,
   Segmented,
@@ -9,7 +10,7 @@ import {
   Value,
 } from "@ogcloud/ui";
 import { FileArchive, Package } from "lucide-react";
-import { type ChangeEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TYPING_PAUSE_MS, useDebounced } from "../../debounce.ts";
 import { loadFailure } from "../../errors.ts";
@@ -238,12 +239,8 @@ function FilePicker({
 }) {
   const { t } = useTranslation("web");
   const format = useFormat();
-  const input = useRef<HTMLInputElement>(null);
   const [refused, setRefused] = useState<string>();
-  const pick = (event: ChangeEvent<HTMLInputElement>) => {
-    const picked = event.target.files?.[0];
-    event.target.value = "";
-    if (picked === undefined) return;
+  const pick = (picked: File) => {
     const fits = isPackFile(picked);
     setRefused(fits ? undefined : picked.name);
     // A wrong pick keeps the file chosen before it.
@@ -261,22 +258,16 @@ function FilePicker({
     >
       {(control) => (
         <div className="flex items-center gap-3">
-          <input
-            ref={input}
-            type="file"
-            accept={PACK_FILES}
-            hidden
-            onChange={pick}
-          />
-          <Button
+          <FileButton
             {...control}
+            accept={PACK_FILES}
             icon={FileArchive}
-            onClick={() => input.current?.click()}
+            onPick={pick}
           >
             {file === undefined
               ? t("templates.import.choose")
               : t("templates.import.chooseOther")}
-          </Button>
+          </FileButton>
           {file === undefined ? null : (
             <span className="min-w-0 flex-1 truncate">
               {file.name}{" "}

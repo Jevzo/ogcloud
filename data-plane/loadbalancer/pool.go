@@ -35,6 +35,8 @@ type Pool struct {
 	proxies []*proxy
 	online  uint32
 	network *eventsv1.NetworkSettingsUpdated
+	// favicon is the server icon as a data URL, or empty for Minecraft's own (D-0291).
+	favicon string
 	next    int
 	// generation counts removals; removed holds the generation each removed proxy left at, so a refresh
 	// that read Valkey before a removal cannot bring the proxy back.
@@ -113,11 +115,22 @@ func (p *Pool) size() int {
 	return len(p.proxies)
 }
 
-// Status returns what a status ping shows.
-func (p *Pool) Status() (*eventsv1.NetworkSettingsUpdated, uint32) {
+// SetIcon replaces the server icon with a PNG in base64; an empty one shows Minecraft's own.
+func (p *Pool) SetIcon(png []byte) {
+	favicon := ""
+	if len(png) > 0 {
+		favicon = faviconPrefix + string(png)
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.network, p.online
+	p.favicon = favicon
+}
+
+// Status returns what a status ping shows: the network, its online players and its icon.
+func (p *Pool) Status() (network *eventsv1.NetworkSettingsUpdated, online uint32, favicon string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.network, p.online, p.favicon
 }
 
 // Select picks a proxy with room by the network's routing strategy: round robin, or the least filled.

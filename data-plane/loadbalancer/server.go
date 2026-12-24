@@ -152,9 +152,10 @@ func (s *Server) handle(ctx context.Context, conn net.Conn) {
 	}
 	switch handshake.NextState {
 	case nextStatus:
-		network, online := s.pool.Status()
+		network, online, favicon := s.pool.Status()
 		response, err := status(network, online, handshake.Protocol)
 		if err == nil {
+			response.Favicon = favicon
 			err = answerStatus(reader, conn, response)
 		}
 		switch {

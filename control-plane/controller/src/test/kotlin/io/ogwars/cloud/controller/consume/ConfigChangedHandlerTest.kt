@@ -25,6 +25,7 @@ import io.ogwars.cloud.controller.template.InMemoryTemplateVersionStore
 import io.ogwars.cloud.controller.template.TemplateVersions
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.group
+import io.ogwars.cloud.domain.network.serverIcon
 import io.ogwars.cloud.domain.npc.Location
 import io.ogwars.cloud.domain.npc.Npc
 import io.ogwars.cloud.domain.permission.PlayerRank
@@ -37,6 +38,7 @@ import io.ogwars.cloud.livestate.ValkeySessionStore
 import io.ogwars.cloud.messaging.NonRetryableEventException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -121,6 +123,40 @@ class ConfigChangedHandlerTest {
             listOf(UpdateCase.NETWORK_SETTINGS, UpdateCase.PLAYER_PERMISSIONS)
         sessions.get(online)?.value?.rankVersion shouldBe 1
     }
+
+    @Test
+    fun `the server icon has a read model of its own, which nodes are not sent`() {
+        val icon = serverIcon()
+        saveIcon(icon)
+        handler.handle(change("network") { setNetworkSettings(entity("network")) })
+
+        storedIcon() shouldBe icon
+        broadcasts.sent.single().serializedSize shouldBeLessThan icon.length
+
+        saveIcon(null)
+        handler.handle(change("network") { setNetworkSettings(entity("network")) })
+        storedIcon() shouldBe null
+    }
+
+    @Test
+    fun `a resync brings back a lost server icon and drops a removed one`() {
+        val icon = serverIcon()
+        saveIcon(icon)
+        sync.resyncAll()
+        storedIcon() shouldBe icon
+
+        saveIcon(null)
+        sync.resyncAll()
+        storedIcon() shouldBe null
+    }
+
+    private fun saveIcon(icon: String?) {
+        val settings = f.network.load()
+        f.network.save(settings.revision, settings.value.copy(serverIcon = icon))
+    }
+
+    private fun storedIcon() =
+        readModels.get(ReadModelKind.SERVER_ICON, ValkeyKeys.NETWORK_SETTINGS_ID)?.decodeToString()
 
     @Test
     fun `permission groups list their nodes in a stable order`() {

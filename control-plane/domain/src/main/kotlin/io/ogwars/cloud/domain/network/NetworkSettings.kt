@@ -28,6 +28,8 @@ data class NetworkSettings(
     val tablistHeader: String,
     val tablistFooter: String,
     val maintenanceKickMessage: String,
+    /** The server list's icon, a 64 × 64 PNG in base64 (D-0291); null shows Minecraft's own. */
+    val serverIcon: String?,
     /** Servers do not start before a network owner accepts the Minecraft EULA (D-0046). */
     val eulaAcceptedAt: Instant?,
     val requireMinecraftLink: Boolean,
@@ -38,8 +40,8 @@ data class NetworkSettings(
 
     val eulaAccepted: Boolean get() = eulaAcceptedAt != null
 
-    /** Refuses texts their fields may not hold, before the settings are saved (D-0205). */
-    fun requireValidTexts() =
+    /** Refuses texts their fields may not hold and a picture that is no server icon, before a save (D-0205). */
+    fun requireValid() {
         requireTexts(
             FieldText("motd", TextField.MOTD, motd),
             FieldText("maintenanceMotd", TextField.MAINTENANCE_MOTD, maintenanceMotd),
@@ -49,4 +51,6 @@ data class NetworkSettings(
             FieldText("tablistFooter", TextField.TABLIST_FOOTER, tablistFooter),
             FieldText("maintenanceKickMessage", TextField.MAINTENANCE_KICK_MESSAGE, maintenanceKickMessage),
         )
+        serverIcon?.let(::requireServerIcon)
+    }
 }

@@ -28,12 +28,14 @@ class SettingsAndPermissionsTest(
         val seeded = settings.load()
         seeded.value.defaultGroupId shouldBe GroupId("lobby")
         seeded.value.eulaAccepted shouldBe false
+        seeded.value.serverIcon shouldBe null
 
         val changed =
             seeded.value.copy(
                 maintenance = true,
                 routingStrategy = RoutingStrategy.ROUND_ROBIN,
                 eulaAcceptedAt = NOW,
+                serverIcon = "aWNvbg==",
             )
         settings.save(seeded.revision, changed)
 

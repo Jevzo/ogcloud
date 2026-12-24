@@ -23,7 +23,7 @@ const (
 const (
 	// Spring Session's namespace for the API's login sessions (D-0091).
 	WebSessionNamespace = "websession"
-	// Id of the one network settings read model.
+	// Id of the one network settings read model and of the server icon's.
 	NetworkSettingsId = "network"
 	// Id of the one read model of each list kind.
 	ListId = "all"
@@ -34,6 +34,8 @@ type ReadModelKind string
 
 const (
 	ReadModelNetworkSettings ReadModelKind = "network-settings"
+	// The server list's icon for the load balancer alone, a PNG in base64; absent without one (D-0291).
+	ReadModelServerIcon      ReadModelKind = "server-icon"
 	ReadModelGroup           ReadModelKind = "group"
 	ReadModelPermissionGroup ReadModelKind = "permission-group"
 	ReadModelPlayerProfile   ReadModelKind = "player-profile"
