@@ -106,6 +106,15 @@ func TestBackUpCopiesTemplatesPrunesCopiesLongGoneAndRestores(t *testing.T) {
 	if lost, err := BackUp(ctx, data, target, later.Add(60*24*time.Hour), 14*24*time.Hour); !errors.Is(err, ErrSourceLost) {
 		t.Errorf("a data bucket without any copied archive: %+v, %v; want ErrSourceLost", lost, err)
 	}
+	replacement := []byte("a template that came in since the last run")
+	put(t, client, tests3.Bucket, "templates/lobby/new.tar.gz", replacement)
+	replaced, err := BackUp(ctx, data, target, later.Add(60*24*time.Hour), 14*24*time.Hour)
+	if !errors.Is(err, ErrSourceLost) || replaced != (Result{Copied: 1}) {
+		t.Errorf("a data bucket of new archives only: %+v, %v; want one copied and ErrSourceLost", replaced, err)
+	}
+	if !bytes.Equal(read(t, client, targetBucket, "templates/lobby/new.tar.gz"), replacement) {
+		t.Error("the new archive was not backed up")
+	}
 	restored, err := Restore(ctx, target, data)
 	if err != nil || restored.Copied != 1 {
 		t.Fatalf("restore: %+v, %v", restored, err)

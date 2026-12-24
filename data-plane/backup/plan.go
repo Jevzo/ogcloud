@@ -8,9 +8,9 @@ import (
 	"time"
 )
 
-// ErrSourceLost stops a run whose data bucket holds none of the copied archives: an emptied or wrongly configured
-// bucket must not prune the copies a restore would need (D-0186).
-var ErrSourceLost = errors.New("the data bucket lists none of the copied template archives; nothing was changed")
+// ErrSourceLost fails a run whose data bucket holds none of the copied archives: an emptied or wrongly configured
+// bucket must not prune the copies a restore would need (D-0186). Archives it does hold are still copied (D-0298).
+var ErrSourceLost = errors.New("the data bucket lists none of the copied template archives; no copy was marked or deleted")
 
 // Object is one stored archive.
 type Object struct {
@@ -30,13 +30,13 @@ type Plan struct {
 
 // PlanBackup copies what the target lacks and prunes a copy once its source has been gone for longer than
 // retention, timed from the mark the first run without the source left (D-0043, D-0186). marks are keyed by the
-// copy they mark.
+// copy they mark. With ErrSourceLost the plan only copies.
 func PlanBackup(source, target, marks []Object, now time.Time, retention time.Duration) (Plan, error) {
 	kept := byKey(source)
-	if len(target) > 0 && !anyIn(target, kept) {
-		return Plan{}, ErrSourceLost
-	}
 	plan := Plan{Copy: missing(source, target)}
+	if len(target) > 0 && !anyIn(target, kept) {
+		return plan, ErrSourceLost
+	}
 	copies := byKey(target)
 	marked := byKey(marks)
 	for _, copied := range target {
