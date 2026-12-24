@@ -171,8 +171,8 @@ func TestGrafanaCanBePublicAtAHostOfItsOwn(t *testing.T) {
 	if got := data["GF_SERVER_ROOT_URL"]; got != "https://"+host {
 		t.Errorf("Grafana's root URL = %v, want https://%s", got, host)
 	}
-	if got := data["GF_AUTH_LOGIN_MAXIMUM_LIFETIME_DURATION"]; got != "8h" {
-		t.Errorf("Grafana keeps a session for %q, not as long as its tokens live", got)
+	if got := data["GF_AUTH_LOGIN_MAXIMUM_LIFETIME_DURATION"]; got != "1h" {
+		t.Errorf("Grafana keeps a session for %q, want an hour (D-0308)", got)
 	}
 	if got := data["GF_AUTH_DISABLE_LOGIN_FORM"]; got != "true" {
 		t.Errorf("public Grafana keeps its password form: %v", got)
