@@ -1,5 +1,9 @@
 import { faker } from "@faker-js/faker";
-import type { SignInRulesView, TextPreviewRequest } from "@ogcloud/api-client";
+import type {
+  NetworkSettingsFields,
+  SignInRulesView,
+  TextPreviewRequest,
+} from "@ogcloud/api-client";
 import {
   getGroupDeletedMockHandler,
   getGroupGetMockHandler,
@@ -37,6 +41,7 @@ import {
   getUserListMockHandler,
 } from "@ogcloud/api-client/mocks";
 import { setupWorker } from "msw/browser";
+import mascot from "../assets/mascot-64.png?inline";
 import {
   ALL_PERMISSIONS,
   auditEntries,
@@ -73,6 +78,11 @@ import { modrinthHandlers } from "./modrinth.ts";
 // The generated mocks draw from faker; one seed keeps every screenshot run identical.
 const SEED = 20261111;
 
+const settingsWithIcon: NetworkSettingsFields = {
+  ...networkSettings.settings,
+  serverIcon: mascot.slice(mascot.indexOf(",") + 1),
+};
+
 // Kept for the page's lifetime, so switching a sign-in rule shows on the next read.
 let signInRules: SignInRulesView = { requireMinecraftLink: false };
 
@@ -96,7 +106,7 @@ export async function startMocks(): Promise<void> {
     getNetworkGetMockHandler(() =>
       new URLSearchParams(window.location.search).has("eulaPending")
         ? { ...networkSettings, eulaAcceptedAt: null }
-        : networkSettings,
+        : { ...networkSettings, settings: settingsWithIcon },
     ),
     getSetupStatusMockHandler({ pending: true }),
     getNpcListMockHandler(npcs),

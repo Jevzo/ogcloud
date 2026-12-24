@@ -143,6 +143,7 @@ func TestLoginsReachAProxyWithTheClientAddressAndTheirOwnBytes(t *testing.T) {
 func TestStatusPingsAreAnsweredWithoutAProxy(t *testing.T) {
 	l := startLB(t, testOptions)
 	l.pool.Update(0, nil, network)
+	l.pool.SetIcon([]byte("aWNvbg=="))
 	client := dial(t, l.address)
 	ping := append(appendVarInt(nil, packetPing), 1, 2, 3, 4, 5, 6, 7, 8)
 
@@ -156,8 +157,12 @@ func TestStatusPingsAreAnsweredWithoutAProxy(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 1.8 reads legacy text (D-0204).
-	if response := decodeStatus(t, body); string(response.Description) != `{"text":"§6Welcome"}` || response.Version.Protocol != 47 {
+	response := decodeStatus(t, body)
+	if string(response.Description) != `{"text":"§6Welcome"}` || response.Version.Protocol != 47 {
 		t.Errorf("status %+v", response)
+	}
+	if response.Favicon != "data:image/png;base64,aWNvbg==" {
+		t.Errorf("favicon %q", response.Favicon)
 	}
 	if _, pong, _, err := readPacket(reader, 64); err != nil || len(pong) != 8 {
 		t.Errorf("pong %x, %v", pong, err)

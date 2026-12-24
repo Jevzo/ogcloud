@@ -22,7 +22,8 @@ export function PreviewFrame({
 }
 
 interface ServerListPreviewProps {
-  icon: string;
+  /** The network's icon, or null for the grey of a network without one. */
+  icon: string | null;
   name: string;
   /** The MOTD's lines; the game wraps them to its width and shows two. */
   motd: readonly (readonly GameSpan[])[];
@@ -74,15 +75,22 @@ export function ServerListPreview({
           borderColor: gameLook.edge,
         }}
       >
-        <img
-          src={icon}
-          alt=""
-          className="shrink-0 [image-rendering:pixelated]"
+        <span
+          className="shrink-0"
           style={{
             width: gamePixels(SERVER_ROW.icon),
             height: gamePixels(SERVER_ROW.icon),
+            backgroundColor: icon === null ? gameLook.noIcon : undefined,
           }}
-        />
+        >
+          {icon === null ? null : (
+            <img
+              src={icon}
+              alt=""
+              className="size-full [image-rendering:pixelated]"
+            />
+          )}
+        </span>
         <div
           className="min-w-0 flex-1"
           style={{ paddingTop: gamePixels(SERVER_ROW.nameTop) }}

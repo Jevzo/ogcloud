@@ -31,6 +31,8 @@ export const gameLook = {
   sky: "#7EA4DB",
   /** Server-list descriptions and counts are drawn in this grey when no colour is set. */
   serverListText: "#808080",
+  /** Stands for the picture the game shows for a server without an icon. */
+  noIcon: "#808080",
   text: "#FFFFFF",
 } as const;
 

@@ -34,6 +34,7 @@ data class NetworkSettingsRecord(
     val tablistHeader: String,
     val tablistFooter: String,
     val maintenanceKickMessage: String,
+    val serverIcon: String?,
     val eulaAcceptedAt: Instant?,
     val requireMinecraftLink: Boolean,
     @Version val version: Long,
@@ -93,6 +94,7 @@ class JdbcNetworkSettingsStore(
                 tablistHeader = settings.tablistHeader,
                 tablistFooter = settings.tablistFooter,
                 maintenanceKickMessage = settings.maintenanceKickMessage,
+                serverIcon = settings.serverIcon,
                 eulaAcceptedAt = settings.eulaAcceptedAt,
                 requireMinecraftLink = settings.requireMinecraftLink,
                 version = expectedVersion,
@@ -120,6 +122,7 @@ class JdbcNetworkSettingsStore(
             tablistHeader = record.tablistHeader,
             tablistFooter = record.tablistFooter,
             maintenanceKickMessage = record.maintenanceKickMessage,
+            serverIcon = record.serverIcon,
             eulaAcceptedAt = record.eulaAcceptedAt,
             requireMinecraftLink = record.requireMinecraftLink,
         )

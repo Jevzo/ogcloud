@@ -17,6 +17,12 @@ const (
 	pingPayloadBytes      = 8
 )
 
+// maxStatusChars is the longest status answer a client reads.
+const maxStatusChars = 32767
+
+// faviconPrefix goes before the icon's base64.
+const faviconPrefix = "data:image/png;base64,"
+
 // incompatibleProtocol is the version a client shows in red, so it knows it cannot join.
 const incompatibleProtocol = -1
 
@@ -49,6 +55,7 @@ type statusResponse struct {
 	Version     statusVersion   `json:"version"`
 	Players     statusPlayers   `json:"players"`
 	Description json.RawMessage `json:"description"`
+	Favicon     string          `json:"favicon,omitempty"`
 }
 
 type statusVersion struct {
@@ -111,6 +118,20 @@ func descriptionFor(componentJSON, legacy string, clientProtocol int32) (json.Ra
 	return json.RawMessage(componentJSON), nil
 }
 
+// encodeStatus leaves the icon out of an answer too long with it, so the entry still shows. Counting bytes errs on
+// the short side for texts beyond ASCII.
+func encodeStatus(response statusResponse) ([]byte, error) {
+	body, err := json.Marshal(response)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", errEncode, err)
+	}
+	if len(body) > maxStatusChars && response.Favicon != "" {
+		response.Favicon = ""
+		return encodeStatus(response)
+	}
+	return body, nil
+}
+
 // answerStatus serves the status exchange: the status request, then an optional ping echoed as pong.
 func answerStatus(r *bufio.Reader, w io.Writer, response statusResponse) error {
 	id, _, _, err := readPacket(r, maxStatusRequestBytes)
@@ -120,9 +141,9 @@ func answerStatus(r *bufio.Reader, w io.Writer, response statusResponse) error {
 	if id != packetStatusRequest {
 		return fmt.Errorf("%w: status request id %d", errMalformed, id)
 	}
-	body, err := json.Marshal(response)
+	body, err := encodeStatus(response)
 	if err != nil {
-		return fmt.Errorf("%w: %w", errEncode, err)
+		return err
 	}
 	if err := writePacket(w, packetStatusResponse, appendString(nil, string(body))); err != nil {
 		return err

@@ -209,7 +209,8 @@ export const NetworkUpdateBody = zod.object({
   "tablistEnabled": zod.boolean(),
   "tablistHeader": zod.string(),
   "tablistFooter": zod.string(),
-  "maintenanceKickMessage": zod.string()
+  "maintenanceKickMessage": zod.string(),
+  "serverIcon": zod.string().nullish().describe('A 64 x 64 PNG in base64, at most 17 KiB; null shows Minecraft\'s default icon')
 }),
   "version": zod.int()
 })

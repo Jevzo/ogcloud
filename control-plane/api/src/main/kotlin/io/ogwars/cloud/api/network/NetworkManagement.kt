@@ -35,7 +35,7 @@ class NetworkManagement(
         expectedVersion: Long,
         settings: NetworkSettings,
     ): Revisioned<NetworkSettings> {
-        settings.requireValidTexts()
+        settings.requireValid()
         val stored = network.load().value
         network.save(
             expectedVersion,

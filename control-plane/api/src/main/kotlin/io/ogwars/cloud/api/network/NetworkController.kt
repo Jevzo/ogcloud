@@ -11,6 +11,7 @@ import io.ogwars.cloud.domain.network.NetworkSettings
 import io.ogwars.cloud.domain.network.RoutingStrategy
 import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.domain.user.ApiPermission
+import io.swagger.v3.oas.annotations.media.Schema
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
@@ -36,6 +37,8 @@ data class NetworkSettingsFields(
     val tablistHeader: String,
     val tablistFooter: String,
     val maintenanceKickMessage: String,
+    @field:Schema(description = "A 64 x 64 PNG in base64, at most 17 KiB; null shows Minecraft's default icon")
+    val serverIcon: String?,
 ) {
     /**
      * The EULA acceptance and the Minecraft link requirement (D-0229) are not edited here; [NetworkManagement.update]
@@ -56,6 +59,7 @@ data class NetworkSettingsFields(
             tablistHeader = tablistHeader,
             tablistFooter = tablistFooter,
             maintenanceKickMessage = maintenanceKickMessage,
+            serverIcon = serverIcon,
             eulaAcceptedAt = null,
             requireMinecraftLink = false,
         )
@@ -91,6 +95,7 @@ private fun Revisioned<NetworkSettings>.toView() =
                 tablistHeader,
                 tablistFooter,
                 maintenanceKickMessage,
+                serverIcon,
             ),
             eulaAcceptedAt,
             revision,

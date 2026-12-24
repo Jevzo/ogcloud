@@ -69,9 +69,9 @@ class TextsTest {
                 else -> networkSettings(maintenanceKickMessage = text)
             }
         if (valid) {
-            settings.requireValidTexts()
+            settings.requireValid()
         } else {
-            shouldThrow<InvalidTextException> { settings.requireValidTexts() }.errors.keys shouldBe setOf(label)
+            shouldThrow<InvalidTextException> { settings.requireValid() }.errors.keys shouldBe setOf(label)
         }
     }
 

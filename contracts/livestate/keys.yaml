@@ -22,7 +22,7 @@ constants:
     doc: Spring Session's namespace for the API's login sessions (D-0091).
   - name: networkSettingsId
     value: network
-    doc: Id of the one network settings read model.
+    doc: Id of the one network settings read model and of the server icon's.
   - name: listId
     value: all
     doc: Id of the one read model of each list kind.
@@ -30,6 +30,9 @@ constants:
 readModelKinds:
   - name: networkSettings
     key: network-settings
+  - name: serverIcon
+    key: server-icon
+    doc: The server list's icon for the load balancer alone, a PNG in base64; absent without one (D-0291).
   - name: group
     key: group
   - name: permissionGroup

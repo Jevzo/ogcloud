@@ -156,3 +156,44 @@ func TestAStatusWhoseRenderedTextsAreNoJSONFailsToEncode(t *testing.T) {
 		t.Errorf("err = %v, want errEncode", err)
 	}
 }
+
+func TestTheIconIsSentUnlessTheAnswerWouldGrowTooLongForClients(t *testing.T) {
+	// The largest icon the API takes: 17 KiB of PNG in base64.
+	icon := faviconPrefix + strings.Repeat("A", 23212)
+	room := maxStatusChars - len(icon)
+	tests := []struct {
+		name    string
+		motd    int
+		favicon string
+	}{
+		{"beside a usual MOTD", 500, icon},
+		{"beside a MOTD that leaves it no room", room, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			response, err := status(&eventsv1.NetworkSettingsUpdated{
+				ServerList: &eventsv1.ServerListTexts{MotdJson: `"` + strings.Repeat("m", tt.motd) + `"`},
+			}, 1, firstHexProtocol)
+			if err != nil {
+				t.Fatal(err)
+			}
+			response.Favicon = icon
+
+			body, err := encodeStatus(response)
+
+			if err != nil {
+				t.Fatal(err)
+			}
+			var sent statusResponse
+			if err := json.Unmarshal(body, &sent); err != nil {
+				t.Fatal(err)
+			}
+			if sent.Favicon != tt.favicon || len(sent.Description) != tt.motd+2 {
+				t.Errorf("%d characters of icon beside %d of MOTD", len(sent.Favicon), len(sent.Description))
+			}
+			if len(body) > maxStatusChars {
+				t.Errorf("the answer has %d characters", len(body))
+			}
+		})
+	}
+}
