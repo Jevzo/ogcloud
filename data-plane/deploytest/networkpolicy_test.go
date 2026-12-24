@@ -184,6 +184,18 @@ func TestOfflineGamePodsReachNothingOutside(t *testing.T) {
 	}
 }
 
+// An S3 in a private network answers where its endpoint says, seldom on 443.
+func TestPodsReachAnExternalS3OnItsOwnPort(t *testing.T) {
+	objects := render(t, chartDir+"/ci/external.yaml",
+		valuesFile(t, "s3: {endpoint: \"http://10.9.0.5:9000\"}\nnetworkPolicies: {externalS3Cidrs: [10.9.0.5/32]}\n"))
+	minio := endpoint{ip: "10.9.0.5"}
+	for _, from := range []endpoint{api, controller, backend, proxy} {
+		if !objects.allows(t, from, minio, 9000, "TCP") {
+			t.Errorf("%s cannot reach the S3 endpoint's port", describe(from))
+		}
+	}
+}
+
 func TestOnlyOgCloudsServicesReachKafkasListener(t *testing.T) {
 	kafka := render(t, minikubeValues).find(t, "Kafka", "ogcloud")
 	listeners, _ := get(kafka, "spec", "kafka", "listeners").([]any)

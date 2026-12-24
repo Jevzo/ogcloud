@@ -31,7 +31,7 @@
       "allowedVersions": "!/\\+incompatible$/"
     },
     {
-      "description": "The OgCloud chart's subcharts are vendored (D-0146), so their archives move with the version",
+      "description": "The OgCloud chart's subcharts are vendored (D-0150), so their archives move with the version",
       "matchManagers": ["helmv3"],
       "semanticCommitScope": "chart",
       "postUpdateOptions": ["helmUpdateSubChartArchives"]
@@ -80,7 +80,7 @@
       "semanticCommitScope": "images"
     },
     {
-      "description": "The test broker follows the Kafka line Strimzi 1.3 runs (D-0021, D-0113); raise it with Strimzi",
+      "description": "The test broker is the Kafka the chart runs (kafka.version, D-0113), which Strimzi must support; raise both by hand",
       "matchFileNames": ["testing/images.properties"],
       "matchDepNames": ["apache/kafka"],
       "allowedVersions": "<4.4"
@@ -100,6 +100,11 @@
       "description": "node-core compiles against the oldest Gson a platform ships, PandaSpigot 1.8.8's; raise it with that",
       "matchPackageNames": ["com.google.code.gson:gson"],
       "allowedVersions": "<=2.8.0"
+    },
+    {
+      "description": "The Velocity plugin compiles against the API of the Velocity its profile runs (contracts/runtime-profiles.yaml), or it could call what is not there; raise it with that",
+      "matchPackageNames": ["com.velocitypowered:velocity-api"],
+      "allowedVersions": "<=4.3.0"
     },
     {
       "description": "The cluster autoscaler follows the Kubernetes minor of the k3s pin in testing/images.properties (D-0255); raise it with that",

@@ -2,7 +2,7 @@
 # toolchains mise pins, so no build tool version lives here. images/docker-bake.hcl picks the stage per image.
 
 # Spring Boot services, unpacked into Spring's layers so unchanged dependencies are shared between versions.
-FROM gcr.io/distroless/java25-debian13@sha256:d72c7b79a8c4babd6a69cf00979c9eed7f87e3e2b7d6871c6a0e9f91ff626cea AS spring
+FROM gcr.io/distroless/java25-debian13@sha256:954d156a5bc4f3a7ccd53b2e07cb7b246f50a0ccd77713a7fb735e8d86432815 AS spring
 ARG SERVICE
 WORKDIR /app
 COPY --from=artifacts ${SERVICE}/dependencies/ ./
@@ -10,7 +10,8 @@ COPY --from=artifacts ${SERVICE}/spring-boot-loader/ ./
 COPY --from=artifacts ${SERVICE}/snapshot-dependencies/ ./
 COPY --from=artifacts ${SERVICE}/application/ ./
 USER 1000:1000
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "org.springframework.boot.loader.launch.JarLauncher"]
+# Out of heap, a service would run on with some of its threads dead; Kubernetes starts a fresh one instead.
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-XX:+ExitOnOutOfMemoryError", "org.springframework.boot.loader.launch.JarLauncher"]
 
 FROM spring AS api
 # The branded login pages the API serves (D-0212), built from apps/web.
@@ -20,7 +21,7 @@ FROM spring AS controller
 # OgCloud's own plugins, which the controller puts into the runtime bundles (D-0079).
 COPY --from=artifacts plugins/ /opt/ogcloud/plugins/
 
-FROM gcr.io/distroless/static-debian13@sha256:448810357cc8e67b7208988abdba0f5ec3d3aebee0a5b13eb624979792cffc0f AS static
+FROM gcr.io/distroless/static-debian13@sha256:4c2cd1dee442c9a99924a378c7c126fac8fef14771579ef567c3f2bdd7a5122a AS static
 
 # Go services: static binaries on distroless static (D-0128).
 FROM static AS go

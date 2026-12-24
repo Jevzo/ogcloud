@@ -13,9 +13,18 @@ import org.springframework.stereotype.Component
 import java.time.Duration
 import java.util.UUID
 
+/** Kubernetes answered and refused a pod or its volume, say because a quota is used up; [message] is its reason. */
+class PodRefusedException(
+    message: String,
+    cause: Throwable,
+) : RuntimeException(message, cause)
+
 /** The pod operations the lifecycle needs. */
 interface PodGateway {
-    /** Creates the pod; an existing pod of that name counts as created (a retried provisioning). */
+    /**
+     * Creates the pod; an existing pod of that name counts as created (a retried provisioning).
+     * @throws PodRefusedException when Kubernetes refuses it
+     */
     fun create(pod: Pod)
 
     /** Deletes the pod; [grace] null uses the pod's own grace period, zero kills it. A missing pod is fine. */
@@ -29,6 +38,10 @@ interface PodGateway {
         safe: Boolean,
     )
 
+    /**
+     * Creates or updates the claim. One whose change is refused, as most storage refuses another size, stays as it is.
+     * @throws PodRefusedException when Kubernetes refuses a new claim
+     */
     fun ensureVolumeClaim(claim: PersistentVolumeClaim)
 
     /** Every server pod, read fresh from the API server rather than an informer cache. */
@@ -54,7 +67,8 @@ class FabricPodGateway(
         try {
             pods().resource(pod).create()
         } catch (e: KubernetesClientException) {
-            if (e.code != CONFLICT) throw e
+            // A quota that changed meanwhile is a 409 too, but no pod exists then.
+            if (e.status?.reason != ALREADY_EXISTS) throw e.asRefusal()
             log.info("Pod {} already exists", pod.metadata.name)
         }
     }
@@ -85,11 +99,14 @@ class FabricPodGateway(
     }
 
     override fun ensureVolumeClaim(claim: PersistentVolumeClaim) {
-        client
-            .persistentVolumeClaims()
-            .inNamespace(settings.namespace)
-            .resource(claim)
-            .serverSideApply()
+        val claims = client.persistentVolumeClaims().inNamespace(settings.namespace)
+        try {
+            claims.resource(claim).serverSideApply()
+        } catch (e: KubernetesClientException) {
+            val refusal = e.asRefusal()
+            if (refusal !is PodRefusedException || claims.withName(claim.metadata.name).get() == null) throw refusal
+            log.warn("Volume claim {} stays as it is: {}", claim.metadata.name, refusal.message)
+        }
     }
 
     override fun list(): List<Pod> = pods().withLabel(PodLabels.MANAGED_BY, PodLabels.CONTROLLER_NAME).list().items
@@ -120,8 +137,12 @@ class FabricPodGateway(
 
     private fun pods() = client.pods().inNamespace(settings.namespace)
 
+    // Without a status the API server never answered, which says nothing about this pod.
+    private fun KubernetesClientException.asRefusal(): RuntimeException =
+        status?.message?.let { PodRefusedException(it, this) } ?: this
+
     private companion object {
-        const val CONFLICT = 409
+        const val ALREADY_EXISTS = "AlreadyExists"
         const val NOT_FOUND = 404
     }
 }

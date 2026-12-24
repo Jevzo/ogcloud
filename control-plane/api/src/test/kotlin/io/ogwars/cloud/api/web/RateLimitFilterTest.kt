@@ -39,6 +39,17 @@ class RateLimitFilterTest {
     }
 
     @Test
+    fun `the addresses of one IPv6 network share a bucket`() {
+        listOf("2001:db8:1:2::1", "2001:db8:1:2:ffff::9", "2001:db8:1:3::1", "::ffff:203.0.113.7").forEach { address ->
+            val request = MockHttpServletRequest("POST", "/login").apply { remoteAddr = address }
+            filter.doFilter(request, MockHttpServletResponse(), MockFilterChain())
+        }
+
+        taken.map { it.second } shouldBe
+            listOf("2001:db8:1:2:0:0:0:0", "2001:db8:1:2:0:0:0:0", "2001:db8:1:3:0:0:0:0", "203.0.113.7")
+    }
+
+    @Test
     fun `password checks behind a token use the strict bucket`() {
         run("DELETE", "/api/v1/me/passkeys/mCrA7k1y0bMq")
         run("PUT", "/api/v1/me/password")

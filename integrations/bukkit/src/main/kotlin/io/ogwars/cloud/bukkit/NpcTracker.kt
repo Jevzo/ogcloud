@@ -19,6 +19,7 @@ import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.event.player.PlayerRespawnEvent
 import org.bukkit.event.player.PlayerTeleportEvent
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /** Tells the NPC hub where players are (D-0136), and moves them for `/ogcloud npc`. */
 class NpcTracker(
@@ -29,6 +30,15 @@ class NpcTracker(
     private val userOf: (Player) -> User? = { PacketEvents.getAPI().playerManager.getUser(it) },
 ) : Listener,
     NpcPlaces {
+    private val seen = ConcurrentHashMap<UUID, NpcLocation>()
+
+    /** Follows the players whose teleports and respawns no event reports. */
+    fun start() =
+        line.watchPlayers { player ->
+            val at = player.location
+            if (seen[player.uniqueId] != at.toNpcLocation()) show(player, at)
+        }
+
     @EventHandler(priority = EventPriority.MONITOR)
     fun onJoin(event: PlayerJoinEvent) = show(event.player, event.player.location)
 
@@ -46,7 +56,10 @@ class NpcTracker(
     fun onRespawn(event: PlayerRespawnEvent) = show(event.player, event.respawnLocation)
 
     @EventHandler(priority = EventPriority.MONITOR)
-    fun onQuit(event: PlayerQuitEvent) = hub.left(event.player.uniqueId)
+    fun onQuit(event: PlayerQuitEvent) {
+        seen.remove(event.player.uniqueId)
+        hub.left(event.player.uniqueId)
+    }
 
     override fun location(player: UUID): NpcLocation? = server.getPlayer(player)?.location?.toNpcLocation()
 
@@ -65,7 +78,9 @@ class NpcTracker(
         at: Location,
     ) {
         val user = userOf(player) ?: return
-        hub.moved(NpcViewer(player.uniqueId, at.toNpcLocation(), user))
+        val location = at.toNpcLocation()
+        seen[player.uniqueId] = location
+        hub.moved(NpcViewer(player.uniqueId, location, user))
     }
 
     private fun Location.toNpcLocation() = NpcLocation(world.name, x, y, z, yaw, pitch)

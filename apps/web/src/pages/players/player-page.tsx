@@ -3,7 +3,6 @@ import {
   useLogAudit,
   usePlayerGet,
   useServerList,
-  useUserList,
 } from "@ogcloud/api-client/react";
 import {
   Badge,
@@ -28,9 +27,10 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { PlayerBody } from "../../avatar.tsx";
-import { DetailFallback } from "../../detail-fallback.tsx";
+import { DetailFallback, isUnavailable } from "../../detail-fallback.tsx";
 import { DetailRow } from "../../details.tsx";
 import { editorColumns } from "../../editing.tsx";
+import { loadFailure } from "../../errors.ts";
 import { EventItem, EventsCard } from "../../event-item.tsx";
 import { useFormat } from "../../format.ts";
 import { IdentityCard } from "../../identity-card.tsx";
@@ -39,6 +39,7 @@ import { useCan } from "../../permissions.ts";
 import { placeholderPlayer } from "../../placeholders.ts";
 import { TablistEntryChip } from "../permissions/rank-look.tsx";
 import { usePrivacyActions } from "../privacy/privacy-actions.tsx";
+import { useEveryUser } from "../users/every-user.ts";
 import { usePlayerActions } from "./player-actions.tsx";
 import { useRankDisplay } from "./rank-cell.tsx";
 
@@ -47,7 +48,6 @@ const REFRESH_MS = 10_000;
 const BODY_WIDTH = 64;
 const RECENT_CHANGES = 6;
 // Enough for a network's dashboard users; the users page pages through everyone.
-const USERS_LIMIT = 200;
 
 /** A player as the game shows them, where they are, their rank, and what was changed about them (D-0238). */
 export function PlayerPage() {
@@ -61,7 +61,7 @@ export function PlayerPage() {
   // An erased player is gone, so the page goes back to the list.
   const privacy = usePrivacyActions(() => void navigate({ to: "/players" }));
 
-  if (player.data === undefined && player.error !== null) {
+  if (isUnavailable(player)) {
     return (
       <DetailFallback
         error={player.error}
@@ -114,32 +114,30 @@ export function PlayerPage() {
                   }),
                 ]}
               />
-              {actions.canWrite ? (
+              {actions.can.move && online ? (
                 <>
-                  {online ? (
-                    <>
-                      <Button
-                        icon={LogOut}
-                        onClick={() => actions.open("kick", ref)}
-                      >
-                        {t("players.actions.kick")}
-                      </Button>
-                      <Button
-                        icon={ArrowRightLeft}
-                        onClick={() => actions.open("transfer", ref)}
-                      >
-                        {t("players.actions.transfer")}
-                      </Button>
-                    </>
-                  ) : null}
                   <Button
-                    kind="primary"
-                    icon={Crown}
-                    onClick={() => actions.open("rank", ref)}
+                    icon={LogOut}
+                    onClick={() => actions.open("kick", ref)}
                   >
-                    {t("players.actions.rank")}
+                    {t("players.actions.kick")}
+                  </Button>
+                  <Button
+                    icon={ArrowRightLeft}
+                    onClick={() => actions.open("transfer", ref)}
+                  >
+                    {t("players.actions.transfer")}
                   </Button>
                 </>
+              ) : null}
+              {actions.can.rank ? (
+                <Button
+                  kind="primary"
+                  icon={Crown}
+                  onClick={() => actions.open("rank", ref)}
+                >
+                  {t("players.actions.rank")}
+                </Button>
               ) : null}
             </>
           }
@@ -302,6 +300,7 @@ function RecentChanges({ uuid, enabled }: { uuid: string; enabled: boolean }) {
       empty={t("players.detail.changes.empty")}
       section="audit"
       loading={audit.isPending}
+      failure={loadFailure(audit)}
     >
       {entries.map((entry) => (
         <ChangeItem key={entry.id} entry={entry} />
@@ -332,11 +331,8 @@ function ChangeItem({ entry }: { entry: AuditEntryView }) {
 function PlayerIdentity({ view }: { view: PlayerView }) {
   const { t } = useTranslation("web");
   const canReadUsers = useCan("users:read");
-  const users = useUserList(
-    { limit: USERS_LIMIT },
-    { query: { enabled: canReadUsers } },
-  );
-  const linked = users.data?.data.items.find(
+  const users = useEveryUser(canReadUsers);
+  const linked = users.data?.find(
     (user) => user.linkedPlayerUuid === view.uuid,
   );
   return (

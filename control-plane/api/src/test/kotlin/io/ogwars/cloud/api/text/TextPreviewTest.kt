@@ -68,6 +68,23 @@ class TextPreviewTest(
         call(mapOf("name" to "x".repeat(TextField.MAX_LENGTH + 1))).statusCode() shouldBe BAD_REQUEST
     }
 
+    // 340 placeholders of 2,000 characters would come back as hundreds of megabytes of coloured letters.
+    @Test
+    fun `values cannot blow a text up`() {
+        val text = "<rainbow>" + "{name}".repeat(TextField.MAX_LENGTH / 7)
+
+        val answer =
+            oauth.call(
+                "POST",
+                PREVIEW,
+                viewer,
+                mapOf("text" to text, "field" to "NAME_FORMAT", "values" to mapOf("name" to "x".repeat(100))),
+            )
+
+        answer.statusCode() shouldBe BAD_REQUEST
+        colours(modern(preview(text, "NAME_FORMAT"))).size shouldBe TextField.MAX_LENGTH / 7 * "Steve".length
+    }
+
     @Test
     fun `a preview names the placeholders its field offers, valid or not`() {
         preview("<gold>{name}", "NAME_FORMAT")["placeholders"] shouldBe listOf("name")

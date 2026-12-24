@@ -21,6 +21,9 @@ interface BukkitLine {
         to: Location,
     )
 
+    /** Hands every player to [task] over and over, on a server that reports neither teleports nor respawns (Folia). */
+    fun watchPlayers(task: (Player) -> Unit) = Unit
+
     /** Sends a player's command tree again after their permissions changed; 1.8 clients have none. */
     fun refreshCommands(player: Player) = Unit
 

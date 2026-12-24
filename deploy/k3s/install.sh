@@ -107,7 +107,7 @@ fi
 set -e
 if [ "$status" -gt 1 ]; then
   cat "$work/diff.txt"
-  echo "kubectl diff failed; on a cluster whose CRDs Helm created, see docs/runbooks/upgrades.md"
+  echo "kubectl diff failed, so nothing was applied"
   exit 1
 fi
 # By kubectl's directory, not by the flags, which macOS's diff repeats wrongly.
@@ -168,4 +168,7 @@ until unready=$(unready_pods) && [ -z "$unready" ]; do
   fi
   sleep 10
 done
+# Bootstrap deletes the seed when OgCloud's release upgrades. A run that changed nothing upgraded nothing, and Infisical
+# already holds this seed.
+kubectl -n ogcloud delete secret ogcloud-seed --ignore-not-found
 echo "OgCloud converged on k3s after $(elapsed)"

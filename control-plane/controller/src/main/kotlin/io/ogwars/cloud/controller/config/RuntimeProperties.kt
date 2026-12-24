@@ -12,7 +12,10 @@ data class RuntimeProperties(
     val syncInterval: Duration = Duration.ofMinutes(1),
     /** How long a stored object counts as there before a sync checks it again; a restarted controller checks at once. */
     val objectCheckInterval: Duration = Duration.ofHours(1),
+    /** For the server to answer. */
     val downloadTimeout: Duration = Duration.ofMinutes(2),
+    /** For the whole file, so a connection that goes silent halfway cannot hold up every other bundle. */
+    val transferTimeout: Duration = Duration.ofMinutes(15),
     /** Whether proxies authenticate players with Mojang; only private test clusters turn it off (D-0162). */
     val proxyOnlineMode: Boolean = true,
 )

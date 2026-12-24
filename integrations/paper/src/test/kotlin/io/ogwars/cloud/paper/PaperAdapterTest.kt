@@ -69,6 +69,18 @@ class PaperAdapterTest {
     }
 
     @Test
+    fun `players are watched on Folia only, whose events miss their teleports`() {
+        val plugin = MockBukkit.createMockPlugin()
+        val watched = mutableListOf<String>()
+        PaperLine(plugin, folia = false).watchPlayers { watched += "Paper: ${it.name}" }
+        PaperLine(plugin, folia = true).watchPlayers { watched += "Folia: ${it.name}" }
+
+        server.scheduler.performTicks(20)
+
+        watched.distinct() shouldBe listOf("Folia: Steve")
+    }
+
+    @Test
     fun `chat shows the rank's head and keeps typed tags literal`() {
         val rendered = chat(Component.text("<green>hi"))
         PlainTextComponentSerializer.plainText().serialize(rendered) shouldBe "[Admin] Steve: <green>hi"

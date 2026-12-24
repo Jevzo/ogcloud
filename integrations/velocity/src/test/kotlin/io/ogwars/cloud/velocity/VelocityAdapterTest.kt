@@ -211,7 +211,6 @@ class VelocityAdapterTest {
             player,
             down,
             reason,
-            Component.empty(),
             duringSwitch,
             KickedFromServerEvent.DisconnectPlayer.create(Component.text("Velocity's")),
         ).also(listeners::onKickedFromServer)
@@ -269,7 +268,6 @@ class VelocityAdapterTest {
                 switching,
                 full,
                 reason,
-                Component.empty(),
                 false,
                 KickedFromServerEvent.DisconnectPlayer.create(reason),
             ).also(listeners::onKickedFromServer)

@@ -438,7 +438,11 @@ func TestTokensOfDeletedOrForeignPodsAreRefused(t *testing.T) {
 	auth := NewAuthenticator(reviewer, pods, namespace, NewMetrics(prometheus.NewRegistry()), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	for token := range reviewer {
 		ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+token))
-		if _, err := auth.Authenticate(ctx); status.Code(err) != codes.PermissionDenied {
+		want := codes.PermissionDenied
+		if token == "not-cached" {
+			want = codes.Unavailable
+		}
+		if _, err := auth.Authenticate(ctx); status.Code(err) != want {
 			t.Errorf("%s: got %v", token, err)
 		}
 	}

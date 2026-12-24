@@ -180,9 +180,11 @@ class RuntimeBundles(
 
     private fun requestRollout(profile: RuntimeProfile) {
         if (servers.listAll().none { it.value.profileId == profile.id }) return
+        // One that runs already gave some servers the bundle from before this change.
         val alreadyQueued =
             jobs.findActive().any {
                 it.kind == JobKinds.BUNDLE_ROLLOUT &&
+                    it.state == JobState.QUEUED &&
                     it.payload[JobKinds.PROFILE_ID] == profile.id
             }
         if (alreadyQueued) return

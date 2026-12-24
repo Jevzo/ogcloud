@@ -23,16 +23,16 @@ module "kube_hetzner" {
     hcloud = hcloud
   }
 
-  hcloud_token      = var.hcloud_token
-  hcloud_ssh_key_id = hcloud_ssh_key.admin.id
-  ssh_public_key    = var.ssh.public_key
-  ssh_private_key   = var.ssh.private_key
+  hcloud_token    = var.hcloud_token
+  ssh_public_key  = var.ssh.public_key
+  ssh_private_key = var.ssh.private_key
 
-  cluster_name          = var.cluster_name
-  network_region        = var.network_zone
-  existing_network      = { id = tonumber(hcloud_network.cluster.id) }
-  network_ipv4_cidr     = var.network_cidr
-  enabled_architectures = ["x86"]
+  cluster_name              = var.cluster_name
+  network_region            = var.network_zone
+  existing_network          = { id = tonumber(hcloud_network.cluster.id) }
+  network_ipv4_cidr         = var.network_cidr
+  enabled_architectures     = ["x86"]
+  leapmicro_x86_snapshot_id = var.snapshot_id
 
   k3s_version                      = local.k3s_version
   automatically_upgrade_kubernetes = false
@@ -63,8 +63,10 @@ module "kube_hetzner" {
   # be firewalled. Without it, the first control plane serves it behind the node firewall (D-0045).
   enable_control_plane_load_balancer                = var.vpn.enabled
   control_plane_load_balancer_enable_public_network = false
-  firewall_kube_api_source                          = local.admin_sources
-  firewall_ssh_source                               = local.admin_sources
+  # Without anyone to admit there is no rule at all; the box has a firewall of its own (vpn.tf).
+  firewall_kube_api_source = length(local.admin_sources) > 0 ? local.admin_sources : null
+  firewall_ssh_source      = length(local.admin_sources) > 0 ? local.admin_sources : null
+  extra_firewall_ids       = var.vpn.enabled ? [tonumber(hcloud_firewall.vpn_box["nodes"].id)] : []
 
   enable_delete_protection = {
     floating_ip   = false
@@ -84,9 +86,12 @@ module "kube_hetzner" {
 
   agent_nodepools = local.agent_nodepools
 
+  # Without it the autoscaler never starts a pool's minimum by itself.
+  cluster_autoscaler_extra_args = ["--enforce-node-group-min-size=true"]
+
   # The chart's controller.pods.gamePool matches these (D-0047).
   autoscaler_nodepools = [{
-    name        = "game"
+    name        = local.game_pool
     server_type = var.game_pool.server_type
     location    = var.location
     min_nodes   = var.game_pool.min

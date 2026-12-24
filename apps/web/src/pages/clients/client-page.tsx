@@ -70,7 +70,7 @@ export function ClientPage() {
       />
     );
   }
-  // Clients carry no version; what they hold now keys the form, so a save or a reload starts it afresh.
+  // A new key when the data arrives, so the form starts from it rather than from the placeholder.
   return (
     <Loading when={client === undefined}>
       <ClientEditor
@@ -105,7 +105,10 @@ function ClientEditor({ client }: { client: OAuthClientView }) {
     remove: () => remove.mutateAsync({ clientId: client.clientId }),
     onDeleted: () => void navigate({ to: "/clients" }),
   });
-  const outcome = useListSave(list);
+  const outcome = useListSave<OAuthClientView>(
+    getOauthClientListQueryKey(),
+    ({ clientId }) => clientId === client.clientId,
+  );
 
   const { form, changes, saving } = useSettingsForm({
     view: client,

@@ -151,7 +151,7 @@ export function LoginsCard() {
         })}
         confirmLabel={t("account.logins.signOutOthers")}
         onConfirm={async () => {
-          // Every device is tried, and the list shows what is left even when one sign-out keepOpen.
+          // Every device is tried, and the list shows what is left even when one sign-out failed.
           const outcomes = await Promise.allSettled(
             others.map((login) => revoke.mutateAsync({ id: login.id })),
           );

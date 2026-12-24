@@ -83,6 +83,33 @@ func TestArchivesAreExtractedIntoTheDataDirectory(t *testing.T) {
 	}
 }
 
+// git archive, and so GitHub's downloads, start with the commit in a header of its own.
+func TestArchivesMadeByGitAreExtracted(t *testing.T) {
+	root, dir := dataRoot(t)
+	var buffer bytes.Buffer
+	zipped := gzip.NewWriter(&buffer)
+	writer := tar.NewWriter(zipped)
+	commit := &tar.Header{Typeflag: tar.TypeXGlobalHeader, Name: "pax_global_header", PAXRecords: map[string]string{"comment": "0a1b2c"}}
+	file := &tar.Header{Typeflag: tar.TypeReg, Name: "server.properties", Mode: 0o644, Size: 2}
+	if err := errors.Join(writer.WriteHeader(commit), writer.WriteHeader(file)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writer.Write([]byte("hi")); err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(writer.Close(), zipped.Close()); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := extract(root, &buffer, 1<<20); err != nil {
+		t.Fatalf("extract: %v", err)
+	}
+
+	if got, _ := os.ReadFile(filepath.Join(dir, "server.properties")); string(got) != "hi" {
+		t.Errorf("server.properties = %q", got)
+	}
+}
+
 func TestUnsafeArchivesAreRefused(t *testing.T) {
 	tests := map[string][]entry{
 		"parent":   {{name: "../escape", typeflag: tar.TypeReg, content: "x"}},

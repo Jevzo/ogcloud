@@ -1,11 +1,15 @@
 import { Button, ConfirmDialog, SaveBar, useToast } from "@ogcloud/ui";
-import { type QueryKey, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  type QueryKey,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
-import { type ReactNode, useCallback } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useFailureToast } from "./errors.ts";
+import { versionOf } from "./form.tsx";
 import { HttpStatus, statusOf } from "./http.ts";
-import { invalidatePaths } from "./queries.ts";
 
 interface EditGuardProps {
   changes: number;
@@ -47,83 +51,88 @@ export function EditGuard({
   );
 }
 
+interface SaveOutcome<V> {
+  onSaved: (saved: { data: V }) => void;
+  onFailed: (
+    error: unknown,
+    base: V,
+    showLatest: (latest: V) => void,
+  ) => Promise<void>;
+}
+
 /**
- * Says a save failed. A stale version (409, D-0069) offers a reload that shows the newer state, keeping nothing of
- * the edits silently (D-0210).
+ * Says a save failed, in the API's words. Only when `readLatest` finds a newer version than the edits' was the save
+ * stale (409, D-0069): then it offers a reload that shows the newer state, keeping nothing of the edits silently
+ * (D-0210). The API answers 409 for other conflicts too, such as a name already taken.
  */
-function useSaveFailure(): (error: unknown, reload: () => void) => void {
+function useSaveFailure<V extends object>(
+  readLatest: () => Promise<V | undefined>,
+): SaveOutcome<V>["onFailed"] {
   const { t } = useTranslation("web");
   const toast = useToast();
   const failed = useFailureToast();
-  return useCallback(
-    (error: unknown, reload: () => void) =>
-      statusOf(error) === HttpStatus.CONFLICT
-        ? toast({
-            message: t("editing.stale"),
-            action: { label: t("editing.reload"), onPress: reload },
-          })
-        : failed(error),
-    [t, toast, failed],
-  );
+  return async (error, base, showLatest) => {
+    const latest =
+      statusOf(error) === HttpStatus.CONFLICT ? await readLatest() : undefined;
+    if (latest === undefined || versionOf(latest) === versionOf(base)) {
+      failed(error);
+      return;
+    }
+    toast({
+      message: t("editing.stale"),
+      tone: "warning",
+      action: {
+        label: t("editing.reload"),
+        onPress: () => showLatest(latest),
+      },
+    });
+  };
 }
 
-/** After a save of something the page reads from a list: the list reloads, and the page says it saved. */
-function useSavedInList(path: string): () => void {
+/** The outcomes of a save whose subject the page reads under `queryKey`; `find` picks it out of what was read. */
+function useSaveOutcome<D, V extends object>(
+  queryKey: QueryKey,
+  find: (data: D) => V | undefined,
+  keep: (client: QueryClient, saved: { data: V }) => void,
+): SaveOutcome<V> {
   const { t } = useTranslation("web");
   const toast = useToast();
   const client = useQueryClient();
-  return useCallback(() => {
-    void invalidatePaths(client, [path]);
-    toast({ message: t("editing.saved") });
-  }, [client, path, t, toast]);
-}
-
-/** After a save: the page shows what the API answered at once, and says it saved. */
-function useSaved<T>(queryKey: QueryKey): (saved: T) => void {
-  const { t } = useTranslation("web");
-  const toast = useToast();
-  const client = useQueryClient();
-  return useCallback(
-    (saved: T) => {
-      client.setQueryData(queryKey, saved);
+  const onFailed = useSaveFailure<V>(async () => {
+    await client.invalidateQueries({ queryKey });
+    const read = client.getQueryData<{ data: D }>(queryKey);
+    return read === undefined ? undefined : find(read.data);
+  });
+  return {
+    onSaved: (saved) => {
+      keep(client, saved);
       toast({ message: t("editing.saved") });
     },
-    [client, queryKey, t, toast],
+    onFailed,
+  };
+}
+
+/** A detail page's save outcomes: it shows the API's answer at once. */
+export function useDetailSave<V extends object>(
+  queryKey: QueryKey,
+): SaveOutcome<V> {
+  return useSaveOutcome<V, V>(
+    queryKey,
+    (view) => view,
+    (client, saved) => client.setQueryData(queryKey, saved),
   );
 }
 
-interface SaveOutcome<T> {
-  onSaved: (saved: T) => void;
-  /** `showLatest` drops the edits for the newer state, which a stale save's Reload asks for. */
-  onFailed: (error: unknown, showLatest: () => void) => void;
-}
-
-/** A detail page's save outcomes: it shows the API's answer at once, and reads again after a failed or stale save. */
-export function useDetailSave<T>(queryKey: QueryKey): SaveOutcome<T> {
-  const client = useQueryClient();
-  const failed = useSaveFailure();
-  return {
-    onSaved: useSaved<T>(queryKey),
-    onFailed: (error, showLatest) =>
-      failed(error, () => {
-        showLatest();
-        void client.invalidateQueries({ queryKey });
-      }),
-  };
-}
-
-/** The save outcomes of a page that reads its subject from a list under `path`: the list reads again either way. */
-export function useListSave(path: string): SaveOutcome<unknown> {
-  const client = useQueryClient();
-  const failed = useSaveFailure();
-  return {
-    onSaved: useSavedInList(path),
-    onFailed: (error, showLatest) =>
-      failed(error, () => {
-        showLatest();
-        void invalidatePaths(client, [path]);
-      }),
-  };
+/** The save outcomes of a page that finds its subject in a list: the list reads again either way. */
+export function useListSave<V extends object>(
+  queryKey: QueryKey,
+  isSubject: (candidate: V) => boolean,
+): SaveOutcome<V> {
+  return useSaveOutcome<V[], V>(
+    queryKey,
+    (list) => list.find(isSubject),
+    (client) => void client.invalidateQueries({ queryKey }),
+  );
 }
 
 /** The form and its side panel across the full width, two to one, so previews grow with the screen (D-0235). */

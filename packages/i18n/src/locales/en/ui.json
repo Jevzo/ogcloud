@@ -17,7 +17,6 @@
     "addStop": "Add a stop",
     "gradient": "Gradient",
     "hex": "Hex colour",
-    "hue": "Hue",
     "insert": "Insert colour",
     "minecraft": "Minecraft colours",
     "recent": "Recent",
@@ -48,6 +47,12 @@
     "typeName": "Type {{name}} to confirm"
   },
   "date": {
+    "ago": {
+      "day": "1 day ago",
+      "hour": "1 hour ago",
+      "month": "30 days ago",
+      "week": "7 days ago"
+    },
     "nextMonth": "Next month",
     "none": "Pick a time",
     "permanent": "Permanent",
@@ -64,8 +69,6 @@
     "clear": "Clear filters"
   },
   "list": {
-    "matches_one": "{{count}} of {{total}} matches",
-    "matches_other": "{{count}} of {{total}} match",
     "noResults": "No results",
     "remove": "Remove {{label}}",
     "search": "Search"
@@ -88,10 +91,7 @@
     "bold": "Bold",
     "colour": "Colour",
     "formatting": "Formatting",
-    "gradient": "Gradient",
     "italic": "Italic",
-    "legacy": "1.8 to 1.15",
-    "modern": "1.16 and newer",
     "placeholder": "Insert placeholder",
     "strikethrough": "Strikethrough",
     "underlined": "Underline"

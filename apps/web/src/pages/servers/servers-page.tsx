@@ -1,5 +1,5 @@
 import type { ServerView, ServerViewState } from "@ogcloud/api-client";
-import { useOverviewGet, useServerList } from "@ogcloud/api-client/react";
+import { useServerList } from "@ogcloud/api-client/react";
 import {
   Button,
   Card,
@@ -20,6 +20,7 @@ import { loadFailure } from "../../errors.ts";
 import { Load } from "../../load.tsx";
 import { placeholderServer } from "../../placeholders.ts";
 import { ALL_GROUPS, useGroupFilter } from "../groups/group-filter.tsx";
+import { useGroupIds } from "../groups/group-ids.ts";
 import { CommandDialog } from "./command-dialog.tsx";
 import { RequestServerDialog } from "./request-server-dialog.tsx";
 import { useServerActions } from "./server-actions.tsx";
@@ -44,9 +45,8 @@ export function ServersPage() {
   const servers = useServerList(undefined, {
     query: { refetchInterval: REFRESH_MS },
   });
-  const overview = useOverviewGet();
-  const groupIds = overview.data?.data.groups.map((group) => group.id) ?? [];
-  const actions = useServerActions(groupIds);
+  const groupIds = useGroupIds();
+  const actions = useServerActions();
   const [phase, setPhase] = useState<Phase>("all");
   const groupFilter = useGroupFilter(groupIds);
   const { group } = groupFilter;

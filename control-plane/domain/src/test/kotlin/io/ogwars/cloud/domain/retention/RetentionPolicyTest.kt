@@ -47,10 +47,4 @@ class RetentionPolicyTest {
         policy.cutoff(RetentionKind.AUDIT_LOG, T0) shouldBe T0.minus(Duration.ofDays(90))
         policy.cutoff(RetentionKind.SCALING_LOG, T0) shouldBe T0.minus(Duration.ofDays(30))
     }
-
-    @Test
-    fun `deleted groups are purged after the seven day grace`() {
-        policy.isGroupPurgeDue(T0, T0.plus(Duration.ofDays(7)).minusSeconds(1)) shouldBe false
-        policy.isGroupPurgeDue(T0, T0.plus(Duration.ofDays(7))) shouldBe true
-    }
 }

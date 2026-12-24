@@ -23,6 +23,7 @@ import (
 	"github.com/jevzo/ogcloud/data-plane/pkg/logging"
 	"github.com/jevzo/ogcloud/data-plane/pkg/podenv"
 	"github.com/jevzo/ogcloud/data-plane/pkg/runtimeprofiles"
+	"github.com/jevzo/ogcloud/data-plane/pkg/sessionkeepalive"
 	"github.com/jevzo/ogcloud/data-plane/pkg/tlsfiles"
 	templateloader "github.com/jevzo/ogcloud/data-plane/template-loader"
 )
@@ -130,6 +131,7 @@ func dial(address, caFile, tokenFile string) (*grpc.ClientConn, error) {
 	conn, err := grpc.NewClient(address,
 		grpc.WithTransportCredentials(credentials.NewTLS(clientTLS)),
 		grpc.WithPerRPCCredentials(kube.NewTokenFile(tokenFile, os.ReadFile, time.Now)),
+		sessionkeepalive.Pinging(),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("gateway client: %w", err)

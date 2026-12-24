@@ -30,6 +30,12 @@ const SERVERS = [
     version: STEADY_VERSION,
   },
   {
+    name: "Folia",
+    group: GROUPS.folia,
+    to: GROUPS.lobby,
+    version: STEADY_VERSION,
+  },
+  {
     name: "PandaSpigot",
     group: GROUPS.legacy,
     to: GROUPS.lobby,
@@ -61,7 +67,22 @@ for (const { name, group, to, version } of SERVERS) {
       rightClick: { groupId: to },
     };
     await withNpc(context.api, npc, async () => {
-      assert.equal(npcsSeen(player).length, 0, "an NPC shows from 60 blocks");
+      // One made later beside the player: once it shows, the server has had the far one to show as well.
+      const near = {
+        ...npc,
+        location: { ...location, x: start.x + BESIDE },
+        title: `Near ${name}`,
+      };
+      await withNpc(context.api, near, async () => {
+        await eventually(`${player.name} to see the NPC beside them`, () =>
+          readsAboveNpc(player, near.title) ? true : undefined,
+        );
+        assert.ok(!readsAboveNpc(player, title), "an NPC shows from 60 blocks");
+        assert.equal(npcsSeen(player).length, 1, "NPCs seen at the start");
+      });
+      await eventually("the NPC beside the player to go", () =>
+        npcsSeen(player).length === 0 ? true : undefined,
+      );
       await walkTo(player, location.x - BESIDE, start.z);
       const seen = await eventually(
         `${player.name} to see the NPC and its title`,

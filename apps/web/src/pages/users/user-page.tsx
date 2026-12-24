@@ -20,7 +20,7 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { KeyRound, Lock, LogOut, UserRound, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
-import { DetailFallback } from "../../detail-fallback.tsx";
+import { DetailFallback, isUnavailable } from "../../detail-fallback.tsx";
 import { DetailRow } from "../../details.tsx";
 import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
 import { contractSchema, useSettingsForm } from "../../form.tsx";
@@ -53,7 +53,7 @@ export function UserPage() {
   const { userId } = useParams({ from: "/app/users/$userId" });
   const user = useUserGet(userId);
 
-  if (user.data === undefined && user.error !== null) {
+  if (isUnavailable(user)) {
     return (
       <DetailFallback
         error={user.error}
@@ -97,7 +97,7 @@ function UserEditor({ user }: { user: UserView }) {
       onSettled: () => invalidatePaths(queries, [getUserListQueryKey()[0]]),
     },
   });
-  const outcome = useDetailSave(getUserGetQueryKey(user.id));
+  const outcome = useDetailSave<UserView>(getUserGetQueryKey(user.id));
 
   const { form, changes, saving } = useSettingsForm({
     view: user,

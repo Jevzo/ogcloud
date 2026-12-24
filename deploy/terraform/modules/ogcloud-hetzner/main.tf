@@ -10,12 +10,8 @@ locals {
 
   lockdown = var.vpn.enabled && var.vpn.lockdown
 
-  # Who the node firewalls admit for SSH and the kube API (D-0045).
-  admin_sources = distinct(concat(
-    local.lockdown ? [] : var.admin_allowlist,
-    var.vpn.enabled ? ["${module.vpn_box[0].ipv4}/32"] : [],
-    var.break_glass_allowlist,
-  ))
+  # Who the node firewalls admit for SSH and the kube API (D-0045), the VPN box aside.
+  admin_sources = distinct(concat(local.lockdown ? [] : var.admin_allowlist, var.break_glass_allowlist))
 
   # Subnets next to kube-hetzner's: it counts node pools up from 0 and control planes down from 255, and keeps 200
   # and 201 for its NAT router and vSwitch.
@@ -34,9 +30,4 @@ resource "hcloud_network_subnet" "edge" {
   type         = "cloud"
   network_zone = var.network_zone
   ip_range     = local.edge_subnet
-}
-
-resource "hcloud_ssh_key" "admin" {
-  name       = var.cluster_name
-  public_key = var.ssh.public_key
 }

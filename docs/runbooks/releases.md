@@ -22,9 +22,10 @@ Images and the chart are signed keyless with cosign by the publish workflow (D-0
    opened with the workflow token; start CI by hand on the pull request's branch if the release should be checked
    again first.
 4. The release workflow then calls the publish workflow, which waits for your approval in the `release` environment
-   (D-0196). One review approves the publishing and, for real releases, the SDK's job.
+   (D-0196).
 5. After approval it builds each architecture on its own runner, merges the images into one manifest list per tag,
-   signs the lists and the chart, and verifies every signature, SBOM and provenance before it finishes.
+   pushes the chart, signs the lists and the chart, and verifies every signature, SBOM and provenance.
+6. A real release, or a dry run, then asks once more, for the SDK: what is on Maven Central can never be taken back.
 
 Run `mise run test:upgrade` before merging the release pull request (D-0172).
 

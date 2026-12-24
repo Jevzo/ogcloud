@@ -8,6 +8,7 @@ import io.ogwars.cloud.controller.runtime.DownloadTooLargeException
 import io.ogwars.cloud.controller.runtime.HashMismatchException
 import io.ogwars.cloud.controller.runtime.HttpStatusException
 import io.ogwars.cloud.controller.runtime.VerifiedDownloads
+import io.ogwars.cloud.controller.runtime.withTempFile
 import io.ogwars.cloud.controller.template.TemplateVersions
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
@@ -24,6 +25,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import java.io.EOFException
 import java.io.IOException
+import java.nio.charset.Charset
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
@@ -112,11 +114,16 @@ class PackImporter(
             }
         }
 
+    // Old Windows tools write names in the DOS code page without saying so, and Java then finds no valid UTF-8.
     private fun open(pack: Path): ZipFile =
         try {
             ZipFile(pack.toFile())
-        } catch (e: ZipException) {
-            refuse("The pack is not a readable zip: ${e.message}")
+        } catch (_: ZipException) {
+            try {
+                ZipFile(pack.toFile(), DOS)
+            } catch (e: ZipException) {
+                refuse("The pack is not a readable zip: ${e.message}")
+            }
         }
 
     private class ZipContent(
@@ -258,20 +265,12 @@ class PackImporter(
         }
     }
 
-    private fun <T> withTempFile(use: (Path) -> T): T {
-        val file = Files.createTempFile("ogcloud-import-", null)
-        try {
-            return use(file)
-        } finally {
-            Files.deleteIfExists(file)
-        }
-    }
-
     private fun refuse(reason: String): Nothing = throw PackRefusedException(reason)
 
     private companion object {
         /** Of a file that describes the pack; real ones have a few hundred kilobytes. */
         const val MAX_READ_BYTES = 4 * 1024 * 1024
         val GONE = setOf(404, 410)
+        val DOS: Charset = Charset.forName("IBM437")
     }
 }

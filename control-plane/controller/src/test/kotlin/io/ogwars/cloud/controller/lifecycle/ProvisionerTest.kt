@@ -2,6 +2,8 @@ package io.ogwars.cloud.controller.lifecycle
 
 import io.ogwars.cloud.controller.config.LifecycleProperties
 import io.ogwars.cloud.controller.kube.PodGateway
+import io.ogwars.cloud.controller.kube.PodLabels
+import io.ogwars.cloud.controller.kube.PodRefusedException
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
@@ -16,6 +18,7 @@ import java.time.Duration
 class ProvisionerTest {
     private val lobby = group(id = "lobby")
     private val smp = group(GroupType.STATIC, id = "smp")
+    private val arena = group(id = "arena")
 
     @Test
     fun `creates pods oldest first within the per-run budget`() {
@@ -104,25 +107,49 @@ class ProvisionerTest {
                 }
             }
 
-        Provisioner(
-            f.servers,
-            f.groupStore,
-            f.network,
-            f.breaker,
-            f.builder,
-            stopMidway,
-            f.lifecycle,
-            f.properties,
-        ).runOnce()
+        f.provisioner(stopMidway).runOnce()
 
         f.pods.deleted
             .last()
             .second shouldBe Duration.ZERO
     }
 
-    private fun fixture(properties: LifecycleProperties = LifecycleProperties()) =
-        LifecycleFixture(listOf(lobby, smp, group(id = "gone")), properties = properties)
+    // A quota used up, say: only that group waits, however many servers it asks for.
+    @Test
+    fun `a group whose pods Kubernetes refuses holds up no other`() {
+        val f = fixture(LifecycleProperties(provisioning = LifecycleProperties.Provisioning(podsPerRun = 2)))
+        val refused = List(3) { f.request(arena).also { f.clock.advance(Duration.ofSeconds(1)) } }
+        val waiting = f.request(lobby)
+        var asked = 0
+        var full = true
+        val quota =
+            object : PodGateway by f.pods {
+                override fun create(pod: Pod) {
+                    if (full && pod.metadata.labels[PodLabels.GROUP] == arena.id.value) {
+                        asked++
+                        throw PodRefusedException("exceeded quota: game", IllegalStateException())
+                    }
+                    f.pods.create(pod)
+                }
+            }
 
-    private fun LifecycleFixture.provisioner() =
-        Provisioner(servers, groupStore, network, breaker, builder, pods, lifecycle, properties)
+        f.provisioner(quota).runOnce()
+
+        f.state(waiting) shouldBe ServerState.PREPARING
+        refused.map(f::state).distinct() shouldContainExactly listOf(ServerState.REQUESTED)
+        asked shouldBe 1
+        f.refusals.of(arena.id) shouldBe "exceeded quota: game"
+
+        full = false
+        f.provisioner(quota).runOnce()
+
+        f.state(refused.first()) shouldBe ServerState.PREPARING
+        f.refusals.of(arena.id) shouldBe null
+    }
+
+    private fun fixture(properties: LifecycleProperties = LifecycleProperties()) =
+        LifecycleFixture(listOf(lobby, smp, arena, group(id = "gone")), properties = properties)
+
+    private fun LifecycleFixture.provisioner(gateway: PodGateway = pods) =
+        Provisioner(servers, groupStore, network, breaker, builder, gateway, lifecycle, refusals, properties)
 }

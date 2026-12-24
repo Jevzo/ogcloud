@@ -27,6 +27,7 @@ class LifecycleFixture(
     val servers = ValkeyServerStateStore(TestValkey.connection)
     val failures = ValkeyCrashFailureStore(TestValkey.connection)
     val pods = RecordingPodGateway()
+    val refusals = PodRefusals()
     val events = RecordingServerEvents()
     val groupStore = InMemoryGroupStore(groups)
     val network = InMemoryNetworkSettingsStore(settings(eulaAccepted, maintenance))

@@ -4,7 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { type Call, serverList } from "@ogcloud/api-client";
 import { expectStatus } from "../api.ts";
-import { kubectl } from "../cluster.ts";
+import { kubectl, SERVERS_NAMESPACE } from "../cluster.ts";
 import { type Suite, suite } from "../suite.ts";
 import type { Target } from "../target.ts";
 import { eventually } from "../wait.ts";
@@ -15,7 +15,6 @@ import { eventually } from "../wait.ts";
 
 const TAKEOVER_LIMIT_MS = 15_000;
 const LEASE = "ogcloud-controller";
-const SERVERS_NAMESPACE = "ogcloud-servers";
 const VALKEY_PODS = "app.kubernetes.io/component=valkey";
 const CONTROLLER_PODS = "app.kubernetes.io/component=controller";
 // Two reconciler intervals (30 s) and a heartbeat deadline (30 s), so a lost server would have been acted on.

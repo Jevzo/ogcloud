@@ -62,7 +62,7 @@ postgres:
   port: 5432
   database: ogcloud
   # PostgreSQL 18 (D-0067), pinned by digest.
-  image: ghcr.io/cloudnative-pg/postgresql:18.6-minimal-trixie@sha256:26d15a12723510b0b416e8aec2bc65f2da7ac9b77ef3182a0911e4b8b991420a
+  image: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie@sha256:ab3f69f6704b134a409636e74c0f7f6c6550826511687d9ae720ff0488612da0
   instances: 3
   storage:
     size: 20Gi
@@ -77,7 +77,7 @@ kafka:
   # On Strimzi in the cluster (D-0021), or an external Kafka at bootstrapServers.
   inCluster: true
   clusterName: ogcloud
-  # The newest Kafka Strimzi 1.3 runs, as the tests use (D-0113).
+  # A Kafka the pinned Strimzi runs, the one the tests use (D-0113).
   version: 4.3.2
   bootstrapServers: ogcloud-kafka-bootstrap:9093
   replicationFactor: 3
@@ -197,7 +197,7 @@ networkPolicies:
   # Addresses of external PostgreSQL, Kafka and Valkey (D-0021).
   externalCidrs: [0.0.0.0/0, "::/0"]
   # Addresses of an external S3 endpoint, e.g. one in a private network. Empty, the pods that use S3 reach any public
-  # address on 443, since a public S3 such as Hetzner Object Storage has no fixed addresses (D-0254).
+  # address, since a public S3 such as Hetzner Object Storage has none fixed (D-0254). Always on the endpoint's port.
   externalS3Cidrs: []
   # Game pods reach Mojang's session servers and services on public :443 (D-0240); false for offline development.
   mojang: true
@@ -211,7 +211,7 @@ monitoring:
   traceSampling: 0.1
 
 infisical:
-  # Our own Deployment (D-0150); v0.167.6, as the tests run it.
+  # Our own Deployment (D-0150), at the version the tests run.
   image: infisical/infisical:v0.167.28@sha256:05737a6b2b5893f153bd7c627abf9c3b318da0ab9dbad7352572fa3b838edf7a
   # TLS in front of Infisical (D-0149).
   ghostunnelImage: ghostunnel/ghostunnel:v1.12.0@sha256:c9d3a309429765bf6259ea292049065987ed25d65de7b2fcad31580ce5b5e6dd
@@ -323,6 +323,9 @@ loadbalancer:
     # Whether a LoadBalancer Service also opens a port on every node, which answers past sourceRanges and most host
     # firewalls. Hetzner's load balancers send players there; k3s's ServiceLB does not need it (D-0290).
     allocateNodePorts: true
+    # Local keeps the address a node port's client has, which PROXY headers are trusted by (trustedProxies); the cloud's
+    # load balancer then sends players only to nodes that run one of these pods. Empty is Kubernetes' default, Cluster.
+    externalTrafficPolicy: ""
     annotations: {}
     # Client CIDRs the Service admits, if the cloud's load balancer honours them; empty admits everyone.
     sourceRanges: []
@@ -457,5 +460,6 @@ bootstrap:
   # The seed (D-0114) is no value, so Helm's release history never holds it (D-0188): the installer applies the
   # Secret ogcloud-seed in the release namespace, with INFISICAL_ADMIN_EMAIL and INFISICAL_ADMIN_PASSWORD for
   # Infisical's super-admin and whatever else to import into Infisical's /seed folder; bootstrap deletes it after
-  # the import. The installer sets its hash here, so a changed seed upgrades the release and reaches bootstrap.
+  # the import. The installer sets a hash of it and of all it applies with it here, so the release upgrades and
+  # bootstrap runs whenever the seed is applied again.
   seedChecksum: ""

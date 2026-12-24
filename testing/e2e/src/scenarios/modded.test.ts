@@ -23,7 +23,7 @@ const LOADERS = [
 ] as const;
 
 for (const loader of LOADERS) {
-  test(`the API moves players to the ${loader.name} backend, whose tablist teams arrive as packets`, async (t) => {
+  test(`the API moves players to the ${loader.name} backend, which shows them in rank teams and rank chat`, async (t) => {
     const players = playersOf(t);
     const first = await join(context.target, playerName("mod"));
     players.push(first);
@@ -36,6 +36,9 @@ for (const loader of LOADERS) {
       `${first.name} to see ${second.name} in a rank team`,
       () => first.bot.teamMap[second.name],
     );
+    second.bot.chat("hello mods");
+    // Vanilla's own line would read "<name> hello mods".
+    await message(first, new RegExp(`(?<!<)${second.name}[^>]*hello mods`));
     await moveTo(context.api, first.name, GROUPS.lobby);
     await moveTo(context.api, second.name, GROUPS.lobby);
   });

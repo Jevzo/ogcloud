@@ -39,15 +39,19 @@ import org.junit.jupiter.api.Test
 import org.springframework.util.unit.DataSize
 import tools.jackson.databind.json.JsonMapper
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.URI
+import java.nio.charset.Charset
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.time.Duration.Companion.seconds
 
 /** Whole imports: the job on PostgreSQL, a local HTTP server as Modrinth and its CDN. */
@@ -290,6 +294,35 @@ class PackImportTest {
         done.message shouldContain "Attempt 3 failed as well: no route"
         done.message.length shouldBeLessThan 3000
         opened shouldBe 3
+    }
+
+    // Such as a stack overflow: the job must hear of it, or it holds one of two slots until the hour is up.
+    @Test
+    fun `an error in the importer ends the attempt like any failure`() {
+        val job = upload(pack(index(listOf(served("mods/a.jar")))))
+
+        val done = Leader { throw StackOverflowError() }.end(job)
+
+        done.state shouldBe JobState.FAILED
+        done.message shouldContain "Attempt 3 failed as well: StackOverflowError"
+    }
+
+    // Older Windows tools write names in the DOS code page, without saying so.
+    @Test
+    fun `a server pack with umlauts from an old Windows zip is read`() {
+        val names = listOf("mods/a.jar", "config/Größe.txt")
+        val zip =
+            ByteArrayOutputStream()
+                .also { out ->
+                    ZipOutputStream(out, Charset.forName("IBM437")).use { zip ->
+                        names.forEach { zip.putNextEntry(ZipEntry(it)) }
+                    }
+                }.toByteArray()
+
+        val job = upload(zip, format = JobKinds.SERVER_PACK)
+
+        Leader().end(job).state shouldBe JobState.SUCCEEDED
+        unpacked(objects.objects.getValue(requireNotNull(store.find(job)).objectKey)).keys shouldBe names.toSet()
     }
 
     @Test

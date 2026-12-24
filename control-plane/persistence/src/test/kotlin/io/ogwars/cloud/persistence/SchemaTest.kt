@@ -13,10 +13,9 @@ class SchemaTest(
     @Autowired private val probe: SchemaVersionProbe,
 ) {
     @Test
-    fun `the probe reports the migrated schema as current`() {
+    fun `the probe reports the migrated schema's version`() {
         probe.requiredVersion shouldBe LATEST_MIGRATION
         probe.appliedVersion() shouldBe LATEST_MIGRATION
-        probe.isCurrent() shouldBe true
     }
 
     @Test

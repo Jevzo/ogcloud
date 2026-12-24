@@ -42,7 +42,7 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
-import { DetailFallback } from "../../detail-fallback.tsx";
+import { DetailFallback, isUnavailable } from "../../detail-fallback.tsx";
 import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
 import { loadFailure } from "../../errors.ts";
 import {
@@ -89,7 +89,7 @@ export function GroupPage() {
   const { groupId } = useParams({ from: "/app/groups/$groupId" });
   const group = useGroupGet(groupId);
 
-  if (group.data === undefined && group.error !== null) {
+  if (isUnavailable(group)) {
     return (
       <DetailFallback
         error={group.error}
@@ -122,9 +122,11 @@ function GroupEditor({ view }: { view: GroupView }) {
   const navigate = useNavigate();
   const canWrite = useCan("groups:write");
   const canRequest = useCan("servers:command");
-  const runtime = useRuntimeList();
+  const canReadRuntimes = useCan("network:read");
+  const runtime = useRuntimeList({ query: { enabled: canReadRuntimes } });
   // Live load comes from the overview, which a role may lack beside groups:read.
   const canSeeLoad = useCan("overview:read");
+  const canReadTemplates = useCan("templates:read");
   const overview = useOverviewGet({
     query: { refetchInterval: LIVE_REFRESH_MS, enabled: canSeeLoad },
   });
@@ -135,11 +137,11 @@ function GroupEditor({ view }: { view: GroupView }) {
   const { section } = useSearch({ from: "/app/groups/$groupId" });
   // Only opens on the tab: writing it back would count as leaving, which unsaved settings question.
   const [tab, setTab] = useState<"settings" | "templates">(
-    section ?? "settings",
+    canReadTemplates ? (section ?? "settings") : "settings",
   );
   const update = useGroupUpdate();
   const live = overview.data?.data.groups.find((group) => group.id === view.id);
-  const outcome = useDetailSave(getGroupGetQueryKey(view.id));
+  const outcome = useDetailSave<GroupView>(getGroupGetQueryKey(view.id));
 
   const { form, changes, saving } = useViewSettingsForm({
     view,
@@ -256,25 +258,30 @@ function GroupEditor({ view }: { view: GroupView }) {
               </EditorForm>
             ),
           },
-          {
-            value: "templates",
-            label: t("groups.detail.templates"),
-            // An upload or import on its way keeps its progress while the settings show.
-            keepMounted: true,
-            content: (
-              <TemplatesPanel
-                groupId={view.id}
-                type={view.type}
-                profile={runtime.data?.data.find(
-                  (profile) => profile.id === view.settings.profileId,
-                )}
-                // Without the live load the warning shows, since a running server cannot be ruled out.
-                staticRunning={
-                  !canSeeLoad || (live?.running ?? 0) + (live?.pending ?? 0) > 0
-                }
-              />
-            ),
-          },
+          ...(canReadTemplates
+            ? [
+                {
+                  value: "templates" as const,
+                  label: t("groups.detail.templates"),
+                  // An upload or import on its way keeps its progress while the settings show.
+                  keepMounted: true,
+                  content: (
+                    <TemplatesPanel
+                      groupId={view.id}
+                      type={view.type}
+                      profile={runtime.data?.data.find(
+                        (profile) => profile.id === view.settings.profileId,
+                      )}
+                      // Without the live load the warning shows, since a running server cannot be ruled out.
+                      staticRunning={
+                        !canSeeLoad ||
+                        (live?.running ?? 0) + (live?.pending ?? 0) > 0
+                      }
+                    />
+                  ),
+                },
+              ]
+            : []),
         ]}
       />
       {actions.dialogs}

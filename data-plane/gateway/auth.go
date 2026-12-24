@@ -62,7 +62,7 @@ func NewAuthenticator(reviewer reviewer, pods pods, namespace string, metrics *M
 }
 
 // Authenticate checks the token with TokenReview and binds it to a live game pod: the pod must exist with
-// the token's uid and carry the controller's labels, so a token of a deleted pod is refused too.
+// the token's uid and carry the controller's labels, so a token of a deleted pod opens nothing either.
 func (a *Authenticator) Authenticate(ctx context.Context) (Peer, error) {
 	token, err := bearer(ctx)
 	if err != nil {
@@ -79,7 +79,11 @@ func (a *Authenticator) Authenticate(ctx context.Context) (Peer, error) {
 		return Peer{}, status.Error(codes.PermissionDenied, "not a game pod's token")
 	}
 	pod, ok := a.pods.Pod(identity.PodName)
-	if !ok || string(pod.UID) != identity.PodUID {
+	if !ok {
+		// The review vouches for the pod, so the cache lags, as after an outage of the API server: worth another try.
+		return Peer{}, status.Error(codes.Unavailable, "the token's pod is not known yet")
+	}
+	if string(pod.UID) != identity.PodUID {
 		return Peer{}, status.Error(codes.PermissionDenied, "the token's pod is gone")
 	}
 	return peerOf(pod)

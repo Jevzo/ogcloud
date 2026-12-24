@@ -14,13 +14,7 @@ import {
   useStore,
 } from "@tanstack/react-form";
 import type { TFunction } from "i18next";
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { textProblem, useTextPreview } from "./texts.ts";
@@ -309,23 +303,68 @@ export function localizeValidation(t: TFunction<"web">): void {
   });
 }
 
-interface SettingsFormOptions<V, S extends object, A> {
+/** [typed] where it differs from [sent], [saved] everywhere else: what was typed while [sent] was on its way stays. */
+function keepEdits<T>(sent: T, typed: T, saved: T): T {
+  if (countChanges(sent, typed) === 0) return saved;
+  if (!isRecord(sent) || !isRecord(typed) || !isRecord(saved)) return typed;
+  return Object.fromEntries(
+    Object.keys(typed).map((key) => [
+      key,
+      keepEdits(sent[key], typed[key], saved[key]),
+    ]),
+  ) as T;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Whether two states show the same on the form, which has no field for maintenance: that has an action of its own. */
+function sameFields(one: object, other: object): boolean {
+  return (
+    countChanges(
+      { ...one, maintenance: null },
+      { ...other, maintenance: null },
+    ) === 0
+  );
+}
+
+/** The version a save must be based on (D-0069); clients and NPCs have none. */
+export function versionOf(view: object): number {
+  return "version" in view && typeof view.version === "number"
+    ? view.version
+    : 0;
+}
+
+interface SettingsFormOptions<
+  V extends object,
+  S extends object,
+  A extends { data: V },
+> {
   view: V;
   settingsOf: (view: V) => S;
   schema: StandardSchemaV1<{ settings: S }>;
   save: (settings: S, base: V) => Promise<A>;
   onSaved: (answer: A) => void;
-  /** `showLatest` makes the form take the newest view the page reads, dropping the edits. */
-  onFailed: (error: unknown, showLatest: () => void) => void;
+  /** `showLatest` makes the form take that view, dropping the edits. */
+  onFailed: (
+    error: unknown,
+    base: V,
+    showLatest: (latest: V) => void,
+  ) => Promise<void>;
 }
 
 /**
  * An in-place editor for a resource's settings: the form, how many values changed and whether it is saving. Edits start
- * from `view`; a newer view replaces it only while nothing is edited, or right after a save, so a refetch never drops
- * edits. `save` gets `base`, the view the edits started from: versioned resources send its version, so a stale save is
- * refused (D-0069, D-0210).
+ * from `view`; a newer view replaces it while nothing is edited, or when it shows the same on the form, as after
+ * maintenance started, so a refetch never drops edits. `save` gets `base`, the view the edits started from: versioned
+ * resources send its version, so a stale save is refused (D-0069, D-0210).
  */
-export function useSettingsForm<V, S extends object, A>({
+export function useSettingsForm<
+  V extends object,
+  S extends object,
+  A extends { data: V },
+>({
   view,
   settingsOf,
   schema,
@@ -333,14 +372,12 @@ export function useSettingsForm<V, S extends object, A>({
   onSaved,
   onFailed,
 }: SettingsFormOptions<V, S, A>) {
-  const [base, setBase] = useState(view);
-  const adoptNext = useRef(false);
-  // Bumped to take the newest view even when the page holds it already, as after a refetch during the edits.
-  const [reloads, setReloads] = useState(0);
-  const showLatest = useCallback(() => {
-    adoptNext.current = true;
-    setReloads((count) => count + 1);
-  }, []);
+  // `seen` is the newest view considered; edits typed since `sent` outlive the start, without it none do.
+  const [start, setStart] = useState<{ base: V; seen: V; sent?: S }>({
+    base: view,
+    seen: view,
+  });
+  const { base, seen } = start;
   const form = useAppForm({
     defaultValues: { settings: settingsOf(base) },
     validators: { onChange: schema },
@@ -349,10 +386,12 @@ export function useSettingsForm<V, S extends object, A>({
     onSubmit: async ({ value }) => {
       try {
         const answer = await save(value.settings, base);
-        adoptNext.current = true;
+        setStart({ base: answer.data, seen: view, sent: value.settings });
         onSaved(answer);
       } catch (error) {
-        onFailed(error, showLatest);
+        await onFailed(error, base, (latest) =>
+          setStart({ base: latest, seen: latest }),
+        );
       }
     },
   });
@@ -360,14 +399,27 @@ export function useSettingsForm<V, S extends object, A>({
     countChanges(settingsOf(base), state.values.settings),
   );
   const saving = useStore(form.store, (state) => state.isSubmitting);
-  // `reloads` re-runs it after a Reload when the page holds the newest view already.
+  // The form takes a new start only once it is rendered, or the form's old defaults would overwrite the kept edits.
+  const filled = useRef(start);
   useEffect(() => {
-    if (view === base || (changes > 0 && !adoptNext.current)) return;
-    adoptNext.current = false;
-    setBase(view);
-    form.reset({ settings: settingsOf(view) });
-  }, [view, base, changes, form, settingsOf, reloads]);
-  return { form, changes, saving, base };
+    if (filled.current === start) return;
+    filled.current = start;
+    const saved = settingsOf(start.base);
+    const typed = form.state.values.settings;
+    form.reset({ settings: saved });
+    if (start.sent !== undefined && countChanges(start.sent, typed) > 0) {
+      const settings = keepEdits(start.sent, typed, saved);
+      form.reset({ settings }, { keepDefaultValues: true });
+    }
+  }, [start, form, settingsOf]);
+  useEffect(() => {
+    if (view === seen || versionOf(view) < versionOf(base)) return;
+    const sent = settingsOf(base);
+    if (changes === 0 || sameFields(sent, settingsOf(view))) {
+      setStart({ base: view, seen: view, sent });
+    }
+  }, [view, seen, base, changes, settingsOf]);
+  return { form, changes, saving };
 }
 
 const settingsField = <S,>(view: { settings: S }): S => view.settings;
@@ -376,7 +428,7 @@ const settingsField = <S,>(view: { settings: S }): S => view.settings;
 export function useViewSettingsForm<
   V extends { settings: S },
   S extends object,
-  A,
+  A extends { data: V },
 >(options: Omit<SettingsFormOptions<V, S, A>, "settingsOf">) {
   return useSettingsForm<V, S, A>({ ...options, settingsOf: settingsField });
 }

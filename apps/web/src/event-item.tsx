@@ -1,9 +1,10 @@
-import { Card, cn } from "@ogcloud/ui";
+import { Card, cn, type TableFailure } from "@ogcloud/ui";
 import { Link } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "./ago.tsx";
+import { LoadFailed } from "./load-failed.tsx";
 import type { ActivitySection } from "./pages/activity/activity-page.tsx";
 
 /** What happened, in a short list of recent events: its icon on a tint, what and why, and when. */
@@ -59,6 +60,7 @@ export function EventsCard({
   empty,
   section,
   loading = false,
+  failure,
   children,
 }: {
   title: string;
@@ -66,6 +68,8 @@ export function EventsCard({
   /** The Activity tab that lists these events in full. */
   section: ActivitySection;
   loading?: boolean;
+  /** Why the events did not load, which [empty] would hide. */
+  failure?: TableFailure | undefined;
   /** The events, as [EventItem]s; none shows [empty]. */
   children: readonly ReactNode[];
 }) {
@@ -83,7 +87,9 @@ export function EventsCard({
         </Link>
       }
     >
-      {children.length === 0 ? (
+      {children.length === 0 && failure !== undefined ? (
+        <LoadFailed failure={failure} />
+      ) : children.length === 0 ? (
         <p className="text-small text-text-3">{loading ? "" : empty}</p>
       ) : (
         <ol className="flex flex-col">{children}</ol>

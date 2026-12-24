@@ -68,7 +68,7 @@ data class AuthProperties(
         val redirectUri: URI,
         /** Synced from Infisical (D-0044). */
         val clientSecret: String,
-        /** Grafana's session ends with its access token, since it gets no refresh token (D-0185). */
+        /** How long its access token lives; the chart ends Grafana's own sessions after the same time (D-0185). */
         val session: Duration = Duration.ofHours(8),
     ) {
         init {

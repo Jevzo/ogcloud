@@ -4,8 +4,10 @@ import java.math.BigDecimal
 
 /** Kubernetes memory quantities such as "1536Mi", "2G" or "1e9", in bytes. */
 object MemoryQuantity {
-    // A number with a binary or decimal suffix, or with a decimal exponent, never both.
-    private val PATTERN = Regex("^(\\d+(?:\\.\\d+)?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|k|M|G|T|P|E)|[eE](-?\\d+))?$")
+    // A number with a binary or decimal suffix, or with a decimal exponent, never both. Bytes in a Long have 19 digits, so
+    // longer numbers and exponents say nothing more, and working out 1e99999999 takes a processor half a minute.
+    private val PATTERN =
+        Regex("^(\\d{1,40}(?:\\.\\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|k|M|G|T|P|E)|[eE](-?\\d{1,2}))?$")
     private val FACTORS =
         mapOf(
             "Ki" to BigDecimal.TWO.pow(10),

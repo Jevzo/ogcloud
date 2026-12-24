@@ -8,9 +8,6 @@ mock_provider "hcloud" {
   mock_resource "hcloud_network_subnet" {
     defaults = { id = "100-10.80.210.0/24" }
   }
-  mock_resource "hcloud_ssh_key" {
-    defaults = { id = "200" }
-  }
   mock_resource "hcloud_load_balancer" {
     defaults = { id = "300", ipv4 = "203.0.113.20", ipv6 = "2001:db8::20" }
   }
@@ -37,7 +34,7 @@ mock_provider "minio" {
 
 override_module {
   target  = module.kube_hetzner
-  outputs = { kubeconfig = "kubeconfig" }
+  outputs = { kubeconfig = "kubeconfig", ssh_key_id = "200" }
 }
 
 override_module {
@@ -91,6 +88,23 @@ run "admits_the_admins_and_the_box_before_lockdown" {
   }
 }
 
+# kube-hetzner cannot take the box's address, unknown before the first apply, so it has firewalls of its own.
+run "admits_the_box_to_every_node" {
+  command = apply
+
+  assert {
+    condition = alltrue([for firewall in hcloud_firewall.vpn_box : toset([
+      for rule in firewall.rule : "${rule.direction} ${rule.protocol} ${rule.port} ${join(",", rule.source_ips)}"
+    ]) == toset(["in tcp 22 203.0.113.5/32", "in tcp 6443 203.0.113.5/32"])])
+    error_message = "the box's firewalls admit anyone else, or anything but SSH and the kube API"
+  }
+
+  assert {
+    condition     = one(hcloud_firewall.vpn_box["game"].apply_to).label_selector == "hcloud/node-group=${var.cluster_name}-game"
+    error_message = "the game nodes the autoscaler adds do not admit the box"
+  }
+}
+
 run "admits_only_the_box_and_break_glass_after_lockdown" {
   command = apply
 
@@ -101,7 +115,7 @@ run "admits_only_the_box_and_break_glass_after_lockdown" {
   }
 
   assert {
-    condition     = output.access.firewall_sources == tolist(["203.0.113.5/32", "192.0.2.9/32"])
+    condition     = output.access.firewall_sources == tolist(["192.0.2.9/32", "203.0.113.5/32"])
     error_message = "after lockdown only the box and the break-glass list reach SSH and the kube API (D-0045)"
   }
 }

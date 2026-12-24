@@ -18,7 +18,7 @@ import { Shield, Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { useDeleteAction } from "../../delete-action.tsx";
-import { DetailFallback } from "../../detail-fallback.tsx";
+import { DetailFallback, isUnavailable } from "../../detail-fallback.tsx";
 import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
 import { contractSchema, useViewSettingsForm } from "../../form.tsx";
 import { MoreMenu } from "../../more-menu.tsx";
@@ -41,7 +41,7 @@ export function PermissionGroupPage() {
   });
   const group = usePermissionGroupGet(permissionGroupId);
 
-  if (group.data === undefined && group.error !== null) {
+  if (isUnavailable(group)) {
     return (
       <DetailFallback
         error={group.error}
@@ -90,7 +90,9 @@ function PermissionGroupEditor({ view }: { view: PermissionGroupView }) {
     remove: () => remove.mutateAsync({ id: view.id }),
     onDeleted: () => void navigate({ to: "/permissions" }),
   });
-  const outcome = useDetailSave(getPermissionGroupGetQueryKey(view.id));
+  const outcome = useDetailSave<PermissionGroupView>(
+    getPermissionGroupGetQueryKey(view.id),
+  );
   const validators = {
     chatPrefix: useTextValidator("CHAT_PREFIX"),
     chatSuffix: useTextValidator("CHAT_SUFFIX"),

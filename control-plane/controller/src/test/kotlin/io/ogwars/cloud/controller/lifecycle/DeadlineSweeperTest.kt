@@ -24,6 +24,7 @@ class DeadlineSweeperTest {
             f.policy,
             f.lifecycle,
             f.pods,
+            f.refusals,
             f.events,
             f.properties,
             f.clock,
@@ -43,6 +44,20 @@ class DeadlineSweeperTest {
             .single()
             .second shouldBe Duration.ZERO
         f.failures.failures(bedwars.id).size shouldBe 1
+    }
+
+    @Test
+    fun `a server Kubernetes never took a pod for ends with the reason`() {
+        val id = f.request(bedwars)
+        f.refusals.refused(bedwars.id, "exceeded quota: game")
+        f.clock.advance(Duration.ofMinutes(6))
+
+        sweeper.runOnce()
+
+        f.state(id) shouldBe null
+        f.events.transitions
+            .last()
+            .third shouldBe "stuck in REQUESTED: exceeded quota: game"
     }
 
     @Test
@@ -135,6 +150,7 @@ class DeadlineSweeperTest {
                 f.policy,
                 f.lifecycle,
                 f.pods,
+                f.refusals,
                 flaky,
                 f.properties,
                 f.clock,

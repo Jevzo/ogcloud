@@ -19,7 +19,7 @@ import { LoadMore } from "../../load-more.tsx";
 import { PAGE_SIZE, usePaged } from "../../paged.ts";
 import { placeholderScaling } from "../../placeholders.ts";
 import { ALL_GROUPS, useGroupFilter } from "../groups/group-filter.tsx";
-import { useBackendGroupIds } from "../groups/group-ids.ts";
+import { useGroupIds } from "../groups/group-ids.ts";
 import { GroupLink } from "../groups/group-status.tsx";
 
 const columns = columnsFor<ScalingLogView>();
@@ -28,7 +28,7 @@ const columns = columnsFor<ScalingLogView>();
 export function ScalingTab() {
   const { t } = useTranslation("web");
   const fetchScaling = useLogScalingHook();
-  const groupIds = useBackendGroupIds();
+  const groupIds = useGroupIds();
   const groupFilter = useGroupFilter(groupIds);
   const { group } = groupFilter;
   const params = group === ALL_GROUPS ? {} : { groupId: group };

@@ -8,6 +8,14 @@ import org.bukkit.entity.Player
 
 /** Runs everything at once on the test thread, with legacy text as 1.8 has it. */
 class InlineLine : BukkitLine {
+    /** What [watchPlayers] would run again and again. */
+    var watch: (Player) -> Unit = {}
+        private set
+
+    override fun watchPlayers(task: (Player) -> Unit) {
+        watch = task
+    }
+
     override fun global(task: Runnable) = task.run()
 
     override fun player(

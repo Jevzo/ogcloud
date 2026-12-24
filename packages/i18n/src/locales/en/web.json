@@ -33,11 +33,11 @@
         "name": "Overview"
       },
       "permissions": {
-        "description": "Ranks and what they allow in game.",
+        "description": "Ranks and what they allow in game; changing covers who holds them.",
         "name": "Permission groups"
       },
       "players": {
-        "description": "Players and their sessions; changing covers ranks, moves and kicks.",
+        "description": "Players and their sessions; changing covers moves and kicks.",
         "name": "Players"
       },
       "privacy": {
@@ -49,7 +49,7 @@
         "name": "Roles"
       },
       "servers": {
-        "description": "Live servers; commands start, stop and kill them and move their players.",
+        "description": "Live servers; commands start, stop and kill them and run console commands.",
         "name": "Servers"
       },
       "templates": {
@@ -171,7 +171,6 @@
     "audit": {
       "action": "Action",
       "actor": "Who",
-      "anyTime": "Any time",
       "details": "Details",
       "empty": "Nothing matches",
       "emptyDescription": "Changes are kept for 90 days by default; loosen the filters to see more.",
@@ -338,6 +337,7 @@
       "done": "Created {{id}}",
       "memory": "Memory",
       "memoryValue": "{{total}} GiB, {{each}} GiB a server",
+      "noRuntimes": "A new group needs a runtime, and your role cannot list them. An owner can add the Network read permission to it.",
       "servers": "Servers",
       "slots": "Player slots",
       "slotsValue": "{{slots}}, {{each}} a server",

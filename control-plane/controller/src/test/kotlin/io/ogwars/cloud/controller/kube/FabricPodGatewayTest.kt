@@ -5,7 +5,11 @@ import io.ogwars.cloud.controller.config.BedrockProperties
 import io.ogwars.cloud.controller.config.PodProperties
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
+import io.fabric8.kubernetes.api.model.Quantity
+import io.fabric8.kubernetes.api.model.ResourceRequirementsBuilder
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -66,6 +70,41 @@ class FabricPodGatewayTest {
             .spec.resources.requests["storage"]
             ?.toString() shouldBe
             "10Gi"
+    }
+
+    @Test
+    fun `a pod Kubernetes refuses comes back with its reason`() {
+        val pod = TestCluster.serverPod(NAMESPACE, "lobby-refused", UUID.randomUUID())
+        pod.spec.containers
+            .first()
+            .resources =
+            ResourceRequirementsBuilder()
+                .addToRequests("cpu", Quantity("2"))
+                .addToLimits("cpu", Quantity("1"))
+                .build()
+
+        shouldThrow<PodRefusedException> { gateway.create(pod) }.message shouldContain "must be less than or equal to"
+    }
+
+    // A STATIC server must not stay down because its storage cannot give the size its group now asks for.
+    @Test
+    fun `a claim that cannot change its size stays as it is, and a new one that is refused says why`() {
+        val builder = PodSpecBuilder(settings, BedrockProperties())
+        val claim = { id: String, size: String ->
+            builder.staticVolumeClaim(group(GroupType.STATIC, id = id).copy(storageSize = size))
+        }
+
+        gateway.ensureVolumeClaim(claim("sized", "10Gi"))
+        gateway.ensureVolumeClaim(claim("sized", "5Gi"))
+
+        client
+            .persistentVolumeClaims()
+            .inNamespace(NAMESPACE)
+            .withName("static-sized")
+            .get()
+            .spec.resources.requests["storage"]
+            ?.toString() shouldBe "10Gi"
+        shouldThrow<PodRefusedException> { gateway.ensureVolumeClaim(claim("unsized", "10 GB")) }
     }
 
     private companion object {

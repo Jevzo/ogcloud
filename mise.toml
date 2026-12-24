@@ -54,7 +54,6 @@ description = "Kotlin format check, compile with warnings as errors, tests, buil
 depends = ["build:login"]
 run = "./gradlew check"
 
-# Artifacts are built here with mise's toolchains and staged in build/images; the platform Dockerfile only copies them.
 [tasks."dev:cluster"]
 description = "Start (or create) the minikube profile OgCloud's dev loop runs on (D-0022, D-0155)"
 run = "minikube start --profile ogcloud --driver docker --cpus 6 --memory 14g --cni calico --container-runtime docker --kubernetes-version v1.37.0"
@@ -73,6 +72,7 @@ run = "tilt ci --timeout 45m"
 description = "Stop the dev loop, delete the minikube profile and its images"
 run = ["tilt down || true", "minikube delete --profile ogcloud"]
 
+# Artifacts are built here with mise's toolchains and staged in build/images; the platform Dockerfile only copies them.
 [tasks."images:stage"]
 description = "Build what the images copy (boot jars, plugins, Go binaries for this machine's architecture) into build/images"
 shell = "bash -c"
@@ -81,7 +81,10 @@ set -euo pipefail
 out=build/images
 rm -rf "$out"
 mkdir -p "$out/plugins"
-./gradlew :control-plane:api:bootJar :control-plane:controller:bootJar :integrations:paper:shadowJar :integrations:legacy-paper:shadowJar :integrations:velocity:shadowJar :integrations:fabric:shadowJar :integrations:neoforge:shadowJar
+# What the plugins, mods and template agents call themselves: the release, or 0.0.0-<tag> for any other image tag.
+version=${VERSION:-dev}
+[[ $version == [0-9]* ]] || version=0.0.0-$version
+./gradlew -PogcloudVersion="$version" :control-plane:api:bootJar :control-plane:controller:bootJar :integrations:paper:shadowJar :integrations:legacy-paper:shadowJar :integrations:velocity:shadowJar :integrations:fabric:shadowJar :integrations:neoforge:shadowJar
 for service in api controller; do
   java -Djarmode=tools -jar "control-plane/$service/build/libs/$service.jar" extract --layers --launcher --destination "$out/$service"
 done
@@ -98,7 +101,7 @@ cp integrations/velocity/build/libs/velocity-all.jar "$out/plugins/ogcloud-veloc
 cp integrations/fabric/build/libs/fabric-all.jar "$out/plugins/ogcloud-fabric.jar"
 cp integrations/neoforge/build/libs/neoforge-all.jar "$out/plugins/ogcloud-neoforge.jar"
 arch=$(docker version --format '{% raw %}{{.Server.Arch}}{% endraw %}')
-build() { (cd data-plane && CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -ldflags="-s -w" "$@"); }
+build() { (cd data-plane && CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -ldflags="-s -w -X main.version=$version" "$@"); }
 for binary in gateway loadbalancer template-loader bootstrap backup; do
   build -o "../$out/linux-$arch/$binary" "./cmd/$binary"
 done
@@ -121,7 +124,7 @@ run = """
 set -euo pipefail
 mise run images:build
 ./gradlew :images:smoke-test:test -Pogcloud.smoke
-for image in api controller gateway loadbalancer template-loader bootstrap backup web; do
+for image in api controller gateway loadbalancer template-loader bootstrap backup web geyser; do
   trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 --quiet "$REGISTRY/$image:$VERSION"
 done
 """
@@ -130,7 +133,6 @@ done
 description = "Format Kotlin sources and Gradle scripts"
 run = "./gradlew spotlessApply"
 
-# go.work modules are listed by `go list -m`; `./...` does not span workspace modules.
 # Every Terraform module and root: format, validate, and the modules' tests (AGENTS.md §11).
 [tasks."check:terraform"]
 description = "terraform fmt, validate and test for every Terraform module and root"
@@ -263,6 +265,7 @@ done
 OGCLOUD_RENDER_PLATFORM_CHARTS=true go -C data-plane test -count=1 -run TestEveryPlatformChartRendersWithItsValues ./deploytest/
 """
 
+# go.work modules are listed by `go list -m`; `./...` does not span workspace modules.
 [tasks."check:go"]
 description = "go vet, tests with -race, golangci-lint and tidy check for every Go module"
 shell = "bash -c"
@@ -272,14 +275,11 @@ for module in $(go list -m -f '{% raw %}{{.Dir}}{% endraw %}'); do
   echo "== $module"
   cd "$module"
   go mod tidy -diff
-  if [ -z "$(go list ./... 2>/dev/null)" ]; then
-    echo "no packages yet, skipping"
-  else
-    # One command per line: set -e ignores a failure inside an && list.
-    go vet ./...
-    go test -race $(go list ./... | grep -v /deploytest$)
-    golangci-lint run ./...
-  fi
+  packages=$(go list ./...)
+  # One command per line: set -e ignores a failure inside an && list.
+  go vet ./...
+  go test -race $(grep -v /deploytest$ <<<"$packages")
+  golangci-lint run ./...
 done
 cd "{{config_root}}/data-plane"
 # These test the chart and the install scripts, whose changes Go's test cache does not see outside the module.
@@ -339,10 +339,6 @@ description = "buf lint and format check for contracts/proto"
 shell = "bash -c"
 run = """
 set -euo pipefail
-if [ -z "$(find contracts/proto -name '*.proto' -print -quit)" ]; then
-  echo "no .proto files yet, skipping"
-  exit 0
-fi
 buf lint
 buf format --diff --exit-code
 # Against the newest release HEAD builds on (D-0225); CI's baseline job checks out every tag.
@@ -368,15 +364,7 @@ run = "pnpm --filter @ogcloud/tokens run generate"
 
 [tasks."gen:proto"]
 description = "Generate Go code from contracts/proto"
-shell = "bash -c"
-run = """
-set -euo pipefail
-if [ -z "$(find contracts/proto -name '*.proto' -print -quit)" ]; then
-  echo "no .proto files yet, skipping"
-  exit 0
-fi
-buf generate
-"""
+run = "buf generate"
 
 [tasks."gen:profiles"]
 description = "Generate the runtime profile catalog from contracts/runtime-profiles.yaml"
@@ -471,9 +459,7 @@ shell = "bash -c"
 run = """
 set -euo pipefail
 for module in $(go list -m -f '{% raw %}{{.Dir}}{% endraw %}'); do
-  if [ -n "$(cd "$module" && go list ./... 2>/dev/null)" ]; then
-    (cd "$module" && govulncheck ./...)
-  fi
+  (cd "$module" && govulncheck ./...)
 done
 # build/charts caches the third-party charts check:chart renders; their operators' RBAC is upstream's, as are the
 # manifests in Terraform's module cache.
@@ -483,8 +469,4 @@ trivy fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 --skip
 
 [tasks."check:actions"]
 description = "Lint GitHub Actions workflows"
-shell = "bash -c"
-run = """
-set -euo pipefail
-if [ -d .github/workflows ]; then actionlint; else echo "no workflows yet, skipping"; fi
-"""
+run = "actionlint"

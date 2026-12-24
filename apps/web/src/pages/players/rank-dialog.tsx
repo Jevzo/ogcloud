@@ -3,6 +3,7 @@ import {
   getPlayerKnownQueryKey,
   getPlayerOnlineQueryKey,
   usePermissionGroupList,
+  usePlayerGet,
   useRankSet,
 } from "@ogcloud/api-client/react";
 import {
@@ -16,7 +17,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionDialog, useOnOpen } from "../../action-dialog.tsx";
-import { useFailureToast } from "../../errors.ts";
+import { loadFailure, useFailureToast } from "../../errors.ts";
+import { LoadFailed } from "../../load-failed.tsx";
 import { invalidatePaths } from "../../queries.ts";
 
 // The API takes v1's duration text (D-0102); whole seconds until the chosen time say the same.
@@ -26,6 +28,12 @@ const SECOND_MS = 1_000;
 function durationUntil(until: Date | null, now: number): string {
   if (until === PERMANENT) return PERMANENT_DURATION;
   return `${Math.max(1, Math.round((until.getTime() - now) / SECOND_MS))}s`;
+}
+
+/** When a rank ends, for a picker that only takes times ahead; one that is over ends no more. */
+function endOf(expiresAt: string | null | undefined): Date | null {
+  const end = expiresAt == null ? PERMANENT : new Date(expiresAt);
+  return end !== PERMANENT && end.getTime() > Date.now() ? end : PERMANENT;
 }
 
 interface RankDialogProps {
@@ -41,12 +49,20 @@ export function RankDialog({ open, onOpenChange, player }: RankDialogProps) {
   const failed = useFailureToast();
   const client = useQueryClient();
   const groups = usePermissionGroupList();
-  const [group, setGroup] = useState(player.permissionGroupId);
-  const [until, setUntil] = useState<Date | null>(PERMANENT);
+  // Starts from the rank as it is, end included, or confirming would make a temporary one permanent.
+  const current = usePlayerGet(player.uuid, { query: { enabled: open } });
+  const [chosenGroup, setGroup] = useState<string>();
+  const [chosenEnd, setUntil] = useState<Date | null>();
   useOnOpen(open, () => {
-    setGroup(player.permissionGroupId);
-    setUntil(PERMANENT);
+    setGroup(undefined);
+    setUntil(undefined);
   });
+  const known = current.data?.data;
+  const group =
+    chosenGroup ?? known?.permissionGroupId ?? player.permissionGroupId;
+  const until =
+    chosenEnd === undefined ? endOf(known?.rankExpiresAt) : chosenEnd;
+  const failure = known === undefined ? loadFailure(current) : undefined;
   const setRank = useRankSet({
     mutation: {
       onSettled: () =>
@@ -86,8 +102,10 @@ export function RankDialog({ open, onOpenChange, player }: RankDialogProps) {
       description={t("players.rank.description")}
       submitLabel={t("players.rank.submit")}
       onSubmit={submit}
+      disabled={known === undefined}
       busy={setRank.isPending}
     >
+      {failure === undefined ? null : <LoadFailed failure={failure} />}
       <Field label={t("players.rank.group")}>
         {(control) => (
           <Select

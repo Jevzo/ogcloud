@@ -110,7 +110,9 @@ class OAuthClientAdministrationTest(
                 listOf("groups:read"),
             ).statusCode() shouldBe
             UNAUTHORIZED
-        oauth.call("DELETE", "$CLIENTS/${FirstPartyClients.WEB}", ownerToken).statusCode() shouldBe CONFLICT
+        listOf(FirstPartyClients.WEB, FirstPartyClients.GRAFANA).forEach {
+            oauth.call("DELETE", "$CLIENTS/$it", ownerToken).statusCode() shouldBe CONFLICT
+        }
     }
 
     private fun client(scopes: List<String>) = mapOf("name" to "CI pipeline", "scopes" to scopes)

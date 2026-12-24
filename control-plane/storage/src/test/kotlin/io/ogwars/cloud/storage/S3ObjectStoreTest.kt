@@ -1,7 +1,9 @@
 package io.ogwars.cloud.storage
 
+import com.sun.net.httpserver.HttpServer
 import io.kotest.assertions.throwables.shouldThrowAny
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.longs.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.AfterAll
@@ -10,12 +12,16 @@ import org.junit.jupiter.api.TestInstance
 import org.testcontainers.containers.GenericContainer
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.OutputStream
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.random.Random
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -25,7 +31,6 @@ class S3ObjectStoreTest {
     private val admin = seaweed.s3Admin().also { client -> client.createBucket { it.bucket(BUCKET) } }
 
     private val store = S3ObjectStore(settings(TEST_SECRET_KEY))
-    private val http = HttpClient.newHttpClient()
 
     @AfterAll
     fun stop() {
@@ -55,18 +60,41 @@ class S3ObjectStoreTest {
         download("templates/smp/1.tar.gz") shouldBe data.toList()
     }
 
+    // Closing the SDK's stream reads the rest first: gigabytes, for a browser that closed the tab.
     @Test
-    fun `presigned links work without credentials`() {
-        val upload = store.presignUpload("runtime/velocity/ViaVersion.jar", Duration.ofMinutes(5))
-        http
-            .send(
-                HttpRequest.newBuilder(upload).PUT(HttpRequest.BodyPublishers.ofString("jar")).build(),
-                HttpResponse.BodyHandlers.discarding(),
-            ).statusCode() shouldBe 200
+    fun `a download whose reader leaves is not read to its end`() {
+        val sent = AtomicLong()
+        val ended = CountDownLatch(1)
+        val bucket =
+            HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
+                createContext("/") { exchange ->
+                    try {
+                        exchange.sendResponseHeaders(200, ARCHIVE_CHUNKS * CHUNK.size)
+                        repeat(ARCHIVE_CHUNKS.toInt()) {
+                            exchange.responseBody.write(CHUNK)
+                            sent.addAndGet(CHUNK.size.toLong())
+                        }
+                    } finally {
+                        ended.countDown()
+                        exchange.close()
+                    }
+                }
+                start()
+            }
+        val gone =
+            object : OutputStream() {
+                override fun write(byte: Int) = throw IOException("client left")
+            }
 
-        val download = store.presignDownload("runtime/velocity/ViaVersion.jar", Duration.ofMinutes(5))
-        http.send(HttpRequest.newBuilder(download).GET().build(), HttpResponse.BodyHandlers.ofString()).body() shouldBe
-            "jar"
+        try {
+            S3ObjectStore(settings(TEST_SECRET_KEY, URI("http://localhost:${bucket.address.port}"))).use {
+                shouldThrowAny { it.download("templates/smp/large.tar.gz", gone) }
+            }
+            ended.await(WAIT_SECONDS, TimeUnit.SECONDS) shouldBe true
+            sent.get() shouldBeLessThan ARCHIVE_CHUNKS * CHUNK.size / 2
+        } finally {
+            bucket.stop(0)
+        }
     }
 
     @Test
@@ -84,16 +112,18 @@ class S3ObjectStoreTest {
         }
     }
 
-    private fun settings(secret: String) =
-        S3Settings(
-            endpoint,
-            TEST_REGION,
-            BUCKET,
-            TEST_ACCESS_KEY,
-            secret,
-            pathStyle = true,
-            partSizeBytes = S3Settings.MIN_PART_SIZE,
-        )
+    private fun settings(
+        secret: String,
+        at: URI = endpoint,
+    ) = S3Settings(
+        at,
+        TEST_REGION,
+        BUCKET,
+        TEST_ACCESS_KEY,
+        secret,
+        pathStyle = true,
+        partSizeBytes = S3Settings.MIN_PART_SIZE,
+    )
 
     private fun download(key: String): List<Byte> =
         ByteArrayOutputStream()
@@ -104,5 +134,10 @@ class S3ObjectStoreTest {
 
     private companion object {
         const val BUCKET = TEST_BUCKET
+        const val WAIT_SECONDS = 10L
+
+        /** 256 MiB in chunks of 1 MiB, more than any socket buffer takes. */
+        const val ARCHIVE_CHUNKS = 256L
+        val CHUNK = ByteArray(1024 * 1024)
     }
 }

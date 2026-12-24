@@ -12,8 +12,7 @@ import (
 	"testing"
 )
 
-// baseRefEnv names the release the chart must upgrade from; by default the last pushed state, the closest N-1 until
-// tags exist (D-0172).
+// baseRefEnv names the release the chart must upgrade from; by default the newest one before this commit (D-0247).
 const baseRefEnv = "OGCLOUD_CHART_BASE"
 
 // Kubernetes refuses to change these on an existing object, so a chart that changes them cannot upgrade a release
@@ -29,13 +28,22 @@ var immutable = map[string][][]string{
 func TestTheChartChangesNoFieldAnUpgradeCannotChange(t *testing.T) {
 	ref := os.Getenv(baseRefEnv)
 	if ref == "" {
-		ref = "origin/v2"
+		tag, err := exec.CommandContext(t.Context(), "git", "describe", "--tags", "--abbrev=0", "--match", "v2.*", "HEAD^").Output()
+		if err != nil {
+			t.Skipf("no release tag in this clone; set %s to the release to upgrade from", baseRefEnv)
+		}
+		ref = strings.TrimSpace(string(tag))
 	}
 	if err := exec.CommandContext(t.Context(), "git", "rev-parse", "--verify", "-q", ref+"^{commit}").Run(); err != nil {
 		t.Skipf("%s is not in this clone; set %s to the release to upgrade from", ref, baseRefEnv)
 	}
 	base := baseChart(t, ref)
-	for _, values := range []string{"minikube.yaml", "hetzner.yaml", "external.yaml"} {
+	files, err := filepath.Glob(filepath.Join(chartDir, "ci", "*.yaml"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("the chart's value sets: %v, %v", files, err)
+	}
+	for _, file := range files {
+		values := filepath.Base(file)
 		t.Run(values, func(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(base, "ci", values)); err != nil {
 				t.Skipf("%s has no %s", ref, values)

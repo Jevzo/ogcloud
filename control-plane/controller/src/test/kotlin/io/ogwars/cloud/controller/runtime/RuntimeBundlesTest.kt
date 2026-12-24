@@ -9,6 +9,7 @@ import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.job.Job
 import io.ogwars.cloud.domain.job.JobKinds
+import io.ogwars.cloud.domain.job.JobState
 import io.ogwars.cloud.domain.runtime.Platform
 import io.ogwars.cloud.domain.runtime.RuntimeProfiles
 import io.ogwars.cloud.domain.store.JobStore
@@ -151,6 +152,21 @@ class RuntimeBundlesTest {
         objects.objects.size shouldBe 4
         jobs.findActive().map { it.kind to it.payload[JobKinds.PROFILE_ID] } shouldContainExactly
             listOf(JobKinds.BUNDLE_ROLLOUT to "velocity-4.3.0")
+    }
+
+    // A running rollout has replaced servers already, and those got the bundle from before the second change.
+    @Test
+    fun `a bundle that changes again while its rollout runs gets another rollout`() {
+        bundles.runOnce()
+        f.request(group(GroupType.PROXY, id = "proxy"))
+        Files.writeString(pluginsDir.resolve("ogcloud-velocity.jar"), "ogcloud-2")
+        bundles.runOnce()
+        jobs.update(jobs.findActive().single().copy(state = JobState.RUNNING))
+
+        Files.writeString(pluginsDir.resolve("ogcloud-velocity.jar"), "ogcloud-3")
+        bundles.runOnce()
+
+        jobs.findActive().map { it.state } shouldContainExactlyInAnyOrder listOf(JobState.RUNNING, JobState.QUEUED)
     }
 
     // A network may name a build by a link whose bytes change, such as "latest" (D-0284).

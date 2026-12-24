@@ -174,12 +174,15 @@ function TotpSetupDialog({ open, onClose }: CodeDialogProps) {
   const failed = useFailureToast();
   const [password, setPassword] = useState("");
   const [enrollment, setEnrollment] = useState<TotpEnrollment | null>(null);
+  const start = useMeStartTotp();
+  const { reset: dropAnswer } = start;
+  // An answer that comes after the dialog closed is dropped, or the next opening would skip the password.
   const forget = useCallback(() => {
+    dropAnswer();
     setPassword("");
     setEnrollment(null);
-  }, []);
+  }, [dropAnswer]);
   const { code, setCode, close, finish } = useCodeDialog(onClose, forget);
-  const start = useMeStartTotp();
   const confirm = useMeConfirmTotp();
   // Each start makes a new secret; nothing is enrolled until a code confirms it.
   const begin = () =>

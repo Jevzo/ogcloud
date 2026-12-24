@@ -72,8 +72,8 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
 
 - The API runs the Flyway migrations when it starts (D-0009). The controller stays unready until the schema has the
   version it was built for, so it never runs against an old schema.
-- New plugins or configs in a runtime bundle make the controller replace that profile's servers through a rollout
-  job (D-0079). New server images matter only for profiles that name them.
+- Every release brings new plugins, whose version is the release's, so the controller replaces each profile's servers
+  through a rollout job (D-0079); the replacements also run the release's server images.
 - Upgrading from 2.0.0-alpha.1 or older moves every in-game text from `&` colour codes to the tag format (D-0200,
   D-0201): migration V5 rewrites the stored network settings, permission groups and NPC titles and subtitles, turns
   the groups' name colours into name formats with `{name}` (D-0203), and the `%name%` placeholders of the tablist

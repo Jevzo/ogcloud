@@ -30,6 +30,7 @@ import { useConfirmFailure } from "../../errors.ts";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
+import { useBackendGroupIds } from "../groups/group-ids.ts";
 import { CommandDialog } from "./command-dialog.tsx";
 import { KickPlayersDialog } from "./kick-players-dialog.tsx";
 import { MovePlayersDialog } from "./move-players-dialog.tsx";
@@ -49,7 +50,7 @@ export type ServerAction =
  * A server's actions with their dialogs (D-0210): stopping asks first, killing wants the server's name typed, pushing
  * its files makes a new template version. The servers list and a server's page share them.
  */
-export function useServerActions(groupIds: readonly string[]): {
+export function useServerActions(): {
   actionsFor: (server: ServerRef) => RowActions;
   open: (action: ServerAction, server: ServerRef) => void;
   can: { command: boolean; players: boolean; push: boolean };
@@ -60,6 +61,7 @@ export function useServerActions(groupIds: readonly string[]): {
   const keepOpen = useConfirmFailure();
   const navigate = useNavigate();
   const client = useQueryClient();
+  const backendGroupIds = useBackendGroupIds();
   const can = {
     command: useCan("servers:command"),
     players: useCan("players:write"),
@@ -187,7 +189,7 @@ export function useServerActions(groupIds: readonly string[]): {
           open={isOpen("move")}
           onOpenChange={close}
           server={{ id: server.id, name, groupId: server.groupId }}
-          groupIds={groupIds}
+          groupIds={backendGroupIds}
         />
         <KickPlayersDialog
           open={isOpen("kick")}

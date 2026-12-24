@@ -33,8 +33,6 @@ class SchemaVersionProbe(
             .maxOrNull()
     }
 
-    fun isCurrent(): Boolean = (appliedVersion() ?: 0) >= requiredVersion
-
     private fun versionOf(fileName: String): Int =
         VERSIONED
             .matchEntire(fileName)

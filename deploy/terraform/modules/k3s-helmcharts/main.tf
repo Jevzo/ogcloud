@@ -54,11 +54,18 @@ locals {
     stringData = var.seed
   }
 
-  # The seed's hash as OgCloud's last values file: a changed seed changes the values Secret, so helm-controller
-  # upgrades the release and bootstrap imports it (D-0188).
+  # Every manifest that is not OgCloud's own, by file name.
+  platform_documents = merge(
+    { for name, manifest in data.http.manifest : "manifest-${name}.yaml" => manifest.response_body },
+    { for name, chart in local.platform_charts : "helmchart-${name}.yaml" => yamlencode(chart) },
+    { for name, config in local.chart_configs : "helmchartconfig-${name}.yaml" => yamlencode(config) },
+  )
+
+  # A hash as OgCloud's last values file, so that helm-controller upgrades the release and bootstrap runs: with a
+  # changed seed to import it (D-0188), with any other changed document to delete the seed that came with it.
   values = concat(
     var.ogcloud_values,
-    length(var.seed) > 0 ? [yamlencode({ bootstrap = { seedChecksum = sha256(jsonencode(var.seed)) } })] : [],
+    length(var.seed) > 0 ? [yamlencode({ bootstrap = { seedChecksum = sha256(jsonencode([var.seed, local.platform_documents])) } })] : [],
   )
   value_keys = [for index in range(length(local.values)) : "values-${index}.yaml"]
 
@@ -92,9 +99,7 @@ locals {
   # Every manifest to apply at once, by file name.
   documents = merge(
     { "namespace.yaml" = yamlencode(local.namespace) },
-    { for name, manifest in data.http.manifest : "manifest-${name}.yaml" => manifest.response_body },
-    { for name, chart in local.platform_charts : "helmchart-${name}.yaml" => yamlencode(chart) },
-    { for name, config in local.chart_configs : "helmchartconfig-${name}.yaml" => yamlencode(config) },
+    local.platform_documents,
     { "ogcloud-values.yaml" = yamlencode(local.ogcloud_values), "helmchart-ogcloud.yaml" = yamlencode(local.ogcloud) },
     length(var.seed) > 0 ? { "ogcloud-seed.yaml" = yamlencode(local.seed) } : {},
   )

@@ -31,6 +31,7 @@ export const GroupSettingsFields = withFieldGroup({
   }) {
     const { t } = useTranslation("web");
     const role = type === "PROXY" ? "PROXY" : "BACKEND";
+    const offered = profiles.filter((profile) => profile.role === role);
     // The catalog's minimum limit for the chosen profile (D-0177, D-0271); the API refuses less.
     const memoryLimitHint = (profile: RuntimeProfileView | undefined) => {
       const minimum = profile?.minimumMemoryBytes;
@@ -51,15 +52,20 @@ export const GroupSettingsFields = withFieldGroup({
                 label={t("groups.form.profile")}
                 hint={t("groups.form.profileHint")}
                 placeholder={t("groups.form.pickProfile")}
-                options={profiles
-                  .filter((profile) => profile.role === role)
-                  .map((profile) => ({
+                options={[
+                  ...offered.map((profile) => ({
                     value: profile.id,
                     label: profile.id,
                     hint: t("groups.form.profileJava", {
                       java: profile.javaVersion,
                     }),
-                  }))}
+                  })),
+                  // The group's own runtime shows even to a role that may not read the runtimes.
+                  ...(field.state.value === "" ||
+                  offered.some(({ id }) => id === field.state.value)
+                    ? []
+                    : [{ value: field.state.value, label: field.state.value }]),
+                ]}
               />
             )}
           </group.AppField>

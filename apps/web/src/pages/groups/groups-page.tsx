@@ -30,6 +30,7 @@ import { DetailRow } from "../../details.tsx";
 import { loadFailure } from "../../errors.ts";
 import { useHeld } from "../../held.ts";
 import { Load, ServerCount } from "../../load.tsx";
+import { useCan } from "../../permissions.ts";
 import {
   placeholderGroup,
   placeholderGroupOverview,
@@ -47,10 +48,12 @@ import {
 /** A group's settings with what runs of it right now. */
 interface GroupRow {
   view: GroupView;
-  live: GroupOverview;
+  /** Nothing while the overview is unknown: its read failed, or the role may not make it. */
+  live: GroupOverview | undefined;
 }
 
 const columns = columnsFor<GroupRow>();
+const UNKNOWN = "—";
 const PLACEHOLDER_ROW: GroupRow = {
   view: placeholderGroup,
   live: placeholderGroupOverview,
@@ -67,7 +70,8 @@ export function GroupsPage() {
   const { t } = useTranslation("web");
   const navigate = useNavigate();
   const groups = useGroupList();
-  const overview = useOverviewGet();
+  const canSeeLoad = useCan("overview:read");
+  const overview = useOverviewGet({ query: { enabled: canSeeLoad } });
   const deleted = useGroupDeleted();
   const actions = useGroupActions();
   const [opened, setOpened] = useState<string | null>(null);
@@ -75,25 +79,22 @@ export function GroupsPage() {
   const [state, setState] = useState<StateFilter>(ANY);
   const [type, setType] = useState<TypeFilter>(ANY);
 
-  const live = new Map(
-    (overview.data?.data.groups ?? []).map((group) => [group.id, group]),
-  );
+  const loads = overview.data?.data.groups;
   const rows: GroupRow[] = (groups.data?.data ?? []).map((view) => ({
     view,
-    live: live.get(view.id) ?? {
-      id: view.id,
-      type: view.type,
-      maintenance: view.settings.maintenance,
-      crashLoopPaused: false,
-      ...NO_LOAD,
-    },
+    // A group made after the overview was read runs nothing yet.
+    live:
+      loads === undefined
+        ? undefined
+        : (loads.find((group) => group.id === view.id) ?? stateOf(view)),
   }));
 
   const query = search.trim().toLowerCase();
   const shown = rows.filter(
     (row) =>
       (query === "" || row.view.id.includes(query)) &&
-      (state === ANY || statusOf(row.live) === state) &&
+      (state === ANY ||
+        (row.live !== undefined && statusOf(row.live) === state)) &&
       (type === ANY || row.view.type === type),
   );
   const filtered = query !== "" || state !== ANY || type !== ANY;
@@ -115,26 +116,22 @@ export function GroupsPage() {
           t("groups.columns.profile"),
           (row) => row.view.settings.profileId,
         ),
-        columns.accessor("live.running", {
-          header: () => t("groups.columns.servers"),
-          meta: { numeric: true },
-          cell: (cell) => (
-            <ServerCount
-              running={cell.getValue()}
-              pending={cell.row.original.live.pending}
-            />
-          ),
-        }),
-        columns.accessor("live.players", {
-          header: () => t("groups.columns.players"),
-          meta: { numeric: true },
-          cell: (cell) => (
-            <Load
-              value={cell.getValue()}
-              max={cell.row.original.live.capacity}
-            />
-          ),
-        }),
+        ...(canSeeLoad
+          ? [
+              columns.accessor((row) => row.live?.running, {
+                id: "servers",
+                header: () => t("groups.columns.servers"),
+                meta: { numeric: true },
+                cell: (cell) => <Servers live={cell.row.original.live} />,
+              }),
+              columns.accessor((row) => row.live?.players, {
+                id: "players",
+                header: () => t("groups.columns.players"),
+                meta: { numeric: true },
+                cell: (cell) => <Players live={cell.row.original.live} />,
+              }),
+            ]
+          : []),
         columns.accessor("view.settings.scaling", {
           header: () => t("groups.columns.scaling"),
           enableSorting: false,
@@ -148,13 +145,17 @@ export function GroupsPage() {
             </span>
           ),
         }),
-        columns.display({
-          id: "status",
-          header: () => t("groups.columns.state"),
-          cell: (cell) => <GroupStatusBadge group={cell.row.original.live} />,
-        }),
+        ...(canSeeLoad
+          ? [
+              columns.display({
+                id: "status",
+                header: () => t("groups.columns.state"),
+                cell: (cell) => <Status live={cell.row.original.live} />,
+              }),
+            ]
+          : []),
       ]),
-    [t],
+    [t, canSeeLoad],
   );
 
   const removed = deleted.data?.data ?? [];
@@ -185,15 +186,17 @@ export function GroupsPage() {
             : undefined
         }
       >
-        <Segmented
-          label={t("groups.filters.state")}
-          options={STATE_FILTERS.map((value) => ({
-            value,
-            label: t(`groups.filters.states.${value}`),
-          }))}
-          value={state}
-          onValueChange={setState}
-        />
+        {canSeeLoad ? (
+          <Segmented
+            label={t("groups.filters.state")}
+            options={STATE_FILTERS.map((value) => ({
+              value,
+              label: t(`groups.filters.states.${value}`),
+            }))}
+            value={state}
+            onValueChange={setState}
+          />
+        ) : null}
         <Select
           className="w-40"
           aria-label={t("groups.filters.type")}
@@ -224,9 +227,9 @@ export function GroupsPage() {
           columns={groupColumns}
           getRowId={(row) => row.view.id}
           placeholder={PLACEHOLDER_ROW}
-          actions={(row) => actions.actionsFor(row.live)}
+          actions={(row) => actions.actionsFor(row.live ?? stateOf(row.view))}
           onRowOpen={(row) => setOpened(row.view.id)}
-          loading={groups.isPending}
+          loading={groups.isPending || overview.isLoading}
           empty={
             rows.length === 0 ? (
               <EmptyState
@@ -289,6 +292,39 @@ export function GroupsPage() {
   );
 }
 
+/** What is known of a group from its settings alone. */
+function stateOf(view: GroupView): GroupOverview {
+  return {
+    id: view.id,
+    type: view.type,
+    maintenance: view.settings.maintenance,
+    crashLoopPaused: false,
+    ...NO_LOAD,
+  };
+}
+
+type Live = Pick<GroupRow, "live">;
+
+function Servers({ live }: Live) {
+  return live === undefined ? (
+    UNKNOWN
+  ) : (
+    <ServerCount running={live.running} pending={live.pending} />
+  );
+}
+
+function Players({ live }: Live) {
+  return live === undefined ? (
+    UNKNOWN
+  ) : (
+    <Load value={live.players} max={live.capacity} />
+  );
+}
+
+function Status({ live }: Live) {
+  return live === undefined ? UNKNOWN : <GroupStatusBadge group={live} />;
+}
+
 /** A group's key facts beside the list, and the way to its page (D-0231). */
 function GroupDrawer({
   row: current,
@@ -307,7 +343,7 @@ function GroupDrawer({
     <RecordDrawer
       open={current !== null}
       title={view.id}
-      badges={<GroupStatusBadge group={live} />}
+      badges={live === undefined ? undefined : <Status live={live} />}
       onClose={onClose}
       onOpenPage={() =>
         void navigate({ to: "/groups/$groupId", params: { groupId: view.id } })
@@ -319,12 +355,16 @@ function GroupDrawer({
       <DetailRow label={t("groups.columns.profile")}>
         <span className="font-mono text-mono">{view.settings.profileId}</span>
       </DetailRow>
-      <DetailRow label={t("groups.columns.servers")}>
-        <ServerCount running={live.running} pending={live.pending} />
-      </DetailRow>
-      <DetailRow label={t("groups.columns.players")}>
-        <Load value={live.players} max={live.capacity} />
-      </DetailRow>
+      {live === undefined ? null : (
+        <>
+          <DetailRow label={t("groups.columns.servers")}>
+            <Servers live={live} />
+          </DetailRow>
+          <DetailRow label={t("groups.columns.players")}>
+            <Players live={live} />
+          </DetailRow>
+        </>
+      )}
       <DetailRow label={t("groups.columns.scaling")}>
         {t("groups.range", {
           min: view.settings.scaling.minOnline,

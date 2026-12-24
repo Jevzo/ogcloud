@@ -199,9 +199,16 @@ func TestGeyserGoesByTheNetworksName(t *testing.T) {
 	}
 }
 
+// The chart's own default is an empty list, with which every join would fail.
+func TestBedrockWithoutAnAddressIsRefused(t *testing.T) {
+	_, err := helmTemplate(t, []string{bedrockValues, valuesFile(t, "bedrock: {advertiseAddresses: []}")})
+	if want := "advertiseAddresses is required"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("rendered, or failed without %q: %v", want, err)
+	}
+}
+
 func TestHalfSetBedrockIsRefused(t *testing.T) {
 	for name, test := range map[string]struct{ set, want string }{
-		"no address":        {"bedrock.advertiseAddresses=null", "advertiseAddresses is required"},
 		"no hash":           {"bedrock.geyser.sha256=", "bedrock.geyser needs both"},
 		"no Floodgate url":  {"bedrock.floodgate.url=", "bedrock.floodgate needs both"},
 		"plain HTTP":        {"bedrock.geyser.url=http://download.example.com/geyser.jar", "url"},

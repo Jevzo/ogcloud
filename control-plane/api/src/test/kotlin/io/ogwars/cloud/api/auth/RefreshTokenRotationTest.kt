@@ -13,6 +13,7 @@ import org.springframework.security.oauth2.server.authorization.InMemoryOAuth2Au
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient
+import org.springframework.transaction.support.TransactionOperations
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -34,7 +35,13 @@ class RefreshTokenRotationTest {
             override fun authorizationOf(tokenHash: String): String? = remembered[tokenHash]?.first
         }
     private val delegate = InMemoryOAuth2AuthorizationService()
-    private val service = RefreshTokenRotation(delegate, rotated, Clock.fixed(now, ZoneOffset.UTC))
+    private val service =
+        RefreshTokenRotation(
+            delegate,
+            rotated,
+            Clock.fixed(now, ZoneOffset.UTC),
+            TransactionOperations.withoutTransaction(),
+        ) { delegate.findById(it) != null }
     private val first = authorization(refresh("first", expiresIn = Duration.ofDays(30)))
 
     @Test
