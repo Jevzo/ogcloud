@@ -18,6 +18,13 @@ import { TYPING_PAUSE_MS, useDebounced } from "./debounce.ts";
 
 const PREVIEW_KEY = "text-preview";
 
+/** Checks and previews of one text share an answer. */
+const previewKey = (
+  field: TextPreviewRequestField,
+  text: string,
+  values?: PlaceholderValues,
+) => [PREVIEW_KEY, field, text, values ?? null];
+
 /** Plain text for some placeholders in place of the API's samples, such as a player's name (D-0238). */
 export type PlaceholderValues = Readonly<Record<string, string>>;
 
@@ -46,7 +53,7 @@ function cached(
   text: string,
 ) {
   return client.fetchQuery({
-    queryKey: [PREVIEW_KEY, field, text],
+    queryKey: previewKey(field, text),
     queryFn: () => preview(field, text),
     staleTime: Number.POSITIVE_INFINITY,
   });
@@ -61,7 +68,7 @@ export function useTextPreview(
   const preview = usePreview();
   const settled = useDebounced(text, TYPING_PAUSE_MS);
   return useQuery({
-    queryKey: [PREVIEW_KEY, field, settled, values ?? null],
+    queryKey: previewKey(field, settled, values),
     queryFn: () => preview(field, settled, values),
     placeholderData: keepPreviousData,
     staleTime: Number.POSITIVE_INFINITY,

@@ -15,6 +15,7 @@ export async function uploadWithProgress<T>(
   signal?: AbortSignal,
 ): Promise<T> {
   const call = await callOptions(connection);
+  signal?.throwIfAborted();
   return new Promise<T>((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("POST", `${call.origin ?? ""}${path}`);
