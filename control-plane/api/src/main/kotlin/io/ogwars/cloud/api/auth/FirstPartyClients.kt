@@ -49,7 +49,7 @@ class FirstPartyClients(
 
     /**
      * Grafana signs people in with the code flow and its secret and reads their role from the ID token. It gets no
-     * refresh token, so its session lasts as long as its access token, which opens nothing on the API (D-0185).
+     * refresh token, and its access token opens nothing on the API (D-0185).
      */
     private fun grafana(grafana: AuthProperties.Grafana): RegisteredClient =
         RegisteredClient
