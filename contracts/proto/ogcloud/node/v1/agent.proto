@@ -36,7 +36,10 @@ message BundleArtifact {
   Download download = 2;
 }
 
-message CreateTemplateUploadRequest {}
+message CreateTemplateUploadRequest {
+  // The archive's exact size, which the URL is signed for: it takes no other length (D-0295).
+  uint64 size_bytes = 1;
+}
 
 message CreateTemplateUploadResponse {
   string upload_id = 1;

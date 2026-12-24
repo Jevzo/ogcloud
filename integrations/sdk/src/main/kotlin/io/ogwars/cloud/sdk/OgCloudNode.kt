@@ -26,7 +26,10 @@ interface OgCloudNode {
 
     fun findPlayer(name: String): CompletableFuture<Optional<PlayerLocation>>
 
-    /** Starts a server of the group and completes with its id; fails with [OgCloudException] when refused or offline. */
+    /**
+     * Starts a server of the group and completes with its id. Fails with [OgCloudException] when this node is not
+     * connected, asked too often, or the group runs its maximum of servers already.
+     */
     fun requestServer(groupId: String): CompletableFuture<String>
 
     /**

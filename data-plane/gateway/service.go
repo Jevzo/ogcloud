@@ -67,7 +67,7 @@ type TemplateRegistry interface {
 // Presigner signs object-storage URLs, so pods never hold storage credentials (D-0010).
 type Presigner interface {
 	Get(ctx context.Context, key string) (string, error)
-	Put(ctx context.Context, key string) (string, error)
+	Put(ctx context.Context, key string, size int64) (string, error)
 }
 
 // Dependencies are what the gateway's parts share.

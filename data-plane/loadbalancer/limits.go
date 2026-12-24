@@ -4,21 +4,21 @@ import (
 	"net/netip"
 	"sync"
 	"time"
+
+	"github.com/jevzo/ogcloud/data-plane/pkg/tokenbucket"
 )
 
 // Limits bound what one client may hold and open (D-0118): an IPv4 address, or an IPv6 network.
 type Limits struct {
 	// Open connections per address.
 	Open int
-	// New connections per second per address, from a bucket of Burst tokens.
-	Rate  float64
-	Burst float64
+	// New connections per address.
+	New tokenbucket.Limits
 }
 
 type client struct {
-	open     int
-	tokens   float64
-	refilled time.Time
+	open   int
+	opened tokenbucket.Bucket
 }
 
 const (
@@ -51,15 +51,12 @@ func (l *limiter) acquire(addr netip.Addr, now time.Time) (func(), bool) {
 	}
 	c, ok := l.byAddr[addr]
 	if !ok {
-		c = &client{tokens: l.limits.Burst, refilled: now}
+		c = &client{}
 		l.byAddr[addr] = c
 	}
-	c.tokens = min(l.limits.Burst, c.tokens+now.Sub(c.refilled).Seconds()*l.limits.Rate)
-	c.refilled = now
-	if c.open >= l.limits.Open || c.tokens < 1 {
+	if c.open >= l.limits.Open || !c.opened.Take(l.limits.New, now) {
 		return nil, false
 	}
-	c.tokens--
 	c.open++
 	var once sync.Once
 	return func() {
@@ -74,9 +71,8 @@ func (l *limiter) acquire(addr netip.Addr, now time.Time) (func(), bool) {
 // sweep forgets clients without connections whose budget has refilled. The caller holds the lock.
 func (l *limiter) sweep(now time.Time) {
 	l.swept = now
-	refill := time.Duration(l.limits.Burst / l.limits.Rate * float64(time.Second))
 	for addr, c := range l.byAddr {
-		if c.open == 0 && now.Sub(c.refilled) >= refill {
+		if c.open == 0 && c.opened.Idle(l.limits.New, now) {
 			delete(l.byAddr, addr)
 		}
 	}

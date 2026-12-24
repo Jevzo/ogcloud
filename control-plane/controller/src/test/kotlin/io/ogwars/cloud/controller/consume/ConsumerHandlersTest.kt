@@ -27,7 +27,7 @@ class ConsumerHandlersTest {
     private val f = LifecycleFixture(listOf(lobby, bedwars, smp))
     private val events = Events(f.clock)
     private val sessions = ValkeySessionStore(TestValkey.connection)
-    private val commands = ServerCommandHandler(f.lifecycle, f.groupStore)
+    private val commands = ServerCommandHandler(f.lifecycle, f.groupStore, f.servers)
     private val heartbeats = HeartbeatHandler(f.lifecycle)
     private val gameStates = GameStateHandler(f.lifecycle, f.network)
     private val activity = PlayerActivityHandler(sessions)
@@ -41,6 +41,19 @@ class ConsumerHandlersTest {
 
         f.state(id) shouldBe ServerState.REQUESTED
         f.events.transitions.size shouldBe 1
+    }
+
+    @Test
+    fun `a plugin gets no server beyond the group's maximum, an admin does (D-0295)`() {
+        val ids = List(bedwars.scaling.maxInstances + 1) { UUID.randomUUID() }
+
+        ids.forEach { commands.handle(events.request(it, "bedwars", events.plugin)) }
+
+        ids.map(f::state) shouldContainExactly
+            List(bedwars.scaling.maxInstances) { ServerState.REQUESTED } + null
+
+        commands.handle(events.request(ids.last(), "bedwars"))
+        f.state(ids.last()) shouldBe ServerState.REQUESTED
     }
 
     @Test

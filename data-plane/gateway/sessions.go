@@ -7,6 +7,7 @@ import (
 
 	eventsv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/events/v1"
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
+	"github.com/jevzo/ogcloud/data-plane/pkg/tokenbucket"
 )
 
 var (
@@ -26,6 +27,8 @@ type Session struct {
 	cancel     context.CancelCauseFunc
 	live       liveChannels
 	deliveries pendingDeliveries
+	// Only the session's receive loop spends it.
+	serverRequests tokenbucket.Bucket
 }
 
 func newSession(peer Peer, hello *nodev1.Hello, queueSize int, cancel context.CancelCauseFunc) *Session {

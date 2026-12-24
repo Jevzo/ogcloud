@@ -22,3 +22,8 @@ constants:
     value: unknown_group
   - name: unknownPermissionGroup
     value: unknown_permission_group
+  - name: groupFull
+    value: group_full
+    doc: A plugin asked for a server of a group that runs its maximum (D-0295).
+  - name: rateLimited
+    value: rate_limited

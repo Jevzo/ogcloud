@@ -15,6 +15,7 @@ import (
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
 	"github.com/jevzo/ogcloud/data-plane/pkg/kafkakeys"
 	"github.com/jevzo/ogcloud/data-plane/pkg/kafkatopics"
+	"github.com/jevzo/ogcloud/data-plane/pkg/livechannels"
 	"github.com/jevzo/ogcloud/data-plane/pkg/permissionnodes"
 	"github.com/jevzo/ogcloud/data-plane/pkg/valkeykeys"
 )
@@ -209,7 +210,7 @@ func TestLiveChannelLimits(t *testing.T) {
 			t.Errorf("%s: got %v, want %v", name, check.got, check.want)
 		}
 	}
-	for i := range livePublishesPerSecond {
+	for i := range livechannels.PublishesPerSecond {
 		if err := live.admit("c", "T", nil, now); err != nil {
 			t.Fatalf("publish %d: %v", i, err)
 		}

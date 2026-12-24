@@ -20,6 +20,7 @@ import (
 	"github.com/jevzo/ogcloud/data-plane/pkg/kafka"
 	"github.com/jevzo/ogcloud/data-plane/pkg/service"
 	"github.com/jevzo/ogcloud/data-plane/pkg/tlsfiles"
+	"github.com/jevzo/ogcloud/data-plane/pkg/tokenbucket"
 	"github.com/jevzo/ogcloud/data-plane/pkg/valkey"
 )
 
@@ -76,9 +77,11 @@ func load(env *config.Source) (settings, error) {
 			MaxPacketBytes:   env.Int("OGCLOUD_LB_MAX_PACKET_BYTES", maxPacketBytes),
 			DialTimeout:      env.Duration("OGCLOUD_LB_DIAL_TIMEOUT", dialTimeout),
 			Limits: loadbalancer.Limits{
-				Open:  env.Int("OGCLOUD_LB_MAX_OPEN_PER_IP", maxOpenPerIP),
-				Rate:  float64(env.Int("OGCLOUD_LB_NEW_PER_SECOND", newPerSecond)),
-				Burst: float64(env.Int("OGCLOUD_LB_NEW_BURST", newBurst)),
+				Open: env.Int("OGCLOUD_LB_MAX_OPEN_PER_IP", maxOpenPerIP),
+				New: tokenbucket.Limits{
+					Burst:     float64(env.Int("OGCLOUD_LB_NEW_BURST", newBurst)),
+					PerSecond: float64(env.Int("OGCLOUD_LB_NEW_PER_SECOND", newPerSecond)),
+				},
 			},
 		},
 	}

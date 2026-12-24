@@ -15,4 +15,7 @@ const (
 	NotPermitted           = "not_permitted"
 	UnknownGroup           = "unknown_group"
 	UnknownPermissionGroup = "unknown_permission_group"
+	// GroupFull A plugin asked for a server of a group that runs its maximum (D-0295).
+	GroupFull   = "group_full"
+	RateLimited = "rate_limited"
 )

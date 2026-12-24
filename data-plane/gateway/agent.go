@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"math"
 	"regexp"
 
 	"google.golang.org/grpc/codes"
@@ -61,17 +62,23 @@ func (a *AgentService) GetPodAssets(ctx context.Context, _ *nodev1.GetPodAssetsR
 	return response, nil
 }
 
-// CreateTemplateUpload presigns an upload into the pod's group (D-0081).
-func (a *AgentService) CreateTemplateUpload(ctx context.Context, _ *nodev1.CreateTemplateUploadRequest) (*nodev1.CreateTemplateUploadResponse, error) {
+// CreateTemplateUpload presigns an upload of the declared size into the pod's group (D-0081, D-0295).
+func (a *AgentService) CreateTemplateUpload(ctx context.Context, request *nodev1.CreateTemplateUploadRequest) (*nodev1.CreateTemplateUploadResponse, error) {
 	peer, ok := PeerFrom(ctx)
 	if !ok {
 		return nil, status.Error(codes.Internal, "unauthenticated call")
 	}
+	if request.GetSizeBytes() > math.MaxInt64 {
+		return nil, status.Error(codes.InvalidArgument, "no archive is that large")
+	}
+	// TODO(D-0295): refuse 0 after v2.0.0-alpha.11. Agents of the release before declare no size, and a STATIC
+	// server's stop push during the upgrade still comes from one.
+	size := int64(request.GetSizeBytes()) //nolint:gosec // G115: checked above.
 	id, err := a.IDs.Next()
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "upload id: %v", err)
 	}
-	url, err := a.Objects.Put(ctx, templateKey(peer.GroupID, id))
+	url, err := a.Objects.Put(ctx, templateKey(peer.GroupID, id), size)
 	if err != nil {
 		return nil, status.Errorf(codes.Unavailable, "presign: %v", err)
 	}

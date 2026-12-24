@@ -47,7 +47,7 @@ type Server struct {
 func NewServer(pool *Pool, options Options, metrics *Metrics, logger *slog.Logger, now func() time.Time) (*Server, error) {
 	limits := options.Limits
 	if options.HandshakeTimeout <= 0 || options.DialTimeout <= 0 || options.MaxPacketBytes <= 0 ||
-		limits.Open < 1 || limits.Rate <= 0 || limits.Burst < 1 {
+		limits.Open < 1 || limits.New.PerSecond <= 0 || limits.New.Burst < 1 {
 		return nil, fmt.Errorf("load balancer options must be positive, with a burst of at least 1: %+v", options)
 	}
 	return &Server{pool: pool, limiter: newLimiter(limits), options: options, metrics: metrics, logger: logger, now: now}, nil

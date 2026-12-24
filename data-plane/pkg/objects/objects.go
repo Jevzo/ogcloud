@@ -57,9 +57,13 @@ func (p *Presigner) Get(ctx context.Context, key string) (string, error) {
 	return request.URL, nil
 }
 
-// Put returns a URL that uploads key.
-func (p *Presigner) Put(ctx context.Context, key string) (string, error) {
-	request, err := p.client.PresignPutObject(ctx, &s3.PutObjectInput{Bucket: &p.bucket, Key: &key}, s3.WithPresignExpires(p.expiry))
+// Put returns a URL that uploads key and takes exactly size bytes, or any number when size is 0.
+func (p *Presigner) Put(ctx context.Context, key string, size int64) (string, error) {
+	input := &s3.PutObjectInput{Bucket: &p.bucket, Key: &key}
+	if size > 0 {
+		input.ContentLength = &size
+	}
+	request, err := p.client.PresignPutObject(ctx, input, s3.WithPresignExpires(p.expiry))
 	if err != nil {
 		return "", fmt.Errorf("presign upload of %s: %w", key, err)
 	}

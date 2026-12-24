@@ -20,9 +20,12 @@ func TestPresignedURLsUploadAndDownloadWithoutCredentials(t *testing.T) {
 	}, time.Minute)
 	key := "templates/lobby/0192d2c1-0000-7000-8000-000000000001.tar.gz"
 
-	upload, err := presigner.Put(ctx, key)
+	upload, err := presigner.Put(ctx, key, int64(len("archive")))
 	if err != nil {
 		t.Fatalf("Put: %v", err)
+	}
+	if status := send(t, http.MethodPut, upload, []byte("a longer archive")); status != http.StatusForbidden {
+		t.Errorf("more than the signed length answered %d, want 403", status)
 	}
 	if status := send(t, http.MethodPut, upload, []byte("archive")); status != http.StatusOK {
 		t.Fatalf("upload status %d", status)

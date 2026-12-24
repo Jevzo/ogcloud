@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"maps"
@@ -183,7 +184,9 @@ func (f *fakeController) RegisterTemplateVersion(_ context.Context, in *internal
 type fakePresigner struct{}
 
 func (fakePresigner) Get(_ context.Context, key string) (string, error) { return "get:" + key, nil }
-func (fakePresigner) Put(_ context.Context, key string) (string, error) { return "put:" + key, nil }
+func (fakePresigner) Put(_ context.Context, key string, size int64) (string, error) {
+	return fmt.Sprintf("put:%s:%d", key, size), nil
+}
 
 type harness struct {
 	client     nodev1.GatewayServiceClient
