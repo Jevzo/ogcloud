@@ -100,21 +100,26 @@ export async function standOnStrip(
   const at = await eventually(`${name} to stand on a server`, () =>
     bot.entity?.position.floored(),
   );
-  const row = (z: number, y: number) => [
-    `${at.x - 2} ${y} ${at.z + z}`,
-    `${at.x + length} ${y} ${at.z + z}`,
+  const [floor, feet, north, south] = [
+    STRIP_HEIGHT,
+    STRIP_HEIGHT + 1,
+    at.z - STRIP_HALF_WIDTH,
+    at.z + STRIP_HALF_WIDTH,
   ];
-  const [north, south] = [-STRIP_HALF_WIDTH, STRIP_HALF_WIDTH];
+  const box = (fromY: number, fromZ: number, toY: number, toZ: number) =>
+    `${at.x - 2} ${fromY} ${fromZ} ${at.x + length} ${toY} ${toZ}`;
+  // An earlier strip's kerb may cross this one's way.
   const fills = [
-    [row(north, STRIP_HEIGHT)[0], row(south, STRIP_HEIGHT)[1]],
-    row(north, STRIP_HEIGHT + 1),
-    row(south, STRIP_HEIGHT + 1),
+    `${box(feet, north, feet + 1, south)} air`,
+    `${box(floor, north, floor, south)} ${STRIP_BLOCK}`,
+    `${box(feet, north, feet, north)} ${STRIP_BLOCK}`,
+    `${box(feet, south, feet, south)} ${STRIP_BLOCK}`,
   ];
-  const strip = { x: at.x + 0.5, y: STRIP_HEIGHT + 1, z: at.z + 0.5 };
+  const strip = { x: at.x + 0.5, y: feet, z: at.z + 0.5 };
   // Chunks the player has not loaded yet refuse blocks, so both are repeated until the player stands there.
   await eventually(`${name} to stand on the strip`, async () => {
-    for (const [from, to] of fills) {
-      await run(`fill ${from} ${to} ${STRIP_BLOCK}`);
+    for (const fill of fills) {
+      await run(`fill ${fill}`);
     }
     await run(`tp ${name} ${strip.x} ${strip.y} ${strip.z}`);
     const ground = (x: number) =>
