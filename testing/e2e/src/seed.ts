@@ -126,8 +126,8 @@ const GROUP_REQUESTS: readonly CreateGroupRequest[] = [
 
 const READY_TIMEOUT_MS = 900_000;
 
-/** The lobby's template; the scenarios find the marker in its servers' files. */
-export const LOBBY_MARKER = "ogcloud-e2e.txt";
+/** A file in the lobby's template, so the restore drill has a template to bring back. */
+const LOBBY_MARKER = "ogcloud-e2e.txt";
 
 const OWNER = { username: "e2e-owner", email: "owner@ogcloud.localhost" };
 

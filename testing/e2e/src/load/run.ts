@@ -22,7 +22,7 @@ import {
   templateUpload,
 } from "@ogcloud/api-client";
 import { expectStatus } from "../api.ts";
-import { kubectl } from "../cluster.ts";
+import { kubectl, SERVERS_NAMESPACE } from "../cluster.ts";
 import { awaitRunningGroups, GROUPS as SEEDED } from "../seed.ts";
 import { everyStep, type Step } from "../steps.ts";
 import { type Suite, suite } from "../suite.ts";
@@ -87,7 +87,6 @@ const GROUPS = {
   first: `${GROUP_PREFIX}${RUN}-a`,
   second: `${GROUP_PREFIX}${RUN}-b`,
 } as const;
-const SERVERS_NAMESPACE = "ogcloud-servers";
 const READY_TIMEOUT_MS = 1_200_000;
 const TRANSFER_TIMEOUT_MS = 120_000;
 const SETTLE_MS = 60_000;

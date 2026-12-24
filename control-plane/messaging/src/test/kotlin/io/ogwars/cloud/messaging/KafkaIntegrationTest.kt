@@ -32,8 +32,6 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
-/** Same broker line Strimzi 1.3 runs (Kafka 4.3). */
-
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class KafkaIntegrationTest {
     private val kafka = KafkaContainer(KAFKA_IMAGE).also { it.start() }

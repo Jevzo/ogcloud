@@ -77,7 +77,7 @@ kafka:
   # On Strimzi in the cluster (D-0021), or an external Kafka at bootstrapServers.
   inCluster: true
   clusterName: ogcloud
-  # The newest Kafka the pinned Strimzi runs, as the tests use (D-0113).
+  # A Kafka the pinned Strimzi runs, the one the tests use (D-0113).
   version: 4.3.2
   bootstrapServers: ogcloud-kafka-bootstrap:9093
   replicationFactor: 3

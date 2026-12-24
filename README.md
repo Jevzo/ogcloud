@@ -13,12 +13,12 @@ server, and ships the network features owners otherwise assemble from plugins.
 | --- | --- |
 | `contracts/` | Protobuf events and gRPC services, Kafka topics, runtime profiles, generated OpenAPI |
 | `control-plane/` | Kotlin: API and controller plus shared domain and adapter modules |
-| `data-plane/` | Go: node gateway, load balancer, template loader, bootstrap |
+| `data-plane/` | Go: node gateway, load balancer, template loader, bootstrap, backup |
 | `integrations/` | JVM plugins and mods (Velocity, Paper and Folia, PandaSpigot, Fabric, NeoForge) and the SDK |
-| `apps/`, `packages/` | Web and desktop apps (mobile later, optional) and shared TypeScript packages |
+| `apps/`, `packages/` | The web dashboard and shared TypeScript packages |
 | `images/` | Server and platform container images, their bake files and smoke tests (`mise run images:build`, `mise run check:images`) |
 | `deploy/` | Helm chart, Terraform modules and local development config |
-| `docs/` | Architecture, runbooks and the docs site |
+| `docs/` | Architecture and runbooks |
 
 ## Development
 

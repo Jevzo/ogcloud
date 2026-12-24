@@ -11,7 +11,7 @@ import {
   templatePromote,
 } from "@ogcloud/api-client";
 import { expectStatus } from "../api.ts";
-import { kubectl } from "../cluster.ts";
+import { kubectl, SERVERS_NAMESPACE } from "../cluster.ts";
 import { GROUPS } from "../seed.ts";
 import { runningServer, SERVER_START_MS, scenario } from "../suite.ts";
 import { eventually } from "../wait.ts";
@@ -23,7 +23,6 @@ const LITHIUM = "W9og9eYF";
 const LITHIUM_NEOFORGE = "30ONJwHt";
 /** Simple Voice Chat for Lunar Client: three server files and an older loader. */
 const SMALL_PACK = "qoQUxPAZ";
-const GAME_NAMESPACE = "ogcloud-servers";
 const { context } = scenario();
 
 test("an uploaded pack's mod and config run on the group's next server", async () => {
@@ -62,7 +61,7 @@ test("an uploaded pack's mod and config run on the group's next server", async (
       "-c",
       "cat config/ogcloud-e2e.txt; ls . mods",
     ],
-    GAME_NAMESPACE,
+    SERVERS_NAMESPACE,
   );
   assert.match(files, new RegExp(marker));
   assert.match(files, /ogcloud-fabric\.jar/);
@@ -70,7 +69,7 @@ test("an uploaded pack's mod and config run on the group's next server", async (
   const log = await kubectl(
     context.target,
     ["logs", pod, "--container", "server"],
-    GAME_NAMESPACE,
+    SERVERS_NAMESPACE,
   );
   assert.match(log, /- lithium /);
 });
@@ -143,7 +142,7 @@ test("a CurseForge server pack runs on NeoForge without its operators and start 
       "-c",
       "cat config/ogcloud-e2e.txt ops.json; ls . mods",
     ],
-    GAME_NAMESPACE,
+    SERVERS_NAMESPACE,
   );
   assert.match(files, /from the server pack/);
   assert.match(files, /lithium-neoforge/);

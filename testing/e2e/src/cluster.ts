@@ -5,6 +5,9 @@ import type { Target } from "./target.ts";
 
 const run = promisify(execFile);
 
+/** Where game servers and proxies run (D-0056). */
+export const SERVERS_NAMESPACE = "ogcloud-servers";
+
 /** kubectl against the target's cluster, in OgCloud's namespace unless [namespace] names another. */
 export async function kubectl(
   target: Target,

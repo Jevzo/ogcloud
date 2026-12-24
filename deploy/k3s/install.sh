@@ -107,7 +107,7 @@ fi
 set -e
 if [ "$status" -gt 1 ]; then
   cat "$work/diff.txt"
-  echo "kubectl diff failed; on a cluster whose CRDs Helm created, see docs/runbooks/upgrades.md"
+  echo "kubectl diff failed, so nothing was applied"
   exit 1
 fi
 # By kubectl's directory, not by the flags, which macOS's diff repeats wrongly.

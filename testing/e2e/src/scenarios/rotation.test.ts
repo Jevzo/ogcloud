@@ -7,6 +7,7 @@ import {
 } from "@ogcloud/api-client";
 import { expectStatus } from "../api.ts";
 import { join } from "../bots.ts";
+import { SERVERS_NAMESPACE, secretValue } from "../cluster.ts";
 import { GROUPS } from "../seed.ts";
 import { groupOf, playerName, scenario } from "../suite.ts";
 import { eventually } from "../wait.ts";
@@ -23,8 +24,22 @@ const proxies = async () =>
     "Listing the proxies",
   ).map((server) => server.id);
 
+/** The tokens the servers accept, one per line. */
+const tokens = async () =>
+  (
+    await secretValue(
+      context.target,
+      "ogcloud-forwarding",
+      "tokens",
+      SERVERS_NAMESPACE,
+    )
+  )
+    .split("\n")
+    .filter((token) => token !== "");
+
 test("rotating the forwarding token rolls the proxies, and players still join", async () => {
   const before = await proxies();
+  const old = await tokens();
   const job = expectStatus(
     await networkRotateForwardingToken(context.api),
     202,
@@ -51,6 +66,9 @@ test("rotating the forwarding token rolls the proxies, and players still join", 
     before.every((id) => !after.includes(id)),
     `proxies ${before.join(", ")} were not replaced`,
   );
+  const left = await tokens();
+  assert.equal(left.length, 1, "the servers accept more than the new token");
+  assert.ok(!old.includes(left[0] ?? ""), "the token is still the old one");
 
   const name = playerName("rot");
   players.push(await join(context.target, name));
