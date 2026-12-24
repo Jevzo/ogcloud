@@ -8,6 +8,7 @@ import (
 
 	eventsv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/events/v1"
 	internalv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1"
+	"github.com/jevzo/ogcloud/data-plane/pkg/tokenbucket"
 )
 
 func proxyRecord(id string, state eventsv1.ServerState, players, maxPlayers uint32) *internalv1.ServerRecord {
@@ -79,7 +80,7 @@ func TestRoundRobinAndNoProxy(t *testing.T) {
 
 func TestClientsAreLimitedPerAddress(t *testing.T) {
 	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
-	limits := newLimiter(Limits{Open: 2, Rate: 1, Burst: 3})
+	limits := newLimiter(Limits{Open: 2, New: tokenbucket.Limits{Burst: 3, PerSecond: 1}})
 	addr, other := netip.MustParseAddr("203.0.113.7"), netip.MustParseAddr("203.0.113.8")
 
 	release, ok := limits.acquire(addr, now)
@@ -113,13 +114,8 @@ func TestClientsAreLimitedPerAddress(t *testing.T) {
 	if neighbours != 3 {
 		t.Errorf("%d of 4 IPv6 connections were let in, want 2 of the first network and 1 of the second", neighbours)
 	}
-	for _, address := range []string{"2001:db8:1:2::", "2001:db8:1:3::"} {
-		delete(limits.byAddr, netip.MustParseAddr(address))
-	}
-
-	limits.sweep(now.Add(10 * time.Second))
-	if len(limits.byAddr) != 1 {
-		t.Errorf("tracked %d addresses; only the one with open connections should stay", len(limits.byAddr))
+	if len(limits.held) != 3 {
+		t.Errorf("tracks %d addresses, want the 3 with open connections", len(limits.held))
 	}
 }
 

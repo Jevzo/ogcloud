@@ -29,7 +29,6 @@ data class RuntimeArtifactView(
     val path: String,
     val sha256: String,
     val sizeBytes: Long,
-    val sourceUrl: String,
     val storedAt: Instant,
 )
 
@@ -67,7 +66,7 @@ class RuntimeController(
                 profile.javaVersion,
                 profile.minimumMemoryBytes,
                 artifacts.findByProfile(profile.id).sortedBy { it.path }.map {
-                    RuntimeArtifactView(it.path, it.sha256, it.sizeBytes, it.sourceUrl, it.storedAt)
+                    RuntimeArtifactView(it.path, it.sha256, it.sizeBytes, it.storedAt)
                 },
             )
         }

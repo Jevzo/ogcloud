@@ -319,12 +319,15 @@ run "trusts_proxy_headers_from_the_network_only" {
   }
 }
 
-run "drops_unfinished_uploads_after_a_day" {
-  command = apply
+# The live cluster's k3s moves only with its own pin, but never away from the minor the tests run (D-0302).
+run "runs_the_kubernetes_minor_the_tests_run" {
+  command = plan
 
   assert {
-    condition     = one(one(minio_ilm_policy.data.rule).abort_incomplete_multipart_upload).days_after_initiation == "1d"
-    error_message = "unfinished uploads pile up in the data bucket (D-0043)"
+    condition = regex("^v\\d+\\.\\d+", local.k3s_version) == one(regex(
+      "(?m)^k3s=rancher/k3s:(v\\d+\\.\\d+)", file("${path.module}/../../../../testing/images.properties"),
+    ))
+    error_message = "local.k3s_version and the k3s in testing/images.properties are on different Kubernetes minors: raise both"
   }
 }
 

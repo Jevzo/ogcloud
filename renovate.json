@@ -6,6 +6,7 @@
     "helpers:pinGitHubActionDigests"
   ],
   "minimumReleaseAge": "3 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
   "internalChecksFilter": "strict",
   "ignoreUnstable": true,
   "prConcurrentLimit": 10,
@@ -83,7 +84,7 @@
       "description": "The test broker is the Kafka the chart runs (kafka.version, D-0113), which Strimzi must support; raise both by hand",
       "matchFileNames": ["testing/images.properties"],
       "matchDepNames": ["apache/kafka"],
-      "allowedVersions": "<4.4"
+      "allowedVersions": "<=4.4.0"
     },
     {
       "description": "The test database runs the PostgreSQL major CloudNativePG runs (D-0067); raise it with that",
@@ -107,8 +108,12 @@
       "allowedVersions": "<=4.3.0"
     },
     {
-      "description": "The cluster autoscaler follows the Kubernetes minor of the k3s pin in testing/images.properties (D-0255); raise it with that",
-      "matchDepNames": ["registry.k8s.io/autoscaling/cluster-autoscaler"],
+      "description": "Hetzner's k3s, its cluster autoscaler and the k3s the tests run stay on one Kubernetes minor (D-0255, D-0302); raise it by hand for all three",
+      "matchDepNames": [
+        "k3s-io/k3s",
+        "registry.k8s.io/autoscaling/cluster-autoscaler",
+        "rancher/k3s"
+      ],
       "allowedVersions": "/^v1\\.37\\./"
     },
     {
@@ -118,6 +123,14 @@
       "groupSlug": "all-non-major",
       "semanticCommitType": "fix",
       "semanticCommitScope": "deps"
+    },
+    {
+      "description": "The k3s of live Hetzner clusters (D-0302) gets a PR of its own; after the batch rule, so it wins. The build after +k3s counts too, which semver ignores",
+      "matchDepNames": ["k3s-io/k3s"],
+      "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(-(?<prerelease>rc\\d+))?\\+k3s(?<build>\\d+)$",
+      "groupName": "k3s on Hetzner",
+      "groupSlug": "k3s-hetzner",
+      "semanticCommitScope": "terraform"
     },
     {
       "description": "kube-hetzner's options change between releases, so each bump gets a PR of its own; after the batch rule, so it wins",

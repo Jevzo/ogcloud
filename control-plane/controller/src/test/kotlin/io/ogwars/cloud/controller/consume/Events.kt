@@ -24,10 +24,14 @@ class Events(
     private val metadata = EventMetadataFactory(clock, { UUID.randomUUID() }, "test")
     val admin = Actor(ActorType.USER, "0192d2c1-0000-7000-8000-000000000001")
 
+    /** The gateway speaks for a node's plugins. */
+    val plugin = GATEWAY
+
     fun request(
         serverId: UUID,
         groupId: String,
-    ): ServerCommand = command(serverId).setRequest(RequestServer.newBuilder().setGroupId(groupId)).build()
+        actor: Actor = admin,
+    ): ServerCommand = command(serverId, actor).setRequest(RequestServer.newBuilder().setGroupId(groupId)).build()
 
     fun stop(serverId: UUID): ServerCommand =
         command(serverId).setStop(StopServer.newBuilder().setReason("admin")).build()
@@ -72,8 +76,10 @@ class Events(
     ): PlayerActivity =
         activity(player).setDisconnected(PlayerDisconnected.newBuilder().setProxyId(proxy.toString())).build()
 
-    private fun command(serverId: UUID) =
-        ServerCommand.newBuilder().setMetadata(metadata.create(admin)).setServerId(serverId.toString())
+    private fun command(
+        serverId: UUID,
+        actor: Actor = admin,
+    ) = ServerCommand.newBuilder().setMetadata(metadata.create(actor)).setServerId(serverId.toString())
 
     private fun activity(player: UUID) =
         PlayerActivity.newBuilder().setMetadata(metadata.create(GATEWAY)).setPlayerUuid(player.toString())

@@ -68,4 +68,16 @@ install "$tag"
 await_origin
 mise x -- pnpm --filter @ogcloud/e2e run restore verify
 mise run test:e2e
+
+# Strimzi raises the metadata version only once every broker runs the new Kafka, in a later round of its own.
+kafka=$(kubectl -n ogcloud get kafka ogcloud -o jsonpath='{.spec.kafka.version}')
+deadline=$(($(date +%s) + 300))
+until running=$(kubectl -n ogcloud get kafka ogcloud -o jsonpath='{.status.kafkaVersion} {.status.kafkaMetadataVersion}') &&
+  [[ $running == "$kafka ${kafka%.*}"* ]]; do
+  if [ "$(date +%s)" -ge "$deadline" ]; then
+    echo "Kafka reports $running, not $kafka with its metadata version" >&2
+    exit 1
+  fi
+  sleep 10
+done
 echo "The upgrade from $from passed"

@@ -56,9 +56,7 @@ data class LoadPointView(
 )
 
 data class LoadHistoryView(
-    /** Seconds between two points. */
-    val intervalSeconds: Long,
-    /** Oldest first. */
+    /** A minute apart, oldest first. */
     val points: List<LoadPointView>,
 )
 
@@ -124,7 +122,7 @@ class OverviewController(
                     sample.groups[group]?.let { LoadPointView(sample.at, it.players, it.running) }
                 }
             }
-        return LoadHistoryView(LoadHistory.INTERVAL.toSeconds(), points)
+        return LoadHistoryView(points)
     }
 
     private companion object {

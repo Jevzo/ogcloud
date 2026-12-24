@@ -3,6 +3,8 @@ package gateway
 import (
 	"context"
 	"errors"
+	"slices"
+	"time"
 
 	"github.com/jevzo/ogcloud/data-plane/pkg/nodeerrors"
 
@@ -11,6 +13,8 @@ import (
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
 	"github.com/jevzo/ogcloud/data-plane/pkg/kafkatopics"
 	"github.com/jevzo/ogcloud/data-plane/pkg/permissionnodes"
+	"github.com/jevzo/ogcloud/data-plane/pkg/tokenbucket"
+	"github.com/jevzo/ogcloud/data-plane/pkg/valkeykeys"
 )
 
 var (
@@ -18,7 +22,14 @@ var (
 	errNodeType     = errors.New(rejectNodeType)
 	errInvalid      = errors.New(rejectInvalid)
 	errUnavailable  = errors.New(rejectUnavailable)
+	errGroupFull    = errors.New(nodeerrors.GroupFull)
+	errRateLimited  = errors.New(nodeerrors.RateLimited)
 )
+
+// serverRequestsPerMinute is how many servers a node's plugins may ask for in a row, and then each minute (D-0295).
+const serverRequestsPerMinute = 10
+
+var serverRequests = tokenbucket.Limits{Burst: serverRequestsPerMinute, PerSecond: serverRequestsPerMinute / time.Minute.Seconds()}
 
 // serverCommand runs a node's server command and answers it with a result (D-0068, D-0117).
 func (s *Service) serverCommand(ctx context.Context, session *Session, request *nodev1.ServerCommandRequest) {
@@ -75,7 +86,7 @@ func (s *Service) issueServerCommand(ctx context.Context, session *Session, requ
 }
 
 // authorizeServerCommand applies D-0117 and returns who acts: an admin on the sending proxy may target any
-// server; the plugin API may request servers but stop, kill and push only its own.
+// server; the plugin API may request servers within limits (D-0295) but stop, kill and push only its own.
 func (s *Service) authorizeServerCommand(ctx context.Context, session *Session, request *nodev1.ServerCommandRequest,
 	command *eventsv1.ServerCommand,
 ) (*eventsv1.Actor, error) {
@@ -98,13 +109,45 @@ func (s *Service) authorizeServerCommand(ctx context.Context, session *Session, 
 		}
 		return events.Player(player), nil
 	}
-	if command.GetRequest() == nil {
-		if command.GetServerId() == "" {
-			command.ServerId = session.Peer.ServerID
+	if request := command.GetRequest(); request != nil {
+		if !s.requests.Take(session.Peer.ServerID, s.Now()) {
+			return nil, errRateLimited
 		}
-		if command.GetServerId() != session.Peer.ServerID {
-			return nil, errNotOwnServer
-		}
+		return events.System(component), s.hasRoom(ctx, request.GetGroupId())
+	}
+	if command.GetServerId() == "" {
+		command.ServerId = session.Peer.ServerID
+	}
+	if command.GetServerId() != session.Peer.ServerID {
+		return nil, errNotOwnServer
 	}
 	return events.System(component), nil
+}
+
+// hasRoom refuses a group that runs its maximum already. The controller checks again, since servers asked for at the
+// same moment do not show here yet (D-0295).
+func (s *Service) hasRoom(ctx context.Context, groupID string) error {
+	list := &nodev1.ListGroupsResponse{}
+	if err := s.listModel(ctx, valkeykeys.ReadModelGroupList, list); err != nil {
+		return errUnavailable
+	}
+	index := slices.IndexFunc(list.GetGroups(), func(group *nodev1.GroupInfo) bool { return group.GetGroupId() == groupID })
+	if index < 0 {
+		return errUnknownGroup
+	}
+	servers, err := s.State.ServersOfGroup(ctx, groupID)
+	if err != nil {
+		s.Logger.Warn("could not count a group's servers", "group", groupID, "error", err)
+		return errUnavailable
+	}
+	var running uint32
+	for _, server := range servers {
+		if server.GetState() != eventsv1.ServerState_SERVER_STATE_STOPPED {
+			running++
+		}
+	}
+	if running >= list.GetGroups()[index].GetMaxInstances() {
+		return errGroupFull
+	}
+	return nil
 }

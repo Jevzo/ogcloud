@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"maps"
@@ -11,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -45,6 +47,7 @@ const (
 	patience        = 10 * time.Second
 	deliveryTimeout = 30 * time.Second
 	pushTimeout     = 15 * time.Minute
+	arrivalPoll     = 10 * time.Millisecond
 )
 
 type fakeReviewer map[string]kube.Identity
@@ -70,9 +73,19 @@ type fakeState struct {
 	models   map[string][]byte
 	// Returned by Session, e.g. to fake a Valkey outage during an admin check.
 	sessionErr error
+	// Players whose switch to a server is still on its way through Kafka: it shows from their third read on.
+	arriving map[string]*arrival
+}
+
+type arrival struct {
+	serverID string
+	reads    atomic.Int32
 }
 
 func (f *fakeState) Session(_ context.Context, playerUUID string) (*internalv1.PlayerSession, error) {
+	if arriving, ok := f.arriving[playerUUID]; ok && arriving.reads.Add(1) > 2 {
+		return &internalv1.PlayerSession{PlayerUuid: playerUUID, ServerId: arriving.serverID}, nil
+	}
 	return f.sessions[playerUUID], f.sessionErr
 }
 
@@ -183,7 +196,9 @@ func (f *fakeController) RegisterTemplateVersion(_ context.Context, in *internal
 type fakePresigner struct{}
 
 func (fakePresigner) Get(_ context.Context, key string) (string, error) { return "get:" + key, nil }
-func (fakePresigner) Put(_ context.Context, key string) (string, error) { return "put:" + key, nil }
+func (fakePresigner) Put(_ context.Context, key string, size int64) (string, error) {
+	return fmt.Sprintf("put:%s:%d", key, size), nil
+}
 
 type harness struct {
 	client     nodev1.GatewayServiceClient
@@ -255,7 +270,9 @@ func start(t *testing.T, helloTimeout time.Duration) *harness {
 
 // testOptions are the gateway's options with test timeouts and a small queue.
 func testOptions() Options {
-	return Options{HelloTimeout: patience, QueueSize: 8, DeliveryTimeout: deliveryTimeout, PushTimeout: pushTimeout}
+	return Options{
+		HelloTimeout: patience, QueueSize: 8, DeliveryTimeout: deliveryTimeout, PushTimeout: pushTimeout, ArrivalPoll: arrivalPoll,
+	}
 }
 
 // testDependencies wires fakes with a fresh metrics registry and a fixed clock.

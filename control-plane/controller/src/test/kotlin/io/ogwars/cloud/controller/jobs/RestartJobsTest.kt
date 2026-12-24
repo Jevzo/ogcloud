@@ -116,6 +116,32 @@ class RestartJobsTest {
             ?.state shouldBe ServerState.RUNNING
     }
 
+    /** On Hetzner a replacement may have to wait for a new node first (D-0302). */
+    @Test
+    fun `a replacement gets as long to start as any server`() {
+        val j = JobsFixture(listOf(group(id = "lobby"), bedwars))
+        val old = j.running(bedwars)
+        val job = j.create(JobKinds.GROUP_RESTART, mapOf(JobKinds.GROUP_ID to "bedwars"))
+        val runner = j.runner(*j.restartHandlers())
+        val message = {
+            j.jobs
+                .find(job)
+                ?.message
+                .orEmpty()
+        }
+        while ("replacements" !in message()) runner.runOnce()
+
+        j.f.clock.advance(j.f.properties.timeouts.untilRunning)
+        runner.runOnce()
+        val stillWaiting = j.jobs.find(job)?.state
+        j.f.clock.advance(JobsFixture.TICK)
+        runner.runOnce()
+
+        stillWaiting shouldBe JobState.RUNNING
+        j.jobs.find(job)?.state shouldBe JobState.FAILED
+        j.f.state(old) shouldBe ServerState.RUNNING
+    }
+
     @Test
     fun `a network restart goes proxies first, then the default group, then the rest`() {
         val proxy = group(GroupType.PROXY, id = "proxy")

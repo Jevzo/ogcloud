@@ -14,4 +14,7 @@ object NodeErrors {
     const val NOT_PERMITTED = "not_permitted"
     const val UNKNOWN_GROUP = "unknown_group"
     const val UNKNOWN_PERMISSION_GROUP = "unknown_permission_group"
+    /** A plugin asked for a server of a group that runs its maximum (D-0295). */
+    const val GROUP_FULL = "group_full"
+    const val RATE_LIMITED = "rate_limited"
 }

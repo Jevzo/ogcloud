@@ -10,6 +10,7 @@ import io.ogwars.cloud.domain.server.ServerState
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.support.StaticListableBeanFactory
 import java.time.Duration
@@ -217,6 +218,70 @@ class OtherJobsTest {
         done.state shouldBe JobState.SUCCEEDED
         running.min() shouldBe 1
         old.map(j.f.servers::get) shouldBe listOf(null, null)
+    }
+
+    @Test
+    fun `a group whose replacements crash stops only its own part of a rollout (D-0300)`() {
+        val arena = group(id = "arena")
+        val lobby = group(id = "lobby")
+        val smp = group(GroupType.STATIC, id = "smp")
+        val j = JobsFixture(listOf(arena, lobby, smp))
+        val arenas = List(2) { j.running(arena) }
+        val others = listOf(j.running(lobby), j.running(lobby), j.running(smp))
+        // The first batch mixes the broken group with a healthy one.
+        val rollout = BundleRolloutJob(j.f.groupStore, j.roll)
+        val job =
+            j.create(
+                JobKinds.BUNDLE_ROLLOUT,
+                mapOf(JobKinds.PROFILE_ID to arena.profileId, JobKinds.BATCH_SIZE to "3"),
+            )
+        val crashing = {
+            j.f.servers
+                .listByGroup(arena.id)
+                .map { it.value.id }
+                .toSet()
+        }
+
+        val done = j.runToEnd(j.runner(rollout), job, failing = crashing)
+
+        done.state shouldBe JobState.FAILED
+        done.message shouldContain "arena"
+        done.message shouldNotContain "lobby"
+        arenas.map { j.f.state(it) } shouldBe List(2) { ServerState.RUNNING }
+        others.map(j.f.servers::get) shouldBe listOf(null, null, null)
+        listOf(lobby to 2, smp to 1).forEach { (group, size) ->
+            j.f.servers
+                .listByGroup(group.id)
+                .map { it.value.state } shouldBe List(size) { ServerState.RUNNING }
+        }
+    }
+
+    @Test
+    fun `replacements that never start count as broken once their time is up`() {
+        val arena = group(id = "arena")
+        val lobby = group(id = "lobby")
+        val j = JobsFixture(listOf(arena, lobby))
+        val old = listOf(j.running(arena), j.running(lobby))
+        val rollout = BundleRolloutJob(j.f.groupStore, j.roll)
+        val job =
+            j.create(
+                JobKinds.BUNDLE_ROLLOUT,
+                mapOf(JobKinds.PROFILE_ID to arena.profileId, JobKinds.BATCH_SIZE to "1"),
+            )
+        val runner = j.runner(rollout)
+        val rolling = RollingGroups(j.jobs, listOf(rollout))
+        repeat(4) { runner.runOnce() }
+        rolling.current() shouldBe setOf(arena.id, lobby.id)
+
+        j.f.clock.advance(j.f.properties.timeouts.untilRunning + JobsFixture.TICK)
+        runner.runOnce()
+
+        rolling.current() shouldBe setOf(lobby.id)
+        val done = j.runToEnd(runner, job)
+        done.state shouldBe JobState.FAILED
+        done.message shouldContain "arena"
+        j.f.state(old.first()) shouldBe ServerState.RUNNING
+        j.f.servers.get(old.last()) shouldBe null
     }
 
     @Test

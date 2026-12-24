@@ -8,7 +8,10 @@ import io.ogwars.cloud.domain.job.JobKinds
 import io.ogwars.cloud.domain.store.GroupStore
 import org.springframework.stereotype.Component
 
-/** Replaces the servers of a profile whose bundle changed; servers drain first, so players are not kicked. */
+/**
+ * Replaces the servers of a profile whose bundle changed; servers drain first, so players are not kicked. When a group
+ * does not come back, the others still finish, and the job then fails and names it (D-0300).
+ */
 @Component
 class BundleRolloutJob(
     private val groups: GroupStore,
@@ -26,6 +29,7 @@ class BundleRolloutJob(
                 job.createdBy,
                 job.payload[JobKinds.BATCH_SIZE]?.toIntOrNull() ?: JobKinds.DEFAULT_BATCH_SIZE,
                 graceful = true,
+                passBrokenGroups = true,
             )
         return when (val result = roll.step(phases, job.progress, options)) {
             is RollResult.Running -> JobStep.Continue(result.state, result.completedPhases, phases.size, result.message)
@@ -38,7 +42,7 @@ class BundleRolloutJob(
         job.payload[JobKinds.PROFILE_ID]
             ?.let(::groupsOf)
             .orEmpty()
-            .mapTo(mutableSetOf()) { it.id }
+            .mapTo(mutableSetOf()) { it.id } - roll.brokenGroups(job.progress)
 
     private fun groupsOf(profileId: String): List<Group> =
         groups

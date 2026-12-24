@@ -22,10 +22,18 @@ spec:
   jobTemplate:
     spec:
       backoffLimit: 3
+      # `backup` ends with 3 when a second try would only hide the failure (D-0298).
+      podFailurePolicy:
+        rules:
+          - action: FailJob
+            onExitCodes:
+              containerName: backup
+              operator: In
+              values: [3]
       template:
         metadata:
           labels:
             {{- include "ogcloud.selector" (dict "root" . "component" "backup") | nindent 12 }}
         spec:
-          {{- include "ogcloud.backupPod" (dict "root" . "subcommand" "templates") | nindent 10 }}
+          {{- include "ogcloud.backupPod" (dict "root" . "subcommand" "templates" "restartPolicy" "Never") | nindent 10 }}
 {{- end }}

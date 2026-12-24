@@ -22,6 +22,7 @@ import org.springframework.security.oauth2.server.authorization.token.OAuth2Toke
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler
 import org.springframework.security.web.context.SecurityContextHolderFilter
@@ -104,8 +105,10 @@ class SecurityConfiguration {
         return http
             .authorizeHttpRequests {
                 it.requestMatchers("/actuator/health/**", "/actuator/prometheus", "/error").permitAll()
-                // The state and the assets are open; formLogin opens /login, and the rest needs a login session (D-0212).
-                it.requestMatchers(HttpMethod.GET, LoginPages.STATE_PATH, LoginPages.ASSETS).permitAll()
+                // The page with its state and assets is open, and the rest needs a login session (D-0212).
+                it
+                    .requestMatchers(HttpMethod.GET, LoginPages.LOGIN_PAGE, LoginPages.STATE_PATH, LoginPages.ASSETS)
+                    .permitAll()
                 // Spring's passkey removal skips the password (D-0217) and the owner's last factor (D-0097);
                 // passkeys are removed through /api/v1/me/passkeys only.
                 it.requestMatchers(HttpMethod.DELETE, "/webauthn/register/**").denyAll()
@@ -124,7 +127,7 @@ class SecurityConfiguration {
             .addFilterAfter(
                 MfaGate(paths.matcher(HttpMethod.GET, LoginPages.ADD_PASSKEY_PAGE), mfa),
                 SecurityContextHolderFilter::class.java,
-            ).formLogin { it.loginPage(LoginPages.LOGIN_PAGE).permitAll() }
+            ).formLogin { it.loginPage(LoginPages.LOGIN_PAGE).failureHandler(backToTheLoginPage()).permitAll() }
             // Spring's /logout reaches the web app, not the API (D-0098); the dashboard posts this one (D-0227).
             .logout {
                 it.logoutRequestMatcher(paths.matcher(HttpMethod.POST, LoginPages.LOGOUT_PATH))
@@ -138,6 +141,14 @@ class SecurityConfiguration {
                 it.disableDefaultRegistrationPage(true)
             }.build()
     }
+
+    private fun backToTheLoginPage() =
+        ExceptionMappingAuthenticationFailureHandler().apply {
+            setDefaultFailureUrl("${LoginPages.LOGIN_PAGE}?${LoginPages.REFUSED}")
+            setExceptionMappings(
+                mapOf(HeldBackException::class.java.name to "${LoginPages.LOGIN_PAGE}?${LoginPages.HELD_BACK}"),
+            )
+        }
 
     /** The access token's permissions become authorities without a prefix, e.g. `groups:write` (D-0092). */
     @Bean

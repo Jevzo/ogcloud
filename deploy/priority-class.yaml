@@ -1,0 +1,11 @@
+# What every pod without a class of its own runs with: the edge, the operators and the monitoring stack (D-0299). It
+# ranks above every game server and below OgCloud's own platform (D-0056), so a full node never gives up one of them for a
+# game. The cluster's default, since not every chart takes a class; Tilt and the k3s HelmChart module create it before
+# the first chart, because a pod gets its priority when it is created.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: ogcloud-infrastructure
+value: 500000
+globalDefault: true
+description: What OgCloud runs on (D-0299).

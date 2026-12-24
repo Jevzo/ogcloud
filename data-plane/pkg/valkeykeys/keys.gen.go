@@ -113,7 +113,7 @@ func RotatedRefreshToken(tokenHash string) string {
 	return "oauth:rotated:" + tokenHash
 }
 
-// RateLimit returns the key ratelimit:{bucket:string}:{client:string}. A token bucket per limited class of request and client address (D-0086).
+// RateLimit returns the key ratelimit:{bucket:string}:{client:string}. A token bucket per limited class of request and client address (D-0086) or account (D-0293).
 func RateLimit(bucket string, client string) string {
 	return "ratelimit:" + bucket + ":" + client
 }

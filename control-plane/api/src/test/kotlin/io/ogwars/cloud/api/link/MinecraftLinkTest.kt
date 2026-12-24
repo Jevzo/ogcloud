@@ -55,7 +55,6 @@ class MinecraftLinkTest(
 
         val sent = oauth.call("POST", LINK, token, mapOf("playerName" to name))
         sent.statusCode() shouldBe ACCEPTED
-        oauth.json(sent)["playerUuid"] shouldBe player.toString()
         val code = codeFor(player)
         oauth.call("POST", CONFIRM, token, mapOf("code" to otherThan(code))).statusCode() shouldBe BAD_REQUEST
         oauth.call("POST", CONFIRM, token, mapOf("code" to code)).statusCode() shouldBe BAD_REQUEST

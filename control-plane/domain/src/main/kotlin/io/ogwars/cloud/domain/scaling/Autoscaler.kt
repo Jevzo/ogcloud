@@ -70,7 +70,7 @@ class Autoscaler {
                     ) {
                         emptyList()
                     } else {
-                        decideProxies(group, snapshot.servers)
+                        decideProxies(group, snapshot.servers, snapshot.rolling)
                     }
                 }
 
@@ -110,10 +110,12 @@ class Autoscaler {
     private fun decideProxies(
         group: Group,
         servers: List<Server>,
+        rolling: Boolean,
     ): List<ScalingDecision> {
         val scaling = group.scaling
         val running = servers.filter { it.state == ServerState.RUNNING }
-        val draining = servers.filter { it.state == ServerState.DRAINING }
+        // A roll stops the ones it drains again at once, so they neither come back nor take a slot (D-0300).
+        val draining = if (rolling) emptyList() else servers.filter { it.state == ServerState.DRAINING }
         val pending = servers.count { it.state.isPending }
         val totalActive = running.size + pending + draining.size
 

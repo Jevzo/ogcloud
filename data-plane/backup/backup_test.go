@@ -35,10 +35,10 @@ func buckets(t *testing.T) (data, target *Bucket, client *s3.Client) {
 	return NewBucket(settings(tests3.Bucket)), NewBucket(settings(targetBucket)), client
 }
 
-func put(t *testing.T, client *s3.Client, bucket, key string, content []byte) {
+func put(t *testing.T, client *s3.Client, key string, content []byte) {
 	t.Helper()
 	if _, err := client.PutObject(context.Background(), &s3.PutObjectInput{
-		Bucket: aws.String(bucket), Key: aws.String(key), Body: bytes.NewReader(content),
+		Bucket: aws.String(tests3.Bucket), Key: aws.String(key), Body: bytes.NewReader(content),
 	}); err != nil {
 		t.Fatalf("put %s: %v", key, err)
 	}
@@ -66,9 +66,9 @@ func TestBackUpCopiesTemplatesPrunesCopiesLongGoneAndRestores(t *testing.T) {
 	if _, err := rand.Read(large); err != nil {
 		t.Fatal(err)
 	}
-	put(t, client, tests3.Bucket, "templates/lobby/small.tar.gz", small)
-	put(t, client, tests3.Bucket, "templates/lobby/large.tar.gz", large)
-	put(t, client, tests3.Bucket, "runtime/velocity/ViaVersion.jar", []byte("not a template"))
+	put(t, client, "templates/lobby/small.tar.gz", small)
+	put(t, client, "templates/lobby/large.tar.gz", large)
+	put(t, client, "runtime/velocity/ViaVersion.jar", []byte("not a template"))
 	now := time.Now()
 
 	result, err := BackUp(ctx, data, target, now, 14*24*time.Hour)
@@ -105,6 +105,15 @@ func TestBackUpCopiesTemplatesPrunesCopiesLongGoneAndRestores(t *testing.T) {
 	}
 	if lost, err := BackUp(ctx, data, target, later.Add(60*24*time.Hour), 14*24*time.Hour); !errors.Is(err, ErrSourceLost) {
 		t.Errorf("a data bucket without any copied archive: %+v, %v; want ErrSourceLost", lost, err)
+	}
+	replacement := []byte("a template that came in since the last run")
+	put(t, client, "templates/lobby/new.tar.gz", replacement)
+	replaced, err := BackUp(ctx, data, target, later.Add(60*24*time.Hour), 14*24*time.Hour)
+	if !errors.Is(err, ErrSourceLost) || replaced != (Result{Copied: 1}) {
+		t.Errorf("a data bucket of new archives only: %+v, %v; want one copied and ErrSourceLost", replaced, err)
+	}
+	if !bytes.Equal(read(t, client, targetBucket, "templates/lobby/new.tar.gz"), replacement) {
+		t.Error("the new archive was not backed up")
 	}
 	restored, err := Restore(ctx, target, data)
 	if err != nil || restored.Copied != 1 {

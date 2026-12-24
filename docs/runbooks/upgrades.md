@@ -34,8 +34,8 @@ Upgrade in this order: CRDs, then the operators, then OgCloud.
 - **Terraform and k3s** apply everything at once and converge through retries (D-0159). The CRD manifests are plain
   documents, so the API server takes them before any helm job runs.
 - **Tilt** installs `platform-deps.yaml` in its order and the chart last.
-- **Plain Helm**: apply the manifests in `platform-deps.yaml` server-side with `--force-conflicts`, then
-  `helm upgrade` each chart in file order, then OgCloud's.
+- **Plain Helm**: apply `deploy/priority-class.yaml`, then the manifests in `platform-deps.yaml` server-side with
+  `--force-conflicts`, then `helm upgrade` each chart in file order, then OgCloud's.
 
 ## CRDs
 
@@ -55,11 +55,19 @@ kubectl apply --server-side --force-conflicts -f <the manifest's url>
 ## Operators and dependencies
 
 - **Strimzi:** upgrade the operator first. Raise `kafka.version` in OgCloud's values only to a Kafka version the new
-  operator supports, and raise the Kafka test image with it (D-0113). Strimzi then rolls the brokers one by one.
+  operator supports, and raise the Kafka test image with it (D-0113). Strimzi then rolls the brokers one by one and
+  raises the metadata version once all of them run the new Kafka. After that there is no way back to the old one.
 - **CloudNativePG:** a new operator restarts the instances, switching the primary over first. A minor PostgreSQL
   version is a new `postgres.image`. A major version (D-0067) is a new image of the next major: CloudNativePG
   upgrades the data in place while the database is down. Take the backup above first.
 - **cert-manager and trust-manager** render their CRDs from templates, so `helm upgrade` changes them.
+- **Upgrading from 2.0.0-alpha.10 or older** changes what the charts run with:
+  - With monitoring on, Prometheus and Tempo get volumes (D-0297) and start empty once. Kubernetes cannot add a volume to
+    Tempo's StatefulSet, so its upgrade fails and retries until you delete that one:
+    `kubectl -n monitoring delete statefulset tempo`.
+  - The edge, the operators and the monitoring rank above game servers (D-0299), but a pod gets its priority when it is
+    created. To have it at once, replace them, which takes the edge away for some seconds:
+    `for ns in cert-manager traefik strimzi cnpg-system infisical-operator monitoring; do kubectl -n "$ns" delete pods --all; done`.
 
 ## Infisical
 
@@ -90,6 +98,21 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
   connecting to walls for players on 1.13 and newer. Give a proxy
   group whose players switch to 1.8.8 servers at least 2 GiB: 12 switching at once have still got a 1 GiB proxy killed.
   New groups get 2 GiB; existing ones keep their limit.
+- Upgrading from 2.0.0-alpha.10 or older limits what plugins on backends may do:
+  - Velocity's BungeeCord channel is off (D-0294), so plugins that send players with its `Connect` stop working. Use
+    the SDK's `transferPlayer` or `transferPlayerToGroup`.
+  - The SDK moves only players on the plugin's own server, as it kicks only those (D-0296). A plugin on a proxy still
+    moves anyone.
+  - A plugin gets no server beyond its group's most servers, and may ask 10 times a minute (D-0295).
+- Upgrading from 2.0.0-alpha.10 or older changes the API for custom roles and scripts:
+  - Grafana lets in holders of `logs:read` instead of `overview:read` (D-0303) and asks everyone to sign in again
+    after an hour (D-0308). Someone with `users:write` can no longer reset the password of a user who may do more than
+    they may (D-0304).
+  - Groups' CPU, memory and storage values are checked when a group is saved (D-0301). An existing group with a value
+    Kubernetes cannot read keeps it until its next edit, which the API refuses until the value is right.
+  - `GET /api/v1/jobs/{id}` and `GET /api/v1/groups/{id}/crash-loop` are gone; the job list and the overview say the
+    same. A group's active template is in its template list alone, runtime artifacts lose their download address, and
+    resuming a crash-looping group or asking for a link code answers without a body.
 - Upgrading a k3s install (`deploy/k3s/install.sh`) from 2.0.0-alpha.10 or older: Traefik's and the load balancer's
   Services no longer open node ports, which answered from the internet past `ufw` (D-0290). Kubernetes keeps the ports
   a Service already has, so close them once, after the upgrade:
@@ -100,6 +123,9 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
       | jq 'del(.spec.ports[].nodePort)' | kubectl replace -f -
   done
   ```
+
+  Players also come under their own addresses there (D-0310), so one address may again hold 8 connections and open 10 a
+  second. Where many players or bots share one, raise `loadbalancer.limits`.
 
 - Rolling the chart back with Helm is safe only if no migration ran. Otherwise, restore the backup from above as in
   the restore drill (`mise run test:restore`).

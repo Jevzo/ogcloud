@@ -187,8 +187,10 @@ type PlayerSession struct {
 	PermissionGroupId string                 `protobuf:"bytes,5,opt,name=permission_group_id,json=permissionGroupId,proto3" json:"permission_group_id,omitempty"`
 	RankVersion       uint64                 `protobuf:"varint,6,opt,name=rank_version,json=rankVersion,proto3" json:"rank_version,omitempty"`
 	ConnectedAt       *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=connected_at,json=connectedAt,proto3" json:"connected_at,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// When server_id last changed; unset while it dates from connected_at.
+	ServerSince   *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=server_since,json=serverSince,proto3" json:"server_since,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PlayerSession) Reset() {
@@ -266,6 +268,13 @@ func (x *PlayerSession) GetRankVersion() uint64 {
 func (x *PlayerSession) GetConnectedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.ConnectedAt
+	}
+	return nil
+}
+
+func (x *PlayerSession) GetServerSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ServerSince
 	}
 	return nil
 }
@@ -428,7 +437,7 @@ const file_ogcloud_internal_v1_livestate_proto_rawDesc = "" +
 	"\n" +
 	"started_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12F\n" +
 	"\x11last_heartbeat_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\x0flastHeartbeatAt\x12!\n" +
-	"\fdisplay_name\x18\x0e \x01(\tR\vdisplayName\"\x9b\x02\n" +
+	"\fdisplay_name\x18\x0e \x01(\tR\vdisplayName\"\xda\x02\n" +
 	"\rPlayerSession\x12\x1f\n" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
 	"playerUuid\x12\x1f\n" +
@@ -438,7 +447,8 @@ const file_ogcloud_internal_v1_livestate_proto_rawDesc = "" +
 	"\tserver_id\x18\x04 \x01(\tR\bserverId\x12.\n" +
 	"\x13permission_group_id\x18\x05 \x01(\tR\x11permissionGroupId\x12!\n" +
 	"\frank_version\x18\x06 \x01(\x04R\vrankVersion\x12=\n" +
-	"\fconnected_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vconnectedAt\"\x8a\x01\n" +
+	"\fconnected_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vconnectedAt\x12=\n" +
+	"\fserver_since\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\vserverSince\"\x8a\x01\n" +
 	"\n" +
 	"LoadSample\x12*\n" +
 	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x18\n" +
@@ -475,20 +485,21 @@ var file_ogcloud_internal_v1_livestate_proto_goTypes = []any{
 	(v1.GameState)(0),             // 7: ogcloud.events.v1.GameState
 }
 var file_ogcloud_internal_v1_livestate_proto_depIdxs = []int32{
-	4, // 0: ogcloud.internal.v1.ServerRecord.group_type:type_name -> ogcloud.events.v1.GroupType
-	5, // 1: ogcloud.internal.v1.ServerRecord.state:type_name -> ogcloud.events.v1.ServerState
-	6, // 2: ogcloud.internal.v1.ServerRecord.state_since:type_name -> google.protobuf.Timestamp
-	7, // 3: ogcloud.internal.v1.ServerRecord.game_state:type_name -> ogcloud.events.v1.GameState
-	6, // 4: ogcloud.internal.v1.ServerRecord.started_at:type_name -> google.protobuf.Timestamp
-	6, // 5: ogcloud.internal.v1.ServerRecord.last_heartbeat_at:type_name -> google.protobuf.Timestamp
-	6, // 6: ogcloud.internal.v1.PlayerSession.connected_at:type_name -> google.protobuf.Timestamp
-	6, // 7: ogcloud.internal.v1.LoadSample.at:type_name -> google.protobuf.Timestamp
-	3, // 8: ogcloud.internal.v1.LoadSample.groups:type_name -> ogcloud.internal.v1.GroupLoad
-	9, // [9:9] is the sub-list for method output_type
-	9, // [9:9] is the sub-list for method input_type
-	9, // [9:9] is the sub-list for extension type_name
-	9, // [9:9] is the sub-list for extension extendee
-	0, // [0:9] is the sub-list for field type_name
+	4,  // 0: ogcloud.internal.v1.ServerRecord.group_type:type_name -> ogcloud.events.v1.GroupType
+	5,  // 1: ogcloud.internal.v1.ServerRecord.state:type_name -> ogcloud.events.v1.ServerState
+	6,  // 2: ogcloud.internal.v1.ServerRecord.state_since:type_name -> google.protobuf.Timestamp
+	7,  // 3: ogcloud.internal.v1.ServerRecord.game_state:type_name -> ogcloud.events.v1.GameState
+	6,  // 4: ogcloud.internal.v1.ServerRecord.started_at:type_name -> google.protobuf.Timestamp
+	6,  // 5: ogcloud.internal.v1.ServerRecord.last_heartbeat_at:type_name -> google.protobuf.Timestamp
+	6,  // 6: ogcloud.internal.v1.PlayerSession.connected_at:type_name -> google.protobuf.Timestamp
+	6,  // 7: ogcloud.internal.v1.PlayerSession.server_since:type_name -> google.protobuf.Timestamp
+	6,  // 8: ogcloud.internal.v1.LoadSample.at:type_name -> google.protobuf.Timestamp
+	3,  // 9: ogcloud.internal.v1.LoadSample.groups:type_name -> ogcloud.internal.v1.GroupLoad
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_internal_v1_livestate_proto_init() }

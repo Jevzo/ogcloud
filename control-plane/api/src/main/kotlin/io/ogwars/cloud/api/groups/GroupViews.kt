@@ -77,7 +77,6 @@ data class GroupView(
     val id: String,
     val type: GroupType,
     val settings: GroupSettings,
-    val activeTemplateVersionId: UUID?,
     val version: Long,
 )
 
@@ -142,6 +141,5 @@ private fun Group.toView(version: Long) =
                 image = imageOverride?.let { ImageView(it.image, it.pullSecretRef) },
                 storageSize = storageSize,
             ),
-        activeTemplateVersionId = activeTemplateVersionId,
         version = version,
     )

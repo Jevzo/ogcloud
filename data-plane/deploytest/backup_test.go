@@ -1,11 +1,14 @@
 package deploytest
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/jevzo/ogcloud/data-plane/pkg/command"
 )
 
 // PostgreSQL archives its WAL and takes daily base backups into the backup target through the Barman Cloud plugin,
@@ -67,6 +70,17 @@ func TestTemplatesAreCopiedDaily(t *testing.T) {
 	}
 	if image := str(container, "image"); !strings.Contains(image, "/backup:") {
 		t.Errorf("the job runs image %s", image)
+	}
+	// A run that finds its source lost must fail for good: its second try would pass (D-0298).
+	spec := get(job, "spec", "jobTemplate", "spec")
+	rules, _ := get(spec, "podFailurePolicy", "rules").([]any)
+	if len(rules) != 1 || str(rules[0], "action") != "FailJob" ||
+		fmt.Sprint(get(rules[0], "onExitCodes", "values")) != fmt.Sprint([]int{command.FinalStatus}) ||
+		str(rules[0], "onExitCodes", "containerName") != str(container, "name") {
+		t.Errorf("the job tries again whatever happened: %v", rules)
+	}
+	if policy := str(spec, "template", "spec", "restartPolicy"); policy != "Never" {
+		t.Errorf("the pod restarts its container (%s), so the job never sees why it failed", policy)
 	}
 	env := podEnv(t, container, nil)
 	for name, want := range map[string]string{

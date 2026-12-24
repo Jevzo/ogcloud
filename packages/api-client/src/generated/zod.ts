@@ -650,7 +650,7 @@ export const CrashLoopResumeParams = zod.object({
   "id": zod.string()
 })
 
-export const CrashLoopResumeResponse = zod.unknown()
+export const CrashLoopResumeResponse = zod.void()
 
 
 export const TemplateListParams = zod.object({
@@ -828,20 +828,6 @@ export const JobListQueryParams = zod.object({
 })
 
 export const JobListResponse = zod.unknown()
-
-
-export const JobGetParams = zod.object({
-  "id": zod.uuid()
-})
-
-export const JobGetResponse = zod.unknown()
-
-
-export const CrashLoopGetParams = zod.object({
-  "id": zod.string()
-})
-
-export const CrashLoopGetResponse = zod.unknown()
 
 
 export const TemplateDownloadParams = zod.object({

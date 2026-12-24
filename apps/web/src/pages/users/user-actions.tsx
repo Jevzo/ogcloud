@@ -20,9 +20,10 @@ import { useTranslation } from "react-i18next";
 import { ActionDialog, useOnOpen } from "../../action-dialog.tsx";
 import { useConfirmFailure, useFailureToast } from "../../errors.ts";
 import { usePendingAction } from "../../pending-action.ts";
-import { isOwner, useCan, useIsOwner } from "../../permissions.ts";
+import { isOwner, useCan, useIsOwner, useMe } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
 import { isValidPassword, NewPasswordField } from "./new-password-field.tsx";
+import { useRoleNames } from "./role-names.ts";
 
 export type UserAction = "reset" | "signOut" | "unlink" | "delete";
 
@@ -55,6 +56,8 @@ export function useUserActions(onDeleted: () => void = () => undefined): {
   const queries = useQueryClient();
   const canWrite = useCan("users:write");
   const callerIsOwner = useIsOwner();
+  const granted = useMe().permissions;
+  const roles = useRoleNames();
   const pending = usePendingAction<UserAction, UserView>();
   const refresh = {
     onSettled: () => invalidatePaths(queries, [getUserListQueryKey()[0]]),
@@ -66,6 +69,12 @@ export function useUserActions(onDeleted: () => void = () => undefined): {
 
   const canManage = (user: UserView) =>
     canWrite && (callerIsOwner || !isOwner(user));
+  // Refused for someone with more rights (D-0304); without `roles:read` only the API can tell.
+  const canReset = (user: UserView) =>
+    canManage(user) &&
+    roles
+      .permissionsOf(user.roleId)
+      .every((permission) => granted.includes(permission));
   const done = (message: string) => () => toast({ message });
   const user = pending.target;
   const name = user?.username ?? "";
@@ -82,7 +91,7 @@ export function useUserActions(onDeleted: () => void = () => undefined): {
         onSelect: () => pending.open(action, target),
       });
       return {
-        reset: item("reset", KeyRound),
+        ...(canReset(target) ? { reset: item("reset", KeyRound) } : {}),
         signOut: item("signOut", LogOut),
         ...(target.linkedPlayerUuid == null
           ? {}

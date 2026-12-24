@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -57,6 +58,10 @@ func run(args []string) error {
 		result, err = backup.BackUp(ctx, data, target, time.Now(), retention)
 	} else {
 		result, err = backup.Restore(ctx, target, data)
+	}
+	if errors.Is(err, backup.ErrSourceLost) {
+		// The archives just copied would let a second try pass, and nobody would hear of the loss (D-0298).
+		return command.Final(err)
 	}
 	if err != nil {
 		return err

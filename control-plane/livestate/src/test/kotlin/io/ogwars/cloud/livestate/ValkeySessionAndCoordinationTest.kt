@@ -61,9 +61,10 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
         sessions.put(session(alice, "Alice"))
         val current = sessions.get(alice).shouldNotBeNull()
 
-        sessions.compareAndSet(current.revision, current.value.copy(serverId = UUID(3, 1))) shouldBe true
+        val switched = current.value.copy(serverId = UUID(3, 1), serverSince = NOW)
+        sessions.compareAndSet(current.revision, switched) shouldBe true
         sessions.compareAndSet(current.revision, current.value.copy(serverId = UUID(3, 2))) shouldBe false
-        sessions.get(alice)?.value?.serverId shouldBe UUID(3, 1)
+        sessions.get(alice)?.value shouldBe switched
     }
 
     @Test
@@ -263,6 +264,18 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
         limiter.tryAcquire("api", client, limit, NOW).allowed shouldBe true
         val key = ValkeyKeys.rateLimit("login", client)
         valkey.sync().pttl(key) shouldBeInRange 1L..Duration.ofSeconds(2).toMillis()
+    }
+
+    @Test
+    fun `a refilled bucket allows its burst again`() {
+        val limiter = ValkeyRateLimiter(valkey)
+        val limit = RateLimit(capacity = 1, perMinute = 1)
+        listOf("mira", "noah").forEach { limiter.tryAcquire("account", it, limit, NOW).allowed shouldBe true }
+
+        limiter.refill("account", "mira")
+
+        limiter.tryAcquire("account", "mira", limit, NOW).allowed shouldBe true
+        limiter.tryAcquire("account", "noah", limit, NOW).allowed shouldBe false
     }
 
     @Test

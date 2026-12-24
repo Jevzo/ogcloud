@@ -6,15 +6,12 @@ api:
   templates:
     maxUploadSize: 5GB
 loadbalancer:
-  # k3s's servicelb binds it on the node and reaches it by its cluster address, so it needs no node port (D-0290).
+  # Traffic to the node's address goes straight to the load balancer, so it needs no node port (D-0290), and with Local
+  # each player's own address stays, which its limits count by (D-0310).
   service:
     type: LoadBalancer
     allocateNodePorts: false
-  # ServiceLB masquerades every client as the node's address, so these limits are shared by all players (D-0178).
-  limits:
-    openPerAddress: 200
-    newPerSecond: 50
-    newBurst: 100
+    externalTrafficPolicy: Local
 servers:
   containerDefaults:
     # What a game pod writes outside a STATIC server's volume; one that takes more is evicted.

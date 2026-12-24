@@ -12,10 +12,8 @@ import io.ogwars.cloud.domain.job.JobKinds
 import io.ogwars.cloud.domain.job.JobState
 import io.ogwars.cloud.domain.store.JobStore
 import io.ogwars.cloud.domain.user.ApiPermission
-import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Service
 import org.springframework.web.bind.annotation.GetMapping
-import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -88,12 +86,6 @@ class JobManagement(
     }
 
     /** Callers see the jobs of areas they may read (D-0092). */
-    fun get(id: UUID): Job {
-        val job = jobs.find(id) ?: throw NoSuchElementException("Job $id does not exist")
-        if (!visible(job)) throw AccessDeniedException("Requires ${readPermission(job.kind).scope}")
-        return job
-    }
-
     fun list(
         before: UUID?,
         limit: Int,
@@ -129,10 +121,4 @@ class JobController(
         val page = jobs.list(cursor?.let(Cursors::decode), Cursors.limit(limit))
         return Page(page.items.map { it.toView() }, page.nextCursor)
     }
-
-    @AnyCaller
-    @GetMapping("/{id}")
-    fun get(
-        @PathVariable id: UUID,
-    ): JobView = jobs.get(id).toView()
 }

@@ -30,3 +30,8 @@ loadbalancer:
   resources:
     requests:
       cpu: 100m
+  # Every bot of the scenarios comes from the same address.
+  limits:
+    openPerAddress: 200
+    newPerSecond: 50
+    newBurst: 100

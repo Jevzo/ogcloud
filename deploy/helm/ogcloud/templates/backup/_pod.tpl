@@ -1,9 +1,9 @@
 {{/*
 The backup command's pod (D-0166): both buckets' credentials and the backups' retention in days, running
-(dict "root" $ "subcommand" "templates" or "restore-templates").
+(dict "root" $ "subcommand" "templates" or "restore-templates" "restartPolicy" "Never" or "OnFailure").
 */}}
 {{- define "ogcloud.backupPod" -}}
-{{- include "ogcloud.platformPod" (dict "root" .root "restartPolicy" "OnFailure") }}
+{{- include "ogcloud.platformPod" (dict "root" .root "restartPolicy" .restartPolicy) }}
 containers:
   - name: backup
     image: {{ include "ogcloud.image" (dict "root" .root "name" "backup") }}

@@ -1,5 +1,6 @@
 package io.ogwars.cloud.api.web
 
+import io.ogwars.cloud.api.auth.HeldBackException
 import io.ogwars.cloud.api.auth.users.WrongSetupTokenException
 import io.ogwars.cloud.api.events.ShuttingDownException
 import io.ogwars.cloud.api.templates.UploadTooLargeException
@@ -8,8 +9,10 @@ import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.StaleUpdateException
 import io.ogwars.cloud.domain.text.InvalidTextException
 import io.ogwars.cloud.messaging.PublishException
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
+import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.bind.annotation.RestControllerAdvice
@@ -53,6 +56,14 @@ class ApiErrors {
 
     @ExceptionHandler(UploadTooLargeException::class)
     fun tooLarge(e: UploadTooLargeException): ProblemDetail = problem(HttpStatus.CONTENT_TOO_LARGE, e)
+
+    /** Too many wrong passwords or codes at the account in a row (D-0293). */
+    @ExceptionHandler(HeldBackException::class)
+    fun heldBack(e: HeldBackException): ResponseEntity<ProblemDetail> =
+        ResponseEntity
+            .status(HttpStatus.TOO_MANY_REQUESTS)
+            .header(HttpHeaders.RETRY_AFTER, e.retryAfter.retryAfterSeconds().toString())
+            .body(problem(HttpStatus.TOO_MANY_REQUESTS, e))
 
     private companion object {
         const val TEXT_ERRORS = "textErrors"

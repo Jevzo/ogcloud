@@ -3,7 +3,7 @@ package io.ogwars.cloud.api.groups
 import io.ogwars.cloud.api.events.Announcements
 import io.ogwars.cloud.api.jobs.JobManagement
 import io.ogwars.cloud.domain.audit.Actor
-import io.ogwars.cloud.domain.common.MemoryQuantity
+import io.ogwars.cloud.domain.common.KubernetesQuantity
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.GroupType
@@ -146,26 +146,50 @@ class GroupManagement(
                 "Image ${override.image} is not allowed; allowed prefixes: ${properties.allowedImagePrefixes}"
             }
         }
-        val request = memoryBytes("memoryRequest", group.resources.memoryRequest)
-        val limit = memoryBytes("memoryLimit", group.resources.memoryLimit)
-        // Kubernetes refuses a pod whose request exceeds its limit.
-        require(request <= limit) { "memoryRequest must not exceed memoryLimit" }
+        val memoryLimit = checkResources(group)
         // Stored groups below a minimum still load; only new settings must meet it (D-0177).
         profile.minimumMemoryBytes?.let { minimum ->
-            require(limit >= minimum) {
-                "A ${profile.platform.name.lowercase()} group needs a memoryLimit of at least ${MemoryQuantity.format(
-                    minimum,
-                )}"
+            require(memoryLimit >= minimum) {
+                val platform = profile.platform.name.lowercase()
+                "A $platform group needs a memoryLimit of at least ${KubernetesQuantity.format(minimum)}"
             }
         }
         return group
     }
 
-    private fun memoryBytes(
+    /**
+     * Refuses what Kubernetes would, since such a group saves without a word and its servers never start (D-0301).
+     * Returns the memory limit in bytes.
+     */
+    private fun checkResources(group: Group): Long {
+        val resources = group.resources
+        val memoryLimit = bytes("memoryLimit", resources.memoryLimit)
+        require(bytes("memoryRequest", resources.memoryRequest) <= memoryLimit) {
+            "memoryRequest must not exceed memoryLimit"
+        }
+        val cpuRequest = millicores("cpuRequest", resources.cpuRequest)
+        resources.cpuLimit?.let { limit ->
+            require(cpuRequest <= millicores("cpuLimit", limit)) { "cpuRequest must not exceed cpuLimit" }
+        }
+        group.storageSize?.let { size ->
+            require(bytes("storageSize", size) > 0) { "storageSize must be more than zero" }
+        }
+        return memoryLimit
+    }
+
+    private fun bytes(
         field: String,
         quantity: String,
     ): Long =
-        MemoryQuantity.bytes(quantity) ?: throw IllegalArgumentException("$field '$quantity' is not a memory quantity")
+        requireNotNull(KubernetesQuantity.bytes(quantity)) { "$field '$quantity' is not a size such as 512Mi or 10Gi" }
+
+    private fun millicores(
+        field: String,
+        quantity: String,
+    ): Long =
+        requireNotNull(KubernetesQuantity.millicores(quantity)) {
+            "$field '$quantity' is not a CPU amount such as 500m or 2"
+        }
 
     private companion object {
         const val MAINTENANCE_ATTEMPTS = 3

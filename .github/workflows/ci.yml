@@ -88,6 +88,7 @@ jobs:
               - deploy/terraform/**
               - deploy/platform-deps.yaml
               - deploy/namespace.yaml
+              - deploy/priority-class.yaml
               - testing/images.properties
               - deploy/helm/ogcloud/ci/hetzner.yaml
 

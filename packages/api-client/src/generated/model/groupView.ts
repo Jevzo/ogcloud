@@ -11,7 +11,5 @@ export interface GroupView {
   id: string;
   type: GroupViewType;
   settings: GroupSettings;
-  /** @nullable */
-  activeTemplateVersionId?: string | null;
   version: number;
 }

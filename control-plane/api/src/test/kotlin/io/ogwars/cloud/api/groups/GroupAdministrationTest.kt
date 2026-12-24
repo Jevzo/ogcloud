@@ -110,16 +110,43 @@ class GroupAdministrationTest(
         oauth.call("POST", GROUPS, admin, memory("2Gi", request = "lots")).statusCode() shouldBe BAD_REQUEST
     }
 
+    // Such a group saved without a word, and its servers never started (D-0301).
+    @Test
+    fun `CPU and storage that Kubernetes cannot use are refused by name`() {
+        mapOf(
+            resources("cpuRequest" to "half") to "cpuRequest 'half'",
+            resources("cpuLimit" to "2 cores") to "cpuLimit '2 cores'",
+            resources("cpuRequest" to "2", "cpuLimit" to "1500m") to "cpuRequest must not exceed cpuLimit",
+            create(groupId(), storageSize = "ten") to "storageSize 'ten'",
+            create(groupId(), storageSize = "0") to "storageSize",
+        ).forEach { (group, problem) ->
+            val refused = oauth.call("POST", GROUPS, admin, group)
+
+            refused.statusCode() shouldBe BAD_REQUEST
+            refused.body() shouldContain problem
+        }
+
+        val saved = resources("cpuRequest" to "0.5", "cpuLimit" to "1500m")
+        oauth.call("POST", GROUPS, admin, saved).statusCode() shouldBe CREATED
+    }
+
     private fun memory(
         limit: String,
         request: String = "1Gi",
-    ) = mapOf(
-        "id" to groupId(),
-        "type" to "DYNAMIC",
-        "settings" to
-            settings() +
-            ("resources" to mapOf("memoryRequest" to request, "memoryLimit" to limit, "cpuRequest" to "500m")),
-    )
+    ) = resources("memoryRequest" to request, "memoryLimit" to limit)
+
+    /** A new group whose resources differ from the usual ones in [values]. */
+    private fun resources(vararg values: Pair<String, String>) =
+        mapOf(
+            "id" to groupId(),
+            "type" to "DYNAMIC",
+            "settings" to
+                settings() +
+                (
+                    "resources" to
+                        mapOf("memoryRequest" to "1Gi", "memoryLimit" to "2Gi", "cpuRequest" to "500m") + values
+                ),
+        )
 
     @Test
     fun `a deleted group can be restored, and its delete job is visible`() {
@@ -132,7 +159,7 @@ class GroupAdministrationTest(
         oauth.json(job)["kind"] shouldBe "group.delete"
         oauth.call("GET", "$GROUPS/$id", admin).statusCode() shouldBe NOT_FOUND
         deletedIds() shouldContain id
-        oauth.call("GET", "/api/v1/jobs/${oauth.json(job)["id"]}", admin).statusCode() shouldBe OK
+        oauth.jobIds(admin) shouldContain oauth.json(job)["id"]
 
         oauth.call("POST", "$GROUPS/$id/restore", admin).statusCode() shouldBe OK
         deletedIds() shouldNotContain id
@@ -161,11 +188,9 @@ class GroupAdministrationTest(
 
         oauth.call("GET", GROUPS, viewer).statusCode() shouldBe OK
         oauth.call("POST", GROUPS, viewer, create(groupId())).statusCode() shouldBe FORBIDDEN
-        oauth.call("GET", "/api/v1/jobs/${job["id"]}", viewer).statusCode() shouldBe OK
+        oauth.jobIds(viewer) shouldContain job["id"]
         val networkOnly = testUsers.token(testUsers.create(BuiltInRole.ADMIN.id), listOf(ApiPermission.NETWORK_READ))
-        oauth.call("GET", "/api/v1/jobs/${job["id"]}", networkOnly).statusCode() shouldBe FORBIDDEN
-        val listed = oauth.json(oauth.call("GET", "/api/v1/jobs", networkOnly))["items"] as List<*>
-        listed.none { (it as Map<*, *>)["id"] == job["id"] } shouldBe true
+        oauth.jobIds(networkOnly) shouldNotContain job["id"]
     }
 
     private fun deletedIds() =
@@ -186,7 +211,12 @@ class GroupAdministrationTest(
         type: String = "DYNAMIC",
         profileId: String = PAPER,
         image: String? = null,
-    ) = mapOf("id" to id, "type" to type, "settings" to settings(profileId = profileId, image = image))
+        storageSize: String? = null,
+    ) = mapOf(
+        "id" to id,
+        "type" to type,
+        "settings" to settings(profileId = profileId, image = image, storageSize = storageSize),
+    )
 
     private fun update(
         version: Long,
@@ -198,6 +228,7 @@ class GroupAdministrationTest(
         maintenance: Boolean = false,
         profileId: String = PAPER,
         image: String? = null,
+        storageSize: String? = null,
     ) = mapOf(
         "profileId" to profileId,
         "scaling" to
@@ -215,7 +246,7 @@ class GroupAdministrationTest(
             mapOf("memoryRequest" to "1Gi", "memoryLimit" to "2Gi", "cpuRequest" to "500m", "cpuLimit" to null),
         "jvmFlags" to "",
         "image" to image?.let { mapOf("image" to it, "pullSecretRef" to null) },
-        "storageSize" to null,
+        "storageSize" to storageSize,
     )
 
     private companion object {

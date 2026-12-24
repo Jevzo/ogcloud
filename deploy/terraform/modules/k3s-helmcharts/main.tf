@@ -98,7 +98,11 @@ locals {
 locals {
   # Every manifest to apply at once, by file name.
   documents = merge(
-    { "namespace.yaml" = yamlencode(local.namespace) },
+    {
+      # Its name sorts first, so it exists before a chart's first pod, which takes the default class only then (D-0299).
+      "cluster-priority-class.yaml" = file("${path.module}/../../../priority-class.yaml")
+      "namespace.yaml"              = yamlencode(local.namespace)
+    },
     local.platform_documents,
     { "ogcloud-values.yaml" = yamlencode(local.ogcloud_values), "helmchart-ogcloud.yaml" = yamlencode(local.ogcloud) },
     length(var.seed) > 0 ? { "ogcloud-seed.yaml" = yamlencode(local.seed) } : {},

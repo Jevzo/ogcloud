@@ -14,6 +14,10 @@ controller:
       nodeLabelValue: game
       taintKey: ogcloud.io/pool
       taintValue: game
+  lifecycle:
+    timeouts:
+      # A full game pool needs a new node first (D-0302).
+      preparing: 10m
 valkey:
   sentinel: true
 infisical:

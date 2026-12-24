@@ -27,7 +27,6 @@ import type {
   AlertEvent,
   ChangePasswordRequest,
   ConsoleCommandRequest,
-  CrashLoopView,
   CreateGroupRequest,
   CreatePermissionGroupRequest,
   CreateRoleRequest,
@@ -40,7 +39,6 @@ import type {
   JobEvent,
   JobListParams,
   JobView,
-  LinkCodeSent,
   LoadHistoryView,
   LogAuditParams,
   LogScalingParams,
@@ -5707,7 +5705,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     }
 
 export type meRequestMinecraftLinkResponse202 = {
-  data: LinkCodeSent
+  data: void
   status: 202
 }
 
@@ -6330,12 +6328,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(useGroupRestartMutationOptions(options), queryClient);
     }
 
-export type crashLoopResumeResponse200 = {
-  data: CrashLoopView
-  status: 200
+export type crashLoopResumeResponse204 = {
+  data: void
+  status: 204
 }
 
-export type crashLoopResumeResponseSuccess = (crashLoopResumeResponse200) & {
+export type crashLoopResumeResponseSuccess = (crashLoopResumeResponse204) & {
   headers: Headers;
 };
 ;
@@ -9212,230 +9210,6 @@ export function useJobList<TData = Awaited<ReturnType<ReturnType<typeof useJobLi
   const queryOptions = useJobListQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useJobListHook>>>, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-
-export type jobGetResponse200 = {
-  data: JobView
-  status: 200
-}
-
-export type jobGetResponseSuccess = (jobGetResponse200) & {
-  headers: Headers;
-};
-;
-
-export type jobGetResponse = (jobGetResponseSuccess)
-
-export const getJobGetUrl = (id: string,) => {
-
-
-
-
-  return `/api/v1/jobs/${id}`
-}
-
-export const useJobGetHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<jobGetResponse> => {
-
-      const customFetcher = useApiRequest();
-      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
-
-        return customFetcher(getJobGetUrl(id),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);
-      }
-  }
-
-
-
-
-
-export const getJobGetQueryKey = (id: string,) => {
-    const queryKey = [
-    `/api/v1/jobs/${id}`
-    ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>, unknown>;
-    }
-
-
-export const useJobGetQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getJobGetQueryKey(id);
-
-  const jobGet =  useJobGetHook();
-
-    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>> = ({ signal }) => jobGet(id, { signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>, TError> }
-}
-
-export type JobGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>>
-export type JobGetQueryError = unknown
-
-
-export function useJobGet<TData = Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>, TError = unknown>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>,
-          TError,
-          Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>
-        > , 'initialData'
-      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>, TError> }
-export function useJobGet<TData = Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>, TError = unknown>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>,
-          TError,
-          Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>
-        > , 'initialData'
-      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>, TError> }
-export function useJobGet<TData = Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>, TError = unknown>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>, TError> }
-export function useJobGet<TData = Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>, TError = unknown>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>, TError> } {
-
-  const queryOptions = useJobGetQueryOptions(id,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useJobGetHook>>>, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-
-export type crashLoopGetResponse200 = {
-  data: CrashLoopView
-  status: 200
-}
-
-export type crashLoopGetResponseSuccess = (crashLoopGetResponse200) & {
-  headers: Headers;
-};
-;
-
-export type crashLoopGetResponse = (crashLoopGetResponseSuccess)
-
-export const getCrashLoopGetUrl = (id: string,) => {
-
-
-
-
-  return `/api/v1/groups/${id}/crash-loop`
-}
-
-export const useCrashLoopGetHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<crashLoopGetResponse> => {
-
-      const customFetcher = useApiRequest();
-      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
-
-        return customFetcher(getCrashLoopGetUrl(id),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);
-      }
-  }
-
-
-
-
-
-export const getCrashLoopGetQueryKey = (id: string,) => {
-    const queryKey = [
-    `/api/v1/groups/${id}/crash-loop`
-    ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>, unknown>;
-    }
-
-
-export const useCrashLoopGetQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getCrashLoopGetQueryKey(id);
-
-  const crashLoopGet =  useCrashLoopGetHook();
-
-    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>> = ({ signal }) => crashLoopGet(id, { signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>, TError> }
-}
-
-export type CrashLoopGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>>
-export type CrashLoopGetQueryError = unknown
-
-
-export function useCrashLoopGet<TData = Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>, TError = unknown>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>,
-          TError,
-          Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>
-        > , 'initialData'
-      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>, TError> }
-export function useCrashLoopGet<TData = Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>, TError = unknown>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>,
-          TError,
-          Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>
-        > , 'initialData'
-      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>, TError> }
-export function useCrashLoopGet<TData = Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>, TError = unknown>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>, TError> }
-export function useCrashLoopGet<TData = Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>, TError = unknown>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>, TError> } {
-
-  const queryOptions = useCrashLoopGetQueryOptions(id,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCrashLoopGetHook>>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

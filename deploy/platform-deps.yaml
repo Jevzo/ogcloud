@@ -96,11 +96,13 @@ charts:
             spec:
               type: ClusterIP
     targets:
-      # ServiceLB reaches Traefik by its cluster address; Hetzner's load balancers need the node ports (D-0290).
+      # Traffic to the node's address goes straight to Traefik, so no node ports are needed (Hetzner's load balancers need
+      # them, D-0290), and with Local the visitor's own address stays, which the API's rate limits count by (D-0292).
       k3s:
         service:
           spec:
             allocateLoadBalancerNodePorts: false
+            externalTrafficPolicy: Local
       hetzner:
         service:
           # Traefik believes PROXY headers by their sender's address, which the default policy would rewrite.
@@ -174,6 +176,13 @@ charts:
           retention: 15d
           # Whichever comes first: the volume enforces no size on every storage class (D-0287).
           retentionSize: 10GB
+          # Room for the write-ahead log beside those 10 GB; without a volume every new pod starts empty (D-0297).
+          storageSpec:
+            volumeClaimTemplate:
+              spec:
+                resources:
+                  requests:
+                    storage: 15Gi
       # Grafana loads every namespace's dashboard ConfigMaps, OgCloud's included, and signs in through OgCloud
       # with the environment OgCloud's chart syncs into this namespace (D-0153); without it, its own login.
       grafana:
@@ -342,3 +351,6 @@ charts:
     values:
       tempo:
         retention: 168h
+      persistence:
+        enabled: true
+        size: 10Gi

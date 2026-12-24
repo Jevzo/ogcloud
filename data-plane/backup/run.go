@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -31,15 +32,15 @@ func BackUp(ctx context.Context, data, target *Bucket, now time.Time, retention 
 	if err != nil {
 		return Result{}, err
 	}
-	plan, err := PlanBackup(source, copies, marks, now, retention)
-	if err != nil {
-		return Result{}, err
-	}
+	plan, lost := PlanBackup(source, copies, marks, now, retention)
 	var result Result
 	if err := copyAll(ctx, plan.Copy, data, target); err != nil {
-		return result, err
+		return result, errors.Join(lost, err)
 	}
 	result.Copied = len(plan.Copy)
+	if lost != nil {
+		return result, lost
+	}
 	if err := target.putEmpty(ctx, markKeys(plan.Mark)); err != nil {
 		return result, err
 	}

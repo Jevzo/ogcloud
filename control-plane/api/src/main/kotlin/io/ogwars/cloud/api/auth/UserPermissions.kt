@@ -15,10 +15,14 @@ class UserPermissions(
 ) {
     fun of(user: WebUser): Set<ApiPermission> {
         if (user.linkedPlayerUuid == null && settings.load().value.requireMinecraftLink) return emptySet()
-        return BuiltInRole.find(user.roleId)?.permissions ?: roles
-            .find(user.roleId)
+        return ofRole(user.roleId)
+    }
+
+    /** What the role grants, whatever its holder still lacks. */
+    fun ofRole(roleId: String): Set<ApiPermission> =
+        BuiltInRole.find(roleId)?.permissions ?: roles
+            .find(roleId)
             ?.value
             ?.permissions
             .orEmpty()
-    }
 }

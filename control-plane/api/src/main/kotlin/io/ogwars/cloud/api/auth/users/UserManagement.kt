@@ -2,6 +2,10 @@ package io.ogwars.cloud.api.auth.users
 
 import io.ogwars.cloud.api.auth.Logins
 import io.ogwars.cloud.api.auth.Owners
+import io.ogwars.cloud.api.auth.SignInAccount
+import io.ogwars.cloud.api.auth.SignInGuard
+import io.ogwars.cloud.api.auth.SignInSecret
+import io.ogwars.cloud.api.auth.UserPermissions
 import io.ogwars.cloud.api.auth.hash
 import io.ogwars.cloud.api.auth.mfa.Passkeys
 import io.ogwars.cloud.domain.audit.Actor
@@ -28,9 +32,11 @@ class UserManagement(
     private val users: WebUserStore,
     private val roles: RoleStore,
     private val owners: Owners,
+    private val permissions: UserPermissions,
     private val passwords: PasswordEncoder,
     private val logins: Logins,
     private val passkeys: Passkeys,
+    private val signIns: SignInGuard,
     private val ids: IdGenerator,
     private val transactions: TransactionTemplate,
     private val clock: Clock,
@@ -82,12 +88,18 @@ class UserManagement(
         return get(id)
     }
 
+    /** Whoever sets a password can sign in with it, so the user may hold nothing that [granted] lacks (D-0304). */
     fun resetPassword(
         actor: Actor,
+        granted: Set<String>,
         id: UUID,
         password: String,
     ) {
-        owners.requireMayManage(actor, get(id).value)
+        val user = get(id).value
+        owners.requireMayManage(actor, user)
+        if (permissions.ofRole(user.roleId).any { it.scope !in granted }) {
+            throw AccessDeniedException("Only owners reset the password of someone who may do more than you")
+        }
         setPassword(id, password)
     }
 
@@ -106,7 +118,12 @@ class UserManagement(
     ): WebUser {
         val user = self(actor)
         val hash = user.passwordHash ?: throw IllegalArgumentException("This account signs in with passkeys only")
-        require(passwords.matches(password, hash)) { "The current password is wrong" }
+        val right =
+            signIns.check(
+                SignInAccount.of(user.id),
+                SignInSecret.PASSWORD,
+            ) { passwords.matches(password, hash) }
+        require(right) { "The current password is wrong" }
         return user
     }
 

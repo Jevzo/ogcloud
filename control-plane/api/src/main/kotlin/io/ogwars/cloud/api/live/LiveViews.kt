@@ -116,10 +116,3 @@ data class SearchResult(
     val servers: List<ServerView>?,
     val players: List<PlayerSummary>?,
 )
-
-data class CrashLoopView(
-    /** Failures inside the controller's window, oldest first. */
-    val failures: List<Instant>,
-    /** Latched until resumed; the group starts no servers meanwhile. */
-    val paused: Boolean,
-)

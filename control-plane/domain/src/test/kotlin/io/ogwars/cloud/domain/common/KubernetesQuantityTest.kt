@@ -4,7 +4,7 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 
-class MemoryQuantityTest {
+class KubernetesQuantityTest {
     @ParameterizedTest
     @CsvSource(
         "1536Mi, 1610612736",
@@ -24,7 +24,7 @@ class MemoryQuantityTest {
         quantity: String,
         bytes: Long,
     ) {
-        MemoryQuantity.bytes(quantity) shouldBe bytes
+        KubernetesQuantity.bytes(quantity) shouldBe bytes
     }
 
     @ParameterizedTest
@@ -45,7 +45,22 @@ class MemoryQuantityTest {
         "1e9999999999",
     )
     fun `anything else is not a memory quantity`(quantity: String) {
-        MemoryQuantity.bytes(quantity) shouldBe null
+        KubernetesQuantity.bytes(quantity) shouldBe null
+    }
+
+    @ParameterizedTest
+    @CsvSource("500m, 500", "1, 1000", "0.5, 500", "1.25, 1250", "2k, 2000000", "1e1, 10000", "0, 0")
+    fun `Kubernetes CPU quantities are read in thousandths of a core`(
+        quantity: String,
+        millicores: Long,
+    ) {
+        KubernetesQuantity.millicores(quantity) shouldBe millicores
+    }
+
+    @ParameterizedTest
+    @CsvSource("two", "-1", "0.0005", "0.5m", "1 core", "500M i", "''", "1e19")
+    fun `anything else is not a CPU quantity`(quantity: String) {
+        KubernetesQuantity.millicores(quantity) shouldBe null
     }
 
     @ParameterizedTest
@@ -54,6 +69,6 @@ class MemoryQuantityTest {
         bytes: Long,
         shown: String,
     ) {
-        MemoryQuantity.format(bytes) shouldBe shown
+        KubernetesQuantity.format(bytes) shouldBe shown
     }
 }

@@ -21,6 +21,7 @@ import (
 	"github.com/jevzo/ogcloud/data-plane/pkg/ids"
 	"github.com/jevzo/ogcloud/data-plane/pkg/runtimeprofiles"
 	"github.com/jevzo/ogcloud/data-plane/pkg/sessionkeepalive"
+	"github.com/jevzo/ogcloud/data-plane/pkg/tokenbucket"
 	"github.com/jevzo/ogcloud/data-plane/pkg/valkeykeys"
 )
 
@@ -67,7 +68,7 @@ type TemplateRegistry interface {
 // Presigner signs object-storage URLs, so pods never hold storage credentials (D-0010).
 type Presigner interface {
 	Get(ctx context.Context, key string) (string, error)
-	Put(ctx context.Context, key string) (string, error)
+	Put(ctx context.Context, key string, size int64) (string, error)
 }
 
 // Dependencies are what the gateway's parts share.
@@ -95,10 +96,12 @@ type Options struct {
 	DeliveryTimeout time.Duration
 	// How long a template agent may take to answer a push, which archives and uploads the whole server.
 	PushTimeout time.Duration
+	// How often a backend's move looks for a player who does not show on that backend yet.
+	ArrivalPoll time.Duration
 }
 
 func (o Options) validate() error {
-	if o.HelloTimeout <= 0 || o.QueueSize <= 0 || o.DeliveryTimeout <= 0 || o.PushTimeout <= 0 {
+	if o.HelloTimeout <= 0 || o.QueueSize <= 0 || o.DeliveryTimeout <= 0 || o.PushTimeout <= 0 || o.ArrivalPoll <= 0 {
 		return fmt.Errorf("gateway options must be positive: %+v", o)
 	}
 	return nil
@@ -109,6 +112,8 @@ type Service struct {
 	nodev1.UnimplementedGatewayServiceServer
 	Dependencies
 	options Options
+	// Servers asked for by plugins, by the server they run on, so a reconnect does not refill the budget (D-0295).
+	requests *tokenbucket.Buckets[string]
 }
 
 // NewService serves node sessions.
@@ -116,7 +121,9 @@ func NewService(dependencies Dependencies, options Options) (*Service, error) {
 	if err := options.validate(); err != nil {
 		return nil, err
 	}
-	return &Service{Dependencies: dependencies, options: options}, nil
+	return &Service{
+		Dependencies: dependencies, options: options, requests: tokenbucket.NewBuckets[string](serverRequests),
+	}, nil
 }
 
 // NewServer serves the gateway's services with every call authenticated (D-0013); opts add e.g. TLS.

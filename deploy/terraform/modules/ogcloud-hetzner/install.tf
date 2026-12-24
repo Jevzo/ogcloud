@@ -12,6 +12,8 @@ locals {
     minecraft            = { eulaAccepted = var.minecraft_eula_accepted }
     controller = {
       pods = { gamePool = { nodeLabel = local.pool_label, nodeLabelValue = "game", taintKey = local.pool_label, taintValue = "game" } }
+      # A full game pool needs a new node first (D-0302).
+      lifecycle = { timeouts = { preparing = "10m" } }
     }
     valkey     = { sentinel = true }
     infisical  = { replicas = 2 }

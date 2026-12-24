@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import {
-  crashLoopGet,
   crashLoopResume,
   groupCreate,
   groupDelete,
+  overviewGet,
 } from "@ogcloud/api-client";
 import { expectStatus } from "../api.ts";
 import { playerName, scenario } from "../suite.ts";
@@ -60,21 +60,23 @@ test("a group whose servers keep crashing is paused until an admin resumes it", 
 
   await eventually(
     `${groupId} to be paused`,
-    async () => {
-      const status = expectStatus(
-        await crashLoopGet(groupId, context.api),
-        200,
-        "Reading the crash loop",
-      );
-      return status.paused ? status : undefined;
-    },
+    async () => ((await paused()) ? true : undefined),
     PAUSE_TIMEOUT_MS,
   );
 
-  const resumed = expectStatus(
+  expectStatus(
     await crashLoopResume(groupId, context.api),
-    200,
+    204,
     `Resuming ${groupId}`,
   );
-  assert.equal(resumed.paused, false);
+  assert.equal(await paused(), false);
 });
+
+async function paused(): Promise<boolean | undefined> {
+  const { groups } = expectStatus(
+    await overviewGet(context.api),
+    200,
+    "Reading the overview",
+  );
+  return groups.find((group) => group.id === groupId)?.crashLoopPaused;
+}

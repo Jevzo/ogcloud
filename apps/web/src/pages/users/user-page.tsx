@@ -154,12 +154,14 @@ function UserEditor({ user }: { user: UserView }) {
                 >
                   {t("users.actions.signOut")}
                 </Button>
-                <Button
-                  icon={KeyRound}
-                  onClick={() => actions.open("reset", user)}
-                >
-                  {t("users.actions.reset")}
-                </Button>
+                {items.reset === undefined ? null : (
+                  <Button
+                    icon={KeyRound}
+                    onClick={() => actions.open("reset", user)}
+                  >
+                    {t("users.actions.reset")}
+                  </Button>
+                )}
               </>
             ) : null}
           </>

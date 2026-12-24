@@ -37,6 +37,7 @@ type fakeGateway struct {
 
 	mu        sync.Mutex
 	hello     *nodev1.Hello
+	declared  uint64
 	completed *nodev1.CompleteTemplateUploadRequest
 	results   chan *nodev1.DeliveryResult
 }
@@ -68,7 +69,10 @@ func (g *fakeGateway) Session(stream nodev1.GatewayService_SessionServer) error 
 	return nil
 }
 
-func (g *fakeGateway) CreateTemplateUpload(context.Context, *nodev1.CreateTemplateUploadRequest) (*nodev1.CreateTemplateUploadResponse, error) {
+func (g *fakeGateway) CreateTemplateUpload(_ context.Context, in *nodev1.CreateTemplateUploadRequest) (*nodev1.CreateTemplateUploadResponse, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.declared = in.GetSizeBytes()
 	return &nodev1.CreateTemplateUploadResponse{UploadId: "u-1", Url: g.storage + "/upload"}, nil
 }
 
@@ -210,8 +214,8 @@ func TestAPushDeliveryUploadsTheServerWithoutBundleOrChurn(t *testing.T) {
 	gateway.mu.Lock()
 	defer gateway.mu.Unlock()
 	if gateway.hello.GetNodeType().String() != "NODE_TYPE_TEMPLATE_AGENT" || gateway.completed.GetSha256() != sum(received.last()) ||
-		gateway.completed.GetSizeBytes() != uint64(len(received.last())) {
-		t.Errorf("hello %v, completed %v", gateway.hello, gateway.completed)
+		gateway.completed.GetSizeBytes() != uint64(len(received.last())) || gateway.declared != gateway.completed.GetSizeBytes() {
+		t.Errorf("hello %v, declared %d, completed %v", gateway.hello, gateway.declared, gateway.completed)
 	}
 	if marker, _ := os.ReadFile(filepath.Join(dir, ".ogcloud", "template.sha256")); string(marker) != sum(received.last())+"\n" {
 		t.Errorf("marker = %q; a promoted push must mark the volume", marker)

@@ -59,7 +59,7 @@ func TestUploadsLandInTheGroupAndAreRegisteredForTheServer(t *testing.T) {
 	h := start(t, patience)
 	ctx := as(t, lobbyToken)
 
-	upload, err := h.agents.CreateTemplateUpload(ctx, &nodev1.CreateTemplateUploadRequest{})
+	upload, err := h.agents.CreateTemplateUpload(ctx, &nodev1.CreateTemplateUploadRequest{SizeBytes: 4})
 	if err != nil {
 		t.Fatalf("CreateTemplateUpload: %v", err)
 	}
@@ -70,7 +70,7 @@ func TestUploadsLandInTheGroupAndAreRegisteredForTheServer(t *testing.T) {
 	_, invalid := h.agents.CompleteTemplateUpload(ctx, &nodev1.CompleteTemplateUploadRequest{UploadId: "../bedwars/x", Sha256: archiveSHA, SizeBytes: 4})
 
 	key := "templates/lobby/" + upload.GetUploadId() + ".tar.gz"
-	if upload.GetUrl() != "put:"+key || completed.GetTemplateVersionId() != "v-1" || !completed.GetPromoted() {
+	if upload.GetUrl() != "put:"+key+":4" || completed.GetTemplateVersionId() != "v-1" || !completed.GetPromoted() {
 		t.Errorf("upload %v, completed %v", upload, completed)
 	}
 	if len(h.controller.registrations) != 1 || h.controller.registrations[0].GetObjectKey() != key || h.controller.registrations[0].GetServerId() != "s-lobby" {
@@ -105,7 +105,7 @@ func TestPresignedAssetsAndUploadsWorkAgainstSeaweedFS(t *testing.T) {
 	if body := fetch(t, http.MethodGet, assets.GetTemplate().GetUrl(), nil); body != "test" || sha(body) != assets.GetTemplate().GetSha256() {
 		t.Errorf("downloaded %q", body)
 	}
-	upload, err := agent.CreateTemplateUpload(pod, &nodev1.CreateTemplateUploadRequest{})
+	upload, err := agent.CreateTemplateUpload(pod, &nodev1.CreateTemplateUploadRequest{SizeBytes: 6})
 	if err != nil {
 		t.Fatalf("CreateTemplateUpload: %v", err)
 	}

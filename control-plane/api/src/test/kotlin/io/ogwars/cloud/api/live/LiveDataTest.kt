@@ -103,7 +103,7 @@ class LiveDataTest(
         oauth.call("POST", "$SERVERS/$backend/stop", admin).statusCode() shouldBe ACCEPTED
         oauth.call("POST", "$SERVERS/$backend/kill", admin).statusCode() shouldBe ACCEPTED
         oauth.call("POST", "$SERVERS/$backend/template-push", admin).statusCode() shouldBe ACCEPTED
-        oauth.call("POST", "$SERVERS/$proxy/template-push", admin).statusCode() shouldBe CONFLICT
+        oauth.call("POST", "$SERVERS/$proxy/template-push", admin).statusCode() shouldBe ACCEPTED
         oauth.call("POST", "$SERVERS/${UUID.randomUUID()}/stop", admin).statusCode() shouldBe NOT_FOUND
         probe.received(KafkaTopics.SERVER_COMMAND) {
             ServerCommand.parseFrom(it).let { c ->
@@ -194,11 +194,10 @@ class LiveDataTest(
         failures.record(GroupId(groupId), UUID.randomUUID(), Instant.now(), Duration.ofMinutes(10))
         failures.pause(GroupId(groupId))
 
-        oauth.json(oauth.call("GET", "$GROUPS/$groupId/crash-loop", admin))["paused"] shouldBe true
-        val resumed = oauth.json(oauth.call("POST", "$GROUPS/$groupId/crash-loop/resume", admin))
+        oauth.call("POST", "$GROUPS/$groupId/crash-loop/resume", admin).statusCode() shouldBe NO_CONTENT
 
-        resumed["paused"] shouldBe false
-        resumed["failures"] shouldBe emptyList<Any>()
+        failures.isPaused(GroupId(groupId)) shouldBe false
+        failures.failures(GroupId(groupId)) shouldBe emptyList()
     }
 
     @Test
@@ -240,6 +239,7 @@ class LiveDataTest(
         const val SEARCH_LENGTH = 9
         const val OK = 200
         const val ACCEPTED = 202
+        const val NO_CONTENT = 204
         const val BAD_REQUEST = 400
         const val FORBIDDEN = 403
         const val NOT_FOUND = 404

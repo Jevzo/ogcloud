@@ -50,7 +50,7 @@ class ControllerConsumersTest {
         ControllerConsumers(
             components,
             template,
-            ServerCommandHandler(f.lifecycle, f.groupStore),
+            ServerCommandHandler(f.lifecycle, f.groupStore, f.servers),
             HeartbeatHandler(f.lifecycle),
             GameStateHandler(f.lifecycle, f.network),
             PlayerActivityHandler(ValkeySessionStore(TestValkey.connection)),

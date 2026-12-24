@@ -1,6 +1,24 @@
 package command
 
-import "testing"
+import (
+	"errors"
+	"fmt"
+	"testing"
+)
+
+func TestOnlyFinalErrorsKeepAJobFromTryingAgain(t *testing.T) {
+	cause := errors.New("the bucket is empty")
+	if got := status(cause); got != 1 {
+		t.Errorf("a plain error ends with status %d, want 1", got)
+	}
+	final := fmt.Errorf("backing up: %w", Final(cause))
+	if got := status(final); got != FinalStatus {
+		t.Errorf("a final error ends with status %d, want %d", got, FinalStatus)
+	}
+	if !errors.Is(final, cause) || final.Error() != "backing up: the bucket is empty" {
+		t.Errorf("a final error hides its cause: %v", final)
+	}
+}
 
 func TestSubcommand(t *testing.T) {
 	tests := []struct {

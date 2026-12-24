@@ -22,6 +22,8 @@ enum class Message(
     ERROR_PLAYER_ELSEWHERE("error.player-elsewhere"),
     ERROR_UNKNOWN_GROUP("error.unknown-group"),
     ERROR_UNKNOWN_PERMISSION_GROUP("error.unknown-permission-group"),
+    ERROR_GROUP_FULL("error.group-full"),
+    ERROR_RATE_LIMITED("error.rate-limited"),
     ERROR_NOT_OWN_SERVER("error.not-own-server"),
     ERROR_UNAVAILABLE("error.unavailable"),
     ERROR_INVALID("error.invalid"),

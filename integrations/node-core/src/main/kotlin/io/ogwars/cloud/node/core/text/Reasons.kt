@@ -10,6 +10,8 @@ fun Messages.reason(reason: String): RichText =
         NodeErrors.PLAYER_ELSEWHERE -> text(Message.ERROR_PLAYER_ELSEWHERE)
         NodeErrors.UNKNOWN_GROUP -> text(Message.ERROR_UNKNOWN_GROUP)
         NodeErrors.UNKNOWN_PERMISSION_GROUP -> text(Message.ERROR_UNKNOWN_PERMISSION_GROUP)
+        NodeErrors.GROUP_FULL -> text(Message.ERROR_GROUP_FULL)
+        NodeErrors.RATE_LIMITED -> text(Message.ERROR_RATE_LIMITED)
         NodeErrors.NOT_OWN_SERVER -> text(Message.ERROR_NOT_OWN_SERVER)
         NodeErrors.UNAVAILABLE -> text(Message.ERROR_UNAVAILABLE)
         NodeErrors.INVALID, NodeErrors.NODE_TYPE -> text(Message.ERROR_INVALID)

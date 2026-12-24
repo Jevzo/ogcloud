@@ -8,7 +8,6 @@ import type {
   AlertEvent,
   ChangePasswordRequest,
   ConsoleCommandRequest,
-  CrashLoopView,
   CreateGroupRequest,
   CreatePermissionGroupRequest,
   CreateRoleRequest,
@@ -21,7 +20,6 @@ import type {
   JobEvent,
   JobListParams,
   JobView,
-  LinkCodeSent,
   LoadHistoryView,
   LogAuditParams,
   LogScalingParams,
@@ -2338,7 +2336,7 @@ export const meConfirmTotp = async (totpCodeRequest: TotpCodeRequest, options?: 
 
 
 export type meRequestMinecraftLinkResponse202 = {
-  data: LinkCodeSent
+  data: void
   status: 202
 }
 
@@ -2561,12 +2559,12 @@ export const groupRestart = async (id: string,
 
 
 
-export type crashLoopResumeResponse200 = {
-  data: CrashLoopView
-  status: 200
+export type crashLoopResumeResponse204 = {
+  data: void
+  status: 204
 }
 
-export type crashLoopResumeResponseSuccess = (crashLoopResumeResponse200) & {
+export type crashLoopResumeResponseSuccess = (crashLoopResumeResponse204) & {
   headers: Headers;
 };
 ;
@@ -3491,72 +3489,6 @@ export const getJobListUrl = (params?: JobListParams,) => {
 export const jobList = async (params?: JobListParams, options?: Parameters<typeof request>[1]): Promise<jobListResponse> => {
 
   return request<jobListResponse>(getJobListUrl(params),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-export type jobGetResponse200 = {
-  data: JobView
-  status: 200
-}
-
-export type jobGetResponseSuccess = (jobGetResponse200) & {
-  headers: Headers;
-};
-;
-
-export type jobGetResponse = (jobGetResponseSuccess)
-
-export const getJobGetUrl = (id: string,) => {
-
-
-
-
-  return `/api/v1/jobs/${id}`
-}
-
-export const jobGet = async (id: string, options?: Parameters<typeof request>[1]): Promise<jobGetResponse> => {
-
-  return request<jobGetResponse>(getJobGetUrl(id),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-export type crashLoopGetResponse200 = {
-  data: CrashLoopView
-  status: 200
-}
-
-export type crashLoopGetResponseSuccess = (crashLoopGetResponse200) & {
-  headers: Headers;
-};
-;
-
-export type crashLoopGetResponse = (crashLoopGetResponseSuccess)
-
-export const getCrashLoopGetUrl = (id: string,) => {
-
-
-
-
-  return `/api/v1/groups/${id}/crash-loop`
-}
-
-export const crashLoopGet = async (id: string, options?: Parameters<typeof request>[1]): Promise<crashLoopGetResponse> => {
-
-  return request<crashLoopGetResponse>(getCrashLoopGetUrl(id),
   {
     ...options,
     method: 'GET'

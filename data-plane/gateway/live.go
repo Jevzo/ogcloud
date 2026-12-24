@@ -7,15 +7,18 @@ import (
 	"time"
 
 	"github.com/jevzo/ogcloud/data-plane/pkg/livechannels"
+	"github.com/jevzo/ogcloud/data-plane/pkg/nodeerrors"
+	"github.com/jevzo/ogcloud/data-plane/pkg/tokenbucket"
 )
 
 // Live-channel limits (D-0116) come from contracts/live-channels.yaml, shared with the node integrations.
 const (
-	maxLiveSubscriptions   = livechannels.MaxSubscriptions
-	maxLivePayloadBytes    = livechannels.MaxPayloadBytes
-	maxLiveTypeIDLength    = livechannels.MaxTypeIdLength
-	livePublishesPerSecond = livechannels.PublishesPerSecond
+	maxLiveSubscriptions = livechannels.MaxSubscriptions
+	maxLivePayloadBytes  = livechannels.MaxPayloadBytes
+	maxLiveTypeIDLength  = livechannels.MaxTypeIdLength
 )
+
+var livePublishes = tokenbucket.Limits{Burst: livechannels.PublishesPerSecond, PerSecond: livechannels.PublishesPerSecond}
 
 var liveChannelName = regexp.MustCompile(livechannels.ChannelPattern)
 
@@ -24,15 +27,14 @@ var (
 	errLiveSubscribers  = errors.New("too_many_subscriptions")
 	errLivePayload      = errors.New("payload_too_large")
 	errLiveTypeID       = errors.New("invalid_type_id")
-	errLivePublishLimit = errors.New("rate_limited")
+	errLivePublishLimit = errors.New(nodeerrors.RateLimited)
 )
 
-// liveChannels are a session's subscriptions and its publish budget, a token bucket refilled continuously.
+// liveChannels are a session's subscriptions and its publish budget.
 type liveChannels struct {
 	mu         sync.Mutex
 	subscribed map[string]struct{}
-	tokens     float64
-	refilled   time.Time
+	publishes  tokenbucket.Bucket
 }
 
 func (l *liveChannels) subscribe(channel string, on bool) error {
@@ -74,15 +76,8 @@ func (l *liveChannels) admit(channel, typeID string, payload []byte, now time.Ti
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.refilled.IsZero() {
-		l.tokens = livePublishesPerSecond
-	} else {
-		l.tokens = min(livePublishesPerSecond, l.tokens+now.Sub(l.refilled).Seconds()*livePublishesPerSecond)
-	}
-	l.refilled = now
-	if l.tokens < 1 {
+	if !l.publishes.Take(livePublishes, now) {
 		return errLivePublishLimit
 	}
-	l.tokens--
 	return nil
 }

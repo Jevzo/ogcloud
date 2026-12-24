@@ -26,6 +26,8 @@ type Session struct {
 	cancel     context.CancelCauseFunc
 	live       liveChannels
 	deliveries pendingDeliveries
+	// Holds a slot for each move that waits for its player to show on this backend.
+	arrivals chan struct{}
 }
 
 func newSession(peer Peer, hello *nodev1.Hello, queueSize int, cancel context.CancelCauseFunc) *Session {
@@ -35,6 +37,7 @@ func newSession(peer Peer, hello *nodev1.Hello, queueSize int, cancel context.Ca
 		Capabilities: hello.GetCapabilities(),
 		out:          make(chan *nodev1.SessionResponse, queueSize),
 		cancel:       cancel,
+		arrivals:     make(chan struct{}, maxArrivals),
 	}
 }
 

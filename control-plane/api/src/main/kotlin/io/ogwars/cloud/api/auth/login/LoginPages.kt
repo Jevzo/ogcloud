@@ -100,6 +100,10 @@ class LoginPages(
         /** Ends this browser's login session, with the pages' CSRF token; the dashboard's sign-out posts it (D-0227). */
         const val LOGOUT_PATH = "/login/logout"
         const val ASSETS = "/login/assets/**"
+
+        /** How a refused step comes back to its page: what was entered is wrong, or the account has to wait (D-0293). */
+        const val REFUSED = "error"
+        const val HELD_BACK = "error=wait"
         const val CONTENT_SECURITY_POLICY = "Content-Security-Policy"
         private const val INDEX = "index.html"
 

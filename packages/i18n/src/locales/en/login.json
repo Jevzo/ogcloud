@@ -11,7 +11,8 @@
     "password": "Password",
     "submit": "Sign in",
     "title": "Sign in",
-    "username": "Username or email"
+    "username": "Username or email",
+    "wait": "Too many wrong attempts at this account. Wait a minute before the next one, or sign in with a passkey."
   },
   "enrol": {
     "app": "Authenticator app",
@@ -48,7 +49,8 @@
     "description": "Open your authenticator app and enter the code it shows for OgCloud.",
     "error": "That code did not work. Enter the one your app shows now.",
     "submit": "Continue",
-    "title": "Enter your code"
+    "title": "Enter your code",
+    "wait": "Too many wrong codes. Wait a minute, then enter the one your app shows."
   },
   "unavailable": "The sign-in service did not answer. Reload the page to try again."
 }

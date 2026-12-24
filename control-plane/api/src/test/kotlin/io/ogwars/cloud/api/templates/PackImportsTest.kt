@@ -125,8 +125,8 @@ class PackImportsTest(
         oauth.upload(imports(groupId), viewer, pack(), MRPACK).statusCode() shouldBe FORBIDDEN
         val job = oauth.json(oauth.upload(imports(groupId), admin, pack(), MRPACK))["id"]
 
-        oauth.call("GET", "/api/v1/jobs/$job", reader).statusCode() shouldBe OK
-        oauth.call("GET", "/api/v1/jobs/$job", operator).statusCode() shouldBe FORBIDDEN
+        (job in oauth.jobIds(reader)) shouldBe true
+        (job in oauth.jobIds(operator)) shouldBe false
     }
 
     private fun id(job: Map<*, *>) = UUID.fromString(job["id"].toString())

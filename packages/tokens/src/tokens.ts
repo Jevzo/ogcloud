@@ -298,8 +298,6 @@ export const effects = {
 } as const;
 
 export const layout = {
-  /** The smallest supported layout, also the desktop app's minimum window (D-0170). */
-  minViewport: { width: 1280, height: 800 },
   sidebarWidth: 248,
   /** The collapsed sidebar: icons only. */
   sidebarRailWidth: 64,
@@ -319,7 +317,10 @@ export const layout = {
   numberFieldWidth: 160,
   /** The widest a toast grows before its message wraps. */
   toastMaxWidth: 400,
-  /** Screenshot reviews run at the smallest layout and on a large monitor (AGENTS.md §13, D-0170). */
+  /**
+   * Screenshot reviews run at the smallest supported layout, also the desktop app's minimum window, and on a large
+   * monitor (AGENTS.md §13, D-0170).
+   */
   reviewViewports: [
     { name: "laptop", width: 1280, height: 800 },
     { name: "monitor", width: 2560, height: 1440 },

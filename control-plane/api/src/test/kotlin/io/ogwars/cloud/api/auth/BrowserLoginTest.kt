@@ -2,6 +2,7 @@ package io.ogwars.cloud.api.auth
 
 import io.ogwars.cloud.api.auth.login.LoginPages
 import io.ogwars.cloud.api.auth.mfa.Passkeys
+import io.ogwars.cloud.api.web.RateLimitProperties
 import io.ogwars.cloud.apitest.ApiTestSetup
 import io.ogwars.cloud.apitest.OAuthHttp
 import io.ogwars.cloud.apitest.TestUsers
@@ -59,6 +60,7 @@ class BrowserLoginTest(
     @Autowired users: WebUserStore,
     @Autowired passwords: PasswordEncoder,
     @Autowired private val passkeys: Passkeys,
+    @Autowired private val limits: RateLimitProperties,
 ) {
     private val testUsers = TestUsers(users, passwords)
     private val playwright = Playwright.create()
@@ -129,7 +131,7 @@ class BrowserLoginTest(
     }
 
     @Test
-    fun `an owner enrolls a passkey and then signs in with it alone`() {
+    fun `an owner enrolls a passkey and then signs in with it alone, even while their password is held back`() {
         val owner = testUsers.create(BuiltInRole.OWNER.id)
         inContext { context ->
             val page = pageIn(context)
@@ -143,7 +145,10 @@ class BrowserLoginTest(
             redeem(callbackCode(page))
 
             context.clearCookies()
+            repeat(limits.account.capacity) { oauth.enterPassword(owner.username, "guess $it") }
             page.navigate(authorizeUrl())
+            signIn(page, owner.username, TestUsers.PASSWORD)
+            page.getByText("Too many wrong attempts at this account").waitFor()
             page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Sign in with a passkey")).click()
             redeem(callbackCode(page))
         }

@@ -60,13 +60,18 @@ func TestPlanBackupRefusesASourceWithoutAnyCopiedArchive(t *testing.T) {
 	old := now.Add(-30 * 24 * time.Hour)
 	copies := []Object{{"templates/a", 1, old}, {"templates/b", 1, old}}
 	marks := []Object{{"templates/a", 0, old}, {"templates/b", 0, old}}
-	for name, source := range map[string][]Object{
-		"an empty source":           nil,
-		"a source of other objects": {{"templates/x", 1, now}},
+	for name, test := range map[string]struct {
+		source []Object
+		want   Plan
+	}{
+		"an empty source": {nil, Plan{}},
+		// Every template may have been replaced between two runs, and the new ones need a copy too (D-0298).
+		"a source of other objects": {[]Object{{"templates/x", 1, now}}, Plan{Copy: []string{"templates/x"}}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if plan, err := PlanBackup(source, copies, marks, now, 14*24*time.Hour); !errors.Is(err, ErrSourceLost) {
-				t.Errorf("PlanBackup = %+v, %v; want ErrSourceLost", plan, err)
+			plan, err := PlanBackup(test.source, copies, marks, now, 14*24*time.Hour)
+			if !errors.Is(err, ErrSourceLost) || !reflect.DeepEqual(plan, test.want) {
+				t.Errorf("PlanBackup = %+v, %v; want %+v and ErrSourceLost", plan, err, test.want)
 			}
 		})
 	}

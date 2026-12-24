@@ -18,11 +18,12 @@ import (
 
 	eventsv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/events/v1"
 	internalv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1"
+	"github.com/jevzo/ogcloud/data-plane/pkg/tokenbucket"
 )
 
 const patience = 10 * time.Second
 
-var testOptions = Options{HandshakeTimeout: patience, MaxPacketBytes: 4096, DialTimeout: patience, Limits: Limits{Open: 8, Rate: 10, Burst: 20}}
+var testOptions = Options{HandshakeTimeout: patience, MaxPacketBytes: 4096, DialTimeout: patience, Limits: Limits{Open: 8, New: tokenbucket.Limits{Burst: 20, PerSecond: 10}}}
 
 type lb struct {
 	address string
@@ -260,7 +261,7 @@ func TestGeysersPortTakesNobodyWhoDoesNotNameThePlayer(t *testing.T) {
 }
 
 func TestEachAddressMayHoldOnlySoManyConnections(t *testing.T) {
-	l := startLB(t, Options{HandshakeTimeout: patience, MaxPacketBytes: 4096, DialTimeout: patience, Limits: Limits{Open: 1, Rate: 100, Burst: 100}})
+	l := startLB(t, Options{HandshakeTimeout: patience, MaxPacketBytes: 4096, DialTimeout: patience, Limits: Limits{Open: 1, New: tokenbucket.Limits{Burst: 100, PerSecond: 100}}})
 	upstream := fakeProxy(t, l)
 	held := dial(t, l.address)
 	if _, err := held.Write(append(handshakePacket(777, "x", 1, nextLogin), loginStart()...)); err != nil {

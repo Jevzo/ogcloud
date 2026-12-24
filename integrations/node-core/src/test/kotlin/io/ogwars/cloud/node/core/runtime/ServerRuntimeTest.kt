@@ -105,6 +105,7 @@ class ServerRuntimeTest {
 
     @Test
     fun `transfers go out on the session and fail while disconnected`() {
+        platform.players += OnlinePlayer(steve, "Steve", "s-1")
         api.transferPlayerToGroup(steve, "bedwars", RoutingStrategy.MOST_FILLED).join()
         session.sent
             .last()
@@ -114,6 +115,20 @@ class ServerRuntimeTest {
         shouldThrow<CompletionException> { api.transferPlayer(steve, "s-2").join() }
             .cause
             .shouldBeInstanceOf<OgCloudException>()
+    }
+
+    @Test
+    fun `a backend moves only the players on it (D-0296)`() {
+        listOf(
+            api.transferPlayer(steve, "s-2"),
+            api.transferPlayerToGroup(steve, "bedwars", null),
+        ).forEach { transfer ->
+            shouldThrow<CompletionException> { transfer.join() }
+                .cause
+                .shouldBeInstanceOf<OgCloudException>()
+                .message shouldBe messages.text(Message.ERROR_NOT_OWN_SERVER).toPlain()
+        }
+        session.sent.none { it.hasTransfer() } shouldBe true
     }
 
     @Test

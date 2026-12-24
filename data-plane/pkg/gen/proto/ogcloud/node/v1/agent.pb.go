@@ -224,7 +224,9 @@ func (x *BundleArtifact) GetDownload() *Download {
 }
 
 type CreateTemplateUploadRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The archive's exact size, which the URL is signed for: it takes no other length (D-0295).
+	SizeBytes     uint64 `protobuf:"varint,1,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -257,6 +259,13 @@ func (x *CreateTemplateUploadRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use CreateTemplateUploadRequest.ProtoReflect.Descriptor instead.
 func (*CreateTemplateUploadRequest) Descriptor() ([]byte, []int) {
 	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *CreateTemplateUploadRequest) GetSizeBytes() uint64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
 }
 
 type CreateTemplateUploadResponse struct {
@@ -440,8 +449,10 @@ const file_ogcloud_node_v1_agent_proto_rawDesc = "" +
 	"size_bytes\x18\x03 \x01(\x04R\tsizeBytes\"[\n" +
 	"\x0eBundleArtifact\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x125\n" +
-	"\bdownload\x18\x02 \x01(\v2\x19.ogcloud.node.v1.DownloadR\bdownload\"\x1d\n" +
-	"\x1bCreateTemplateUploadRequest\"M\n" +
+	"\bdownload\x18\x02 \x01(\v2\x19.ogcloud.node.v1.DownloadR\bdownload\"<\n" +
+	"\x1bCreateTemplateUploadRequest\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x01 \x01(\x04R\tsizeBytes\"M\n" +
 	"\x1cCreateTemplateUploadResponse\x12\x1b\n" +
 	"\tupload_id\x18\x01 \x01(\tR\buploadId\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\"s\n" +

@@ -15,6 +15,7 @@ import (
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
 	"github.com/jevzo/ogcloud/data-plane/pkg/kafkakeys"
 	"github.com/jevzo/ogcloud/data-plane/pkg/kafkatopics"
+	"github.com/jevzo/ogcloud/data-plane/pkg/livechannels"
 	"github.com/jevzo/ogcloud/data-plane/pkg/permissionnodes"
 	"github.com/jevzo/ogcloud/data-plane/pkg/valkeykeys"
 )
@@ -58,6 +59,22 @@ func (h *harness) settle(t *testing.T, stream nodev1.GatewayService_SessionClien
 		case <-time.After(patience):
 			t.Fatal("the heartbeat never arrived")
 		}
+	}
+}
+
+// awaitRefusals waits until want messages were refused for reason; a backend's transfer is refused only after a while.
+func (h *harness) awaitRefusals(t *testing.T, message, reason string, want float64) {
+	t.Helper()
+	deadline := time.Now().Add(patience)
+	for {
+		got := testutil.ToFloat64(h.metrics.rejected.WithLabelValues(message, reason))
+		if got == want {
+			return
+		}
+		if got > want || time.Now().After(deadline) {
+			t.Fatalf("%s refused as %s %v times, want %v", message, reason, got, want)
+		}
+		time.Sleep(time.Millisecond)
 	}
 }
 
@@ -209,7 +226,7 @@ func TestLiveChannelLimits(t *testing.T) {
 			t.Errorf("%s: got %v, want %v", name, check.got, check.want)
 		}
 	}
-	for i := range livePublishesPerSecond {
+	for i := range livechannels.PublishesPerSecond {
 		if err := live.admit("c", "T", nil, now); err != nil {
 			t.Fatalf("publish %d: %v", i, err)
 		}

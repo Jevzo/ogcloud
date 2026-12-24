@@ -7,6 +7,5 @@
 import type { LoadPointView } from './loadPointView.ts';
 
 export interface LoadHistoryView {
-  intervalSeconds: number;
   points: LoadPointView[];
 }

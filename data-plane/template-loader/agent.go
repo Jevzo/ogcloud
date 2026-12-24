@@ -148,7 +148,8 @@ func (a *Agent) Push(ctx context.Context) (string, error) {
 	if len(skipped) > 0 {
 		a.Logger.Info("links and special files left out of the push", "paths", skipped)
 	}
-	upload, err := a.Uploads.CreateTemplateUpload(ctx, &nodev1.CreateTemplateUploadRequest{})
+	size := uint64(written.size) //nolint:gosec // G115: sizes are never negative.
+	upload, err := a.Uploads.CreateTemplateUpload(ctx, &nodev1.CreateTemplateUploadRequest{SizeBytes: size})
 	if err != nil {
 		return "", fmt.Errorf("create upload: %w", err)
 	}
@@ -156,7 +157,7 @@ func (a *Agent) Push(ctx context.Context) (string, error) {
 		return "", err
 	}
 	completed, err := a.Uploads.CompleteTemplateUpload(ctx, &nodev1.CompleteTemplateUploadRequest{
-		UploadId: upload.GetUploadId(), Sha256: written.sum(), SizeBytes: uint64(written.size), //nolint:gosec // G115: sizes are never negative.
+		UploadId: upload.GetUploadId(), Sha256: written.sum(), SizeBytes: size,
 	})
 	if err != nil {
 		return "", fmt.Errorf("complete upload: %w", err)

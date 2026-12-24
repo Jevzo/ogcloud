@@ -24,8 +24,9 @@ import org.springframework.web.filter.OncePerRequestFilter
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.time.Clock
+import java.time.Duration
 
-/** `ogcloud.rate-limits.*`, per client address (D-0086, D-0097). */
+/** `ogcloud.rate-limits.*`, per client address but for [account] (D-0086, D-0097). */
 @ConfigurationProperties("ogcloud.rate-limits")
 data class RateLimitProperties(
     /** Sign-in, second factor, token, setup, passkey, password-change and Minecraft-link endpoints. */
@@ -35,11 +36,16 @@ data class RateLimitProperties(
     /** Loading the sign-in pages and their state, which starts a login session (D-0222). */
     val pages: RateLimit = RateLimit(capacity = 60, perMinute = 60),
     val api: RateLimit = RateLimit(capacity = 600, perMinute = 600),
+    /** Wrong passwords, and wrong codes, in a row at one account, whatever addresses they come from (D-0293). */
+    val account: RateLimit = RateLimit(capacity = 10, perMinute = 1),
 )
+
+/** Whole seconds for a Retry-After header, rounded up so that a client that waits them is let through. */
+fun Duration.retryAfterSeconds(): Long = plusSeconds(1).minusNanos(1).toSeconds()
 
 /** Answers 429 once a client used up its bucket; its address is the real one behind trusted proxies. */
 class RateLimitFilter(
-    private val limiter: RateLimiter,
+    private val limiter: () -> RateLimiter,
     private val limits: RateLimitProperties,
     private val clock: Clock,
 ) : OncePerRequestFilter() {
@@ -59,12 +65,12 @@ class RateLimitFilter(
                 SIGN_IN_PAGES.matches(request) -> PAGES_BUCKET to limits.pages
                 else -> API_BUCKET to limits.api
             }
-        val decision = limiter.tryAcquire(bucket, clientOf(request.remoteAddr), limit, clock.instant())
+        val decision = limiter().tryAcquire(bucket, clientOf(request.remoteAddr), limit, clock.instant())
         if (decision.allowed) {
             chain.doFilter(request, response)
             return
         }
-        val seconds = (decision.retryAfter.toMillis() + MILLIS_PER_SECOND - 1) / MILLIS_PER_SECOND
+        val seconds = decision.retryAfter.retryAfterSeconds()
         response.status = HttpStatus.TOO_MANY_REQUESTS.value()
         response.setHeader("Retry-After", seconds.toString())
         response.contentType = MediaType.APPLICATION_PROBLEM_JSON_VALUE
@@ -87,7 +93,6 @@ class RateLimitFilter(
         const val REFRESH_BUCKET = "refresh"
         const val PAGES_BUCKET = "pages"
         const val API_BUCKET = "api"
-        private const val MILLIS_PER_SECOND = 1000L
         private val paths = PathPatternRequestMatcher.withDefaults()
 
         val SIGN_IN: RequestMatcher =
@@ -138,19 +143,9 @@ class RateLimitConfiguration {
         limiters: ObjectProvider<RateLimiter>,
         limits: RateLimitProperties,
         clock: Clock,
-    ): FilterRegistrationBean<RateLimitFilter> {
-        val limiter =
-            RateLimiter {
-                bucket,
-                client,
-                limit,
-                at,
-                ->
-                limiters.getObject().tryAcquire(bucket, client, limit, at)
-            }
-        return FilterRegistrationBean(RateLimitFilter(limiter, limits, clock)).apply {
+    ): FilterRegistrationBean<RateLimitFilter> =
+        FilterRegistrationBean(RateLimitFilter(limiters::getObject, limits, clock)).apply {
             // Before the body limit too, so refused bodies count.
             order = SecurityFilterProperties.DEFAULT_FILTER_ORDER - 2
         }
-    }
 }
