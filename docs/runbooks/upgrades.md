@@ -55,7 +55,8 @@ kubectl apply --server-side --force-conflicts -f <the manifest's url>
 ## Operators and dependencies
 
 - **Strimzi:** upgrade the operator first. Raise `kafka.version` in OgCloud's values only to a Kafka version the new
-  operator supports, and raise the Kafka test image with it (D-0113). Strimzi then rolls the brokers one by one.
+  operator supports, and raise the Kafka test image with it (D-0113). Strimzi then rolls the brokers one by one and
+  raises the metadata version once all of them run the new Kafka. After that there is no way back to the old one.
 - **CloudNativePG:** a new operator restarts the instances, switching the primary over first. A minor PostgreSQL
   version is a new `postgres.image`. A major version (D-0067) is a new image of the next major: CloudNativePG
   upgrades the data in place while the database is down. Take the backup above first.

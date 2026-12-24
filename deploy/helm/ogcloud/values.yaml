@@ -78,7 +78,7 @@ kafka:
   inCluster: true
   clusterName: ogcloud
   # A Kafka the pinned Strimzi runs, the one the tests use (D-0113).
-  version: 4.3.2
+  version: 4.4.0
   bootstrapServers: ogcloud-kafka-bootstrap:9093
   replicationFactor: 3
   # KRaft nodes, each controller and broker.
