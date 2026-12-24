@@ -36,6 +36,23 @@ k3d_cluster() {
     --k3s-arg '--disable=traefik@server:0' --k3s-arg '--disable=gateway-api-crd@server:0' --wait --timeout 300s
   k3d kubeconfig get "$name" > "$KUBECONFIG"
   chmod 600 "$KUBECONFIG"
+  keep_logs "$name"
+}
+
+# Where a node keeps the pods' logs; a hard link needs the filesystem of /var/log/pods.
+kept_logs=/var/log/kept
+
+# keep_logs <name>: links every pod's log on the node as it appears, until the node goes. The kubelet deletes a log with
+# its pod, and by the time a run fails, later scenarios have replaced the proxies and servers of the one that did.
+keep_logs() {
+  # shellcheck disable=SC2016 # expanded on the node
+  docker exec --detach "k3d-$1-server-0" sh -c 'mkdir -p "$1"
+    while sleep 2; do
+      for log in /var/log/pods/*/*/*.log; do
+        name=$(echo "${log#/var/log/pods/}" | tr / _)
+        [ ! -e "$log" ] || [ -e "$1/$name" ] || ln "$log" "$1/$name"
+      done
+    done' sh "$kept_logs"
 }
 
 built=" "
@@ -87,25 +104,22 @@ await_origin() {
   done
 }
 
-# save_logs <dir>: every pod's log (all containers) and the events of OgCloud's namespaces, kube-system, where k3s
-# runs the HelmChart jobs, and default, where the nodes' land; then the nodes, the kubelet's image and eviction lines,
-# the disk and the memory. The scripts call it when they fail, before the cluster goes; CI keeps the directory.
+# save_logs <dir>: the log of every pod there was (keep_logs) and the events of OgCloud's namespaces, kube-system, where
+# k3s runs the HelmChart jobs, and default, where the nodes' land; then the nodes, the kubelet's image and eviction
+# lines, the disk and the memory. The scripts call it when they fail, before the cluster goes; CI keeps the directory.
 save_logs() {
-  local dir=$1 namespace pod node
+  local dir=$1 namespace node
   rm -rf "$dir"
   mkdir -p "$dir"
   for namespace in ogcloud ogcloud-servers kube-system default; do
     kubectl get events --namespace "$namespace" --sort-by=.lastTimestamp >"$dir/$namespace-events.txt" 2>&1 || true
-    for pod in $(kubectl get pods --namespace "$namespace" --output name 2>/dev/null); do
-      kubectl logs --namespace "$namespace" "$pod" --all-containers --prefix --timestamps \
-        >"$dir/$namespace-${pod#pod/}.log" 2>&1 || true
-    done
   done
   kubectl describe nodes >"$dir/nodes.txt" 2>&1 || true
   # k3d runs each node as a container of the node's name, whose log is k3s's, the kubelet's included.
   for node in $(kubectl get nodes --output name 2>/dev/null); do
     node=${node#node/}
     docker logs "$node" 2>&1 | grep -E 'image_gc_manager|eviction_manager' >"$dir/kubelet-$node.log" || true
+    docker cp "$node:$kept_logs" "$dir/pods" || true
   done
   df -h >"$dir/disk.txt" 2>&1 || true
   # The host's memory and its largest processes, since the node and the runner share it.
