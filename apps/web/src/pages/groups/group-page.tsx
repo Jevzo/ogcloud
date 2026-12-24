@@ -139,7 +139,7 @@ function GroupEditor({ view }: { view: GroupView }) {
   );
   const update = useGroupUpdate();
   const live = overview.data?.data.groups.find((group) => group.id === view.id);
-  const outcome = useDetailSave(getGroupGetQueryKey(view.id));
+  const outcome = useDetailSave<GroupView>(getGroupGetQueryKey(view.id));
 
   const { form, changes, saving } = useViewSettingsForm({
     view,

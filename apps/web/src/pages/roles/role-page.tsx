@@ -88,7 +88,10 @@ function RoleEditor({ role }: { role: RoleView }) {
     remove: () => remove.mutateAsync({ id: role.id }),
     onDeleted: () => void navigate({ to: "/roles" }),
   });
-  const outcome = useListSave(getRoleListQueryKey()[0]);
+  const outcome = useListSave<RoleView>(
+    getRoleListQueryKey(),
+    ({ id }) => id === role.id,
+  );
 
   const { form, changes, saving } = useSettingsForm({
     view: role,

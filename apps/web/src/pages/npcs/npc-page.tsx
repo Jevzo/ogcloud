@@ -70,7 +70,7 @@ function NpcEditor({ view }: { view: NpcView }) {
   const canWrite = useCan("npcs:write");
   const groupIds = useBackendGroupIds();
   const update = useNpcUpdate();
-  const outcome = useDetailSave(getNpcGetQueryKey(view.id));
+  const outcome = useDetailSave<NpcView>(getNpcGetQueryKey(view.id));
   const remove = useDeleteNpc(() => void navigate({ to: "/npcs" }));
   const { form, changes, saving } = useViewSettingsForm({
     view,

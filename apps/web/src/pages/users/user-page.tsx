@@ -97,7 +97,7 @@ function UserEditor({ user }: { user: UserView }) {
       onSettled: () => invalidatePaths(queries, [getUserListQueryKey()[0]]),
     },
   });
-  const outcome = useDetailSave(getUserGetQueryKey(user.id));
+  const outcome = useDetailSave<UserView>(getUserGetQueryKey(user.id));
 
   const { form, changes, saving } = useSettingsForm({
     view: user,

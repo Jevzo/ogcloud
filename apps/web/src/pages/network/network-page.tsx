@@ -111,7 +111,7 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
   const eula = useNetworkAcceptEula();
   const pending = usePendingAction<NetworkAction, true>();
   const section = useSectionInView(SECTION_IDS);
-  const outcome = useDetailSave(getNetworkGetQueryKey());
+  const outcome = useDetailSave<NetworkSettingsView>(getNetworkGetQueryKey());
   const validators = {
     motd: useTextValidator("MOTD"),
     maintenanceMotd: useTextValidator("MAINTENANCE_MOTD"),

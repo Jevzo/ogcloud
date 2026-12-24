@@ -90,7 +90,9 @@ function PermissionGroupEditor({ view }: { view: PermissionGroupView }) {
     remove: () => remove.mutateAsync({ id: view.id }),
     onDeleted: () => void navigate({ to: "/permissions" }),
   });
-  const outcome = useDetailSave(getPermissionGroupGetQueryKey(view.id));
+  const outcome = useDetailSave<PermissionGroupView>(
+    getPermissionGroupGetQueryKey(view.id),
+  );
   const validators = {
     chatPrefix: useTextValidator("CHAT_PREFIX"),
     chatSuffix: useTextValidator("CHAT_SUFFIX"),
