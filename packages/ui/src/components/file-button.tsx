@@ -8,12 +8,14 @@ interface FileButtonProps extends Omit<TextButtonProps, "onClick"> {
 }
 
 /** A button that lets the browser choose a file and hands it over. */
-export function FileButton({ accept, onPick, ...button }: FileButtonProps) {
+export function FileButton({ id, accept, onPick, ...button }: FileButtonProps) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
       <input
         ref={input}
+        // A field's label goes to the input: on the button it would replace what the button says.
+        id={id}
         type="file"
         accept={accept}
         hidden
