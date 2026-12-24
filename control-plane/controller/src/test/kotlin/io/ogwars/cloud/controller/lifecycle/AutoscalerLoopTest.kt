@@ -71,6 +71,7 @@ class AutoscalerLoopTest {
             f.policy,
             f.lifecycle,
             f.pods,
+            f.refusals,
             f.events,
             f.properties,
             f.clock,

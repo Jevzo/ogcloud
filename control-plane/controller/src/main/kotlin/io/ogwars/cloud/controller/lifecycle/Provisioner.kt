@@ -2,6 +2,7 @@ package io.ogwars.cloud.controller.lifecycle
 
 import io.ogwars.cloud.controller.config.LifecycleProperties
 import io.ogwars.cloud.controller.kube.PodGateway
+import io.ogwars.cloud.controller.kube.PodRefusedException
 import io.ogwars.cloud.controller.kube.PodSpecBuilder
 import io.ogwars.cloud.controller.leader.LeaderLoop
 import io.ogwars.cloud.domain.audit.Actor
@@ -21,7 +22,10 @@ import org.springframework.stereotype.Component
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Creates pods for REQUESTED servers, oldest first, within the rate limit and PREPARING cap (D-0075). */
+/**
+ * Creates pods for REQUESTED servers, oldest first, within the rate limit and PREPARING cap (D-0075). A group whose pod
+ * Kubernetes refuses, say because the quota is used up, waits by itself.
+ */
 @Component
 class Provisioner(
     private val servers: ServerStateStore,
@@ -31,6 +35,7 @@ class Provisioner(
     private val builder: PodSpecBuilder,
     private val pods: PodGateway,
     private val lifecycle: LifecycleService,
+    private val refusals: PodRefusals,
     private val properties: LifecycleProperties,
 ) : LeaderLoop {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -44,21 +49,26 @@ class Provisioner(
         if (!eulaAccepted(settings)) return
         val all = servers.listAll().map { it.value }
         val limits = properties.provisioning
-        val budget = minOf(limits.podsPerRun, limits.maxPreparing - all.count { it.state == ServerState.PREPARING })
-        if (budget <= 0) return
+        var budget = minOf(limits.podsPerRun, limits.maxPreparing - all.count { it.state == ServerState.PREPARING })
         val groupCache = mutableMapOf<GroupId, Group?>()
-        all
-            .filter { it.state == ServerState.REQUESTED }
-            .sortedWith(compareBy({ it.stateSince }, { it.id }))
-            .asSequence()
-            .mapNotNull { server ->
-                groupCache.getOrPut(server.groupId) { groups.find(server.groupId)?.value }.let {
-                    server to
-                        it
+        val refused = mutableSetOf<GroupId>()
+        for (server in all.filter { it.state == ServerState.REQUESTED }.sortedWith(OLDEST_FIRST)) {
+            if (budget <= 0) return
+            // One refusal a run tells enough: the group's other servers must not use up what the others wait for.
+            if (server.groupId in refused) continue
+            val group = groupCache.getOrPut(server.groupId) { groups.find(server.groupId)?.value }
+            if (!startable(server, group) || group == null) continue
+            try {
+                provision(server, group, settings)
+                refusals.taken(group.id)
+                budget--
+            } catch (e: PodRefusedException) {
+                refused += group.id
+                if (refusals.refused(group.id, e.message.orEmpty())) {
+                    log.warn("Kubernetes refuses servers of group {}; trying again: {}", group.id, e.message)
                 }
-            }.filter { (server, group) -> startable(server, group) }
-            .take(budget)
-            .forEach { (server, group) -> provision(server, group ?: return@forEach, settings) }
+            }
+        }
     }
 
     private fun eulaAccepted(settings: NetworkSettings): Boolean {
@@ -114,5 +124,6 @@ class Provisioner(
 
     private companion object {
         val SYSTEM = Actor.system("controller")
+        val OLDEST_FIRST = compareBy<Server>({ it.stateSince }, { it.id })
     }
 }

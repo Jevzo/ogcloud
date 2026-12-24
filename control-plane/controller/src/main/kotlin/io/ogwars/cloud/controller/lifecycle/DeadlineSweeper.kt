@@ -32,6 +32,7 @@ class DeadlineSweeper(
     private val policy: LifecyclePolicy,
     private val lifecycle: LifecycleService,
     private val pods: PodGateway,
+    private val refusals: PodRefusals,
     private val events: ServerEvents,
     private val properties: LifecycleProperties,
     private val clock: Clock,
@@ -144,7 +145,9 @@ class DeadlineSweeper(
     ) {
         pods.delete(server.podName, Duration.ZERO)
         val failedStart = server.state == ServerState.PREPARING || server.state == ServerState.STARTING
-        lifecycle.podEnded(server.id, if (failedStart) PodEnd.FAILED else PodEnd.STOPPED, reason)
+        val refused = if (server.state == ServerState.REQUESTED) refusals.of(server.groupId) else null
+        val why = refused?.let { "$reason: $it" } ?: reason
+        lifecycle.podEnded(server.id, if (failedStart) PodEnd.FAILED else PodEnd.STOPPED, why)
     }
 
     private companion object {
