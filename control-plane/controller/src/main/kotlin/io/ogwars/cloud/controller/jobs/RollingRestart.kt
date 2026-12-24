@@ -35,6 +35,8 @@ data class RollOptions(
     val batchSize: Int,
     /** Graceful rolls drain and wait for players to leave; restarts during maintenance stop servers right away. */
     val graceful: Boolean,
+    /** Leaves a group whose servers cannot be replaced as it is and goes on with the others (D-0300). */
+    val passBrokenGroups: Boolean = false,
 ) {
     init {
         require(batchSize > 0) { "batchSize must be positive" }
@@ -44,7 +46,8 @@ data class RollOptions(
 /**
  * Replaces the servers of groups phase by phase and batch by batch, one stage per step. Replacements start before
  * the old servers stop, except in phases with a STATIC group, whose single volume forces stop-first. All state is
- * in the returned map, and every stage can be repeated safely, so a new leader resumes the roll where it was.
+ * in the returned map, and every stage can be repeated safely, so a new leader resumes the roll where it was. A roll
+ * that passes broken groups fails only once every other group is through.
  */
 @Component
 class RollingRestart(
@@ -61,7 +64,7 @@ class RollingRestart(
         options: RollOptions,
     ): RollResult {
         val phase = state[PHASE]?.toInt() ?: 0
-        if (phase >= phases.size) return RollResult.Finished
+        if (phase >= phases.size) return finished(brokenGroups(state))
         val groupIds = phases[phase]
         val roll = Roll(state, phase, stagesFor(groupIds), options)
         return when (val stage = state[STAGE] ?: START) {
@@ -74,6 +77,16 @@ class RollingRestart(
             else -> RollResult.Failed("Unknown roll stage $stage")
         }
     }
+
+    /** The groups a roll in [state] gave up on; it leaves their servers alone. */
+    fun brokenGroups(state: Map<String, String>): Set<GroupId> = state.list(BROKEN).mapTo(mutableSetOf(), ::GroupId)
+
+    private fun finished(broken: Set<GroupId>): RollResult =
+        if (broken.isEmpty()) {
+            RollResult.Finished
+        } else {
+            RollResult.Failed("Servers of ${broken.joinToString()} could not be replaced; every other group's were")
+        }
 
     private fun stagesFor(groupIds: List<GroupId>) =
         if (groupIds.any { groups.find(it)?.value?.type == GroupType.STATIC }) STOP_FIRST else REPLACE_FIRST
@@ -133,25 +146,11 @@ class RollingRestart(
 
         fun waitForReplacements(): RollResult {
             val pending = state.list(NEW)
-            pending.forEach { planned ->
-                val group = GroupId(groupOf(planned))
-                if (servers.get(idOf(planned)) == null ||
-                    failures.isPaused(group)
-                ) {
-                    return RollResult.Failed("A replacement server of group $group did not start")
-                }
-            }
-            if (pending.all {
-                    servers.get(idOf(it))?.value?.state == ServerState.RUNNING
-                }
-            ) {
-                return advance(state, WAIT_NEW, "$label: replacements running")
-            }
-            if (waited() >
-                REPLACEMENT_TIMEOUT
-            ) {
-                return RollResult.Failed("Replacements of $label did not start within $REPLACEMENT_TIMEOUT")
-            }
+            val crashed = pending.filter { servers.get(idOf(it)) == null || failures.isPaused(GroupId(groupOf(it))) }
+            if (crashed.isNotEmpty()) return giveUp(crashed, "did not start")
+            val starting = pending.filter { servers.get(idOf(it))?.value?.state != ServerState.RUNNING }
+            if (starting.isEmpty()) return advance(state, WAIT_NEW, "$label: replacements running")
+            if (waited() > REPLACEMENT_TIMEOUT) return giveUp(starting, "did not start within $REPLACEMENT_TIMEOUT")
             return running(state, "$label: waiting for replacements")
         }
 
@@ -163,12 +162,34 @@ class RollingRestart(
         fun waitForOldGone(): RollResult {
             val remaining = state.list(BATCH).map(::idOf).mapNotNull { servers.get(it)?.value }
             if (remaining.isEmpty()) return advance(state, WAIT_OLD, "$label: old servers stopped")
-            // The autoscaler may have brought a draining server back; it has to go again.
+            // An autoscaler tick that began before the roll may have brought a draining server back; it has to go again.
             stopEach(remaining.filter { it.state == ServerState.RUNNING }.map { it.id })
             val limit = if (options.graceful) GRACEFUL_STOP_TIMEOUT else STOP_TIMEOUT
-            if (waited() > limit) return RollResult.Failed("Old servers of $label did not stop within $limit")
+            if (waited() > limit) {
+                return giveUp(remaining.map { entry(it.groupId.value, it.id) }, "did not stop within $limit")
+            }
             return running(state, "$label: waiting for ${remaining.size} old servers to stop")
         }
+
+        /** The groups of [entries] cannot be replaced: the roll fails, or drops all they have left and goes on. */
+        private fun giveUp(
+            entries: List<String>,
+            reason: String,
+        ): RollResult {
+            val broken = entries.map(::groupOf).toSet()
+            val problem = "servers of ${broken.joinToString()} $reason"
+            if (!options.passBrokenGroups) return RollResult.Failed("$label: $problem")
+            val left = listOf(QUEUE, BATCH, NEW).associateWith { key -> withoutGroups(state.list(key), broken) }
+            return running(
+                state + left + (BROKEN to (state.list(BROKEN) + broken).joinedList()),
+                "$label: $problem, going on without them",
+            )
+        }
+
+        private fun withoutGroups(
+            entries: List<String>,
+            groupIds: Set<String>,
+        ) = entries.filter { groupOf(it) !in groupIds }.joinedList()
 
         private fun stopEach(ids: List<UUID>) =
             ids.forEach { id ->
@@ -187,7 +208,7 @@ class RollingRestart(
             val queue = state.list(QUEUE)
             if (queue.isEmpty()) {
                 return RollResult.Running(
-                    mapOf(PHASE to (phase + 1).toString(), STAGE to START),
+                    state.filterKeys { it == BROKEN } + mapOf(PHASE to (phase + 1).toString(), STAGE to START),
                     phase + 1,
                     "$label done",
                 )
@@ -248,6 +269,7 @@ class RollingRestart(
         const val BATCH = "batch"
         const val NEW = "new"
         const val SINCE = "since"
+        const val BROKEN = "broken"
         const val SEPARATOR = "/"
         const val REASON = "restart"
 

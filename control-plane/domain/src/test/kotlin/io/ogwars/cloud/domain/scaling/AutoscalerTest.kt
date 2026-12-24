@@ -69,6 +69,27 @@ class AutoscalerTest {
             decide(proxies, proxy(1), proxy(2), rolling = true).shouldBeEmpty()
             decide(group(scaling = scaling(min = 2)), rolling = true) shouldContainExactly List(2) { Start(MIN_ONLINE) }
         }
+
+        @Test
+        fun `a proxy the roll drains is not brought back, a new one starts instead (D-0300)`() {
+            // At its maximum, counting the ones that leave: those take no slot, as the roll's own replacements do not.
+            val proxies = group(type = GroupType.PROXY, id = "proxy", scaling = scaling(min = 2, max = 2, players = 10))
+            val proxy = { n: Int, state: ServerState, players: Int ->
+                server(state = state, groupType = GroupType.PROXY, group = "proxy", id = id(n), players = players)
+            }
+            val leaving = proxy(1, ServerState.DRAINING, 3)
+
+            decide(proxies, leaving, proxy(2, ServerState.RUNNING, 1), rolling = true) shouldContainExactly
+                listOf(Start(MIN_ONLINE))
+            decide(
+                proxies.copy(scaling = scaling(min = 1, max = 2, players = 10)),
+                leaving,
+                proxy(2, ServerState.RUNNING, 9),
+                rolling = true,
+            ) shouldContainExactly listOf(Start(LOAD))
+            decide(proxies, leaving, proxy(2, ServerState.RUNNING, 9), proxy(3, ServerState.RUNNING, 9), rolling = true)
+                .shouldBeEmpty()
+        }
     }
 
     @Nested
