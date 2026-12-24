@@ -123,11 +123,11 @@ export function GroupCreatePage() {
   // The runtime list arrives after the form; pick the type's profile once it does.
   useEffect(() => {
     if (form.getFieldValue("settings.profileId") !== "") return;
-    const type = form.getFieldValue("type");
-    form.setFieldValue(
-      "settings.profileId",
-      newGroupSettings(type, profiles).profileId,
+    const { profileId } = newGroupSettings(
+      form.getFieldValue("type"),
+      profiles,
     );
+    if (profileId !== "") form.setFieldValue("settings.profileId", profileId);
   }, [form, profiles]);
 
   return (

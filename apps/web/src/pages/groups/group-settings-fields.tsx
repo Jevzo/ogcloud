@@ -46,7 +46,14 @@ export const GroupSettingsFields = withFieldGroup({
     return (
       <div className="flex flex-col gap-6">
         <Card title={t("groups.form.runtime")}>
-          <group.AppField name="profileId">
+          <group.AppField
+            name="profileId"
+            validators={{
+              // A new group has none until the runtimes are listed; the contract's schema takes any text.
+              onChange: ({ value }) =>
+                value === "" ? t("groups.form.pickProfile") : undefined,
+            }}
+          >
             {(field) => (
               <field.SelectField
                 label={t("groups.form.profile")}
