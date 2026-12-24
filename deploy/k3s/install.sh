@@ -168,4 +168,7 @@ until unready=$(unready_pods) && [ -z "$unready" ]; do
   fi
   sleep 10
 done
+# Bootstrap deletes the seed when OgCloud's release upgrades. A run that changed nothing upgraded nothing, and Infisical
+# already holds this seed.
+kubectl -n ogcloud delete secret ogcloud-seed --ignore-not-found
 echo "OgCloud converged on k3s after $(elapsed)"

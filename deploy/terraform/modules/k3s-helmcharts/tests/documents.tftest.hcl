@@ -157,15 +157,38 @@ run "applies_the_seed_as_a_secret_of_its_own" {
     error_message = "the seed is not its own Secret in the release namespace (D-0188)"
   }
 
-  assert {
-    condition     = yamldecode(base64decode(yamldecode(output.documents["ogcloud-values.yaml"]).data["values-2.yaml"])).bootstrap.seedChecksum == sha256(jsonencode({ INFISICAL_ADMIN_EMAIL = "admin@example.test", CLOUDFLARE_API_TOKEN = "token" }))
-    error_message = "a changed seed would not change OgCloud's values, so bootstrap would never import it"
-  }
-
   # Applied in one stream, it must come after the namespace it lives in.
   assert {
     condition     = index(sort(keys(output.documents)), "namespace.yaml") < index(sort(keys(output.documents)), "ogcloud-seed.yaml")
     error_message = "the seed would be applied before its namespace"
+  }
+}
+
+# Whatever changes, the seed is applied again with it, and only OgCloud's own upgrade runs bootstrap, which deletes it.
+run "upgrades_ogcloud_for_a_changed_seed" {
+  command = plan
+
+  variables {
+    seed = { INFISICAL_ADMIN_EMAIL = "admin@example.test", CLOUDFLARE_API_TOKEN = "another" }
+  }
+
+  assert {
+    condition     = output.documents["ogcloud-values.yaml"] != run.applies_the_seed_as_a_secret_of_its_own.documents["ogcloud-values.yaml"]
+    error_message = "a changed seed would not change OgCloud's values, so bootstrap would never import it"
+  }
+}
+
+run "upgrades_ogcloud_when_only_another_chart_changed" {
+  command = plan
+
+  variables {
+    seed         = { INFISICAL_ADMIN_EMAIL = "admin@example.test", CLOUDFLARE_API_TOKEN = "token" }
+    chart_values = { tuned = "replicas: 2\n" }
+  }
+
+  assert {
+    condition     = output.documents["ogcloud-values.yaml"] != run.applies_the_seed_as_a_secret_of_its_own.documents["ogcloud-values.yaml"]
+    error_message = "the seed applied with the other chart would stay in the cluster"
   }
 }
 
