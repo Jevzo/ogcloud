@@ -47,6 +47,12 @@
     "typeName": "Type {{name}} to confirm"
   },
   "date": {
+    "ago": {
+      "day": "1 day ago",
+      "hour": "1 hour ago",
+      "month": "30 days ago",
+      "week": "7 days ago"
+    },
     "nextMonth": "Next month",
     "none": "Pick a time",
     "permanent": "Permanent",

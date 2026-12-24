@@ -1,6 +1,6 @@
 import { addDays, addHours, setHours, setMinutes } from "date-fns";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { DayPicker } from "react-day-picker";
 import { useTranslation } from "react-i18next";
 import { cn } from "../lib/cn.ts";
@@ -12,13 +12,13 @@ import { Popover } from "./popover.tsx";
 export const PERMANENT = null;
 
 const QUICK_PICKS = [
-  { key: "hour", at: (now: Date) => addHours(now, 1) },
-  { key: "day", at: (now: Date) => addDays(now, 1) },
-  { key: "week", at: (now: Date) => addDays(now, 7) },
-  { key: "month", at: (now: Date) => addDays(now, 30) },
+  { key: "hour", at: (now: Date, sign: number) => addHours(now, sign) },
+  { key: "day", at: (now: Date, sign: number) => addDays(now, sign) },
+  { key: "week", at: (now: Date, sign: number) => addDays(now, sign * 7) },
+  { key: "month", at: (now: Date, sign: number) => addDays(now, sign * 30) },
 ] as const;
 
-const HOURS_AND_MINUTES = /^(\d{1,2}):(\d{2})$/;
+const HOURS_AND_MINUTES = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 
 interface DateTimePickerProps {
   id?: string;
@@ -26,6 +26,8 @@ interface DateTimePickerProps {
   onChange: (value: Date | null) => void;
   /** Quick picks count from here; injected so pages and tests share one clock (AGENTS.md §10). */
   now: Date;
+  /** Offers the times behind `now`, as a log's filter needs, instead of those ahead of it. */
+  past?: boolean;
   allowPermanent?: boolean;
   /** Shown while no time is picked and permanence is not offered, e.g. "Any time" in a filter. */
   placeholder?: string;
@@ -40,9 +42,11 @@ export function DateTimePicker({
   value,
   onChange,
   now,
+  past = false,
   allowPermanent = false,
   placeholder,
   className,
+  "aria-describedby": describedBy,
   ...trigger
 }: DateTimePickerProps) {
   const { t, i18n } = useTranslation("ui");
@@ -53,6 +57,8 @@ export function DateTimePicker({
     dateStyle: "medium",
     timeStyle: "short",
   });
+  // A label replaces the button's own text for screen readers, so the chosen time describes it.
+  const chosenId = useId();
 
   const openWith = (next: boolean) => {
     if (next) {
@@ -65,12 +71,14 @@ export function DateTimePicker({
     setDraft(date);
     if (date !== null) setTime(formatTime(date, i18n.language));
   };
-  const withTime = (date: Date): Date => {
-    const match = HOURS_AND_MINUTES.exec(time);
-    return match
-      ? setMinutes(setHours(date, Number(match[1])), Number(match[2]))
-      : date;
-  };
+  const hoursAndMinutes = HOURS_AND_MINUTES.exec(time);
+  const withTime = (date: Date): Date =>
+    hoursAndMinutes === null
+      ? date
+      : setMinutes(
+          setHours(date, Number(hoursAndMinutes[1])),
+          Number(hoursAndMinutes[2]),
+        );
 
   return (
     <Popover
@@ -83,6 +91,7 @@ export function DateTimePicker({
           data-skeleton=""
           aria-expanded={open}
           {...trigger}
+          aria-describedby={cn(chosenId, describedBy)}
           className={cn(
             controlFrame,
             "flex h-control w-full cursor-pointer items-center gap-2 px-2.5 text-left outline-none focus-visible:border-accent focus-visible:ring-3 focus-visible:ring-accent/30 aria-expanded:border-accent aria-expanded:ring-3 aria-expanded:ring-accent/30",
@@ -95,7 +104,7 @@ export function DateTimePicker({
             strokeWidth={1.75}
             className="text-text-2"
           />
-          <span className="flex-1 truncate tabular-nums">
+          <span id={chosenId} className="flex-1 truncate tabular-nums">
             {value === null
               ? allowPermanent
                 ? t("date.permanent")
@@ -107,14 +116,14 @@ export function DateTimePicker({
     >
       <div className="flex w-32 flex-col gap-0.5 border-border-subtle border-r p-2">
         {QUICK_PICKS.map((quick) => {
-          const at = quick.at(now);
+          const at = quick.at(now, past ? -1 : 1);
           return (
             <QuickPick
               key={quick.key}
               active={draft?.getTime() === at.getTime()}
               onPress={() => pick(at)}
             >
-              {t(`date.quick.${quick.key}`)}
+              {t(`date.${past ? "ago" : "quick"}.${quick.key}`)}
             </QuickPick>
           );
         })}
@@ -131,7 +140,7 @@ export function DateTimePicker({
           selected={draft ?? undefined}
           onSelect={(date) => pick(date === undefined ? null : withTime(date))}
           defaultMonth={draft ?? now}
-          disabled={{ before: now }}
+          disabled={past ? { after: now } : { before: now }}
           weekStartsOn={1}
           today={now}
           components={{
@@ -177,6 +186,7 @@ export function DateTimePicker({
             <input
               value={time}
               inputMode="numeric"
+              aria-invalid={hoursAndMinutes === null ? true : undefined}
               onChange={(event) => setTime(event.target.value)}
               className={cn(
                 controlFrame,
@@ -191,6 +201,7 @@ export function DateTimePicker({
           <Button
             kind="primary"
             size="sm"
+            disabled={draft !== null && hoursAndMinutes === null}
             onClick={() => {
               onChange(draft === null ? null : withTime(draft));
               setOpen(false);
