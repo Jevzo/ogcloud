@@ -49,6 +49,10 @@ func extract(root *os.Root, archive io.Reader, maxBytes int64) error {
 		if err != nil {
 			return fmt.Errorf("read archive: %w", err)
 		}
+		if header.Typeflag == tar.TypeXGlobalHeader {
+			// No file: git archive writes the commit here, and GitHub's downloads with it.
+			continue
+		}
 		name := path.Clean(header.Name)
 		if !fs.ValidPath(name) || name == "." && header.Typeflag != tar.TypeDir {
 			return fmt.Errorf("%w: %q", ErrUnsafe, header.Name)

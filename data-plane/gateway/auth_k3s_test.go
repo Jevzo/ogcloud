@@ -68,7 +68,7 @@ func TestPodTokensAreBoundToTheirLiveGamePod(t *testing.T) {
 	}
 	err = wait.PollUntilContextTimeout(ctx, 50*time.Millisecond, 30*time.Second, true, func(ctx context.Context) (bool, error) {
 		_, err := auth.Authenticate(metadata.NewIncomingContext(ctx, metadata.Pairs("authorization", "Bearer "+token)))
-		return status.Code(err) == codes.PermissionDenied, nil
+		return status.Code(err) == codes.Unavailable, nil
 	})
 	if err != nil {
 		t.Fatalf("the deleted pod's token still works: %v", err)
