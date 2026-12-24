@@ -3,6 +3,8 @@ package io.ogwars.cloud.vanilla.mixin;
 import io.ogwars.cloud.vanilla.OgCloudServer;
 import io.ogwars.cloud.vanilla.VanillaHooks;
 import net.minecraft.network.Connection;
+import net.minecraft.network.chat.ChatType;
+import net.minecraft.network.chat.PlayerChatMessage;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
@@ -16,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Players joining, respawning and leaving, on the server thread, whichever loader runs. */
+/** Players joining, respawning, leaving and chatting, on the server thread, whichever loader runs. */
 @Mixin(PlayerList.class)
 abstract class PlayerListMixin {
     @Shadow
@@ -33,6 +35,23 @@ abstract class PlayerListMixin {
     private void ogcloud$left(ServerPlayer player, CallbackInfo leave) {
         VanillaHooks hooks = ((OgCloudServer) server).ogcloud$hooks();
         if (hooks != null) hooks.left(player);
+    }
+
+    /**
+     * A chat line in the rank's format. It replaces only the last step, so vanilla's spam check still runs, and so do
+     * Fabric API's chat events at this method's head, through which mods mute players or pass their chat on.
+     */
+    @Inject(
+        method = "broadcastChatMessage(Lnet/minecraft/network/chat/PlayerChatMessage;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/chat/ChatType$Bound;)V",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/server/players/PlayerList;broadcastChatMessage(Lnet/minecraft/network/chat/PlayerChatMessage;Ljava/util/function/Predicate;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/chat/ChatType$Bound;)V"
+        ),
+        cancellable = true
+    )
+    private void ogcloud$rankChat(PlayerChatMessage message, ServerPlayer sender, ChatType.Bound chatType, CallbackInfo broadcast) {
+        VanillaHooks hooks = ((OgCloudServer) server).ogcloud$hooks();
+        if (hooks != null && hooks.chat(sender, message.decoratedContent())) broadcast.cancel();
     }
 
     // A respawn makes a new player object and a fresh client world.

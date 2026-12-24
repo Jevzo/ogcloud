@@ -2,45 +2,22 @@ package io.ogwars.cloud.vanilla.mixin;
 
 import io.ogwars.cloud.vanilla.OgCloudServer;
 import io.ogwars.cloud.vanilla.VanillaHooks;
-import net.minecraft.network.chat.ChatType;
-import net.minecraft.network.chat.PlayerChatMessage;
 import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.InteractionHand;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Chat lines in the rank's format, where only the broadcast is replaced, so vanilla's spam check still runs; and clicks
- * on NPCs, which are no entities of the world, so vanilla drops them.
- */
+/** Clicks on NPCs, which are no entities of the world, so vanilla drops them. */
 @Mixin(ServerGamePacketListenerImpl.class)
 abstract class ServerGamePacketListenerImplMixin {
     @Shadow
     public ServerPlayer player;
-
-    @Redirect(
-        method = "broadcastChatMessage",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/server/players/PlayerList;broadcastChatMessage(Lnet/minecraft/network/chat/PlayerChatMessage;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/chat/ChatType$Bound;)V"
-        )
-    )
-    private void ogcloud$rankChat(PlayerList players, PlayerChatMessage message, ServerPlayer sender, ChatType.Bound chatType) {
-        MinecraftServer server = sender.level().getServer();
-        VanillaHooks hooks = ((OgCloudServer) server).ogcloud$hooks();
-        if (hooks == null || !hooks.chat(sender, message.decoratedContent())) {
-            players.broadcastChatMessage(message, sender, chatType);
-        }
-    }
 
     // Each runs once vanilla has moved the packet to the server thread.
     @Inject(method = "handleInteract", at = @At(value = "INVOKE", target = ENSURE_ON_SERVER_THREAD, shift = At.Shift.AFTER))
