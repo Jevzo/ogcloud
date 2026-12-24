@@ -31,7 +31,7 @@
       "allowedVersions": "!/\\+incompatible$/"
     },
     {
-      "description": "The OgCloud chart's subcharts are vendored (D-0146), so their archives move with the version",
+      "description": "The OgCloud chart's subcharts are vendored (D-0150), so their archives move with the version",
       "matchManagers": ["helmv3"],
       "semanticCommitScope": "chart",
       "postUpdateOptions": ["helmUpdateSubChartArchives"]
@@ -100,6 +100,11 @@
       "description": "node-core compiles against the oldest Gson a platform ships, PandaSpigot 1.8.8's; raise it with that",
       "matchPackageNames": ["com.google.code.gson:gson"],
       "allowedVersions": "<=2.8.0"
+    },
+    {
+      "description": "The Velocity plugin compiles against the API of the Velocity its profile runs (contracts/runtime-profiles.yaml), or it could call what is not there; raise it with that",
+      "matchPackageNames": ["com.velocitypowered:velocity-api"],
+      "allowedVersions": "<=4.3.0"
     },
     {
       "description": "The cluster autoscaler follows the Kubernetes minor of the k3s pin in testing/images.properties (D-0255); raise it with that",
