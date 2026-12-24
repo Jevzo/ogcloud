@@ -66,7 +66,7 @@ class ServerImagesSmokeTest {
         "paper-26.3, 4096, '', 3072",
         "paper-26.3, 1536, -Xmx512m, 512",
         "paper-26.3, 1536, -XX:MaxRAMPercentage=80, 1229",
-        "velocity-4.3.0, 1024, '', 614",
+        "velocity-4.3.0, 1024, '', 512",
     )
     fun `the heap leaves room for the rest of the server`(
         profileId: String,

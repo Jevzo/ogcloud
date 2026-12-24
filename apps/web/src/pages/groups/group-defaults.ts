@@ -50,7 +50,7 @@ const BY_TYPE: Record<GroupViewType, TypeDefaults> = {
       scaleDownThreshold: SCALE_DOWN,
       cooldownSeconds: COOLDOWN_SECONDS,
     },
-    resources: { memoryRequest: "1Gi", memoryLimit: "1Gi", cpuRequest: "500m" },
+    resources: { memoryRequest: "2Gi", memoryLimit: "2Gi", cpuRequest: "500m" },
     platform: "VELOCITY",
   },
 };

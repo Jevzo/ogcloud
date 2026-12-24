@@ -220,6 +220,12 @@ class RuntimeBundlesTest {
     }
 
     @Test
+    fun `ViaVersion caches neither every block nor the light a player on a 1_8 server sees`() {
+        GeneratedConfigs.viaVersionConfig().lines() shouldContainAll
+            listOf("reduce-blockstorage-memory: true", "cache-1_17-light: false")
+    }
+
+    @Test
     fun `a sync that failed before the bucket existed is retried within a minute`() {
         // Pods wait for their bundle; on a fresh cluster the first sync may run before object storage is ready.
         RuntimeProperties().syncInterval shouldBe Duration.ofMinutes(1)
