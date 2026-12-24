@@ -91,7 +91,7 @@ keys:
     doc: A rotated refresh token, by SHA-256 hex; it expires with the token (D-0090).
   - name: rateLimit
     pattern: ratelimit:{bucket:string}:{client:string}
-    doc: A token bucket per limited class of request and client address (D-0086).
+    doc: A token bucket per limited class of request and client address (D-0086) or account (D-0293).
   - name: oneTime
     pattern: onetime:{kind:oneTimeKind}:{id:string}
   - name: readModel

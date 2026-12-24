@@ -266,6 +266,18 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
     }
 
     @Test
+    fun `a refilled bucket allows its burst again`() {
+        val limiter = ValkeyRateLimiter(valkey)
+        val limit = RateLimit(capacity = 1, perMinute = 1)
+        listOf("mira", "noah").forEach { limiter.tryAcquire("account", it, limit, NOW).allowed shouldBe true }
+
+        limiter.refill("account", "mira")
+
+        limiter.tryAcquire("account", "mira", limit, NOW).allowed shouldBe true
+        limiter.tryAcquire("account", "noah", limit, NOW).allowed shouldBe false
+    }
+
+    @Test
     fun `a one-time value is taken once and expires with its ttl`() {
         val store = ValkeyOneTimeStore(valkey)
 

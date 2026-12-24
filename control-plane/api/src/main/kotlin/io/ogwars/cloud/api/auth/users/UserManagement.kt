@@ -2,6 +2,9 @@ package io.ogwars.cloud.api.auth.users
 
 import io.ogwars.cloud.api.auth.Logins
 import io.ogwars.cloud.api.auth.Owners
+import io.ogwars.cloud.api.auth.SignInAccount
+import io.ogwars.cloud.api.auth.SignInGuard
+import io.ogwars.cloud.api.auth.SignInSecret
 import io.ogwars.cloud.api.auth.hash
 import io.ogwars.cloud.api.auth.mfa.Passkeys
 import io.ogwars.cloud.domain.audit.Actor
@@ -31,6 +34,7 @@ class UserManagement(
     private val passwords: PasswordEncoder,
     private val logins: Logins,
     private val passkeys: Passkeys,
+    private val signIns: SignInGuard,
     private val ids: IdGenerator,
     private val transactions: TransactionTemplate,
     private val clock: Clock,
@@ -106,7 +110,12 @@ class UserManagement(
     ): WebUser {
         val user = self(actor)
         val hash = user.passwordHash ?: throw IllegalArgumentException("This account signs in with passkeys only")
-        require(passwords.matches(password, hash)) { "The current password is wrong" }
+        val right =
+            signIns.check(
+                SignInAccount.of(user.id),
+                SignInSecret.PASSWORD,
+            ) { passwords.matches(password, hash) }
+        require(right) { "The current password is wrong" }
         return user
     }
 

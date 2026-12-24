@@ -189,7 +189,7 @@ data class RateDecision(
     val retryAfter: Duration,
 )
 
-fun interface RateLimiter {
+interface RateLimiter {
     /** Takes a token from [client]'s bucket for one class of requests, e.g. sign-ins. */
     fun tryAcquire(
         bucket: String,
@@ -197,6 +197,12 @@ fun interface RateLimiter {
         limit: RateLimit,
         at: Instant,
     ): RateDecision
+
+    /** Gives [client] the whole bucket back, as after a right password. */
+    fun refill(
+        bucket: String,
+        client: String,
+    )
 }
 
 /** Values that can be redeemed once before they expire; ids never hold the secrets themselves. */

@@ -18,7 +18,7 @@ class WebUserDetails(
     private val users: WebUserStore,
 ) : UserDetailsService {
     override fun loadUserByUsername(login: String): UserDetails {
-        val user = users.findByLogin(login) ?: byId(login) ?: throw UsernameNotFoundException("No user '$login'")
+        val user = find(login) ?: throw UsernameNotFoundException("No user '$login'")
         return User
             .withUsername(user.id.toString())
             // Passkey-only accounts get a hash no password matches.
@@ -26,6 +26,8 @@ class WebUserDetails(
             .disabled(!user.enabled)
             .build()
     }
+
+    fun find(login: String): WebUser? = users.findByLogin(login) ?: byId(login)
 
     private fun byId(login: String): WebUser? =
         runCatching {

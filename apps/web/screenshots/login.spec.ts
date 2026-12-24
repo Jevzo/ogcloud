@@ -8,6 +8,7 @@ const OUT = new URL("../../../build/screenshots/web/", import.meta.url)
 const PAGES = [
   ["credentials", "?step=credentials"],
   ["credentials-error", "?step=credentials&error"],
+  ["credentials-wait", "?step=credentials&error=wait"],
   ["totp", "?step=totp"],
   ["passkey", "?step=passkey"],
   ["enrolment", "?step=enrolment"],

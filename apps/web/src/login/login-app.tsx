@@ -30,12 +30,20 @@ const CONTINUE = "/login/mfa/continue";
 const ADD_PASSKEY = "/login/passkeys/new";
 const ACCOUNT = "/account";
 
+/** Why the API sent a step back: what was entered is wrong, or the account has to wait (D-0293). */
+type Refusal = "error" | "wait";
+
+function refusalOf(query: URLSearchParams): Refusal | null {
+  if (!query.has("error")) return null;
+  return query.get("error") === "wait" ? "wait" : "error";
+}
+
 /** The branded sign-in (D-0212): plain form posts to Spring's endpoints, and WebAuthn for passkeys. */
 export function LoginApp({ source }: { source: LoginSource }) {
   const { t } = useTranslation("login");
   const [state, setState] = useState<LoginState | null>(null);
   const [failed, setFailed] = useState(false);
-  const rejected = new URLSearchParams(window.location.search).has("error");
+  const refusal = refusalOf(new URLSearchParams(window.location.search));
   const adding = window.location.pathname === ADD_PASSKEY;
 
   useEffect(() => {
@@ -60,13 +68,17 @@ export function LoginApp({ source }: { source: LoginSource }) {
       ) : state.step === "DONE" ? (
         <AddPasskey csrf={state.csrf} />
       ) : state.step === "CREDENTIALS" ? (
-        <Credentials csrf={state.csrf} rejected={rejected} />
+        <Credentials csrf={state.csrf} refusal={refusal} />
       ) : state.step === "TOTP" ? (
-        <TotpCode csrf={state.csrf} rejected={rejected} />
+        <TotpCode csrf={state.csrf} refusal={refusal} />
       ) : state.step === "PASSKEY" ? (
         <PasskeyFactor csrf={state.csrf} />
       ) : (
-        <Enrolment csrf={state.csrf} rejected={rejected} source={source} />
+        <Enrolment
+          csrf={state.csrf}
+          rejected={refusal !== null}
+          source={source}
+        />
       )}
     </BrandedPage>
   );
@@ -127,10 +139,10 @@ function usePasskey(task: () => Promise<void>) {
 
 function Credentials({
   csrf,
-  rejected,
+  refusal,
 }: {
   csrf: LoginCsrf;
-  rejected: boolean;
+  refusal: Refusal | null;
 }) {
   const { t } = useTranslation("login");
   const passkey = usePasskey(async () =>
@@ -142,7 +154,7 @@ function Credentials({
         title={t("credentials.title")}
         description={t("credentials.description")}
       />
-      {rejected ? <Problem>{t("credentials.error")}</Problem> : null}
+      {refusal ? <Problem>{t(`credentials.${refusal}`)}</Problem> : null}
       {passkey.problem === null ? null : (
         <Problem>{t("passkey.failed", { detail: passkey.problem })}</Problem>
       )}
@@ -222,12 +234,18 @@ function CodeForm({
   );
 }
 
-function TotpCode({ csrf, rejected }: { csrf: LoginCsrf; rejected: boolean }) {
+function TotpCode({
+  csrf,
+  refusal,
+}: {
+  csrf: LoginCsrf;
+  refusal: Refusal | null;
+}) {
   const { t } = useTranslation("login");
   return (
     <>
       <Heading title={t("totp.title")} description={t("totp.description")} />
-      {rejected ? <Problem>{t("totp.error")}</Problem> : null}
+      {refusal ? <Problem>{t(`totp.${refusal}`)}</Problem> : null}
       <CodeForm
         action="/login/mfa/totp"
         csrf={csrf}

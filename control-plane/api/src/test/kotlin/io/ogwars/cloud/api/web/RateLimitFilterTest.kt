@@ -18,11 +18,23 @@ class RateLimitFilterTest {
     private val taken = mutableListOf<Triple<String, String, RateLimit>>()
     private var decision = RateDecision(true, Duration.ZERO)
     private val limiter =
-        RateLimiter { bucket, client, limit, _ ->
-            taken += Triple(bucket, client, limit)
-            decision
+        object : RateLimiter {
+            override fun tryAcquire(
+                bucket: String,
+                client: String,
+                limit: RateLimit,
+                at: Instant,
+            ): RateDecision {
+                taken += Triple(bucket, client, limit)
+                return decision
+            }
+
+            override fun refill(
+                bucket: String,
+                client: String,
+            ) = error("The filter never refills a bucket")
         }
-    private val filter = RateLimitFilter(limiter, limits, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC))
+    private val filter = RateLimitFilter({ limiter }, limits, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC))
 
     @Test
     fun `sign-in endpoints use the strict bucket, the rest the API bucket`() {

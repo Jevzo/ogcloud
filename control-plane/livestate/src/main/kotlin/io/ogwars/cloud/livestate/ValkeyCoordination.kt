@@ -211,6 +211,14 @@ class ValkeyRateLimiter(
             )
         return RateDecision(waitMillis == 0L, Duration.ofMillis(waitMillis))
     }
+
+    override fun refill(
+        bucket: String,
+        client: String,
+    ) {
+        // A bucket without a key is full.
+        valkey.sync().del(ValkeyKeys.rateLimit(bucket, client))
+    }
 }
 
 class ValkeyOneTimeStore(

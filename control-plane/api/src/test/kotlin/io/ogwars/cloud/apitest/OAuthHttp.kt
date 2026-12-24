@@ -118,6 +118,18 @@ class OAuthHttp(
         return if (landed.statusCode() == FOUND) landed.location().path else target.path
     }
 
+    /** Where the login form sends a browser at address [from] that enters [password]: on, or back with an error. */
+    fun enterPassword(
+        login: String,
+        password: String,
+        from: String? = null,
+    ): URI {
+        val browser = Browser(from)
+        return browser
+            .post("/login", form(listOf("username" to login, "password" to password, "_csrf" to browser.csrf())))
+            .location()
+    }
+
     /** As [authorize] without a second factor, but the browser stays: its cookies still hold the login session. */
     fun signInBrowser(
         clientId: String,
@@ -364,8 +376,10 @@ class OAuthHttp(
 
     private fun uri(path: String): URI = if (path.startsWith("http")) URI(path) else URI("http://localhost:$port$path")
 
-    /** Keeps the session cookie across requests, as a browser would. */
-    internal inner class Browser {
+    /** Keeps the session cookie across requests, as a browser would; [address] is the client a proxy names. */
+    internal inner class Browser(
+        private val address: String? = null,
+    ) {
         private val cookies = mutableMapOf<String, String>()
 
         fun signIn(
@@ -456,6 +470,7 @@ class OAuthHttp(
         )
 
         private fun exchange(request: HttpRequest.Builder): HttpResponse<String> {
+            address?.let { request.header("X-Forwarded-For", it) }
             if (cookies.isNotEmpty()) {
                 request.header(
                     "Cookie",

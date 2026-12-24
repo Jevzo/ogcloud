@@ -1,5 +1,7 @@
 package io.ogwars.cloud.api.auth.mfa
 
+import io.ogwars.cloud.api.auth.HeldBackException
+import io.ogwars.cloud.api.auth.login.LoginPages
 import io.ogwars.cloud.domain.common.REDACTED
 import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.WebUserStore
@@ -47,11 +49,14 @@ class MfaEndpoints(
         response: HttpServletResponse,
         @RequestParam code: String,
     ) {
-        if (totp.verify(userId(), code)) {
-            completeSecondFactor(request, response)
-        } else {
-            response.sendRedirect("$PATH?error")
-        }
+        val right =
+            try {
+                totp.verify(userId(), code)
+            } catch (_: HeldBackException) {
+                response.sendRedirect("$PATH?${LoginPages.HELD_BACK}")
+                return
+            }
+        if (right) completeSecondFactor(request, response) else response.sendRedirect("$PATH?${LoginPages.REFUSED}")
     }
 
     /** An owner's pending authenticator secret; EnrollmentGate lets only logins that may enrol reach it. */
@@ -81,7 +86,7 @@ class MfaEndpoints(
                 response.sendRedirect(PATH)
                 return
             }
-        if (confirmed) completeSecondFactor(request, response) else response.sendRedirect("$PATH?error")
+        if (confirmed) completeSecondFactor(request, response) else response.sendRedirect("$PATH?${LoginPages.REFUSED}")
     }
 
     /** Where the pages go once nothing is missing, such as after registering a passkey. */

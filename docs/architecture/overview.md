@@ -136,7 +136,8 @@ backups, orphaned objects).
   whose permissions come from one role per user (or a machine client's scopes); refresh tokens
   rotate, and reusing an old one revokes the whole login.
 - Owners must use a second factor (TOTP or passkey); sign-in endpoints are rate-limited per client
-  address. Login sessions live only on the sign-in paths (D-0220).
+  address. Wrong passwords and wrong codes also count against the account, 10 in a row and then one a minute, and are
+  audited; passkeys are never held back (`SignInGuard`, D-0293). Login sessions live only on the sign-in paths (D-0220).
 - The dashboard and the login pages send a strict CSP whose style nonce is fresh in every response (D-0219).
 - Admin surfaces (Kubernetes API, Infisical, Grafana) are reachable only over an optional WireGuard
   VPN, or by port-forward behind an IP allowlist.

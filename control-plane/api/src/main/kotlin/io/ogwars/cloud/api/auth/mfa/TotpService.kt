@@ -3,6 +3,9 @@ package io.ogwars.cloud.api.auth.mfa
 import io.ogwars.cloud.api.auth.AuthProperties
 import io.ogwars.cloud.api.auth.SealedSecret
 import io.ogwars.cloud.api.auth.SecretCipher
+import io.ogwars.cloud.api.auth.SignInAccount
+import io.ogwars.cloud.api.auth.SignInGuard
+import io.ogwars.cloud.api.auth.SignInSecret
 import io.ogwars.cloud.domain.common.REDACTED
 import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.StoredTotp
@@ -31,6 +34,7 @@ data class TotpEnrollment(
 class TotpService(
     private val totps: TotpStore,
     private val guard: FactorGuard,
+    private val signIns: SignInGuard,
     private val cipher: SecretCipher,
     private val secrets: SecretGenerator,
     private val properties: AuthProperties,
@@ -69,14 +73,16 @@ class TotpService(
         return true
     }
 
-    /** True once per valid code: a code used before is refused. */
+    /** True once per valid code: a code used before is refused. Wrong ones count against the account (D-0293). */
     fun verify(
         userId: UUID,
         code: String,
     ): Boolean {
         val enrolled = totps.find(userId)?.takeIf { it.confirmedAt != null } ?: return false
-        val step = totp.verify(open(enrolled), code, clock.instant(), enrolled.lastUsedStep) ?: return false
-        return totps.markUsed(userId, step)
+        return signIns.check(SignInAccount.of(userId), SignInSecret.CODE) {
+            val step = totp.verify(open(enrolled), code, clock.instant(), enrolled.lastUsedStep)
+            step != null && totps.markUsed(userId, step)
+        }
     }
 
     /** Needs a current code (D-0108); an owner keeps it unless a passkey stands in (D-0097). */
