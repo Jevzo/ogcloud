@@ -249,7 +249,9 @@ backups, orphaned objects).
   clients (bedrock-protocol, D-0285) join over HTTPS and HTTP, chat with their rank, move and are kicked.
 - **Backups and restore** (D-0166 to D-0168): with `backup.enabled`, CloudNativePG archives WAL and takes a daily
   base backup through the Barman Cloud plugin into an S3 target of its own, and the `backup` CronJob copies new
-  template archives there; both are kept 14 days. `mise run backup:root-key` exports what no cluster can recreate:
+  template archives there; both are kept 14 days. When every copied archive is missing from the data bucket, that
+  run's Job fails once and nothing is marked; from the next run on the old copies count as deleted, so an emptied
+  bucket has to be restored within 14 days of that failure (D-0298). `mise run backup:root-key` exports what no cluster can recreate:
   Infisical's root Secrets, bootstrap's identities, state and break-glass login, and the backup target's
   credentials, which PostgreSQL's recovery reads before Infisical runs; it fails when the root key, the state or the
   break-glass login is missing. A restore applies that file to a fresh
