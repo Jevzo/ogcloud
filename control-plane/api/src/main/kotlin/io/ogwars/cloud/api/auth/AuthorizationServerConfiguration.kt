@@ -35,6 +35,7 @@ import org.springframework.security.web.webauthn.management.JdbcPublicKeyCredent
 import org.springframework.security.web.webauthn.management.JdbcUserCredentialRepository
 import org.springframework.security.web.webauthn.management.PublicKeyCredentialUserEntityRepository
 import org.springframework.security.web.webauthn.management.UserCredentialRepository
+import org.springframework.transaction.support.TransactionOperations
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator
 import java.security.SecureRandom
@@ -89,6 +90,7 @@ class AuthorizationServerConfiguration {
         clients: RegisteredClientRepository,
         rotated: RotatedTokenStore,
         clock: Clock,
+        transactions: TransactionOperations,
     ): OAuth2AuthorizationService {
         val stored = authorizationJson()
         val service =
@@ -100,7 +102,11 @@ class AuthorizationServerConfiguration {
                     JdbcOAuth2AuthorizationService.JsonMapperOAuth2AuthorizationParametersMapper(stored),
                 )
             }
-        return RefreshTokenRotation(service, rotated, clock)
+        return RefreshTokenRotation(service, rotated, clock, transactions) { id ->
+            jdbc
+                .queryForList("select id from oauth2_authorization where id = ? for update", String::class.java, id)
+                .isNotEmpty()
+        }
     }
 
     /**

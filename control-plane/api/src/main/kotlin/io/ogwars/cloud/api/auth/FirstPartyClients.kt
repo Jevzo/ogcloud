@@ -104,5 +104,8 @@ class FirstPartyClients(
 
         /** The apps whose users' tokens the API takes (D-0185). */
         val APPS = setOf(WEB, DESKTOP, MOBILE)
+
+        /** The clients OgCloud writes itself at every start, so nobody edits them. */
+        val ALL = APPS + GRAFANA
     }
 }

@@ -1,6 +1,7 @@
 package io.ogwars.cloud.api.auth.clients
 
 import io.ogwars.cloud.api.auth.AuthProperties
+import io.ogwars.cloud.api.auth.FirstPartyClients
 import io.ogwars.cloud.api.auth.Logins
 import io.ogwars.cloud.api.auth.Owners
 import io.ogwars.cloud.api.auth.hash
@@ -142,7 +143,7 @@ class OAuthClientManagement(
         return client
     }
 
-    private fun RegisteredClient.isFirstParty() = ClientAuthenticationMethod.NONE in clientAuthenticationMethods
+    private fun RegisteredClient.isFirstParty() = clientId in FirstPartyClients.ALL
 
     private fun RegisteredClient.toView() =
         OAuthClientView(

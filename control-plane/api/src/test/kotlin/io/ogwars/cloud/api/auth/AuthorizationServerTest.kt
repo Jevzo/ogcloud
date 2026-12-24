@@ -15,6 +15,7 @@ import io.ogwars.cloud.livestate.ValkeyKeys
 import com.nimbusds.jose.JOSEObjectType
 import com.nimbusds.jose.jwk.JWKSet
 import com.nimbusds.jwt.SignedJWT
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -28,7 +29,10 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.oauth2.core.AuthorizationGrantType
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException
 import org.springframework.security.oauth2.jwt.JwtDecoder
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService
+import org.springframework.security.oauth2.server.authorization.OAuth2TokenType
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository
 import java.util.UUID
@@ -42,6 +46,8 @@ class AuthorizationServerTest(
     @Autowired private val decoder: JwtDecoder,
     @Autowired private val jdbc: JdbcClient,
     @Autowired private val valkey: ValkeyConnection,
+    @Autowired private val authorizations: OAuth2AuthorizationService,
+    @Autowired private val logins: Logins,
 ) {
     private val oauth = OAuthHttp(port)
     private val testUsers = TestUsers(users, passwords)
@@ -89,6 +95,20 @@ class AuthorizationServerTest(
         oauth.revoke(FirstPartyClients.WEB, refreshOf(tokens)).statusCode() shouldBe OK
 
         oauth.refresh(FirstPartyClients.WEB, refreshOf(tokens)).statusCode() shouldBe BAD_REQUEST
+    }
+
+    // The refresh read the login just before an admin ended it, and stores its new tokens just after.
+    @Test
+    fun `a refresh in flight does not bring a revoked login back`() {
+        val user = user(BuiltInRole.VIEWER)
+        val token = refreshOf(login(user))
+        val inFlight = authorizations.findByToken(token, OAuth2TokenType.REFRESH_TOKEN).shouldNotBeNull()
+
+        logins.revokeUser(user.id)
+
+        shouldThrow<OAuth2AuthenticationException> { authorizations.save(inFlight) }.error.errorCode shouldBe
+            "invalid_grant"
+        logins.signedIn(user.id) shouldBe emptyList()
     }
 
     @Test
