@@ -199,7 +199,7 @@ func (s *Service) transfer(ctx context.Context, session *Session, transfer *even
 	case transfer.GetPlayerUuid() == "" || transfer.GetDestination() == nil:
 		s.reject(session, messageTransfer, rejectInvalid)
 		return
-	case !s.mayKick(ctx, session, transfer):
+	case !s.mayMove(ctx, session, transfer.GetPlayerUuid()):
 		return
 	}
 	s.emit(ctx, session, messageTransfer, kafkatopics.PlayerTransfer, transfer.GetPlayerUuid(), events.System(component),
@@ -209,15 +209,15 @@ func (s *Service) transfer(ctx context.Context, session *Session, transfer *even
 		})
 }
 
-// mayKick lets a proxy kick any player and a backend only a player on it (D-0208); other transfers pass.
-func (s *Service) mayKick(ctx context.Context, session *Session, transfer *eventsv1.TransferRequested) bool {
-	if _, kick := transfer.GetDestination().(*eventsv1.TransferRequested_KickMessage); !kick || isProxy(session) {
+// mayMove lets a proxy move and kick any player, and a backend only a player on it (D-0208, D-0296).
+func (s *Service) mayMove(ctx context.Context, session *Session, playerUUID string) bool {
+	if isProxy(session) {
 		return true
 	}
-	player, err := s.State.Session(ctx, transfer.GetPlayerUuid())
+	player, err := s.State.Session(ctx, playerUUID)
 	switch {
 	case err != nil:
-		s.Logger.Warn("could not check a backend's kick", "serverId", session.Peer.ServerID, "error", err)
+		s.Logger.Warn("could not check a backend's transfer", "serverId", session.Peer.ServerID, "error", err)
 		s.reject(session, messageTransfer, rejectUnavailable)
 		return false
 	case !holds(session, player):

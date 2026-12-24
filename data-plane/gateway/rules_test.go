@@ -142,6 +142,7 @@ func TestAValkeyOutageRefusesAdminCommands(t *testing.T) {
 
 func TestNodeEventsArePublishedWithTheirKeys(t *testing.T) {
 	h := start(t, patience)
+	h.state.sessions[visitorUUID] = &internalv1.PlayerSession{PlayerUuid: visitorUUID, ProxyId: "s-proxy", ServerId: "s-lobby"}
 	proxy := h.welcomed(t, proxyToken, eventsv1.NodeType_NODE_TYPE_PROXY)
 	backend := h.welcomed(t, lobbyToken, eventsv1.NodeType_NODE_TYPE_BACKEND)
 	toLobby := &eventsv1.TransferRequested_GroupId{GroupId: "lobby"}
@@ -212,7 +213,42 @@ func TestNodesKickOnlyWhomTheirNodeTypeMayAndNeverMoveAWholeServer(t *testing.T)
 	}
 }
 
-func TestABackendKickIsRefusedWhileSessionsCannotBeRead(t *testing.T) {
+func TestABackendMovesOnlyThePlayersOnIt(t *testing.T) {
+	h := start(t, patience)
+	h.state.sessions[visitorUUID] = &internalv1.PlayerSession{PlayerUuid: visitorUUID, ProxyId: "s-other-proxy", ServerId: "s-lobby"}
+	h.state.sessions[adminUUID] = &internalv1.PlayerSession{PlayerUuid: adminUUID, ProxyId: "s-proxy", ServerId: "s-other"}
+	proxy := h.welcomed(t, proxyToken, eventsv1.NodeType_NODE_TYPE_PROXY)
+	backend := h.welcomed(t, lobbyToken, eventsv1.NodeType_NODE_TYPE_BACKEND)
+	toGroup := func(player string) *nodev1.SessionRequest {
+		return &nodev1.SessionRequest{Message: &nodev1.SessionRequest_Transfer{Transfer: &eventsv1.TransferRequested{
+			Subject:     &eventsv1.TransferRequested_PlayerUuid{PlayerUuid: player},
+			Destination: &eventsv1.TransferRequested_GroupId{GroupId: "bedwars"},
+		}}}
+	}
+	toServer := &nodev1.SessionRequest{Message: &nodev1.SessionRequest_Transfer{Transfer: &eventsv1.TransferRequested{
+		Subject: &eventsv1.TransferRequested_PlayerUuid{PlayerUuid: adminUUID}, Destination: &eventsv1.TransferRequested_ServerId{ServerId: "s-lobby"},
+	}}}
+
+	send(t, proxy, toGroup(visitorUUID))
+	send(t, proxy, toGroup(adminUUID))
+	fromProxy := h.settle(t, proxy)
+	send(t, backend, toGroup(visitorUUID))
+	send(t, backend, toGroup(adminUUID))
+	send(t, backend, toServer)
+	fromBackend := h.settle(t, backend)
+
+	if len(fromProxy) != 2 {
+		t.Errorf("from the proxy %+v; a proxy moves anyone", fromProxy)
+	}
+	if len(fromBackend) != 1 || fromBackend[0].key != visitorUUID {
+		t.Errorf("from the backend %+v; only its own player may be moved", fromBackend)
+	}
+	if got := testutil.ToFloat64(h.metrics.rejected.WithLabelValues(messageTransfer, rejectNotOwnServer)); got != 2 {
+		t.Errorf("not-own-server refusals = %v, want 2", got)
+	}
+}
+
+func TestABackendTransferIsRefusedWhileSessionsCannotBeRead(t *testing.T) {
 	h := start(t, patience)
 	h.state.sessionErr = errors.New("valkey down")
 	backend := h.welcomed(t, lobbyToken, eventsv1.NodeType_NODE_TYPE_BACKEND)

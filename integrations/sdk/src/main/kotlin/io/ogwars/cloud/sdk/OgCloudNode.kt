@@ -30,8 +30,8 @@ interface OgCloudNode {
     fun requestServer(groupId: String): CompletableFuture<String>
 
     /**
-     * Moves a player to a server; the player's proxy performs it. Completes once sent, and fails with
-     * [OgCloudException] while this node is not connected.
+     * Moves a player to a server; the player's proxy performs it. A proxy may move anyone, a backend only a player on
+     * it. Completes once sent, and fails with [OgCloudException] when that is not allowed or this node not connected.
      */
     fun transferPlayer(
         player: UUID,
@@ -47,7 +47,7 @@ interface OgCloudNode {
 
     /**
      * Disconnects a player with [message], a tag text: a proxy may kick anyone, a backend only a player on it. Throws
-     * IllegalArgumentException for a blank or invalid message; fails like [transferPlayer], or when not allowed.
+     * IllegalArgumentException for a blank or invalid message; fails like [transferPlayer].
      */
     fun kickPlayer(
         player: UUID,

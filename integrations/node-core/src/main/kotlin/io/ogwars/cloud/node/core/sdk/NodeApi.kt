@@ -74,16 +74,16 @@ internal open class NodeApi(
     override fun transferPlayer(
         player: UUID,
         serverId: String,
-    ) = transfer(TransferRequested.newBuilder().setPlayerUuid(player.toString()).setServerId(serverId))
+    ) = transfer(player, TransferRequested.newBuilder().setServerId(serverId))
 
     override fun transferPlayerToGroup(
         player: UUID,
         groupId: String,
         strategy: RoutingStrategy?,
     ) = transfer(
+        player,
         TransferRequested
             .newBuilder()
-            .setPlayerUuid(player.toString())
             .setGroupId(groupId)
             .apply { strategy?.let { setRoutingStrategy(it.toProto()) } },
     )
@@ -112,19 +112,24 @@ internal open class NodeApi(
         // An empty kick message would show the network's shutdown text on the proxy.
         require(message.isNotBlank()) { "A kick message must not be blank" }
         TextField.KICK_MESSAGE.require("Kick message", message)
-        if (!mayKick(player)) return failure(Message.ERROR_NOT_OWN_SERVER)
-        return transfer(TransferRequested.newBuilder().setPlayerUuid(player.toString()).setKickMessage(message))
+        return transfer(player, TransferRequested.newBuilder().setKickMessage(message))
     }
 
-    /** Whether this node may kick [player]; the gateway enforces the same rule (D-0208). */
-    protected open fun mayKick(player: UUID): Boolean = true
+    /** Whether this node may move and kick [player]; the gateway enforces the same rule (D-0208, D-0296). */
+    protected open fun mayMove(player: UUID): Boolean = true
 
-    private fun transfer(request: TransferRequested.Builder): CompletableFuture<Void> =
-        if (session.send(SessionRequest.newBuilder().setTransfer(request).build())) {
+    private fun transfer(
+        player: UUID,
+        request: TransferRequested.Builder,
+    ): CompletableFuture<Void> {
+        if (!mayMove(player)) return failure(Message.ERROR_NOT_OWN_SERVER)
+        val transfer = request.setPlayerUuid(player.toString())
+        return if (session.send(SessionRequest.newBuilder().setTransfer(transfer).build())) {
             CompletableFuture.completedFuture(null)
         } else {
             failure(Message.ERROR_NOT_CONNECTED)
         }
+    }
 
     private fun failure(reason: Message): CompletableFuture<Void> =
         CompletableFuture.failedFuture(OgCloudException(messages.text(reason).toPlain()))
@@ -143,8 +148,7 @@ internal class ServerApi(
     private val isHere: (UUID) -> Boolean,
 ) : NodeApi(identity, queries, session, messages, liveChannels, ready, callbacks),
     OgCloudServer {
-    // A backend kicks only the players on it (D-0208).
-    override fun mayKick(player: UUID) = isHere(player)
+    override fun mayMove(player: UUID) = isHere(player)
 
     @Volatile
     private var state = GameState.LOBBY
