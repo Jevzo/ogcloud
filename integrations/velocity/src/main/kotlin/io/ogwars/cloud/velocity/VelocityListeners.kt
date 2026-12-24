@@ -87,7 +87,8 @@ internal class VelocityListeners(
 
     /**
      * As v1: a backend that kicks with a reason has the last word. One that just failed sends a player still
-     * joining to another default-group server, and tells a player already playing elsewhere. A full backend that
+     * joining to another default-group server, and tells a player already playing elsewhere. One that closes sends the
+     * players on it there too, since the autoscaler may stop an empty lobby as somebody arrives. A full backend that
      * turns away a player who has no server to stay on, as Paper does at the end of a switch, sends them to another
      * backend of its group instead (D-0142).
      */
@@ -103,18 +104,31 @@ internal class VelocityListeners(
                 return
             }
         }
-        if (event.serverKickReason.isPresent && !isVelocitysOwn(event)) return
-        if (event.player.currentServer.isPresent) {
+        val closedOnThem = !event.kickedDuringServerConnect() && isClosing(event)
+        if (event.serverKickReason.isPresent && !closedOnThem && !isVelocitysOwn(event)) return
+        // Velocity still names a server that closes as the current one of the players on it.
+        val wasPlaying = event.player.currentServer.isPresent
+        if (wasPlaying && !closedOnThem) {
             event.result = KickedFromServerEvent.Notify.create(text(Message.KICK_SERVER_DOWN))
             return
         }
         val route = runtime.failed(event.player.uniqueId, event.server.serverInfo.name)
+        val server = (route as? Route.To)?.let { proxy.getServer(it.backend.id).orElse(null) }
         event.result =
-            (route as? Route.To)
-                ?.backend
-                ?.let { proxy.getServer(it.id).orElse(null) }
-                ?.let { KickedFromServerEvent.RedirectPlayer.create(it) }
-                ?: KickedFromServerEvent.DisconnectPlayer.create(text(Message.KICK_NO_SERVERS))
+            when {
+                server == null -> {
+                    val message = if (wasPlaying) Message.KICK_SERVER_DOWN else Message.KICK_NO_SERVERS
+                    KickedFromServerEvent.DisconnectPlayer.create(text(message))
+                }
+
+                wasPlaying -> {
+                    KickedFromServerEvent.RedirectPlayer.create(server, text(Message.KICK_SERVER_DOWN))
+                }
+
+                else -> {
+                    KickedFromServerEvent.RedirectPlayer.create(server)
+                }
+            }
     }
 
     // A server that closes the connection during the join, as one that stops, gives no reason; Velocity fills in its own.
@@ -129,11 +143,20 @@ internal class VelocityListeners(
         )
     }
 
-    private fun isFull(event: KickedFromServerEvent): Boolean =
+    private fun isFull(event: KickedFromServerEvent): Boolean = gives(event, SERVER_FULL, fullTexts)
+
+    private fun isClosing(event: KickedFromServerEvent): Boolean = gives(event, SERVER_CLOSED, setOf(BUKKIT_CLOSED))
+
+    /** Whether the backend's reason is vanilla's [key] or, from a server that sends plain text, one of [texts]. */
+    private fun gives(
+        event: KickedFromServerEvent,
+        key: String,
+        texts: Set<String>,
+    ): Boolean =
         when (val reason = event.serverKickReason.orElse(null)) {
-            is TranslatableComponent -> reason.key() == SERVER_FULL
+            is TranslatableComponent -> reason.key() == key
             null -> false
-            else -> PlainTextComponentSerializer.plainText().serialize(reason).replace(LEGACY_CODE, "") in fullTexts
+            else -> PlainTextComponentSerializer.plainText().serialize(reason).replace(LEGACY_CODE, "") in texts
         }
 
     /** OgCloud decides players' permissions while its permission system is on; otherwise the previous provider does. */
@@ -169,6 +192,10 @@ internal class VelocityListeners(
         // Vanilla's reason when a server is at its player limit, and the text 1.8 servers such as PandaSpigot send.
         private const val SERVER_FULL = "multiplayer.disconnect.server_full"
         private const val LEGACY_SERVER_FULL = "The server is full!"
+
+        // Vanilla's reason when a server stops, and the default of Bukkit servers' shutdown-message.
+        private const val SERVER_CLOSED = "multiplayer.disconnect.server_shutdown"
+        private const val BUKKIT_CLOSED = "Server closed"
 
         // 1.8 backends send their refusals as legacy text, which may reach the proxy with its codes still in it.
         private val LEGACY_CODE = Regex("§[0-9a-fk-or]", RegexOption.IGNORE_CASE)

@@ -225,6 +225,58 @@ class VelocityAdapterTest {
         stranded.result.shouldBeInstanceOf<KickedFromServerEvent.DisconnectPlayer>()
     }
 
+    // The autoscaler may stop an empty lobby just as somebody arrives there.
+    @Test
+    fun `a player whose server closes goes on to another one`() {
+        val runtime = mockk<ProxyRuntime> { every { messages } returns Messages.load() }
+        val closing = registered(backend.id)
+        val other = registered("other")
+        val proxy = mockk<ProxyServer> { every { getServer("other") } returns Optional.of(other) }
+        val listeners = VelocityListeners(proxy, runtime)
+        val serverDown = Messages.load().text(Message.KICK_SERVER_DOWN).toPlain()
+        // Vanilla's reason, as Fabric and NeoForge send it, and the text of Bukkit's servers.
+        val closed =
+            listOf(Component.translatable("multiplayer.disconnect.server_shutdown"), Component.text("Server closed"))
+
+        fun kicked(
+            reason: Component,
+            whileConnecting: Boolean = false,
+        ) = KickedFromServerEvent(
+            // Velocity still names the closing server as the player's current one.
+            player(currentServer = mockk()),
+            closing,
+            reason,
+            Component.empty(),
+            whileConnecting,
+            if (whileConnecting) {
+                KickedFromServerEvent.Notify.create(reason)
+            } else {
+                KickedFromServerEvent.DisconnectPlayer.create(reason)
+            },
+        ).also(listeners::onKickedFromServer)
+
+        every { runtime.failed(steve, backend.id) } returns Route.To(backend.copy(id = "other"))
+        val redirected = closed.map { kicked(it) }
+        val stayed = closed.map { kicked(it, whileConnecting = true) }
+        val banned = kicked(Component.text("banned"))
+        every { runtime.failed(steve, backend.id) } returns Route.NoRoom
+        val stranded = closed.map { kicked(it) }
+
+        redirected.forEach {
+            val result = it.result.shouldBeInstanceOf<KickedFromServerEvent.RedirectPlayer>()
+            result.server shouldBe other
+            plain(result.messageComponent!!) shouldBe serverDown
+        }
+        // On another server meanwhile, they stay there with the reason.
+        stayed.zip(closed).forEach { (event, reason) ->
+            (event.result as KickedFromServerEvent.Notify).messageComponent shouldBe reason
+        }
+        plain((banned.result as KickedFromServerEvent.DisconnectPlayer).reasonComponent) shouldBe "banned"
+        stranded.forEach {
+            plain((it.result as KickedFromServerEvent.DisconnectPlayer).reasonComponent) shouldBe serverDown
+        }
+    }
+
     // Paper checks its limit only at the end of a switch, when the player can no longer go back (D-0142).
     @Test
     fun `a player a full backend turns away mid-switch goes to another backend of its group`() {
