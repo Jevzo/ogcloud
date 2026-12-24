@@ -20,4 +20,9 @@ export interface NetworkSettingsFields {
   tablistHeader: string;
   tablistFooter: string;
   maintenanceKickMessage: string;
+  /**
+     * A 64 x 64 PNG in base64, at most 17 KiB; null shows Minecraft's default icon
+     * @nullable
+     */
+  serverIcon?: string | null;
 }

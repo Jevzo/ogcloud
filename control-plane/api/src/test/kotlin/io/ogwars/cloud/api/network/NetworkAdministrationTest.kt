@@ -4,6 +4,7 @@ import io.ogwars.cloud.apitest.ApiTest
 import io.ogwars.cloud.apitest.OAuthHttp
 import io.ogwars.cloud.apitest.TestUsers
 import io.ogwars.cloud.domain.group.group
+import io.ogwars.cloud.domain.network.serverIcon
 import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.WebUserStore
@@ -84,6 +85,27 @@ class NetworkAdministrationTest(
                         "{onlinePlayers}, {maxPlayers}, {ping}, {permissionGroup}",
                 ),
             )
+    }
+
+    @Test
+    fun `the server icon is saved with the settings and goes with a null (D-0291)`() {
+        val icon = serverIcon()
+
+        oauth.call("PUT", NETWORK, admin, update(mapOf("serverIcon" to icon))).statusCode() shouldBe OK
+        oauth.call("PUT", NETWORK, admin, update(mapOf("motd" to "<gray>Same icon"))).statusCode() shouldBe OK
+        fields()["serverIcon"] shouldBe icon
+
+        oauth.call("PUT", NETWORK, admin, update(mapOf("serverIcon" to null))).statusCode() shouldBe OK
+        fields()["serverIcon"] shouldBe null
+    }
+
+    @Test
+    fun `a picture Minecraft cannot show is refused as the server icon`() {
+        val refused = oauth.call("PUT", NETWORK, admin, update(mapOf("serverIcon" to serverIcon(width = 32))))
+
+        refused.statusCode() shouldBe BAD_REQUEST
+        oauth.json(refused)["detail"] shouldBe "serverIcon: must be 64 × 64 pixels, not 32 × 64"
+        fields()["serverIcon"] shouldBe null
     }
 
     @Test
