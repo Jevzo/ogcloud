@@ -13,7 +13,7 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { Bot, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
-import { DetailFallback } from "../../detail-fallback.tsx";
+import { DetailFallback, isUnavailable } from "../../detail-fallback.tsx";
 import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
 import { contractSchema, useViewSettingsForm } from "../../form.tsx";
 import { IdentityCard } from "../../identity-card.tsx";
@@ -35,7 +35,7 @@ export function NpcPage() {
   const { t } = useTranslation("web");
   const { npcId } = useParams({ from: "/app/npcs/$npcId" });
   const npc = useNpcGet(npcId);
-  if (npc.data === undefined && npc.error !== null) {
+  if (isUnavailable(npc)) {
     return (
       <DetailFallback
         error={npc.error}

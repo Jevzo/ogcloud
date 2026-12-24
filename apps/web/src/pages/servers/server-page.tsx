@@ -1,4 +1,4 @@
-import { useOverviewGet, useServerGet } from "@ogcloud/api-client/react";
+import { useServerGet } from "@ogcloud/api-client/react";
 import { Button, Card, KpiTile, Loading, PageHeader, Value } from "@ogcloud/ui";
 import { Link, useParams } from "@tanstack/react-router";
 import {
@@ -13,7 +13,7 @@ import {
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
-import { DetailFallback } from "../../detail-fallback.tsx";
+import { DetailFallback, isUnavailable } from "../../detail-fallback.tsx";
 import { DetailRow, Details } from "../../details.tsx";
 import { useFormat } from "../../format.ts";
 import { IdentityCard } from "../../identity-card.tsx";
@@ -37,16 +37,13 @@ export function ServerPage() {
   const server = useServerGet(serverId, {
     query: { refetchInterval: REFRESH_MS },
   });
-  const overview = useOverviewGet();
-  const actions = useServerActions(
-    overview.data?.data.groups.map((group) => group.id) ?? [],
-  );
+  const actions = useServerActions();
   const playerActions = usePlayerActions();
   const format = useFormat();
   const proxy = server.data?.data.groupType === "PROXY";
   const here = useMemo(() => ({ id: serverId, proxy }), [serverId, proxy]);
 
-  if (server.data === undefined && server.error !== null) {
+  if (isUnavailable(server)) {
     return (
       <DetailFallback
         error={server.error}

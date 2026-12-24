@@ -6,10 +6,18 @@ import {
   useRuntimeList,
 } from "@ogcloud/api-client/react";
 import { GroupCreateBody } from "@ogcloud/api-client/zod";
-import { Card, Field, PageHeader, Segmented, useToast } from "@ogcloud/ui";
+import {
+  Card,
+  Field,
+  Note,
+  PageHeader,
+  Segmented,
+  useToast,
+} from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -18,8 +26,9 @@ import {
   editorAside,
   editorColumns,
 } from "../../editing.tsx";
-import { useFailureToast } from "../../errors.ts";
+import { loadFailure, useFailureToast } from "../../errors.ts";
 import { contractSchema, useAppForm } from "../../form.tsx";
+import { LoadFailed } from "../../load-failed.tsx";
 import { useCan } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
 import { CapacitySummary } from "./capacity-summary.tsx";
@@ -37,8 +46,11 @@ export function GroupCreatePage() {
   const failed = useFailureToast();
   const navigate = useNavigate();
   const client = useQueryClient();
-  const runtime = useRuntimeList();
+  const canReadRuntimes = useCan("network:read");
+  const runtime = useRuntimeList({ query: { enabled: canReadRuntimes } });
   const profiles = runtime.data?.data ?? [];
+  const runtimeFailure =
+    runtime.data === undefined ? loadFailure(runtime) : undefined;
   const create = useGroupCreate({
     mutation: {
       onSettled: () =>
@@ -129,6 +141,14 @@ export function GroupCreatePage() {
         }}
       >
         <div className="flex min-w-0 flex-col gap-6">
+          {canReadRuntimes ? null : (
+            <Note tone="warning" icon={TriangleAlert}>
+              {t("groups.create.noRuntimes")}
+            </Note>
+          )}
+          {runtimeFailure === undefined ? null : (
+            <LoadFailed failure={runtimeFailure} />
+          )}
           <Card title={t("groups.form.basics")}>
             <div className="flex flex-col gap-3">
               <form.AppField name="id">

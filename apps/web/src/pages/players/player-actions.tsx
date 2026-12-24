@@ -24,12 +24,18 @@ export type PlayerAction = "rank" | "transfer" | "kick";
 export function usePlayerActions(): {
   actionsFor: (player: PlayerRef) => RowActions;
   open: (action: PlayerAction, player: PlayerRef) => void;
-  canWrite: boolean;
+  can: { move: boolean; rank: boolean };
   dialogs: ReactNode;
 } {
   const { t } = useTranslation("web");
   const navigate = useNavigate();
-  const canWrite = useCan("players:write");
+  // A rank is chosen from the permission groups, so giving one needs to read them too.
+  const readsRanks = useCan("permissions:read");
+  const writesRanks = useCan("permissions:write");
+  const can = {
+    move: useCan("players:write"),
+    rank: readsRanks && writesRanks,
+  };
   const groupIds = useBackendGroupIds();
   const pending = usePendingAction<PlayerAction, PlayerRef>();
 
@@ -44,9 +50,10 @@ export function usePlayerActions(): {
       icon: Crown,
       onPress: () => pending.open("rank", player),
     };
-    const live = canWrite && player.online;
+    const live = can.move && player.online;
+    const everyday = [...(live ? [transfer] : []), ...(can.rank ? [rank] : [])];
     return {
-      ...(canWrite ? { inline: live ? [transfer, rank] : [rank] } : {}),
+      ...(everyday.length === 0 ? {} : { inline: everyday }),
       menu: [
         [
           {
@@ -59,14 +66,9 @@ export function usePlayerActions(): {
               }),
           },
         ],
-        ...(canWrite
-          ? [
-              [
-                ...(live ? [{ ...transfer, onSelect: transfer.onPress }] : []),
-                { ...rank, onSelect: rank.onPress },
-              ],
-            ]
-          : []),
+        ...(everyday.length === 0
+          ? []
+          : [everyday.map((item) => ({ ...item, onSelect: item.onPress }))]),
         ...(live
           ? [
               [
@@ -108,5 +110,5 @@ export function usePlayerActions(): {
         />
       </>
     );
-  return { actionsFor, open: pending.open, canWrite, dialogs };
+  return { actionsFor, open: pending.open, can, dialogs };
 }

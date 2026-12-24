@@ -1,9 +1,5 @@
 import type { AuditEntryView } from "@ogcloud/api-client";
-import {
-  useLogAudit,
-  usePlayerKnown,
-  useUserList,
-} from "@ogcloud/api-client/react";
+import { useLogAudit, usePlayerKnown } from "@ogcloud/api-client/react";
 import {
   Button,
   Card,
@@ -28,13 +24,14 @@ import { Trans, useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
 import { TYPING_PAUSE_MS, useDebounced } from "../../debounce.ts";
 import { editorColumns } from "../../editing.tsx";
+import { loadFailure } from "../../errors.ts";
 import { EventItem, EventsCard } from "../../event-item.tsx";
+import { LoadFailed } from "../../load-failed.tsx";
 import { isOwner, useCan } from "../../permissions.ts";
+import { useEveryUser } from "../users/every-user.ts";
 import { type PrivacySubject, usePrivacyActions } from "./privacy-actions.tsx";
 
 const MATCHES = 8;
-// Enough for a network's dashboard users; the users page pages through everyone.
-const USERS_LIMIT = 200;
 const RECENT = 6;
 // Exports and erasures are audited against this target type (D-0107).
 const PRIVACY_TARGET = "privacy";
@@ -77,10 +74,7 @@ function FindCard({ privacy }: { privacy: Privacy }) {
     { name: needle, limit: MATCHES },
     { query: { enabled: kind === "player" && needle !== "" } },
   );
-  const users = useUserList(
-    { limit: USERS_LIMIT },
-    { query: { enabled: kind === "user" && canReadUsers } },
-  );
+  const users = useEveryUser(kind === "user" && canReadUsers);
   const lower = needle.toLowerCase();
   const matches: Match[] =
     needle === ""
@@ -93,7 +87,7 @@ function FindCard({ privacy }: { privacy: Privacy }) {
             detail: player.uuid,
             lastSeenAt: player.lastSeenAt,
           }))
-        : (users.data?.data.items ?? [])
+        : (users.data ?? [])
             .filter(
               (user) =>
                 user.username.toLowerCase().includes(lower) ||
@@ -107,8 +101,8 @@ function FindCard({ privacy }: { privacy: Privacy }) {
               owner: isOwner(user),
               detail: user.email,
             }));
-  const searched =
-    needle !== "" && (kind === "player" ? players.isSuccess : users.isSuccess);
+  const search = kind === "player" ? players : users;
+  const failure = needle === "" ? undefined : loadFailure(search);
   const label =
     kind === "player" ? t("privacy.findPlayer") : t("privacy.findUser");
 
@@ -144,7 +138,9 @@ function FindCard({ privacy }: { privacy: Privacy }) {
               <MatchRow key={match.id} match={match} privacy={privacy} />
             ))}
           </ul>
-        ) : searched ? (
+        ) : failure !== undefined ? (
+          <LoadFailed failure={failure} />
+        ) : needle !== "" && search.isSuccess ? (
           <EmptyState
             icon={UserRoundSearch}
             title={t("privacy.noMatch")}
@@ -221,6 +217,7 @@ function RecentCard() {
       empty={t("privacy.recent.empty")}
       section="audit"
       loading={audit.isPending}
+      failure={loadFailure(audit)}
     >
       {entries.map((entry) => (
         <RecentItem key={entry.id} entry={entry} />

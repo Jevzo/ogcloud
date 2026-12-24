@@ -16,6 +16,17 @@ interface DetailFallbackProps {
   back: ReactNode;
 }
 
+/** Whether a page has no subject to show: it never loaded, or is gone since. */
+export function isUnavailable(query: {
+  data: unknown;
+  error: unknown;
+}): boolean {
+  return (
+    query.error !== null &&
+    (query.data === undefined || statusOf(query.error) === HttpStatus.NOT_FOUND)
+  );
+}
+
 /** Why a detail page's subject is missing or failed to load, with the way back; while it loads, the page shows itself. */
 export function DetailFallback({
   error,

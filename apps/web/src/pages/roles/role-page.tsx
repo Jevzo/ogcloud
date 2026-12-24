@@ -4,7 +4,6 @@ import {
   useRoleDelete,
   useRoleList,
   useRoleUpdate,
-  useUserList,
 } from "@ogcloud/api-client/react";
 import { RoleUpdateBody } from "@ogcloud/api-client/zod";
 import { Badge, Card, Loading, Note, PageHeader, Value } from "@ogcloud/ui";
@@ -16,11 +15,14 @@ import { z } from "zod";
 import { useDeleteAction } from "../../delete-action.tsx";
 import { DetailFallback } from "../../detail-fallback.tsx";
 import { EditorForm, EditorPage, useListSave } from "../../editing.tsx";
+import { loadFailure } from "../../errors.ts";
 import { contractSchema, useSettingsForm } from "../../form.tsx";
+import { LoadFailed } from "../../load-failed.tsx";
 import { MoreMenu } from "../../more-menu.tsx";
 import { useCan, useIsOwner } from "../../permissions.ts";
 import { placeholderRole } from "../../placeholders.ts";
 import { invalidatePaths } from "../../queries.ts";
+import { useEveryUser } from "../users/every-user.ts";
 import { PermissionsCard } from "./permission-picker.tsx";
 
 type RoleSettings = Pick<UpdateRoleRequest, "name" | "permissions">;
@@ -30,8 +32,6 @@ const SettingsForm = contractSchema<{ settings: RoleSettings }>(
     settings: RoleUpdateBody.pick({ name: true, permissions: true }),
   }),
 );
-// Enough for the members panel of a small network; the users page lists everyone.
-const MEMBERS_LIMIT = 200;
 
 /** One role: its name and permissions, edited in place by owners (D-0094); built-in roles are fixed (D-0089). */
 export function RolePage() {
@@ -158,14 +158,12 @@ function RoleEditor({ role }: { role: RoleView }) {
 function MembersCard({ roleId }: { roleId: string }) {
   const { t } = useTranslation("web");
   const canRead = useCan("users:read");
-  const users = useUserList(
-    { limit: MEMBERS_LIMIT },
-    { query: { enabled: canRead } },
-  );
+  const users = useEveryUser(canRead);
   if (!canRead) return null;
-  const members = (users.data?.data.items ?? []).filter(
-    (user) => user.roleId === roleId,
-  );
+  const failure = loadFailure(users);
+  if (users.data === undefined && failure !== undefined)
+    return <LoadFailed failure={failure} />;
+  const members = (users.data ?? []).filter((user) => user.roleId === roleId);
   return (
     <Card title={t("roles.detail.members", { count: members.length })}>
       {members.length === 0 ? (
