@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.0.0-alpha.10](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.9...v2.0.0-alpha.10) (2026-12-24)
+
+
+### Features
+
+* let Bedrock players join through Geyser ([#134](https://github.com/Jevzo/ogcloud/issues/134)) ([0199358](https://github.com/Jevzo/ogcloud/commit/01993582f9cf26b507bba5255af7571a15f2982f))
+* **web:** set batch size, move or kick everyone on a server ([#136](https://github.com/Jevzo/ogcloud/issues/136)) ([e59933a](https://github.com/Jevzo/ogcloud/commit/e59933a2dea32385a09def34d0b54cb3773d75a9))
+
+
+### Bug Fixes
+
+* **paper:** answer clicks on NPCs on Minecraft 26 ([eaa4c26](https://github.com/Jevzo/ogcloud/commit/eaa4c2675c86974055347ffc3c0656e09596c991))
+* **paper:** show NPCs after a respawn or a teleport ([e0f38ef](https://github.com/Jevzo/ogcloud/commit/e0f38efeb200114c409d2406c44e71f90748be40))
+* **proxy:** stop 1.8.8 servers from filling a proxy's memory ([cb9e782](https://github.com/Jevzo/ogcloud/commit/cb9e78279cbe8c07e1723cdf12ce3ade8a5c9498))
+* **velocity:** keep a stopping server's version for joining players ([6620ee1](https://github.com/Jevzo/ogcloud/commit/6620ee184c6a1b36fdfc6e94cf6c7afdf8baa97f))
+* **velocity:** send players on when their server stops mid-join ([2967d6b](https://github.com/Jevzo/ogcloud/commit/2967d6b4b72ef95b5181c43fb302461b87c46914))
+* **web:** name memory minimums, worlds and heap flags exactly ([c09911b](https://github.com/Jevzo/ogcloud/commit/c09911b8d94d804767e3c103d22a68e490e10297))
+* **web:** save even while a text is still being checked ([9c34c26](https://github.com/Jevzo/ogcloud/commit/9c34c26a0e73766580cd18ca3082e6fe0a155e42))
+
 ## [2.0.0-alpha.9](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.8...v2.0.0-alpha.9) (2026-12-23)
 
 
