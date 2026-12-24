@@ -8,7 +8,9 @@ import io.ogwars.cloud.contracts.events.v1.RequestServer
 import io.ogwars.cloud.contracts.events.v1.ServerCommand
 import io.ogwars.cloud.contracts.events.v1.ServerLifecycleChanged
 import io.ogwars.cloud.contracts.node.v1.Delivery
+import io.ogwars.cloud.contracts.node.v1.GroupInfo
 import io.ogwars.cloud.contracts.node.v1.Heartbeat
+import io.ogwars.cloud.contracts.node.v1.ListGroupsResponse
 import io.ogwars.cloud.contracts.node.v1.LiveChannelDelivery
 import io.ogwars.cloud.contracts.node.v1.LiveChannelPublish
 import io.ogwars.cloud.contracts.node.v1.ServerCommandRequest
@@ -260,13 +262,25 @@ class GatewayContractTest {
                 ValkeySettings(ValkeyTopology.Standalone(HostAndPort(valkey.host, valkey.getMappedPort(VALKEY_PORT)))),
             )
         connection.use {
-            ValkeyReadModelStore(it).put(
+            val readModels = ValkeyReadModelStore(it)
+            readModels.put(
                 ReadModelKind.NETWORK_SETTINGS,
                 ValkeyKeys.NETWORK_SETTINGS_ID,
                 NetworkSettingsUpdated
                     .newBuilder()
                     .setVersion(1)
                     .setDefaultGroupId(GROUP)
+                    .build()
+                    .toByteArray(),
+            )
+            // Without its group's maximum the gateway refuses a plugin's server request (D-0295).
+            val group = GroupInfo.newBuilder().setGroupId(GROUP).setMaxInstances(MAX_SERVERS)
+            readModels.put(
+                ReadModelKind.GROUP_LIST,
+                ValkeyKeys.LIST_ID,
+                ListGroupsResponse
+                    .newBuilder()
+                    .addGroups(group)
                     .build()
                     .toByteArray(),
             )
@@ -380,6 +394,7 @@ class GatewayContractTest {
 
     private companion object {
         const val GROUP = "lobby"
+        const val MAX_SERVERS = 10
         val PROFILE = RuntimeProfiles.ALL.first { it.platform.name == "PAPER" }.id
         const val CHANNEL = "contract.test"
         const val KAFKA_ALIAS = "kafka"
