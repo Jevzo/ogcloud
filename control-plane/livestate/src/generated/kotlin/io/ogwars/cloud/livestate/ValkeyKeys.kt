@@ -16,7 +16,7 @@ object ValkeyKeys {
     val SESSION_TTL: Duration = Duration.ofHours(24)
     /** Spring Session's namespace for the API's login sessions (D-0091). */
     const val WEB_SESSION_NAMESPACE = "websession"
-    /** Id of the one network settings read model. */
+    /** Id of the one network settings read model and of the server icon's. */
     const val NETWORK_SETTINGS_ID = "network"
     /** Id of the one read model of each list kind. */
     const val LIST_ID = "all"

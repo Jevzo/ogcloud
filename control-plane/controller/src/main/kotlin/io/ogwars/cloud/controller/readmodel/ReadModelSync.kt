@@ -90,7 +90,12 @@ class ReadModelSync(
 
     fun networkSettings(resync: Boolean = false) {
         val stored = readModels.get(ReadModelKind.NETWORK_SETTINGS, ValkeyKeys.NETWORK_SETTINGS_ID)
-        val message = ReadModelMessages.networkSettings(network.load(), ::reportInvalid)
+        val iconWrite = ReadModelWrite.of(readModels, ReadModelKind.SERVER_ICON, ValkeyKeys.NETWORK_SETTINGS_ID, resync)
+        val settings = network.load()
+        // Before the broadcast below, which makes the load balancers read both again.
+        val icon = settings.value.serverIcon?.toByteArray()
+        readModels.write(ReadModelKind.SERVER_ICON, ValkeyKeys.NETWORK_SETTINGS_ID, icon, iconWrite)
+        val message = ReadModelMessages.networkSettings(settings, ::reportInvalid)
         val write = if (resync) ReadModelWrite.Replace(stored) else ReadModelWrite.Overwrite
         if (!readModels.write(
                 ReadModelKind.NETWORK_SETTINGS,

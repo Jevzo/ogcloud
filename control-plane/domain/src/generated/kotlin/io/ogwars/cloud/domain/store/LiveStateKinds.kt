@@ -6,6 +6,8 @@ enum class ReadModelKind(
     val key: String,
 ) {
     NETWORK_SETTINGS("network-settings"),
+    /** The server list's icon for the load balancer alone, a PNG in base64; absent without one (D-0291). */
+    SERVER_ICON("server-icon"),
     GROUP("group"),
     PERMISSION_GROUP("permission-group"),
     PLAYER_PROFILE("player-profile"),
