@@ -307,6 +307,26 @@ class ProxyRuntimeTest {
         backend(runtime.initialServer(UUID.randomUUID())) shouldBe "l-7"
     }
 
+    // Dead servers look empty, so without remembering them a player bounces between two of them while a third has room.
+    @Test
+    fun `a player whose servers die one after another tries each once, then hears that there is none`() {
+        welcomeLobby(maxPlayers = 10, "l-7", "l-8", "l-9")
+        platform.players += OnlinePlayer(UUID.randomUUID(), "Settled", "l-9")
+        val player = UUID.randomUUID()
+        val backend = { route: Route -> route.shouldBeInstanceOf<Route.To>().backend.id }
+
+        val second = backend(runtime.failed(player, "l-7"))
+        second shouldBe "l-8"
+        // Each connection may take seconds to fail, so the first one is not forgotten while they go on failing.
+        now = now.plusSeconds(10)
+        backend(runtime.failed(player, second)) shouldBe "l-9"
+        now = now.plusSeconds(10)
+        runtime.failed(player, "l-9") shouldBe Route.NoRoom
+
+        now = now.plusSeconds(16)
+        backend(runtime.failed(player, "l-7")) shouldBe "l-8"
+    }
+
     // Its heartbeat may still show room; trying it again would only bounce players off it.
     @Test
     fun `a backend that turned a player away counts as full for a while`() {

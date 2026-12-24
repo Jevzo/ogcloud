@@ -94,6 +94,7 @@ enum class Message(
     KICK_SERVER_FULL("kick.server-full"),
     KICK_NO_SERVERS("kick.no-servers"),
     KICK_SERVER_DOWN("kick.server-down"),
+    SWITCH_SERVER_DOWN("switch.server-down"),
     KICK_SHUTDOWN("kick.shutdown"),
     KICK_GROUP_MAINTENANCE("kick.group-maintenance"),
     KICK_LOGIN_FAILED("kick.login-failed"),

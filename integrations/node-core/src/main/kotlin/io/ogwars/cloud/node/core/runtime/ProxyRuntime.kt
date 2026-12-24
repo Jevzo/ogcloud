@@ -82,12 +82,20 @@ class ProxyRuntime(
     // transfer spreads instead of filling one backend past its limit.
     private val enRoute = ConcurrentHashMap<UUID, EnRoute>()
     private val fullSince = ConcurrentHashMap<String, Instant>()
+
+    // The backends that broke off on a player, one after another, until they get through.
+    private val failures = ConcurrentHashMap<UUID, Failures>()
     private val routing = ReentrantLock()
     private val countsFailing = AtomicBoolean()
 
     private data class EnRoute(
         val backendId: String,
         val since: Instant,
+    )
+
+    private data class Failures(
+        val backendIds: Set<String>,
+        val last: Instant,
     )
 
     /** `/ogcloud`, for the adapter to register. */
@@ -151,14 +159,22 @@ class ProxyRuntime(
         return sending(player) { full, players -> router.instead(backend, bypass(player), full, players) }
     }
 
-    /** Another default-group backend for a joining player whose connection to [backendId] broke, as when it stops. */
+    /**
+     * Another default-group backend for a player whose connection to [backendId] broke, as when it stops. The proxy
+     * hears of a lost server only later, and until then an empty one is the first pick, so every backend that failed
+     * this player is left out while they keep failing, or two dead ones would bounce the player between them. For this
+     * player only: one player's broken connection must not close a backend to the others.
+     */
     fun failed(
         player: UUID,
         backendId: String,
-    ): Route =
-        // Left out for this player only: the proxy hears of a stopping server a moment later, and until then an
-        // empty one is the first pick; one player's broken connection must not close it to the others.
-        sending(player) { full, players -> router.initial(bypass(player), full + backendId, players) }
+    ): Route {
+        val now = clock.instant()
+        failures.values.removeIf { it.last < now.minus(EN_ROUTE) }
+        val failed = failures[player]?.backendIds.orEmpty() + backendId
+        failures[player] = Failures(failed, now)
+        return sending(player) { full, players -> router.initial(bypass(player), full + failed, players) }
+    }
 
     fun joined(
         player: UUID,
@@ -174,6 +190,7 @@ class ProxyRuntime(
 
     fun left(player: UUID) {
         enRoute.remove(player)
+        failures.remove(player)
         permissions.unload(player)
         report(player) { setDisconnected(PlayerDisconnected.getDefaultInstance()) }
     }

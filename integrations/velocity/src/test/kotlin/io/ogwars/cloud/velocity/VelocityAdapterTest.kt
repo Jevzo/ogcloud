@@ -221,6 +221,8 @@ class VelocityAdapterTest {
         val playersSentOn = reasons.map { kicked(playing, it) }
         val stayed = reasons.map { kicked(playing, it, duringSwitch = true) }
         val banned = listOf(joining, playing).map { kicked(it, Component.text("banned")) }
+        every { runtime.failed(steve, backend.id) } returns Route.Kick(Message.KICK_GROUP_MAINTENANCE)
+        val inMaintenance = listOf(joining, playing).map { kicked(it, null) }
         every { runtime.failed(steve, backend.id) } returns Route.NoRoom
         val joinersStranded = reasons.map { kicked(joining, it) }
         val playersStranded = reasons.map { kicked(playing, it) }
@@ -230,12 +232,19 @@ class VelocityAdapterTest {
 
         fun disconnect(event: KickedFromServerEvent) =
             plain(event.result.shouldBeInstanceOf<KickedFromServerEvent.DisconnectPlayer>().reasonComponent)
-        val serverDown = Messages.load().text(Message.KICK_SERVER_DOWN).toPlain()
-        joinersSentOn.forEach { redirect(it).messageComponent shouldBe null }
+
+        fun words(message: Message) = Messages.load().text(message).toPlain()
+        val serverDown = words(Message.KICK_SERVER_DOWN)
+        // Without a message of its own Velocity tells a rescued player that it could not connect them.
+        joinersSentOn.forEach { redirect(it).messageComponent shouldBe Component.empty() }
         playersSentOn.forEach { plain(redirect(it).messageComponent!!) shouldBe serverDown }
-        stayed.forEach { plain((it.result as KickedFromServerEvent.Notify).messageComponent) shouldBe serverDown }
+        stayed.forEach {
+            plain((it.result as KickedFromServerEvent.Notify).messageComponent) shouldBe
+                words(Message.SWITCH_SERVER_DOWN)
+        }
+        inMaintenance.forEach { disconnect(it) shouldBe words(Message.KICK_GROUP_MAINTENANCE) }
         banned.forEach { disconnect(it) shouldBe "Velocity's" }
-        joinersStranded.forEach { disconnect(it) shouldBe Messages.load().text(Message.KICK_NO_SERVERS).toPlain() }
+        joinersStranded.forEach { disconnect(it) shouldBe words(Message.KICK_NO_SERVERS) }
         playersStranded.forEach { disconnect(it) shouldBe serverDown }
     }
 

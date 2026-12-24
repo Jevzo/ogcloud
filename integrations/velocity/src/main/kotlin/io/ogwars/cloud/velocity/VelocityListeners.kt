@@ -24,6 +24,7 @@ import com.velocitypowered.api.permission.PermissionProvider
 import com.velocitypowered.api.permission.Tristate
 import com.velocitypowered.api.proxy.Player
 import com.velocitypowered.api.proxy.ProxyServer
+import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.TranslatableComponent
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 
@@ -99,13 +100,13 @@ internal class VelocityListeners(
             val instead = runtime.refused(event.player.uniqueId, event.server.serverInfo.name)
             val server = (instead as? Route.To)?.let { proxy.getServer(it.backend.id).orElse(null) }
             if (server != null) {
-                event.result = KickedFromServerEvent.RedirectPlayer.create(server)
+                event.result = KickedFromServerEvent.RedirectPlayer.create(server, Component.empty())
                 return
             }
         }
         if (!wentDown(event)) return
         if (event.kickedDuringServerConnect()) {
-            event.result = KickedFromServerEvent.Notify.create(text(Message.KICK_SERVER_DOWN))
+            event.result = KickedFromServerEvent.Notify.create(text(Message.SWITCH_SERVER_DOWN))
             return
         }
         val route = runtime.failed(event.player.uniqueId, event.server.serverInfo.name)
@@ -113,19 +114,14 @@ internal class VelocityListeners(
         // Velocity still names the server that went down as the current one of a player who was on it.
         val wasPlaying = event.player.currentServer.isPresent
         event.result =
-            when {
-                server == null -> {
-                    val message = if (wasPlaying) Message.KICK_SERVER_DOWN else Message.KICK_NO_SERVERS
-                    KickedFromServerEvent.DisconnectPlayer.create(text(message))
-                }
-
-                wasPlaying -> {
-                    KickedFromServerEvent.RedirectPlayer.create(server, text(Message.KICK_SERVER_DOWN))
-                }
-
-                else -> {
-                    KickedFromServerEvent.RedirectPlayer.create(server)
-                }
+            if (server != null) {
+                // Without a message Velocity tells the player it could not connect them, although it just did.
+                val message = if (wasPlaying) text(Message.KICK_SERVER_DOWN) else Component.empty()
+                KickedFromServerEvent.RedirectPlayer.create(server, message)
+            } else {
+                val nowhere = if (wasPlaying) Message.KICK_SERVER_DOWN else Message.KICK_NO_SERVERS
+                val reason = (route as? Route.Kick)?.reason ?: nowhere
+                KickedFromServerEvent.DisconnectPlayer.create(text(reason))
             }
     }
 
