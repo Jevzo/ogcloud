@@ -6,6 +6,7 @@
     "helpers:pinGitHubActionDigests"
   ],
   "minimumReleaseAge": "3 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
   "internalChecksFilter": "strict",
   "ignoreUnstable": true,
   "prConcurrentLimit": 10,
