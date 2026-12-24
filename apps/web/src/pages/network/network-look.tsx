@@ -14,10 +14,10 @@ import {
 } from "@ogcloud/ui";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import mascot from "../../assets/mascot-64.png";
 import { type Client, ClientSwitch } from "../../client-switch.tsx";
 import { useFormat } from "../../format.ts";
 import { useTextPreview } from "../../texts.ts";
+import { iconSource } from "./server-icon.ts";
 
 type State = "open" | "maintenance";
 
@@ -104,7 +104,7 @@ export function NetworkLook({ settings, online, focus }: NetworkLookProps) {
       <div className={back("serverList")}>
         <PreviewFrame label={t("network.look.serverList")}>
           <ServerListPreview
-            icon={mascot}
+            icon={iconSource(settings.serverIcon)}
             name={t("network.look.serverName")}
             motd={lines(motd)}
             players={

@@ -48,7 +48,7 @@ interface CommonProps extends Omit<ComponentProps<"button">, "children"> {
   loading?: boolean;
 }
 
-interface TextButtonProps extends CommonProps {
+export interface TextButtonProps extends CommonProps {
   kind?: ButtonKind;
   icon?: LucideIcon;
   iconOnly?: false;

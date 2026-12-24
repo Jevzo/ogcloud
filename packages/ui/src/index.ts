@@ -38,6 +38,7 @@ export { DateTimePicker, PERMANENT } from "./components/date-time-picker.tsx";
 export { ConfirmDialog, Dialog } from "./components/dialog.tsx";
 export { Drawer } from "./components/drawer.tsx";
 export { Field, type FieldControl } from "./components/field.tsx";
+export { FileButton } from "./components/file-button.tsx";
 export { FilterBar } from "./components/filter-bar.tsx";
 export { Input } from "./components/input.tsx";
 export { FactTile, type KpiDelta, KpiTile } from "./components/kpi-tile.tsx";

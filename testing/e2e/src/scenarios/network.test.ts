@@ -2,12 +2,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { connect, join, LEGACY_VERSION, refusal } from "../bots.ts";
 import { GROUPS } from "../seed.ts";
+import { HEX_PROTOCOL, serverList } from "../status.ts";
 import { moveTo, playerName, scenario, withNetworkSettings } from "../suite.ts";
 import { eventually } from "../wait.ts";
 
 // Transfers through the API, the 1.8.8 and Folia backends behind the same proxies, and network maintenance (v1 parity,
 // D-0004).
 const { context, players } = scenario();
+
+// A 64 × 64 PNG in one colour, in base64.
+const ICON =
+  "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAT0lEQVR42u3PQQkAAAgEsOtmASMa1Qi+hcEKLNXzWgQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQELguA9TEeJq3sWQAAAABJRU5ErkJggg==";
 
 test("the API moves a player to the 1.8.8 backend and back to the lobby", async () => {
   const name = playerName("move");
@@ -58,4 +63,27 @@ test("network maintenance turns new players away until it ends", async () => {
       join(context.target, name),
     ),
   );
+});
+
+test("the server list shows the icon saved with the settings and drops a removed one", async () => {
+  for (const [serverIcon, shown] of [
+    [ICON, `data:image/png;base64,${ICON}`],
+    [null, undefined],
+  ] as const) {
+    await withNetworkSettings(
+      context.api,
+      { serverIcon },
+      "Changing the server icon",
+      () =>
+        eventually(
+          serverIcon === null
+            ? "the server list to drop the icon"
+            : "the server list to show the icon",
+          async () => {
+            const entry = await serverList(context.target, HEX_PROTOCOL);
+            return entry.favicon === shown ? true : undefined;
+          },
+        ),
+    );
+  }
 });

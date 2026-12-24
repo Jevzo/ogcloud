@@ -21,6 +21,7 @@ import {
   columnsFor,
   DataTable,
   EmptyState,
+  FileButton,
   Note,
   useToast,
 } from "@ogcloud/ui";
@@ -35,14 +36,7 @@ import {
   Undo2,
   Upload,
 } from "lucide-react";
-import {
-  type ChangeEvent,
-  useCallback,
-  useContext,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useContext, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { agoColumn, monoColumn } from "../../columns.tsx";
 import {
@@ -89,7 +83,6 @@ export function TemplatesPanel({
   const connection = useContext(ApiConnectionContext);
   const canWrite = useCan("templates:write");
   const versions = useTemplateList(groupId);
-  const input = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const pending = usePendingAction<
     "activate" | "delete",
@@ -114,10 +107,8 @@ export function TemplatesPanel({
   const short = (version: TemplateVersionView) =>
     version.sha256.slice(0, SHORT_HASH);
 
-  const upload = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (file === undefined || connection === null) return;
+  const upload = (file: File) => {
+    if (connection === null) return;
     setProgress(0);
     uploadWithProgress<TemplateVersionView>(
       connection,
@@ -222,13 +213,6 @@ export function TemplatesPanel({
         actions={
           canWrite ? (
             <>
-              <input
-                ref={input}
-                type="file"
-                accept=".tar.gz,.tgz,application/gzip"
-                hidden
-                onChange={upload}
-              />
               {takesPacks(profile) ? (
                 <Button
                   size="sm"
@@ -239,18 +223,19 @@ export function TemplatesPanel({
                   {t("templates.import.open")}
                 </Button>
               ) : null}
-              <Button
+              <FileButton
                 size="sm"
+                accept=".tar.gz,.tgz,application/gzip"
                 icon={Upload}
                 loading={progress !== null}
-                onClick={() => input.current?.click()}
+                onPick={upload}
               >
                 {progress === null
                   ? t("templates.upload")
                   : t("templates.uploading", {
                       percent: Math.round(progress * 100),
                     })}
-              </Button>
+              </FileButton>
             </>
           ) : undefined
         }

@@ -11,11 +11,17 @@ const VARINT_MORE = 0x80;
 const VARINT_MASK = 0x7f;
 const TIMEOUT_MS = 10_000;
 
+/** What the server list shows of a network: its MOTD, and its icon as a data URL when it has one. */
+interface ServerListEntry {
+  description: unknown;
+  favicon?: string;
+}
+
 /** The load balancer's answer to a status ping from a client of [protocol]: what the server list shows. */
 export function serverList(
   target: Target,
   protocol: number,
-): Promise<{ description: unknown }> {
+): Promise<ServerListEntry> {
   return new Promise((resolve, reject) => {
     const socket = connect(target.minecraftPort, target.minecraftHost);
     let received = Buffer.alloc(0);
@@ -55,7 +61,7 @@ export function serverList(
       }
       const json = received.toString("utf8", size.next, size.next + size.value);
       try {
-        const answer = JSON.parse(json) as { description: unknown };
+        const answer = JSON.parse(json) as ServerListEntry;
         settle(() => resolve(answer));
       } catch (error) {
         settle(() =>
