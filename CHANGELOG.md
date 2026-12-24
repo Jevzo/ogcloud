@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.0.0-alpha.11](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.10...v2.0.0-alpha.11) (2026-12-24)
+
+
+### Features
+
+* choose the server icon in the dashboard ([#138](https://github.com/Jevzo/ogcloud/issues/138)) ([badbb6a](https://github.com/Jevzo/ogcloud/commit/badbb6a54c2bb5a593eca80e65e9a4fbf82b0b3f))
+* limits and repairs decided after the full review ([#140](https://github.com/Jevzo/ogcloud/issues/140)) ([a16d300](https://github.com/Jevzo/ogcloud/commit/a16d300a25e2da9ea442cc101a3890a949fd09a6))
+
+
+### Bug Fixes
+
+* **k3s:** stop opening node ports to the internet ([3571a56](https://github.com/Jevzo/ogcloud/commit/3571a5626aa010f608eedf6400842caa5f4e86ca))
+* **velocity:** send players on when their server breaks off ([baaaa7a](https://github.com/Jevzo/ogcloud/commit/baaaa7a67e0e66c6ba9253dcbbdeaa17cb030c67))
+* **velocity:** send players on when their server closes under them ([6c66ec5](https://github.com/Jevzo/ogcloud/commit/6c66ec59c85dca30f427bc907220fe7ed268305e))
+* **velocity:** try each dead server once when sending players on ([7d89e01](https://github.com/Jevzo/ogcloud/commit/7d89e01a21db27122c0acd94a122e4a154397041))
+* what the full review found ([#139](https://github.com/Jevzo/ogcloud/issues/139)) ([1224705](https://github.com/Jevzo/ogcloud/commit/12247052397fa943e83bfc68771f783532abcd92))
+
 ## [2.0.0-alpha.10](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.9...v2.0.0-alpha.10) (2026-12-24)
 
 
