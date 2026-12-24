@@ -147,6 +147,9 @@ ogcloud-grafana-oauth:
     # The API names the role (owners administer, overview:read looks); without one Grafana refuses (D-0185).
     GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: grafana_role
     GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_STRICT: "true"
+    # Grafana asks for the role at sign-in only, and by itself keeps a session for up to 30 days. This is how long its
+    # tokens live, so an account that lost its rights loses Grafana within a working day (D-0185).
+    GF_AUTH_LOGIN_MAXIMUM_LIFETIME_DURATION: 8h
     {{- if .Values.admin.grafana.publicHost }}
     # In public, people sign in through OgCloud only (D-0236); the generated admin password stays for the sidecars.
     GF_AUTH_DISABLE_LOGIN_FORM: "true"
@@ -193,11 +196,14 @@ ogcloud-seaweedfs-s3:
 
 {{/*
 What each service may do in Valkey: the API and the controller write but never administer, the gateway and the
-load balancer only read (D-0109). Sentinel clients check the primary they find with ROLE.
+load balancer only read (D-0109), and only what they work with (contracts/livestate/keys.yaml). They face the internet,
+and a login session's key holds its cookie, so they cannot list keys either. Sentinel clients check the primary they
+find with ROLE.
 */}}
 {{- define "ogcloud.valkeyRules" -}}
 {{- if has . (list "gateway" "loadbalancer") -}}
-~* &* -@all +@read +@connection +info +role
+~servers ~servers:group:* ~server:* ~readmodel:* {{ if eq . "gateway" }}~players:online ~session:* {{ end -}}
+-@all +@read +@connection +info +role -scan -keys -randomkey
 {{- else -}}
 ~* &* +@all -flushall -flushdb -debug -config -shutdown -acl -monitor -replicaof -slaveof -failover -save -bgsave -bgrewriteaof -sync -psync
 {{- end -}}

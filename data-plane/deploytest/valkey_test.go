@@ -31,6 +31,7 @@ import (
 	"github.com/jevzo/ogcloud/data-plane/internal/testimages"
 	"github.com/jevzo/ogcloud/data-plane/internal/testvalkey"
 	"github.com/jevzo/ogcloud/data-plane/pkg/valkey"
+	"github.com/jevzo/ogcloud/data-plane/pkg/valkeykeys"
 )
 
 // The chart's Valkey scripts (files/valkey) run here as the StatefulSet runs them: uid 1000, TLS from a CA, the
@@ -102,12 +103,7 @@ func TestValkeyStartsWithTLSUsersAndKeyspaceEvents(t *testing.T) {
 	if out := cli(t, node, "ogcloud-api", "api-password", "SET", "k", "v"); out != "OK" {
 		t.Errorf("the API's user cannot write: %q", out)
 	}
-	if out := cli(t, node, "ogcloud-gateway", "gateway-password", "GET", "k"); out != "v" {
-		t.Errorf("the gateway's user cannot read: %q", out)
-	}
-	if out := cli(t, node, "ogcloud-gateway", "gateway-password", "SET", "k", "x"); !strings.Contains(out, "NOPERM") {
-		t.Errorf("the gateway's user may write: %q", out)
-	}
+	checkReaders(t, node)
 	if out := cli(t, node, "infisical", "infisical-password", "PING"); out == "PONG" {
 		t.Error("Infisical's user is in the app Valkey (D-0151)")
 	}
@@ -271,6 +267,52 @@ func sentinelFields(t *testing.T, node testcontainers.Container) map[string]stri
 }
 
 // gatewayStore connects pkg/valkey as the gateway does, reaching the nodes' names through their mapped ports.
+// checkReaders sees that the two services that face players read what they work with and nothing else. A login session's
+// key holds its cookie, so even the names of the keys are secret.
+func checkReaders(t *testing.T, node valkeyNode) {
+	t.Helper()
+	const id = "019e0000-0000-7000-8000-000000000001"
+	servers := []string{
+		valkeykeys.Servers, valkeykeys.Server(id), valkeykeys.ServersOfGroup("lobby"),
+		valkeykeys.ReadModel(valkeykeys.ReadModelNetworkSettings, valkeykeys.NetworkSettingsId),
+	}
+	players := []string{valkeykeys.OnlinePlayers, valkeykeys.Session(id), valkeykeys.SessionName("Steve")}
+	secrets := []string{
+		valkeykeys.WebSessionNamespace + ":sessions:cookie", valkeykeys.OneTime(valkeykeys.OneTimeLinkCode, "code"),
+		valkeykeys.RotatedRefreshToken("hash"),
+	}
+	for service, readable := range map[string]map[string]bool{
+		"gateway": known(append(servers, players...), secrets), "loadbalancer": known(servers, append(secrets, players...)),
+	} {
+		run := func(command ...string) string {
+			return cli(t, node, "ogcloud-"+service, service+"-password", command...)
+		}
+		for key, want := range readable {
+			if refused := strings.Contains(run("EXISTS", key), "NOPERM"); refused == want {
+				t.Errorf("the %s's user reads %s: %v, want %v", service, key, !refused, want)
+			}
+		}
+		for _, command := range [][]string{
+			{"SET", valkeykeys.Servers, "x"}, {"SCAN", "0"}, {"KEYS", "*"}, {"RANDOMKEY"}, {"SUBSCRIBE", "__keyevent@0__:set"},
+		} {
+			if out := run(command...); !strings.Contains(out, "NOPERM") {
+				t.Errorf("the %s's user may run %s: %q", service, command[0], out)
+			}
+		}
+	}
+}
+
+func known(readable, hidden []string) map[string]bool {
+	keys := map[string]bool{}
+	for _, key := range readable {
+		keys[key] = true
+	}
+	for _, key := range hidden {
+		keys[key] = false
+	}
+	return keys
+}
+
 func gatewayStore(t *testing.T, ca testCA, nodes []testcontainers.Container) *valkey.Store {
 	t.Helper()
 	mapped := map[string]string{}
