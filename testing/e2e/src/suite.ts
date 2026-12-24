@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { after, before } from "node:test";
+import { after, before, type TestContext } from "node:test";
 import {
   type Call,
   type NetworkSettingsFields,
@@ -74,6 +74,16 @@ export function scenario(): {
     },
     players,
   };
+}
+
+/**
+ * The bots of one test, which leave when it ends. The seeded lobby holds four players a server: bots that stayed until
+ * the file ended filled it, and a move into a full lobby leaves its player in place (D-0176).
+ */
+export function playersOf(t: TestContext): Player[] {
+  const players: Player[] = [];
+  t.after(() => leave(...players));
+  return players;
 }
 
 /** A fresh, valid Minecraft name, so scenarios never share a player. */
