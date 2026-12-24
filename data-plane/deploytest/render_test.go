@@ -19,6 +19,8 @@ const (
 	namespace = "ogcloud"
 	// The chart needs an install target's values; minikube's serves tests about any target.
 	minikubeValues = chartDir + "/ci/minikube.yaml"
+	// deploy/k3s/install.sh puts these on top of minikube's.
+	k3sValues = "../../deploy/k3s/values.yaml"
 )
 
 // object is one rendered manifest.

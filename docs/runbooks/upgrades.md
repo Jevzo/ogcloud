@@ -90,6 +90,17 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
   connecting to walls for players on 1.13 and newer. Give a proxy
   group whose players switch to 1.8.8 servers at least 2 GiB: 12 switching at once have still got a 1 GiB proxy killed.
   New groups get 2 GiB; existing ones keep their limit.
+- Upgrading a k3s install (`deploy/k3s/install.sh`) from 2.0.0-alpha.10 or older: Traefik's and the load balancer's
+  Services no longer open node ports, which answered from the internet past `ufw` (D-0290). Kubernetes keeps the ports
+  a Service already has, so close them once, after the upgrade:
+
+  ```sh
+  for service in traefik/traefik ogcloud/ogcloud-loadbalancer; do
+    kubectl -n "${service%/*}" get service "${service#*/}" -o json \
+      | jq 'del(.spec.ports[].nodePort)' | kubectl replace -f -
+  done
+  ```
+
 - Rolling the chart back with Helm is safe only if no migration ran. Otherwise, restore the backup from above as in
   the restore drill (`mise run test:restore`).
 - The seed (Infisical's first admin, the Cloudflare token, the backup target's keys) is the Secret `ogcloud-seed`

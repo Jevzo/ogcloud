@@ -329,6 +329,21 @@ func TestTheMinecraftServiceAdmitsOnlyTheGivenSources(t *testing.T) {
 	}
 }
 
+// k3s's ServiceLB reaches the Service by its cluster address, so a node port there is only a second public way in, past
+// the Service's source ranges (D-0290). Hetzner's cloud controller sends players to the node port.
+func TestOnlyHetznersMinecraftServiceKeepsItsNodePorts(t *testing.T) {
+	nodePorts := func(values ...string) any {
+		t.Helper()
+		return get(render(t, values...).find(t, "Service", "ogcloud-loadbalancer"), "spec", "allocateLoadBalancerNodePorts")
+	}
+	if got := nodePorts(minikubeValues, k3sValues); got != false {
+		t.Errorf("on k3s allocateLoadBalancerNodePorts = %v, want false", got)
+	}
+	if got := nodePorts(hetznerValues); got != nil {
+		t.Errorf("on Hetzner allocateLoadBalancerNodePorts = %v, want it unset", got)
+	}
+}
+
 // The load balancer requires a PROXY header from its trusted proxies (D-0118), so on Hetzner the cloud's load
 // balancer must send one, or every player is refused.
 func TestHetznersMinecraftLoadBalancerSendsTheProxyProtocol(t *testing.T) {

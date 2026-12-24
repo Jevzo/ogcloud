@@ -320,6 +320,9 @@ loadbalancer:
       memory: 256Mi
   service:
     type: LoadBalancer
+    # Whether a LoadBalancer Service also opens a port on every node, which answers past sourceRanges and most host
+    # firewalls. Hetzner's load balancers send players there; k3s's ServiceLB does not need it (D-0290).
+    allocateNodePorts: true
     annotations: {}
     # Client CIDRs the Service admits, if the cloud's load balancer honours them; empty admits everyone.
     sourceRanges: []

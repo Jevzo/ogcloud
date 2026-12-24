@@ -126,6 +126,20 @@ func loadPlatformDeps(t *testing.T) platformDeps {
 	return deps
 }
 
+// As the Minecraft Service (D-0290): no node ports for Traefik on k3s, while Hetzner's cloud controller needs them.
+func TestTraefikOpensNoNodePortsOnK3s(t *testing.T) {
+	for _, chart := range loadPlatformDeps(t).Charts {
+		if chart.Name != "traefik" {
+			continue
+		}
+		for target, want := range map[string]any{"k3s": false, "hetzner": nil} {
+			if got := get(chart.Targets, target, "service", "spec", "allocateLoadBalancerNodePorts"); got != want {
+				t.Errorf("Traefik on %s: allocateLoadBalancerNodePorts = %v, want %v", target, got, want)
+			}
+		}
+	}
+}
+
 // Traefik binds a Gateway listener only to an entrypoint on the same port, the one in its ports section, not
 // the Service's 80 or 443; a mismatch leaves the Gateway unattached and the site unreachable.
 func TestGatewaysListenOnTraefiksEntrypoints(t *testing.T) {

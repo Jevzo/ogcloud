@@ -135,6 +135,12 @@
     "loadbalancer": {
       "type": "object",
       "properties": {
+        "service": {
+          "type": "object",
+          "properties": {
+            "allocateNodePorts": { "type": "boolean" }
+          }
+        },
         "limits": {
           "description": "Per client address (D-0118).",
           "type": "object",

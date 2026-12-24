@@ -110,6 +110,9 @@ metadata:
   {{- end }}
 spec:
   type: {{ .Values.loadbalancer.service.type }}
+  {{- if and (eq .Values.loadbalancer.service.type "LoadBalancer") (not .Values.loadbalancer.service.allocateNodePorts) }}
+  allocateLoadBalancerNodePorts: false
+  {{- end }}
   {{- with .Values.loadbalancer.service.sourceRanges }}
   loadBalancerSourceRanges:
     {{- toYaml . | nindent 4 }}

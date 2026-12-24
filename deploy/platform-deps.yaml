@@ -96,6 +96,11 @@ charts:
             spec:
               type: ClusterIP
     targets:
+      # ServiceLB reaches Traefik by its cluster address; Hetzner's load balancers need the node ports (D-0290).
+      k3s:
+        service:
+          spec:
+            allocateLoadBalancerNodePorts: false
       hetzner:
         service:
           annotations:

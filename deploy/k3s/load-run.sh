@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # One load run on the test server (T-0609, D-0175), started there as root from /opt/ogcloud with KUBECONFIG set and
 # the images tagged OGCLOUD_TAG in k3s. While the proxies run offline only this host may reach the Minecraft port: the
-# Service admits only this host and the pods' range, and ufw drops the public rule. It reinstalls with offline proxies
-# and room for the load, seeds, runs the load, then reinstalls the public install and reopens the port only once
-# every proxy runs in online mode again. OGCLOUD_PUBLIC_ORIGIN and OGCLOUD_LOAD_ADDRESS (this host's public address)
-# are required, OGCLOUD_VALUES names the public install's own values files; the Cloudflare token comes on stdin, as
-# install.sh gets it.
+# Service admits only this host and the pods' range, and players from outside are dropped at the network card. It
+# reinstalls with offline proxies and room for the load, seeds, runs the load, then reinstalls the public install and
+# reopens the port only once every proxy runs in online mode again. OGCLOUD_PUBLIC_ORIGIN and OGCLOUD_LOAD_ADDRESS
+# (this host's public address) are required, OGCLOUD_VALUES names the public install's own values files; the Cloudflare
+# token comes on stdin, as install.sh gets it.
 set -euo pipefail
 
 : "${OGCLOUD_TAG:?OGCLOUD_TAG names the images to install}"
@@ -45,14 +45,23 @@ bedrock:
   enabled: false
 EOF
 
+# In the raw table, since Kubernetes answers its public ports ahead of ufw's rules (D-0290). The restore lifts the
+# Service's source ranges while offline proxies may still run, so this holds until they are gone.
+card=$(ip -o route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n 1)
+outside_players=(PREROUTING -i "$card" -p tcp -m multiport --dports "25565,19132" -j DROP)
+
 close_port() {
-  ufw delete allow 25565/tcp >/dev/null
-  ufw allow from "$address" to any port 25565 proto tcp comment "load run" >/dev/null
+  local tables
+  for tables in iptables ip6tables; do
+    "$tables" -w -t raw -C "${outside_players[@]}" 2>/dev/null || "$tables" -w -t raw -A "${outside_players[@]}"
+  done
 }
 
 open_port() {
-  ufw allow 25565/tcp comment Minecraft >/dev/null
-  ufw delete allow from "$address" to any port 25565 proto tcp >/dev/null
+  local tables
+  for tables in iptables ip6tables; do
+    "$tables" -w -t raw -D "${outside_players[@]}"
+  done
 }
 
 # Every running proxy has the bundle's velocity.toml in online mode; a proxy on its way out counts against it.
