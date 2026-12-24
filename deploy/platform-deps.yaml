@@ -96,11 +96,13 @@ charts:
             spec:
               type: ClusterIP
     targets:
-      # ServiceLB reaches Traefik by its cluster address; Hetzner's load balancers need the node ports (D-0290).
+      # Traffic to the node's address goes straight to Traefik, so no node ports are needed (Hetzner's load balancers need
+      # them, D-0290), and with Local the visitor's own address stays, which the API's rate limits count by (D-0292).
       k3s:
         service:
           spec:
             allocateLoadBalancerNodePorts: false
+            externalTrafficPolicy: Local
       hetzner:
         service:
           # Traefik believes PROXY headers by their sender's address, which the default policy would rewrite.

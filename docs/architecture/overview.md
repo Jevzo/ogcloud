@@ -220,7 +220,8 @@ backups, orphaned objects).
   pinned manifests fetched and checked by sha256 (D-0158), OgCloud's values in a Secret, and the seed as a Secret
   of its own (D-0188). Everything is applied at once and converges because every HelmChart
   retries a failed release (D-0159). `mise run test:k3s` proves it on a fresh k3d cluster at the pinned k3s; the
-  `deploy/terraform/render` root serves clusters Terraform does not provision.
+  `deploy/terraform/render` root serves clusters Terraform does not provision. Traefik keeps the visitors' own addresses
+  there, which the API's rate limits count by (D-0292).
 - **Hetzner** (D-0250 to D-0255, built, not yet applied): `modules/ogcloud-hetzner` creates the network
   (`10.80.0.0/16`) and hands it to kube-hetzner 3.4.0: three control planes, three system agents and the tainted
   game pool under the cluster autoscaler, k3s at the line `testing/images.properties` pins, no ingress or cert-manager of
