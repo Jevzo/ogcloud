@@ -30,6 +30,7 @@ import com.velocitypowered.api.proxy.server.ServerInfo
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -90,6 +91,22 @@ class VelocityAdapterTest {
             proxy.unregisterServer(ServerInfo(backend.id, InetSocketAddress("10.0.0.1", 25565)))
             proxy.registerServer(ServerInfo(backend.id, InetSocketAddress("10.0.0.7", 25565)))
         }
+    }
+
+    @Test
+    fun `ViaVersion keeps a stopping backend's protocol for players still connecting to it`() {
+        val via = mockk<ViaProtocols>(relaxed = true)
+        val proxy =
+            mockk<ProxyServer>(relaxed = true) {
+                every { getServer(backend.id) } returns Optional.empty()
+            }
+        val platform = VelocityPlatform(proxy, via)
+
+        platform.registered(backend)
+        platform.unregistered(backend)
+
+        verify { via.register(backend.id, backend.protocol) }
+        confirmVerified(via)
     }
 
     @Test

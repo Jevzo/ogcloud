@@ -63,7 +63,6 @@ internal class VelocityPlatform(
 
     override fun unregistered(backend: Backend) {
         proxy.getServer(backend.id).ifPresent { proxy.unregisterServer(it.serverInfo) }
-        via?.unregister(backend.id)
     }
 
     override fun connect(
