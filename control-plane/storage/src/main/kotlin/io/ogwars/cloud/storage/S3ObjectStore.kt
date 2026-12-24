@@ -14,6 +14,7 @@ import software.amazon.awssdk.services.s3.model.CompletedMultipartUpload
 import software.amazon.awssdk.services.s3.model.CompletedPart
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException
 import software.amazon.awssdk.services.s3.presigner.S3Presigner
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.URI
@@ -115,7 +116,15 @@ class S3ObjectStore(
         key: String,
         target: OutputStream,
     ) {
-        s3.getObject { it.bucket(settings.bucket).key(key) }.use { it.transferTo(target) }
+        val content = s3.getObject { it.bucket(settings.bucket).key(key) }
+        try {
+            content.transferTo(target)
+        } catch (e: IOException) {
+            // Closing alone would read the rest first, gigabytes of it, for a target that is gone.
+            content.abort()
+            throw e
+        }
+        content.close()
     }
 
     override fun head(key: String): StoredObject? =
