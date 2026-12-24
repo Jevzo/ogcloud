@@ -47,23 +47,27 @@ case "$action" in
   export)
     umask 077
     mkdir -p "$(dirname "$file")"
-    kubectl --namespace "$namespace" get secrets,configmaps --selector "$selector" --output go-template="$template" > "$file"
+    # An older export may be the only copy, so a new one replaces it only once it is complete.
+    new=$(mktemp "$file.XXXXXX")
+    trap 'rm -f "$new"' EXIT
+    kubectl --namespace "$namespace" get secrets,configmaps --selector "$selector" --output go-template="$template" > "$new"
     # Each object as Kind/name: the go-template above indents only metadata.name by two spaces.
-    names=$(awk '/^kind:/ { kind = $2 } /^  name:/ { print kind "/" $2 }' "$file")
+    names=$(awk '/^kind:/ { kind = $2 } /^  name:/ { print kind "/" $2 }' "$new")
     missing=()
     for essential in "${essentials[@]}"; do
       grep -qxF "$essential" <<< "$names" || missing+=("$essential")
     done
     if [ "${#missing[@]}" -gt 0 ]; then
-      echo "the export in $file is incomplete: $namespace has no ${missing[*]} labelled $selector" >&2
+      echo "nothing exported to $file: $namespace has no ${missing[*]} labelled $selector" >&2
       exit 1
     fi
     kubectl --namespace "$namespace" get secrets --field-selector "metadata.name=$backup_credentials" \
-      --output go-template="$template" >> "$file"
-    if ! grep -q "^  name: $backup_credentials\$" "$file"; then
+      --output go-template="$template" >> "$new"
+    if ! grep -q "^  name: $backup_credentials\$" "$new"; then
       echo "warning: no $backup_credentials in $namespace; a restore will need it (backup.enabled)" >&2
     fi
-    count=$(grep -c '^kind:' "$file")
+    count=$(grep -c '^kind:' "$new")
+    mv -f "$new" "$file"
     echo "Exported $count objects to $file; keep it with the cluster's other credentials."
     ;;
   import)

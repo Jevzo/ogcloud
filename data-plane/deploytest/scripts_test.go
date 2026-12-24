@@ -99,3 +99,42 @@ func TestTheRootKeyExportFailsWithoutItsEssentials(t *testing.T) {
 		})
 	}
 }
+
+// The file an operator refreshes may be the only copy of Infisical's root key.
+func TestAFailedRootKeyExportKeepsTheOldOne(t *testing.T) {
+	tests := map[string]string{
+		"no cluster answers": "echo 'connection refused' >&2; exit 1\n",
+		"another cluster":    "true\n",
+	}
+	for name, kubectl := range tests {
+		t.Run(name, func(t *testing.T) {
+			dir, env := fakes(t, map[string]string{"kubectl": kubectl}, map[string]string{"root-key.yaml": "the good export"})
+			file := filepath.Join(dir, "root-key.yaml")
+			if out, err := runScript(t, env, rootKeyScript, "export", file); err == nil {
+				t.Errorf("the export passed:\n%s", out)
+			}
+			if content, err := os.ReadFile(file); err != nil || string(content) != "the good export" {
+				t.Errorf("the old export is %q now (%v)", content, err)
+			}
+			if left, _ := filepath.Glob(file + "?*"); len(left) > 0 {
+				t.Errorf("the failed export left %v", left)
+			}
+		})
+	}
+}
+
+func TestTheRootKeyExportIsReadableByItsOwnerOnly(t *testing.T) {
+	dir, env := fakes(t, map[string]string{"kubectl": "cat \"$FAKE/labelled\"\n"}, map[string]string{"labelled": exported(essentials...)})
+	file := filepath.Join(dir, "root-key.yaml")
+	writeFile(t, file, "an older export", 0o644)
+	if out, err := runScript(t, env, rootKeyScript, "export", file); err != nil {
+		t.Fatalf("the export failed: %v\n%s", err, out)
+	}
+	info, err := os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := info.Mode().Perm(); mode != 0o600 {
+		t.Errorf("the export's mode is %o, want 600", mode)
+	}
+}
