@@ -273,7 +273,7 @@ class OtherJobsTest {
         repeat(4) { runner.runOnce() }
         rolling.current() shouldBe setOf(arena.id, lobby.id)
 
-        j.f.clock.advance(Duration.ofMinutes(11))
+        j.f.clock.advance(j.f.properties.timeouts.untilRunning + JobsFixture.TICK)
         runner.runOnce()
 
         rolling.current() shouldBe setOf(lobby.id)

@@ -18,6 +18,9 @@ data class LifecycleTimeouts(
     /** After a drain timeout, players get this long to be transferred before a forced stop. */
     val transferGrace: Duration = Duration.ofSeconds(30),
 ) {
+    /** The longest a requested server may take until it runs. */
+    val untilRunning: Duration get() = requested + preparing + starting
+
     init {
         mapOf(
             "requested" to requested,

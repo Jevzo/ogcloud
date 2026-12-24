@@ -28,7 +28,8 @@ class JobsFixture(
     val f = LifecycleFixture(groups, maintenance = maintenance)
     val jobs = JdbcJobStore(TestDatabase.jdbc, JsonCodec())
     val progress = mutableListOf<Job>()
-    val roll = RollingRestart(f.servers, f.groupStore, f.failures, f.lifecycle, { UUID.randomUUID() }, f.clock)
+    val roll =
+        RollingRestart(f.servers, f.groupStore, f.failures, f.lifecycle, { UUID.randomUUID() }, f.properties, f.clock)
 
     init {
         // Every test sees only its own jobs.

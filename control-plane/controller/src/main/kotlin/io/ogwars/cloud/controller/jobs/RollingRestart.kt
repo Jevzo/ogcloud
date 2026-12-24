@@ -1,5 +1,6 @@
 package io.ogwars.cloud.controller.jobs
 
+import io.ogwars.cloud.controller.config.LifecycleProperties
 import io.ogwars.cloud.controller.lifecycle.LifecycleService
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
@@ -56,6 +57,7 @@ class RollingRestart(
     private val failures: CrashFailureStore,
     private val lifecycle: LifecycleService,
     private val ids: IdGenerator,
+    private val properties: LifecycleProperties,
     private val clock: Clock,
 ) {
     fun step(
@@ -150,7 +152,8 @@ class RollingRestart(
             if (crashed.isNotEmpty()) return giveUp(crashed, "did not start")
             val starting = pending.filter { servers.get(idOf(it))?.value?.state != ServerState.RUNNING }
             if (starting.isEmpty()) return advance(state, WAIT_NEW, "$label: replacements running")
-            if (waited() > REPLACEMENT_TIMEOUT) return giveUp(starting, "did not start within $REPLACEMENT_TIMEOUT")
+            val limit = properties.timeouts.untilRunning
+            if (waited() > limit) return giveUp(starting, "did not start within $limit")
             return running(state, "$label: waiting for replacements")
         }
 
@@ -284,7 +287,6 @@ class RollingRestart(
         val REPLACE_FIRST = listOf(PLAN, REPLACE, WAIT_NEW, STOP, WAIT_OLD)
         val STOP_FIRST = listOf(STOP, WAIT_OLD, PLAN, REPLACE, WAIT_NEW)
 
-        val REPLACEMENT_TIMEOUT: Duration = Duration.ofMinutes(10)
         val STOP_TIMEOUT: Duration = Duration.ofMinutes(10)
 
         /** Proxies only stop once their players left; a roll that waits longer fails instead of blocking all others. */

@@ -224,7 +224,7 @@ backups, orphaned objects).
   there, which the API's rate limits count by (D-0292).
 - **Hetzner** (D-0250 to D-0255, built, not yet applied): `modules/ogcloud-hetzner` creates the network
   (`10.80.0.0/16`) and hands it to kube-hetzner 3.4.0: three control planes, three system agents and the tainted
-  game pool under the cluster autoscaler, k3s at the line `testing/images.properties` pins, no ingress or cert-manager of
+  game pool under the cluster autoscaler, k3s at a pin of its own on the tests' minor (D-0302), no ingress or cert-manager of
   kube-hetzner's own. Terraform creates the edge load balancers (`ogcloud-https`, `ogcloud-minecraft`, and with the VPN
   the private `ogcloud-admin`), which the cloud controller adopts by name, the Cloudflare records, and the Object
   Storage buckets (minio provider, D-0251). kube-hetzner applies `k3s-helmcharts`' streams as two kustomizations, the

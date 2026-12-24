@@ -2,11 +2,9 @@
 # installs OgCloud from the k3s HelmCharts (D-0159), and the optional VPN box guards the admin surface (D-0045).
 
 locals {
-  # The k3s line the tests pin (D-0070), so Hetzner runs what k3d and Testcontainers do.
-  k3s_version = replace(
-    one(regex("(?m)^k3s=rancher/k3s:(\\S+)$", file("${path.module}/../../../../testing/images.properties"))),
-    "-k3s", "+k3s",
-  )
+  # A pin of its own, so a bump of the tests' k3s never reaches a live cluster (D-0302); a test keeps both on one minor.
+  # renovate: datasource=github-releases depName=k3s-io/k3s
+  k3s_version = "v1.37.4+k3s1"
 
   lockdown = var.vpn.enabled && var.vpn.lockdown
 
