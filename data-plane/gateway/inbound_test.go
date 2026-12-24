@@ -62,6 +62,22 @@ func (h *harness) settle(t *testing.T, stream nodev1.GatewayService_SessionClien
 	}
 }
 
+// awaitRefusals waits until want messages were refused for reason; a backend's transfer is refused only after a while.
+func (h *harness) awaitRefusals(t *testing.T, message, reason string, want float64) {
+	t.Helper()
+	deadline := time.Now().Add(patience)
+	for {
+		got := testutil.ToFloat64(h.metrics.rejected.WithLabelValues(message, reason))
+		if got == want {
+			return
+		}
+		if got > want || time.Now().After(deadline) {
+			t.Fatalf("%s refused as %s %v times, want %v", message, reason, got, want)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
 func TestNodesMaySendOnlyWhatTheirNodeTypeAllows(t *testing.T) {
 	h := start(t, patience)
 	backend := h.welcomed(t, lobbyToken, eventsv1.NodeType_NODE_TYPE_BACKEND)

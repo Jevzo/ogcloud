@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"time"
 
 	"github.com/jevzo/ogcloud/data-plane/pkg/nodeerrors"
 
@@ -45,6 +46,13 @@ const (
 	rejectUnknown      = "unknown_delivery"
 	rejectUnavailable  = nodeerrors.Unavailable
 	rejectNotOwnServer = nodeerrors.NotOwnServer
+)
+
+const (
+	// arrivalChecks is how often a move looks for its player before it is refused (D-0296).
+	arrivalChecks = 10
+	// maxArrivals is how many moves of one backend may wait at once; more are refused right away.
+	maxArrivals = 64
 )
 
 var (
@@ -199,9 +207,38 @@ func (s *Service) transfer(ctx context.Context, session *Session, transfer *even
 	case transfer.GetPlayerUuid() == "" || transfer.GetDestination() == nil:
 		s.reject(session, messageTransfer, rejectInvalid)
 		return
-	case !s.mayMove(ctx, session, transfer.GetPlayerUuid()):
+	}
+	// A proxy moves and kicks any player, a backend only a player on it (D-0208, D-0296).
+	if isProxy(session) {
+		s.emitTransfer(ctx, session, transfer)
 		return
 	}
+	refusal := s.checkOwnPlayer(ctx, session, transfer.GetPlayerUuid())
+	if refusal == rejectNotOwnServer {
+		select {
+		case session.arrivals <- struct{}{}:
+			// Waiting must not hold up the session's other messages.
+			go func() {
+				defer func() { <-session.arrivals }()
+				s.settleTransfer(ctx, session, transfer, s.awaitArrival(ctx, session, transfer.GetPlayerUuid()))
+			}()
+			return
+		default:
+		}
+	}
+	s.settleTransfer(ctx, session, transfer, refusal)
+}
+
+// settleTransfer publishes a backend's transfer, or drops it when there is a refusal.
+func (s *Service) settleTransfer(ctx context.Context, session *Session, transfer *eventsv1.TransferRequested, refusal string) {
+	if refusal != "" {
+		s.reject(session, messageTransfer, refusal)
+		return
+	}
+	s.emitTransfer(ctx, session, transfer)
+}
+
+func (s *Service) emitTransfer(ctx context.Context, session *Session, transfer *eventsv1.TransferRequested) {
 	s.emit(ctx, session, messageTransfer, kafkatopics.PlayerTransfer, transfer.GetPlayerUuid(), events.System(component),
 		func(metadata *eventsv1.EventMetadata) proto.Message {
 			transfer.Metadata = metadata
@@ -209,22 +246,35 @@ func (s *Service) transfer(ctx context.Context, session *Session, transfer *even
 		})
 }
 
-// mayMove lets a proxy move and kick any player, and a backend only a player on it (D-0208, D-0296).
-func (s *Service) mayMove(ctx context.Context, session *Session, playerUUID string) bool {
-	if isProxy(session) {
-		return true
-	}
+// checkOwnPlayer returns why a backend may not move a player, or nothing when they are on it.
+func (s *Service) checkOwnPlayer(ctx context.Context, session *Session, playerUUID string) string {
 	player, err := s.State.Session(ctx, playerUUID)
 	switch {
 	case err != nil:
 		s.Logger.Warn("could not check a backend's transfer", "serverId", session.Peer.ServerID, "error", err)
-		s.reject(session, messageTransfer, rejectUnavailable)
-		return false
+		return rejectUnavailable
 	case !holds(session, player):
-		s.reject(session, messageTransfer, rejectNotOwnServer)
-		return false
+		return rejectNotOwnServer
 	}
-	return true
+	return ""
+}
+
+// awaitArrival gives a player's arrival the time to show: a plugin may move them as they join, before their proxy's
+// report has come through Kafka and the controller.
+func (s *Service) awaitArrival(ctx context.Context, session *Session, playerUUID string) string {
+	ticker := time.NewTicker(s.options.ArrivalPoll)
+	defer ticker.Stop()
+	for range arrivalChecks {
+		select {
+		case <-ctx.Done():
+			return rejectNotOwnServer
+		case <-ticker.C:
+		}
+		if refusal := s.checkOwnPlayer(ctx, session, playerUUID); refusal != rejectNotOwnServer {
+			return refusal
+		}
+	}
+	return rejectNotOwnServer
 }
 
 // nodeCommand publishes a console command for an in-game admin connected through the sending proxy (D-0115).

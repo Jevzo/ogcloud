@@ -95,10 +95,12 @@ type Options struct {
 	DeliveryTimeout time.Duration
 	// How long a template agent may take to answer a push, which archives and uploads the whole server.
 	PushTimeout time.Duration
+	// How often a backend's move looks for a player who does not show on that backend yet.
+	ArrivalPoll time.Duration
 }
 
 func (o Options) validate() error {
-	if o.HelloTimeout <= 0 || o.QueueSize <= 0 || o.DeliveryTimeout <= 0 || o.PushTimeout <= 0 {
+	if o.HelloTimeout <= 0 || o.QueueSize <= 0 || o.DeliveryTimeout <= 0 || o.PushTimeout <= 0 || o.ArrivalPoll <= 0 {
 		return fmt.Errorf("gateway options must be positive: %+v", o)
 	}
 	return nil

@@ -197,6 +197,7 @@ func TestNodesKickOnlyWhomTheirNodeTypeMayAndNeverMoveAWholeServer(t *testing.T)
 	send(t, backend, kick(adminUUID))
 	send(t, backend, kick("0192d2c1-0000-7000-8000-0000000000ff"))
 	send(t, backend, wholeServer)
+	h.awaitRefusals(t, messageTransfer, rejectNotOwnServer, 2)
 	fromBackend := h.settle(t, backend)
 
 	if len(fromProxy) != 2 || fromProxy[0].key != visitorUUID || fromProxy[1].key != adminUUID {
@@ -204,9 +205,6 @@ func TestNodesKickOnlyWhomTheirNodeTypeMayAndNeverMoveAWholeServer(t *testing.T)
 	}
 	if len(fromBackend) != 1 || fromBackend[0].key != visitorUUID {
 		t.Errorf("from the backend %+v; only its own player may be kicked", fromBackend)
-	}
-	if got := testutil.ToFloat64(h.metrics.rejected.WithLabelValues(messageTransfer, rejectNotOwnServer)); got != 2 {
-		t.Errorf("not-own-server refusals = %v, want 2 (another backend's player, an offline one)", got)
 	}
 	if got := testutil.ToFloat64(h.metrics.rejected.WithLabelValues(messageTransfer, rejectNodeType)); got != 2 {
 		t.Errorf("whole-server refusals = %v, want 2", got)
@@ -235,6 +233,7 @@ func TestABackendMovesOnlyThePlayersOnIt(t *testing.T) {
 	send(t, backend, toGroup(visitorUUID))
 	send(t, backend, toGroup(adminUUID))
 	send(t, backend, toServer)
+	h.awaitRefusals(t, messageTransfer, rejectNotOwnServer, 2)
 	fromBackend := h.settle(t, backend)
 
 	if len(fromProxy) != 2 {
@@ -243,8 +242,53 @@ func TestABackendMovesOnlyThePlayersOnIt(t *testing.T) {
 	if len(fromBackend) != 1 || fromBackend[0].key != visitorUUID {
 		t.Errorf("from the backend %+v; only its own player may be moved", fromBackend)
 	}
-	if got := testutil.ToFloat64(h.metrics.rejected.WithLabelValues(messageTransfer, rejectNotOwnServer)); got != 2 {
-		t.Errorf("not-own-server refusals = %v, want 2", got)
+}
+
+// A plugin that moves a player as they join asks before their proxy's report has come through Kafka.
+func TestABackendMovesAPlayerWhoseArrivalDoesNotShowYet(t *testing.T) {
+	h := start(t, patience)
+	h.state.sessions[visitorUUID] = &internalv1.PlayerSession{PlayerUuid: visitorUUID, ServerId: "s-other"}
+	h.state.arriving = map[string]*arrival{visitorUUID: {serverID: "s-lobby"}}
+	backend := h.welcomed(t, lobbyToken, eventsv1.NodeType_NODE_TYPE_BACKEND)
+
+	send(t, backend, &nodev1.SessionRequest{Message: &nodev1.SessionRequest_Transfer{Transfer: &eventsv1.TransferRequested{
+		Subject:     &eventsv1.TransferRequested_PlayerUuid{PlayerUuid: visitorUUID},
+		Destination: &eventsv1.TransferRequested_GroupId{GroupId: "bedwars"},
+	}}})
+
+	if waited := h.settle(t, backend); len(waited) != 0 {
+		t.Errorf("published %+v before the player showed", waited)
+	}
+	select {
+	case event := <-h.published.events:
+		if event.topic != kafkatopics.PlayerTransfer || event.key != visitorUUID {
+			t.Errorf("published %+v", event)
+		}
+	case <-time.After(patience):
+		t.Fatal("the move was never published")
+	}
+}
+
+// Each waiting move reads the live state again and again, so a plugin may not pile them up.
+func TestABackendMayWaitForOnlySoManyArrivals(t *testing.T) {
+	h := start(t, patience)
+	backend := h.welcomed(t, lobbyToken, eventsv1.NodeType_NODE_TYPE_BACKEND)
+	session, ok := h.sessions.Get("s-lobby", eventsv1.NodeType_NODE_TYPE_BACKEND)
+	if !ok {
+		t.Fatal("no session")
+	}
+	for range maxArrivals {
+		session.arrivals <- struct{}{}
+	}
+
+	send(t, backend, &nodev1.SessionRequest{Message: &nodev1.SessionRequest_Transfer{Transfer: &eventsv1.TransferRequested{
+		Subject:     &eventsv1.TransferRequested_PlayerUuid{PlayerUuid: visitorUUID},
+		Destination: &eventsv1.TransferRequested_GroupId{GroupId: "bedwars"},
+	}}})
+	h.settle(t, backend)
+
+	if got := testutil.ToFloat64(h.metrics.rejected.WithLabelValues(messageTransfer, rejectNotOwnServer)); got != 1 {
+		t.Errorf("refusals = %v, want 1 at once", got)
 	}
 }
 

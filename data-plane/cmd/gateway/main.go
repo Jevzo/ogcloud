@@ -33,6 +33,7 @@ const (
 	helloTimeout    = 10 * time.Second
 	deliveryTimeout = 30 * time.Second
 	pushTimeout     = 15 * time.Minute
+	arrivalPoll     = 200 * time.Millisecond
 	expiryInterval  = 5 * time.Second
 	presignExpiry   = 15 * time.Minute
 	queueSize       = 256
@@ -86,6 +87,7 @@ func load(env *config.Source) (settings, error) {
 			QueueSize:       env.Int("OGCLOUD_GATEWAY_QUEUE_SIZE", queueSize),
 			DeliveryTimeout: env.Duration("OGCLOUD_GATEWAY_DELIVERY_TIMEOUT", deliveryTimeout),
 			PushTimeout:     env.Duration("OGCLOUD_GATEWAY_PUSH_TIMEOUT", pushTimeout),
+			ArrivalPoll:     env.Duration("OGCLOUD_GATEWAY_ARRIVAL_POLL", arrivalPoll),
 		},
 	}
 	return s, env.Err()
