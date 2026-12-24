@@ -1,6 +1,7 @@
 package deploytest
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"os/exec"
@@ -210,10 +211,24 @@ func TestEveryPlatformChartRendersWithItsValues(t *testing.T) {
 					}
 					args = append(args, "-f", writeYAML(t, values))
 				}
-				run(t, "helm", args...)
+				// A database without a volume starts empty with every new pod (D-0297).
+				objects := decodeRendered(t, run(t, "helm", args...))
+				if claim, ok := monitoringVolumes[chart.Name]; ok && get(objects.find(t, claim.kind, claim.name), claim.path...) == nil {
+					t.Errorf("%s %s keeps its data on no volume", claim.kind, claim.name)
+				}
 			}
 		})
 	}
+}
+
+// monitoringVolumes says where each monitoring database claims its volume, by chart.
+var monitoringVolumes = map[string]struct {
+	kind, name string
+	path       []string
+}{
+	"kube-prometheus-stack": {"Prometheus", "kube-prometheus-stack-prometheus", []string{"spec", "storage", "volumeClaimTemplate"}},
+	"loki":                  {"StatefulSet", "loki", []string{"spec", "volumeClaimTemplates"}},
+	"tempo":                 {"StatefulSet", "tempo", []string{"spec", "volumeClaimTemplates"}},
 }
 
 func writeYAML(t *testing.T, value any) string {
@@ -229,10 +244,14 @@ func writeYAML(t *testing.T, value any) string {
 	return file
 }
 
-func run(t *testing.T, name string, args ...string) {
+func run(t *testing.T, name string, args ...string) []byte {
 	t.Helper()
 	command := exec.CommandContext(t.Context(), name, args...)
-	if output, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("%s %s: %v\n%s", name, strings.Join(args, " "), err, output)
+	var stderr bytes.Buffer
+	command.Stderr = &stderr
+	output, err := command.Output()
+	if err != nil {
+		t.Fatalf("%s %s: %v\n%s%s", name, strings.Join(args, " "), err, output, stderr.Bytes())
 	}
+	return output
 }

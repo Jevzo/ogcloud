@@ -145,7 +145,8 @@ backups, orphaned objects).
 ## Deployment
 
 - **One Helm chart** (`deploy/helm/ogcloud`) installs OgCloud and is reused everywhere (D-0019). Cluster-wide
-  operators are separate releases pinned in `deploy/platform-deps.yaml`; SeaweedFS is a subchart and Infisical the
+  operators are separate releases pinned in `deploy/platform-deps.yaml`, whose pods rank above every game server by the
+  cluster's default priority class (`deploy/priority-class.yaml`, D-0299); SeaweedFS is a subchart and Infisical the
   chart's own Deployment, so the secrets install graph runs in one release (D-0150):
   - `bootstrap root` (pre-install hook) writes Infisical's root; `bootstrap infisical` (post-install Job) creates
     the projects (`ogcloud`, and `ogcloud-forwarding` with only the forwarding tokens, D-0152), the identities
@@ -181,7 +182,7 @@ backups, orphaned objects).
   - With `monitoring.enabled` (Hetzner) the services send traces to Tempo and Prometheus scrapes them through
     PodMonitors on their admin ports (8081; the Spring services' actuator lives only there, so monitoring never
     reaches the API's own port, D-0190); Grafana loads the `OgCloud` dashboard. Grafana Alloy, one per node, tails every pod's log into Loki,
-    a single binary that keeps 14 days (D-0187); Grafana shows Loki and Tempo next to Prometheus. Without it nothing
+    a single binary that keeps 14 days (D-0187); it, Prometheus and Tempo keep their data on volumes (D-0297); Grafana shows Loki and Tempo next to Prometheus. Without it nothing
     is exported. `mise run check:chart` renders every platform chart with its values and each target's.
   - Admin UIs (D-0045): with the VPN, Infisical and Grafana sit on the internal Gateway on Traefik's private
     `admin` entrypoint; Grafana signs in through OgCloud as a confidential client (D-0153) that gets no refresh

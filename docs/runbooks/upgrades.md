@@ -34,8 +34,8 @@ Upgrade in this order: CRDs, then the operators, then OgCloud.
 - **Terraform and k3s** apply everything at once and converge through retries (D-0159). The CRD manifests are plain
   documents, so the API server takes them before any helm job runs.
 - **Tilt** installs `platform-deps.yaml` in its order and the chart last.
-- **Plain Helm**: apply the manifests in `platform-deps.yaml` server-side with `--force-conflicts`, then
-  `helm upgrade` each chart in file order, then OgCloud's.
+- **Plain Helm**: apply `deploy/priority-class.yaml`, then the manifests in `platform-deps.yaml` server-side with
+  `--force-conflicts`, then `helm upgrade` each chart in file order, then OgCloud's.
 
 ## CRDs
 
@@ -60,6 +60,13 @@ kubectl apply --server-side --force-conflicts -f <the manifest's url>
   version is a new `postgres.image`. A major version (D-0067) is a new image of the next major: CloudNativePG
   upgrades the data in place while the database is down. Take the backup above first.
 - **cert-manager and trust-manager** render their CRDs from templates, so `helm upgrade` changes them.
+- **Upgrading from 2.0.0-alpha.10 or older** changes what the charts run with:
+  - With monitoring on, Prometheus and Tempo get volumes (D-0297) and start empty once. Kubernetes cannot add a volume to
+    Tempo's StatefulSet, so its upgrade fails and retries until you delete that one:
+    `kubectl -n monitoring delete statefulset tempo`.
+  - The edge, the operators and the monitoring rank above game servers (D-0299), but a pod gets its priority when it is
+    created. To have it at once, replace them, which takes the edge away for some seconds:
+    `for ns in cert-manager traefik strimzi cnpg-system infisical-operator monitoring; do kubectl -n "$ns" delete pods --all; done`.
 
 ## Infisical
 

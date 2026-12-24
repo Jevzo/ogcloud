@@ -28,10 +28,10 @@ run "renders_every_document_but_monitoring" {
 
   assert {
     condition = keys(output.documents) == [
-      "helmchart-ogcloud.yaml", "helmchart-plain.yaml", "helmchart-tuned.yaml",
+      "cluster-priority-class.yaml", "helmchart-ogcloud.yaml", "helmchart-plain.yaml", "helmchart-tuned.yaml",
       "manifest-crds.yaml", "namespace.yaml", "ogcloud-values.yaml",
     ]
-    error_message = "the documents are not the namespace, the manifest, each chart and OgCloud with its values"
+    error_message = "the documents are not the priority class, the namespace, the manifest, each chart and OgCloud with its values"
   }
 
   assert {
@@ -52,6 +52,17 @@ run "streams_the_crds_apart_from_the_rest" {
   assert {
     condition     = !strcontains(output.manifest, "CustomResourceDefinition") && strcontains(output.manifest, "\"kind\": \"HelmChart\"")
     error_message = "the other stream holds the CRDs or misses the HelmCharts"
+  }
+
+  # A pod takes the default class only when it is created, so the class comes before every chart (D-0299).
+  assert {
+    condition     = startswith(output.manifest, output.documents["cluster-priority-class.yaml"])
+    error_message = "a chart would be applied before the default priority class"
+  }
+
+  assert {
+    condition     = yamldecode(output.documents["cluster-priority-class.yaml"]).globalDefault
+    error_message = "the class would reach only charts that name it, and not every chart can"
   }
 }
 

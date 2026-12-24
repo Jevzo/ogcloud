@@ -38,8 +38,9 @@ write(SEED_SECRET, encode_yaml({
     'stringData': seed,
 }))
 
-# Strimzi's operator binds roles in the namespace it watches, so that one exists first.
-local_resource('namespace', cmd='kubectl apply -f deploy/namespace.yaml', labels=['platform'])
+# Strimzi's operator binds roles in the namespace it watches, so that one exists first, as does every pod's default
+# priority (D-0299).
+local_resource('namespace', cmd='kubectl apply -f deploy/priority-class.yaml -f deploy/namespace.yaml', labels=['platform'])
 
 deps = read_yaml('deploy/platform-deps.yaml')
 if TARGET not in deps['targets']:

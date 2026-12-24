@@ -36,6 +36,18 @@ OGCLOUD_TAG=$tag OGCLOUD_PUBLIC_ORIGIN=https://ogcloud.localhost:8443 OGCLOUD_PR
 kubectl apply --server-side -f "$work/manifest.yaml" >/dev/null
 echo "The documents apply again without conflicts"
 
+# A pod keeps the priority it got when it was created, so a chart that came before the class would show here (D-0299).
+proxies=$(kubectl get priorityclass ogcloud-proxy -o jsonpath='{.value}')
+low=$(kubectl get pods --all-namespaces --no-headers \
+  -o custom-columns=NAMESPACE:.metadata.namespace,NAME:.metadata.name,PRIORITY:.spec.priority |
+  awk -v proxies="$proxies" '$1 != "kube-system" && $1 != "ogcloud-servers" && $3 + 0 <= proxies')
+if [ -n "$low" ]; then
+  echo "These pods would make room for game servers on a full node:" >&2
+  echo "$low" >&2
+  exit 1
+fi
+echo "What OgCloud runs on outranks every game server"
+
 if [ "${OGCLOUD_K3S_E2E:-}" = true ]; then
   await_origin
   # A fresh cluster has a fresh owner, so the suite's state from earlier runs must not be reused.

@@ -1,6 +1,7 @@
 package deploytest
 
 import (
+	"os"
 	"slices"
 	"testing"
 )
@@ -15,9 +16,14 @@ func TestEveryValueSetRenders(t *testing.T) {
 	}
 }
 
-func TestPriorityClassesRankThePlatformAboveProxiesAboveTheDefaultGroupAboveGames(t *testing.T) {
-	objects := render(t, minikubeValues)
-	order := []string{"ogcloud-platform", "ogcloud-proxy", "ogcloud-default-group", "ogcloud-game"}
+// The class of what OgCloud runs on comes from a file of its own, which the installers apply before any chart (D-0299).
+func TestPriorityClassesRankThePlatformAboveItsInfrastructureAboveProxiesAboveTheDefaultGroupAboveGames(t *testing.T) {
+	infrastructure, err := os.ReadFile("../../deploy/priority-class.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	objects := append(render(t, minikubeValues), decodeRendered(t, infrastructure)...)
+	order := []string{"ogcloud-platform", "ogcloud-infrastructure", "ogcloud-proxy", "ogcloud-default-group", "ogcloud-game"}
 	for i := 1; i < len(order); i++ {
 		higher := objects.find(t, "PriorityClass", order[i-1])["value"].(int)
 		lower := objects.find(t, "PriorityClass", order[i])["value"].(int)
