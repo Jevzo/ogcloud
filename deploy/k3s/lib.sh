@@ -43,14 +43,17 @@ k3d_cluster() {
 kept_logs=/var/log/kept
 
 # keep_logs <name>: links every pod's log on the node as it appears, until the node goes. The kubelet deletes a log with
-# its pod, and by the time a run fails, later scenarios have replaced the proxies and servers of the one that did.
+# its pod, and by the time a run fails, later scenarios have replaced the proxies and servers of the one that did. The
+# inode in the name keeps a log and the one that follows it when the kubelet rotates it.
 keep_logs() {
   # shellcheck disable=SC2016 # expanded on the node
   docker exec --detach "k3d-$1-server-0" sh -c 'mkdir -p "$1"
     while sleep 2; do
       for log in /var/log/pods/*/*/*.log; do
+        inode=$(ls -i "$log" 2>/dev/null) || continue
         name=$(echo "${log#/var/log/pods/}" | tr / _)
-        [ ! -e "$log" ] || [ -e "$1/$name" ] || ln "$log" "$1/$name"
+        name=${name%.log}.$(echo $inode | cut -d " " -f 1).log
+        [ -e "$1/$name" ] || ln "$log" "$1/$name"
       done
     done' sh "$kept_logs"
 }

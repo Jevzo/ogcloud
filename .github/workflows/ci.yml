@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       upgrade_from:
-        description: "The ref the upgrade test starts from; empty takes the newest v2 tag, else origin/v2 (D-0172)"
+        description: "The ref the upgrade test starts from; empty takes the newest v2 tag before the tested commit, else origin/v2 (D-0172)"
         type: string
         default: ""
 
@@ -45,8 +45,13 @@ jobs:
               - testing/**
             jvm:
               - *shared
-              - "**/*.kt"
-              - "**/*.kts"
+              # Whole folders: migrations, configuration, the mods' Java mixins and the plugins' manifests count too.
+              - build-logic/**
+              - control-plane/**
+              - integrations/**
+              - "*.gradle.kts"
+              # The smoke tests' module, and the bake file the mods read their loader versions from (D-0277).
+              - images/**
               # The API's browser login test drives the login pages (D-0212), built from the web app and its packages.
               - apps/web/**
               - packages/**
@@ -60,14 +65,18 @@ jobs:
               - "**/go.sum"
               - go.work
               - .golangci.yml
-              # The chart's render tests live in data-plane/deploytest.
+              # data-plane/deploytest renders the chart and guards the release workflows.
               - deploy/**
+              - .github/workflows/**
             ts:
               - *shared
               - "**/*.ts"
               - "**/*.tsx"
               - "**/*.json"
               - "**/*.jsonc"
+              # Biome checks these too.
+              - "**/*.css"
+              - "**/*.html"
               - package.json
               - pnpm-lock.yaml
               - pnpm-workspace.yaml
