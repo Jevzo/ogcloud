@@ -138,7 +138,8 @@ class RateLimitConfiguration {
                 limiters.getObject().tryAcquire(bucket, client, limit, at)
             }
         return FilterRegistrationBean(RateLimitFilter(limiter, limits, clock)).apply {
-            order = SecurityFilterProperties.DEFAULT_FILTER_ORDER - 1
+            // Before the body limit too, so refused bodies count.
+            order = SecurityFilterProperties.DEFAULT_FILTER_ORDER - 2
         }
     }
 }

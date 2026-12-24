@@ -1,11 +1,10 @@
 package io.ogwars.cloud.api.templates
 
+import io.ogwars.cloud.api.web.BoundedInputStream
 import io.ogwars.cloud.domain.store.ObjectStore
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.stereotype.Component
 import org.springframework.util.unit.DataSize
-import java.io.FilterInputStream
-import java.io.IOException
 import java.io.InputStream
 import java.io.PushbackInputStream
 import java.security.DigestInputStream
@@ -61,7 +60,7 @@ class Uploads(
         val limit = properties.maxUploadSize
         if (declaredLength > limit.toBytes()) throw UploadTooLargeException(limit)
         val digest = MessageDigest.getInstance(SHA_256)
-        val counted = BoundedInputStream(DigestInputStream(checked(type, body), digest), limit.toBytes())
+        val counted = BoundedInputStream(DigestInputStream(checked(type, body), digest), limit)
         try {
             objects.upload(key, counted)
         } catch (e: Exception) {
@@ -86,40 +85,5 @@ class Uploads(
 
     private companion object {
         const val SHA_256 = "SHA-256"
-    }
-}
-
-/** Counts what passes and stops at [limit], marking [exceeded], so an oversized upload never completes. */
-private class BoundedInputStream(
-    source: InputStream,
-    private val limit: Long,
-) : FilterInputStream(source) {
-    var count = 0L
-        private set
-    var exceeded = false
-        private set
-
-    override fun read(): Int {
-        val value = super.read()
-        if (value >= 0) record(1)
-        return value
-    }
-
-    override fun read(
-        buffer: ByteArray,
-        offset: Int,
-        length: Int,
-    ): Int {
-        val read = super.read(buffer, offset, length)
-        if (read > 0) record(read.toLong())
-        return read
-    }
-
-    private fun record(bytes: Long) {
-        count += bytes
-        if (count > limit) {
-            exceeded = true
-            throw IOException("Upload exceeds $limit bytes")
-        }
     }
 }
