@@ -44,6 +44,11 @@ loadbalancer:
       load-balancer.hetzner.cloud/use-private-ip: "true"
       # The load balancer takes client addresses only from PROXY headers its trustedProxies send (D-0118).
       load-balancer.hetzner.cloud/uses-proxyprotocol: "true"
+      # Nodes without one of the pods fail this check and get nobody, so a pod that moved is noticed soon.
+      load-balancer.hetzner.cloud/health-check-interval: 5s
+      load-balancer.hetzner.cloud/health-check-timeout: 3s
+      load-balancer.hetzner.cloud/health-check-retries: "2"
+    externalTrafficPolicy: Local
   trustedProxies:
     - 10.80.0.0/16
 edge:

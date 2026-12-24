@@ -70,7 +70,7 @@ D-0254). */}}
 {{- end -}}
 
 {{/* Egress to the S3 API: SeaweedFS in the cluster, or an external endpoint at the addresses named for it, else at
-any public address, since a public S3 such as Hetzner Object Storage has none fixed (D-0254). */}}
+any public address, since a public S3 such as Hetzner Object Storage has none fixed (D-0254); on the endpoint's port. */}}
 {{- define "ogcloud.np.s3" -}}
 {{- if .Values.s3.inCluster }}
 - to:
@@ -83,7 +83,9 @@ any public address, since a public S3 such as Hetzner Object Storage has none fi
   ports:
     - {protocol: TCP, port: 8333}
 {{- else }}
-{{- include "ogcloud.np.external" (dict "root" . "cidrs" .Values.networkPolicies.externalS3Cidrs "port" 443) }}
+{{- $endpoint := urlParse (include "ogcloud.s3Endpoint" . | trim) }}
+{{- $port := regexFind ":[0-9]+$" $endpoint.host | trimPrefix ":" | default (eq $endpoint.scheme "http" | ternary "80" "443") }}
+{{- include "ogcloud.np.external" (dict "root" . "cidrs" .Values.networkPolicies.externalS3Cidrs "port" $port) }}
 {{- end }}
 {{- end -}}
 

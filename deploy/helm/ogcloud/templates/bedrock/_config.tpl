@@ -6,7 +6,10 @@ Geyser keeps its defaults for what is not named here.
 {{- $bedrock := .root.Values.bedrock }}
 {{- $port := include "ogcloud.geyserNodePort" . }}
 {{- $addresses := list }}
-{{- range required "bedrock.advertiseAddresses is required with Bedrock on" $bedrock.advertiseAddresses }}
+{{- if not $bedrock.advertiseAddresses }}
+{{- fail "bedrock.advertiseAddresses is required with Bedrock on" }}
+{{- end }}
+{{- range $bedrock.advertiseAddresses }}
 {{- $addresses = append $addresses (printf "%s:%s" (contains ":" . | ternary (printf "[%s]" .) .) $port) }}
 {{- end -}}
 bedrock:

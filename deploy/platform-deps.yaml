@@ -13,7 +13,7 @@
 targets: [minikube, k3s, hetzner]
 
 manifests:
-  # Gateway API's Standard channel at the version Traefik 3.7 supports (D-0024).
+  # Gateway API's Standard channel at the version the pinned Traefik supports (D-0024).
   - name: gateway-api
     url: https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.3/standard-install.yaml
     sha256: 356c2b8e286a964dc20995435659ad1095386329974793af10bbfe3eff977fe5
@@ -103,10 +103,17 @@ charts:
             allocateLoadBalancerNodePorts: false
       hetzner:
         service:
+          # Traefik believes PROXY headers by their sender's address, which the default policy would rewrite.
+          spec:
+            externalTrafficPolicy: Local
           annotations:
             load-balancer.hetzner.cloud/name: ogcloud-https
             load-balancer.hetzner.cloud/use-private-ip: "true"
             load-balancer.hetzner.cloud/uses-proxyprotocol: "true"
+            # Nodes without one of the pods fail this check and get nobody, so a pod that moved is noticed soon.
+            load-balancer.hetzner.cloud/health-check-interval: 5s
+            load-balancer.hetzner.cloud/health-check-timeout: 3s
+            load-balancer.hetzner.cloud/health-check-retries: "2"
           # A load balancer in the private network only, which the VPN box forwards to (D-0045).
           additionalServices:
             admin:

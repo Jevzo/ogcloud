@@ -450,3 +450,19 @@ func number(t *testing.T, from any, key string) int {
 	}
 	return value
 }
+
+// kube-proxy rewrites a node port's client to the node's own address in the pod network unless the policy is Local, so
+// the PROXY headers of Hetzner's load balancer would come from an address nobody trusts, and every player be refused.
+func TestHetznersLoadBalancersReachThePodsUnderTheirOwnAddress(t *testing.T) {
+	if got := get(render(t, hetznerValues).find(t, "Service", "ogcloud-loadbalancer"), "spec", "externalTrafficPolicy"); got != "Local" {
+		t.Errorf("the Minecraft Service's externalTrafficPolicy = %v, want Local", got)
+	}
+	for _, chart := range loadPlatformDeps(t).Charts {
+		if chart.Name != "traefik" {
+			continue
+		}
+		if got := get(chart.Targets, "hetzner", "service", "spec", "externalTrafficPolicy"); got != "Local" {
+			t.Errorf("Traefik's externalTrafficPolicy on Hetzner = %v, want Local", got)
+		}
+	}
+}

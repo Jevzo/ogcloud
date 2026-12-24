@@ -138,7 +138,8 @@
         "service": {
           "type": "object",
           "properties": {
-            "allocateNodePorts": { "type": "boolean" }
+            "allocateNodePorts": { "type": "boolean" },
+            "externalTrafficPolicy": { "enum": ["", "Cluster", "Local"] }
           }
         },
         "limits": {
