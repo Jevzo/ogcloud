@@ -19,7 +19,7 @@ class OgCloudPaper : JavaPlugin() {
             val started =
                 BackendNode(
                     this,
-                    PaperLine(this),
+                    PaperLine(this, runningFolia()),
                     ModernNpcPackets(),
                     packetTeams(),
                     pluginMeta.version,

@@ -20,7 +20,8 @@ class NpcTrackerTest {
     private val world = steve.world
     private val hub = mockk<NpcHub<User>>(relaxed = true)
     private val user = mockk<User>()
-    private val tracker = NpcTracker(server, hub, InlineLine()) { if (it == steve) user else null }
+    private val line = InlineLine()
+    private val tracker = NpcTracker(server, hub, line) { if (it == steve) user else null }
 
     @AfterEach
     fun unmock() = MockBukkit.unmock()
@@ -51,6 +52,19 @@ class NpcTrackerTest {
         steve.teleport(Location(world, 200.0, 80.0, -7.0, 0f, 0f))
 
         verify { hub.moved(match { it.location == NpcLocation(world.name, 200.0, 80.0, -7.0, 0f, 0f) }) }
+    }
+
+    @Test
+    fun `a watched player who came somewhere without an event is told to the hub once`() {
+        tracker.start()
+        tracker.onMove(PlayerMoveEvent(steve, steve.location, steve.location))
+
+        // The tracker listens to nothing here, as Folia reports no teleport.
+        steve.teleport(Location(world, 200.0, 80.0, -7.0, 0f, 0f))
+        repeat(2) { line.watch(steve) }
+
+        verify(exactly = 1) { hub.moved(match { it.location == NpcLocation(world.name, 200.0, 80.0, -7.0, 0f, 0f) }) }
+        verify(exactly = 2) { hub.moved(any()) }
     }
 
     @Test

@@ -30,6 +30,12 @@ const SERVERS = [
     version: STEADY_VERSION,
   },
   {
+    name: "Folia",
+    group: GROUPS.folia,
+    to: GROUPS.lobby,
+    version: STEADY_VERSION,
+  },
+  {
     name: "PandaSpigot",
     group: GROUPS.legacy,
     to: GROUPS.lobby,
