@@ -5,8 +5,8 @@ import io.ogwars.cloud.domain.user.BuiltInRole
 import io.ogwars.cloud.domain.user.WebUser
 
 /**
- * Grafana's role for a user (D-0185): owners administer it, readers of the overview look, everyone else is refused,
- * so is anyone whose effective permissions are empty, as an unlinked user's are (D-0094).
+ * Grafana's role for a user (D-0185): owners administer it, readers of the logs look, since it shows every pod's logs
+ * (D-0303), and everyone else is refused, so is anyone whose effective permissions are empty, as an unlinked user's are (D-0094).
  */
 object GrafanaRole {
     const val ADMIN = "Admin"
@@ -19,7 +19,7 @@ object GrafanaRole {
         when {
             effective.isEmpty() -> null
             user.roleId == BuiltInRole.OWNER.id -> ADMIN
-            ApiPermission.OVERVIEW_READ in effective -> VIEWER
+            ApiPermission.LOGS_READ in effective -> VIEWER
             else -> null
         }
 }

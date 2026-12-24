@@ -38,12 +38,12 @@ class UserAdministrationTest(
     private val owner = testUsers.create(BuiltInRole.OWNER.id)
     private val ownerToken = testUsers.token(owner)
 
-    /** Holds users:write without being an owner, through a custom role. */
+    /** Holds users:write without being an owner, through a custom role, and all a viewer may read (D-0304). */
     private val manager = testUsers.create(BuiltInRole.ADMIN.id)
     private val managerToken =
         testUsers.token(
             manager,
-            BuiltInRole.ADMIN.permissions + ApiPermission.USERS_WRITE + ApiPermission.USERS_READ,
+            BuiltInRole.ADMIN.permissions + BuiltInRole.VIEWER.permissions + ApiPermission.USERS_WRITE,
         )
 
     @Test
@@ -193,6 +193,24 @@ class UserAdministrationTest(
             NO_CONTENT
 
         signIn(target.username, NEW_PASSWORD).accessToken.isNotEmpty() shouldBe true
+    }
+
+    // Whoever sets a password can sign in with it, so a reset must not hand out more than the caller holds (D-0304).
+    @Test
+    fun `a password of someone with more rights is reset by owners only`() {
+        val admin = testUsers.create(BuiltInRole.ADMIN.id)
+        val support =
+            testUsers.token(
+                testUsers.create(BuiltInRole.MODERATOR.id),
+                BuiltInRole.MODERATOR.permissions + ApiPermission.USERS_WRITE,
+            )
+        val reset = { token: String, target: WebUser ->
+            oauth.call("PUT", "$USERS/${target.id}/password", token, mapOf("password" to NEW_PASSWORD)).statusCode()
+        }
+
+        reset(support, admin) shouldBe FORBIDDEN
+        reset(support, testUsers.create(BuiltInRole.MODERATOR.id)) shouldBe NO_CONTENT
+        reset(ownerToken, admin) shouldBe NO_CONTENT
     }
 
     @Test

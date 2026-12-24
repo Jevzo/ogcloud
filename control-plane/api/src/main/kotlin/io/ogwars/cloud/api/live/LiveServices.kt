@@ -9,7 +9,6 @@ import io.ogwars.cloud.contracts.events.v1.NodeCommand
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.group.GroupId
-import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.player.Player
 import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
@@ -72,10 +71,7 @@ class LiveServers(
     fun pushTemplate(
         actor: Actor,
         id: UUID,
-    ) {
-        if (get(id).groupType == GroupType.PROXY) throw ConflictException("Proxies have no template to push")
-        commands.pushTemplate(actor, id)
-    }
+    ) = commands.pushTemplate(actor, get(id).id)
 
     /** Runs a console command on every node, one server or every server of a group. */
     fun console(

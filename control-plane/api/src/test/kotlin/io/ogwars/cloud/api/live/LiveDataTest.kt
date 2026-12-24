@@ -103,7 +103,7 @@ class LiveDataTest(
         oauth.call("POST", "$SERVERS/$backend/stop", admin).statusCode() shouldBe ACCEPTED
         oauth.call("POST", "$SERVERS/$backend/kill", admin).statusCode() shouldBe ACCEPTED
         oauth.call("POST", "$SERVERS/$backend/template-push", admin).statusCode() shouldBe ACCEPTED
-        oauth.call("POST", "$SERVERS/$proxy/template-push", admin).statusCode() shouldBe CONFLICT
+        oauth.call("POST", "$SERVERS/$proxy/template-push", admin).statusCode() shouldBe ACCEPTED
         oauth.call("POST", "$SERVERS/${UUID.randomUUID()}/stop", admin).statusCode() shouldBe NOT_FOUND
         probe.received(KafkaTopics.SERVER_COMMAND) {
             ServerCommand.parseFrom(it).let { c ->

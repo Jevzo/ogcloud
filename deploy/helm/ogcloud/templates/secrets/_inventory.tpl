@@ -144,7 +144,7 @@ ogcloud-grafana-oauth:
     GF_AUTH_GENERIC_OAUTH_ALLOW_SIGN_UP: "true"
     GF_AUTH_GENERIC_OAUTH_LOGIN_ATTRIBUTE_PATH: preferred_username
     GF_AUTH_GENERIC_OAUTH_EMAIL_ATTRIBUTE_PATH: email
-    # The API names the role (owners administer, overview:read looks); without one Grafana refuses (D-0185).
+    # The API names the role (owners administer, logs:read looks); without one Grafana refuses (D-0185, D-0303).
     GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: grafana_role
     GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_STRICT: "true"
     # Grafana asks for the role at sign-in only, and by itself keeps a session for up to 30 days. This is how long its

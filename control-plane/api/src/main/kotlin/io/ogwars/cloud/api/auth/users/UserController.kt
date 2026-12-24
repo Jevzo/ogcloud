@@ -15,6 +15,7 @@ import io.ogwars.cloud.api.web.AnyCaller
 import io.ogwars.cloud.api.web.Cursors
 import io.ogwars.cloud.api.web.Page
 import io.ogwars.cloud.api.web.Requires
+import io.ogwars.cloud.api.web.callerPermissions
 import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.domain.user.ApiPermission
 import io.ogwars.cloud.domain.user.WebUser
@@ -89,7 +90,7 @@ class UserController(
     fun resetPassword(
         @PathVariable id: UUID,
         @RequestBody request: PasswordRequest,
-    ) = users.resetPassword(actors.current(), id, request.password)
+    ) = users.resetPassword(actors.current(), callerPermissions(), id, request.password)
 
     @Requires(ApiPermission.USERS_WRITE)
     @DeleteMapping("/{id}/logins")
