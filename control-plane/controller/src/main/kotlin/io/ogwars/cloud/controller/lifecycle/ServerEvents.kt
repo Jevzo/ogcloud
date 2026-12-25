@@ -50,8 +50,8 @@ class KafkaServerEvents(
     private val publisher: EventPublisher,
     private val metadata: EventMetadataFactory,
 ) : ServerEvents {
-    // Notifications only: the live records in Valkey are the truth, which the gateway and the load balancer resync
-    // from (T-0404, T-0406), so an event lost after the publisher's retries does not leave them wrong for long.
+    // Notifications only: the live records in Valkey are the truth, which proxies and the load balancer read again every
+    // few seconds, so an event lost after the publisher's retries does not leave them wrong for long.
     override fun stateChanged(
         change: ServerChange,
         actor: Actor,
