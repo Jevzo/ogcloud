@@ -209,7 +209,7 @@ management:
 {{- end }}
 {{- end -}}
 
-{{/* Environment of the Go services for one dependency user: (dict "root" $ "user" "gateway" "s3" true). */}}
+{{/* Environment of the Go services for one dependency user: (dict "root" $ "user" "gateway" "s3" true "traces" true). */}}
 {{- define "ogcloud.goDependencies" -}}
 {{- $v := .root.Values -}}
 - name: OGCLOUD_TLS_CA_FILE
@@ -232,7 +232,7 @@ management:
 {{ include "ogcloud.s3Env" (dict "prefix" "OGCLOUD_S3" "endpoint" (include "ogcloud.s3Endpoint" .root) "region" $v.s3.region "bucket" $v.s3.bucket "pathStyle" $v.s3.pathStyle "keyFiles" "s3") }}
 {{- end }}
 {{- with $v.monitoring }}
-{{- if .enabled }}
+{{- if and .enabled $.traces }}
 # Traces go to Tempo, sampled like the Spring services' (D-0025); the SDK reads the sampler itself.
 - name: OTEL_EXPORTER_OTLP_ENDPOINT
   value: {{ .otlpEndpoint | quote }}

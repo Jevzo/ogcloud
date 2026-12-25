@@ -181,7 +181,8 @@ backups, orphaned objects).
     with only the RBAC they use, which a test decides on a real API server (bootstrap may read, change and delete only
     the objects its config names); the public Gateway routes `/api`, `/oauth2`, `/.well-known`, `/login` and
     `/webauthn` to the API (D-0098).
-  - With `monitoring.enabled` (Hetzner) the services send traces to Tempo and Prometheus scrapes them through
+  - With `monitoring.enabled` (Hetzner) the API, the gateway and the controller send traces to Tempo, so a login shows from the
+    proxy's call to the database (D-0335), and Prometheus scrapes every service through
     PodMonitors on their admin ports (8081; the Spring services' actuator lives only there, so monitoring never
     reaches the API's own port, D-0190); Grafana loads the `OgCloud` dashboard. Grafana Alloy, one per node, tails every pod's log into Loki,
     a single binary that keeps 14 days (D-0187); it, Prometheus and Tempo keep their data on volumes (D-0297); Grafana shows Loki and Tempo next to Prometheus. Without it nothing

@@ -8,9 +8,11 @@ import (
 	"log/slog"
 	"time"
 
+	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/keepalive"
+	"google.golang.org/grpc/stats"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
@@ -134,6 +136,11 @@ func NewService(dependencies Dependencies, options Options) (*Service, error) {
 // NewServer serves the gateway's services with every call authenticated (D-0013); opts add e.g. TLS.
 func NewServer(auth *Authenticator, service *Service, agents *AgentService, opts ...grpc.ServerOption) *grpc.Server {
 	server := grpc.NewServer(append(opts,
+		// Game pods run third-party plugins, so their own trace is only linked and never decides what is sampled. A session
+		// lasts as long as its server, so it would be one span without an end.
+		grpc.StatsHandler(otelgrpc.NewServerHandler(otelgrpc.WithPublicEndpoint(), otelgrpc.WithFilter(func(call *stats.RPCTagInfo) bool {
+			return call.FullMethodName != nodev1.GatewayService_Session_FullMethodName
+		}))),
 		// What the handlers use, such as the producer, is closed once the server has stopped.
 		grpc.WaitForHandlers(true),
 		// Nodes ping every PingSeconds when quiet (sessionkeepalive); the gateway pings quiet nodes too.

@@ -19,10 +19,11 @@ func TestServicesExportTracesOnlyWithTheMonitoringStack(t *testing.T) {
 					t.Errorf("%s exports traces: %v, want %v\n%s", service, exports, monitored, config)
 				}
 			}
-			for _, service := range []string{"ogcloud-gateway", "ogcloud-loadbalancer"} {
+			// The load balancer passes bytes on and makes no gRPC calls, so it has nothing to trace.
+			for service, traced := range map[string]bool{"ogcloud-gateway": monitored, "ogcloud-loadbalancer": false} {
 				env := podEnv(t, firstContainer(t, objects.find(t, "Deployment", service)), nil)
-				if _, exports := env["OTEL_EXPORTER_OTLP_ENDPOINT"]; exports != monitored {
-					t.Errorf("%s exports traces: %v, want %v", service, exports, monitored)
+				if _, exports := env["OTEL_EXPORTER_OTLP_ENDPOINT"]; exports != traced {
+					t.Errorf("%s exports traces: %v, want %v", service, exports, traced)
 				}
 			}
 		})

@@ -44,6 +44,7 @@ spec:
     {{- include "ogcloud.np.dns" . | nindent 4 }}
     {{- include "ogcloud.np.postgres" . | nindent 4 }}
     {{- include "ogcloud.np.platformDependencies" . | nindent 4 }}
+    {{- include "ogcloud.np.tempo" . | nindent 4 }}
     {{- include "ogcloud.np.s3" . | nindent 4 }}
 ---
 {{- /* The dashboard: only Traefik reaches it, and it reaches nothing (D-0154, D-0108). */}}
@@ -90,6 +91,7 @@ spec:
     {{- include "ogcloud.np.apiServer" . | nindent 4 }}
     {{- include "ogcloud.np.postgres" . | nindent 4 }}
     {{- include "ogcloud.np.platformDependencies" . | nindent 4 }}
+    {{- include "ogcloud.np.tempo" . | nindent 4 }}
     {{- include "ogcloud.np.s3" . | nindent 4 }}
     - to:
         {{- include "ogcloud.np.component" (dict "root" . "component" "infisical") | nindent 8 }}
@@ -123,6 +125,7 @@ spec:
     {{- include "ogcloud.np.dns" . | nindent 4 }}
     {{- include "ogcloud.np.apiServer" . | nindent 4 }}
     {{- include "ogcloud.np.platformDependencies" . | nindent 4 }}
+    {{- include "ogcloud.np.tempo" . | nindent 4 }}
     - to:
         {{- include "ogcloud.np.component" (dict "root" . "component" "controller") | nindent 8 }}
       ports:

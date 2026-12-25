@@ -35,7 +35,7 @@ spec:
               value: /var/run/secrets/ogcloud-tls/tls.crt
             - name: OGCLOUD_TLS_KEY_FILE
               value: /var/run/secrets/ogcloud-tls/tls.key
-            {{- include "ogcloud.goDependencies" (dict "root" . "user" "gateway" "s3" true) | nindent 12 }}
+            {{- include "ogcloud.goDependencies" (dict "root" . "user" "gateway" "s3" true "traces" true) | nindent 12 }}
           ports:
             - name: grpc
               containerPort: 9443

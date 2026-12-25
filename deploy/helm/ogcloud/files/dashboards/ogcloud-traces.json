@@ -1,7 +1,7 @@
 {
   "uid": "ogcloud-traces",
   "title": "OgCloud traces",
-  "description": "Requests through the API and the controller as traces in Tempo; open one to see its spans (D-0072).",
+  "description": "Requests through the API, the gateway and the controller as traces in Tempo; open one to see its spans (D-0072, D-0335).",
   "tags": ["ogcloud"],
   "timezone": "browser",
   "schemaVersion": 39,
@@ -18,7 +18,7 @@
         "name": "service",
         "label": "Service",
         "type": "custom",
-        "query": "ogcloud-api,ogcloud-controller,ogcloud-gateway,ogcloud-loadbalancer",
+        "query": "ogcloud-api,ogcloud-controller,ogcloud-gateway",
         "multi": true,
         "includeAll": true,
         "allValue": ".+",
@@ -35,7 +35,7 @@
       "id": 1,
       "type": "table",
       "title": "Recent requests",
-      "description": "The latest traces, without health checks, scrapes and timers.",
+      "description": "The latest traces, without health checks, scrapes, timers and the proxies' server lists.",
       "datasource": {
         "type": "tempo",
         "uid": "tempo"
@@ -54,7 +54,7 @@
             "uid": "tempo"
           },
           "queryType": "traceql",
-          "query": "{ resource.service.name =~ \"$service\" && trace:rootName !~ \"http get /actuator.*|security filterchain.*|task .*\" }",
+          "query": "{ resource.service.name =~ \"$service\" && trace:rootName !~ \"http get /actuator.*|security filterchain.*|task .*|.*/ListServers\" }",
           "limit": 50,
           "tableType": "traces"
         }
@@ -86,7 +86,7 @@
             "uid": "tempo"
           },
           "queryType": "traceql",
-          "query": "{ resource.service.name =~ \"$service\" && duration > 500ms && trace:rootName !~ \"http get /actuator.*|security filterchain.*|task .*\" }",
+          "query": "{ resource.service.name =~ \"$service\" && duration > 500ms && trace:rootName !~ \"http get /actuator.*|security filterchain.*|task .*|.*/ListServers\" }",
           "limit": 50,
           "tableType": "traces"
         }

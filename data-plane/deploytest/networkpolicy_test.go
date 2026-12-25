@@ -149,6 +149,8 @@ func TestNetworkPoliciesAllowOnlyWhatEachWorkloadUses(t *testing.T) {
 		tcp(prometheus, controller, 8081, true, "Prometheus scrapes the controller"),
 		tcp(prometheus, gateway, 8081, true, "Prometheus scrapes the gateway"),
 		tcp(api, tempo, 4318, true, "traces go to Tempo"),
+		tcp(gateway, tempo, 4318, true, "traces go to Tempo (D-0335)"),
+		tcp(loadbalancer, tempo, 4318, false, "the load balancer sends no traces"),
 		tcp(backend, objectStorage, 443, true, "backends download templates from Hetzner Object Storage"),
 		tcp(postgresPod, backupStorage, 443, true, "PostgreSQL archives into the backup target (D-0166)"),
 		tcp(api, objectStorage, 443, true, "template uploads stream into Object Storage (D-0087)"),

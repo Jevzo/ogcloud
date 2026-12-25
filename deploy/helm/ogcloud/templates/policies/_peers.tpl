@@ -113,7 +113,7 @@ any public address, since a public S3 such as Hetzner Object Storage has none fi
     {{- end }}
 {{- end -}}
 
-{{/* What the Spring and Go services share: Valkey, Kafka and, with monitoring, Tempo. */}}
+{{/* What the Spring and Go services share: Valkey and Kafka. */}}
 {{- define "ogcloud.np.platformDependencies" -}}
 - to:
     {{- include "ogcloud.np.component" (dict "root" . "component" "valkey") | nindent 4 }}
@@ -121,13 +121,13 @@ any public address, since a public S3 such as Hetzner Object Storage has none fi
     - {protocol: TCP, port: 6379}
     - {protocol: TCP, port: 26379}
 {{ include "ogcloud.np.pods" (dict "label" (printf "strimzi.io/cluster: %s" .Values.kafka.clusterName) "ports" (list 9093)) }}
-{{ include "ogcloud.np.tempo" . }}
 {{- end -}}
 
 {{- define "ogcloud.np.postgres" -}}
 {{- include "ogcloud.np.pods" (dict "label" "cnpg.io/cluster: ogcloud-postgres" "ports" (list 5432)) }}
 {{- end -}}
 
+{{/* The services that send traces, with monitoring (D-0025). */}}
 {{- define "ogcloud.np.tempo" -}}
 {{- if .Values.monitoring.enabled }}
 - to:

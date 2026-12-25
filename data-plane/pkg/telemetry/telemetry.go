@@ -35,7 +35,7 @@ func StartTracing(ctx context.Context, component, endpoint string) (func(context
 	}
 	provider := sdktrace.NewTracerProvider(
 		sdktrace.WithBatcher(exporter),
-		sdktrace.WithResource(resource.NewSchemaless(attribute.String("service.name", component))),
+		sdktrace.WithResource(resource.NewSchemaless(attribute.String("service.name", "ogcloud-"+component))),
 	)
 	otel.SetTracerProvider(provider)
 	otel.SetTextMapPropagator(propagation.TraceContext{})
