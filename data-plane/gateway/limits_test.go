@@ -1,7 +1,6 @@
 package gateway
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -9,7 +8,6 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
-	"strings"
 	"testing"
 	"time"
 
@@ -235,23 +233,5 @@ func TestAClosedConnectionMakesRoom(t *testing.T) {
 
 	if _, ok := limits.Acquire(netip.MustParseAddr("10.42.0.7"), time.Now()); !ok {
 		t.Error("the closed connection still counts")
-	}
-}
-
-func TestAQuietLogRepeatsItselfOnceAMinute(t *testing.T) {
-	var out bytes.Buffer
-	now := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
-	quiet := newQuietLog(slog.New(slog.NewTextHandler(&out, nil)), func() time.Time { return now })
-
-	for range 100 {
-		quiet.Warn("s-1", "dropped")
-	}
-	quiet.Warn("s-2", "dropped")
-	quiet.Warn("s-1", "refused")
-	now = now.Add(time.Minute)
-	quiet.Warn("s-1", "dropped")
-
-	if got := strings.Count(out.String(), "\n"); got != 4 {
-		t.Errorf("%d lines, want 4:\n%s", got, out.String())
 	}
 }

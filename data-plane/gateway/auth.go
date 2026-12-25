@@ -15,6 +15,7 @@ import (
 
 	eventsv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/events/v1"
 	"github.com/jevzo/ogcloud/data-plane/pkg/kube"
+	"github.com/jevzo/ogcloud/data-plane/pkg/logging"
 	"github.com/jevzo/ogcloud/data-plane/pkg/podlabels"
 	"github.com/jevzo/ogcloud/data-plane/pkg/runtimeprofiles"
 )
@@ -53,7 +54,7 @@ type Authenticator struct {
 	clients   *Clients
 	namespace string
 	metrics   *Metrics
-	quiet     *quietLog
+	quiet     *logging.Quiet
 }
 
 // NewAuthenticator accepts pod tokens from game pods in namespace (D-0056); refusals are logged and counted.

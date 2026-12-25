@@ -19,6 +19,7 @@ import (
 	internalv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1"
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
 	"github.com/jevzo/ogcloud/data-plane/pkg/ids"
+	"github.com/jevzo/ogcloud/data-plane/pkg/logging"
 	"github.com/jevzo/ogcloud/data-plane/pkg/runtimeprofiles"
 	"github.com/jevzo/ogcloud/data-plane/pkg/sessionkeepalive"
 	"github.com/jevzo/ogcloud/data-plane/pkg/tokenbucket"
@@ -116,7 +117,7 @@ type Service struct {
 	// Servers asked for by plugins, by the server they run on, so a reconnect does not refill the budget (D-0295).
 	requests *tokenbucket.Buckets[string]
 	limits   nodeLimits
-	quiet    *quietLog
+	quiet    *logging.Quiet
 }
 
 // NewService serves node sessions.
@@ -126,7 +127,7 @@ func NewService(dependencies Dependencies, options Options) (*Service, error) {
 	}
 	return &Service{
 		Dependencies: dependencies, options: options, requests: tokenbucket.NewBuckets[string](serverRequests),
-		limits: newNodeLimits(), quiet: newQuietLog(dependencies.Logger, dependencies.Now),
+		limits: newNodeLimits(), quiet: logging.NewQuiet(dependencies.Logger, dependencies.Now),
 	}, nil
 }
 

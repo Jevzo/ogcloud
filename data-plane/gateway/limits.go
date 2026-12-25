@@ -14,6 +14,7 @@ import (
 
 	"github.com/jevzo/ogcloud/data-plane/pkg/connlimit"
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
+	"github.com/jevzo/ogcloud/data-plane/pkg/logging"
 	"github.com/jevzo/ogcloud/data-plane/pkg/tokenbucket"
 )
 
@@ -138,7 +139,7 @@ type Clients struct {
 	addresses   podAddresses
 	pods, other addressLimits
 	metrics     *Metrics
-	quiet       *quietLog
+	quiet       *logging.Quiet
 	now         func() time.Time
 }
 
@@ -148,7 +149,7 @@ func NewClients(addresses podAddresses, metrics *Metrics, logger *slog.Logger, n
 		addresses: addresses,
 		pods:      addressLimits{connlimit.New(podConnections), tokenbucket.NewBuckets[netip.Addr](podReviews)},
 		other:     addressLimits{connlimit.New(otherConnections), tokenbucket.NewBuckets[netip.Addr](otherReviews)},
-		metrics:   metrics, quiet: newQuietLog(logger, now), now: now,
+		metrics:   metrics, quiet: logging.NewQuiet(logger, now), now: now,
 	}
 }
 
@@ -210,26 +211,4 @@ type limitedConn struct {
 func (c *limitedConn) Close() error {
 	c.release()
 	return c.Conn.Close() //nolint:wrapcheck // stands in for the connection.
-}
-
-// quietLogRate lets a warning through once a minute.
-var quietLogRate = tokenbucket.Limits{Burst: 1, PerSecond: 1 / time.Minute.Seconds()}
-
-// quietLog warns about the same thing at most once a minute, since Loki takes 100 lines a second of a pod (D-0287) and one
-// server's flood would push out everybody else's. The metrics count every time.
-type quietLog struct {
-	logger *slog.Logger
-	lines  *tokenbucket.Buckets[string]
-	now    func() time.Time
-}
-
-func newQuietLog(logger *slog.Logger, now func() time.Time) *quietLog {
-	return &quietLog{logger: logger, lines: tokenbucket.NewBuckets[string](quietLogRate), now: now}
-}
-
-// Warn logs message unless it did so about subject within the last minute.
-func (q *quietLog) Warn(subject, message string, args ...any) {
-	if q.lines.Take(message+"\x00"+subject, q.now()) {
-		q.logger.Warn(message, args...)
-	}
 }
