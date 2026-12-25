@@ -147,6 +147,18 @@ run = "images/upstream-report.sh"
 description = "Format Kotlin sources and Gradle scripts"
 run = "./gradlew spotlessApply"
 
+# A root's lock file does not follow a pin in the module it calls, so a bumped provider needs this (Renovate's note).
+[tasks."terraform:lock"]
+description = "Move every Terraform lock file to the providers' pins"
+shell = "bash -c"
+run = """
+set -euo pipefail
+for dir in deploy/terraform/modules/* deploy/terraform/render deploy/terraform/examples/* deploy/terraform/envs/*; do
+  echo "== $dir"
+  terraform -chdir="$dir" init -backend=false -input=false -upgrade >/dev/null
+done
+"""
+
 # Every Terraform module and root: format, validate, and the modules' tests (AGENTS.md §11).
 [tasks."check:terraform"]
 description = "terraform fmt, validate and test for every Terraform module and root"

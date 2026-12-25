@@ -145,6 +145,17 @@
       ]
     },
     {
+      "description": "Providers are pinned in the modules, and Renovate refreshes only the lock file beside a pin, not those of the roots that call the module; a PR of their own, after the batch rule, so the batch never waits for it",
+      "matchManagers": ["terraform"],
+      "matchDepTypes": ["required_provider"],
+      "groupName": "Terraform providers",
+      "groupSlug": "terraform-providers",
+      "semanticCommitScope": "terraform",
+      "prBodyNotes": [
+        "Before merging, run `mise run terraform:lock` on this branch and commit what it changes: `terraform init` refuses the other lock files until then."
+      ]
+    },
+    {
       "description": "kube-hetzner's options change between releases, so each bump gets a PR of its own; after the batch rule, so it wins",
       "matchDepNames": ["kube-hetzner/kube-hetzner/hcloud"],
       "groupName": "kube-hetzner",
