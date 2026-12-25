@@ -25,6 +25,8 @@ data class AuthProperties(
         require(
             issuer.isAbsolute && issuer.path.isNullOrEmpty(),
         ) { "ogcloud.auth.issuer must be an origin without a path" }
+        // An empty one would let anybody create the first owner.
+        require(setupToken == null || setupToken.isNotBlank()) { "ogcloud.auth.setup-token must not be blank" }
     }
 
     override fun toString() =
@@ -68,8 +70,8 @@ data class AuthProperties(
         val redirectUri: URI,
         /** Synced from Infisical (D-0044). */
         val clientSecret: String,
-        /** How long its access token lives; the chart ends Grafana's own sessions after the same time (D-0185). */
-        val session: Duration = Duration.ofHours(8),
+        /** How long its access token lives; the chart ends Grafana's own sessions after the same time (D-0308). */
+        val session: Duration = Duration.ofHours(1),
     ) {
         init {
             require(clientSecret.isNotBlank()) { "ogcloud.auth.clients.grafana.client-secret must not be blank" }

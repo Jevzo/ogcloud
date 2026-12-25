@@ -160,7 +160,7 @@ ogcloud-grafana-oauth:
     GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_STRICT: "true"
     # Grafana asks for the role at sign-in only, and by itself keeps a session for up to 30 days, so this is how long an
     # account that lost its rights may still look (D-0308).
-    GF_AUTH_LOGIN_MAXIMUM_LIFETIME_DURATION: 1h
+    GF_AUTH_LOGIN_MAXIMUM_LIFETIME_DURATION: {{ include "ogcloud.grafanaSession" . }}
     {{- if .Values.admin.grafana.publicHost }}
     # In public, people sign in through OgCloud only (D-0236); the generated admin password stays for the sidecars.
     GF_AUTH_DISABLE_LOGIN_FORM: "true"

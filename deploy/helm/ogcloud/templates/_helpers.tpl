@@ -143,6 +143,11 @@ Grafana signs in through OgCloud (D-0153) where it has a real URL: on the intern
 https://{{ include "ogcloud.grafanaHost" . }}
 {{- end -}}
 
+{{/* How long a Grafana sign-in lasts, for Grafana and for the access token the API gives it (D-0308). */}}
+{{- define "ogcloud.grafanaSession" -}}
+1h
+{{- end -}}
+
 {{/*
 A workload's annotation that has the Secrets Operator roll it when a Secret it syncs and the workload reads changes
 (D-0044, D-0239).
