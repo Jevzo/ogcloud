@@ -161,7 +161,7 @@ class NpcManagement(
     }
 
     private fun validated(npc: Npc): Npc {
-        npc.requireValidTexts()
+        npc.requireValid()
         val targets =
             listOfNotNull(npc.leftClick, npc.rightClick).map { action ->
                 when (action) {
