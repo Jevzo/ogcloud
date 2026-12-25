@@ -248,7 +248,8 @@ bedrock:
 
 # Settings the template loader writes into server files on every start (D-0119), so BungeeGuard forwarding
 # (D-0065) works whatever the template holds; the proxies decide who may join, so backends keep no whitelist (Minecraft
-# 26 turns it on in a fresh server.properties). YAML keys are dotted paths; ${serverPort} is the port above.
+# 26 turns it on in a fresh server.properties). A paused Paper server runs no console commands and seems to hang, so it
+# never pauses (D-0326). YAML keys are dotted paths; ${serverPort} is the port above.
 # Velocity needs none: its configs come in the runtime bundle.
 overlays:
   - platform: paper
@@ -258,6 +259,7 @@ overlays:
       online-mode: "false"
       enforce-secure-profile: "false"
       white-list: "false"
+      pause-when-empty-seconds: "-1"
       server-port: ${serverPort}
   - platform: paper
     file: spigot.yml
@@ -283,6 +285,7 @@ overlays:
       online-mode: "false"
       enforce-secure-profile: "false"
       white-list: "false"
+      pause-when-empty-seconds: "-1"
       server-port: ${serverPort}
   - platform: folia
     file: spigot.yml

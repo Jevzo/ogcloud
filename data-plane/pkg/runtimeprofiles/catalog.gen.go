@@ -41,6 +41,7 @@ func Overlays() []Overlay {
 	return []Overlay{
 		{Platform: PlatformPaper, File: "server.properties", Format: OverlayProperties, Key: "enforce-secure-profile", Value: "false"},
 		{Platform: PlatformPaper, File: "server.properties", Format: OverlayProperties, Key: "online-mode", Value: "false"},
+		{Platform: PlatformPaper, File: "server.properties", Format: OverlayProperties, Key: "pause-when-empty-seconds", Value: "-1"},
 		{Platform: PlatformPaper, File: "server.properties", Format: OverlayProperties, Key: "server-port", Value: "25565"},
 		{Platform: PlatformPaper, File: "server.properties", Format: OverlayProperties, Key: "white-list", Value: "false"},
 		{Platform: PlatformPaper, File: "spigot.yml", Format: OverlayYAML, Key: "settings.bungeecord", Value: "true"},
@@ -50,6 +51,7 @@ func Overlays() []Overlay {
 		{Platform: PlatformPandaSpigot, File: "spigot.yml", Format: OverlayYAML, Key: "settings.bungeecord", Value: "true"},
 		{Platform: PlatformFolia, File: "server.properties", Format: OverlayProperties, Key: "enforce-secure-profile", Value: "false"},
 		{Platform: PlatformFolia, File: "server.properties", Format: OverlayProperties, Key: "online-mode", Value: "false"},
+		{Platform: PlatformFolia, File: "server.properties", Format: OverlayProperties, Key: "pause-when-empty-seconds", Value: "-1"},
 		{Platform: PlatformFolia, File: "server.properties", Format: OverlayProperties, Key: "server-port", Value: "25565"},
 		{Platform: PlatformFolia, File: "server.properties", Format: OverlayProperties, Key: "white-list", Value: "false"},
 		{Platform: PlatformFolia, File: "spigot.yml", Format: OverlayYAML, Key: "settings.bungeecord", Value: "true"},
