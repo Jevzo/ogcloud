@@ -56,7 +56,7 @@ export function useUserActions(onDeleted: () => void = () => undefined): {
   const queries = useQueryClient();
   const canWrite = useCan("users:write");
   const callerIsOwner = useIsOwner();
-  const granted = useMe().permissions;
+  const { id: ownId, permissions: granted } = useMe();
   const roles = useRoleNames();
   const pending = usePendingAction<UserAction, UserView>();
   const refresh = {
@@ -69,9 +69,11 @@ export function useUserActions(onDeleted: () => void = () => undefined): {
 
   const canManage = (user: UserView) =>
     canWrite && (callerIsOwner || !isOwner(user));
-  // Refused for someone with more rights (D-0304); without `roles:read` only the API can tell.
+  // Refused for oneself, whose account page asks for the current password (D-0329), and for someone with more rights
+  // (D-0304); without `roles:read` only the API can tell.
   const canReset = (user: UserView) =>
     canManage(user) &&
+    user.id !== ownId &&
     roles
       .permissionsOf(user.roleId)
       .every((permission) => granted.includes(permission));

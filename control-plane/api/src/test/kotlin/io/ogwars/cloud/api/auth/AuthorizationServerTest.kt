@@ -39,6 +39,7 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 
 @ApiTest
 class AuthorizationServerTest(
@@ -102,6 +103,47 @@ class AuthorizationServerTest(
         val again = oauth.tokens(oauth.refresh(FirstPartyClients.WEB, refreshOf(first)))
 
         oauth.tokens(oauth.refresh(FirstPartyClients.WEB, refreshOf(again))).accessToken.shouldNotBeNull()
+    }
+
+    // A reloaded page presents the token while the API still answers the page that is gone (D-0312).
+    @Test
+    fun `the same refresh token presented twice at the same moment goes on with the login`() {
+        var token = refreshOf(login(user(BuiltInRole.VIEWER)))
+
+        repeat(PARALLEL_ROUNDS) {
+            val presented = token
+            val answers =
+                (1..2)
+                    .map { CompletableFuture.supplyAsync { oauth.refresh(FirstPartyClients.WEB, presented) } }
+                    .map { it.get() }
+
+            answers.map { it.statusCode() } shouldBe listOf(OK, OK)
+            token = refreshOf(oauth.tokens(answers.last()))
+        }
+    }
+
+    // A copy of the database or of its backup must not sign anybody in (D-0329).
+    @Test
+    fun `the database holds hashes of the tokens, which open nothing`() {
+        val user = user(BuiltInRole.VIEWER)
+        val tokens = login(user)
+
+        val stored =
+            jdbc
+                .sql(
+                    "select access_token_value, refresh_token_value from oauth2_authorization " +
+                        "where principal_name = :user",
+                ).param("user", user.id.toString())
+                .query()
+                .singleRow()
+
+        stored["access_token_value"] shouldBe "sha256:${sha256Hex(tokens.accessToken)}"
+        stored["refresh_token_value"] shouldBe "sha256:${sha256Hex(refreshOf(tokens))}"
+        val fromTheCopy = stored["refresh_token_value"] as String
+        oauth.refresh(FirstPartyClients.WEB, fromTheCopy).statusCode() shouldBe BAD_REQUEST
+        oauth.revoke(FirstPartyClients.WEB, fromTheCopy)
+        oauth.getWithToken("/oauth2/userinfo", tokens.accessToken).statusCode() shouldBe OK
+        oauth.refresh(FirstPartyClients.WEB, refreshOf(tokens)).statusCode() shouldBe OK
     }
 
     @Test
@@ -341,6 +383,20 @@ class AuthorizationServerTest(
         discovery.contains("\"end_session_endpoint\":\"$TEST_ISSUER/oauth2/logout\"") shouldBe true
     }
 
+    // Each checked a client's secret for anybody who asked, and no client of OgCloud's uses them.
+    @Test
+    fun `the endpoints nobody uses are off`() {
+        val off = listOf("/oauth2/introspect", "/oauth2/par", "/oauth2/device_authorization")
+
+        off.associateWith { oauth.clientCredentials("nobody", "secret", emptyList(), it).statusCode() } shouldBe
+            off.associateWith { NOT_FOUND }
+        listOf("/.well-known/openid-configuration", "/.well-known/oauth-authorization-server").forEach { path ->
+            val discovery = oauth.get(path)
+            discovery.statusCode() shouldBe OK
+            off.filter { discovery.body().contains(it) } shouldBe emptyList()
+        }
+    }
+
     private fun login(user: WebUser): OAuthHttp.Tokens {
         val callback = oauth.authorize(FirstPartyClients.WEB, WEB_REDIRECT, user.username, PASSWORD, verifier)
         OAuthHttp.query(callback)["state"] shouldBe OAuthHttp.STATE
@@ -375,6 +431,8 @@ class AuthorizationServerTest(
         const val SUFFIX = 8
         const val OK = 200
         const val BAD_REQUEST = 400
+        const val NOT_FOUND = 404
+        const val PARALLEL_ROUNDS = 5
         const val UNAUTHORIZED = 401
     }
 }

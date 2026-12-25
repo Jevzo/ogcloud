@@ -95,6 +95,10 @@ class UserManagement(
         id: UUID,
         password: String,
     ) {
+        // The account page asks for the current one, so that a stolen access token is not enough (D-0329).
+        if (actor.type == ActorType.USER && actor.id == id.toString()) {
+            throw AccessDeniedException("Change your own password on the account page")
+        }
         val user = get(id).value
         owners.requireMayManage(actor, user)
         if (permissions.ofRole(user.roleId).any { it.scope !in granted }) {

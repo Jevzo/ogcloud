@@ -16,6 +16,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.web.server.LocalServerPort
@@ -193,6 +194,23 @@ class UserAdministrationTest(
             NO_CONTENT
 
         signIn(target.username, NEW_PASSWORD).accessToken.isNotEmpty() shouldBe true
+    }
+
+    // The account page asks for the current one, so that a stolen access token is not enough (D-0329).
+    @Test
+    fun `nobody resets their own password without the current one`() {
+        val owner = testUsers.create(BuiltInRole.OWNER.id)
+
+        val refused =
+            oauth.call(
+                "PUT",
+                "$USERS/${owner.id}/password",
+                testUsers.token(owner),
+                mapOf("password" to NEW_PASSWORD),
+            )
+
+        refused.statusCode() shouldBe FORBIDDEN
+        refused.body() shouldContain "account page"
     }
 
     // Whoever sets a password can sign in with it, so a reset must not hand out more than the caller holds (D-0304).

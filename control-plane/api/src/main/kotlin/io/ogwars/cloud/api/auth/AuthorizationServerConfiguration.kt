@@ -30,11 +30,17 @@ import org.springframework.security.oauth2.server.authorization.settings.Authori
 import org.springframework.security.oauth2.server.authorization.token.DelegatingOAuth2TokenGenerator
 import org.springframework.security.oauth2.server.authorization.token.JwtGenerator
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator
+import org.springframework.security.web.webauthn.api.AuthenticatorSelectionCriteria
+import org.springframework.security.web.webauthn.api.PublicKeyCredentialRpEntity
+import org.springframework.security.web.webauthn.api.ResidentKeyRequirement
+import org.springframework.security.web.webauthn.api.UserVerificationRequirement
 import org.springframework.security.web.webauthn.jackson.WebauthnJacksonModule
 import org.springframework.security.web.webauthn.management.JdbcPublicKeyCredentialUserEntityRepository
 import org.springframework.security.web.webauthn.management.JdbcUserCredentialRepository
 import org.springframework.security.web.webauthn.management.PublicKeyCredentialUserEntityRepository
 import org.springframework.security.web.webauthn.management.UserCredentialRepository
+import org.springframework.security.web.webauthn.management.WebAuthnRelyingPartyOperations
+import org.springframework.security.web.webauthn.management.Webauthn4JRelyingPartyOperations
 import org.springframework.transaction.support.TransactionOperations
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator
@@ -102,7 +108,7 @@ class AuthorizationServerConfiguration {
                     JdbcOAuth2AuthorizationService.JsonMapperOAuth2AuthorizationParametersMapper(stored),
                 )
             }
-        return RefreshTokenRotation(service, rotated, clock, transactions) { id ->
+        return RefreshTokenRotation(HashedTokens(service), rotated, clock, transactions) { id ->
             jdbc
                 .queryForList("select id from oauth2_authorization where id = ? for update", String::class.java, id)
                 .isNotEmpty()
@@ -168,4 +174,39 @@ class AuthorizationServerConfiguration {
     @Bean
     fun passkeyCredentials(jdbc: JdbcOperations): UserCredentialRepository =
         LabelledCredentials(JdbcUserCredentialRepository(jdbc))
+
+    /**
+     * Passkeys belong to the public origin (D-0085, D-0098). One stands for two factors, so the device has to check
+     * who holds it, with a PIN, a fingerprint or the like (D-0329).
+     */
+    @Bean
+    fun passkeyOperations(
+        users: PublicKeyCredentialUserEntityRepository,
+        credentials: UserCredentialRepository,
+        properties: AuthProperties,
+    ): WebAuthnRelyingPartyOperations {
+        val relyingParty =
+            PublicKeyCredentialRpEntity
+                .builder()
+                .name(RELYING_PARTY)
+                .id(properties.issuer.host)
+                .build()
+        val origins = setOf(properties.issuer.toString())
+        return Webauthn4JRelyingPartyOperations(users, credentials, relyingParty, origins).apply {
+            setCustomizeCreationOptions {
+                it.authenticatorSelection(
+                    AuthenticatorSelectionCriteria
+                        .builder()
+                        .residentKey(ResidentKeyRequirement.REQUIRED)
+                        .userVerification(UserVerificationRequirement.REQUIRED)
+                        .build(),
+                )
+            }
+            setCustomizeRequestOptions { it.userVerification(UserVerificationRequirement.REQUIRED) }
+        }
+    }
+
+    private companion object {
+        const val RELYING_PARTY = "OgCloud"
+    }
 }

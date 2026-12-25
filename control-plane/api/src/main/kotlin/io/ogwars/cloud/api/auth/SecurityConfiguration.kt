@@ -5,6 +5,7 @@ import io.ogwars.cloud.api.auth.mfa.EnrollmentGate
 import io.ogwars.cloud.api.auth.mfa.MfaEndpoints
 import io.ogwars.cloud.api.auth.mfa.MfaGate
 import io.ogwars.cloud.api.auth.mfa.MfaRequirements
+import org.springframework.cache.support.NoOpCache
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.core.annotation.Order
@@ -16,6 +17,9 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configurers.oauth2.server.authorization.OAuth2AuthorizationServerConfigurer
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.oauth2.core.OAuth2Token
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationServerMetadataClaimNames
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2RefreshTokenAuthenticationProvider
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2TokenSingleUseRegistry
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator
@@ -24,6 +28,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler
 import org.springframework.security.web.authentication.HttpMessageConverterAuthenticationSuccessHandler
+import org.springframework.security.web.authentication.HttpStatusEntryPoint
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler
 import org.springframework.security.web.context.SecurityContextHolderFilter
@@ -34,7 +39,10 @@ import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher
 import org.springframework.security.web.util.matcher.OrRequestMatcher
 import org.springframework.security.web.webauthn.authentication.WebAuthnAuthenticationFilter
 
-/** Three chains: the authorization server, the bearer-token API, and the login pages (D-0098, D-0083). */
+/**
+ * Three chains: the authorization server, the bearer-token API, and the login pages (D-0098, D-0083); one more in front
+ * turns off what Spring serves and nobody uses.
+ */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
     /**
@@ -55,6 +63,25 @@ class SecurityConfiguration {
         }
     }
 
+    /** None of OgCloud's clients uses them, and each checks a client's secret for whoever asks. */
+    @Bean
+    @Order(0)
+    fun unusedEndpoints(
+        http: HttpSecurity,
+        settings: AuthorizationServerSettings,
+    ): SecurityFilterChain =
+        http
+            .securityMatcher(
+                settings.tokenIntrospectionEndpoint,
+                settings.pushedAuthorizationRequestEndpoint,
+                settings.deviceAuthorizationEndpoint,
+                settings.deviceVerificationEndpoint,
+            ).authorizeHttpRequests { it.anyRequest().denyAll() }
+            .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
+            .csrf { it.disable() }
+            .exceptionHandling { it.authenticationEntryPoint(HttpStatusEntryPoint(HttpStatus.NOT_FOUND)) }
+            .build()
+
     @Bean
     @Order(1)
     fun authorizationServerChain(
@@ -72,7 +99,24 @@ class SecurityConfiguration {
             .securityMatcher(authorizationServer.endpointsMatcher)
             .with(authorizationServer) { server ->
                 server.tokenGenerator(tokens)
-                server.oidc(Customizer.withDefaults())
+                server.oidc { oidc ->
+                    oidc.providerConfigurationEndpoint { endpoint ->
+                        endpoint.providerConfigurationCustomizer { it.claims(::withoutUnusedEndpoints) }
+                    }
+                }
+                server.authorizationServerMetadataEndpoint { endpoint ->
+                    endpoint.authorizationServerMetadataCustomizer { it.claims(::withoutUnusedEndpoints) }
+                }
+                server.tokenEndpoint { endpoint ->
+                    endpoint.authenticationProviders { providers ->
+                        // Spring's own guard against reuse ends a login whose token is presented twice at once, which a
+                        // reloaded page does; RefreshTokenRotation decides instead, with its grace (D-0312).
+                        providers
+                            .filterIsInstance<OAuth2RefreshTokenAuthenticationProvider>()
+                            .single()
+                            .setTokenSingleUseRegistry(OAuth2TokenSingleUseRegistry(NoOpCache("refresh-tokens")))
+                    }
+                }
                 server.clientAuthentication { authentication ->
                     authentication.authenticationConverter(
                         PublicClientTokenRequests(
@@ -121,7 +165,6 @@ class SecurityConfiguration {
     @Order(3)
     fun loginChain(
         http: HttpSecurity,
-        properties: AuthProperties,
         mfa: MfaRequirements,
         resumed: RequestCache,
     ): SecurityFilterChain {
@@ -157,14 +200,14 @@ class SecurityConfiguration {
                 it.logoutRequestMatcher(paths.matcher(HttpMethod.POST, LoginPages.LOGOUT_PATH))
                 it.logoutSuccessHandler(HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT))
             }
-            // Passkeys belong to the public origin (D-0085, D-0098); the login pages register them (D-0212).
-            .webAuthn {
-                it.rpName(RELYING_PARTY)
-                it.rpId(properties.issuer.host)
-                it.allowedOrigins(properties.issuer.toString())
-                it.disableDefaultRegistrationPage(true)
-            }.build()
+            // The login pages register passkeys (D-0212).
+            .webAuthn { it.disableDefaultRegistrationPage(true) }
+            .build()
             .also { chain -> resumeAfterPasskeys(chain, resumed) }
+    }
+
+    private fun withoutUnusedEndpoints(claims: MutableMap<String, Any>) {
+        claims.keys.removeAll { name -> UNUSED_ENDPOINTS.any(name::startsWith) }
     }
 
     /** Spring's passkey sign-in looks for the resumed request in the session, whatever the chain uses. */
@@ -197,6 +240,11 @@ class SecurityConfiguration {
 
     private companion object {
         const val API_PATHS = "/api"
-        const val RELYING_PARTY = "OgCloud"
+        val UNUSED_ENDPOINTS =
+            listOf(
+                OAuth2AuthorizationServerMetadataClaimNames.INTROSPECTION_ENDPOINT,
+                OAuth2AuthorizationServerMetadataClaimNames.PUSHED_AUTHORIZATION_REQUEST_ENDPOINT,
+                OAuth2AuthorizationServerMetadataClaimNames.DEVICE_AUTHORIZATION_ENDPOINT,
+            )
     }
 }

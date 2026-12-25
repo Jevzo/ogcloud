@@ -4,19 +4,26 @@ import io.ogwars.cloud.livestate.ValkeyConnections
 import io.ogwars.cloud.livestate.ValkeyKeys
 import io.ogwars.cloud.livestate.ValkeyProperties
 import io.lettuce.core.resource.ClientResources
+import jakarta.servlet.Filter
+import jakarta.servlet.http.HttpServletRequest
 import org.springframework.beans.factory.config.BeanPostProcessor
-import org.springframework.boot.web.servlet.DelegatingFilterProxyRegistrationBean
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.data.redis.connection.RedisSentinelConfiguration
 import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory
 import org.springframework.security.core.session.SessionRegistry
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
+import org.springframework.security.web.util.matcher.AndRequestMatcher
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher
+import org.springframework.security.web.util.matcher.OrRequestMatcher
+import org.springframework.security.web.util.matcher.RequestMatcher
 import org.springframework.session.FindByIndexNameSessionRepository
 import org.springframework.session.Session
 import org.springframework.session.config.SessionRepositoryCustomizer
 import org.springframework.session.data.redis.RedisIndexedSessionRepository
 import org.springframework.session.security.SpringSessionBackedSessionRegistry
+import org.springframework.session.web.http.SessionRepositoryFilter
 
 /** Login sessions in Valkey, shared by every API replica and indexed by user (D-0091, D-0095). */
 @Configuration(proxyBeanMethods = false)
@@ -55,16 +62,24 @@ class SessionConfiguration {
         SpringSessionBackedSessionRegistry(sessions)
 
     companion object {
-        // Boot registers Spring Session's filter under this name; servlet prefix patterns also match the bare path.
-        private const val SESSION_FILTER_REGISTRATION = "sessionRepositoryFilterRegistration"
-
         /** The paths that may start a login session, each with everything below it. */
         val SIGN_IN_ROOTS = listOf("/login", "/oauth2", "/webauthn", "/.well-known")
 
+        private val paths = PathPatternRequestMatcher.withDefaults()
+
         /**
-         * Only the sign-in paths read, create or extend a login session (D-0220): API calls carry the cookie too and
-         * would keep a login session alive while the dashboard is open.
+         * Only the sign-in paths read, create or extend a login session (D-0220): the dashboard's API calls and token
+         * requests carry the cookie too and would keep a login session alive while it is open.
          */
+        private val SIGNING_IN: RequestMatcher =
+            AndRequestMatcher(
+                OrRequestMatcher(SIGN_IN_ROOTS.map { paths.matcher("$it/**") }),
+                NegatedRequestMatcher(
+                    OrRequestMatcher(paths.matcher("/oauth2/token"), paths.matcher("/oauth2/revoke")),
+                ),
+            )
+
+        /** Goes around Spring Session's filter everywhere else. */
         @Bean
         @JvmStatic
         fun sessionOnlyWhileSigningIn(): BeanPostProcessor =
@@ -73,10 +88,11 @@ class SessionConfiguration {
                     bean: Any,
                     beanName: String,
                 ): Any {
-                    if (bean is DelegatingFilterProxyRegistrationBean && beanName == SESSION_FILTER_REGISTRATION) {
-                        bean.urlPatterns = SIGN_IN_ROOTS.map { "$it/*" }
+                    if (bean !is SessionRepositoryFilter<*>) return bean
+                    return Filter { request, response, chain ->
+                        val signingIn = SIGNING_IN.matches(request as HttpServletRequest)
+                        if (signingIn) bean.doFilter(request, response, chain) else chain.doFilter(request, response)
                     }
-                    return bean
                 }
             }
     }

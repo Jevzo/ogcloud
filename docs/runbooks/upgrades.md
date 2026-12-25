@@ -127,6 +127,13 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
 - Upgrading from 2.0.0-alpha.12 or older: a STATIC group's volume carries no note yet that its files were saved, so its
   next server keeps the files even if another template was chosen meanwhile (D-0320), and what it saves when it stops
   becomes the active version. Choose the other template again after that.
+- Upgrading from 2.0.0-alpha.12 or older changes how people sign in (D-0329):
+  - The API stores access and refresh tokens as hashes; migration V9 converts the stored ones. Whoever renews their
+    login at an API pod of the old release during the rollout, or signs in there, signs in once more.
+  - A passkey works only on a device that checks a PIN, a fingerprint or the like. An owner whose only second factor is a
+    key without one should add an authenticator before the upgrade.
+  - Nobody resets their own password through `PUT /api/v1/users/{id}/password`; that is
+    `PUT /api/v1/me/password`, with the current one.
 - Upgrading a k3s install (`deploy/k3s/install.sh`) from 2.0.0-alpha.10 or older: Traefik's and the load balancer's
   Services no longer open node ports, which answered from the internet past `ufw` (D-0290). Kubernetes keeps the ports
   a Service already has, so close them once, after the upgrade:

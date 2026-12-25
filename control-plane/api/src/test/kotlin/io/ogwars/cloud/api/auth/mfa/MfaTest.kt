@@ -192,6 +192,19 @@ class MfaTest(
         oauth.json(options)["rpId"] shouldBe "ogcloud.test"
     }
 
+    // A passkey stands for two factors, so the device has to check who holds it (D-0329).
+    @Test
+    fun `passkeys are registered and used only with a PIN, a fingerprint or the like`() {
+        val user = testUsers.create()
+        val browser =
+            oauth.signInBrowser(FirstPartyClients.WEB, WEB_REDIRECT, user.username, TestUsers.PASSWORD, verifier)
+
+        val registration = oauth.json(browser.send("POST", "/webauthn/register/options"))
+
+        (registration["authenticatorSelection"] as Map<*, *>)["userVerification"] shouldBe "required"
+        oauth.json(oauth.passkeyOptions())["userVerification"] shouldBe "required"
+    }
+
     private fun password() = mapOf("password" to TestUsers.PASSWORD)
 
     private val verifier = "verifier-${UUID.randomUUID()}-${UUID.randomUUID()}"
