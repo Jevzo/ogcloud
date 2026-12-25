@@ -80,6 +80,7 @@ class GroupStoreTest(
         groups.findAll().shouldBeEmpty()
         groups.deletedBefore(NOW.plusSeconds(1)) shouldContainExactly listOf(lobby.id)
         groups.findDeleted() shouldContainExactly listOf(DeletedGroup(lobby, NOW))
+        groups.allIds() shouldContainExactly setOf(lobby.id)
 
         groups.restore(lobby.id) shouldBe true
         groups.findAll().map { it.value } shouldContainExactly listOf(lobby)
