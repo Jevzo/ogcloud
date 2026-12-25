@@ -232,6 +232,9 @@ class PackImportTest {
         val leader = Leader()
 
         leader.end(upload("not a zip".toByteArray())).message shouldContain "not a readable zip"
+        // The directory's size stands 10 bytes before the zip's end.
+        val bloated = pack().also { it[it.size - 7] = 0x40 }
+        leader.end(upload(bloated)).message shouldContain "table of contents"
         leader.end(upload(pack(index = null))).message shouldContain "has no modrinth.index.json"
         leader.end(upload(pack(index(listOf(file("mods/gone.jar", url = "$origin/gone.jar")))))).message shouldContain
             "mods/gone.jar is no longer at"
