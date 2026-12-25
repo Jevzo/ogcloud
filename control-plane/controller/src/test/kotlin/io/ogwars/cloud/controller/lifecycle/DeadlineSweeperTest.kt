@@ -34,9 +34,10 @@ class DeadlineSweeperTest {
         sweeper.runOnce()
 
         f.state(id) shouldBe null
+        // With its grace: forced away, its containers would go on beside a STATIC group's next server.
         f.pods.deleted
             .single()
-            .second shouldBe Duration.ZERO
+            .second shouldBe null
         f.failures.failures(bedwars.id).size shouldBe 1
     }
 
@@ -58,9 +59,8 @@ class DeadlineSweeperTest {
     fun `a running server without heartbeats is stopped`() {
         val id = running(players = 0)
         sweeper.runOnce()
-        f.clock.advance(heartbeat.plusSeconds(1))
 
-        sweeper.runOnce()
+        sweepWhile(heartbeat.plusSeconds(SWEEP_SECONDS)) {}
 
         f.state(id) shouldBe ServerState.STOPPING
     }
@@ -114,6 +114,19 @@ class DeadlineSweeperTest {
             beat(id)
             sweeper.runOnce()
         }
+
+        fleet.map(f::state).distinct() shouldBe listOf(ServerState.RUNNING)
+    }
+
+    @Test
+    fun `an outage no sweep got through is a stall as well`() {
+        val fleet = List(6) { running(players = 20) }
+        sweepWhile(Duration.ofSeconds(100)) { fleet.forEach(::beat) }
+
+        // Valkey is away: every sweep fails. The first heartbeat gets through before the next sweep does.
+        f.clock.advance(Duration.ofMinutes(2))
+        beat(fleet.first())
+        sweeper.runOnce()
 
         fleet.map(f::state).distinct() shouldBe listOf(ServerState.RUNNING)
     }

@@ -27,6 +27,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import java.time.Duration
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 
@@ -133,6 +134,33 @@ class ReconcilerTest {
 
         f.pods.deleted shouldContainExactly listOf(f.server(id).podName to null)
         f.state(id) shouldBe ServerState.STOPPING
+    }
+
+    // On a dead node nobody ends it, and its server would count as running, without a deadline or a replacement.
+    @Test
+    fun `a server whose pod somebody else deletes is stopping`() {
+        val id = running(lobby)
+        f.pods.created += pod(lobby, id).also { it.metadata.deletionTimestamp = f.clock.instant().toString() }
+
+        reconciler(f.lifecycle, f.pods).runOnce()
+
+        f.state(id) shouldBe ServerState.STOPPING
+    }
+
+    @Test
+    fun `a forgotten server's pod that nobody ends is forced away`() {
+        val forgotten = pod(lobby, UUID.randomUUID())
+        forgotten.metadata.deletionTimestamp = f.clock.instant().toString()
+        f.pods.created += forgotten
+        val reconciler = reconciler(f.lifecycle, f.pods)
+
+        f.clock.advance(f.properties.timeouts.stopping)
+        reconciler.runOnce()
+        f.pods.deleted shouldBe emptyList()
+
+        f.clock.advance(Duration.ofSeconds(1))
+        reconciler.runOnce()
+        f.pods.deleted shouldContainExactly listOf(forgotten.metadata.name to Duration.ZERO)
     }
 
     // The agent of a STATIC server pushes after the server's container ended (D-0123).

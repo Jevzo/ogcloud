@@ -124,7 +124,7 @@ class Provisioner(
             pods.create(pod)
             // A stop that landed between reading the request and creating the pod already ran; remove the pod it missed.
             if (lifecycle.podCreated(server.id) == null && stopped(server)) {
-                pods.delete(pod.metadata.name, Duration.ZERO)
+                pods.delete(pod.metadata.name)
             }
         } catch (e: IllegalArgumentException) {
             // A configuration the pod can never be built from: retrying would not help.

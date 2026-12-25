@@ -11,6 +11,7 @@ import io.ogwars.cloud.domain.server.ServerState
 import io.fabric8.kubernetes.api.model.Pod
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -109,9 +110,7 @@ class ProvisionerTest {
 
         f.provisioner(stopMidway).runOnce()
 
-        f.pods.deleted
-            .last()
-            .second shouldBe Duration.ZERO
+        f.pods.deleted shouldHaveSize 2
     }
 
     // Two leaders for a moment: the other one may be further along by the time this one's pod call returns.

@@ -44,18 +44,23 @@ class DeadlineSweeper(
     LeaderService {
     private val log = LoggerFactory.getLogger(javaClass)
 
+    private val stallLimit = properties.timeouts.heartbeat.dividedBy(STALLS_PER_TIMEOUT)
+
     /** Servers whose players were already sent away, so the transfer is requested once per drain. */
     private val transferred: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
 
     /** Since when heartbeats arrive, as far as this leader has seen; null while they do not. */
     private var heartbeatsSince: Instant? = null
 
+    /** When a sweep last read the servers. Without sweeps, as while Valkey is away, nobody watches the heartbeats. */
+    private var watchedAt: Instant? = null
+
     override val name = "deadline-sweeper"
     override val interval: Duration get() = properties.sweepInterval
 
     // What an earlier leadership saw is out of date by now, so every server gets its full time again.
     override fun startLeading() {
-        heartbeatsSince = null
+        watchedAt = null
     }
 
     override fun stopLeading() = Unit
@@ -65,6 +70,8 @@ class DeadlineSweeper(
         val now = clock.instant()
         val current = servers.listAll().map { it.value }
         transferred.retainAll(current.mapTo(HashSet()) { it.id })
+        if (watchedAt?.let { Duration.between(it, now) > stallLimit } != false) heartbeatsSince = null
+        watchedAt = now
         heartbeatsSince = if (heartbeatsFlowing(current, now)) heartbeatsSince ?: now else null
         val groupCache = mutableMapOf<GroupId, Group?>()
         val overstayed = mutableListOf<Pair<Server, TransferTarget>>()
@@ -109,14 +116,13 @@ class DeadlineSweeper(
     ): Boolean {
         val reporting = current.filter { it.state in REPORTING_STATES || it.isRestored }
         if (reporting.size < MIN_FLEET_FOR_STALL_CHECK) return true
-        val limit = properties.timeouts.heartbeat.dividedBy(STALLS_PER_TIMEOUT)
         val freshest = reporting.mapNotNull { it.lastHeartbeatAt }.maxOrNull()
-        val flowing = freshest != null && Duration.between(freshest, now) <= limit
+        val flowing = freshest != null && Duration.between(freshest, now) <= stallLimit
         if (!flowing) {
             log.warn(
                 "None of {} running servers heartbeated within {}; holding back heartbeat stops",
                 reporting.size,
-                limit,
+                stallLimit,
             )
             Counter.builder(STALLED_METRIC).register(meters).increment()
         }
@@ -164,13 +170,17 @@ class DeadlineSweeper(
         transferred.add(server.id)
     }
 
-    /** A server that never became healthy, or whose pod will not terminate: force the pod away and forget it. */
+    /**
+     * A server that never became healthy, or whose pod will not terminate, is forgotten. Only the latter's pod is forced
+     * away: Kubernetes would forget the former's while its containers still use a STATIC group's volume.
+     */
     private fun cleanUp(
         server: Server,
         reason: String,
     ) {
-        if (server.state == ServerState.STOPPING && stillStopping(server)) return
-        pods.delete(server.podName, Duration.ZERO)
+        val stopping = server.state == ServerState.STOPPING
+        if (stopping && stillStopping(server)) return
+        pods.delete(server.podName, if (stopping) Duration.ZERO else null)
         val failedStart = server.state == ServerState.PREPARING || server.state == ServerState.STARTING
         val refused = if (server.state == ServerState.REQUESTED) refusals.of(server.groupId) else null
         val why = refused?.let { "$reason: $it" } ?: reason

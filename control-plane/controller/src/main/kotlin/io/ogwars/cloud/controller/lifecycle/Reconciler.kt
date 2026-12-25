@@ -7,6 +7,7 @@ import io.ogwars.cloud.controller.kube.PodObservation
 import io.ogwars.cloud.controller.kube.PodRecovery
 import io.ogwars.cloud.controller.leader.LeaderLoop
 import io.ogwars.cloud.controller.leader.forEachGuarded
+import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
@@ -20,13 +21,14 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 
 /**
  * Repairs drift between live state and Kubernetes. It runs as soon as a replica becomes leader and then
- * periodically: orphan pods are adopted or deleted, servers whose pod vanished are ended, records of servers with a pod
- * are kept from expiring, sessions on a vanished proxy are dropped, and each pod's safe-to-evict annotation follows its
- * server's players (D-0047).
+ * periodically: orphan pods are adopted or deleted, servers whose pod vanished or goes away are ended, records of servers
+ * with a pod are kept from expiring, sessions on a vanished proxy are dropped, and each pod's safe-to-evict annotation
+ * follows its server's players (D-0047).
  */
 @Component
 class Reconciler(
@@ -56,10 +58,10 @@ class Reconciler(
         servers.keepAlive(present)
 
         val recorded = records.mapTo(HashSet()) { it.id }
-        val orphans =
-            existingPods.filter {
-                it.metadata.deletionTimestamp == null && PodObservation.serverId(it) !in recorded
-            }
+        val (leaving, staying) = existingPods.partition { it.metadata.deletionTimestamp != null }
+        endWithTheirPods(present, leaving)
+        forceAway(leaving.filter { PodObservation.serverId(it) !in recorded })
+        val orphans = staying.filter { PodObservation.serverId(it) !in recorded }
         val live = orphans.mapNotNullTo(recorded, PodObservation::serverId)
         orphans.forEachGuarded({ pod, e -> failed("pod ${pod.metadata.name}", e) }) { pod ->
             if (!adopt(pod)) live -= deleteOrphan(pod)
@@ -69,10 +71,41 @@ class Reconciler(
             live -= server.id
         }
         dropStaleSessions(live)
-        val alive = existingPods.filter { it.metadata.deletionTimestamp == null }.associateBy { it.metadata.name }
+        val alive = staying.associateBy { it.metadata.name }
         repeatLostStops(records, alive)
         keepEvictionInStep(records, alive)
     }
+
+    /**
+     * Somebody else deleted the pod: an admin, a drain, or Kubernetes because its node is gone. On a dead node nobody
+     * ends the pod, and only a STOPPING server has a deadline for that and gets replaced.
+     */
+    private fun endWithTheirPods(
+        records: List<Server>,
+        leaving: List<Pod>,
+    ) {
+        val names = leaving.mapTo(HashSet()) { it.metadata.name }
+        records
+            .filter { it.podName in names && it.expectsPod() && it.state != ServerState.STOPPING }
+            .forEachGuarded({ server, e -> failed("server ${server.id}", e) }) { server ->
+                lifecycle.stopNow(server.id, SYSTEM, "its pod is being deleted")
+                repaired(POD_LEAVING)
+            }
+    }
+
+    /** Pods whose server is forgotten have no deadline, and one that nobody ends would block its STATIC group for ever. */
+    private fun forceAway(forgotten: List<Pod>) =
+        forgotten
+            .filter { Instant.parse(it.metadata.deletionTimestamp) + properties.timeouts.stopping < clock.instant() }
+            .forEachGuarded({ pod, e -> failed("pod ${pod.metadata.name}", e) }) { pod ->
+                log.warn(
+                    "Forcing pod {} away: it should have ended at {}",
+                    pod.metadata.name,
+                    pod.metadata.deletionTimestamp,
+                )
+                pods.delete(pod.metadata.name, Duration.ZERO)
+                repaired(FORCED_AWAY)
+            }
 
     /** A server is STOPPING before its pod is deleted; if that delete got lost, it would play on unlisted. */
     private fun repeatLostStops(
@@ -161,5 +194,8 @@ class Reconciler(
         const val MISSING_POD = "missing-pod"
         const val STALE_SESSION = "stale-session"
         const val STOP_REPEATED = "stop-repeated"
+        const val POD_LEAVING = "pod-leaving"
+        const val FORCED_AWAY = "forced-away"
+        val SYSTEM = Actor.system("controller")
     }
 }
