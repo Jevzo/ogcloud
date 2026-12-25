@@ -74,7 +74,19 @@ data class ResourceSpec(
 data class ImageOverride(
     val image: String,
     val pullSecretRef: String?,
-)
+) {
+    fun isAllowed(prefixes: List<String>): Boolean = prefixes.any(image::startsWith)
+
+    companion object {
+        /** `ghcr.io/me` would also admit `ghcr.io/me-too`, which anybody can register. */
+        fun checkPrefixes(prefixes: List<String>) {
+            val open = prefixes.filter { it.lastOrNull() !in PREFIX_ENDS }
+            require(open.isEmpty()) { "Allowed image prefixes must end with /, : or @: $open" }
+        }
+
+        private val PREFIX_ENDS = setOf('/', ':', '@')
+    }
+}
 
 data class Group(
     val id: GroupId,

@@ -55,7 +55,8 @@ minecraft:
   # accounts (D-0162); anyone could then join under any name.
   proxyOnlineMode: true
 
-# Image prefixes a group may run instead of its runtime profile's image; empty forbids overrides (T-0306).
+# Image prefixes a group may run instead of its runtime profile's image; empty forbids overrides (T-0306). Each ends
+# with /, : or @, since ghcr.io/me would also admit ghcr.io/me-too.
 allowedImagePrefixes: []
 
 # Image pull Secrets such an image may name; the operator creates them in the game servers' namespace (D-0327).

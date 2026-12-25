@@ -128,7 +128,7 @@ class PodSpecBuilder(
     ): String {
         val override =
             group.imageOverride ?: return platformImage(profile.platform.name.lowercase(), "${profile.version}-")
-        require(settings.allowedImagePrefixes.any(override.image::startsWith)) {
+        require(override.isAllowed(settings.allowedImagePrefixes)) {
             "Image ${override.image} of group ${group.id} is not in the allowed image prefixes"
         }
         return override.image

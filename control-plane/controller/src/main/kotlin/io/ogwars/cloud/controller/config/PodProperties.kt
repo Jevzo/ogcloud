@@ -1,5 +1,6 @@
 package io.ogwars.cloud.controller.config
 
+import io.ogwars.cloud.domain.group.ImageOverride
 import org.springframework.boot.context.properties.ConfigurationProperties
 import java.time.Duration
 
@@ -38,6 +39,7 @@ data class PodProperties(
         require(
             terminationGracePeriod > PUSH_RESERVE,
         ) { "terminationGracePeriod must be over ${PUSH_RESERVE.seconds}s" }
+        ImageOverride.checkPrefixes(allowedImagePrefixes)
         require(gatewayTokenTtl >= MIN_TOKEN_TTL) { "gatewayTokenTtl must be at least 10 minutes (Kubernetes minimum)" }
     }
 

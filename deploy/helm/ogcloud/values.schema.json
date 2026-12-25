@@ -76,7 +76,7 @@
     },
     "allowedImagePrefixes": {
       "type": "array",
-      "items": { "type": "string", "minLength": 1 }
+      "items": { "type": "string", "pattern": "[/:@]$" }
     },
     "allowedPullSecrets": {
       "type": "array",
