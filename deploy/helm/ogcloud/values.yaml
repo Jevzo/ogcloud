@@ -94,6 +94,12 @@ kafka:
         memory: 2Gi
       limits:
         memory: 2Gi
+  # Strimzi's topic and user operators, each.
+  entityOperator:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 320Mi
 valkey:
   # Standalone, or a primary and two replicas behind Sentinel (D-0048).
   sentinel: false

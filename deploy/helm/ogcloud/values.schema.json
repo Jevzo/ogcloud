@@ -109,6 +109,11 @@
             "storageClass": { "type": "string" },
             "resources": { "$ref": "#/definitions/resources" }
           }
+        },
+        "entityOperator": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "resources": { "$ref": "#/definitions/resources" } }
         }
       }
     },

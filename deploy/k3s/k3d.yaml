@@ -5,6 +5,7 @@ postgres:
   resources:
     requests:
       cpu: 100m
+      memory: 512Mi
 kafka:
   nodes:
     resources:
@@ -18,10 +19,12 @@ api:
   resources:
     requests:
       cpu: 200m
+      memory: 640Mi
 controller:
   resources:
     requests:
       cpu: 200m
+      memory: 640Mi
 gateway:
   resources:
     requests:

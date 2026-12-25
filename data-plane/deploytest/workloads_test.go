@@ -76,6 +76,22 @@ func TestPlatformPodsRunRestrictedWithResources(t *testing.T) {
 	}
 }
 
+// The operators make these pods; a container without a request is the first to go on a full node (D-0299).
+func TestTheOperatorsPodsRequestMemory(t *testing.T) {
+	objects := render(t, minikubeValues)
+	kafka := objects.find(t, "Kafka", "ogcloud")
+	for name, spec := range map[string]any{
+		"Kafka's nodes":            get(objects.find(t, "KafkaNodePool", "nodes"), "spec"),
+		"Strimzi's topic operator": get(kafka, "spec", "entityOperator", "topicOperator"),
+		"Strimzi's user operator":  get(kafka, "spec", "entityOperator", "userOperator"),
+		"PostgreSQL":               get(objects.find(t, "Cluster", "ogcloud-postgres"), "spec"),
+	} {
+		if get(spec, "resources", "requests", "memory") == nil {
+			t.Errorf("%s requests no memory", name)
+		}
+	}
+}
+
 func checkContainer(t *testing.T, where string, container any, long bool) {
 	t.Helper()
 	security := get(container, "securityContext")
