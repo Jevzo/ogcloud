@@ -14,6 +14,7 @@ export interface ServerView {
   groupId: string;
   groupType: ServerViewGroupType;
   profileId: string;
+  runtime: string;
   state: ServerViewState;
   stateSince: string;
   players: number;

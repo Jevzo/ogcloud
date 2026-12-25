@@ -50,7 +50,7 @@ class GroupAdministrationTest(
         val updated = oauth.call("PUT", "$GROUPS/$id", admin, update(version = read, maintenance = true))
         updated.statusCode() shouldBe OK
         oauth.call("PUT", "$GROUPS/$id", admin, update(version = read)).statusCode() shouldBe CONFLICT
-        val proxyProfile = update(version = version(updated), profileId = "velocity-4.3.0")
+        val proxyProfile = update(version = version(updated), profileId = "velocity")
         oauth.call("PUT", "$GROUPS/$id", admin, proxyProfile).statusCode() shouldBe BAD_REQUEST
     }
 
@@ -96,7 +96,7 @@ class GroupAdministrationTest(
             "id" to groupId(),
             "type" to "PROXY",
             "settings" to
-                settings(profileId = "velocity-4.3.0") +
+                settings(profileId = "velocity") +
                 ("resources" to mapOf("memoryRequest" to limit, "memoryLimit" to limit, "cpuRequest" to "500m")),
         )
 

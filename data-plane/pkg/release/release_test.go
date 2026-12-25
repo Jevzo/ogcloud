@@ -93,7 +93,7 @@ func TestPushArgs(t *testing.T) {
 
 func TestRepositories(t *testing.T) {
 	got, err := Repositories(bake(map[string][]string{
-		"velocity-4_3_0": {"ghcr.io/jevzo/ogcloud/velocity:4.3.0-2.0.0"},
+		"velocity": {"ghcr.io/jevzo/ogcloud/velocity:4.4.1-2.0.0"},
 		"api":            {"ghcr.io/jevzo/ogcloud/api:2.0.0"},
 	}))
 	if err != nil {

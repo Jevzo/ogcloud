@@ -34,6 +34,8 @@ data class RuntimeArtifactView(
 
 data class RuntimeProfileView(
     val id: String,
+    /** What people read: the server software and its version, e.g. Paper 26.3. */
+    val name: String,
     val platform: Platform,
     val role: ProfileRole,
     val version: String,
@@ -59,6 +61,7 @@ class RuntimeController(
         RuntimeProfiles.ALL.map { profile ->
             RuntimeProfileView(
                 profile.id,
+                profile.displayName,
                 profile.platform,
                 profile.role,
                 profile.version,

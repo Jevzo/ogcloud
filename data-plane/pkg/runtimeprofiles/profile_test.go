@@ -11,7 +11,7 @@ func TestFind(t *testing.T) {
 	}{
 		{"paper-26.3", PlatformPaper, RoleBackend, true},
 		{"pandaspigot-1.8.8", PlatformPandaSpigot, RoleBackend, true},
-		{"velocity-4.3.0", PlatformVelocity, RoleProxy, true},
+		{"velocity", PlatformVelocity, RoleProxy, true},
 		{"spigot-1.8", "", "", false},
 	}
 	for _, tt := range tests {

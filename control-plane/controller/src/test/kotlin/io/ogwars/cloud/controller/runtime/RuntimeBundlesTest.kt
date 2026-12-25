@@ -89,7 +89,7 @@ class RuntimeBundlesTest {
     fun `the first sync stores every file and publishes the manifest`() {
         bundles.runOnce()
 
-        val manifest = RuntimeBundle.parseFrom(readModels.get(ReadModelKind.RUNTIME_BUNDLE, "velocity-4.3.0"))
+        val manifest = RuntimeBundle.parseFrom(readModels.get(ReadModelKind.RUNTIME_BUNDLE, "velocity"))
         manifest.artifactsList.map { it.path } shouldContainExactly
             listOf("plugins/ViaVersion.jar", "plugins/ogcloud-velocity.jar", "velocity.toml")
         manifest.artifactsList.forEach {
@@ -132,7 +132,7 @@ class RuntimeBundlesTest {
         f.clock.advance(RuntimeProperties().objectCheckInterval)
         bundles.runOnce()
 
-        val manifest = RuntimeBundle.parseFrom(readModels.get(ReadModelKind.RUNTIME_BUNDLE, "velocity-4.3.0"))
+        val manifest = RuntimeBundle.parseFrom(readModels.get(ReadModelKind.RUNTIME_BUNDLE, "velocity"))
         objects.objects.keys shouldContainAll manifest.artifactsList.map { it.objectKey }
         jobs.findActive() shouldBe emptyList()
     }
@@ -141,17 +141,17 @@ class RuntimeBundlesTest {
     fun `a changed plugin gets a new object and running proxies get one rollout`() {
         bundles.runOnce()
         f.request(group(GroupType.PROXY, id = "proxy"))
-        val before = RuntimeBundle.parseFrom(readModels.get(ReadModelKind.RUNTIME_BUNDLE, "velocity-4.3.0")).digest
+        val before = RuntimeBundle.parseFrom(readModels.get(ReadModelKind.RUNTIME_BUNDLE, "velocity")).digest
 
         Files.writeString(pluginsDir.resolve("ogcloud-velocity.jar"), "ogcloud-2")
         bundles.runOnce()
         bundles.runOnce()
 
-        val after = RuntimeBundle.parseFrom(readModels.get(ReadModelKind.RUNTIME_BUNDLE, "velocity-4.3.0")).digest
+        val after = RuntimeBundle.parseFrom(readModels.get(ReadModelKind.RUNTIME_BUNDLE, "velocity")).digest
         (after == before) shouldBe false
         objects.objects.size shouldBe 4
         jobs.findActive().map { it.kind to it.payload[JobKinds.PROFILE_ID] } shouldContainExactly
-            listOf(JobKinds.BUNDLE_ROLLOUT to "velocity-4.3.0")
+            listOf(JobKinds.BUNDLE_ROLLOUT to "velocity")
     }
 
     // A running rollout has replaced servers already, and those got the bundle from before the second change.
@@ -181,7 +181,7 @@ class RuntimeBundlesTest {
         bundles.runOnce()
 
         RuntimeBundle
-            .parseFrom(readModels.get(ReadModelKind.RUNTIME_BUNDLE, "velocity-4.3.0"))
+            .parseFrom(readModels.get(ReadModelKind.RUNTIME_BUNDLE, "velocity"))
             .artifactsList
             .single { it.path == "plugins/ViaVersion.jar" }
             .sha256 shouldBe viaHash
@@ -221,7 +221,7 @@ class RuntimeBundlesTest {
         bundles.runOnce()
 
         objects.objects.keys.none { it.endsWith("ViaVersion.jar") } shouldBe true
-        readModels.get(ReadModelKind.RUNTIME_BUNDLE, "velocity-4.3.0") shouldBe null
+        readModels.get(ReadModelKind.RUNTIME_BUNDLE, "velocity") shouldBe null
     }
 
     @Test

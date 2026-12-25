@@ -35,7 +35,7 @@ class PodAdmissionTest {
                 GroupType.DYNAMIC to "paper-26.3",
                 GroupType.DYNAMIC to "pandaspigot-1.8.8",
                 GroupType.STATIC to "paper-26.3",
-                GroupType.PROXY to "velocity-4.3.0",
+                GroupType.PROXY to "velocity",
             ).forEach { (type, profileId) ->
                 val group = group(type, id = "g-${type.name.lowercase()}", profileId = profileId)
                 val server =

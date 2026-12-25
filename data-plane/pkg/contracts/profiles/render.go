@@ -51,10 +51,10 @@ func RenderKotlin(packageName string, c Catalog) []byte {
 	var b strings.Builder
 	fmt.Fprintf(&b, "// %s\npackage %s\n\n", generatedHeader, packageName)
 	b.WriteString("/** A server platform OgCloud runs, with what differs between platforms. */\nenum class Platform(\n")
-	b.WriteString("    val role: ProfileRole,\n    /** The server directory a runtime bundle's jars go to (D-0079). */\n    val bundleDirectory: String,\n")
+	b.WriteString("    val displayName: String,\n    val role: ProfileRole,\n    /** The server directory a runtime bundle's jars go to (D-0079). */\n    val bundleDirectory: String,\n")
 	b.WriteString("    /** Names OgCloud's own jar for the platform, ogcloud-<integration>.jar. */\n    val integration: String,\n) {\n")
 	for _, entry := range c.Platforms {
-		fmt.Fprintf(&b, "    %s(ProfileRole.%s, %q, %q),\n", entry.kotlinEnum(), strings.ToUpper(entry.Role), entry.Bundle, entry.Integration)
+		fmt.Fprintf(&b, "    %s(%q, ProfileRole.%s, %q, %q),\n", entry.kotlinEnum(), entry.Name, strings.ToUpper(entry.Role), entry.Bundle, entry.Integration)
 	}
 	b.WriteString("}\n\nobject RuntimeProfiles {\n")
 	fmt.Fprintf(&b, "    const val FORWARDING = %q\n    const val MIN_CLIENT_PROTOCOL = %d\n    const val MAX_CLIENT_PROTOCOL = %d\n    const val SERVER_PORT = %d\n\n",

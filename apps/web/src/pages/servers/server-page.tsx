@@ -182,7 +182,7 @@ export function ServerPage() {
                   <GroupLink id={view.groupId} />
                 </DetailRow>
                 <DetailRow label={t("servers.detail.profile")}>
-                  <span className="font-mono text-mono">{view.profileId}</span>
+                  {view.runtime}
                 </DetailRow>
               </Details>
             </Card>

@@ -65,7 +65,7 @@ func TestValidateRejectsInvalidCatalogs(t *testing.T) {
 	const base = "forwarding: bungeeguard\nclientProtocols: {min: 47, max: 777}\nserverPort: 25565\n" + platforms
 	const flags = "jvmFlags: {paper: [-XX:+UseG1GC], velocity: [-XX:+UseG1GC]}\nprofiles:\n"
 	const header = base + flags
-	proxy := "  - {id: velocity-4.3.0, platform: velocity, version: 4.3.0, java: 25, server: " + server(fill, sha256Hex) + "}\n"
+	proxy := "  - {id: velocity, platform: velocity, version: 4.4.1, java: 25, server: " + server(fill, sha256Hex) + "}\n"
 	paper := "  - {id: paper-26.3, platform: paper, version: '26.3', protocol: 777, java: 25, server: " + server(fill, sha256Hex) + "}\n"
 	tests := []struct {
 		name    string
@@ -83,7 +83,7 @@ func TestValidateRejectsInvalidCatalogs(t *testing.T) {
 		{"unknown platform", header + proxy + "  - {id: spigot-1.8, platform: spigot, version: '1.8', protocol: 47, java: 25}\n", "unknown platform"},
 		{"duplicate", header + proxy + paper + paper, "duplicate id"},
 		{"bad id", header + proxy + "  - {id: Paper, platform: paper, version: '26.3', protocol: 777, java: 25}\n", "id must match"},
-		{"proxy with protocol", header + "  - {id: velocity-4.3.0, platform: velocity, version: 4.3.0, protocol: 777, java: 25}\n" + paper, "omit protocol"},
+		{"proxy with protocol", header + "  - {id: velocity, platform: velocity, version: 4.4.1, protocol: 777, java: 25}\n" + paper, "omit protocol"},
 		{"protocol out of range", header + proxy + "  - {id: paper-27.1, platform: paper, version: '27.1', protocol: 800, java: 25}\n", "outside clientProtocols"},
 		{"missing java", header + proxy + "  - {id: paper-26.3, platform: paper, version: '26.3', protocol: 777}\n", "java are required"},
 		{"no proxy", header + paper, "at least one proxy"},

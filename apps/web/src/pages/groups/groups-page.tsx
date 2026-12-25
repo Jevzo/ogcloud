@@ -25,7 +25,6 @@ import { Layers, Plus, Undo2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
-import { monoColumn } from "../../columns.tsx";
 import { DetailRow } from "../../details.tsx";
 import { loadFailure } from "../../errors.ts";
 import { useHeld } from "../../held.ts";
@@ -110,12 +109,13 @@ export function GroupsPage() {
           header: () => t("groups.columns.type"),
           cell: (cell) => t(`groups.type.${cell.getValue()}`),
         }),
-        monoColumn(
-          columns,
-          "profile",
-          t("groups.columns.profile"),
-          (row) => row.view.settings.profileId,
-        ),
+        columns.accessor((row) => row.view.runtime, {
+          id: "runtime",
+          header: () => t("groups.columns.profile"),
+          cell: (cell) => (
+            <span className="text-text-2">{cell.getValue()}</span>
+          ),
+        }),
         ...(canSeeLoad
           ? [
               columns.accessor((row) => row.live?.running, {
@@ -352,9 +352,7 @@ function GroupDrawer({
       <DetailRow label={t("groups.columns.type")}>
         {t(`groups.type.${view.type}`)}
       </DetailRow>
-      <DetailRow label={t("groups.columns.profile")}>
-        <span className="font-mono text-mono">{view.settings.profileId}</span>
-      </DetailRow>
+      <DetailRow label={t("groups.columns.profile")}>{view.runtime}</DetailRow>
       {live === undefined ? null : (
         <>
           <DetailRow label={t("groups.columns.servers")}>

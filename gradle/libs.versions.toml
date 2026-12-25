@@ -29,7 +29,6 @@ fabric8 = "8.0.0"
 springdoc = "3.3.0"
 webauthn4j = "0.32.1.RELEASE"
 playwright = "1.66.0"
-velocity-api = "4.3.0"
 paper-api = "26.3.build.277-stable"
 pandaspigot-api = "1.8.8-R0.1-20251003.170525-12"
 mockbukkit = "4.134.1"
@@ -48,7 +47,7 @@ commons-compress = { module = "org.apache.commons:commons-compress", version.ref
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper-api" }
 mockbukkit = { module = "org.mockbukkit.mockbukkit:mockbukkit-v26.3", version.ref = "mockbukkit" }
-velocity-api = { module = "com.velocitypowered:velocity-api", version.ref = "velocity-api" }
+velocity-api = { module = "com.velocitypowered:velocity-api" }
 viaversion-api = { module = "com.viaversion:viaversion-api", version.ref = "viaversion-api" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 kotlin-allopen-plugin = { module = "org.jetbrains.kotlin:kotlin-allopen", version.ref = "kotlin" }

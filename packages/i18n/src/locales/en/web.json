@@ -559,7 +559,7 @@
     "runtime": {
       "bundle": "Bundle",
       "confirmDescription": "Its servers are replaced onto the current bundle, a batch at a time. It runs as a job under Activity.",
-      "confirmTitle": "Roll out {{id}}?",
+      "confirmTitle": "Roll out {{name}}?",
       "description": "What groups can run. A rollout replaces a runtime's servers after its bundle changed.",
       "empty": "No runtimes yet",
       "emptyDescription": "The controller fills the bundles when it starts.",
@@ -568,10 +568,9 @@
       "java": "Java",
       "profile": "Runtime",
       "rollout": "Roll out",
-      "started": "Rolling out {{id}}; follow it under Activity",
+      "started": "Rolling out {{name}}; follow it under Activity",
       "stored": "Updated",
-      "title": "Runtimes",
-      "version": "Version"
+      "title": "Runtimes"
     },
     "typed": "network"
   },

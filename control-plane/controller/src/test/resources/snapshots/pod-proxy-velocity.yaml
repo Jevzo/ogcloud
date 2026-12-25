@@ -10,7 +10,7 @@ metadata:
     cloud.ogwars.io/server-id: "0192d2c1-1a2b-7c3d-8e4f-123456789abc"
     cloud.ogwars.io/group: "proxy"
     cloud.ogwars.io/group-type: "proxy"
-    cloud.ogwars.io/profile: "velocity-4.3.0"
+    cloud.ogwars.io/profile: "velocity"
     cloud.ogwars.io/role: "proxy"
   name: "proxy-0192d2c11a2b7c3d8e4f123456789abc"
   namespace: "ogcloud-servers"
@@ -47,7 +47,7 @@ spec:
       value: "/var/run/secrets/ogcloud/forwarding/tokens"
     - name: "OGCLOUD_FORWARDING_SECRET_FILE"
       value: "/tmp/ogcloud/forwarding.secret"
-    image: "ghcr.io/jevzo/ogcloud/velocity:4.3.0-2.0.0"
+    image: "ghcr.io/jevzo/ogcloud/velocity:4.4.1-2.0.0"
     name: "server"
     ports:
     - containerPort: 25565
@@ -100,7 +100,7 @@ spec:
     - name: "OGCLOUD_GATEWAY_CA_FILE"
       value: "/var/run/secrets/ogcloud/gateway/ca.crt"
     - name: "OGCLOUD_PROFILE_ID"
-      value: "velocity-4.3.0"
+      value: "velocity"
     image: "ghcr.io/jevzo/ogcloud/template-loader:2.0.0"
     name: "template-loader"
     resources:

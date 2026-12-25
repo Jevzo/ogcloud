@@ -11,5 +11,6 @@ export interface GroupView {
   id: string;
   type: GroupViewType;
   settings: GroupSettings;
+  runtime: string;
   version: number;
 }

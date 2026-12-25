@@ -7,7 +7,7 @@ target design of the v2 rebuild; each section notes what is already built.
 
 - Repository tooling: toolchain, build conventions, contract generators, CI.
 - Contracts: event, node-gateway, template-agent, login and live-state Protobufs; the Kafka topic
-  catalog; the runtime profile catalog (Paper, Folia, Fabric and NeoForge 26.3, PandaSpigot 1.8.8, Velocity 4.3.0,
+  catalog; the runtime profile catalog (Paper, Folia, Fabric and NeoForge 26.3, PandaSpigot 1.8.8, Velocity 4.4.1,
   forwarding in BungeeGuard mode) with Bedrock's Geyser and Floodgate builds; the in-game text format (`contracts/text`, D-0200).
 - Control-plane and data-plane modules, each tested against a real dependency:
 

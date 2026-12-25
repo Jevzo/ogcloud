@@ -173,15 +173,16 @@ profiles:
       minecraft:
         url: https://piston-data.mojang.com/v1/objects/33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c/server.jar
         sha256: d052f14d7a173734fba553711e5b570162e2f2a313267ee31a21b975a679be64
-  - id: velocity-4.3.0
+  # The proxies' id names no version, so a new Velocity needs no change to stored groups (D-0338).
+  - id: velocity
     platform: velocity
-    version: "4.3.0"
+    version: "4.4.1"
     java: 25
     server:
-      build: 44
-      url: https://fill-data.papermc.io/v1/objects/85be73b90f295acd8d5d45a00ad10bac791d4b72b7554172612a89565ebaaa8f/velocity-4.3.0-44.jar
-      sha256: 85be73b90f295acd8d5d45a00ad10bac791d4b72b7554172612a89565ebaaa8f
-      source: https://github.com/PaperMC/Velocity/commit/4d93ece85bb38b80d82aaf5b03bb33c1355bd6b4
+      build: 1
+      url: https://fill-data.papermc.io/v1/objects/b42e65870c967e066c4ec464fcebfa115658facb676e0cce6077116b094e0b78/velocity-4.4.1-1.jar
+      sha256: b42e65870c967e066c4ec464fcebfa115658facb676e0cce6077116b094e0b78
+      source: https://github.com/PaperMC/Velocity/commit/5138b837334144ed45e0584ac96f87c174b7883d
 
 # Third-party plugins in the runtime bundles (D-0079): downloaded by the controller from Modrinth and checked against
 # the pinned SHA-512. `codegen plugins` bumps version, url and sha512 together in the weekly pin PR (D-0082).

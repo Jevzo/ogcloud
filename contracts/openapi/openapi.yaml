@@ -2338,11 +2338,14 @@ components:
           - PROXY
         settings:
           $ref: "#/components/schemas/GroupSettings"
+        runtime:
+          type: string
         version:
           type: integer
           format: int64
       required:
       - id
+      - runtime
       - settings
       - type
       - version
@@ -2885,6 +2888,8 @@ components:
           - PROXY
         profileId:
           type: string
+        runtime:
+          type: string
         state:
           type: string
           enum:
@@ -2930,6 +2935,7 @@ components:
       - maxPlayers
       - players
       - profileId
+      - runtime
       - state
       - stateSince
     PlayerSummary:
@@ -2990,6 +2996,8 @@ components:
       properties:
         id:
           type: string
+        name:
+          type: string
         platform:
           type: string
           enum:
@@ -3025,6 +3033,7 @@ components:
       - artifacts
       - id
       - javaVersion
+      - name
       - platform
       - protocol
       - role

@@ -3,16 +3,17 @@ package io.ogwars.cloud.domain.runtime
 
 /** A server platform OgCloud runs, with what differs between platforms. */
 enum class Platform(
+    val displayName: String,
     val role: ProfileRole,
     /** The server directory a runtime bundle's jars go to (D-0079). */
     val bundleDirectory: String,
     /** Names OgCloud's own jar for the platform, ogcloud-<integration>.jar. */
     val integration: String,
 ) {
-    PAPER(ProfileRole.BACKEND, "plugins", "paper"),
-    FOLIA(ProfileRole.BACKEND, "plugins", "paper"),
-    VELOCITY(ProfileRole.PROXY, "plugins", "velocity"),
-    NEOFORGE(ProfileRole.BACKEND, "mods", "neoforge"),
+    PAPER("Paper", ProfileRole.BACKEND, "plugins", "paper"),
+    FOLIA("Folia", ProfileRole.BACKEND, "plugins", "paper"),
+    VELOCITY("Velocity", ProfileRole.PROXY, "plugins", "velocity"),
+    NEOFORGE("NeoForge", ProfileRole.BACKEND, "mods", "neoforge"),
 }
 
 object RuntimeProfiles {
@@ -25,7 +26,7 @@ object RuntimeProfiles {
         listOf(
             RuntimeProfile("paper-26.3", Platform.PAPER, "26.3", 777, 25),
             RuntimeProfile("folia-26.3", Platform.FOLIA, "26.3", 777, 25),
-            RuntimeProfile("velocity-4.3.0", Platform.VELOCITY, "4.3.0", 0, 25),
+            RuntimeProfile("velocity", Platform.VELOCITY, "4.4.1", 0, 25),
         )
 
     /** The smallest memory limit a group of a platform may set (D-0177). */

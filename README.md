@@ -60,7 +60,7 @@
 | Java players | 1.8 to 26.3 |
 | Bedrock players | 26.60 and newer on phones and PCs, through Geyser ([how it works](docs/runbooks/bedrock.md), off by default) |
 | Servers | Paper, Folia, Fabric and NeoForge 26.3, and PandaSpigot 1.8.8 |
-| Proxy | Velocity 4.3.0 with ViaVersion, ViaBackwards and ViaRewind |
+| Proxy | Velocity 4.4.1 with ViaVersion, ViaBackwards and ViaRewind |
 
 ## How it works
 

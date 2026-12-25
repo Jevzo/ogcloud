@@ -151,7 +151,7 @@ func (r *recorder) Publish(_ context.Context, topic, key string, event proto.Mes
 func gamePod(name, serverID, role, groupType string) *corev1.Pod {
 	profile := "paper-26.3"
 	if role == "proxy" {
-		profile = "velocity-4.3.0"
+		profile = "velocity"
 	}
 	return &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace, UID: types.UID(name + "-uid"), Labels: map[string]string{
 		podlabels.ManagedBy: podlabels.ControllerName, podlabels.ServerId: serverID, podlabels.Group: "lobby",
@@ -445,7 +445,7 @@ func TestTokensOfDeletedOrForeignPodsAreRefused(t *testing.T) {
 		"unknown-role":    func(l map[string]string) { l[podlabels.Role] = "admin" },
 		"unknown-type":    func(l map[string]string) { l[podlabels.GroupType] = "weird" },
 		"unknown-profile": func(l map[string]string) { l[podlabels.Profile] = "spigot-1.0" },
-		"role-vs-profile": func(l map[string]string) { l[podlabels.Profile] = "velocity-4.3.0" },
+		"role-vs-profile": func(l map[string]string) { l[podlabels.Profile] = "velocity" },
 	} {
 		pod := gamePod(name, "s-"+name, "backend", "dynamic")
 		change(pod.Labels)

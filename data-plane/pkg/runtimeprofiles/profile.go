@@ -19,7 +19,7 @@ type Profile struct {
 	ID       string
 	Platform Platform
 	Role     Role
-	// Version is the platform's own version, e.g. "26.3" for Paper or "4.3.0" for Velocity.
+	// Version is the platform's own version, e.g. "26.3" for Paper or "4.4.1" for Velocity.
 	Version string
 	// Protocol is the native Minecraft protocol number of a backend; 0 for proxies.
 	Protocol    int

@@ -38,7 +38,7 @@ export const GroupSettingsFields = withFieldGroup({
       return minimum == null
         ? t("groups.form.memoryLimitHint")
         : t("groups.form.memoryLimitHintMinimum", {
-            profile: profile?.id,
+            profile: profile?.name,
             minimum: memoryQuantity(minimum),
           });
     };
@@ -62,7 +62,7 @@ export const GroupSettingsFields = withFieldGroup({
                 options={[
                   ...offered.map((profile) => ({
                     value: profile.id,
-                    label: profile.id,
+                    label: profile.name,
                     hint: t("groups.form.profileJava", {
                       java: profile.javaVersion,
                     }),

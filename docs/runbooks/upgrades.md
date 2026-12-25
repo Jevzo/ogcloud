@@ -113,6 +113,10 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
   - `GET /api/v1/jobs/{id}` and `GET /api/v1/groups/{id}/crash-loop` are gone; the job list and the overview say the
     same. A group's active template is in its template list alone, runtime artifacts lose their download address, and
     resuming a crash-looping group or asking for a link code answers without a body.
+- Upgrading from 2.0.0-alpha.12 or older renames the proxies' runtime profile from `velocity-4.3.0` to `velocity` (D-0338).
+  Migration V8 moves the groups. The new gateway no longer knows the proxies that already run, so they lose their
+  connection to it and are replaced; their players are disconnected, and nobody can join for two or three minutes. Scripts
+  that create proxy groups name the new profile.
 - Upgrading a k3s install (`deploy/k3s/install.sh`) from 2.0.0-alpha.10 or older: Traefik's and the load balancer's
   Services no longer open node ports, which answered from the internet past `ufw` (D-0290). Kubernetes keeps the ports
   a Service already has, so close them once, after the upgrade:

@@ -21,22 +21,15 @@ export function RuntimeCard({ anchor }: { anchor: string }) {
   const canWrite = useCan("network:write");
   const runtime = useRuntimeList();
   const rollout = useRuntimeRollout();
-  const pending = usePendingAction<"rollout", string>();
-  const id = pending.target ?? "";
+  const pending = usePendingAction<"rollout", RuntimeProfileView>();
+  const name = pending.target?.name ?? "";
 
   const profileColumns = useMemo(
     () =>
       columns.columns([
-        columns.accessor("id", {
+        columns.accessor("name", {
           header: () => t("network.runtime.profile"),
-          cell: (cell) => (
-            <span className="font-mono text-mono font-label">
-              {cell.getValue()}
-            </span>
-          ),
-        }),
-        columns.accessor("version", {
-          header: () => t("network.runtime.version"),
+          cell: (cell) => <span className="font-label">{cell.getValue()}</span>,
         }),
         columns.accessor("javaVersion", {
           header: () => t("network.runtime.java"),
@@ -83,7 +76,7 @@ export function RuntimeCard({ anchor }: { anchor: string }) {
                   {
                     label: t("network.runtime.rollout"),
                     icon: RefreshCw,
-                    onPress: () => pending.open("rollout", profile.id),
+                    onPress: () => pending.open("rollout", profile),
                   },
                 ],
                 menu: [
@@ -91,7 +84,7 @@ export function RuntimeCard({ anchor }: { anchor: string }) {
                     {
                       label: t("network.runtime.rollout"),
                       icon: RefreshCw,
-                      onSelect: () => pending.open("rollout", profile.id),
+                      onSelect: () => pending.open("rollout", profile),
                     },
                   ],
                 ],
@@ -110,14 +103,17 @@ export function RuntimeCard({ anchor }: { anchor: string }) {
       <RollDialog
         open={pending.isOpen("rollout")}
         onOpenChange={pending.onOpenChange}
-        title={t("network.runtime.confirmTitle", { id })}
+        title={t("network.runtime.confirmTitle", { name })}
         description={t("network.runtime.confirmDescription")}
         confirmLabel={t("network.runtime.rollout")}
         onConfirm={(batchSize) =>
           rollout
-            .mutateAsync({ profileId: id, data: { batchSize } })
+            .mutateAsync({
+              profileId: pending.target?.id ?? "",
+              data: { batchSize },
+            })
             .then(
-              () => toast({ message: t("network.runtime.started", { id }) }),
+              () => toast({ message: t("network.runtime.started", { name }) }),
               keepOpen,
             )
         }

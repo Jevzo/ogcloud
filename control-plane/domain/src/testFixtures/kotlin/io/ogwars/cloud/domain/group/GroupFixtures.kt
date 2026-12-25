@@ -20,4 +20,4 @@ fun group(
     profileId: String = defaultProfile(type),
 ) = Group(GroupId(id), type, profileId, scaling, drainTimeout, maintenance)
 
-fun defaultProfile(type: GroupType) = if (type == GroupType.PROXY) "velocity-4.3.0" else "paper-26.3"
+fun defaultProfile(type: GroupType) = if (type == GroupType.PROXY) "velocity" else "paper-26.3"

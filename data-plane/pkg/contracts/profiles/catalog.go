@@ -19,7 +19,7 @@ var (
 	platformNamePattern = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
 	namePattern         = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 	licensePattern      = regexp.MustCompile(`^[A-Za-z0-9.+-]+$`)
-	idPattern           = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9.]+)+$`)
+	idPattern           = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9.]+)*$`)
 	pluginPattern       = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 	sha512Pattern       = regexp.MustCompile(`^[0-9a-f]{128}$`)
 	filePattern         = regexp.MustCompile(`^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`)
