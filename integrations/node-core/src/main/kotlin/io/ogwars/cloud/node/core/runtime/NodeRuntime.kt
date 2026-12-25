@@ -139,6 +139,7 @@ abstract class NodeRuntime(
     }
 
     private fun heartbeat() {
+        if (!platform.takesPlayers()) return
         val sample = platform.sample()
         val heartbeat =
             Heartbeat

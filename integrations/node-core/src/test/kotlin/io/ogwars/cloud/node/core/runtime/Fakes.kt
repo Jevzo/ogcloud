@@ -93,7 +93,11 @@ open class FakePlatform : NodePlatform {
     @Volatile
     var permissionChecked: (UUID) -> Unit = {}
 
+    var loading = false
+
     override fun onlinePlayers() = players.toList()
+
+    override fun takesPlayers() = !loading
 
     override fun sample() = sample
 

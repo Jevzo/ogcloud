@@ -13,6 +13,10 @@ class TickWindow(
     private var count = 0
     private var next = 0
 
+    /** Whether the server has ticked: until then it loads its worlds and lets nobody in. */
+    @get:Synchronized
+    val started: Boolean get() = count > 0
+
     @Synchronized
     fun record(durationMillis: Double) {
         ends[next] = nanoTime()

@@ -67,6 +67,18 @@ class ServerRuntimeTest {
         heartbeat.tps shouldBe 19.9
     }
 
+    // The first heartbeat makes the server RUNNING, and players sent to one still loading its worlds were cut off.
+    @Test
+    fun `a server that takes no players yet sends no heartbeat`() {
+        platform.loading = true
+        scheduler.runAll()
+        session.sent.none { it.hasHeartbeat() } shouldBe true
+
+        platform.loading = false
+        scheduler.runAll()
+        session.sent.count { it.hasHeartbeat() } shouldBe 1
+    }
+
     @Test
     fun `server requests complete with the new id or fail in the catalog's words`() {
         session.result = ServerCommandResult.newBuilder().setServerId("s-2").build()

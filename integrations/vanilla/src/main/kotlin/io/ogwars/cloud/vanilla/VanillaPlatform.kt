@@ -28,6 +28,8 @@ class VanillaPlatform(
     override fun onlinePlayers(): List<OnlinePlayer> =
         players.online().map { OnlinePlayer(it.uuid, players.name(it), serverId) }
 
+    override fun takesPlayers() = ticks.started
+
     override fun sample(): HeartbeatSample {
         val memory = Runtime.getRuntime()
         return HeartbeatSample(

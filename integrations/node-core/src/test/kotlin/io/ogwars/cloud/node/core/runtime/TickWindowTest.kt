@@ -20,6 +20,10 @@ class TickWindowTest {
     fun `a server without ticks yet reports full speed`() {
         sampler.tps() shouldBe 20.0
         sampler.mspt() shouldBe 0.0
+        sampler.started shouldBe false
+
+        tick(50, 12.0)
+        sampler.started shouldBe true
     }
 
     @Test

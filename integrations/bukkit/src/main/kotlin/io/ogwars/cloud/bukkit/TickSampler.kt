@@ -9,6 +9,9 @@ import org.bukkit.plugin.Plugin
 
 /** A server's tick rate and time per tick, for heartbeats. */
 interface TickSource {
+    /** Whether the server has ticked, so that players can join. */
+    val started: Boolean
+
     fun tps(): Double
 
     fun mspt(): Double
@@ -26,6 +29,8 @@ class TickSampler(
 
     @EventHandler(priority = EventPriority.MONITOR)
     fun onTickEnd(event: ServerTickEndEvent) = window.record(event.tickDuration)
+
+    override val started get() = window.started
 
     override fun tps() = window.tps()
 
