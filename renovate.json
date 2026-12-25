@@ -109,6 +109,14 @@
       "allowedVersions": "!/\\+\\d{6,}/"
     },
     {
+      "description": "No alert names a hole in Java itself, so its base images do not wait for their age (D-0339)",
+      "matchPackageNames": [
+        "eclipse-temurin",
+        "gcr.io/distroless/java25-debian13"
+      ],
+      "minimumReleaseAge": null
+    },
+    {
       "description": "Hetzner's k3s, its cluster autoscaler and the k3s the tests run stay on one Kubernetes minor (D-0255, D-0302); raise it by hand for all three",
       "matchDepNames": [
         "k3s-io/k3s",
