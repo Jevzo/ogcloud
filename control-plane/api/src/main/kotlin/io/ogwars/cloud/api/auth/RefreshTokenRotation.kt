@@ -32,6 +32,8 @@ class RefreshTokenRotation(
     override fun save(authorization: OAuth2Authorization) = transactions.executeWithoutResult { store(authorization) }
 
     private fun store(authorization: OAuth2Authorization) {
+        // Signed out: Spring would keep the login, marked, in the list of signed-in devices until its tokens' end.
+        if (authorization.isOver()) return delegate.remove(authorization)
         // Revoked while its code or refresh token was being redeemed: storing it would bring the login back.
         if (authorization.belongsToLogin() && !locked(authorization.id)) {
             throw OAuth2AuthenticationException(OAuth2ErrorCodes.INVALID_GRANT)
@@ -71,6 +73,9 @@ class RefreshTokenRotation(
     /** A sign-in is stored first with its code alone, so one that has an access token was stored before. */
     private fun OAuth2Authorization.belongsToLogin() =
         authorizationGrantType == AuthorizationGrantType.AUTHORIZATION_CODE && accessToken != null
+
+    /** Its last means of getting a token was revoked, by its app or because its code was presented twice. */
+    private fun OAuth2Authorization.isOver() = (refreshToken ?: accessToken)?.isInvalidated == true
 
     private fun rotatedAway(
         token: String,
