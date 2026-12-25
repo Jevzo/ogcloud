@@ -15,11 +15,16 @@ import java.util.concurrent.ConcurrentHashMap
 internal class RegionTicks(
     private val samples: RegionSamples = RegionSamples(STALE_AFTER),
 ) : TickSource {
+    @Volatile
+    override var started = false
+        private set
+
     override fun tps() = samples.tps()
 
     override fun mspt() = samples.mspt()
 
     override fun start(plugin: Plugin) {
+        plugin.server.globalRegionScheduler.run(plugin) { started = true }
         plugin.server.globalRegionScheduler.runAtFixedRate(plugin, { refresh(plugin) }, PERIOD_TICKS, PERIOD_TICKS)
     }
 
