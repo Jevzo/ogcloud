@@ -41,6 +41,7 @@ class AuditLogTest(
     @Autowired private val templates: TemplateVersionStore,
     @Autowired private val players: PlayerStore,
     @Autowired private val sessions: SessionStore,
+    @Autowired private val trail: AuditTrail,
     @Autowired entities: PublicKeyCredentialUserEntityRepository,
     @Autowired credentials: UserCredentialRepository,
 ) {
@@ -133,6 +134,34 @@ class AuditLogTest(
     }
 
     @Test
+    fun `a command is audited as it was sent, and none goes past the log`() {
+        val group = existingGroup()
+
+        fun run(line: String) =
+            oauth
+                .call("POST", "$API/commands", owner, mapOf("target" to "GROUP", "id" to group, "command" to line))
+                .statusCode()
+
+        run(" ".repeat(AuditTrail.MAX_DETAIL) + "/op Stranger") shouldBe ACCEPTED
+        entry("groups", group)["metadata"] shouldBe mapOf("command" to "op Stranger")
+
+        run("op Stranger\u0000") shouldBe BAD_REQUEST
+        run("say " + "a".repeat(AuditTrail.MAX_DETAIL)) shouldBe BAD_REQUEST
+        entries("groups", group).size shouldBe 1
+    }
+
+    @Test
+    fun `what the database cannot store does not cost the entry`() {
+        val target = UUID.randomUUID()
+        val cutInTwo = "a".repeat(AuditTrail.MAX_DETAIL - 1) + "\uD83D\uDE00"
+
+        trail.record(Actor.system("test"), "POST /test", "tests", "$target", mapOf("a" to "x\u0000y", "b" to cutInTwo))
+
+        entry("tests", target)["metadata"] shouldBe
+            mapOf("a" to "x\uFFFDy", "b" to "a".repeat(AuditTrail.MAX_DETAIL - 1) + "?\u2026")
+    }
+
+    @Test
     fun `a sign-in counts once per login, and new second factors are named`() {
         val user = testUsers.create("viewer")
         val verifier = "verifier-${UUID.randomUUID()}-${UUID.randomUUID()}"
@@ -188,6 +217,7 @@ class AuditLogTest(
         const val OK = 200
         const val CREATED = 201
         const val ACCEPTED = 202
+        const val BAD_REQUEST = 400
         const val NO_CONTENT = 204
     }
 }
