@@ -16,6 +16,13 @@
   <img alt="Go" src="https://img.shields.io/badge/Go-Load%20Balancer-00ADD8?style=for-the-badge&logo=go&logoColor=white" />
 </p>
 
+> [!IMPORTANT]
+> **OgCloud 1.x is discontinued.** This branch gets no new features, no fixes and no security updates.
+>
+> OgCloud 2 is a rewrite from scratch and lives on the **[`v2` branch](https://github.com/Jevzo/ogcloud/tree/v2)**. Please
+> look there: [what it does, how to try it and what is coming](https://github.com/Jevzo/ogcloud/tree/v2#readme), and its
+> [releases](https://github.com/Jevzo/ogcloud/releases).
+
 ---
 
 ## :brain: What We Are
@@ -35,12 +42,14 @@ Repository: https://github.com/Jevzo/ogcloud
 
 ## :test_tube: Development Status
 
-OgCloud is still actively in development.
+OgCloud 1.x has reached its end. The code, images and packages stay available, but nobody maintains them, so do not
+start a new network on them. If you run 1.x today, plan to move.
 
-Current status: **beta and production-ready** for teams comfortable with Kubernetes operations and iterative releases.
+All work goes into [OgCloud 2](https://github.com/Jevzo/ogcloud/tree/v2), currently in alpha. It has a new API, plugin API
+and data model and takes over no data from 1.x; a guide for moving comes with its documentation site. It replaces 1.x on
+this branch with the 2.0 release.
 
-Planned roadmap: support multiple Minecraft versions in a single cluster through protocol-based routing at the load
-balancer, with plugin-side translation.
+Everything below describes 1.x.
 
 ## :bulb: Why OgCloud
 
@@ -83,7 +92,6 @@ For serious Minecraft networks, the gap is clear: OgCloud is built as a modern c
 - :mailbox_with_mail: Kafka + Redis + MongoDB integration
 - :electric_plug: Paper and Velocity plugin APIs
 - :bricks: Helm charts split by concern: infra, platform, dashboard
-- :motorway: Planned: multi-version network support (single cluster, protocol-aware routing + plugin translation)
 
 ---
 
