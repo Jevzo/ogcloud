@@ -4,24 +4,37 @@ import io.ogwars.cloud.api.auth.FirstPartyClients
 import io.ogwars.cloud.apitest.ApiTest
 import io.ogwars.cloud.apitest.OAuthHttp
 import io.ogwars.cloud.apitest.TestUsers
+import io.ogwars.cloud.domain.audit.Actor
+import io.ogwars.cloud.domain.audit.ActorType
 import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.ApiPermission
 import io.ogwars.cloud.domain.user.BuiltInRole
+import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.security.crypto.password.PasswordEncoder
+import org.springframework.transaction.support.TransactionTemplate
+import java.net.http.HttpResponse
+import java.util.concurrent.CompletableFuture
+import kotlin.time.Duration.Companion.seconds
 
 @ApiTest
 class OAuthClientAdministrationTest(
     @LocalServerPort port: Int,
     @Autowired users: WebUserStore,
     @Autowired passwords: PasswordEncoder,
+    @Autowired private val management: OAuthClientManagement,
+    @Autowired private val transactions: TransactionTemplate,
+    @Autowired private val jdbc: JdbcClient,
 ) {
     private val oauth = OAuthHttp(port)
     private val testUsers = TestUsers(users, passwords)
-    private val ownerToken = testUsers.token(testUsers.create(BuiltInRole.OWNER.id))
+    private val owner = testUsers.create(BuiltInRole.OWNER.id)
+    private val ownerToken = testUsers.token(owner)
 
     @Test
     fun `owners create machine clients whose secret works once shown`() {
@@ -47,8 +60,8 @@ class OAuthClientAdministrationTest(
 
         oauth.call("POST", CLIENTS, managerToken, client(listOf("groups:read"))).statusCode() shouldBe FORBIDDEN
         val clientId = oauth.json(oauth.call("POST", CLIENTS, ownerToken, client(listOf("groups:read"))))["clientId"]
-        oauth.call("PUT", "$CLIENTS/$clientId", managerToken, client(listOf("groups:read"))).statusCode() shouldBe
-            FORBIDDEN
+        val change = client(listOf("groups:read")) + ("version" to 0)
+        oauth.call("PUT", "$CLIENTS/$clientId", managerToken, change).statusCode() shouldBe FORBIDDEN
         oauth.call("POST", "$CLIENTS/$clientId/secret", managerToken).statusCode() shouldBe FORBIDDEN
         oauth.call("DELETE", "$CLIENTS/$clientId", managerToken).statusCode() shouldBe FORBIDDEN
         oauth.call("POST", CLIENTS, ownerToken, client(listOf("not-a-permission"))).statusCode() shouldBe BAD_REQUEST
@@ -83,7 +96,8 @@ class OAuthClientAdministrationTest(
         val created = oauth.json(oauth.call("POST", CLIENTS, ownerToken, client(listOf("groups:read"))))
         val clientId = created["clientId"] as String
 
-        oauth.call("PUT", "$CLIENTS/$clientId", ownerToken, client(listOf("npcs:read"))).statusCode() shouldBe OK
+        val change = client(listOf("npcs:read")) + ("version" to 0)
+        oauth.json(oauth.call("PUT", "$CLIENTS/$clientId", ownerToken, change))["version"] shouldBe 1
 
         oauth
             .clientCredentials(
@@ -94,6 +108,56 @@ class OAuthClientAdministrationTest(
             BAD_REQUEST
         oauth.clientCredentials(clientId, created["clientSecret"] as String, listOf("npcs:read")).statusCode() shouldBe
             OK
+    }
+
+    @Test
+    fun `a form from before somebody else's save is refused`() {
+        val clientId = oauth.json(oauth.call("POST", CLIENTS, ownerToken, client(listOf("groups:read"))))["clientId"]
+        val change = client(listOf("npcs:read")) + ("version" to 0)
+
+        oauth.call("PUT", "$CLIENTS/$clientId", ownerToken, change).statusCode() shouldBe OK
+
+        oauth.call("PUT", "$CLIENTS/$clientId", ownerToken, change).statusCode() shouldBe CONFLICT
+    }
+
+    // Both write the whole client, so a rename that had read it before brought the replaced secret back.
+    @Test
+    fun `a rename during a rotation keeps the new secret`() {
+        val created = oauth.json(oauth.call("POST", CLIENTS, ownerToken, client(listOf("groups:read"))))
+        val clientId = created["clientId"] as String
+        val rename = mapOf("name" to "Renamed", "scopes" to listOf("groups:read"), "version" to 0)
+        lateinit var renamed: CompletableFuture<HttpResponse<String>>
+
+        val rotated =
+            transactions.execute {
+                val credentials = management.rotateSecret(Actor(ActorType.USER, owner.id.toString()), clientId)
+                renamed = CompletableFuture.supplyAsync { oauth.call("PUT", "$CLIENTS/$clientId", ownerToken, rename) }
+                runBlocking { eventually(10.seconds) { waitingForALock() shouldBe 1 } }
+                credentials
+            }
+
+        renamed.get().statusCode() shouldBe OK
+        val secrets = listOf(created["clientSecret"] as String, checkNotNull(rotated).clientSecret)
+        secrets.map { oauth.clientCredentials(clientId, it, listOf("groups:read")).statusCode() } shouldBe
+            listOf(UNAUTHORIZED, OK)
+    }
+
+    private fun waitingForALock(): Int =
+        jdbc
+            .sql(
+                """
+                select count(*) from pg_stat_activity
+                where wait_event_type = 'Lock' and query like '%oauth2_registered_client%'
+                """.trimIndent(),
+            ).query(Int::class.java)
+            .single()
+
+    @Test
+    fun `names no column could hold are refused`() {
+        listOf("x".repeat(201), "CI\u0000", "  ").forEach { name ->
+            val named = mapOf("name" to name, "scopes" to listOf("groups:read"))
+            oauth.call("POST", CLIENTS, ownerToken, named).statusCode() shouldBe BAD_REQUEST
+        }
     }
 
     @Test

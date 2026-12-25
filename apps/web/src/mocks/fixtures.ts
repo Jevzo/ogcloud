@@ -67,6 +67,7 @@ export const me: MeView = {
   email: "mira@ogwars.io",
   roleId: "owner",
   permissions: ALL_PERMISSIONS,
+  minecraftLinkMissing: false,
   linkedPlayerUuid: "5f1c2a9e-3b7d-4e8f-a1c2-9d8e7f6a5b4c",
   linkedPlayerName: "mira",
   totpEnabled: true,
@@ -1017,6 +1018,7 @@ export const oauthClients: OAuthClientView[] = [
     scopes: [],
     firstParty: true,
     createdAt: minutesAgo(214 * 24 * 60),
+    version: 3,
   },
   {
     clientId: "ogcloud-desktop",
@@ -1024,6 +1026,7 @@ export const oauthClients: OAuthClientView[] = [
     scopes: [],
     firstParty: true,
     createdAt: minutesAgo(214 * 24 * 60),
+    version: 3,
   },
   {
     clientId: "ogcloud-grafana",
@@ -1031,6 +1034,7 @@ export const oauthClients: OAuthClientView[] = [
     scopes: [],
     firstParty: true,
     createdAt: minutesAgo(214 * 24 * 60),
+    version: 3,
   },
   {
     clientId: "oc_2f6b9d1c8e4a",
@@ -1038,6 +1042,7 @@ export const oauthClients: OAuthClientView[] = [
     scopes: ["overview:read", "servers:read", "players:read", "players:write"],
     firstParty: false,
     createdAt: minutesAgo(33 * 24 * 60),
+    version: 3,
   },
   {
     clientId: "oc_7a3e5c0b9f12",
@@ -1045,6 +1050,7 @@ export const oauthClients: OAuthClientView[] = [
     scopes: ["groups:read", "templates:read", "templates:write"],
     firstParty: false,
     createdAt: minutesAgo(9 * 24 * 60),
+    version: 3,
   },
 ];
 

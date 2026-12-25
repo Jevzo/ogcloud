@@ -23,7 +23,7 @@ export function LinkRequired({ me }: { me: MeView }) {
     <main className="grid min-h-screen place-items-center p-6">
       <Card className="flex w-full max-w-md flex-col gap-4 p-6">
         <img src={mascot} alt="" className="size-20 self-center" />
-        {me.linkedPlayerUuid === null ? (
+        {me.minecraftLinkMissing ? (
           <>
             <div className="text-center">
               <h1 className="text-title">{t("link.title")}</h1>

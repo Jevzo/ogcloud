@@ -6,7 +6,15 @@
  */
 
 export interface UpdateUserRequest {
+  /**
+     * @minLength 3
+     * @maxLength 32
+     */
   username: string;
+  /**
+     * @minLength 1
+     * @maxLength 254
+     */
   email: string;
   roleId: string;
   enabled: boolean;

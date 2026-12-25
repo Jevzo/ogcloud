@@ -4,6 +4,7 @@ import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.domain.store.Revisioned
+import io.ogwars.cloud.domain.user.AccountNames
 import io.ogwars.cloud.domain.user.ApiPermission
 import io.ogwars.cloud.domain.user.Role
 import io.swagger.v3.oas.annotations.media.Schema
@@ -29,11 +30,13 @@ data class RoleView(
 data class CreateRoleRequest(
     @field:Schema(pattern = Role.ID_PATTERN)
     val id: String,
+    @field:Schema(minLength = 1, maxLength = AccountNames.MAX_NAME)
     val name: String,
     val permissions: List<String>,
 )
 
 data class UpdateRoleRequest(
+    @field:Schema(minLength = 1, maxLength = AccountNames.MAX_NAME)
     val name: String,
     val permissions: List<String>,
     val version: Long,

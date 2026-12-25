@@ -1,9 +1,14 @@
 package io.ogwars.cloud.api.auth
 
 import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.security.core.Authentication
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService
+import org.springframework.security.web.authentication.WebAuthenticationDetails
 import org.springframework.session.FindByIndexNameSessionRepository
 import org.springframework.session.Session
 import org.springframework.stereotype.Component
+import org.springframework.transaction.annotation.Transactional
+import java.security.Principal
 import java.time.Instant
 import java.util.UUID
 
@@ -16,6 +21,8 @@ data class ActiveLogin(
     /** When its tokens were last issued, which a refresh renews. */
     val lastActiveAt: Instant?,
     val expiresAt: Instant?,
+    /** Where it was signed in from; only [Logins.stored] reads it. */
+    val address: String? = null,
 )
 
 /** A finished sign-in, which has its tokens and so all its times. */
@@ -45,6 +52,7 @@ data class SignedInLogin(
 class Logins(
     private val jdbc: JdbcClient,
     private val sessions: FindByIndexNameSessionRepository<out Session>,
+    private val authorizations: OAuth2AuthorizationService,
 ) {
     fun revokeUser(userId: UUID) {
         // Users sign in with their id as the principal name (WebUserDetails).
@@ -58,7 +66,14 @@ class Logins(
     }
 
     /** Every authorization stored for the user, sign-ins still in progress included (D-0107). */
-    fun stored(userId: UUID): List<ActiveLogin> = query(userId, completedOnly = false)
+    fun stored(userId: UUID): List<ActiveLogin> =
+        query(userId, completedOnly = false).map { it.copy(address = addressOf(it.id)) }
+
+    /** Spring keeps who signed in, and from where, with the login. */
+    private fun addressOf(id: String): String? {
+        val login = authorizations.findById(id)?.getAttribute<Any>(Principal::class.java.name) as? Authentication
+        return (login?.details as? WebAuthenticationDetails)?.remoteAddress
+    }
 
     /** The user's finished sign-ins, newest activity first (D-0213). */
     fun signedIn(userId: UUID): List<SignedInLogin> = query(userId, completedOnly = true).map(SignedInLogin::of)
@@ -109,6 +124,17 @@ class Logins(
                     rs.getTimestamp("expires_at")?.toInstant(),
                 )
             }.list()
+
+    /** Deletes a client with its logins and consents. */
+    @Transactional
+    fun removeClient(registeredClientId: String) {
+        revokeClient(registeredClientId)
+        jdbc
+            .sql("delete from oauth2_authorization_consent where registered_client_id = :id")
+            .param("id", registeredClientId)
+            .update()
+        jdbc.sql("delete from oauth2_registered_client where id = :id").param("id", registeredClientId).update()
+    }
 
     fun revokeClient(registeredClientId: String) {
         jdbc

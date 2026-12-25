@@ -15,4 +15,6 @@ export interface ActiveLogin {
   lastActiveAt?: string | null;
   /** @nullable */
   expiresAt?: string | null;
+  /** @nullable */
+  address?: string | null;
 }

@@ -203,6 +203,7 @@ export const placeholderClient: OAuthClientView = {
   scopes: ["servers:read"],
   firstParty: false,
   createdAt: AT,
+  version: 0,
 };
 
 export const placeholderTemplate: TemplateVersionView = {
@@ -284,6 +285,7 @@ export const placeholderMe: MeView = {
   email: "admin@example.com",
   roleId: "admin",
   permissions: [],
+  minecraftLinkMissing: false,
   linkedPlayerUuid: null,
   linkedPlayerName: null,
   totpEnabled: false,

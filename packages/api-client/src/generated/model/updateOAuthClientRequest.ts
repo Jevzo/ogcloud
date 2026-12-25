@@ -5,7 +5,12 @@
  * OpenAPI spec version: v1
  */
 
-export interface OAuthClientRequest {
+export interface UpdateOAuthClientRequest {
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
   name: string;
   scopes: string[];
+  version: number;
 }

@@ -88,14 +88,17 @@ class Privacy(
         if (sessions.get(uuid) != null) throw ConflictException("Player $uuid is online; erase them once they leave")
         val pseudonym = pseudonymizer.pseudonym(uuid.toString())
         val names = setOfNotNull(players.find(uuid)?.name)
-        // Gone first: an offline player's profile is rewritten at their next login anyway.
+        val stored =
+            transactions.execute {
+                val deleted = players.delete(uuid)
+                val pseudonymised = pseudonyms.pseudonymise(uuid.toString(), pseudonym, names)
+                (deleted || pseudonymised > 0).also {
+                    if (it) recordErasure(actor, "POST $PRIVACY$PLAYER$ERASURE", uuid.toString(), pseudonym)
+                }
+            }
+        // Last, since the controller writes it from the database; also when an attempt before got no further.
         readModels.delete(ReadModelKind.PLAYER_PROFILE, uuid.toString())
-        transactions.executeWithoutResult {
-            val deleted = players.delete(uuid)
-            val pseudonymised = pseudonyms.pseudonymise(uuid.toString(), pseudonym, names)
-            if (!deleted && pseudonymised == 0) throw NoSuchElementException("Nothing is stored about player $uuid")
-            recordErasure(actor, "POST $PRIVACY$PLAYER$ERASURE", uuid.toString(), pseudonym)
-        }
+        if (stored != true) throw NoSuchElementException("Nothing is stored about player $uuid")
     }
 
     fun exportUser(

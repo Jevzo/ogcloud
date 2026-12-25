@@ -8,6 +8,10 @@
 export interface CreateRoleRequest {
   /** @pattern ^[a-z][a-z0-9-]{0,30}$ */
   id: string;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
   name: string;
   permissions: string[];
 }

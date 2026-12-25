@@ -6,5 +6,6 @@
  */
 
 export interface PasswordRequest {
+  /** @minLength 12 */
   password: string;
 }

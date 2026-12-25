@@ -23,6 +23,7 @@ import type {
   ChangePasswordRequest,
   ConsoleCommandRequest,
   CreateGroupRequest,
+  CreateOAuthClientRequest,
   CreatePermissionGroupRequest,
   CreateRoleRequest,
   CreateUserRequest,
@@ -45,7 +46,6 @@ import type {
   NpcSettings,
   NpcView,
   OAuthClientCredentials,
-  OAuthClientRequest,
   OAuthClientView,
   OverviewView,
   PageAuditEntryView,
@@ -88,6 +88,7 @@ import type {
   TransferRequest,
   UpdateGroupRequest,
   UpdateNetworkSettingsRequest,
+  UpdateOAuthClientRequest,
   UpdatePermissionGroupRequest,
   UpdateRoleRequest,
   UpdateUserRequest,
@@ -116,7 +117,7 @@ export const getPermissionGroupUpdateResponseMock = (overrideResponse: Partial<E
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }}, version: faker.number.int(), ...overrideResponse})
 
-export const getOauthClientUpdateResponseMock = (overrideResponse: Partial<Extract<OAuthClientView, object>> = {}): OAuthClientView => ({clientId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), scopes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), firstParty: faker.datatype.boolean(), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
+export const getOauthClientUpdateResponseMock = (overrideResponse: Partial<Extract<OAuthClientView, object>> = {}): OAuthClientView => ({clientId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), scopes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), firstParty: faker.datatype.boolean(), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', version: faker.number.int(), ...overrideResponse})
 
 export const getNpcGetResponseSkinViewMock = (overrideResponse: Partial<SkinView> = {}): SkinView => ({...{texture: faker.string.alpha({length: {min: 10, max: 20}}), signature: faker.string.alpha({length: {min: 10, max: 20}})}, ...overrideResponse});
 
@@ -188,7 +189,7 @@ export const getPermissionGroupCreateResponseMock = (overrideResponse: Partial<E
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }}, version: faker.number.int(), ...overrideResponse})
 
-export const getOauthClientListResponseMock = (overrideResponse?: OAuthClientView[]): OAuthClientView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({clientId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), scopes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), firstParty: faker.datatype.boolean(), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})))
+export const getOauthClientListResponseMock = (overrideResponse?: OAuthClientView[]): OAuthClientView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({clientId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), scopes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), firstParty: faker.datatype.boolean(), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', version: faker.number.int()})))
 
 export const getOauthClientCreateResponseMock = (overrideResponse: Partial<Extract<OAuthClientCredentials, object>> = {}): OAuthClientCredentials => ({clientId: faker.string.alpha({length: {min: 10, max: 20}}), clientSecret: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), scopes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), ...overrideResponse})
 
@@ -218,7 +219,7 @@ export const getNetworkAcceptEulaResponseMock = (overrideResponse: Partial<Extra
 
 export const getMeStartTotpResponseMock = (overrideResponse: Partial<Extract<TotpEnrollment, object>> = {}): TotpEnrollment => ({secret: faker.string.alpha({length: {min: 10, max: 20}}), uri: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
-export const getMeConfirmMinecraftLinkResponseMock = (overrideResponse: Partial<Extract<MeView, object>> = {}): MeView => ({id: faker.string.uuid(), username: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), roleId: faker.string.alpha({length: {min: 10, max: 20}}), permissions: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), linkedPlayerUuid: faker.helpers.arrayElement([faker.string.uuid(), null]), linkedPlayerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), totpEnabled: faker.datatype.boolean(), ...overrideResponse})
+export const getMeConfirmMinecraftLinkResponseMock = (overrideResponse: Partial<Extract<MeView, object>> = {}): MeView => ({id: faker.string.uuid(), username: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), roleId: faker.string.alpha({length: {min: 10, max: 20}}), permissions: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), minecraftLinkMissing: faker.datatype.boolean(), linkedPlayerUuid: faker.helpers.arrayElement([faker.string.uuid(), null]), linkedPlayerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), totpEnabled: faker.datatype.boolean(), ...overrideResponse})
 
 export const getGroupListResponseImageViewMock = (overrideResponse: Partial<ImageView> = {}): ImageView => ({...{image: faker.string.alpha({length: {min: 10, max: 20}}), pullSecretRef: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
 
@@ -266,7 +267,7 @@ export const getRuntimeListResponseMock = (overrideResponse?: RuntimeProfileView
 
 export const getRolePermissionsResponseMock = (overrideResponse?: string[]): string[] => (overrideResponse ?? Array.from({length: faker.number.int({min: 1, max: 10})}, () => faker.word.sample()))
 
-export const getPrivacyExportUserResponseMock = (overrideResponse: Partial<Extract<UserExport, object>> = {}): UserExport => ({user: {id: faker.string.uuid(), username: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), roleId: faker.string.alpha({length: {min: 10, max: 20}}), enabled: faker.datatype.boolean(), linkedPlayerUuid: faker.helpers.arrayElement([faker.string.uuid(), null]), linkedPlayerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', lastLoginAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), version: faker.number.int()}, totpEnabled: faker.datatype.boolean(), passkeys: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', lastUsedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), logins: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), clientId: faker.string.alpha({length: {min: 10, max: 20}}), grantType: faker.string.alpha({length: {min: 10, max: 20}}), signedInAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), lastActiveAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), expiresAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null])})), auditEntries: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), occurredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', actor: faker.string.alpha({length: {min: 10, max: 20}}), action: faker.string.alpha({length: {min: 10, max: 20}}), targetType: faker.string.alpha({length: {min: 10, max: 20}}), targetId: faker.string.alpha({length: {min: 10, max: 20}}), metadata: {
+export const getPrivacyExportUserResponseMock = (overrideResponse: Partial<Extract<UserExport, object>> = {}): UserExport => ({user: {id: faker.string.uuid(), username: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), roleId: faker.string.alpha({length: {min: 10, max: 20}}), enabled: faker.datatype.boolean(), linkedPlayerUuid: faker.helpers.arrayElement([faker.string.uuid(), null]), linkedPlayerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', lastLoginAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), version: faker.number.int()}, totpEnabled: faker.datatype.boolean(), passkeys: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', lastUsedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), logins: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), clientId: faker.string.alpha({length: {min: 10, max: 20}}), grantType: faker.string.alpha({length: {min: 10, max: 20}}), signedInAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), lastActiveAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), expiresAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), address: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])})), auditEntries: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), occurredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', actor: faker.string.alpha({length: {min: 10, max: 20}}), action: faker.string.alpha({length: {min: 10, max: 20}}), targetType: faker.string.alpha({length: {min: 10, max: 20}}), targetId: faker.string.alpha({length: {min: 10, max: 20}}), metadata: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }})), ...overrideResponse})
 
@@ -292,7 +293,7 @@ export const getOverviewGetResponseMock = (overrideResponse: Partial<Extract<Ove
 
 export const getOverviewHistoryResponseMock = (overrideResponse: Partial<Extract<LoadHistoryView, object>> = {}): LoadHistoryView => ({points: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({at: faker.date.past().toISOString().slice(0, 19) + 'Z', players: faker.number.int(), running: faker.number.int()})), ...overrideResponse})
 
-export const getMeGetResponseMock = (overrideResponse: Partial<Extract<MeView, object>> = {}): MeView => ({id: faker.string.uuid(), username: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), roleId: faker.string.alpha({length: {min: 10, max: 20}}), permissions: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), linkedPlayerUuid: faker.helpers.arrayElement([faker.string.uuid(), null]), linkedPlayerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), totpEnabled: faker.datatype.boolean(), ...overrideResponse})
+export const getMeGetResponseMock = (overrideResponse: Partial<Extract<MeView, object>> = {}): MeView => ({id: faker.string.uuid(), username: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), roleId: faker.string.alpha({length: {min: 10, max: 20}}), permissions: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), minecraftLinkMissing: faker.datatype.boolean(), linkedPlayerUuid: faker.helpers.arrayElement([faker.string.uuid(), null]), linkedPlayerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), totpEnabled: faker.datatype.boolean(), ...overrideResponse})
 
 export const getMeListPasskeysResponseMock = (overrideResponse?: PasskeyView[]): PasskeyView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', lastUsedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})))
 
@@ -461,8 +462,8 @@ export const getPermissionGroupDeleteMockHandler = (overrideResponse?: void | ((
   }, options)
 }
 
-export const getOauthClientUpdateMockHandler = (overrideResponse?: OAuthClientView | ((info: Parameters<HttpResponseResolver<{ clientId: string }, OAuthClientRequest>>[0]) => Promise<OAuthClientView> | OAuthClientView), options?: RequestHandlerOptions) => {
-  return http.put<{ clientId: string }, OAuthClientRequest>('*/api/v1/oauth-clients/:clientId', async (info: Parameters<HttpResponseResolver<{ clientId: string }, OAuthClientRequest>>[0]) => {
+export const getOauthClientUpdateMockHandler = (overrideResponse?: OAuthClientView | ((info: Parameters<HttpResponseResolver<{ clientId: string }, UpdateOAuthClientRequest>>[0]) => Promise<OAuthClientView> | OAuthClientView), options?: RequestHandlerOptions) => {
+  return http.put<{ clientId: string }, UpdateOAuthClientRequest>('*/api/v1/oauth-clients/:clientId', async (info: Parameters<HttpResponseResolver<{ clientId: string }, UpdateOAuthClientRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined
@@ -871,8 +872,8 @@ export const getOauthClientListMockHandler = (overrideResponse?: OAuthClientView
   }, options)
 }
 
-export const getOauthClientCreateMockHandler = (overrideResponse?: OAuthClientCredentials | ((info: Parameters<HttpResponseResolver<PathParams, OAuthClientRequest>>[0]) => Promise<OAuthClientCredentials> | OAuthClientCredentials), options?: RequestHandlerOptions) => {
-  return http.post<PathParams, OAuthClientRequest>('*/api/v1/oauth-clients', async (info: Parameters<HttpResponseResolver<PathParams, OAuthClientRequest>>[0]) => {
+export const getOauthClientCreateMockHandler = (overrideResponse?: OAuthClientCredentials | ((info: Parameters<HttpResponseResolver<PathParams, CreateOAuthClientRequest>>[0]) => Promise<OAuthClientCredentials> | OAuthClientCredentials), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, CreateOAuthClientRequest>('*/api/v1/oauth-clients', async (info: Parameters<HttpResponseResolver<PathParams, CreateOAuthClientRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined

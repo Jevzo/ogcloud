@@ -148,6 +148,7 @@ class MeController(
             user.email,
             user.roleId,
             permissions.of(user).map { it.scope }.sorted(),
+            permissions.lacksLink(user),
             user.linkedPlayerUuid,
             links.linkedNames(listOf(user)).values.firstOrNull(),
             totp.isEnrolled(user.id),

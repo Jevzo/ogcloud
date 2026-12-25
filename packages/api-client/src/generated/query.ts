@@ -28,6 +28,7 @@ import type {
   ChangePasswordRequest,
   ConsoleCommandRequest,
   CreateGroupRequest,
+  CreateOAuthClientRequest,
   CreatePermissionGroupRequest,
   CreateRoleRequest,
   CreateUserRequest,
@@ -54,7 +55,6 @@ import type {
   NpcSettings,
   NpcView,
   OAuthClientCredentials,
-  OAuthClientRequest,
   OAuthClientView,
   OverviewHistoryParams,
   OverviewView,
@@ -98,6 +98,7 @@ import type {
   TransferRequest,
   UpdateGroupRequest,
   UpdateNetworkSettingsRequest,
+  UpdateOAuthClientRequest,
   UpdatePermissionGroupRequest,
   UpdateRoleRequest,
   UpdateUserRequest,
@@ -1677,18 +1678,18 @@ export const getOauthClientUpdateUrl = (clientId: string,) => {
 }
 
 export const useOauthClientUpdateHook = (): (clientId: string,
-    oAuthClientRequest: OAuthClientRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<oauthClientUpdateResponse> => {
+    updateOAuthClientRequest: UpdateOAuthClientRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<oauthClientUpdateResponse> => {
 
       const customFetcher = useApiRequest();
       return (clientId: string,
-    oAuthClientRequest: OAuthClientRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+    updateOAuthClientRequest: UpdateOAuthClientRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
 
         return customFetcher(getOauthClientUpdateUrl(clientId),
   {
     ...options,
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(oAuthClientRequest)
+    body: JSON.stringify(updateOAuthClientRequest)
   }
 );
       }
@@ -1728,9 +1729,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type OauthClientUpdateMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useOauthClientUpdateHook>>>>
-    export type OauthClientUpdateMutationBody = OAuthClientRequest
+    export type OauthClientUpdateMutationBody = UpdateOAuthClientRequest
     export type OauthClientUpdateMutationError = unknown
-    export type OauthClientUpdateMutationVariables = {clientId: string;data: OAuthClientRequest}
+    export type OauthClientUpdateMutationVariables = {clientId: string;data: UpdateOAuthClientRequest}
 
     export const useOauthClientUpdate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useOauthClientUpdateHook>>>, TError,OauthClientUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
@@ -5013,17 +5014,17 @@ export const getOauthClientCreateUrl = () => {
   return `/api/v1/oauth-clients`
 }
 
-export const useOauthClientCreateHook = (): (oAuthClientRequest: OAuthClientRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<oauthClientCreateResponse> => {
+export const useOauthClientCreateHook = (): (createOAuthClientRequest: CreateOAuthClientRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<oauthClientCreateResponse> => {
 
       const customFetcher = useApiRequest();
-      return (oAuthClientRequest: OAuthClientRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+      return (createOAuthClientRequest: CreateOAuthClientRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
 
         return customFetcher(getOauthClientCreateUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(oAuthClientRequest)
+    body: JSON.stringify(createOAuthClientRequest)
   }
 );
       }
@@ -5063,9 +5064,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type OauthClientCreateMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useOauthClientCreateHook>>>>
-    export type OauthClientCreateMutationBody = OAuthClientRequest
+    export type OauthClientCreateMutationBody = CreateOAuthClientRequest
     export type OauthClientCreateMutationError = unknown
-    export type OauthClientCreateMutationVariables = {data: OAuthClientRequest}
+    export type OauthClientCreateMutationVariables = {data: CreateOAuthClientRequest}
 
     export const useOauthClientCreate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useOauthClientCreateHook>>>, TError,OauthClientCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}

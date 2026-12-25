@@ -1,7 +1,7 @@
 import type {
   OAuthClientCredentials,
-  OAuthClientRequest,
   OAuthClientView,
+  UpdateOAuthClientRequest,
 } from "@ogcloud/api-client";
 import {
   getOauthClientListQueryKey,
@@ -39,8 +39,12 @@ import { invalidatePaths } from "../../queries.ts";
 import { PermissionsCard } from "../roles/permission-picker.tsx";
 import { SecretDialog } from "./secret-dialog.tsx";
 
-const SettingsForm = contractSchema<{ settings: OAuthClientRequest }>(
-  z.object({ settings: OauthClientUpdateBody }),
+type ClientSettings = Pick<UpdateOAuthClientRequest, "name" | "scopes">;
+
+const SettingsForm = contractSchema<{ settings: ClientSettings }>(
+  z.object({
+    settings: OauthClientUpdateBody.pick({ name: true, scopes: true }),
+  }),
 );
 
 /** One OAuth client: a machine client's name and permissions, edited by owners, or one of OgCloud's own apps. */
@@ -114,7 +118,10 @@ function ClientEditor({ client }: { client: OAuthClientView }) {
     settingsOf: ({ name, scopes }) => ({ name, scopes }),
     schema: SettingsForm,
     save: (settings, base) =>
-      update.mutateAsync({ clientId: base.clientId, data: settings }),
+      update.mutateAsync({
+        clientId: base.clientId,
+        data: { ...settings, version: base.version },
+      }),
     ...outcome,
   });
 

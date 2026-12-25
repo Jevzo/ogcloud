@@ -9,6 +9,7 @@ import type {
   ChangePasswordRequest,
   ConsoleCommandRequest,
   CreateGroupRequest,
+  CreateOAuthClientRequest,
   CreatePermissionGroupRequest,
   CreateRoleRequest,
   CreateUserRequest,
@@ -35,7 +36,6 @@ import type {
   NpcSettings,
   NpcView,
   OAuthClientCredentials,
-  OAuthClientRequest,
   OAuthClientView,
   OverviewHistoryParams,
   OverviewView,
@@ -79,6 +79,7 @@ import type {
   TransferRequest,
   UpdateGroupRequest,
   UpdateNetworkSettingsRequest,
+  UpdateOAuthClientRequest,
   UpdatePermissionGroupRequest,
   UpdateRoleRequest,
   UpdateUserRequest,
@@ -921,12 +922,12 @@ export const getOauthClientUpdateUrl = (clientId: string,) => {
 }
 
 export const oauthClientUpdate = async (clientId: string,
-    oAuthClientRequest: OAuthClientRequest, options?: Parameters<typeof request>[1]): Promise<oauthClientUpdateResponse> => {
+    updateOAuthClientRequest: UpdateOAuthClientRequest, options?: Parameters<typeof request>[1]): Promise<oauthClientUpdateResponse> => {
 
   return request<oauthClientUpdateResponse>(getOauthClientUpdateUrl(clientId),
   {
     ...options,
-    ...jsonRequestOptions('PUT', oAuthClientRequest, options?.headers)
+    ...jsonRequestOptions('PUT', updateOAuthClientRequest, options?.headers)
   }
 );}
 
@@ -2094,12 +2095,12 @@ export const getOauthClientCreateUrl = () => {
   return `/api/v1/oauth-clients`
 }
 
-export const oauthClientCreate = async (oAuthClientRequest: OAuthClientRequest, options?: Parameters<typeof request>[1]): Promise<oauthClientCreateResponse> => {
+export const oauthClientCreate = async (createOAuthClientRequest: CreateOAuthClientRequest, options?: Parameters<typeof request>[1]): Promise<oauthClientCreateResponse> => {
 
   return request<oauthClientCreateResponse>(getOauthClientCreateUrl(),
   {
     ...options,
-    ...jsonRequestOptions('POST', oAuthClientRequest, options?.headers)
+    ...jsonRequestOptions('POST', createOAuthClientRequest, options?.headers)
   }
 );}
 

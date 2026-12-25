@@ -17,9 +17,17 @@ export const UserUpdateParams = zod.object({
   "id": zod.uuid()
 })
 
+export const userUpdateBodyUsernameMin = 3;
+export const userUpdateBodyUsernameMax = 32;
+
+export const userUpdateBodyEmailMin = 1;
+export const userUpdateBodyEmailMax = 254;
+
+
+
 export const UserUpdateBody = zod.object({
-  "username": zod.string(),
-  "email": zod.string(),
+  "username": zod.string().min(userUpdateBodyUsernameMin).max(userUpdateBodyUsernameMax),
+  "email": zod.string().min(userUpdateBodyEmailMin).max(userUpdateBodyEmailMax),
   "roleId": zod.string(),
   "enabled": zod.boolean(),
   "version": zod.int()
@@ -39,8 +47,12 @@ export const UserResetPasswordParams = zod.object({
   "id": zod.uuid()
 })
 
+export const userResetPasswordBodyPasswordMin = 12;
+
+
+
 export const UserResetPasswordBody = zod.object({
-  "password": zod.string()
+  "password": zod.string().min(userResetPasswordBodyPasswordMin)
 })
 
 export const UserResetPasswordResponse = zod.void()
@@ -60,8 +72,13 @@ export const RoleUpdateParams = zod.object({
   "id": zod.string()
 })
 
+export const roleUpdateBodyNameMin = 1;
+export const roleUpdateBodyNameMax = 64;
+
+
+
 export const RoleUpdateBody = zod.object({
-  "name": zod.string(),
+  "name": zod.string().min(roleUpdateBodyNameMin).max(roleUpdateBodyNameMax),
   "permissions": zod.array(zod.string()),
   "version": zod.int()
 })
@@ -129,9 +146,15 @@ export const OauthClientUpdateParams = zod.object({
   "clientId": zod.string()
 })
 
+export const oauthClientUpdateBodyNameMin = 1;
+export const oauthClientUpdateBodyNameMax = 64;
+
+
+
 export const OauthClientUpdateBody = zod.object({
-  "name": zod.string(),
-  "scopes": zod.array(zod.string())
+  "name": zod.string().min(oauthClientUpdateBodyNameMin).max(oauthClientUpdateBodyNameMax),
+  "scopes": zod.array(zod.string()),
+  "version": zod.int()
 })
 
 export const OauthClientUpdateResponse = zod.unknown()
@@ -225,9 +248,13 @@ export const NetworkSetMaintenanceBody = zod.object({
 export const NetworkSetMaintenanceResponse = zod.unknown()
 
 
+export const meChangePasswordBodyNewPasswordMin = 12;
+
+
+
 export const MeChangePasswordBody = zod.object({
   "currentPassword": zod.string(),
-  "newPassword": zod.string()
+  "newPassword": zod.string().min(meChangePasswordBodyNewPasswordMin)
 })
 
 export const MeChangePasswordResponse = zod.void()
@@ -340,10 +367,20 @@ export const UserListQueryParams = zod.object({
 export const UserListResponse = zod.unknown()
 
 
+export const userCreateBodyUsernameMin = 3;
+export const userCreateBodyUsernameMax = 32;
+
+export const userCreateBodyEmailMin = 1;
+export const userCreateBodyEmailMax = 254;
+
+export const userCreateBodyPasswordMin = 12;
+
+
+
 export const UserCreateBody = zod.object({
-  "username": zod.string(),
-  "email": zod.string(),
-  "password": zod.string(),
+  "username": zod.string().min(userCreateBodyUsernameMin).max(userCreateBodyUsernameMax),
+  "email": zod.string().min(userCreateBodyEmailMin).max(userCreateBodyEmailMax),
+  "password": zod.string().min(userCreateBodyPasswordMin),
   "roleId": zod.string()
 })
 
@@ -362,11 +399,21 @@ export const TextPreviewResponse = zod.unknown()
 export const SetupStatusResponse = zod.unknown()
 
 
+export const setupCompleteBodyUsernameMin = 3;
+export const setupCompleteBodyUsernameMax = 32;
+
+export const setupCompleteBodyEmailMin = 1;
+export const setupCompleteBodyEmailMax = 254;
+
+export const setupCompleteBodyPasswordMin = 12;
+
+
+
 export const SetupCompleteBody = zod.object({
   "setupToken": zod.string(),
-  "username": zod.string(),
-  "email": zod.string(),
-  "password": zod.string()
+  "username": zod.string().min(setupCompleteBodyUsernameMin).max(setupCompleteBodyUsernameMax),
+  "email": zod.string().min(setupCompleteBodyEmailMin).max(setupCompleteBodyEmailMax),
+  "password": zod.string().min(setupCompleteBodyPasswordMin)
 })
 
 export const SetupCompleteResponse = zod.void()
@@ -437,11 +484,14 @@ export const RoleListResponse = zod.unknown()
 
 
 export const roleCreateBodyIdRegExp = new RegExp('^[a-z][a-z0-9-]{0,30}$');
+export const roleCreateBodyNameMin = 1;
+export const roleCreateBodyNameMax = 64;
+
 
 
 export const RoleCreateBody = zod.object({
   "id": zod.string().regex(roleCreateBodyIdRegExp),
-  "name": zod.string(),
+  "name": zod.string().min(roleCreateBodyNameMin).max(roleCreateBodyNameMax),
   "permissions": zod.array(zod.string())
 })
 
@@ -504,8 +554,13 @@ export const PermissionGroupCreateResponse = zod.void()
 export const OauthClientListResponse = zod.unknown()
 
 
+export const oauthClientCreateBodyNameMin = 1;
+export const oauthClientCreateBodyNameMax = 64;
+
+
+
 export const OauthClientCreateBody = zod.object({
-  "name": zod.string(),
+  "name": zod.string().min(oauthClientCreateBodyNameMin).max(oauthClientCreateBodyNameMax),
   "scopes": zod.array(zod.string())
 })
 

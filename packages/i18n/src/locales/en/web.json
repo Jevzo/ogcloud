@@ -1378,9 +1378,9 @@
     "open": "Open user",
     "password": {
       "generate": "Generate",
-      "hint": "12 to 72 characters.",
+      "hint": "At least 12 characters.",
       "label": "Password",
-      "tooLong": "Too long: use at most 72 characters",
+      "tooLong": "Too long: at most 72 characters, and umlauts or emoji count as several",
       "tooShort": "Too short: use at least 12 characters"
     },
     "signInRules": {

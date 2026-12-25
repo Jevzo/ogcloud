@@ -243,7 +243,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/OAuthClientRequest"
+              $ref: "#/components/schemas/UpdateOAuthClientRequest"
         required: true
       responses:
         "200":
@@ -895,7 +895,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/OAuthClientRequest"
+              $ref: "#/components/schemas/CreateOAuthClientRequest"
         required: true
       responses:
         "201":
@@ -1832,8 +1832,12 @@ components:
       properties:
         username:
           type: string
+          maxLength: 32
+          minLength: 3
         email:
           type: string
+          maxLength: 254
+          minLength: 1
         roleId:
           type: string
         enabled:
@@ -1894,6 +1898,7 @@ components:
       properties:
         password:
           type: string
+          minLength: 12
       required:
       - password
     SignInRulesView:
@@ -1908,6 +1913,8 @@ components:
       properties:
         name:
           type: string
+          maxLength: 64
+          minLength: 1
         permissions:
           type: array
           items:
@@ -2026,18 +2033,24 @@ components:
       - id
       - settings
       - version
-    OAuthClientRequest:
+    UpdateOAuthClientRequest:
       type: object
       properties:
         name:
           type: string
+          maxLength: 64
+          minLength: 1
         scopes:
           type: array
           items:
             type: string
+        version:
+          type: integer
+          format: int64
       required:
       - name
       - scopes
+      - version
     OAuthClientView:
       type: object
       properties:
@@ -2054,12 +2067,16 @@ components:
         createdAt:
           type: string
           format: date-time
+        version:
+          type: integer
+          format: int64
       required:
       - clientId
       - createdAt
       - firstParty
       - name
       - scopes
+      - version
     LocationView:
       type: object
       properties:
@@ -2251,6 +2268,7 @@ components:
           type: string
         newPassword:
           type: string
+          minLength: 12
       required:
       - currentPassword
       - newPassword
@@ -2448,10 +2466,15 @@ components:
       properties:
         username:
           type: string
+          maxLength: 32
+          minLength: 3
         email:
           type: string
+          maxLength: 254
+          minLength: 1
         password:
           type: string
+          minLength: 12
         roleId:
           type: string
       required:
@@ -2585,10 +2608,15 @@ components:
           type: string
         username:
           type: string
+          maxLength: 32
+          minLength: 3
         email:
           type: string
+          maxLength: 254
+          minLength: 1
         password:
           type: string
+          minLength: 12
       required:
       - email
       - password
@@ -2702,6 +2730,8 @@ components:
           pattern: "^[a-z][a-z0-9-]{0,30}$"
         name:
           type: string
+          maxLength: 64
+          minLength: 1
         permissions:
           type: array
           items:
@@ -2721,6 +2751,20 @@ components:
       required:
       - id
       - settings
+    CreateOAuthClientRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 64
+          minLength: 1
+        scopes:
+          type: array
+          items:
+            type: string
+      required:
+      - name
+      - scopes
     OAuthClientCredentials:
       type: object
       properties:
@@ -2793,6 +2837,8 @@ components:
           type: array
           items:
             type: string
+        minecraftLinkMissing:
+          type: boolean
         linkedPlayerUuid:
           type:
           - string
@@ -2807,6 +2853,7 @@ components:
       required:
       - email
       - id
+      - minecraftLinkMissing
       - permissions
       - roleId
       - totpEnabled
@@ -3116,6 +3163,10 @@ components:
           - string
           - "null"
           format: date-time
+        address:
+          type:
+          - string
+          - "null"
       required:
       - clientId
       - grantType

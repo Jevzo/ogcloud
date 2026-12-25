@@ -97,7 +97,10 @@ class PrivacyTest(
         audit.about("nobody", setOf(name)).shouldBeEmpty()
         audit.about(pseudonymizer.pseudonym(uuid.toString())).map { it.action } shouldContain
             "POST /api/v1/privacy/players/{uuid}/erasure"
+        // A second try also removes a profile that the first one no longer reached.
+        readModels.put(ReadModelKind.PLAYER_PROFILE, uuid.toString(), byteArrayOf(1))
         oauth.call("POST", "$PLAYERS/$uuid/erasure", owner).statusCode() shouldBe NOT_FOUND
+        readModels.get(ReadModelKind.PLAYER_PROFILE, uuid.toString()) shouldBe null
     }
 
     @Test
@@ -124,7 +127,8 @@ class PrivacyTest(
         (export["user"] as Map<*, *>)["email"] shouldBe user.email
         export["totpEnabled"] shouldBe true
         (export["passkeys"] as List<*>).size shouldBe 1
-        (export["logins"] as List<*>).map { (it as Map<*, *>)["clientId"] } shouldContain FirstPartyClients.WEB
+        val logins = (export["logins"] as List<*>).map { it as Map<*, *> }
+        logins.single { it["clientId"] == FirstPartyClients.WEB }["address"] shouldBe "127.0.0.1"
         (export["auditEntries"] as List<*>).map { (it as Map<*, *>)["action"] } shouldContainExactlyInAnyOrder
             listOf(
                 "POST /x",

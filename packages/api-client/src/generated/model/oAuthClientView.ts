@@ -11,4 +11,5 @@ export interface OAuthClientView {
   scopes: string[];
   firstParty: boolean;
   createdAt: string;
+  version: number;
 }
