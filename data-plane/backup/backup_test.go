@@ -14,6 +14,7 @@ import (
 
 	"github.com/jevzo/ogcloud/data-plane/internal/tests3"
 	"github.com/jevzo/ogcloud/data-plane/pkg/objects"
+	"github.com/jevzo/ogcloud/data-plane/pkg/templateobjects"
 )
 
 const targetBucket = "ogcloud-backup-test"
@@ -121,5 +122,8 @@ func TestBackUpCopiesTemplatesPrunesCopiesLongGoneAndRestores(t *testing.T) {
 	}
 	if !bytes.Equal(read(t, client, tests3.Bucket, "templates/lobby/large.tar.gz"), large) {
 		t.Error("the restored archive differs from the backup")
+	}
+	if marks, _ := data.List(ctx, templateobjects.RestoredMark); len(marks) != 1 {
+		t.Errorf("the restore left %v for the controller, want its mark", marks)
 	}
 }

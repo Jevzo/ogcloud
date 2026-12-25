@@ -5,23 +5,40 @@ import {
   type Call,
   getTemplateDownloadUrl,
   groupList,
+  overviewGet,
   setupStatus,
   type TemplateVersionView,
   templateList,
+  templatePromote,
+  templateUpload,
 } from "@ogcloud/api-client";
 import { anonymous, expectStatus } from "./api.ts";
 import { signIn } from "./login.ts";
-import { awaitRunningGroups } from "./seed.ts";
+import { awaitRunningGroups, GROUPS } from "./seed.ts";
 import { type Suite, suite } from "./suite.ts";
+import { tarGz } from "./tar.ts";
+import { eventually } from "./wait.ts";
 
-// The restore drill (T-0607): `snapshot` records what a backup must bring back, `verify` checks a restored cluster.
+// The restore drill (T-0607): `snapshot` records what a backup must bring back and `verify` checks a restored cluster, as
+// after an upgrade. In between, `outrun` gives the lobby a template too late for the templates' copy, but not for the
+// database's, and `settle` waits until the restored lobby is back on the older one (D-0336).
 
 /** Each group's template versions, which must come back with the same ids and contents. */
 type Snapshot = Readonly<Record<string, readonly TemplateVersionView[]>>;
 
 const FILE = "restore.json";
 
+/** The controller looks once a minute, after the job that copies the templates back. */
+const TEMPLATES_BACK_MS = 300_000;
+
 async function snapshot({ api, target }: Suite): Promise<void> {
+  const [seeded] = expectStatus(
+    await templateList(GROUPS.lobby, api),
+    200,
+    "Listing the lobby's templates",
+  );
+  if (seeded === undefined) throw new Error("The lobby has no template");
+  await promote(api, seeded);
   const taken = await read(api);
   await writeFile(
     join(target.stateDir, FILE),
@@ -29,6 +46,45 @@ async function snapshot({ api, target }: Suite): Promise<void> {
     { mode: 0o600 },
   );
   console.log(`Recorded ${Object.keys(taken).length} groups`);
+}
+
+async function outrun({ api }: Suite): Promise<void> {
+  const archive = tarGz({ "ogcloud-e2e.txt": "Newer than the last copy.\n" });
+  const newer = expectStatus(
+    await templateUpload(GROUPS.lobby, new Blob([archive]), api),
+    201,
+    "Uploading the lobby's newer template",
+  );
+  await promote(api, newer);
+  console.log("Gave the lobby a template no copy has");
+}
+
+/** The newer template's row comes back without its archive, so the lobby returns to the one the copy has. */
+async function settle({ api }: Suite): Promise<void> {
+  await eventually(
+    "the lobby to go back to its older template",
+    async () => {
+      const { problems } = expectStatus(
+        await overviewGet(api),
+        200,
+        "Reading the overview",
+      );
+      return problems.find(
+        ({ kind, detail }) =>
+          kind === "TEMPLATES_LOST" && detail === GROUPS.lobby,
+      );
+    },
+    TEMPLATES_BACK_MS,
+  );
+  console.log("The lobby went back to the template the copy has");
+}
+
+async function promote(api: Call, version: TemplateVersionView): Promise<void> {
+  expectStatus(
+    await templatePromote(GROUPS.lobby, { versionId: version.id }, api),
+    200,
+    "Activating the lobby's template",
+  );
 }
 
 async function verify({ api, target, state }: Suite): Promise<void> {
@@ -102,12 +158,14 @@ async function expectContent(
   }
 }
 
-const COMMANDS = { snapshot, verify } as const;
+const COMMANDS = { snapshot, outrun, settle, verify } as const;
 
 if (import.meta.main) {
-  const command = process.argv[2];
-  if (command !== "snapshot" && command !== "verify") {
-    throw new Error("usage: restore.ts <snapshot|verify>");
+  const command = Object.keys(COMMANDS).find(
+    (name): name is keyof typeof COMMANDS => name === process.argv[2],
+  );
+  if (command === undefined) {
+    throw new Error(`usage: restore.ts <${Object.keys(COMMANDS).join("|")}>`);
   }
   await COMMANDS[command](await suite());
 }

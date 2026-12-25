@@ -107,6 +107,11 @@ e2e run restore snapshot
 
 kubectl -n ogcloud wait --for=jsonpath='{.status.conditions[?(@.type=="ContinuousArchiving")].status}'=True \
   cluster.postgresql.cnpg.io/ogcloud-postgres --timeout=10m
+# The templates are copied first, and never again: what comes later is in the database's backup alone (D-0336).
+kubectl -n ogcloud patch cronjob ogcloud-backup-templates --patch '{"spec":{"suspend":true}}'
+kubectl -n ogcloud create job --from=cronjob/ogcloud-backup-templates restore-drill-templates
+kubectl -n ogcloud wait --for=condition=Complete job/restore-drill-templates --timeout=15m
+e2e run restore outrun
 kubectl -n ogcloud apply --filename - <<EOF
 apiVersion: postgresql.cnpg.io/v1
 kind: Backup
@@ -119,9 +124,7 @@ spec:
   pluginConfiguration:
     name: barman-cloud.cloudnative-pg.io
 EOF
-kubectl -n ogcloud create job --from=cronjob/ogcloud-backup-templates restore-drill-templates
 kubectl -n ogcloud wait --for=jsonpath='{.status.phase}'=completed backup/restore-drill --timeout=15m
-kubectl -n ogcloud wait --for=condition=Complete job/restore-drill-templates --timeout=15m
 OGCLOUD_NAMESPACE=ogcloud deploy/backup/root-key.sh export "$work/root-key.yaml"
 
 echo "== The restored cluster"
@@ -130,6 +133,7 @@ k3d_cluster "$cluster" "$network"
 k3d_images "$cluster"
 OGCLOUD_NAMESPACE=ogcloud deploy/backup/root-key.sh import "$work/root-key.yaml"
 install "$PWD/$work/backup.yaml" "$PWD/$work/restore.yaml"
+e2e run restore settle
 e2e run restore verify
 e2e exec node --test src/scenarios/joins.test.ts
 echo "The restore drill passed"

@@ -53,7 +53,8 @@ func BackUp(ctx context.Context, data, target *Bucket, now time.Time, retention 
 	return result, target.delete(ctx, markKeys(append(plan.Prune, plan.Unmark...)))
 }
 
-// Restore copies the archives data lacks back from target.
+// Restore copies the archives data lacks back from target. Its mark then tells the controller to look for versions whose
+// archive no backup had (D-0336).
 func Restore(ctx context.Context, target, data *Bucket) (Result, error) {
 	copies, present, err := listBoth(ctx, target, data)
 	if err != nil {
@@ -63,7 +64,7 @@ func Restore(ctx context.Context, target, data *Bucket) (Result, error) {
 	if err := copyAll(ctx, plan.Copy, target, data); err != nil {
 		return Result{}, err
 	}
-	return Result{Copied: len(plan.Copy)}, nil
+	return Result{Copied: len(plan.Copy)}, data.putEmpty(ctx, []string{templateobjects.RestoredMark})
 }
 
 func listBoth(ctx context.Context, from, to *Bucket) ([]Object, []Object, error) {
