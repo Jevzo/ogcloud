@@ -1,5 +1,6 @@
 package io.ogwars.cloud.api.auth
 
+import io.ogwars.cloud.api.auth.mfa.EnabledUsersPasskeys
 import io.ogwars.cloud.api.auth.mfa.LabelledCredentials
 import io.ogwars.cloud.domain.store.RotatedTokenStore
 import io.ogwars.cloud.domain.store.WebUserStore
@@ -198,6 +199,7 @@ class AuthorizationServerConfiguration {
         users: PublicKeyCredentialUserEntityRepository,
         credentials: UserCredentialRepository,
         properties: AuthProperties,
+        accounts: WebUserStore,
     ): WebAuthnRelyingPartyOperations {
         val relyingParty =
             PublicKeyCredentialRpEntity
@@ -206,18 +208,20 @@ class AuthorizationServerConfiguration {
                 .id(properties.issuer.host)
                 .build()
         val origins = setOf(properties.issuer.toString())
-        return Webauthn4JRelyingPartyOperations(users, credentials, relyingParty, origins).apply {
-            setCustomizeCreationOptions {
-                it.authenticatorSelection(
-                    AuthenticatorSelectionCriteria
-                        .builder()
-                        .residentKey(ResidentKeyRequirement.REQUIRED)
-                        .userVerification(UserVerificationRequirement.REQUIRED)
-                        .build(),
-                )
+        val operations =
+            Webauthn4JRelyingPartyOperations(users, credentials, relyingParty, origins).apply {
+                setCustomizeCreationOptions {
+                    it.authenticatorSelection(
+                        AuthenticatorSelectionCriteria
+                            .builder()
+                            .residentKey(ResidentKeyRequirement.REQUIRED)
+                            .userVerification(UserVerificationRequirement.REQUIRED)
+                            .build(),
+                    )
+                }
+                setCustomizeRequestOptions { it.userVerification(UserVerificationRequirement.REQUIRED) }
             }
-            setCustomizeRequestOptions { it.userVerification(UserVerificationRequirement.REQUIRED) }
-        }
+        return EnabledUsersPasskeys(operations, accounts)
     }
 
     private companion object {

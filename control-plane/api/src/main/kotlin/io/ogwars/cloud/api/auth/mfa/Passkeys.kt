@@ -1,20 +1,21 @@
 package io.ogwars.cloud.api.auth.mfa
 
+import io.ogwars.cloud.domain.store.WebUserStore
+import io.ogwars.cloud.domain.user.AccountNames
+import org.springframework.security.authentication.DisabledException
 import org.springframework.security.web.webauthn.api.CredentialRecord
 import org.springframework.security.web.webauthn.api.ImmutableCredentialRecord
+import org.springframework.security.web.webauthn.api.PublicKeyCredentialUserEntity
 import org.springframework.security.web.webauthn.management.PublicKeyCredentialUserEntityRepository
+import org.springframework.security.web.webauthn.management.RelyingPartyAuthenticationRequest
 import org.springframework.security.web.webauthn.management.UserCredentialRepository
+import org.springframework.security.web.webauthn.management.WebAuthnRelyingPartyOperations
 import org.springframework.stereotype.Component
 import java.time.Instant
 import java.util.UUID
 
-const val MAX_PASSKEY_LABEL = 64
-
-/** A passkey's name as the user gave it at registration or rename: trimmed, 1 to [MAX_PASSKEY_LABEL] characters. */
-fun passkeyLabel(raw: String): String =
-    raw.trim().also {
-        require(it.length in 1..MAX_PASSKEY_LABEL) { "A passkey's name has 1 to $MAX_PASSKEY_LABEL characters" }
-    }
+/** A passkey's name as the user gave it at registration or rename. */
+fun passkeyLabel(raw: String): String = AccountNames.name("A passkey", raw)
 
 /**
  * Spring's credential store, which checks a new passkey's name as a rename does and reports it as [added]. Sign-ins save
@@ -29,6 +30,20 @@ class LabelledCredentials(
         val named = ImmutableCredentialRecord.fromCredentialRecord(record).label(passkeyLabel(record.label)).build()
         delegate.save(named)
         added(named)
+    }
+}
+
+/** Refuses the passkeys of disabled and deleted users, which Spring does for passwords only. */
+class EnabledUsersPasskeys(
+    private val delegate: WebAuthnRelyingPartyOperations,
+    private val users: WebUserStore,
+) : WebAuthnRelyingPartyOperations by delegate {
+    override fun authenticate(request: RelyingPartyAuthenticationRequest): PublicKeyCredentialUserEntity {
+        val entity = delegate.authenticate(request)
+        if (users.find(UUID.fromString(entity.name))?.value?.enabled != true) {
+            throw DisabledException("The user is disabled")
+        }
+        return entity
     }
 }
 
