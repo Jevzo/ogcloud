@@ -101,7 +101,8 @@ A step-by-step guide comes with the documentation site. Until then:
   the admin tools off the internet.
 - **A single k3s server:** [`deploy/k3s/install.sh`](deploy/k3s/install.sh) installs from this checkout with images built
   on that server. The test network runs this way.
-- **Upgrades:** [the runbook](docs/runbooks/upgrades.md) lists what each version needs.
+- **Upgrades:** [the runbook](docs/runbooks/upgrades.md) lists what each version needs; on Hetzner,
+  [another one](docs/runbooks/hetzner.md) upgrades Kubernetes and removes a cluster.
 
 > **The Hetzner setup is not tested live yet.** To save costs it has not been applied to a real Hetzner project, only
 > checked offline: `terraform test` with mock providers, `terraform validate`, chart render tests, and the VPN box's

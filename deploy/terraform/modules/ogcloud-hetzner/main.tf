@@ -3,6 +3,7 @@
 
 locals {
   # A pin of its own, so a bump of the tests' k3s never reaches a live cluster (D-0302); a test keeps both on one minor.
+  # Only new nodes start on a raised one; docs/runbooks/hetzner.md upgrades those that run (D-0337).
   # renovate: datasource=github-releases depName=k3s-io/k3s
   k3s_version = "v1.37.4+k3s1"
 

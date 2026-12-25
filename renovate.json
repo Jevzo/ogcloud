@@ -139,7 +139,10 @@
       "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(-(?<prerelease>rc\\d+))?\\+k3s(?<build>\\d+)$",
       "groupName": "k3s on Hetzner",
       "groupSlug": "k3s-hetzner",
-      "semanticCommitScope": "terraform"
+      "semanticCommitScope": "terraform",
+      "prBodyNotes": [
+        "An apply changes only new nodes: `docs/runbooks/hetzner.md` says how to upgrade those that run (D-0337)."
+      ]
     },
     {
       "description": "kube-hetzner's options change between releases, so each bump gets a PR of its own; after the batch rule, so it wins",
