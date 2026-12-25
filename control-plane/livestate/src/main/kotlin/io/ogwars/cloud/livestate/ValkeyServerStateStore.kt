@@ -65,17 +65,10 @@ class ValkeyServerStateStore(
         val ids = valkey.sync().smembers(setKey).map { it.utf8().storedUuid() }
         val records = valkey.readRecords(ids.map(ValkeyKeys::server))
         // Ids whose record expired are dropped from the index on the way.
-        ids.zip(records).filter { it.second == null }.forEach { (id, _) ->
-            valkey.sync().srem(setKey, id.toString().utf8())
-        }
-        // One unreadable record must not stall every listing (autoscaler, reconciler); it is reported and skipped.
+        valkey.prune(setKey, ids.zip(records).filter { it.second == null }.map { it.first }, ValkeyKeys::server)
         return ids.zip(records).mapNotNull { (id, record) ->
-            record?.let {
-                runCatching { decode(ValkeyKeys.server(id), it) }
-                    .onFailure { error ->
-                        log.error("Skipping unreadable server record {}", ValkeyKeys.server(id), error)
-                    }.getOrNull()
-            }
+            val key = ValkeyKeys.server(id)
+            record?.let { log.skipUnreadable(key) { decode(key, it) } }
         }
     }
 

@@ -87,6 +87,34 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
     }
 
     @Test
+    fun `a change keeps the player's name alive as long as the session`() {
+        sessions.put(session(alice, "Alice"))
+        valkey.sync().pexpire(ValkeyKeys.sessionName("Alice"), 1_000)
+        val current = sessions.get(alice).shouldNotBeNull()
+
+        sessions.compareAndSet(current.revision, current.value.copy(serverId = UUID(3, 1))) shouldBe true
+
+        valkey.sync().ttl(ValkeyKeys.sessionName("Alice")) shouldBeInRange 60L..ValkeyKeys.SESSION_TTL.seconds
+    }
+
+    @Test
+    fun `an unreadable session is skipped instead of breaking the list`() {
+        listOf(session(alice, "Alice"), session(bob, "Bob")).forEach(sessions::put)
+        valkey.sync().hset(ValkeyKeys.session(alice), ValkeyKeys.FIELD_DATA, byteArrayOf(0x0a, 0x7f, 0x01))
+
+        sessions.listOnline(after = null, limit = 10).map { it.playerUuid } shouldContainExactly listOf(bob)
+    }
+
+    @Test
+    fun `a session that came back while the index was cleaned stays in it`() {
+        sessions.put(session(alice, "Alice"))
+
+        valkey.prune(ValkeyKeys.ONLINE_PLAYERS, listOf(alice, bob), ValkeyKeys::session)
+
+        sessions.onlinePlayers() shouldContainExactly setOf(alice)
+    }
+
+    @Test
     fun `removing a session keeps a name now used by someone else`() {
         sessions.put(session(alice, "Steve"))
         val alicesSession = sessions.get(alice).shouldNotBeNull()
@@ -361,6 +389,18 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
 
         limiter.tryAcquire("account", "mira", limit, NOW).allowed shouldBe true
         limiter.tryAcquire("account", "noah", limit, NOW).allowed shouldBe false
+    }
+
+    @Test
+    fun `callers whose clocks differ do not refill a bucket`() {
+        val limiter = ValkeyRateLimiter(valkey)
+        val limit = RateLimit(capacity = 2, perMinute = 60)
+        val behind = NOW.minusSeconds(1)
+
+        val allowed =
+            List(5) { listOf(NOW, behind) }.flatten().count { limiter.tryAcquire("api", "noah", limit, it).allowed }
+
+        allowed shouldBe limit.capacity
     }
 
     @Test

@@ -5,12 +5,15 @@ import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.domain.store.SessionStore
 import io.lettuce.core.SetArgs
+import org.slf4j.LoggerFactory
 import java.time.Instant
 import java.util.UUID
 
 class ValkeySessionStore(
     private val valkey: ValkeyConnection,
 ) : SessionStore {
+    private val log = LoggerFactory.getLogger(javaClass)
+
     override fun put(session: PlayerSession): PlayerSession? = write(session, onlyCreate = false)
 
     override fun createIfAbsent(session: PlayerSession): Boolean = write(session, onlyCreate = true) == null
@@ -51,7 +54,7 @@ class ValkeySessionStore(
     ): Boolean =
         valkey.evalLong(
             LuaScripts.COMPARE_AND_SET,
-            listOf(ValkeyKeys.session(updated.playerUuid)),
+            listOf(ValkeyKeys.session(updated.playerUuid), ValkeyKeys.sessionName(updated.playerName)),
             expectedRevision.toString().utf8(),
             RecordCodec.encode(updated),
             ValkeyKeys.SESSION_TTL.millisArg(),
@@ -87,7 +90,7 @@ class ValkeySessionStore(
         val players = valkey.sync().smembers(ValkeyKeys.ONLINE_PLAYERS).map { it.utf8().storedUuid() }
         val sessions = valkey.readRecords(players.map(ValkeyKeys::session))
         val (live, expired) = players.zip(sessions).partition { it.second != null }
-        expired.forEach { (uuid, _) -> valkey.sync().srem(ValkeyKeys.ONLINE_PLAYERS, uuid.toString().utf8()) }
+        valkey.prune(ValkeyKeys.ONLINE_PLAYERS, expired.map { it.first }, ValkeyKeys::session)
         return live.map { it.first }.toSet()
     }
 
@@ -108,7 +111,7 @@ class ValkeySessionStore(
         for (chunk in candidates.chunked(limit)) {
             val keys = chunk.map(ValkeyKeys::session)
             valkey.readRecords(keys).zip(keys).forEach { (record, key) ->
-                val session = record?.let { RecordCodec.decodeSession(key, it.second) }
+                val session = record?.let { log.skipUnreadable(key) { RecordCodec.decodeSession(key, it.second) } }
                 if (session != null && sessions.size < limit && filter.keeps(session)) sessions += session
             }
             if (sessions.size == limit) break

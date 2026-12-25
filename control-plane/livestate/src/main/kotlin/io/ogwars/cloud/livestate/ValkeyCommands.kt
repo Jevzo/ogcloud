@@ -1,6 +1,7 @@
 package io.ogwars.cloud.livestate
 
 import io.lettuce.core.ScriptOutputType
+import org.slf4j.Logger
 import java.time.Duration
 import java.util.UUID
 
@@ -31,6 +32,19 @@ internal fun ValkeyConnection.evalData(
     keys: List<String>,
     vararg args: ByteArray,
 ): ByteArray? = sync().eval<ByteArray?>(script.trimIndent(), ScriptOutputType.VALUE, keys.toTypedArray(), *args)
+
+/** Drops [members] of the index [indexKey] whose records are gone. */
+internal fun ValkeyConnection.prune(
+    indexKey: String,
+    members: Collection<UUID>,
+    recordKey: (UUID) -> String,
+) = members.forEach { evalLong(LuaScripts.PRUNE, listOf(indexKey, recordKey(it)), it.toString().utf8()) }
+
+/** One unreadable record must not stall everything that lists them; it is reported and skipped. */
+internal fun <T> Logger.skipUnreadable(
+    key: String,
+    decode: () -> T,
+): T? = runCatching(decode).onFailure { error("Skipping unreadable record {}", key, it) }.getOrNull()
 
 /** Loads `rev` and `data` of many hashes in one pipelined round trip; missing records map to null. */
 internal fun ValkeyConnection.readRecords(keys: List<String>): List<Pair<Long, ByteArray>?> {
