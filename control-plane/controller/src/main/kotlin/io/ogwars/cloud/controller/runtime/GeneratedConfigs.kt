@@ -23,7 +23,8 @@ object GeneratedConfigs {
         |player-info-forwarding-mode = "${RuntimeProfiles.FORWARDING}"
         |forwarding-secret-file = "$FORWARDING_SECRET_FILE"
         |announce-forge = false
-        |kick-existing-players = false
+        |# A player who logs in again ends their older connection, as across proxies (D-0325).
+        |kick-existing-players = true
         |
         |[servers]
         |try = []

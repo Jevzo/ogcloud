@@ -67,8 +67,12 @@ class Events(
 
     fun switched(
         player: UUID,
+        proxy: UUID,
         to: UUID,
-    ): PlayerActivity = activity(player).setSwitched(PlayerSwitched.newBuilder().setToServerId(to.toString())).build()
+    ): PlayerActivity =
+        activity(player)
+            .setSwitched(PlayerSwitched.newBuilder().setProxyId(proxy.toString()).setToServerId(to.toString()))
+            .build()
 
     fun disconnected(
         player: UUID,

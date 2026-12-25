@@ -43,8 +43,8 @@ interface ServerStateStore {
 }
 
 interface SessionStore {
-    /** Creates or replaces the session at login. */
-    fun put(session: PlayerSession)
+    /** Creates or replaces the session at login, and returns the one it replaced. */
+    fun put(session: PlayerSession): PlayerSession?
 
     /** Creates the session only if the player has none, e.g. when a snapshot restores it; false if one exists. */
     fun createIfAbsent(session: PlayerSession): Boolean

@@ -83,9 +83,9 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
 
     @Test
     fun `a late disconnect from the old proxy keeps the reconnected session`() {
-        sessions.put(session(alice, "Alice"))
+        sessions.put(session(alice, "Alice")) shouldBe null
         val onOldProxy = sessions.get(alice).shouldNotBeNull()
-        sessions.put(session(alice, "Alice").copy(proxyId = UUID(2, 2)))
+        sessions.put(session(alice, "Alice").copy(proxyId = UUID(2, 2))) shouldBe session(alice, "Alice")
 
         sessions.remove(onOldProxy) shouldBe false
 

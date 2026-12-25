@@ -182,6 +182,7 @@ func (s *Service) playerActivity(ctx context.Context, session *Session, report *
 		reported.Connected.ProxyId = session.Peer.ServerID
 		activity.Activity = &eventsv1.PlayerActivity_Connected{Connected: reported.Connected}
 	case *nodev1.PlayerActivityReport_Switched:
+		reported.Switched.ProxyId = session.Peer.ServerID
 		activity.Activity = &eventsv1.PlayerActivity_Switched{Switched: reported.Switched}
 	case *nodev1.PlayerActivityReport_Disconnected:
 		reported.Disconnected.ProxyId = session.Peer.ServerID

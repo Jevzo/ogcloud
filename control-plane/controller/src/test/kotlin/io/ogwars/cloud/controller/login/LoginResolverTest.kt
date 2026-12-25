@@ -33,7 +33,7 @@ class LoginResolverTest {
         )
     private val sessions = ValkeySessionStore(TestValkey.connection)
     private val readModels = ValkeyReadModelStore(TestValkey.connection)
-    private val resolver = LoginResolver(players, permissionGroups, f.network, sessions, readModels, f.clock)
+    private val resolver = LoginResolver(players, permissionGroups, f.network, sessions, readModels, f.events, f.clock)
     private val player = UUID.randomUUID()
     private val proxyA = UUID.randomUUID()
 
@@ -96,6 +96,18 @@ class LoginResolverTest {
         activity.handle(disconnectFromA)
 
         sessions.get(player)?.value?.proxyId shouldBe proxyB
+    }
+
+    @Test
+    fun `a login on another proxy ends the one before`() {
+        val proxyB = UUID.randomUUID()
+
+        resolver.resolve(player, "Steve", proxyA)
+        resolver.resolve(player, "Steve", proxyA)
+        f.events.replacedLogins shouldBe emptyList()
+        resolver.resolve(player, "Steve", proxyB)
+
+        f.events.replacedLogins shouldBe listOf(player to proxyA)
     }
 
     private fun maintenance(

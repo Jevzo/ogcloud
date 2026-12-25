@@ -126,6 +126,10 @@ func (r *Router) transfer(ctx context.Context, transfer *eventsv1.TransferReques
 		targets = proxy
 	case *eventsv1.TransferRequested_FromServerId:
 		targets = r.Sessions.Select(isProxy)
+	case *eventsv1.TransferRequested_ReplacedLogin:
+		if proxy, ok := r.Sessions.Get(subject.ReplacedLogin.GetProxyId(), eventsv1.NodeType_NODE_TYPE_PROXY); ok {
+			targets = []*Session{proxy}
+		}
 	default:
 		return fmt.Errorf("transfer without a subject: %w", errUnroutable)
 	}

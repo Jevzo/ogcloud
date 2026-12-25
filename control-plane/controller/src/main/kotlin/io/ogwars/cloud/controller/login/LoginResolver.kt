@@ -3,6 +3,7 @@ package io.ogwars.cloud.controller.login
 import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.contracts.node.v1.ResolveLoginResponse
+import io.ogwars.cloud.controller.lifecycle.ServerEvents
 import io.ogwars.cloud.controller.readmodel.ReadModelMessages
 import io.ogwars.cloud.domain.permission.PermissionGroup
 import io.ogwars.cloud.domain.permission.PlayerRank
@@ -22,7 +23,7 @@ import java.util.UUID
 /**
  * Decides a login on the controller, so the proxy waits for one answer instead of polling (v1): it records the
  * player, resolves their rank and writes the session. A reconnect replaces the session; the old proxy's late
- * disconnect then no longer matches it (D-0069).
+ * disconnect then no longer matches it (D-0069), and a player still connected there is disconnected (D-0325).
  */
 @Component
 class LoginResolver(
@@ -31,6 +32,7 @@ class LoginResolver(
     private val network: NetworkSettingsStore,
     private val sessions: SessionStore,
     private val readModels: ReadModelStore,
+    private val events: ServerEvents,
     private val clock: Clock,
 ) {
     fun resolve(
@@ -107,7 +109,11 @@ class LoginResolver(
         val session =
             PlayerSession(player.uuid, player.name, proxyId, serverId, group.id, player.rankVersion, connectedAt)
         if (replace) {
-            sessions.put(session)
+            sessions
+                .put(
+                    session,
+                )?.takeIf { it.proxyId != proxyId }
+                ?.let { events.loginReplaced(player.uuid, it.proxyId) }
         } else if (!sessions.createIfAbsent(session)) {
             return null
         }

@@ -75,6 +75,9 @@ class RecordingServerEvents : ServerEvents {
     /** Groups of newly requested servers, in request order. */
     val requestedGroups = CopyOnWriteArrayList<GroupId>()
     val transfers = CopyOnWriteArrayList<Pair<UUID, TransferTarget>>()
+
+    /** Players and the proxies whose connection a newer login replaced. */
+    val replacedLogins = CopyOnWriteArrayList<Pair<UUID, UUID>>()
     val pausedGroups = CopyOnWriteArrayList<GroupId>()
     val failedSaves = CopyOnWriteArrayList<Triple<GroupId, UUID, String>>()
     val scalings = CopyOnWriteArrayList<ScalingLogEntry>()
@@ -98,6 +101,13 @@ class RecordingServerEvents : ServerEvents {
         reason: String,
     ) {
         transfers += fromServer to target
+    }
+
+    override fun loginReplaced(
+        player: UUID,
+        proxy: UUID,
+    ) {
+        replacedLogins += player to proxy
     }
 
     override fun crashLoopPaused(

@@ -67,7 +67,7 @@ class ControllerConsumersTest {
         val readModels = ValkeyReadModelStore(TestValkey.connection)
         return PlayerSnapshotHandler(
             sessions,
-            LoginResolver(InMemoryPlayerStore(), permissionGroups, f.network, sessions, readModels, f.clock),
+            LoginResolver(InMemoryPlayerStore(), permissionGroups, f.network, sessions, readModels, f.events, f.clock),
         )
     }
 

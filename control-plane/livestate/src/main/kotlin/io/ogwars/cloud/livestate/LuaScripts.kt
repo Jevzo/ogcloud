@@ -34,18 +34,19 @@ internal object LuaScripts {
 
     /**
      * KEYS: session, name index, online set. ARGV: data, ttl ms, uuid, "1" to only create. Creates or replaces;
-     * returns the new revision, or 0 when only creating and a session exists.
+     * returns the data it replaced, or false when there was none. When only creating, an existing session stays.
      */
     const val PUT_SESSION = """
         local rev = redis.call('HGET', KEYS[1], 'rev')
-        if rev and ARGV[4] == '1' then return 0 end
+        local former = redis.call('HGET', KEYS[1], 'data')
+        if rev and ARGV[4] == '1' then return former end
         local next = 1
         if rev then next = tonumber(rev) + 1 end
         redis.call('HSET', KEYS[1], 'rev', next, 'data', ARGV[1])
         redis.call('PEXPIRE', KEYS[1], ARGV[2])
         redis.call('SET', KEYS[2], ARGV[3], 'PX', ARGV[2])
         redis.call('SADD', KEYS[3], ARGV[3])
-        return next
+        return former
     """
 
     /**

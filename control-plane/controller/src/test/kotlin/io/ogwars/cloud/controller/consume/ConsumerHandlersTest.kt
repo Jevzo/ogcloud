@@ -150,15 +150,17 @@ class ConsumerHandlersTest {
     }
 
     @Test
-    fun `switches move the session and only the holding proxy's disconnect removes it`() {
+    fun `only the proxy that holds a session moves and ends it`() {
         val player = UUID.randomUUID()
         val proxy = UUID.randomUUID()
         val backend = UUID.randomUUID()
         sessions.put(PlayerSession(player, "Steve", proxy, null, "default", 0, f.clock.instant()))
 
-        activity.handle(events.switched(player, backend))
+        activity.handle(events.switched(player, proxy, backend))
         sessions.get(player)?.value?.serverId shouldBe backend
         sessions.get(player)?.value?.serverSince shouldBe f.clock.instant()
+        activity.handle(events.switched(player, UUID.randomUUID(), UUID.randomUUID()))
+        sessions.get(player)?.value?.serverId shouldBe backend
 
         activity.handle(events.disconnected(player, UUID.randomUUID()))
         sessions.get(player)?.value?.proxyId shouldBe proxy

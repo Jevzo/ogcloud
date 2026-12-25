@@ -44,7 +44,8 @@ class GameStateHandler(
 
 /**
  * `ogcloud.player.activity`: keeps sessions on the right server. Login resolution writes the session on connect
- * (T-0207); a disconnect removes it only if it still belongs to that proxy, so a reconnect elsewhere survives (D-0069).
+ * (T-0207); a switch or disconnect counts only while it still belongs to that proxy, so a reconnect elsewhere survives
+ * (D-0069).
  */
 @Component
 class PlayerActivityHandler(
@@ -55,9 +56,14 @@ class PlayerActivityHandler(
         when (activity.activityCase) {
             ActivityCase.SWITCHED -> {
                 val target = activity.switched.toServerId.toUuid("to_server_id")
+                // Empty from a gateway of the previous release.
+                val proxy =
+                    activity.switched.proxyId
+                        .ifEmpty { null }
+                        ?.toUuid("proxy_id")
                 repeat(MAX_ATTEMPTS) {
                     val session = sessions.get(player) ?: return
-                    if (session.value.serverId == target) return
+                    if (session.value.serverId == target || (proxy != null && session.value.proxyId != proxy)) return
                     val switched =
                         session.value.copy(serverId = target, serverSince = activity.metadata.occurredAt.toInstant())
                     if (sessions.compareAndSet(session.revision, switched)) return
