@@ -129,7 +129,7 @@ class VelocityAdapterTest {
 
         VelocityPlatform(proxy, via = null).connect(steve, backend)
 
-        verify { request.fireAndForget() }
+        verify { request.connectWithIndication() }
     }
 
     @Test
@@ -227,20 +227,21 @@ class VelocityAdapterTest {
         val player = player(currentServer = null)
         val runtime = mockk<ProxyRuntime>(relaxed = true)
         every { runtime.networkPlayers } returns 1_000
+        every { runtime.displayName } returns "proxy-1"
         every { runtime.texts } returns StoredTexts()
         every { runtime.permissions.rank(steve) } returns null
         every { runtime.network.settings } returns
             NetworkSettingsUpdated
                 .newBuilder()
                 .setTablistEnabled(true)
-                .setTablistHeader("{onlinePlayers}/{maxPlayers}")
+                .setTablistHeader("{proxy} {onlinePlayers}/{maxPlayers}")
                 .setMaxPlayers(2_000)
                 .build()
         val proxy = mockk<ProxyServer> { every { allPlayers } returns listOf(player) }
 
-        TablistUpdater(proxy, runtime) { "proxy-1" }.refresh()
+        TablistUpdater(proxy, runtime).refresh()
 
-        verify { player.sendPlayerListHeaderAndFooter(match { plain(it) == "1000/2000" }, any()) }
+        verify { player.sendPlayerListHeaderAndFooter(match { plain(it) == "proxy-1 1000/2000" }, any()) }
     }
 
     @Test

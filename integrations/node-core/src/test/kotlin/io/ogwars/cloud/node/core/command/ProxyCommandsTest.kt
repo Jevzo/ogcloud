@@ -4,9 +4,11 @@ import io.ogwars.cloud.contracts.NodeErrors
 import io.ogwars.cloud.contracts.events.v1.GroupType
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
+import io.ogwars.cloud.contracts.events.v1.PermissionGroupUpdated
 import io.ogwars.cloud.contracts.events.v1.ServerState
 import io.ogwars.cloud.contracts.node.v1.AdminRequestResult
 import io.ogwars.cloud.contracts.node.v1.GroupInfo
+import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerLocation
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.contracts.node.v1.ServerCommandResult
@@ -74,16 +76,13 @@ class ProxyCommandsTest {
                 .setServerId("s-1")
                 .setDisplayName("lobby-789abc")
                 .setGroupId("lobby")
+                .setGroupType(GroupType.GROUP_TYPE_DYNAMIC)
+                .setHost("10.0.0.1")
                 .setState(ServerState.SERVER_STATE_RUNNING)
                 .setPlayers(3)
                 .setMaxPlayers(50)
                 .build()
-        queries.groups +=
-            GroupInfo
-                .newBuilder()
-                .setGroupId("bedwars")
-                .setGroupType(GroupType.GROUP_TYPE_DYNAMIC)
-                .build()
+        queries.groups += group("bedwars", GroupType.GROUP_TYPE_DYNAMIC)
         queries.players +=
             PlayerLocation
                 .newBuilder()
@@ -198,6 +197,57 @@ class ProxyCommandsTest {
             .transfer.groupId shouldBe "bedwars"
         admin.replies shouldContain said(Message.TARGET_NOT_FOUND, "target" to "nowhere")
     }
+
+    @Test
+    fun `nobody is sent to a proxy`() {
+        queries.servers +=
+            ServerInfo
+                .newBuilder()
+                .setServerId("p-1")
+                .setDisplayName("proxy-1")
+                .setGroupType(GroupType.GROUP_TYPE_PROXY)
+                .build()
+        queries.groups += group("proxy", GroupType.GROUP_TYPE_PROXY)
+
+        run("player transfer Steve proxy-1")
+        run("player transfer Steve proxy")
+
+        session.sent.none { it.hasTransfer() } shouldBe true
+        admin.replies shouldBe
+            listOf("proxy-1", "proxy").map { said(Message.TARGET_PROXY, "target" to it) }
+    }
+
+    @Test
+    fun `groups, ranks and transfer targets are completed`() {
+        queries.groups += group("proxy", GroupType.GROUP_TYPE_PROXY)
+        queries.permissionGroups["vip"] = PermissionGroup.newBuilder().setPermissionGroupId("vip").build()
+        session.listener.welcomed(Welcome.newBuilder().addAllServers(queries.servers).build())
+        session.listener.broadcast(permissionGroup("staff", deleted = false))
+        session.listener.broadcast(permissionGroup("vip", deleted = true))
+
+        complete("group info ") shouldBe listOf("bedwars", "lobby", "proxy")
+        complete("perm player set Steve ") shouldBe listOf("staff")
+        complete("player transfer Steve ") shouldBe listOf("bedwars", "lobby", "lobby-789abc")
+    }
+
+    private fun complete(line: String) = runtime.commands.complete(admin, line.split(" "))
+
+    private fun group(
+        id: String,
+        type: GroupType,
+    ) = GroupInfo
+        .newBuilder()
+        .setGroupId(id)
+        .setGroupType(type)
+        .build()
+
+    private fun permissionGroup(
+        id: String,
+        deleted: Boolean,
+    ) = NodeBroadcast
+        .newBuilder()
+        .setPermissionGroup(PermissionGroupUpdated.newBuilder().setPermissionGroupId(id).setDeleted(deleted))
+        .build()
 
     @Test
     fun `console commands name their target and the acting player`() {

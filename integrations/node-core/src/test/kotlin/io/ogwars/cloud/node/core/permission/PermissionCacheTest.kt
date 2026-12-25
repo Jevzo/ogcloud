@@ -6,6 +6,7 @@ import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.node.core.query.FakeQueries
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.util.UUID
@@ -98,6 +99,35 @@ class PermissionCacheTest {
         queries.profiles[steve] = profile("default", 1)
         cache.load(steve).join()
         cache.rank(steve)?.group?.permissionGroupId shouldBe "default"
+    }
+
+    @Test
+    fun `a rank change that comes while the rank still loads is not lost to the older answer`() {
+        val older = CompletableFuture<PlayerProfile?>()
+        queries.pendingProfiles[steve] = older
+        val loading = cache.load(steve)
+        queries.profiles[steve] = profile("admin", 2)
+        cache.refresh(update(version = 2)).join()
+        older.complete(profile("default", 1))
+        loading.join()
+
+        cache.rank(steve)?.group?.permissionGroupId shouldBe "admin"
+    }
+
+    @Test
+    fun `loading every rank again asks for each group once and names only those it changed`() {
+        val alex = UUID.randomUUID()
+        val others = List(3) { UUID.randomUUID() }
+        (others + steve + alex).forEach {
+            queries.profiles[it] = profile("default", 1)
+            cache.load(it).join()
+        }
+        queries.profiles[alex] = profile("admin", 2)
+        queries.askedGroups.clear()
+
+        cache.reloadAll().join() shouldBe setOf(alex)
+
+        queries.askedGroups shouldContainExactlyInAnyOrder listOf("default", "admin")
     }
 
     @Test

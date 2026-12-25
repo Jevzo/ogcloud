@@ -21,6 +21,7 @@ class FakeQueries : NodeQueries {
     /** Profile answers the test completes itself; they win over [profiles]. */
     val pendingProfiles = mutableMapOf<UUID, CompletableFuture<PlayerProfile?>>()
     val permissionGroups = mutableMapOf<String, PermissionGroup>()
+    val askedGroups = mutableListOf<String>()
     val groups = mutableListOf<GroupInfo>()
     val npcs = mutableListOf<Npc>()
 
@@ -47,8 +48,10 @@ class FakeQueries : NodeQueries {
     override fun profile(player: UUID): CompletableFuture<PlayerProfile?> =
         pendingProfiles.remove(player) ?: completedFuture(profiles[player])
 
-    override fun permissionGroup(id: String): CompletableFuture<PermissionGroup?> =
-        completedFuture(permissionGroups[id])
+    override fun permissionGroup(id: String): CompletableFuture<PermissionGroup?> {
+        askedGroups += id
+        return completedFuture(permissionGroups[id])
+    }
 
     override fun permissionGroups(): CompletableFuture<List<PermissionGroup>> =
         completedFuture(permissionGroups.values.toList())

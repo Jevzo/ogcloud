@@ -15,6 +15,7 @@ import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
 import io.ogwars.cloud.text.RichText
 import com.destroystokyo.paper.event.player.PlayerHandshakeEvent
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.mockk.every
@@ -110,6 +111,33 @@ class BackendListenersTest {
 
         nullName.isFailed shouldBe true
         noTokens.isFailed shouldBe true
+    }
+
+    @Test
+    fun `a refusal that goes wrong still refuses`() {
+        val broken = mockk<ServerRuntime> { every { messages } throws IllegalStateException("not loaded") }
+        val forged = PlayerHandshakeEvent(handshake(UUID.randomUUID(), "forged"), "10.0.0.5", false)
+        val tokens = ForwardingTokens(Path.of("tokens"), Clock.systemUTC()) { "known\n" }
+
+        shouldThrow<IllegalStateException> {
+            BackendListeners(broken, tokens, tablist, Logger.getAnonymousLogger()).onHandshake(forged)
+        }
+
+        forged.isFailed shouldBe true
+    }
+
+    @Test
+    fun `once OgCloud stops, as in a reload, ranks grant nothing until it starts again`() {
+        steve.addAttachment(MockBukkit.createMockPlugin(), "other.plugin", true)
+        PermissionInjector.inject(steve) { _, _ -> Decision.ALLOW }
+
+        PermissionInjector.remove(steve)
+
+        steve.hasPermission("vip.fly") shouldBe false
+        steve.hasPermission("other.plugin") shouldBe true
+        PermissionInjector.inject(steve) { _, node -> if (node == "vip.build") Decision.ALLOW else Decision.DENY }
+        steve.hasPermission("vip.fly") shouldBe false
+        steve.hasPermission("vip.build") shouldBe true
     }
 
     @Test

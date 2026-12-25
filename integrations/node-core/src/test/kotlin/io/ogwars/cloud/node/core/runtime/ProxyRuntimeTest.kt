@@ -422,6 +422,28 @@ class ProxyRuntimeTest {
     }
 
     @Test
+    fun `a player between two servers is not disconnected by a move without room, nor counted where they did not go`() {
+        welcomeLobby(maxPlayers = 1, "l-7")
+        platform.players += OnlinePlayer(UUID.randomUUID(), "Sitting", "l-7")
+        val alex = UUID.randomUUID()
+        platform.players += OnlinePlayer(alex, "Alex", null)
+
+        session.listener
+            .deliver(transfer { setPlayerUuid(alex.toString()).setGroupId("lobby") })
+            .join()
+            .message shouldBe "1 of 1 players had no room"
+        platform.kicks shouldBe emptyList()
+
+        platform.players.removeIf { it.name == "Sitting" }
+        platform.switching += alex
+        session.listener
+            .deliver(transfer { setPlayerUuid(alex.toString()).setGroupId("lobby") })
+            .join()
+            .message shouldBe "1 of 1 players did not get there"
+        runtime.initialServer(UUID.randomUUID()).shouldBeInstanceOf<Route.To>()
+    }
+
+    @Test
     fun `players this proxy moved away free their backend at once, before the heartbeats show it`() {
         val leaving = List(2) { OnlinePlayer(UUID.randomUUID(), "leaver$it", "l-7") }
         platform.players += leaving
@@ -636,6 +658,40 @@ class ProxyRuntimeTest {
 
         platform.kicks.map { it.first to it.second.toLegacy() } shouldContainExactly listOf(steve to "§cMaintenance")
         platform.messages.map { it.first } shouldContainExactly listOf(admin)
+    }
+
+    @Test
+    fun `maintenance that began during a login turns the player away once they are in`() {
+        session.listener.broadcast(maintenance("proxy"))
+        platform.kicks.clear()
+
+        runtime.joined(admin, "Admin", 47)
+        runtime.joined(steve, "Steve", 47)
+
+        platform.kicks shouldContainExactly listOf(steve to messages.text(Message.KICK_GROUP_MAINTENANCE))
+    }
+
+    @Test
+    fun `a player who was on their way into a group as it closed is sent on when they arrive`() {
+        val alex = UUID.randomUUID()
+        platform.players += OnlinePlayer(alex, "Alex", null)
+        session.listener.broadcast(maintenance("bedwars"))
+        platform.connects.clear()
+
+        runtime.arrived(admin, "b-1")
+        runtime.arrived(alex, "b-1")
+
+        platform.connects shouldContainExactly listOf(alex to "l-1")
+    }
+
+    @Test
+    fun `the proxy learns its own name from the gateway's lists`() {
+        runtime.displayName shouldBe "p-1"
+
+        queries.servers += server("p-1", "proxy")
+        scheduler.runAll()
+
+        runtime.displayName shouldBe "proxy-p-1"
     }
 
     @Test

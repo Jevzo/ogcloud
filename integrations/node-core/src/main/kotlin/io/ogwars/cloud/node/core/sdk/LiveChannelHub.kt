@@ -16,14 +16,31 @@ import java.util.function.Consumer
 
 /**
  * Live channels over the gateway session (D-0116): at most once, so a publish while reconnecting is dropped. The
- * gateway's limits are checked here first, so plugin authors see a mistake at once. Listeners run on [deliveries].
+ * gateway's limits are checked here first, so plugin authors see a mistake at once. Each listener gets its messages in
+ * order on [callbacks], so one that blocks holds up nobody else's.
  */
 internal class LiveChannelHub(
     private val session: NodeSession,
-    private val deliveries: Executor,
+    private val callbacks: Executor,
 ) : LiveChannels {
     private val log = System.getLogger(LiveChannelHub::class.java.name)
-    private val listeners = ConcurrentHashMap<String, CopyOnWriteArrayList<Consumer<LiveMessage>>>()
+    private val subscribers = ConcurrentHashMap<String, CopyOnWriteArrayList<Subscriber>>()
+
+    private inner class Subscriber(
+        private val channel: String,
+        private val listener: Consumer<LiveMessage>,
+    ) : Subscription {
+        private val deliveries = SerialExecutor(callbacks)
+
+        fun deliver(message: LiveMessage) =
+            deliveries.execute {
+                runCatching { listener.accept(message) }.onFailure {
+                    log.log(System.Logger.Level.WARNING, "A live-channel listener on $channel failed", it)
+                }
+            }
+
+        override fun close() = unsubscribe(channel, this)
+    }
 
     override fun publish(
         channel: String,
@@ -31,8 +48,8 @@ internal class LiveChannelHub(
         payload: ByteArray,
     ) {
         checkChannel(channel)
-        require(typeId.length <= LiveChannelLimits.MAX_TYPE_ID_LENGTH) {
-            "typeId is longer than ${LiveChannelLimits.MAX_TYPE_ID_LENGTH}"
+        require(typeId.length in 1..LiveChannelLimits.MAX_TYPE_ID_LENGTH) {
+            "typeId must be 1 to ${LiveChannelLimits.MAX_TYPE_ID_LENGTH} characters"
         }
         require(payload.size <= LiveChannelLimits.MAX_PAYLOAD_BYTES) {
             "payload is larger than ${LiveChannelLimits.MAX_PAYLOAD_BYTES} bytes"
@@ -53,36 +70,31 @@ internal class LiveChannelHub(
         listener: Consumer<LiveMessage>,
     ): Subscription {
         checkChannel(channel)
+        val subscriber = Subscriber(channel, listener)
         // The session is told inside compute, so a racing last unsubscribe cannot undo this subscribe.
-        listeners.compute(channel) { _, held ->
-            check(held != null || listeners.size < LiveChannelLimits.MAX_SUBSCRIPTIONS) {
+        subscribers.compute(channel) { _, held ->
+            check(held != null || subscribers.size < LiveChannelLimits.MAX_SUBSCRIPTIONS) {
                 "A server subscribes to at most ${LiveChannelLimits.MAX_SUBSCRIPTIONS} channels"
             }
             if (held == null) session.subscribe(channel)
-            (held ?: CopyOnWriteArrayList()).apply { add(listener) }
+            (held ?: CopyOnWriteArrayList()).apply { add(subscriber) }
         }
-        return Subscription { unsubscribe(channel, listener) }
+        return subscriber
     }
 
     /** Hands a message to the channel's listeners; one listener's failure does not stop the others. */
     fun deliver(message: LiveChannelDelivery) {
-        val held = listeners[message.channel] ?: return
+        val held = subscribers[message.channel] ?: return
         val view = MessageView(message.channel, message.senderServerId, message.typeId, message.payload)
-        deliveries.execute {
-            held.forEach { listener ->
-                runCatching { listener.accept(view) }.onFailure {
-                    log.log(System.Logger.Level.WARNING, "A live-channel listener on ${message.channel} failed", it)
-                }
-            }
-        }
+        held.forEach { it.deliver(view) }
     }
 
     private fun unsubscribe(
         channel: String,
-        listener: Consumer<LiveMessage>,
+        subscriber: Subscriber,
     ) {
-        listeners.computeIfPresent(channel) { _, held ->
-            held.remove(listener)
+        subscribers.computeIfPresent(channel) { _, held ->
+            held.remove(subscriber)
             if (held.isEmpty()) {
                 session.unsubscribe(channel)
                 null

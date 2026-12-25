@@ -135,6 +135,9 @@ class FakeProxyPlatform :
     val connects = mutableListOf<Pair<UUID, String>>()
     val kicks = mutableListOf<Pair<UUID, RichText>>()
 
+    /** Players who are changing servers already, so Velocity drops another move. */
+    val switching = mutableSetOf<UUID>()
+
     override fun registered(backend: Backend) {
         registered += backend.id
     }
@@ -146,8 +149,9 @@ class FakeProxyPlatform :
     override fun connect(
         player: UUID,
         backend: Backend,
-    ) {
+    ): CompletableFuture<Boolean> {
         connects += player to backend.id
+        return CompletableFuture.completedFuture(player !in switching)
     }
 
     override fun kick(

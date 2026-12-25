@@ -22,7 +22,7 @@ class OgCloudPermissible(
 ) : PermissibleBase(player) {
     // Null only while PermissibleBase's constructor runs, which calls recalculatePermissions before this is set.
     private val wrappedOrNull: PermissibleBase? = wrapped
-    private val previous: PermissibleBase get() = checkNotNull(wrappedOrNull) { "used before construction ended" }
+    val previous: PermissibleBase get() = checkNotNull(wrappedOrNull) { "used before construction ended" }
 
     override fun hasPermission(name: String): Boolean =
         decide(player, name) == Decision.ALLOW || previous.hasPermission(name)
@@ -88,6 +88,12 @@ object PermissionInjector {
         val current = field.get(player) as PermissibleBase
         if (current !is OgCloudPermissible) field.set(player, OgCloudPermissible(player, current, decide))
         player.recalculatePermissions()
+    }
+
+    /** Gives [player] back what decided before, or their rank would outlive OgCloud's stop in a `/reload`. */
+    fun remove(player: Player) {
+        val field = fields.computeIfAbsent(player.javaClass, ::permissibleField)
+        (field.get(player) as? OgCloudPermissible)?.let { field.set(player, it.previous) }
     }
 
     private fun permissibleField(type: Class<*>): Field =

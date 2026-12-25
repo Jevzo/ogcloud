@@ -38,7 +38,8 @@ object VanillaCommand {
                             }.executes { run(it, StringArgumentType.getString(it, ARGUMENTS), node) },
                     ),
             )
-        dispatcher.register(Commands.literal(ALIAS).redirect(root))
+        // Brigadier follows a redirect only when more words come.
+        dispatcher.register(Commands.literal(ALIAS).executes { run(it, "", node) }.redirect(root))
     }
 
     private fun run(

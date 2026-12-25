@@ -126,7 +126,8 @@ class CommandTree(
         }
         if (!matches(subcommand.path, typed)) return emptyList()
         val argument =
-            subcommand.arguments.getOrNull(typed.size - subcommand.path.size) ?: subcommand.arguments.lastOrNull()
+            subcommand.arguments.getOrNull(typed.size - subcommand.path.size)
+                ?: subcommand.arguments.lastOrNull()?.takeIf { it.kind == Argument.Kind.REST }
         return when {
             argument == null -> emptyList()
             argument.kind == Argument.Kind.BOOLEAN -> listOf("true", "false")

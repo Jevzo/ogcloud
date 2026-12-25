@@ -35,7 +35,11 @@ class CommandTreeTest {
                 Subcommand(listOf("server", "list"), listOf(Argument("group", optional = true)), "a.server") {
                     calls += "list " + it.optional("group")
                 },
-                Subcommand(listOf("command", "all"), listOf(Argument("command", Argument.Kind.REST)), "a.command") {
+                Subcommand(
+                    listOf("command", "all"),
+                    listOf(Argument("command", Argument.Kind.REST) { listOf("hello") }),
+                    "a.command",
+                ) {
                     calls += "all " + it.word("command")
                 },
             ),
@@ -103,5 +107,11 @@ class CommandTreeTest {
         tree.complete(admin, listOf("group", "info", "b")) shouldContainExactly listOf("bedwars")
         tree.complete(admin, listOf("group", "maintenance", "lobby", "")) shouldContainExactly listOf("false", "true")
         tree.complete(Sender(null, emptySet()), listOf("")) shouldBe emptyList()
+    }
+
+    @Test
+    fun `completion offers nothing past the last argument, unless it takes the rest of the line`() {
+        tree.complete(admin, listOf("group", "info", "lobby", "")) shouldBe emptyList()
+        tree.complete(admin, listOf("command", "all", "say", "")) shouldContainExactly listOf("hello")
     }
 }

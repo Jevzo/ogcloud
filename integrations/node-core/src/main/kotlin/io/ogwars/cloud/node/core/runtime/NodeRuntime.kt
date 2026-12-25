@@ -4,6 +4,7 @@ import io.ogwars.cloud.contracts.events.v1.GameState
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
 import io.ogwars.cloud.contracts.events.v1.NpcUpdated
+import io.ogwars.cloud.contracts.events.v1.PermissionGroupUpdated
 import io.ogwars.cloud.contracts.events.v1.ServerLifecycleChanged
 import io.ogwars.cloud.contracts.node.v1.Delivery
 import io.ogwars.cloud.contracts.node.v1.Heartbeat
@@ -18,7 +19,6 @@ import io.ogwars.cloud.node.core.permission.PermissionCache
 import io.ogwars.cloud.node.core.permission.Rank
 import io.ogwars.cloud.node.core.query.NodeQueries
 import io.ogwars.cloud.node.core.sdk.LiveChannelHub
-import io.ogwars.cloud.node.core.sdk.SerialExecutor
 import io.ogwars.cloud.node.core.state.NetworkState
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
@@ -50,7 +50,7 @@ abstract class NodeRuntime(
     val network = NetworkState()
     val permissions = PermissionCache(queries)
     protected val session: NodeSession = sessionOf(Listener())
-    internal val live = LiveChannelHub(session, SerialExecutor(callbacks))
+    internal val live = LiveChannelHub(session, callbacks)
 
     /** Completes on the first Welcome; the SDK's onReady waits for it. */
     protected val ready = CompletableFuture<Unit>()
@@ -63,6 +63,7 @@ abstract class NodeRuntime(
         session.start()
         every(HEARTBEAT, "heartbeat", ::heartbeat)
         every(RANK_RETRY, "rank retry") { permissions.reloadPending().whenComplete(::reloaded) }
+        every(RANK_REFRESH, "rank refresh") { permissions.reloadAll().whenComplete(::reloaded) }
         startTasks()
     }
 
@@ -121,6 +122,8 @@ abstract class NodeRuntime(
 
     protected open fun groupChanged(groupId: String) = Unit
 
+    protected open fun permissionGroupChanged(update: PermissionGroupUpdated) = Unit
+
     protected open fun npcChanged(update: NpcUpdated) = Unit
 
     /** Deliveries only some node types get: transfers and link codes go to proxies (D-0116). */
@@ -167,6 +170,7 @@ abstract class NodeRuntime(
 
             NodeBroadcast.UpdateCase.PERMISSION_GROUP -> {
                 permissions.refresh(event.permissionGroup).whenComplete(::reloaded)
+                permissionGroupChanged(event.permissionGroup)
             }
 
             NodeBroadcast.UpdateCase.PLAYER_PERMISSIONS -> {
@@ -225,5 +229,6 @@ abstract class NodeRuntime(
     private companion object {
         val HEARTBEAT: Duration = Duration.ofSeconds(5)
         val RANK_RETRY: Duration = Duration.ofSeconds(30)
+        val RANK_REFRESH: Duration = Duration.ofMinutes(5)
     }
 }

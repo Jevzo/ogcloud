@@ -19,6 +19,7 @@ import com.velocitypowered.api.event.permission.PermissionsSetupEvent
 import com.velocitypowered.api.event.player.KickedFromServerEvent
 import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent
 import com.velocitypowered.api.event.player.ServerConnectedEvent
+import com.velocitypowered.api.event.player.ServerPostConnectEvent
 import com.velocitypowered.api.event.player.ServerPreConnectEvent
 import com.velocitypowered.api.permission.PermissionFunction
 import com.velocitypowered.api.permission.PermissionProvider
@@ -81,6 +82,11 @@ internal class VelocityListeners(
     fun onServerConnected(event: ServerConnectedEvent) {
         val from = event.previousServer.map { it.serverInfo.name }.orElse(null)
         runtime.switched(event.player.uniqueId, from, event.server.serverInfo.name)
+    }
+
+    @Subscribe
+    fun onServerPostConnect(event: ServerPostConnectEvent) {
+        event.player.currentServer.ifPresent { runtime.arrived(event.player.uniqueId, it.serverInfo.name) }
     }
 
     @Subscribe

@@ -68,9 +68,11 @@ internal class VelocityPlatform(
     override fun connect(
         player: UUID,
         backend: Backend,
-    ) {
-        val online = proxy.getPlayer(player).orElse(null) ?: return
-        proxy.getServer(backend.id).ifPresent { online.createConnectionRequest(it).fireAndForget() }
+    ): CompletableFuture<Boolean> {
+        val online = proxy.getPlayer(player).orElse(null)
+        val server = proxy.getServer(backend.id).orElse(null)
+        if (online == null || server == null) return CompletableFuture.completedFuture(false)
+        return online.createConnectionRequest(server).connectWithIndication()
     }
 
     override fun kick(
