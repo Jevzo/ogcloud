@@ -339,6 +339,9 @@ loadbalancer:
   # default (D-0118). Unless clients keep their own addresses (externalTrafficPolicy, trustedProxies), they limit the
   # whole network.
   limits: {}
+  # A pod that is replaced takes nobody new and keeps its players for at most this long (D-0321). Draining a node waits
+  # for them too.
+  drainSeconds: 3600
 
 # Bedrock players (D-0283, D-0286). They join over TCP 19132 at the load balancer and play over UDP straight at a Geyser's
 # node; Geyser logs in to the proxies, where Floodgate knows its key. Turning it on or off replaces the proxies.

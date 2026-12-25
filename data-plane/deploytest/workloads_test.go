@@ -314,6 +314,27 @@ func TestTheLoadBalancerTakesOnlyTheLimitsItIsGiven(t *testing.T) {
 	}
 }
 
+func TestAReplacedLoadBalancerKeepsItsPlayers(t *testing.T) {
+	half := valuesFile(t, "loadbalancer: {drainSeconds: 1800}\n")
+	for _, tt := range []struct {
+		values []string
+		drain  string
+		grace  int
+	}{{[]string{hetznerValues}, "3600s", 3645}, {[]string{hetznerValues, half}, "1800s", 1845}} {
+		objects := render(t, tt.values...)
+		// Beside the players' time it needs what every service gets to stop, or it is killed before their time is up.
+		if grace, _ := objects.find(t, "Deployment", "ogcloud-loadbalancer").podSpec()["terminationGracePeriodSeconds"].(int); grace != tt.grace {
+			t.Errorf("killed after %d seconds, want %d", grace, tt.grace)
+		}
+		if got := loadBalancerEnv(t, objects)["OGCLOUD_LB_DRAIN_TIMEOUT"]; got != tt.drain {
+			t.Errorf("keeps players for %q, want %s", got, tt.drain)
+		}
+		if grace, _ := objects.find(t, "Deployment", "ogcloud-gateway").podSpec()["terminationGracePeriodSeconds"].(int); grace != 45 {
+			t.Errorf("the gateway may take %d seconds to stop, want 45", grace)
+		}
+	}
+}
+
 // On k3s players come under their own addresses, so the limits are the load balancer's own again (D-0310); the k3d
 // clusters raise them for the bots, which all come from one.
 func TestOnK3sTheMinecraftServiceKeepsPlayersAddresses(t *testing.T) {

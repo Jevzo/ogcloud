@@ -26,7 +26,7 @@ spec:
       labels:
         {{- include "ogcloud.selector" (dict "root" . "component" "loadbalancer") | nindent 8 }}
     spec:
-      {{- include "ogcloud.platformPod" (dict "root" . "service" "loadbalancer" "serviceAccount" "ogcloud-loadbalancer") | nindent 6 }}
+      {{- include "ogcloud.platformPod" (dict "root" . "service" "loadbalancer" "serviceAccount" "ogcloud-loadbalancer" "drainSeconds" .Values.loadbalancer.drainSeconds) | nindent 6 }}
       containers:
         - name: loadbalancer
           image: {{ include "ogcloud.image" (dict "root" . "name" "loadbalancer") }}
@@ -36,6 +36,8 @@ spec:
               value: ":25565"
             - name: OGCLOUD_LB_TRUSTED_PROXIES
               value: {{ join "," .Values.loadbalancer.trustedProxies | quote }}
+            - name: OGCLOUD_LB_DRAIN_TIMEOUT
+              value: {{ printf "%ds" (int .Values.loadbalancer.drainSeconds) | quote }}
             {{- range $key, $variable := dict "openPerAddress" "OGCLOUD_LB_MAX_OPEN_PER_IP" "newPerSecond" "OGCLOUD_LB_NEW_PER_SECOND" "newBurst" "OGCLOUD_LB_NEW_BURST" }}
             {{- with index $.Values.loadbalancer.limits $key }}
             - name: {{ $variable }}

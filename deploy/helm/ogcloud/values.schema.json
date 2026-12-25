@@ -156,7 +156,8 @@
             "newPerSecond": { "type": "integer", "minimum": 1 },
             "newBurst": { "type": "integer", "minimum": 1 }
           }
-        }
+        },
+        "drainSeconds": { "type": "integer", "minimum": 0 }
       }
     },
     "bedrock": {

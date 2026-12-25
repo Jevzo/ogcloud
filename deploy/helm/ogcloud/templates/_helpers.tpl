@@ -371,8 +371,8 @@ What every OgCloud pod's spec starts with: its service account if it has one, no
 priority (but with "withoutPriority", as bootstrap's root stage until the PriorityClasses exist) and the
 restricted pod security. Service links stay off: they put a variable per Service into each container, such as
 OGCLOUD_VALKEY_PORT=tcp://…, which OgCloud's own settings would read. A "service", named by its component, also spreads
-its pods over the nodes and leaves a dead one. (dict "root" $ ["serviceAccount" name] ["restartPolicy" policy]
-["withoutPriority" bool] ["service" component])
+its pods over the nodes and leaves a dead one, and may take "drainSeconds" longer to stop. (dict "root" $
+["serviceAccount" name] ["restartPolicy" policy] ["withoutPriority" bool] ["service" component] ["drainSeconds" int])
 */}}
 {{- define "ogcloud.platformPod" -}}
 {{ with .serviceAccount }}serviceAccountName: {{ . }}
@@ -388,8 +388,8 @@ priorityClassName: {{ .root.Values.priorityClasses.platform.name }}
 securityContext:
   {{- include "ogcloud.podSecurity" .root | nindent 2 }}
 {{- with .service }}
-# Room for ogcloud.preStop and Spring's 30 seconds to finish its requests.
-terminationGracePeriodSeconds: 45
+# Room for ogcloud.preStop and Spring's 30 seconds to finish its requests, on top of what the service itself asks for.
+terminationGracePeriodSeconds: {{ add 45 (default 0 $.drainSeconds) }}
 {{- $labels := include "ogcloud.selector" (dict "root" $.root "component" .) | fromYaml }}
 {{ include "ogcloud.spread" (dict "labels" $labels "rollout" true) }}
 {{- if ge (int $.root.Values.platformNodes) 3 }}
