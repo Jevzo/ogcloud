@@ -65,7 +65,7 @@ variable "buckets" {
 }
 
 variable "ogcloud_version" {
-  description = "The OgCloud release to install, e.g. 2.0.0-alpha.10."
+  description = "The OgCloud release to install: its tag without the v."
   type        = string
 }
 

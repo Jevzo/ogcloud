@@ -8,7 +8,11 @@
       "versioning": "prerelease",
       "prerelease-type": "alpha",
       "prerelease": true,
-      "changelog-path": "CHANGELOG.md"
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        "deploy/terraform/examples/hetzner-basic/terraform.tfvars.example",
+        "deploy/terraform/envs/prod/prod.tfvars.example"
+      ]
     }
   }
 }
