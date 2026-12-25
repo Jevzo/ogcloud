@@ -99,6 +99,21 @@ class LoginResolverTest {
     }
 
     @Test
+    fun `the end of an older connection keeps the session of a quick rejoin through the same proxy`() {
+        val activity = PlayerActivityHandler(sessions)
+        resolver.resolve(player, "Steve", proxyA)
+        val left = Events(f.clock).disconnected(player, proxyA)
+        f.clock.advance(Duration.ofSeconds(3))
+        resolver.resolve(player, "Steve", proxyA)
+
+        activity.handle(left)
+        sessions.get(player)?.value?.proxyId shouldBe proxyA
+
+        activity.handle(Events(f.clock).disconnected(player, proxyA))
+        sessions.get(player) shouldBe null
+    }
+
+    @Test
     fun `a login on another proxy ends the one before`() {
         val proxyB = UUID.randomUUID()
 

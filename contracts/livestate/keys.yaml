@@ -15,6 +15,9 @@ ttls:
     doc: Refreshed on every write; abandoned records expire and the reconciler cleans up.
   - name: session
     duration: 24h
+  - name: playerLeft
+    duration: 5m
+    doc: Longer than a proxy's player snapshot is under way.
 
 constants:
   - name: webSessionNamespace
@@ -77,6 +80,9 @@ keys:
     pattern: session:{playerUuid:uuid}
   - name: sessionName
     pattern: session:name:{name:lowercase}
+  - name: playerLeft
+    pattern: session:left:{playerUuid:uuid}
+    doc: When the player last left, in epoch milliseconds, so a snapshot taken before does not bring their session back.
   - name: lock
     pattern: lock:{name:string}
   - name: scalingCooldown

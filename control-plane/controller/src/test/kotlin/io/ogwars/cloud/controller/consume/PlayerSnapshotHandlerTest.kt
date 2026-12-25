@@ -86,6 +86,19 @@ class PlayerSnapshotHandlerTest {
     }
 
     @Test
+    fun `a snapshot from before a player left does not bring them back, a later one does`() {
+        val gone = UUID.randomUUID()
+        val back = UUID.randomUUID()
+        sessions.markLeft(gone, takenAt.plusMillis(1))
+        sessions.markLeft(back, takenAt.minusMillis(1))
+
+        handler.handle(snapshot(entry(gone), entry(back)))
+
+        sessions.get(gone) shouldBe null
+        sessions.get(back) shouldNotBe null
+    }
+
+    @Test
     fun `a player whose switch got lost is put on the server the proxy lists`() {
         val server = UUID.randomUUID()
         val moved = onServer(proxy, UUID.randomUUID(), since = longAgo)

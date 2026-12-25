@@ -11,6 +11,7 @@ import io.ogwars.cloud.livestate.toDomain
 import io.ogwars.cloud.messaging.NonRetryableEventException
 import io.ogwars.cloud.messaging.toUuid
 import org.springframework.stereotype.Component
+import java.time.Duration
 
 /** `ogcloud.node.heartbeat`: player counts and liveness; the first heartbeat makes a server RUNNING. */
 @Component
@@ -72,8 +73,12 @@ class PlayerActivityHandler(
 
             ActivityCase.DISCONNECTED -> {
                 val proxy = activity.disconnected.proxyId.toUuid("proxy_id")
+                val leftAt = activity.metadata.occurredAt.toInstant()
+                sessions.markLeft(player, leftAt)
                 val session = sessions.get(player) ?: return
-                if (session.value.proxyId == proxy) sessions.remove(session)
+                // A login writes its session at once, so an older connection through the same proxy may end after it.
+                val newer = session.value.connectedAt.isAfter(leftAt.plus(CLOCK_SKEW))
+                if (session.value.proxyId == proxy && !newer) sessions.remove(session)
             }
 
             ActivityCase.CONNECTED -> {}
@@ -86,5 +91,8 @@ class PlayerActivityHandler(
 
     private companion object {
         const val MAX_ATTEMPTS = 10
+
+        // The controller stamps the login, the gateway the end; nobody is back within a second.
+        val CLOCK_SKEW: Duration = Duration.ofSeconds(1)
     }
 }

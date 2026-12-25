@@ -33,7 +33,9 @@ class PlayerSnapshotHandler(
             val server = entry.serverId.takeIf(String::isNotEmpty)?.toUuid("server_id")
             val session = sessions.get(player)
             if (session == null) {
-                if (logins.restore(player, entry.playerName, proxy, server, takenAt)) {
+                // Leaves come on another topic, so they may overtake the snapshot.
+                val leftSince = sessions.leftAt(player)?.isBefore(takenAt) == false
+                if (!leftSince && logins.restore(player, entry.playerName, proxy, server, takenAt)) {
                     log.info("Restored the lost session of {} on proxy {}", player, proxy)
                 }
             } else if (server != null && session.value.missedSwitch(proxy, server, cutoff)) {

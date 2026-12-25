@@ -4,6 +4,8 @@ import io.ogwars.cloud.domain.session.OnlineFilter
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.domain.store.SessionStore
+import io.lettuce.core.SetArgs
+import java.time.Instant
 import java.util.UUID
 
 class ValkeySessionStore(
@@ -68,6 +70,17 @@ class ValkeySessionStore(
             player.playerUuid.toString().utf8(),
         ) == 1L
     }
+
+    override fun markLeft(
+        playerUuid: UUID,
+        at: Instant,
+    ) {
+        val expiry = SetArgs().px(ValkeyKeys.PLAYER_LEFT_TTL.toMillis())
+        valkey.sync().set(ValkeyKeys.playerLeft(playerUuid), at.toEpochMilli().toString().utf8(), expiry)
+    }
+
+    override fun leftAt(playerUuid: UUID): Instant? =
+        valkey.sync().get(ValkeyKeys.playerLeft(playerUuid))?.let { Instant.ofEpochMilli(it.utf8().toLong()) }
 
     /** Players whose session expired without a disconnect (e.g. a crashed proxy) are pruned on the way. */
     override fun onlinePlayers(): Set<UUID> {

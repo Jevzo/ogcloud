@@ -63,6 +63,15 @@ interface SessionStore {
     /** Removes the session only if it is still the one read; a reconnect in between keeps the new one. */
     fun remove(session: Revisioned<PlayerSession>): Boolean
 
+    /** Remembers for a few minutes when the player left. */
+    fun markLeft(
+        playerUuid: UUID,
+        at: Instant,
+    )
+
+    /** When the player last left, if that was in the last few minutes. */
+    fun leftAt(playerUuid: UUID): Instant?
+
     fun onlinePlayers(): Set<UUID>
 
     /** Online players ordered by uuid, starting after [after], that [filter] keeps; expired sessions are skipped. */

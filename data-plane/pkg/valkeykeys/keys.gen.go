@@ -18,6 +18,8 @@ const (
 	// Refreshed on every write; abandoned records expire and the reconciler cleans up.
 	ServerTTL  = 15 * time.Minute
 	SessionTTL = 24 * time.Hour
+	// Longer than a proxy's player snapshot is under way.
+	PlayerLeftTTL = 5 * time.Minute
 )
 
 const (
@@ -86,6 +88,11 @@ func Session(playerUuid string) string {
 // SessionName returns the key session:name:{name:lowercase}.
 func SessionName(name string) string {
 	return "session:name:" + strings.ToLower(name)
+}
+
+// PlayerLeft returns the key session:left:{playerUuid:uuid}. When the player last left, in epoch milliseconds, so a snapshot taken before does not bring their session back.
+func PlayerLeft(playerUuid string) string {
+	return "session:left:" + playerUuid
 }
 
 // Lock returns the key lock:{name:string}.
