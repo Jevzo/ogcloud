@@ -21,6 +21,8 @@ aclfile /etc/valkey/users.acl
 notify-keyspace-events Egx
 dir /data
 appendonly yes
+maxmemory ${MAX_MEMORY}
+maxmemory-policy noeviction
 CONF
 if [ -n "${SENTINEL_MASTER:-}" ]; then
   {

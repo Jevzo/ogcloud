@@ -470,7 +470,15 @@ spec:
 {{- end -}}
 
 
-{{/* A volume size such as 20Gi in bytes. */}}
+{{/*
+Three quarters of Valkey's memory limit in bytes: a full Valkey then refuses writes, while one that is killed loads the
+same data again and dies again. The rest is for connections and for rewriting its log.
+*/}}
+{{- define "ogcloud.valkeyMaxMemory" -}}
+{{- div (mul (include "ogcloud.bytes" . | int64) 3) 4 }}
+{{- end -}}
+
+{{/* A size such as 20Gi in bytes. */}}
 {{- define "ogcloud.bytes" -}}
 {{- $units := dict "Mi" 1048576 "Gi" 1073741824 "Ti" 1099511627776 }}
 {{- if not (regexMatch "^[0-9]+(Mi|Gi|Ti)$" .) }}

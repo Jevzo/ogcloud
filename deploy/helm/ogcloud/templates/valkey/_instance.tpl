@@ -73,6 +73,7 @@ spec:
         (dict "name" "HEADLESS_SERVICE" "value" $headless)
         (dict "name" "STATEFULSET" "value" $name)
         (dict "name" "REPLICAS" "value" (toString $replicas))
+        (dict "name" "MAX_MEMORY" "value" (include "ogcloud.valkeyMaxMemory" .resources.limits.memory))
         (dict "name" "SENTINEL_MASTER" "value" (ternary (include "ogcloud.valkeySentinelMaster" $root) "" .sentinel))
         (dict "name" "APP_RULES" "value" (include "ogcloud.valkeyRules" "api")) }}
       containers:
