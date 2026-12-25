@@ -182,8 +182,7 @@ func (s settings) listenAll(ctx context.Context, server *loadbalancer.Server, lo
 	if err != nil {
 		return nil, 0, err
 	}
-	serveJava := func(listener net.Listener) error { return server.Serve(ctx, listener) }
-	ports := []port{{java, serveJava}}
+	ports := []port{{java, func(listener net.Listener) error { return server.Serve(ctx, listener) }}}
 	if s.bedrock.listen != "" {
 		joins, err := s.open(ctx, s.bedrock.listen, loadbalancer.ProxyPolicy(s.trusted))
 		if err != nil {
@@ -201,9 +200,9 @@ func (s settings) listenAll(ctx context.Context, server *loadbalancer.Server, lo
 		if s.bedrock.certFile != "" {
 			target.TLS = tlsfiles.PublicServer(s.bedrock.certFile, s.bedrock.keyFile, logger)
 		}
-		ports = append(ports, port{internal, serveJava}, port{joins, func(listener net.Listener) error {
-			return server.ServeBedrock(ctx, listener, target)
-		}})
+		ports = append(ports,
+			port{internal, func(listener net.Listener) error { return server.ServeGeyser(ctx, listener) }},
+			port{joins, func(listener net.Listener) error { return server.ServeBedrock(ctx, listener, target) }})
 	}
 	served := make(chan error, len(ports))
 	for _, p := range ports {

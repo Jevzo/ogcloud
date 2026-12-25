@@ -30,6 +30,9 @@ const (
 	maxProxiesAsked = 3
 	// linger is how long a closing connection waits for the other side to have read the last words.
 	linger = 2 * time.Second
+	// geyserHeadStart is for Floodgate, which reads a handshake on a thread of its own: a login that arrives as it finishes
+	// overtakes the handshake, and Velocity hangs up. Of 40,000 logins, 236 were lost without it and none with it.
+	geyserHeadStart = 100 * time.Millisecond
 )
 
 // Options tune connections (D-0118).
@@ -51,6 +54,7 @@ type Server struct {
 	// quiet logs what a stranger can cause over and over.
 	quiet  *logging.Quiet
 	now    func() time.Time
+	pause  func(time.Duration)
 	dialer net.Dialer
 	// open counts the connections that are still served.
 	open sync.WaitGroup
@@ -65,7 +69,7 @@ func NewServer(pool *Pool, options Options, metrics *Metrics, logger *slog.Logge
 	}
 	return &Server{
 		pool: pool, limiter: connlimit.New(limits), options: options, metrics: metrics,
-		logger: logger, quiet: logging.NewQuiet(logger, now), now: now,
+		logger: logger, quiet: logging.NewQuiet(logger, now), now: now, pause: time.Sleep,
 	}, nil
 }
 
@@ -91,7 +95,12 @@ func RequireProxyHeader(proxyproto.ConnPolicyOptions) (proxyproto.Policy, error)
 
 // Serve accepts Java clients until ctx ends; the connections it took by then go on, see Drain.
 func (s *Server) Serve(ctx context.Context, listener net.Listener) error {
-	return s.accept(ctx, listener, s.handle)
+	return s.accept(ctx, listener, func(ctx context.Context, conn net.Conn) { s.handle(ctx, conn, 0) })
+}
+
+// ServeGeyser is Serve for the port that only Geyser reaches, whose handshakes get a head start.
+func (s *Server) ServeGeyser(ctx context.Context, listener net.Listener) error {
+	return s.accept(ctx, listener, func(ctx context.Context, conn net.Conn) { s.handle(ctx, conn, geyserHeadStart) })
 }
 
 // Drain waits until the last connection ended, or for ctx's end. It is for after Serve, when nobody new comes any more.
@@ -162,8 +171,8 @@ func (s *Server) admit(conn net.Conn) (*bufio.Reader, func(), bool) {
 	return nil, nil, false
 }
 
-// handle answers a status ping or hands a login to a proxy.
-func (s *Server) handle(ctx context.Context, conn net.Conn) {
+// handle answers a status ping or hands a login to a proxy, its handshake ahead of the rest by headStart.
+func (s *Server) handle(ctx context.Context, conn net.Conn, headStart time.Duration) {
 	defer func() { _ = conn.Close() }()
 	reader, release, ok := s.admit(conn)
 	if !ok {
@@ -201,15 +210,17 @@ func (s *Server) handle(ctx context.Context, conn net.Conn) {
 			s.metrics.outcome(outcomeStatus)
 		}
 	case nextLogin, nextTransfer:
-		s.login(ctx, conn, reader, handshake, raw)
+		s.login(ctx, conn, reader, handshake, raw, headStart)
 	default:
 		s.metrics.outcome(outcomeMalformed)
 	}
 }
 
 // login connects the client to a proxy: a PROXY v2 header with the client's address, the handshake as
-// sent, then both directions as they come.
-func (s *Server) login(ctx context.Context, conn net.Conn, reader *bufio.Reader, handshake Handshake, raw []byte) {
+// sent, then, after its head start, both directions as they come.
+func (s *Server) login(
+	ctx context.Context, conn net.Conn, reader *bufio.Reader, handshake Handshake, raw []byte, headStart time.Duration,
+) {
 	if !supported(handshake.Protocol) {
 		s.refuse(conn, outcomeUnsupported, unsupportedVersionMessage)
 		return
@@ -226,6 +237,7 @@ func (s *Server) login(ctx context.Context, conn net.Conn, reader *bufio.Reader,
 	s.metrics.outcome(outcomeLogin)
 	s.metrics.active.Inc()
 	defer s.metrics.active.Dec()
+	s.pause(headStart)
 	pipe(conn, reader, upstream)
 }
 

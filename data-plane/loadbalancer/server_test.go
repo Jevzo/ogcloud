@@ -45,6 +45,13 @@ func startLB(t *testing.T, options Options, trusted ...netip.Prefix) *lb {
 
 func startLBWith(t *testing.T, options Options, policy proxyproto.ConnPolicyFunc) *lb {
 	t.Helper()
+	return startLBServing(t, options, policy, (*Server).Serve)
+}
+
+func startLBServing(
+	t *testing.T, options Options, policy proxyproto.ConnPolicyFunc, serve func(*Server, context.Context, net.Listener) error,
+) *lb {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
@@ -59,7 +66,7 @@ func startLBWith(t *testing.T, options Options, policy proxyproto.ConnPolicyFunc
 	}
 	served := make(chan error, 1)
 	go func() {
-		served <- server.Serve(ctx, &proxyproto.Listener{Listener: listener, ConnPolicy: policy, ReadHeaderTimeout: patience})
+		served <- serve(server, ctx, &proxyproto.Listener{Listener: listener, ConnPolicy: policy, ReadHeaderTimeout: patience})
 	}()
 	return &lb{address: listener.Addr().String(), pool: pool, metrics: metrics, server: server, stop: cancel, served: served}
 }
@@ -407,7 +414,7 @@ func TestProxyHeadersAreTakenOnlyFromTrustedNetworks(t *testing.T) {
 
 func TestGeysersPortTakesNobodyWhoDoesNotNameThePlayer(t *testing.T) {
 	login := append(handshakePacket(777, "x", 1, nextLogin), loginStart()...)
-	l := startLBWith(t, testOptions, RequireProxyHeader)
+	l := startLBServing(t, testOptions, RequireProxyHeader, (*Server).ServeGeyser)
 	upstream := fakeProxy(t, l)
 
 	bare := dial(t, l.address)
@@ -434,6 +441,34 @@ func TestGeysersPortTakesNobodyWhoDoesNotNameThePlayer(t *testing.T) {
 	_ = proxy.conn.Close()
 	if source := proxy.header.SourceAddr.(*net.TCPAddr); !source.IP.Equal(net.ParseIP("2001:db8::9")) {
 		t.Errorf("the proxy was told the player is %v", source)
+	}
+}
+
+func TestAGeysersHandshakeReachesTheProxyAheadOfItsLogin(t *testing.T) {
+	paused, goOn := make(chan time.Duration, 1), make(chan struct{})
+	l := startLBServing(t, testOptions, ProxyPolicy(nil), func(s *Server, ctx context.Context, listener net.Listener) error {
+		s.pause = func(d time.Duration) {
+			paused <- d
+			<-goOn
+		}
+		return s.ServeGeyser(ctx, listener)
+	})
+	upstream := fakeProxy(t, l)
+	_ = logIn(t, l)
+
+	proxy := <-upstream
+	defer func() { _ = proxy.conn.Close() }()
+	handshake := make([]byte, len(handshakePacket(777, "x", 1, nextLogin)))
+	if _, err := io.ReadFull(proxy.reader, handshake); err != nil {
+		t.Fatal(err)
+	}
+	if d := <-paused; d != geyserHeadStart || proxy.reader.Buffered() != 0 {
+		t.Errorf("after the handshake: a pause of %v, %d bytes ahead of it", d, proxy.reader.Buffered())
+	}
+	close(goOn)
+	login := make([]byte, len(loginStart()))
+	if _, err := io.ReadFull(proxy.reader, login); err != nil || string(login) != string(loginStart()) {
+		t.Errorf("then the proxy got %x, %v", login, err)
 	}
 }
 
