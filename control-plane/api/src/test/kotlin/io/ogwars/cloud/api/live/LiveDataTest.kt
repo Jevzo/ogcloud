@@ -190,6 +190,29 @@ class LiveDataTest(
     }
 
     @Test
+    fun `servers are found by the names and ids everything shows`() {
+        val server = server(group = groupId, id = UUID.randomUUID())
+        servers.create(server)
+        val id = server.id.toString()
+
+        for (term in listOf(server.displayName, server.podName, id, id.take(SEARCH_LENGTH), id.replace("-", ""))) {
+            found("servers", term).map { it["id"] } shouldBe listOf(id)
+        }
+        found("servers", "--") shouldBe emptyList()
+    }
+
+    @Test
+    fun `a player is found by their exact name however many others start with it`() {
+        val name = "Max${UUID.randomUUID().toString().take(SUFFIX)}"
+        val exact = UUID(-1, -1)
+        repeat(MORE_THAN_SHOWN) { online(UUID.randomUUID(), "${name}_$it") }
+        players.recordSeen(exact, name, Instant.now().minusSeconds(60), PlayerRank(exact, "default", null))
+
+        found("players", name.lowercase()).first() shouldBe
+            mapOf("uuid" to exact.toString(), "name" to name, "online" to false)
+    }
+
+    @Test
     fun `a paused group is resumed`() {
         failures.record(GroupId(groupId), UUID.randomUUID(), Instant.now(), Duration.ofMinutes(10))
         failures.pause(GroupId(groupId))
@@ -218,6 +241,11 @@ class LiveDataTest(
         sessions.put(PlayerSession(uuid, name, UUID.randomUUID(), serverId, "default", 0, Instant.now()))
     }
 
+    private fun found(
+        section: String,
+        term: String,
+    ) = (oauth.json(oauth.call("GET", "$SEARCH?q=$term", admin))[section] as List<*>).map { it as Map<*, *> }
+
     private fun command(
         target: String,
         id: String?,
@@ -237,6 +265,7 @@ class LiveDataTest(
         const val GROUPS = "/api/v1/groups"
         const val SUFFIX = 8
         const val SEARCH_LENGTH = 9
+        const val MORE_THAN_SHOWN = 11
         const val OK = 200
         const val ACCEPTED = 202
         const val NO_CONTENT = 204

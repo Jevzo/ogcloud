@@ -102,6 +102,18 @@ class PlayerAndNpcStoreTest(
     }
 
     @Test
+    fun `a search shows the exact name first, then who came last`() {
+        listOf("Maximus", "Maxine", "max", "Notch", "Ma%").forEachIndexed { at, name ->
+            val id = UUID(0, 9L - at)
+            players.recordSeen(id, name, NOW.plusSeconds(at.toLong()), PlayerRank(id, "default", null))
+        }
+
+        players.search("MAX", limit = 2).map { it.name } shouldContainExactly listOf("max", "Maxine")
+        players.search("maxi", limit = 10).map { it.name } shouldContainExactly listOf("Maxine", "Maximus")
+        players.search("ma%", limit = 10).map { it.name } shouldContainExactly listOf("Ma%")
+    }
+
+    @Test
     fun `rank changes bump the version and expired ranks are found`() {
         players.recordSeen(uuid, "Jevzo", NOW, PlayerRank(uuid, "default", null))
 

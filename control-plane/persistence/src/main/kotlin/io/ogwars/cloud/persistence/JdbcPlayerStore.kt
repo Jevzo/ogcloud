@@ -59,6 +59,22 @@ class JdbcPlayerStore(
             .query(PLAYER)
             .list()
 
+    override fun search(
+        namePrefix: String,
+        limit: Int,
+    ): List<Player> =
+        jdbc
+            .sql(
+                """
+                select * from players where lower(name) like :pattern escape '\'
+                order by lower(name) = :name desc, last_seen_at desc, uuid limit :limit
+                """.trimIndent(),
+            ).param("pattern", likePrefix(namePrefix.lowercase()))
+            .param("name", namePrefix.lowercase())
+            .param("limit", limit)
+            .query(PLAYER)
+            .list()
+
     // Logins wait for this write, so its commit does not wait for the disk; a crash loses at most the latest seen
     // times and names, which the next login writes again (D-0181). The setting holds for the enclosing transaction.
     override fun recordSeen(

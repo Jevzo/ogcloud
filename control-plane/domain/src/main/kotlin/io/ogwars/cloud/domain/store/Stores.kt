@@ -124,6 +124,12 @@ interface PlayerStore {
         limit: Int,
     ): List<Player>
 
+    /** Players whose name starts with [namePrefix], ignoring case: the one called just that first, then who came last. */
+    fun search(
+        namePrefix: String,
+        limit: Int,
+    ): List<Player>
+
     /** Creates the player on first sight with [defaultRank], otherwise refreshes name and last-seen. */
     fun recordSeen(
         uuid: UUID,
