@@ -13,6 +13,7 @@ import io.kotest.matchers.shouldBe
 import org.apache.kafka.clients.consumer.Consumer
 import org.apache.kafka.clients.consumer.ConsumerConfig
 import org.apache.kafka.clients.consumer.KafkaConsumer
+import org.apache.kafka.clients.producer.ProducerRecord
 import org.apache.kafka.common.TopicPartition
 import org.apache.kafka.common.serialization.ByteArrayDeserializer
 import org.apache.kafka.common.serialization.StringDeserializer
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.kafka.core.KafkaTemplate
 import org.springframework.kafka.listener.ConcurrentMessageListenerContainer
 import org.springframework.kafka.listener.ConsumerAwareRebalanceListener
@@ -172,6 +174,25 @@ class KafkaIntegrationTest {
 
         processed.poll(WAIT_SECONDS, TimeUnit.SECONDS) shouldBe "healthy"
         lostRecords.poll(WAIT_SECONDS, TimeUnit.SECONDS) shouldBe KafkaTopics.SERVER_LIFECYCLE
+    }
+
+    @Test
+    fun `topics without a dead-letter topic give up on data that a store refuses`() {
+        val attempts = AtomicInteger()
+        val processed = LinkedBlockingQueue<String>()
+        listen(KafkaTopics.SCALING_DECIDED, attempts) {
+            if (it.key() == "refused") throw IllegalStateException(DataIntegrityViolationException("invalid byte"))
+            processed.add(it.key())
+        }
+
+        // One key's partition may differ from the other's, so both name the same one.
+        listOf("refused", "healthy").forEach {
+            template.send(ProducerRecord(KafkaTopics.SCALING_DECIDED, 0, it, byteArrayOf())).get()
+        }
+
+        processed.poll(WAIT_SECONDS, TimeUnit.SECONDS) shouldBe "healthy"
+        attempts.get() shouldBe fastRetry.maxAttempts + 1
+        lostRecords.poll(WAIT_SECONDS, TimeUnit.SECONDS) shouldBe KafkaTopics.SCALING_DECIDED
     }
 
     @Test
