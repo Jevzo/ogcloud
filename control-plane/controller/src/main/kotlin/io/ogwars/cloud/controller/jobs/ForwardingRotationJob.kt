@@ -234,7 +234,9 @@ class ForwardingRotationJob(
 
         /** Kubelet's sync period plus its secret cache TTL, both one minute by default. */
         val SECRET_PROPAGATION: Duration = Duration.ofMinutes(2)
-        val SYNC_TIMEOUT: Duration = Duration.ofMinutes(15)
+
+        /** Infisical may serve the old value from its cache for 15 minutes after a write; the operator reads each minute. */
+        val SYNC_TIMEOUT: Duration = Duration.ofMinutes(20)
 
         fun fingerprint(token: String): String = sha256Hex(token).take(FINGERPRINT_CHARS)
     }

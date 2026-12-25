@@ -140,6 +140,35 @@ class OtherJobsTest {
     }
 
     @Test
+    fun `a rotation outlasts the 15 minutes Infisical may still serve the old tokens`() {
+        val j = JobsFixture(listOf(group(id = "lobby")))
+        val infisical = FakeTokenSource(mutableListOf("old-token"))
+        var cached: List<String>? = infisical.tokens()
+        val rotation =
+            ForwardingRotationJob(
+                provider(infisical),
+                { cached ?: infisical.tokens() },
+                { "new-token" },
+                j.f.groupStore,
+                j.roll,
+                j.f.clock,
+            )
+        val job = j.create(JobKinds.FORWARDING_ROTATE)
+        val runner = j.runner(rotation)
+        // Records the old token and adds the new one; the operator reads once a minute, so it sees it after 16.
+        repeat(2) { runner.runOnce() }
+        repeat(16) {
+            j.f.clock.advance(Duration.ofMinutes(1))
+            runner.runOnce()
+        }
+        cached = null
+
+        j.runToEnd(runner, job).state shouldBe JobState.SUCCEEDED
+
+        infisical.tokens() shouldContainExactly listOf("new-token")
+    }
+
+    @Test
     fun `without a token source a rotation fails with a reason`() {
         val j = JobsFixture(listOf(group(id = "lobby")))
         val job = j.create(JobKinds.FORWARDING_ROTATE)

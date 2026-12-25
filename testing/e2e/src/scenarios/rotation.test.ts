@@ -10,7 +10,8 @@ import { eventually } from "../wait.ts";
 
 // The forwarding token rotates end to end (D-0078, D-0152): a new token in Infisical, synced into the Secret, the
 // proxies rolled onto it, the old one removed. Players still join afterwards.
-const ROTATION_TIMEOUT_MS = 900_000;
+// Infisical may serve the old tokens from its cache for 15 minutes after a write.
+const ROTATION_TIMEOUT_MS = 1_800_000;
 const { context, players } = scenario();
 
 const proxies = async () =>
