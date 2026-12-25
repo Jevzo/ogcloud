@@ -16,9 +16,12 @@ import (
 
 const yamlIndent = 2
 
-// applyOverlays writes a platform's settings into the server files on every start (D-0119); a missing
-// file is created with just those settings.
-func applyOverlays(root *os.Root, overlays []runtimeprofiles.Overlay) error {
+// brokenSuffix marks a settings file that was set aside because nobody could read it.
+const brokenSuffix = ".broken"
+
+// applyOverlays writes a platform's settings into the server files on every start (D-0119); a missing file is created
+// with just those settings. One that cannot be read is an error, or set aside and named in the result.
+func applyOverlays(root *os.Root, overlays []runtimeprofiles.Overlay, setAside bool) ([]string, error) {
 	byFile := map[string][]runtimeprofiles.Overlay{}
 	var files []string
 	for _, overlay := range overlays {
@@ -27,10 +30,11 @@ func applyOverlays(root *os.Root, overlays []runtimeprofiles.Overlay) error {
 		}
 		byFile[overlay.File] = append(byFile[overlay.File], overlay)
 	}
+	var broken []string
 	for _, file := range files {
 		content, err := root.ReadFile(file)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("read %s: %w", file, err)
+			return nil, fmt.Errorf("read %s: %w", file, err)
 		}
 		var patched []byte
 		switch byFile[file][0].Format {
@@ -39,17 +43,25 @@ func applyOverlays(root *os.Root, overlays []runtimeprofiles.Overlay) error {
 		case runtimeprofiles.OverlayTOML:
 			patched = setTOML(content, byFile[file])
 		case runtimeprofiles.OverlayYAML:
-			if patched, err = setYAML(content, byFile[file]); err != nil {
-				return fmt.Errorf("%s: %w", file, err)
+			patched, err = setYAML(content, byFile[file])
+			if err != nil && setAside {
+				if err := root.Rename(file, file+brokenSuffix); err != nil {
+					return nil, fmt.Errorf("set %s aside: %w", file, err)
+				}
+				broken = append(broken, file)
+				patched, err = setYAML(nil, byFile[file])
+			}
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", file, err)
 			}
 		default:
-			return fmt.Errorf("%s: unknown overlay format %q", file, byFile[file][0].Format)
+			return nil, fmt.Errorf("%s: unknown overlay format %q", file, byFile[file][0].Format)
 		}
 		if err := replaceFile(root, file, bytes.NewReader(patched)); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return broken, nil
 }
 
 // setProperties replaces each key's line in place, keeping comments, order and the file's line endings;

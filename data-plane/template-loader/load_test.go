@@ -389,15 +389,47 @@ func TestLoadingEndsWithItsTime(t *testing.T) {
 }
 
 // Without its overlays a backend would run without online-mode=false and the forwarding check.
-func TestASettingsFileThatCannotBePatchedFailsTheStart(t *testing.T) {
-	template := archive(t, entry{name: "spigot.yml", typeflag: tar.TypeReg, content: "settings: [not, a, mapping]\n"})
-	server := storage(t, map[string][]byte{"/t": template})
+func TestATemplateThatCannotBePatchedFailsTheStartUntilAnotherOneComes(t *testing.T) {
+	unreadable := archive(t, entry{name: "spigot.yml", typeflag: tar.TypeReg, content: "settings: [not, a, mapping]\n"})
+	repaired := archive(t, entry{name: "spigot.yml", typeflag: tar.TypeReg, content: "settings:\n  bungeecord: false\n"})
+	server := storage(t, map[string][]byte{"/t": unreadable, "/repaired": repaired})
 	root, _ := dataRoot(t)
-	loader := &Loader{Assets: &fakeAssets{&nodev1.GetPodAssetsResponse{Template: download(server, "/t", template)}},
-		HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(), Pause: noPause}
+	assets := &fakeAssets{&nodev1.GetPodAssetsResponse{Template: download(server, "/t", unreadable)}}
+	loader := &Loader{Assets: assets, HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(), Pause: noPause}
 
-	if err := loader.Run(context.Background()); !errors.Is(err, ErrPermanent) {
-		t.Errorf("Run = %v", err)
+	for range 2 {
+		if err := loader.Run(context.Background()); !errors.Is(err, ErrPermanent) {
+			t.Errorf("Run = %v", err)
+		}
+	}
+
+	assets.response = &nodev1.GetPodAssetsResponse{Template: download(server, "/repaired", repaired)}
+	if err := loader.Run(context.Background()); err != nil {
+		t.Errorf("no server ever ran, yet the repaired template did not come in: %v", err)
+	}
+}
+
+// No template may replace unsaved play (D-0320), so one broken file must not keep it from ever starting again.
+func TestASettingsFileAServerLeftBrokenIsSetAside(t *testing.T) {
+	root, _ := dataRoot(t)
+	loader := &Loader{Assets: &fakeAssets{&nodev1.GetPodAssetsResponse{}}, Data: root, Profile: paper(t), Logger: quiet(), Pause: noPause}
+	if err := loader.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	const broken = "settings:\n\tcut off"
+	if err := writeFile(root, "spigot.yml", strings.NewReader(broken)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := loader.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	if patched, err := root.ReadFile("spigot.yml"); err != nil || !strings.Contains(string(patched), "bungeecord: true") {
+		t.Errorf("spigot.yml = %q, %v", patched, err)
+	}
+	if kept, err := root.ReadFile("spigot.yml.broken"); err != nil || string(kept) != broken {
+		t.Errorf("the broken file was not kept: %q, %v", kept, err)
 	}
 }
 

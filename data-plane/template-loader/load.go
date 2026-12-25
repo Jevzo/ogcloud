@@ -126,13 +126,18 @@ func (l *Loader) load(ctx context.Context) error {
 			}
 		}
 	}
-	// The agent leaves bundle files out of pushes (D-0119).
+	// A new template with a broken file fails until it is repaired; a server's own files start with a fresh one, since
+	// no template may replace them (D-0320).
+	broken, err := applyOverlays(l.Data, runtimeprofiles.OverlaysOf(l.Profile.Platform), previous != nil)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrPermanent, err)
+	}
+	for _, file := range broken {
+		l.Logger.Warn("a settings file could not be read and was set aside", "file", file, "kept", file+brokenSuffix)
+	}
+	// The agent leaves bundle files out of pushes (D-0119). From here on the volume counts as played on.
 	if err := writeState(l.Data, bundleList, strings.Join(paths, "\n")); err != nil {
 		return err
-	}
-	if err := applyOverlays(l.Data, runtimeprofiles.OverlaysOf(l.Profile.Platform)); err != nil {
-		// The template's file cannot be patched; it stays broken until the template changes.
-		return fmt.Errorf("%w: %w", ErrPermanent, err)
 	}
 	// The server starts now and changes what the last push saved.
 	if err := l.Data.Remove(savedMarker); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -141,7 +146,7 @@ func (l *Loader) load(ctx context.Context) error {
 	return nil
 }
 
-// bundle returns the bundle files installed last time.
+// bundle returns the bundle files installed last time, nil if no load got that far.
 func (l *Loader) bundle() ([]string, error) {
 	list, err := l.Data.ReadFile(bundleList)
 	if errors.Is(err, fs.ErrNotExist) {
