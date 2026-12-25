@@ -96,17 +96,7 @@ class GroupStoreTest(
     @Test
     fun `purge removes the group with its template versions`() {
         groups.create(lobby)
-        val version =
-            TemplateVersion(
-                UUID.randomUUID(),
-                lobby.id,
-                "templates/hub/1.tar.gz",
-                "a".repeat(64),
-                10,
-                TemplateSource.UPLOAD,
-                Actor.system("test"),
-                NOW,
-            )
+        val version = template(1)
         templates.add(version)
         templates.find(version.id) shouldBe version
         groups.softDelete(lobby.id, NOW)
@@ -115,6 +105,22 @@ class GroupStoreTest(
 
         groups.deletedBefore(NOW.plusSeconds(1)).shouldBeEmpty()
         templates.findByGroup(lobby.id).shouldBeEmpty()
+    }
+
+    @Test
+    fun `a template is replaced on a deleted group too, but only the one named`() {
+        val (lost, kept) = List(2, ::template)
+        groups.create(lobby)
+        listOf(lost, kept).forEach(templates::add)
+        val read = groups.find(lobby.id)?.revision ?: error("missing")
+        groups.update(read, lobby.copy(activeTemplateVersionId = lost.id))
+        groups.softDelete(lobby.id, NOW)
+
+        groups.replaceTemplate(lobby.id, from = kept.id, to = lost.id) shouldBe false
+        groups.replaceTemplate(lobby.id, from = lost.id, to = kept.id) shouldBe true
+
+        groups.restore(lobby.id)
+        groups.find(lobby.id)?.value?.activeTemplateVersionId shouldBe kept.id
     }
 
     @Test
@@ -127,19 +133,7 @@ class GroupStoreTest(
     @Test
     fun `the active template version cannot be deleted`() {
         groups.create(lobby)
-        val versions =
-            (1..2).map {
-                TemplateVersion(
-                    UUID.randomUUID(),
-                    lobby.id,
-                    "templates/hub/$it.tar.gz",
-                    "a".repeat(64),
-                    10,
-                    TemplateSource.UPLOAD,
-                    Actor.system("test"),
-                    NOW,
-                )
-            }
+        val versions = List(2, ::template)
         versions.forEach(templates::add)
         val current = groups.find(lobby.id).shouldNotBeNull()
         groups.update(current.revision, current.value.copy(activeTemplateVersionId = versions[0].id))
@@ -158,4 +152,16 @@ class GroupStoreTest(
         groups.purge(lobby.id, deletedBefore = NOW.plusSeconds(1)) shouldBe false
         groups.find(lobby.id)?.value shouldBe lobby
     }
+
+    private fun template(number: Int) =
+        TemplateVersion(
+            UUID.randomUUID(),
+            lobby.id,
+            "templates/hub/$number.tar.gz",
+            "a".repeat(64),
+            10,
+            TemplateSource.UPLOAD,
+            Actor.system("test"),
+            NOW,
+        )
 }

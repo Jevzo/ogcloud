@@ -52,6 +52,21 @@ class RestoredTemplatesTest {
     }
 
     @Test
+    fun `a deleted group has its older template when somebody brings it back`() {
+        val kept = version(smp, stored = true)
+        val lost = version(smp, stored = false)
+        versions.promote(smp.id, lost.id)
+        f.groupStore.softDelete(smp.id, f.clock.instant())
+        mark()
+
+        restored.runOnce()
+
+        f.groupStore.restore(smp.id)
+        active(smp.id) shouldBe kept.id
+        store.findByGroup(smp.id).map { it.id } shouldBe listOf(kept.id)
+    }
+
+    @Test
     fun `a group that lost only an older version keeps its template`() {
         version(bedwars, stored = false)
         val active = version(bedwars, stored = true)
