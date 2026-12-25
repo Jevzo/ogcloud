@@ -9,6 +9,7 @@ const LIVE_DOT: Record<LiveState, string> = {
   connected: "bg-success",
   connecting: "bg-info animate-pulse",
   reconnecting: "bg-warning animate-pulse",
+  offline: "bg-danger",
 };
 
 export function Header({
