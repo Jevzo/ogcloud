@@ -78,6 +78,14 @@ charts:
         name: traefik
       ingressClass:
         enabled: false
+      # A connection may stay for hours without sending anything (readTimeout below), so many of them must hit Traefik's
+      # own limit before they fill its node.
+      resources:
+        requests:
+          cpu: 100m
+          memory: 128Mi
+        limits:
+          memory: 512Mi
       # The ports OgCloud's Gateway listeners name (edge.ports in its chart); the Service shows them as 80 and 443.
       ports:
         web:
