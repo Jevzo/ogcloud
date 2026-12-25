@@ -33,7 +33,7 @@ func TestTokenReviewNamesThePodAProjectedTokenBelongsTo(t *testing.T) {
 	}
 	reviewer := NewReviewer(client, "ogcloud-gateway", time.Now)
 
-	identity, err := reviewer.Review(ctx, testk3s.Token(t, client, namespace, "game", "ogcloud-gateway", pod))
+	identity, err := reviewer.Review(ctx, testk3s.Token(t, client, namespace, "game", "ogcloud-gateway", pod), always)
 
 	if err != nil {
 		t.Fatalf("Review: %v", err)
@@ -41,7 +41,7 @@ func TestTokenReviewNamesThePodAProjectedTokenBelongsTo(t *testing.T) {
 	if identity.PodName != "lobby-1" || identity.PodUID != string(pod.UID) || identity.ServiceAccount != "game" {
 		t.Errorf("identity = %+v", identity)
 	}
-	if _, err := reviewer.Review(ctx, testk3s.Token(t, client, namespace, "game", "ogcloud-controller", pod)); !errors.Is(err, ErrUnauthenticated) {
+	if _, err := reviewer.Review(ctx, testk3s.Token(t, client, namespace, "game", "ogcloud-controller", pod), always); !errors.Is(err, ErrUnauthenticated) {
 		t.Errorf("a token for another audience passed: %v", err)
 	}
 }

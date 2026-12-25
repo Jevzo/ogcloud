@@ -115,6 +115,8 @@ type Service struct {
 	options Options
 	// Servers asked for by plugins, by the server they run on, so a reconnect does not refill the budget (D-0295).
 	requests *tokenbucket.Buckets[string]
+	limits   nodeLimits
+	quiet    *quietLog
 }
 
 // NewService serves node sessions.
@@ -124,6 +126,7 @@ func NewService(dependencies Dependencies, options Options) (*Service, error) {
 	}
 	return &Service{
 		Dependencies: dependencies, options: options, requests: tokenbucket.NewBuckets[string](serverRequests),
+		limits: newNodeLimits(), quiet: newQuietLog(dependencies.Logger, dependencies.Now),
 	}, nil
 }
 
@@ -141,8 +144,9 @@ func NewServer(auth *Authenticator, service *Service, agents *AgentService, opts
 			Time:    serverPingFactor * sessionkeepalive.PingSeconds * time.Second,
 			Timeout: sessionkeepalive.PongTimeoutSeconds * time.Second,
 		}),
-		grpc.UnaryInterceptor(auth.UnaryInterceptor()),
-		grpc.StreamInterceptor(auth.StreamInterceptor()), //nolint:contextcheck // a stream's handler uses the stream's own context.
+		grpc.MaxConcurrentStreams(maxStreams),
+		grpc.ChainUnaryInterceptor(auth.UnaryInterceptor(), service.limitQueries),
+		grpc.ChainStreamInterceptor(auth.StreamInterceptor(), service.limitSessions), //nolint:contextcheck // a stream's handler uses the stream's own context.
 	)...)
 	nodev1.RegisterGatewayServiceServer(server, service)
 	nodev1.RegisterTemplateAgentServiceServer(server, agents)
@@ -225,7 +229,7 @@ func (s *Service) sendWelcome(ctx context.Context, stream nodev1.GatewayService_
 func (s *Service) refuse(peer Peer, err error) error {
 	refusal := closing(err)
 	s.Metrics.refused.WithLabelValues(status.Code(refusal).String()).Inc()
-	s.Logger.Warn("session refused", "serverId", peer.ServerID, "error", refusal)
+	s.quiet.Warn(peer.ServerID, "session refused", "serverId", peer.ServerID, "error", refusal)
 	return refusal
 }
 
@@ -362,6 +366,9 @@ func (s *Service) receive(ctx context.Context, stream nodev1.GatewayService_Sess
 		}
 		if err != nil {
 			return fmt.Errorf("receive: %w", err)
+		}
+		if !s.awaitTurn(ctx, session) {
+			return fmt.Errorf("session ended: %w", context.Cause(ctx))
 		}
 		if err := s.handle(ctx, session, request); err != nil {
 			return err

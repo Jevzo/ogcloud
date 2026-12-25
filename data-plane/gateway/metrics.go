@@ -41,7 +41,9 @@ type Metrics struct {
 	deliveries *prometheus.CounterVec
 	unroutable *prometheus.CounterVec
 	unsent     *prometheus.CounterVec
-	logins     *prometheus.HistogramVec
+	// Connections closed because their address had too many.
+	unconnected prometheus.Counter
+	logins      *prometheus.HistogramVec
 }
 
 // NewMetrics registers the series with registerer.
@@ -63,6 +65,10 @@ func NewMetrics(registerer prometheus.Registerer) *Metrics {
 		Buckets: []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5},
 	}, []string{"result"})
 	registerer.MustRegister(logins)
+	unconnected := prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "ogcloud_gateway_refused_connections_total", Help: "Connections closed because their address has or opens too many (D-0333).",
+	})
+	registerer.MustRegister(unconnected)
 	return &Metrics{
 		players:    gauge("ogcloud_node_players", "Players on a node, from its heartbeats.", gameLabels...),
 		maxPlayers: gauge("ogcloud_node_max_players", "A node's player limit.", gameLabels...),
@@ -75,11 +81,12 @@ func NewMetrics(registerer prometheus.Registerer) *Metrics {
 		refused:    counter("ogcloud_gateway_sessions_refused_total", "Node sessions refused before their Welcome, by status code.", "code"),
 		authFailed: counter("ogcloud_gateway_auth_failures_total", "Calls refused while authenticating the pod, by status code.", "code"),
 		rejected: counter("ogcloud_gateway_rejected_messages_total",
-			"Node messages dropped because the node may not send them or they were invalid (D-0116).", "message", "reason"),
-		deliveries: counter("ogcloud_gateway_deliveries_total", "Deliveries to nodes, by outcome.", "kind", "outcome"),
-		unroutable: counter("ogcloud_gateway_unroutable_records_total", "Kafka records the gateway could not route.", "topic"),
-		unsent:     counter("ogcloud_gateway_unpublished_events_total", "Node events that did not reach Kafka.", "message"),
-		logins:     logins,
+			"Node messages dropped and calls refused: not for this node, invalid, or too many (D-0116, D-0333).", "message", "reason"),
+		deliveries:  counter("ogcloud_gateway_deliveries_total", "Deliveries to nodes, by outcome.", "kind", "outcome"),
+		unroutable:  counter("ogcloud_gateway_unroutable_records_total", "Kafka records the gateway could not route.", "topic"),
+		unsent:      counter("ogcloud_gateway_unpublished_events_total", "Node events that did not reach Kafka.", "message"),
+		logins:      logins,
+		unconnected: unconnected,
 	}
 }
 

@@ -166,7 +166,10 @@ func TestDeliveriesAreAnsweredOrTimeOut(t *testing.T) {
 		answered.GetDeliveryId() == got["proxy-2"][0].GetDelivery().GetDeliveryId() {
 		t.Fatalf("deliveries = %v", got)
 	}
-	service := &Service{Dependencies: n.router.Dependencies}
+	service, err := NewService(n.router.Dependencies, testOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	service.deliveryResult(n.sessions["proxy-1"], &nodev1.DeliveryResult{DeliveryId: answered.GetDeliveryId(), Success: true})
 	n.router.ExpireDeliveries(n.now.Add(deliveryTimeout - time.Second))

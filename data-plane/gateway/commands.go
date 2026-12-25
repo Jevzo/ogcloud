@@ -79,7 +79,7 @@ func (s *Service) issueServerCommand(ctx context.Context, session *Session, requ
 		err = s.Events.Publish(ctx, kafkatopics.ServerCommand, command.GetServerId(), command)
 	}
 	if err != nil {
-		s.Logger.Warn("server command not published", "serverId", session.Peer.ServerID, "error", err)
+		s.quiet.Warn(session.Peer.ServerID, "server command not published", "serverId", session.Peer.ServerID, "error", err)
 		return command.GetServerId(), errUnavailable
 	}
 	return command.GetServerId(), nil

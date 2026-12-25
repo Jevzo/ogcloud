@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"maps"
 	"net"
+	"net/netip"
 	"slices"
 	"strings"
 	"sync"
@@ -52,7 +53,7 @@ const (
 
 type fakeReviewer map[string]kube.Identity
 
-func (f fakeReviewer) Review(_ context.Context, token string) (kube.Identity, error) {
+func (f fakeReviewer) Review(_ context.Context, token string, _ func() bool) (kube.Identity, error) {
 	identity, ok := f[token]
 	if !ok {
 		return kube.Identity{}, kube.ErrUnauthenticated
@@ -65,6 +66,15 @@ type fakePods map[string]*corev1.Pod
 func (f fakePods) Pod(name string) (*corev1.Pod, bool) {
 	pod, ok := f[name]
 	return pod, ok
+}
+
+func (f fakePods) HasAddress(address netip.Addr) bool {
+	for _, pod := range f {
+		if pod.Status.PodIP == address.String() {
+			return true
+		}
+	}
+	return false
 }
 
 type fakeState struct {
@@ -250,7 +260,7 @@ func start(t *testing.T, helloTimeout time.Duration) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	auth := NewAuthenticator(reviewer, pods, namespace, dependencies.Metrics, dependencies.Logger)
+	auth := NewAuthenticator(reviewer, pods, NewClients(pods, dependencies.Metrics, dependencies.Logger, clock), namespace)
 	server := NewServer(auth, service, NewAgentService(dependencies))
 	listener := bufconn.Listen(1 << 20)
 	go func() { _ = server.Serve(listener) }()
@@ -454,7 +464,8 @@ func TestTokensOfDeletedOrForeignPodsAreRefused(t *testing.T) {
 		pods[name] = pod
 		reviewer[name] = kube.Identity{Namespace: namespace, PodName: name, PodUID: name + "-uid"}
 	}
-	auth := NewAuthenticator(reviewer, pods, namespace, NewMetrics(prometheus.NewRegistry()), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	clients := NewClients(pods, NewMetrics(prometheus.NewRegistry()), slog.New(slog.NewTextHandler(io.Discard, nil)), time.Now)
+	auth := NewAuthenticator(reviewer, pods, clients, namespace)
 	for token := range reviewer {
 		ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+token))
 		want := codes.PermissionDenied

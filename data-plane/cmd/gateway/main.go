@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"time"
 
@@ -44,10 +45,11 @@ const (
 // tokenReviewer and podLookup are what the authenticator needs to bind a token to a pod (D-0013).
 type (
 	tokenReviewer interface {
-		Review(ctx context.Context, token string) (kube.Identity, error)
+		Review(ctx context.Context, token string, admit func() bool) (kube.Identity, error)
 	}
 	podLookup interface {
 		Pod(name string) (*corev1.Pod, bool)
+		HasAddress(address netip.Addr) bool
 	}
 )
 
@@ -146,7 +148,8 @@ func serve(ctx context.Context, s settings, env service.Env) error {
 	if err != nil {
 		return err
 	}
-	auth := gateway.NewAuthenticator(reviewer, pods, s.namespace, dependencies.Metrics, logger)
+	clients := gateway.NewClients(pods, dependencies.Metrics, logger, time.Now)
+	auth := gateway.NewAuthenticator(reviewer, pods, clients, s.namespace)
 	//nolint:contextcheck // stream handlers use the stream's own context.
 	server := gateway.NewServer(auth, service, gateway.NewAgentService(dependencies), grpc.Creds(credentials.NewTLS(serverTLS)))
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", s.listen)
@@ -163,7 +166,7 @@ func serve(ctx context.Context, s settings, env service.Env) error {
 	}()
 	go router.RunExpiry(consuming, expiryInterval)
 	served := make(chan error, 1)
-	go func() { served <- server.Serve(listener) }()
+	go func() { served <- server.Serve(clients.Limit(listener)) }()
 	env.Readiness.Set(true)
 	logger.Info("serving", "address", s.listen)
 

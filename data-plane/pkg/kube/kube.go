@@ -35,6 +35,9 @@ const (
 // ErrUnauthenticated means the token is invalid, expired, or for another audience.
 var ErrUnauthenticated = errors.New("token not authenticated")
 
+// ErrTooManyReviews means the caller asked for more reviews than it may.
+var ErrTooManyReviews = errors.New("too many tokens to review")
+
 // Identity is who a token belongs to; the pod fields are set for pod-bound tokens only.
 type Identity struct {
 	Namespace      string
@@ -98,8 +101,9 @@ func NewReviewer(client kubernetes.Interface, audience string, now func() time.T
 }
 
 // Review returns the token's identity, or an error wrapping ErrUnauthenticated. Callers that ask for the same token at
-// the same time, as a pod's server and template agent do, share one request.
-func (r *Reviewer) Review(ctx context.Context, token string) (Identity, error) {
+// the same time, as a pod's server and template agent do, share one request. admit is asked before a request goes to the
+// API server; when it says no, the error is ErrTooManyReviews.
+func (r *Reviewer) Review(ctx context.Context, token string, admit func() bool) (Identity, error) {
 	key := sha256.Sum256([]byte(token))
 	r.mu.Lock()
 	if cached, ok := r.cache[key]; ok && r.now().Before(cached.until) {
@@ -108,6 +112,10 @@ func (r *Reviewer) Review(ctx context.Context, token string) (Identity, error) {
 	}
 	current, ok := r.running[key]
 	if !ok {
+		if !admit() {
+			r.mu.Unlock()
+			return Identity{}, ErrTooManyReviews
+		}
 		current = &review{done: make(chan struct{})}
 		r.running[key] = current
 		// Detached, so a caller that gives up does not fail the others.
