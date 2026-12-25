@@ -11,12 +11,16 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /** Where a player should go: a server, or a group to pick one from. */
 sealed interface Destination {
+    val groupId: String
+
     data class Server(
         val backend: Backend,
-    ) : Destination
+    ) : Destination {
+        override val groupId get() = backend.groupId
+    }
 
     data class Group(
-        val groupId: String,
+        override val groupId: String,
         /** Null uses the network's strategy. */
         val strategy: RoutingStrategy? = null,
     ) : Destination
@@ -58,11 +62,7 @@ class Router(
         full: Set<String> = emptySet(),
         players: (Backend) -> Int,
     ): Route {
-        val groupId =
-            when (destination) {
-                is Destination.Server -> destination.backend.groupId
-                is Destination.Group -> destination.groupId
-            }
+        val groupId = destination.groupId
         if (network.inMaintenance(groupId) && !bypass) return fallback(groupId, full, players)
         val backend =
             when (destination) {

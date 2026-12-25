@@ -2,6 +2,7 @@ package io.ogwars.cloud.velocity
 
 import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.contracts.events.v1.GroupType
+import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.node.core.permission.Decision
 import io.ogwars.cloud.node.core.routing.Route
 import io.ogwars.cloud.node.core.runtime.LoginDecision
@@ -10,6 +11,7 @@ import io.ogwars.cloud.node.core.runtime.ProxyRuntime
 import io.ogwars.cloud.node.core.state.Backend
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
+import io.ogwars.cloud.node.core.text.StoredTexts
 import io.ogwars.cloud.text.RichText
 import io.ogwars.cloud.text.toPlain
 import com.velocitypowered.api.event.ResultedEvent
@@ -17,6 +19,7 @@ import com.velocitypowered.api.event.connection.DisconnectEvent
 import com.velocitypowered.api.event.connection.LoginEvent
 import com.velocitypowered.api.event.permission.PermissionsSetupEvent
 import com.velocitypowered.api.event.player.KickedFromServerEvent
+import com.velocitypowered.api.event.player.ServerPreConnectEvent
 import com.velocitypowered.api.network.ProtocolVersion
 import com.velocitypowered.api.permission.PermissionFunction
 import com.velocitypowered.api.permission.PermissionProvider
@@ -147,15 +150,97 @@ class VelocityAdapterTest {
     }
 
     @Test
-    fun `players gone after their login completed are reported, abandoned logins only forget their rank`() {
+    fun `a player counts as gone once the connection that holds their session ends`() {
         val runtime = mockk<ProxyRuntime>(relaxed = true)
-        val listeners = VelocityListeners(mockk(), runtime)
-        val player = mockk<Player> { every { uniqueId } returns steve }
+        every { runtime.login(steve, any(), any(), any(), any()) } returns
+            CompletableFuture.completedFuture(LoginDecision.Allowed)
+        var online: Player? = null
+        val proxy = mockk<ProxyServer> { every { getPlayer(steve) } answers { Optional.ofNullable(online) } }
+        val listeners = VelocityListeners(proxy, runtime)
 
-        DisconnectEvent.LoginStatus.entries.forEach { listeners.onDisconnect(DisconnectEvent(player, it)) }
+        fun ended(player: Player) =
+            listeners.onDisconnect(DisconnectEvent(player, DisconnectEvent.LoginStatus.PRE_SERVER_JOIN))
+        val (first, second, third) = List(3) { player(currentServer = null) }
+
+        listeners.onLogin(LoginEvent(first, ""))
+        online = first
+        // A login refused while the player is still here leaves them their session.
+        listeners.onLogin(LoginEvent(second, ""))
+        ended(second)
+        // Velocity replaces the older connection with the newer one, and tells of its end afterwards.
+        listeners.onLogin(LoginEvent(third, ""))
+        online = third
+        ended(first)
+        verify(exactly = 0) { runtime.left(steve) }
+
+        online = null
+        ended(third)
+        verify(exactly = 1) { runtime.left(steve) }
+    }
+
+    // Velocity tells of it twice: when the connection ends, and again once the login is through.
+    @Test
+    fun `a player who quits while their login is checked leaves nothing behind`() {
+        val runtime = mockk<ProxyRuntime>(relaxed = true)
+        val verdict = CompletableFuture<LoginDecision>()
+        every { runtime.login(steve, any(), any(), any(), any()) } returns verdict
+        val proxy = mockk<ProxyServer> { every { getPlayer(steve) } returns Optional.empty() }
+        val listeners = VelocityListeners(proxy, runtime)
+        val player = player(currentServer = null)
+
+        listeners.onLogin(LoginEvent(player, ""))
+        listeners.onDisconnect(DisconnectEvent(player, DisconnectEvent.LoginStatus.CANCELLED_BY_USER))
+        verdict.complete(LoginDecision.Allowed)
+        listeners.onDisconnect(
+            DisconnectEvent(player, DisconnectEvent.LoginStatus.CANCELLED_BY_USER_BEFORE_COMPLETE),
+        )
 
         verify(exactly = 2) { runtime.left(steve) }
-        verify(exactly = 3) { runtime.loginAbandoned(steve) }
+    }
+
+    @Test
+    fun `no way into a group in maintenance goes past the bypass (D-0325)`() {
+        val runtime = mockk<ProxyRuntime> { every { messages } returns Messages.load() }
+        every { runtime.mayEnter(steve, "closed") } returns false
+        every { runtime.mayEnter(steve, "open") } returns true
+        val listeners = VelocityListeners(mockk(), runtime)
+        val playing = player(currentServer = mockk { every { server } returns registered("lobby") })
+        val joining = player(currentServer = null)
+
+        fun entered(
+            player: Player,
+            server: String,
+        ) = ServerPreConnectEvent(player, registered(server)).also(listeners::onServerPreConnect).result.isAllowed
+
+        entered(playing, "open") shouldBe true
+        entered(playing, "closed") shouldBe false
+        entered(joining, "closed") shouldBe false
+
+        fun words(message: Message) = Messages.load().text(message).toPlain()
+        verify { playing.sendMessage(match<Component> { plain(it) == words(Message.SWITCH_GROUP_MAINTENANCE) }) }
+        verify(exactly = 0) { playing.disconnect(any()) }
+        verify { joining.disconnect(match { plain(it) == words(Message.KICK_GROUP_MAINTENANCE) }) }
+    }
+
+    @Test
+    fun `the tablist counts the whole network's players, as its maximum does`() {
+        val player = player(currentServer = null)
+        val runtime = mockk<ProxyRuntime>(relaxed = true)
+        every { runtime.networkPlayers } returns 1_000
+        every { runtime.texts } returns StoredTexts()
+        every { runtime.permissions.rank(steve) } returns null
+        every { runtime.network.settings } returns
+            NetworkSettingsUpdated
+                .newBuilder()
+                .setTablistEnabled(true)
+                .setTablistHeader("{onlinePlayers}/{maxPlayers}")
+                .setMaxPlayers(2_000)
+                .build()
+        val proxy = mockk<ProxyServer> { every { allPlayers } returns listOf(player) }
+
+        TablistUpdater(proxy, runtime) { "proxy-1" }.refresh()
+
+        verify { player.sendPlayerListHeaderAndFooter(match { plain(it) == "1000/2000" }, any()) }
     }
 
     @Test
@@ -186,6 +271,7 @@ class VelocityAdapterTest {
     @Test
     fun `a player whose server goes down goes on to another one, and one on another server stays there`() {
         val runtime = mockk<ProxyRuntime> { every { messages } returns Messages.load() }
+        every { runtime.isMoving(steve) } returns false
         val down = registered(backend.id)
         val other = registered("other")
         val proxy = mockk<ProxyServer> { every { getServer("other") } returns Optional.of(other) }
@@ -250,8 +336,10 @@ class VelocityAdapterTest {
 
     // Paper checks its limit only at the end of a switch, when the player can no longer go back (D-0142).
     @Test
-    fun `a player a full backend turns away mid-switch goes to another backend of its group`() {
+    fun `a player whom a backend turns away mid-switch stays on the network (D-0325)`() {
         val runtime = mockk<ProxyRuntime> { every { messages } returns Messages.load() }
+        every { runtime.isMoving(steve) } returns false
+        every { runtime.directory[backend.id] } returns backend
         val full = registered(backend.id)
         val other = registered("other")
         val proxy = mockk<ProxyServer> { every { getServer("other") } returns Optional.of(other) }
@@ -278,16 +366,30 @@ class VelocityAdapterTest {
         val legacyRedirected = turnedAway(legacyFull)
         val ogcloudRedirected = turnedAway(ogcloudFull)
         val bannedThere = turnedAway(banned)
+        every { runtime.refused(steve, backend.id) } returns Route.To(backend.copy(id = "other", groupId = "lobby"))
+        val toLobby = turnedAway(serverFull)
         every { runtime.refused(steve, backend.id) } returns Route.NoRoom
         val stranded = turnedAway(serverFull)
+        // One who had played on a server before was only moving.
+        every { runtime.isMoving(steve) } returns true
+        every { runtime.failed(steve, backend.id) } returns Route.To(backend.copy(id = "other"))
+        val sentBack = turnedAway(banned)
+        every { runtime.failed(steve, backend.id) } returns Route.NoRoom
+        val nowhereToGo = turnedAway(banned)
 
-        (redirected.result as KickedFromServerEvent.RedirectPlayer).server shouldBe other
-        (legacyRedirected.result as KickedFromServerEvent.RedirectPlayer).server shouldBe other
-        (ogcloudRedirected.result as KickedFromServerEvent.RedirectPlayer).server shouldBe other
+        fun redirect(event: KickedFromServerEvent) =
+            event.result.shouldBeInstanceOf<KickedFromServerEvent.RedirectPlayer>().also { it.server shouldBe other }
+
+        listOf(redirected, legacyRedirected, ogcloudRedirected).forEach {
+            redirect(it).messageComponent shouldBe Component.empty()
+        }
+        plain(redirect(toLobby).messageComponent!!) shouldBe Messages.load().text(Message.KICK_SERVER_FULL).toPlain()
+        redirect(sentBack).messageComponent shouldBe banned
+        (nowhereToGo.result as KickedFromServerEvent.DisconnectPlayer).reasonComponent shouldBe banned
         (bannedThere.result as KickedFromServerEvent.DisconnectPlayer).reasonComponent shouldBe banned
         plain((stranded.result as KickedFromServerEvent.DisconnectPlayer).reasonComponent) shouldBe
             Messages.load().text(Message.KICK_NO_SERVERS).toPlain()
-        verify(exactly = 4) { runtime.refused(steve, backend.id) }
+        verify(exactly = 5) { runtime.refused(steve, backend.id) }
     }
 
     @Test

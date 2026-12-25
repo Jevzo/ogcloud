@@ -9,6 +9,7 @@ import io.ogwars.cloud.contracts.events.v1.RequestServer
 import io.ogwars.cloud.contracts.events.v1.StopServer
 import io.ogwars.cloud.contracts.events.v1.TransferRequested
 import io.ogwars.cloud.contracts.node.v1.AdminRequest
+import io.ogwars.cloud.contracts.node.v1.GroupInfo
 import io.ogwars.cloud.contracts.node.v1.GroupMaintenanceChange
 import io.ogwars.cloud.contracts.node.v1.NetworkMaintenanceChange
 import io.ogwars.cloud.contracts.node.v1.NodeCommandRequest
@@ -174,9 +175,15 @@ class ProxyCommands(
 
     private fun console() =
         listOf(
-            consoleCommand("all", null) { setAll(true) },
-            consoleCommand("server", servers) { setServerId(it) },
-            consoleCommand("group", Argument("group")) { setGroupId(it) },
+            consoleCommand("all", null) { _, send -> send(NodeCommand.newBuilder().setAll(true), "all") },
+            consoleCommand("server", servers) { call, send ->
+                resolveServer(call, call.word("server")) {
+                    send(NodeCommand.newBuilder().setServerId(it.serverId), it.displayName)
+                }
+            },
+            consoleCommand("group", Argument("group")) { call, send ->
+                resolveGroup(call) { send(NodeCommand.newBuilder().setGroupId(it.groupId), it.groupId) }
+            },
         )
 
     private fun serverCommand(
@@ -195,7 +202,7 @@ class ProxyCommands(
     private fun consoleCommand(
         kind: String,
         target: Argument?,
-        setTarget: NodeCommand.Builder.(String) -> Unit,
+        resolve: (Invocation, send: (NodeCommand.Builder, target: String) -> Unit) -> Unit,
     ) = Subcommand(
         listOf("command", kind),
         listOfNotNull(target, Argument("command", Argument.Kind.REST)),
@@ -203,11 +210,15 @@ class ProxyCommands(
         playersOnly = true,
     ) { call ->
         val text = call.word("command")
-        val targetName = target?.let { call.word(it.name) }
-        val command = NodeCommand.newBuilder().setCommand(text).apply { setTarget(targetName.orEmpty()) }
-        val request = NodeCommandRequest.newBuilder().setActingPlayerUuid(call.player.toString()).setCommand(command)
-        sendOrFail(call, SessionRequest.newBuilder().setNodeCommand(request).build()) {
-            reply(call, Message.COMMAND_SENT, "command" to text, "target" to (targetName ?: kind))
+        resolve(call) { command, name ->
+            val request =
+                NodeCommandRequest
+                    .newBuilder()
+                    .setActingPlayerUuid(call.player.toString())
+                    .setCommand(command.setCommand(text))
+            sendOrFail(call, SessionRequest.newBuilder().setNodeCommand(request).build()) {
+                reply(call, Message.COMMAND_SENT, "command" to text, "target" to name)
+            }
         }
     }
 
@@ -261,9 +272,7 @@ class ProxyCommands(
         }
 
     private fun groupInfo(call: Invocation) =
-        answer(call, queries.groups()) { groups ->
-            val group = groups.firstOrNull { it.groupId == call.word("group") }
-            if (group == null) return@answer reply(call, Message.GROUP_NOT_FOUND, "group" to call.word("group"))
+        resolveGroup(call) { group ->
             reply(call, Message.GROUP_INFO_HEADER, "group" to group.groupId)
             reply(call, Message.GROUP_INFO_TYPE, "type" to group.groupType.name.removePrefix("GROUP_TYPE_"))
             reply(call, Message.GROUP_INFO_PROFILE, "profile" to group.profileId)
@@ -435,6 +444,14 @@ class ProxyCommands(
     ) = answer(call, queries.servers()) { servers ->
         val server = servers.firstOrNull { it.serverId == input || it.displayName.equals(input, ignoreCase = true) }
         if (server == null) reply(call, Message.SERVER_NOT_FOUND, "server" to input) else found(server)
+    }
+
+    private fun resolveGroup(
+        call: Invocation,
+        found: (GroupInfo) -> Unit,
+    ) = answer(call, queries.groups()) { groups ->
+        val group = groups.firstOrNull { it.groupId == call.word("group") }
+        if (group == null) reply(call, Message.GROUP_NOT_FOUND, "group" to call.word("group")) else found(group)
     }
 
     /** Ids to display names of every live server, for listings that show where players are. */

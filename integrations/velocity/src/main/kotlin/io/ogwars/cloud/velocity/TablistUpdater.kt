@@ -25,6 +25,7 @@ internal class TablistUpdater(
         shown = true
         val header = runtime.texts.parse(settings.tablistHeader)
         val footer = runtime.texts.parse(settings.tablistFooter)
+        val online = runtime.networkPlayers
         proxy.allPlayers.forEach { player ->
             val serverId = player.currentServer.map { it.serverInfo.name }.orElse(null)
             val backend = serverId?.let { runtime.directory[it] }
@@ -33,7 +34,7 @@ internal class TablistUpdater(
                     server = backend?.displayName ?: serverId.orEmpty(),
                     group = backend?.groupId.orEmpty(),
                     proxy = proxyName(),
-                    onlinePlayers = proxy.playerCount,
+                    onlinePlayers = online,
                     maxPlayers = settings.maxPlayers,
                     ping = player.ping,
                     permissionGroup =
