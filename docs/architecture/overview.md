@@ -160,7 +160,7 @@ backups, orphaned objects).
   - cert-manager's private CA (a ClusterIssuer, D-0041) signs every in-cluster server certificate (gateway,
     controller, Kafka, PostgreSQL, both Valkeys, Infisical) from one helper, keys in PKCS#8; trust-manager publishes
     the CA as ConfigMap `ogcloud-internal-ca` in both namespaces (D-0147).
-  - Dependencies run in the release, each replaceable by an external endpoint (D-0021):
+  - Dependencies run in the release; only S3 may be elsewhere (D-0021, D-0334):
     - Strimzi `Kafka` on KRaft, with the generated topics and SCRAM users.
     - A CloudNativePG `Cluster` (PostgreSQL 18): Infisical's database from initdb, managed roles for the API and
       the controller.
@@ -195,7 +195,7 @@ backups, orphaned objects).
     permissions: the API takes users' tokens only for its own apps (D-0185). Without it, a
     port-forward; a private test cluster may instead publish Grafana at a host of its own on the public Gateway
     (`admin.grafana.publicHost`), with OgCloud's sign-in as the only way in (D-0236). The k3s installer turns the
-    stack on with `OGCLOUD_MONITORING=true` and that host with `OGCLOUD_GRAFANA_HOST`. Values are checked against `values.schema.json`; replicated workloads have disruption budgets.
+    stack on with `OGCLOUD_MONITORING=true` and that host with `OGCLOUD_GRAFANA_HOST`. Values are checked against `values.schema.json`, which knows every one and refuses the rest; replicated workloads have disruption budgets.
   - `mise run check:chart` lints every value set in `ci/` and validates it with kubeconform against pinned
     schemas; Go render tests in `data-plane/deploytest` check the invariants (D-0148).
 - **Images:** `mise run images:stage` builds the artifacts with mise's toolchains (Spring boot jars unpacked into

@@ -140,6 +140,8 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
 - Upgrading from 2.0.0-alpha.12 or older: a group's JVM flags may only set memory, garbage collection and a few named `-D`
   settings (D-0328). An existing group with another flag keeps it until its next edit, which the API refuses with the
   flag's name.
+- Upgrading from 2.0.0-alpha.12 or older: the chart refuses values it does not know, which it ignored before, and times in
+  `retention` without a unit. The switches for an external PostgreSQL, Kafka or Valkey, which never worked, are gone (D-0334).
 - Upgrading a k3s install (`deploy/k3s/install.sh`) from 2.0.0-alpha.10 or older: Traefik's and the load balancer's
   Services no longer open node ports, which answered from the internet past `ufw` (D-0290). Kubernetes keeps the ports
   a Service already has, so close them once, after the upgrade:

@@ -120,7 +120,7 @@ func TestTheAPIsKeysRotateThroughTheValues(t *testing.T) {
 // another folder under the same names, which one recursive sync cannot tell apart.
 func TestAnExternalS3TakesItsKeysFromTheSeed(t *testing.T) {
 	s3Keys := []string{"S3_ACCESS_KEY", "S3_SECRET_KEY"}
-	for _, values := range []string{chartDir + "/ci/hetzner.yaml", chartDir + "/ci/external.yaml"} {
+	for _, values := range []string{chartDir + "/ci/hetzner.yaml", chartDir + "/ci/external-s3.yaml"} {
 		t.Run(values, func(t *testing.T) {
 			setup := bootstrapConfig(t, render(t, values)).Infisical
 			for _, secret := range setup.Secrets {
@@ -204,14 +204,6 @@ func TestPostgresReadsOnlySecretsTheReleaseCreates(t *testing.T) {
 	for _, secret := range used {
 		if !slices.Contains(known, secret) {
 			t.Errorf("the PostgreSQL cluster reads Secret %q, which nothing in the release creates", secret)
-		}
-	}
-}
-
-func TestAnExternalKafkaGetsNoStrimziResources(t *testing.T) {
-	for _, o := range render(t, chartDir+"/ci/external.yaml") {
-		if strings.HasPrefix(str(o, "apiVersion"), "kafka.strimzi.io/") {
-			t.Errorf("%s %s rendered for an external Kafka", o.kind(), o.name())
 		}
 	}
 }

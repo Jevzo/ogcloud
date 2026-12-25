@@ -61,12 +61,9 @@ allowedImagePrefixes: []
 # Image pull Secrets such an image may name; the operator creates them in the game servers' namespace (D-0327).
 allowedPullSecrets: []
 
-# The dependencies; this chart runs them in the cluster (T-0602) unless they point elsewhere.
+# The dependencies, which this chart runs in the cluster; only S3 may be elsewhere (D-0334).
 postgres:
-  # On CloudNativePG in the cluster (D-0009, D-0021), or an external server at host and port.
-  inCluster: true
-  host: ogcloud-postgres-rw
-  port: 5432
+  # On CloudNativePG (D-0009).
   database: ogcloud
   # PostgreSQL 18 (D-0067), pinned by digest.
   image: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie@sha256:ab3f69f6704b134a409636e74c0f7f6c6550826511687d9ae720ff0488612da0
@@ -81,12 +78,10 @@ postgres:
     limits:
       memory: 1Gi
 kafka:
-  # On Strimzi in the cluster (D-0021), or an external Kafka at bootstrapServers.
-  inCluster: true
+  # On Strimzi (D-0021).
   clusterName: ogcloud
   # A Kafka the pinned Strimzi runs, the one the tests use (D-0113).
   version: 4.4.0
-  bootstrapServers: ogcloud-kafka-bootstrap:9093
   replicationFactor: 3
   # KRaft nodes, each controller and broker.
   nodes:
@@ -100,8 +95,7 @@ kafka:
       limits:
         memory: 2Gi
 valkey:
-  # In the cluster (D-0021): standalone, or a primary and two replicas behind Sentinel (D-0048).
-  inCluster: true
+  # Standalone, or a primary and two replicas behind Sentinel (D-0048).
   sentinel: false
   image: valkey/valkey:9.2.2@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
   storage:
@@ -113,9 +107,6 @@ valkey:
       memory: 256Mi
     limits:
       memory: 512Mi
-  # An external Valkey: host:port of the server, or of its Sentinels with sentinelMaster.
-  addresses: []
-  sentinelMaster: ""
 s3:
   # SeaweedFS in the cluster (D-0010), or an external S3 such as Hetzner Object Storage at endpoint, whose keys the
   # bootstrap seed brings as S3_ACCESS_KEY and S3_SECRET_KEY.
@@ -201,8 +192,6 @@ networkPolicies:
   apiServer:
     cidrs: [0.0.0.0/0, "::/0"]
     ports: [443, 6443]
-  # Addresses of external PostgreSQL, Kafka and Valkey (D-0021).
-  externalCidrs: [0.0.0.0/0, "::/0"]
   # Addresses of an external S3 endpoint, e.g. one in a private network. Empty, the pods that use S3 reach any public
   # address, since a public S3 such as Hetzner Object Storage has none fixed (D-0254). Always on the endpoint's port.
   externalS3Cidrs: []

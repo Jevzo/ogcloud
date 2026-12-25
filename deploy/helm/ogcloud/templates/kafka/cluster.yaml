@@ -3,7 +3,6 @@ Kafka on Strimzi (D-0021): KRaft nodes that are controllers and brokers. Clients
 users (generated in topics.gen.yaml); its certificate comes from the internal CA (D-0041), while brokers among
 themselves keep Strimzi's own CA.
 */}}
-{{- if .Values.kafka.inCluster }}
 {{- $kafka := .Values.kafka }}
 {{- /*
 Age alone does not bound a topic, and local volumes enforce no size (D-0287): every partition gets an equal share of four
@@ -95,4 +94,3 @@ spec:
     template:
       pod:
         priorityClassName: {{ .Values.priorityClasses.platform.name }}
-{{- end }}

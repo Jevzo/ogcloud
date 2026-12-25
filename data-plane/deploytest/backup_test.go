@@ -164,10 +164,9 @@ func TestFailedTemplateCopiesStayForInspection(t *testing.T) {
 	}
 }
 
-// Without the in-cluster PostgreSQL's ObjectStore, the template copy alone must still name its target.
-func TestTheTemplateCopyNeedsItsTarget(t *testing.T) {
+func TestBackupsNeedTheirTarget(t *testing.T) {
 	for _, field := range []string{"bucket", "endpoint"} {
-		_, err := helmTemplate(t, []string{hetznerValues}, "--set", "postgres.inCluster=false", "--set", "backup.s3."+field+"=")
+		_, err := helmTemplate(t, []string{hetznerValues}, "--set", "backup.s3."+field+"=")
 		if err == nil || !strings.Contains(err.Error(), "backup.s3."+field+" is required") {
 			t.Errorf("an empty backup.s3.%s rendered: %v", field, err)
 		}

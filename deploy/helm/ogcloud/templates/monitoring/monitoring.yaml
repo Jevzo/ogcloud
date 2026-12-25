@@ -28,7 +28,6 @@ spec:
     - port: {{ $scrape.port }}
       path: {{ $scrape.path }}
 {{- end }}
-{{- if .Values.postgres.inCluster }}
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
@@ -43,7 +42,6 @@ spec:
       cnpg.io/cluster: ogcloud-postgres
   podMetricsEndpoints:
     - port: metrics
-{{- end }}
 {{- range $path, $_ := .Files.Glob "files/dashboards/*.json" }}
 ---
 apiVersion: v1

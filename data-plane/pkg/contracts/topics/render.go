@@ -73,8 +73,6 @@ func RenderStrimzi(topics []Topic) []byte {
 	}
 	// The broker config shares Kafka's volume out among them (D-0287).
 	fmt.Fprintf(&b, "{{- define \"ogcloud.kafkaPartitions\" }}%d{{ end }}\n", partitions)
-	// An external Kafka has no Strimzi to read these (D-0021).
-	b.WriteString("{{- if .Values.kafka.inCluster }}\n")
 	for _, topic := range topics {
 		fmt.Fprintf(&b, `---
 apiVersion: kafka.strimzi.io/v1
@@ -95,7 +93,6 @@ spec:
 	for _, service := range services(topics) {
 		writeUser(&b, service, topics)
 	}
-	b.WriteString("{{- end }}\n")
 	return []byte(b.String())
 }
 

@@ -68,7 +68,7 @@ projected:
 
 {{/* JDBC URL of the database, verified against the internal CA (D-0041). */}}
 {{- define "ogcloud.jdbcAddress" -}}
-{{- printf "jdbc:postgresql://%s:%v/%s?sslmode=verify-full&sslrootcert=/etc/ogcloud/ca/ca.crt&tcpKeepAlive=true" .Values.postgres.host .Values.postgres.port .Values.postgres.database -}}
+{{- printf "jdbc:postgresql://ogcloud-postgres-rw:5432/%s?sslmode=verify-full&sslrootcert=/etc/ogcloud/ca/ca.crt&tcpKeepAlive=true" .Values.postgres.database -}}
 {{- end -}}
 
 {{/* The same for queries, which may take 60 s: without a limit the driver waits for ever on a machine that died. */}}
@@ -76,17 +76,19 @@ projected:
 {{- include "ogcloud.jdbcAddress" . }}&socketTimeout=60
 {{- end -}}
 
-{{/* host:port of the in-cluster Valkey or its Sentinels, or the external ones (D-0048). */}}
+{{/* Kafka's TLS listener. */}}
+{{- define "ogcloud.kafkaBootstrap" -}}
+{{ .Values.kafka.clusterName }}-kafka-bootstrap:9093
+{{- end -}}
+
+{{/* host:port of Valkey or of its Sentinels (D-0048). */}}
 {{- define "ogcloud.valkeyAddresses" -}}
-{{- $v := .Values.valkey -}}
-{{- if and $v.inCluster $v.sentinel -}}
+{{- if .Values.valkey.sentinel -}}
 {{- range $i := until 3 }}
 - ogcloud-valkey-{{ $i }}.ogcloud-valkey-headless.{{ $.Release.Namespace }}.svc:26379
 {{- end }}
-{{- else if $v.inCluster -}}
-- ogcloud-valkey.{{ .Release.Namespace }}.svc:6379
 {{- else -}}
-{{ required "valkey.addresses is required for an external Valkey" $v.addresses | toYaml }}
+- ogcloud-valkey.{{ .Release.Namespace }}.svc:6379
 {{- end -}}
 {{- end -}}
 
@@ -155,7 +157,7 @@ ogcloud-infisical
 {{- end -}}
 
 {{- define "ogcloud.valkeySentinelMaster" -}}
-{{- if and .Values.valkey.inCluster .Values.valkey.sentinel -}}ogcloud{{- else -}}{{ .Values.valkey.sentinelMaster }}{{- end -}}
+{{- if .Values.valkey.sentinel -}}ogcloud{{- end -}}
 {{- end -}}
 
 {{/* Spring settings both Kotlin services share, for one dependency user: (dict "root" $ "user" "api"). */}}
@@ -176,7 +178,7 @@ valkey:
   tls:
     ca-certificate-path: /etc/ogcloud/ca/ca.crt
 kafka:
-  bootstrap-servers: {{ $v.kafka.bootstrapServers }}
+  bootstrap-servers: {{ include "ogcloud.kafkaBootstrap" .root }}
   scram:
     username: ogcloud-{{ .user }}
   tls:
@@ -213,7 +215,7 @@ management:
 - name: OGCLOUD_TLS_CA_FILE
   value: /etc/ogcloud/ca/ca.crt
 - name: OGCLOUD_KAFKA_BROKERS
-  value: {{ $v.kafka.bootstrapServers | quote }}
+  value: {{ include "ogcloud.kafkaBootstrap" .root | quote }}
 - name: OGCLOUD_KAFKA_USERNAME
   value: ogcloud-{{ .user }}
 - name: OGCLOUD_KAFKA_PASSWORD_FILE

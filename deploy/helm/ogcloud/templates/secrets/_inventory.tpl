@@ -130,7 +130,6 @@ ogcloud-geyser:
     key.pem: FLOODGATE_KEY
     identity.pem: GEYSER_IDENTITY
 {{- end }}
-{{- if .Values.valkey.inCluster }}
 ogcloud-valkey-users:
   namespace: {{ .Release.Namespace }}
   templates:
@@ -138,7 +137,6 @@ ogcloud-valkey-users:
       {{- range $service := include "ogcloud.dependencyUsers" . | fromYamlArray }}
       user ogcloud-{{ $service }} on >{{ printf "{{ .VALKEY_%s_PASSWORD.Value }}" (upper $service) }} {{ include "ogcloud.valkeyRules" $service }}
       {{- end }}
-{{- end }}
 {{- if include "ogcloud.grafanaSso" . }}
 {{- /* Grafana's sign-in through OgCloud (D-0153), as the environment its chart loads (deploy/platform-deps.yaml). */}}
 {{- $origin := .Values.publicOrigin }}

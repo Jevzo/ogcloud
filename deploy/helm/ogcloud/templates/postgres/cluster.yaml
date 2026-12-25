@@ -3,7 +3,6 @@ PostgreSQL on CloudNativePG (D-0009). initdb creates only Infisical's database, 
 bootstrap root stage: OgCloud's own roles need Infisical first (D-0044), so they are managed roles that appear
 once their synced Secrets exist, with the ogcloud database owned by the API's role (D-0009).
 */}}
-{{- if .Values.postgres.inCluster }}
 {{- $pg := .Values.postgres }}
 {{ include "ogcloud.internalCertificate" (dict "root" . "name" "ogcloud-postgres-tls"
   "labels" (dict "root" . "component" "postgres")
@@ -97,4 +96,3 @@ spec:
       - name: ogcloud_controller
   cluster:
     name: ogcloud-postgres
-{{- end }}

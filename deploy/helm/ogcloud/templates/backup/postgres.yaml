@@ -2,7 +2,7 @@
 PostgreSQL backups (D-0166): the Barman Cloud plugin archives WAL continuously into the backup target and takes a
 daily base backup; both are kept for retention.backups (D-0043).
 */}}
-{{- if and .Values.backup.enabled .Values.postgres.inCluster }}
+{{- if .Values.backup.enabled }}
 {{- $s3 := .Values.backup.s3 }}
 apiVersion: barmancloud.cnpg.io/v1
 kind: ObjectStore
