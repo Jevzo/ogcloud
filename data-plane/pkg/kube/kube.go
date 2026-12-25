@@ -27,6 +27,12 @@ const (
 	serviceAccountID = "system:serviceaccount:"
 	// A verdict is reused for at most this long, so a revoked token stops working soon after.
 	maxCacheAge = 2 * time.Minute
+	// While the API server cannot be asked, a token it accepted stays valid for this long (D-0327).
+	maxOutageAge = 15 * time.Minute
+	// How often the API server is asked again meanwhile, for each token.
+	outageRetry = 30 * time.Second
+	// A caller whose token was accepted before waits no longer than this: a login has 5 seconds in all.
+	defaultPatience = time.Second
 	// Long enough for a busy API server; the caller's own deadline ends its wait earlier.
 	reviewTimeout = 10 * time.Second
 	unlimitedQPS  = -1
@@ -69,11 +75,12 @@ func NewClient(kubeconfig string) (kubernetes.Interface, error) {
 }
 
 // Reviewer checks tokens for one audience and caches positive verdicts for at most two minutes and never past
-// the token's expiry, keeping TokenReview off the hot path (D-0053).
+// the token's expiry, keeping TokenReview off the hot path (D-0053). They stand in longer while the API server is away.
 type Reviewer struct {
 	client   kubernetes.Interface
 	audience string
 	now      func() time.Time
+	patience time.Duration
 
 	mu      sync.Mutex
 	cache   map[[sha256.Size]byte]verdict
@@ -87,15 +94,17 @@ type review struct {
 	err      error
 }
 
+// verdict needs no new review until fresh ends; until usable ends it stands in for one that cannot be had.
 type verdict struct {
 	identity Identity
-	until    time.Time
+	fresh    time.Time
+	usable   time.Time
 }
 
 // NewReviewer checks tokens for audience; now is the clock.
 func NewReviewer(client kubernetes.Interface, audience string, now func() time.Time) *Reviewer {
 	return &Reviewer{
-		client: client, audience: audience, now: now,
+		client: client, audience: audience, now: now, patience: defaultPatience,
 		cache: map[[sha256.Size]byte]verdict{}, running: map[[sha256.Size]byte]*review{},
 	}
 }
@@ -106,9 +115,11 @@ func NewReviewer(client kubernetes.Interface, audience string, now func() time.T
 func (r *Reviewer) Review(ctx context.Context, token string, admit func() bool) (Identity, error) {
 	key := sha256.Sum256([]byte(token))
 	r.mu.Lock()
-	if cached, ok := r.cache[key]; ok && r.now().Before(cached.until) {
+	now := r.now()
+	earlier := r.cache[key]
+	if now.Before(earlier.fresh) {
 		r.mu.Unlock()
-		return cached.identity, nil
+		return earlier.identity, nil
 	}
 	current, ok := r.running[key]
 	if !ok {
@@ -123,9 +134,21 @@ func (r *Reviewer) Review(ctx context.Context, token string, admit func() bool) 
 	}
 	r.mu.Unlock()
 
+	var waitedEnough <-chan time.Time
+	accepted := now.Before(earlier.usable)
+	if accepted {
+		timer := time.NewTimer(r.patience)
+		defer timer.Stop()
+		waitedEnough = timer.C
+	}
 	select {
 	case <-current.done:
+		if accepted && current.err != nil && !errors.Is(current.err, ErrUnauthenticated) {
+			return earlier.identity, nil
+		}
 		return current.identity, current.err
+	case <-waitedEnough:
+		return earlier.identity, nil
 	case <-ctx.Done():
 		return Identity{}, fmt.Errorf("token review: %w", ctx.Err())
 	}
@@ -134,15 +157,23 @@ func (r *Reviewer) Review(ctx context.Context, token string, admit func() bool) 
 func (r *Reviewer) run(ctx context.Context, key [sha256.Size]byte, token string, result *review) {
 	ctx, cancel := context.WithTimeout(ctx, reviewTimeout)
 	defer cancel()
-	result.identity, result.err = r.ask(ctx, key, token)
+	asked := r.now()
+	result.identity, result.err = r.ask(ctx, token)
 	r.mu.Lock()
 	delete(r.running, key)
+	switch {
+	case result.err == nil:
+		r.remember(key, result.identity, asked, expiryOf(token))
+	case errors.Is(result.err, ErrUnauthenticated):
+		delete(r.cache, key)
+	default:
+		r.askLater(key)
+	}
 	r.mu.Unlock()
 	close(result.done)
 }
 
-func (r *Reviewer) ask(ctx context.Context, key [sha256.Size]byte, token string) (Identity, error) {
-	now := r.now()
+func (r *Reviewer) ask(ctx context.Context, token string) (Identity, error) {
 	review, err := r.client.AuthenticationV1().TokenReviews().Create(ctx, &authenticationv1.TokenReview{
 		Spec: authenticationv1.TokenReviewSpec{Token: token, Audiences: []string{r.audience}},
 	}, metav1.CreateOptions{})
@@ -156,27 +187,36 @@ func (r *Reviewer) ask(ctx context.Context, key [sha256.Size]byte, token string)
 	if !slices.Contains(review.Status.Audiences, r.audience) {
 		return Identity{}, fmt.Errorf("%w: the review did not confirm audience %s", ErrUnauthenticated, r.audience)
 	}
-	identity, err := identityOf(review.Status.User)
-	if err != nil {
-		return Identity{}, err
-	}
-	r.remember(key, identity, now, expiryOf(token))
-	return identity, nil
+	return identityOf(review.Status.User)
 }
 
-func (r *Reviewer) remember(key [sha256.Size]byte, identity Identity, now, expiry time.Time) {
-	until := now.Add(maxCacheAge)
-	if !expiry.IsZero() && expiry.Before(until) {
-		until = expiry
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
+// remember keeps a verdict given at asked; the caller holds the lock.
+func (r *Reviewer) remember(key [sha256.Size]byte, identity Identity, asked, expiry time.Time) {
 	for cachedKey, cached := range r.cache {
-		if !now.Before(cached.until) {
+		if !asked.Before(cached.usable) {
 			delete(r.cache, cachedKey)
 		}
 	}
-	r.cache[key] = verdict{identity: identity, until: until}
+	usable := asked.Add(maxOutageAge)
+	if !expiry.IsZero() {
+		usable = earliest(usable, expiry)
+	}
+	r.cache[key] = verdict{identity: identity, fresh: earliest(asked.Add(maxCacheAge), usable), usable: usable}
+}
+
+// askLater lets an earlier verdict stand for a while, so an outage does not hold up every call; the caller holds the lock.
+func (r *Reviewer) askLater(key [sha256.Size]byte) {
+	if cached, ok := r.cache[key]; ok {
+		cached.fresh = earliest(r.now().Add(outageRetry), cached.usable)
+		r.cache[key] = cached
+	}
+}
+
+func earliest(a, b time.Time) time.Time {
+	if a.Before(b) {
+		return a
+	}
+	return b
 }
 
 func identityOf(user authenticationv1.UserInfo) (Identity, error) {

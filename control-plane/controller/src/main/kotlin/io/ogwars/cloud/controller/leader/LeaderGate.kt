@@ -2,9 +2,8 @@ package io.ogwars.cloud.controller.leader
 
 import io.ogwars.cloud.controller.config.ControllerProperties
 import io.ogwars.cloud.controller.health.SchemaGate
-import io.fabric8.kubernetes.client.ConfigBuilder
+import io.ogwars.cloud.controller.kube.givingUpAfter
 import io.fabric8.kubernetes.client.KubernetesClient
-import io.fabric8.kubernetes.client.KubernetesClientBuilder
 import io.fabric8.kubernetes.client.extended.leaderelection.LeaderCallbacks
 import io.fabric8.kubernetes.client.extended.leaderelection.LeaderElectionConfigBuilder
 import io.fabric8.kubernetes.client.extended.leaderelection.resourcelock.LeaderElectionRecord
@@ -49,25 +48,8 @@ class LeaderGate(
     @Volatile
     private var renewedAt = System.nanoTime()
 
-    /**
-     * The elector looks at its deadline between requests only. The shared client answers a dead API server with minutes
-     * of retries, so the election has a client of its own that gives up early.
-     */
-    private val electionClient: KubernetesClient =
-        KubernetesClientBuilder()
-            .withConfig(
-                ConfigBuilder(client.configuration)
-                    .withRequestRetryBackoffLimit(0)
-                    .withRequestTimeout(
-                        properties.leaderElection.requestTimeout
-                            .toMillis()
-                            .toInt(),
-                    ).withConnectionTimeout(
-                        properties.leaderElection.requestTimeout
-                            .toMillis()
-                            .toInt(),
-                    ).build(),
-            ).build()
+    /** The elector looks at its deadline between requests only, so its requests have to end before it. */
+    private val electionClient = client.givingUpAfter(properties.leaderElection.requestTimeout)
 
     init {
         Gauge.builder(LEADER_METRIC, leading) { if (it.get()) 1.0 else 0.0 }.register(meters)
