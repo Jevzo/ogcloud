@@ -189,6 +189,8 @@ class InMemoryGroupStore(
         return true
     }
 
+    override fun allIds(): Set<GroupId> = groups.keys + deleted.keys
+
     override fun findDeleted(): List<DeletedGroup> =
         deleted.values
             .sortedBy {

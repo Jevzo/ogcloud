@@ -21,6 +21,7 @@ import io.ogwars.cloud.domain.job.JobState
 import io.ogwars.cloud.domain.retention.RetentionKind
 import io.ogwars.cloud.domain.runtime.RuntimeArtifact
 import io.ogwars.cloud.domain.store.ConflictException
+import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.store.RetentionStore
 import io.ogwars.cloud.domain.store.TemplateVersionStore
@@ -102,6 +103,7 @@ class CleanupLoopTest {
         f.pods.ensureVolumeClaim(claims.staticVolumeClaim(smp))
         readModels.put(ReadModelKind.GROUP, "smp", byteArrayOf(1))
         f.unsaved.mark(smp.id, UUID.randomUUID())
+        f.failures.pause(smp.id)
         f.groupStore.softDelete(smp.id, f.clock.instant())
         f.clock.advance(Duration.ofDays(8))
 
@@ -112,6 +114,24 @@ class CleanupLoopTest {
         f.pods.claims shouldBe emptyList()
         readModels.get(ReadModelKind.GROUP, "smp") shouldBe null
         f.unsaved.isMarked(smp.id) shouldBe false
+        f.failures.isPaused(smp.id) shouldBe false
+    }
+
+    // Between a query for the live groups and one for the deleted ones, a restore hides a group from both.
+    @Test
+    fun `a group restored or created while the cleanup looks keeps its volume and archives`() {
+        template(smp.id, age = Duration.ofDays(2))
+        f.pods.ensureVolumeClaim(claims.staticVolumeClaim(smp))
+        f.groupStore.softDelete(smp.id, f.clock.instant())
+        val restoring =
+            object : GroupStore by f.groupStore {
+                override fun findAll() = f.groupStore.findAll().also { f.groupStore.restore(smp.id) }
+            }
+
+        loop(groups = restoring).runOnce()
+
+        objects.objects.size shouldBe 1
+        f.pods.claims.map { it.metadata.name } shouldContainExactly listOf("static-smp")
     }
 
     @Test
@@ -296,9 +316,10 @@ class CleanupLoopTest {
         dryRun: Boolean = false,
         records: RetentionStore = this.records,
         templates: TemplateVersionStore = this.templates,
+        groups: GroupStore = f.groupStore,
     ) = CleanupLoop(
         records,
-        f.groupStore,
+        groups,
         templates,
         artifacts,
         objects,
@@ -306,6 +327,7 @@ class CleanupLoopTest {
         jobs,
         readModels,
         f.unsaved,
+        f.failures,
         f.pods,
         CleanupProperties(dryRun = dryRun),
         f.clock,

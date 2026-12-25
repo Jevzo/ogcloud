@@ -58,6 +58,9 @@ interface GroupStore {
         to: UUID,
     ): Boolean
 
+    /** The ids of all groups at one moment, soft-deleted ones included: whatever may still own objects or a volume. */
+    fun allIds(): Set<GroupId>
+
     /** Every soft-deleted group, whatever its deletion time, oldest deletion first. */
     fun findDeleted(): List<DeletedGroup>
 

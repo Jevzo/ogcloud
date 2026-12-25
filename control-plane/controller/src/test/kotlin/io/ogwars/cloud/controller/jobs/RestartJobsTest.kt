@@ -1,5 +1,6 @@
 package io.ogwars.cloud.controller.jobs
 
+import io.ogwars.cloud.controller.lifecycle.PodEnd
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.group.scaling
@@ -64,6 +65,42 @@ class RestartJobsTest {
 
         j.f.events.transitions
             .count { it.second == ServerState.REQUESTED } shouldBe 8
+    }
+
+    @Test
+    fun `a replacement that ran and ended again does not fail the restart`() {
+        val j = JobsFixture(listOf(group(id = "lobby"), bedwars))
+        repeat(2) { j.running(bedwars) }
+        val job = j.create(JobKinds.GROUP_RESTART, mapOf(JobKinds.GROUP_ID to "bedwars", JobKinds.BATCH_SIZE to "2"))
+        val runner = j.runner(*j.restartHandlers())
+        repeat(3) { runner.runOnce() }
+        val quick =
+            j.f.servers
+                .listByGroup(bedwars.id)
+                .map { it.value }
+                .first { it.state == ServerState.REQUESTED }
+        j.start(quick.id, players = 0)
+        runner.runOnce()
+
+        j.f.lifecycle.podEnded(quick.id, PodEnd.STOPPED, "its game was short")
+
+        j.runToEnd(runner, job).state shouldBe JobState.SUCCEEDED
+    }
+
+    @Test
+    fun `servers that end before their turn get no replacement`() {
+        val j = JobsFixture(listOf(group(id = "lobby"), bedwars))
+        val old = List(3) { j.running(bedwars) }
+        val job = j.create(JobKinds.GROUP_RESTART, mapOf(JobKinds.GROUP_ID to "bedwars", JobKinds.BATCH_SIZE to "1"))
+        val runner = j.runner(*j.restartHandlers())
+        repeat(2) { runner.runOnce() }
+
+        old.drop(1).forEach { j.f.lifecycle.podEnded(it, PodEnd.STOPPED, "its game ended") }
+
+        j.runToEnd(runner, job).state shouldBe JobState.SUCCEEDED
+        j.f.servers
+            .listByGroup(bedwars.id)
+            .size shouldBe 1
     }
 
     @Test
