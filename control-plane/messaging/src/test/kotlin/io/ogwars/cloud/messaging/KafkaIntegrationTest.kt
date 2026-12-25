@@ -136,16 +136,16 @@ class KafkaIntegrationTest {
     fun `a command waits for the end of an outage, but not for that of a bug`() {
         val sent = request("bedwars")
         val attempts = AtomicInteger()
-        val outage = fastRetry.maxAttempts + 2
+        val outage = 2..fastRetry.maxAttempts + 2
+        // Clients often throw one class for both, so the class alone must not decide.
         listen(KafkaTopics.SERVER_COMMAND, attempts, only = sent.serverId) {
-            if (attempts.get() <= outage) throw IllegalStateException("cannot stop it", DependencyAway())
-            throw IllegalArgumentException("a bug")
+            throw IllegalStateException("cannot stop it", if (attempts.get() in outage) DependencyAway() else null)
         }
 
         publisher.publishAndWait(KafkaTopics.SERVER_COMMAND, sent.serverId, sent)
 
         readOne(KafkaTopics.SERVER_COMMAND_DLT, sent.serverId).shouldNotBeNull()
-        attempts.get() shouldBeGreaterThan outage
+        attempts.get() shouldBeGreaterThan outage.last
     }
 
     @Test
