@@ -280,8 +280,12 @@ func checkReaders(t *testing.T, node valkeyNode) {
 	servers := []string{
 		valkeykeys.Servers, valkeykeys.Server(id), valkeykeys.ServersOfGroup("lobby"),
 		valkeykeys.ReadModel(valkeykeys.ReadModelNetworkSettings, valkeykeys.NetworkSettingsId),
+		valkeykeys.ReadModel(valkeykeys.ReadModelServerIcon, valkeykeys.NetworkSettingsId),
 	}
-	players := []string{valkeykeys.OnlinePlayers, valkeykeys.Session(id), valkeykeys.SessionName("Steve")}
+	players := []string{
+		valkeykeys.OnlinePlayers, valkeykeys.Session(id), valkeykeys.SessionName("Steve"),
+		valkeykeys.ReadModel(valkeykeys.ReadModelPlayerProfile, id),
+	}
 	secrets := []string{
 		valkeykeys.WebSessionNamespace + ":sessions:cookie", valkeykeys.OneTime(valkeykeys.OneTimeLinkCode, "code"),
 		valkeykeys.RotatedRefreshToken("hash"),
@@ -299,6 +303,7 @@ func checkReaders(t *testing.T, node valkeyNode) {
 		}
 		for _, command := range [][]string{
 			{"SET", valkeykeys.Servers, "x"}, {"SCAN", "0"}, {"KEYS", "*"}, {"RANDOMKEY"}, {"SUBSCRIBE", "__keyevent@0__:set"},
+			{"CLIENT", "PAUSE", "1"}, {"CLIENT", "LIST"}, {"CLIENT", "KILL", "TYPE", "normal"},
 		} {
 			if out := run(command...); !strings.Contains(out, "NOPERM") {
 				t.Errorf("the %s's user may run %s: %q", service, command[0], out)
