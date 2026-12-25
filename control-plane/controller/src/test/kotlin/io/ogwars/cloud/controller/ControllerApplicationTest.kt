@@ -249,9 +249,8 @@ class ControllerApplicationTest(
             registry.add("ogcloud.s3.access-key") { "test" }
             registry.add("ogcloud.s3.secret-key") { "test" }
             registry.add("ogcloud.s3.path-style") { "true" }
-            registry.add("spring.ssl.bundle.jks.grpc.keystore.location") { "file:${TestTls.keystore}" }
-            registry.add("spring.ssl.bundle.jks.grpc.keystore.password") { TestTls.PASSWORD }
-            registry.add("spring.ssl.bundle.jks.grpc.keystore.type") { "PKCS12" }
+            registry.add("ogcloud.controller.grpc-tls.certificate") { TestTls.certificate }
+            registry.add("ogcloud.controller.grpc-tls.private-key") { TestTls.privateKey }
         }
     }
 }

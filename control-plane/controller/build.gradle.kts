@@ -18,6 +18,8 @@ dependencies {
     implementation(libs.commons.compress)
     implementation("tools.jackson.core:jackson-databind")
     implementation("org.springframework.boot:spring-boot-starter-grpc-server")
+    // Its key manager reads renewed certificates; the starter brings it at runtime.
+    implementation("io.grpc:grpc-util")
 
     testImplementation("org.testcontainers:testcontainers-k3s")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
