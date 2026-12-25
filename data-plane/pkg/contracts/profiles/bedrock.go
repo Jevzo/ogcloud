@@ -96,7 +96,10 @@ func updateBedrock(ctx context.Context, entry *yaml.Node, lines []string, source
 	if err != nil {
 		return nil, fmt.Errorf("newest version: %w", err)
 	}
-	latest, err := source.Latest(ctx, version)
+	latest, err := source.Latest(ctx, version, ServerJar{URL: scalarValue(entry, "url")})
+	if errors.Is(err, ErrTooNew) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("newest build: %w", err)
 	}

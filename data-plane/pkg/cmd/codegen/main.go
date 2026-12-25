@@ -29,6 +29,8 @@ const (
 	generatedFileMode = 0o644
 	generatedDirMode  = 0o750
 	lookupTimeout     = time.Minute
+	// How long a release has to be out before a bump takes it, as in renovate.json (D-0339).
+	minimumAge = 3 * 24 * time.Hour
 )
 
 func main() {
@@ -260,7 +262,7 @@ func runPlugins(args []string) error {
 	if err := flags.Parse(args); err != nil {
 		return fmt.Errorf("parse flags: %w", err)
 	}
-	source := profiles.ModrinthReleases{Client: lookupClient(), BaseURL: *api}
+	source := profiles.ModrinthReleases{Lookup: lookup(*api)}
 	return bumpPins("plugins", *in, func(ctx context.Context, data []byte) ([]byte, []profiles.Bump, error) {
 		return profiles.UpdatePlugins(ctx, data, source)
 	})
@@ -277,14 +279,13 @@ func runServers(args []string) error {
 	if err := flags.Parse(args); err != nil {
 		return fmt.Errorf("parse flags: %w", err)
 	}
-	client := lookupClient()
 	sources := map[string]profiles.ServerSource{
-		"paper":       profiles.FillBuilds{Client: client, BaseURL: *fill, Project: "paper", Repository: "PaperMC/Paper"},
-		"velocity":    profiles.FillBuilds{Client: client, BaseURL: *fill, Project: "velocity", Repository: "PaperMC/Velocity"},
-		"folia":       profiles.FillBuilds{Client: client, BaseURL: *fill, Project: "folia", Repository: "PaperMC/Folia"},
-		"pandaspigot": profiles.BibliothekBuilds{Client: client, BaseURL: *hpfxd, Project: "pandaspigot", Download: "paperclip", Repository: "hpfxd/PandaSpigot"},
-		"fabric":      profiles.FabricBuilds{Client: client, BaseURL: *fabric},
-		"neoforge":    profiles.NeoForgeBuilds{Client: client, BaseURL: *neoforge},
+		"paper":       profiles.FillBuilds{Lookup: lookup(*fill), Project: "paper", Repository: "PaperMC/Paper"},
+		"velocity":    profiles.FillBuilds{Lookup: lookup(*fill), Project: "velocity", Repository: "PaperMC/Velocity"},
+		"folia":       profiles.FillBuilds{Lookup: lookup(*fill), Project: "folia", Repository: "PaperMC/Folia"},
+		"pandaspigot": profiles.BibliothekBuilds{Lookup: lookup(*hpfxd), Project: "pandaspigot", Download: "paperclip", Repository: "hpfxd/PandaSpigot"},
+		"fabric":      profiles.FabricBuilds{Lookup: lookup(*fabric)},
+		"neoforge":    profiles.NeoForgeBuilds{Lookup: lookup(*neoforge)},
 	}
 	return bumpPins("servers", *in, func(ctx context.Context, data []byte) ([]byte, []profiles.Bump, error) {
 		return profiles.UpdateServers(ctx, data, sources)
@@ -299,18 +300,17 @@ func runBedrock(args []string) error {
 	if err := flags.Parse(args); err != nil {
 		return fmt.Errorf("parse flags: %w", err)
 	}
-	client := lookupClient()
 	sources := map[string]profiles.BedrockSource{
-		"geyser":    profiles.BibliothekBuilds{Client: client, BaseURL: *geysermc, Project: "geyser", Download: "standalone", Repository: "GeyserMC/Geyser"},
-		"floodgate": profiles.BibliothekBuilds{Client: client, BaseURL: *geysermc, Project: "floodgate", Download: "velocity", Repository: "GeyserMC/Floodgate"},
+		"geyser":    profiles.BibliothekBuilds{Lookup: lookup(*geysermc), Project: "geyser", Download: "standalone", Repository: "GeyserMC/Geyser"},
+		"floodgate": profiles.BibliothekBuilds{Lookup: lookup(*geysermc), Project: "floodgate", Download: "velocity", Repository: "GeyserMC/Floodgate"},
 	}
 	return bumpPins("bedrock", *in, func(ctx context.Context, data []byte) ([]byte, []profiles.Bump, error) {
 		return profiles.UpdateBedrock(ctx, data, sources)
 	})
 }
 
-func lookupClient() *http.Client {
-	return &http.Client{Timeout: lookupTimeout}
+func lookup(baseURL string) profiles.Lookup {
+	return profiles.Lookup{Client: &http.Client{Timeout: lookupTimeout}, BaseURL: baseURL, Until: time.Now().Add(-minimumAge)}
 }
 
 // bumpPins rewrites runtime-profiles.yaml with update's pins, if they still validate, and prints one line per bump.

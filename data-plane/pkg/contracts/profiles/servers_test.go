@@ -32,8 +32,11 @@ const pinnedServers = `profiles:
 
 type fakeBuilds map[string]ServerJar
 
-func (f fakeBuilds) Latest(_ context.Context, version string) (ServerJar, error) {
+func (f fakeBuilds) Latest(_ context.Context, version string, _ ServerJar) (ServerJar, error) {
 	build, ok := f[version]
+	if ok && build == (ServerJar{}) {
+		return ServerJar{}, ErrTooNew
+	}
 	if !ok {
 		return ServerJar{}, errors.New("unknown version")
 	}
@@ -79,6 +82,14 @@ func TestUpdateServers(t *testing.T) {
 			},
 			wantBumps: []Bump{{ID: "velocity", From: "4.4.1 build 1", To: "4.5.0 build 1"}},
 			wantLines: []string{"    version: \"4.5.0\"", "      build: 1", "      url: https://fill-data.papermc.io/v1/objects/new/velocity-4.5.0-1.jar", "      sha256: " + newHash},
+		},
+		{
+			name: "a profile stays while every newer build is too young, those of a newer version too",
+			sources: map[string]ServerSource{
+				"paper":    fakeBuilds{"26.3": {}},
+				"velocity": fakeVersions{fakeBuilds{"4.5.0": {}}, "4.5.0"},
+			},
+			wantLines: []string{"      build: 238", "    version: \"4.4.1\""},
 		},
 		{
 			name:    "a profile whose id names no version needs a source that knows the newest",
@@ -130,13 +141,24 @@ func TestFillBuildsTakesTheNewestStableBuild(t *testing.T) {
 			return
 		}
 		_, _ = w.Write([]byte(`[
-			{"id": 241, "channel": "BETA", "commits": [{"sha": "beta"}], "downloads": {"server:default": {"url": "https://x/241.jar", "checksums": {"sha256": "b"}}}},
-			{"id": 240, "channel": "STABLE", "commits": [{"sha": "abc"}], "downloads": {"server:default": {"url": "https://x/240.jar", "checksums": {"sha256": "s"}}}}
+			{"id": 242, "time": "2026-12-20T10:00:00Z", "channel": "STABLE", "commits": [{"sha": "young"}], "downloads": {"server:default": {"url": "https://x/242.jar", "checksums": {"sha256": "y"}}}},
+			{"id": 241, "time": "2026-12-01T10:00:00Z", "channel": "BETA", "commits": [{"sha": "beta"}], "downloads": {"server:default": {"url": "https://x/241.jar", "checksums": {"sha256": "b"}}}},
+			{"id": 240, "time": "2026-12-01T10:00:00Z", "channel": "STABLE", "commits": [{"sha": "abc"}], "downloads": {"server:default": {"url": "https://x/240.jar", "checksums": {"sha256": "s"}}}}
 		]`))
 	}))
 	defer api.Close()
+	latest := func(until string, pinned ServerJar) (ServerJar, error) {
+		paper := FillBuilds{Lookup: lookupUntil(t, api, until), Project: "paper", Repository: "PaperMC/Paper"}
+		return paper.Latest(context.Background(), "26.3", pinned)
+	}
 
-	got, err := FillBuilds{Client: api.Client(), BaseURL: api.URL, Project: "paper", Repository: "PaperMC/Paper"}.Latest(context.Background(), "26.3")
+	if kept, err := latest("2026-12-18", ServerJar{URL: "https://x/242.jar"}); err != nil || kept.Build != 242 {
+		t.Errorf("a young build pinned by hand: %+v, %v; want it kept", kept, err)
+	}
+	if _, err := latest("2026-11-30", ServerJar{}); !errors.Is(err, ErrTooNew) {
+		t.Errorf("only young builds: %v, want ErrTooNew", err)
+	}
+	got, err := latest("2026-12-18", ServerJar{})
 	if err != nil {
 		t.Fatalf("Latest: %v", err)
 	}
@@ -161,7 +183,7 @@ func TestFillBuildsNamesTheNewestSupportedReleaseOfTheMajor(t *testing.T) {
 		}, ",") + `]}`))
 	}))
 	defer api.Close()
-	velocity := FillBuilds{Client: api.Client(), BaseURL: api.URL, Project: "velocity"}
+	velocity := FillBuilds{Lookup: lookupUntil(t, api, "2026-12-18"), Project: "velocity"}
 
 	if got, err := velocity.NewestVersion(context.Background(), "4.4.1"); err != nil || got != "4.10.0" {
 		t.Errorf("NewestVersion() = %q, %v; want 4.10.0", got, err)
@@ -174,14 +196,22 @@ func TestFillBuildsNamesTheNewestSupportedReleaseOfTheMajor(t *testing.T) {
 func TestBibliothekBuildsTakesTheNewestDefaultBuild(t *testing.T) {
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"builds": [
-			{"build": 129, "channel": "experimental", "changes": [{"commit": "exp"}], "downloads": {"paperclip": {"sha256": "e"}}},
-			{"build": 128, "channel": "default", "changes": [{"commit": "c75e"}], "downloads": {"paperclip": {"sha256": "d288"}}},
-			{"build": 127, "channel": "default", "changes": [{"commit": "b4af"}], "downloads": {"paperclip": {"sha256": "6436"}}}
+			{"build": 130, "time": "2026-12-20T10:00:00Z", "channel": "default", "changes": [{"commit": "young"}], "downloads": {"paperclip": {"sha256": "y"}}},
+			{"build": 129, "time": "2026-12-01T10:00:00Z", "channel": "experimental", "changes": [{"commit": "exp"}], "downloads": {"paperclip": {"sha256": "e"}}},
+			{"build": 128, "time": "2026-12-01T10:00:00Z", "channel": "default", "changes": [{"commit": "c75e"}], "downloads": {"paperclip": {"sha256": "d288"}}},
+			{"build": 127, "time": "2026-11-20T10:00:00Z", "channel": "default", "changes": [{"commit": "b4af"}], "downloads": {"paperclip": {"sha256": "6436"}}}
 		]}`))
 	}))
 	defer api.Close()
 
-	got, err := pandaSpigot(api).Latest(context.Background(), "1.8.8")
+	young := ServerJar{URL: api.URL + "/v2/projects/pandaspigot/versions/1.8.8/builds/130/downloads/paperclip"}
+	if kept, err := pandaSpigot(t, api, "2026-12-18").Latest(context.Background(), "1.8.8", young); err != nil || kept.Build != 130 {
+		t.Errorf("a young build pinned by hand: %+v, %v; want it kept", kept, err)
+	}
+	if _, err := pandaSpigot(t, api, "2026-11-01").Latest(context.Background(), "1.8.8", ServerJar{}); !errors.Is(err, ErrTooNew) {
+		t.Errorf("only young builds: %v, want ErrTooNew", err)
+	}
+	got, err := pandaSpigot(t, api, "2026-12-18").Latest(context.Background(), "1.8.8", ServerJar{})
 	if err != nil {
 		t.Fatalf("Latest: %v", err)
 	}
@@ -196,8 +226,9 @@ func TestBibliothekBuildsTakesTheNewestDefaultBuild(t *testing.T) {
 	}
 }
 
-func pandaSpigot(api *httptest.Server) BibliothekBuilds {
-	return BibliothekBuilds{Client: api.Client(), BaseURL: api.URL, Project: "pandaspigot", Download: "paperclip", Repository: "hpfxd/PandaSpigot"}
+func pandaSpigot(t *testing.T, api *httptest.Server, until string) BibliothekBuilds {
+	t.Helper()
+	return BibliothekBuilds{Lookup: lookupUntil(t, api, until), Project: "pandaspigot", Download: "paperclip", Repository: "hpfxd/PandaSpigot"}
 }
 
 func TestBuildSourcesReportMissingBuilds(t *testing.T) {
@@ -210,10 +241,11 @@ func TestBuildSourcesReportMissingBuilds(t *testing.T) {
 	}))
 	defer api.Close()
 
-	if _, err := (FillBuilds{Client: api.Client(), BaseURL: api.URL, Project: "folia"}).Latest(context.Background(), "26.3"); err == nil || !strings.Contains(err.Error(), "no STABLE build") {
+	folia := FillBuilds{Lookup: lookupUntil(t, api, "2026-12-18"), Project: "folia"}
+	if _, err := folia.Latest(context.Background(), "26.3", ServerJar{}); err == nil || !strings.Contains(err.Error(), "no STABLE build") {
 		t.Errorf("Fill error = %v, want no STABLE build", err)
 	}
-	if _, err := pandaSpigot(api).Latest(context.Background(), "1.8.8"); err == nil || !strings.Contains(err.Error(), "HTTP 500") {
+	if _, err := pandaSpigot(t, api, "2026-12-18").Latest(context.Background(), "1.8.8", ServerJar{}); err == nil || !strings.Contains(err.Error(), "HTTP 500") {
 		t.Errorf("bibliothek error = %v, want HTTP 500", err)
 	}
 }
@@ -265,13 +297,20 @@ func TestFabricBuildsTakesTheNewestStableLoaderAndInstaller(t *testing.T) {
 	tests := []struct {
 		name      string
 		installer string
+		pinned    ServerJar
 		want      ServerJar
 		wantErr   string
 	}{
 		{
-			name:      "the stable loader and installer, with the installer's published hash",
+			name:      "the stable loader and installer that are old enough, with the installer's published hash",
 			installer: installer,
 			want:      ServerJar{Loader: "0.20.1", URL: installer, SHA256: hash, Source: "https://github.com/FabricMC/fabric-loader/tree/0.20.1"},
+		},
+		{
+			name:      "a young loader pinned by hand stays",
+			installer: installer,
+			pinned:    ServerJar{Loader: "0.20.2", URL: installer},
+			want:      ServerJar{Loader: "0.20.2", URL: installer, SHA256: hash, Source: "https://github.com/FabricMC/fabric-loader/tree/0.20.2"},
 		},
 		{name: "an installer from elsewhere is refused", installer: "https://example.com/fabric-installer.jar", wantErr: "comes from"},
 	}
@@ -280,7 +319,12 @@ func TestFabricBuildsTakesTheNewestStableLoaderAndInstaller(t *testing.T) {
 			api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.URL.Path {
 				case "/v2/versions/loader/26.3":
-					_, _ = w.Write([]byte(`[{"loader":{"version":"0.21.0-beta","stable":false}},{"loader":{"version":"0.20.1","stable":true}}]`))
+					_, _ = w.Write([]byte(`[{"loader":{"version":"0.21.0-beta","stable":false}},{"loader":{"version":"0.20.2","stable":true}},` +
+						`{"loader":{"version":"0.20.1","stable":true}}]`))
+				case "/net/fabricmc/fabric-loader/0.20.2/fabric-loader-0.20.2.jar":
+					w.Header().Set("Last-Modified", "Sun, 20 Dec 2026 10:00:00 GMT")
+				case "/net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar", "/net/fabricmc/fabric-installer/1.1.2/fabric-installer-1.1.2.jar":
+					w.Header().Set("Last-Modified", "Tue, 01 Dec 2026 10:00:00 GMT")
 				case "/v2/versions/installer":
 					_, _ = w.Write([]byte(`[{"url":"` + fabricInstallerURL + `2.0.1/fabric-installer-2.0.1.jar","version":"2.0.1","stable":false},` +
 						`{"url":"` + tt.installer + `","version":"1.1.2","stable":true}]`))
@@ -292,9 +336,10 @@ func TestFabricBuildsTakesTheNewestStableLoaderAndInstaller(t *testing.T) {
 			}))
 			defer api.Close()
 			// Every request, Fabric's Maven included, goes to the fake.
-			client := &http.Client{Transport: toServer{api}}
+			lookup := lookupUntil(t, api, "2026-12-18")
+			lookup.Client = &http.Client{Transport: toServer{api}}
 
-			got, err := FabricBuilds{Client: client, BaseURL: api.URL}.Latest(context.Background(), "26.3")
+			got, err := FabricBuilds{lookup}.Latest(context.Background(), "26.3", tt.pinned)
 			if tt.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 					t.Fatalf("Latest() error = %v, want %q", err, tt.wantErr)
@@ -328,17 +373,24 @@ func TestNeoForgeBuildsTakesTheLinesNewestStableBuild(t *testing.T) {
 		case "/releases/net/neoforged/neoforge/maven-metadata.xml":
 			_, _ = w.Write([]byte(`<metadata><versioning><versions>` +
 				`<version>26.3.0.9</version><version>26.3.0.119</version><version>26.3.0.20</version>` +
-				`<version>26.3.1.2-beta</version><version>26.4.0.1-beta</version><version>26.30.0.1</version>` +
-				`</versions></versioning></metadata>`))
-		case "/releases/net/neoforged/neoforge/26.3.0.119/neoforge-26.3.0.119-installer.jar.sha256":
+				`<version>26.3.0.120</version><version>26.3.1.2-beta</version><version>26.3.1.5</version>` +
+				`<version>26.4.0.1-beta</version><version>26.30.0.1</version></versions></versioning></metadata>`))
+		case "/releases/net/neoforged/neoforge/26.3.0.120/neoforge-26.3.0.120-installer.jar":
+			w.Header().Set("Last-Modified", "Sun, 20 Dec 2026 10:00:00 GMT")
+		case "/releases/net/neoforged/neoforge/26.3.0.119/neoforge-26.3.0.119-installer.jar",
+			"/releases/net/neoforged/neoforge/26.3.1.5/neoforge-26.3.1.5-installer.jar":
+			w.Header().Set("Last-Modified", "Wed, 02 Dec 2026 03:13:23 GMT")
+		case "/releases/net/neoforged/neoforge/26.3.0.119/neoforge-26.3.0.119-installer.jar.sha256",
+			"/releases/net/neoforged/neoforge/26.3.1.5/neoforge-26.3.1.5-installer.jar.sha256":
 			_, _ = w.Write([]byte(hash))
 		default:
 			http.NotFound(w, r)
 		}
 	}))
 	defer api.Close()
+	neoForge := NeoForgeBuilds{lookupUntil(t, api, "2026-12-18")}
 
-	got, err := NeoForgeBuilds{Client: api.Client(), BaseURL: api.URL}.Latest(context.Background(), "26.3")
+	got, err := neoForge.Latest(context.Background(), "26.3", ServerJar{})
 	want := ServerJar{
 		Loader: "26.3.0.119",
 		URL:    api.URL + "/releases/net/neoforged/neoforge/26.3.0.119/neoforge-26.3.0.119-installer.jar",
@@ -348,7 +400,10 @@ func TestNeoForgeBuildsTakesTheLinesNewestStableBuild(t *testing.T) {
 	if err != nil || got != want {
 		t.Errorf("Latest() = %+v, %v; want %+v", got, err, want)
 	}
-	if _, err := (NeoForgeBuilds{Client: api.Client(), BaseURL: api.URL}).Latest(context.Background(), "26.5"); err == nil {
+	if fix, err := neoForge.Latest(context.Background(), "26.3.1", ServerJar{}); err != nil || fix.Loader != "26.3.1.5" {
+		t.Errorf("Minecraft 26.3.1: %+v, %v; want its own newest build", fix, err)
+	}
+	if _, err := neoForge.Latest(context.Background(), "26.5", ServerJar{}); err == nil || errors.Is(err, ErrTooNew) {
 		t.Error("a line without builds was accepted")
 	}
 }
