@@ -436,6 +436,20 @@ func TestTheServicesOwnSettingsMergeIntoTheCharts(t *testing.T) {
 
 // Age alone does not bound a topic: a plugin may publish 12 MB a second (D-0116), and k3s's local volumes enforce no
 // size, so Kafka would fill the node's disk (D-0287).
+// A PostgreSQL machine that dies ends no connection, and the driver waits for an answer without limit by default: the
+// controller's loop that asked would stand still for good while the process keeps its Lease.
+func TestTheServicesGiveUpOnADeadDatabase(t *testing.T) {
+	objects := render(t, minikubeValues)
+	for _, service := range []string{"ogcloud-api", "ogcloud-controller"} {
+		config := str(objects.find(t, "ConfigMap", service), "data", "application.yaml")
+		for _, option := range []string{"socketTimeout=60", "tcpKeepAlive=true"} {
+			if !strings.Contains(config, option) {
+				t.Errorf("%s's JDBC URL lacks %s", service, option)
+			}
+		}
+	}
+}
+
 func TestKafkaNeverOutgrowsItsVolume(t *testing.T) {
 	for _, values := range []string{hetznerValues, minikubeValues} {
 		t.Run(values, func(t *testing.T) {

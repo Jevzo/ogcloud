@@ -66,9 +66,12 @@ projected:
             path: ca.crt
 {{- end -}}
 
-{{/* JDBC URL of the database, verified against the internal CA (D-0041). */}}
+{{/*
+JDBC URL of the database, verified against the internal CA (D-0041). A statement may take 60 s: without a limit the
+driver waits for ever on a machine that died.
+*/}}
 {{- define "ogcloud.jdbcUrl" -}}
-{{- printf "jdbc:postgresql://%s:%v/%s?sslmode=verify-full&sslrootcert=/etc/ogcloud/ca/ca.crt" .Values.postgres.host .Values.postgres.port .Values.postgres.database -}}
+{{- printf "jdbc:postgresql://%s:%v/%s?sslmode=verify-full&sslrootcert=/etc/ogcloud/ca/ca.crt&tcpKeepAlive=true&socketTimeout=60" .Values.postgres.host .Values.postgres.port .Values.postgres.database -}}
 {{- end -}}
 
 {{/* host:port of the in-cluster Valkey or its Sentinels, or the external ones (D-0048). */}}
