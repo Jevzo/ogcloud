@@ -26,6 +26,9 @@ data class LifecycleProperties(
         val interval: Duration = Duration.ofSeconds(1),
         val maxPreparing: Int = 30,
     ) {
+        /** So that servers which find no node keep only their own group from starting more. */
+        val maxPreparingPerGroup: Int get() = (maxPreparing + 1) / 2
+
         init {
             require(podsPerRun > 0 && maxPreparing > 0) { "podsPerRun and maxPreparing must be positive" }
             require(interval.isPositive) { "The provisioner's interval must be positive" }

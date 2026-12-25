@@ -144,16 +144,17 @@ class LifecycleService(
                 ?.copy(gameState = gameState, gameStateAt = at)
         }
 
-    // A retried ENDING still drains; only the transfer is not repeated.
+    // A server that still runs although its end is recorded: an earlier try failed, perhaps before the transfer.
     private fun endGame(
         server: Server,
         at: Instant,
     ) {
-        if (record(server.id, GameState.ENDING, at) != null) {
+        val news = record(server.id, GameState.ENDING, at) != null
+        val current = servers.get(server.id)?.value ?: return
+        if (current.gameState != GameState.ENDING) return
+        if (news || current.state == ServerState.RUNNING) {
             val target = policy.transferTarget(server, network.load().value.defaultGroupId)
             events.transferPlayers(server.id, target, "game ended")
-        } else if (servers.get(server.id)?.value?.gameState != GameState.ENDING) {
-            return
         }
         drain(server.id, SYSTEM, "game ended")
     }
@@ -291,6 +292,8 @@ class LifecycleService(
                     ?.let { ServerChange(it, it) }
                 ?: return
         pods.delete(change.after.podName, grace)
+        // Nothing runs yet, so nothing has to end; the provisioner removes a pod it is creating right now.
+        if (change.before.state == ServerState.REQUESTED) podEnded(id, PodEnd.STOPPED, reason)
     }
 
     private fun transition(

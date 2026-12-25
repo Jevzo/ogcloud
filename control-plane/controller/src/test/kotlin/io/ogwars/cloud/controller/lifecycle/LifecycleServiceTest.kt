@@ -143,6 +143,18 @@ class LifecycleServiceTest {
     }
 
     @Test
+    fun `a server without a pod ends as soon as it is stopped`() {
+        val id = request()
+
+        lifecycle.stop(id, ACTOR, "admin")
+
+        servers.get(id) shouldBe null
+        events.transitions.map { it.second } shouldContainExactly
+            listOf(ServerState.REQUESTED, ServerState.STOPPING, ServerState.STOPPED)
+        failures.failures(lobby.id) shouldBe emptyList()
+    }
+
+    @Test
     fun `an ended pod removes the server from live state`() {
         val id = running()
 

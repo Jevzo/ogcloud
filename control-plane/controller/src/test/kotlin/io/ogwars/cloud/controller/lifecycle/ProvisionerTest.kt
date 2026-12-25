@@ -51,6 +51,21 @@ class ProvisionerTest {
     }
 
     @Test
+    fun `one group's servers never take every place`() {
+        val f =
+            fixture(
+                LifecycleProperties(provisioning = LifecycleProperties.Provisioning(podsPerRun = 5, maxPreparing = 4)),
+            )
+        val many = List(4) { f.request(arena).also { f.clock.advance(Duration.ofSeconds(1)) } }
+        val other = f.request(lobby)
+
+        repeat(2) { f.provisioner().runOnce() }
+
+        many.map(f::state) shouldContainExactly List(2) { ServerState.PREPARING } + List(2) { ServerState.REQUESTED }
+        f.state(other) shouldBe ServerState.PREPARING
+    }
+
+    @Test
     fun `waits for the EULA`() {
         val f = LifecycleFixture(listOf(lobby), eulaAccepted = false)
         f.request(lobby)
@@ -85,14 +100,14 @@ class ProvisionerTest {
     }
 
     @Test
-    fun `stops servers of a deleted group`() {
+    fun `ends servers of a deleted group`() {
         val f = fixture()
         val orphan = f.request(group(id = "gone"))
         f.removeGroup(group(id = "gone").id)
 
         f.provisioner().runOnce()
 
-        f.state(orphan) shouldBe ServerState.STOPPING
+        f.state(orphan) shouldBe null
     }
 
     @Test

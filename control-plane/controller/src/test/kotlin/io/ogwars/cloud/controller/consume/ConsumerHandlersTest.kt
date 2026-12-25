@@ -188,15 +188,15 @@ class ConsumerHandlersTest {
     }
 
     @Test
-    fun `an ENDING that was recorded but not drained drains on redelivery without a second transfer`() {
+    fun `an ENDING whose first try failed sends the players away on redelivery, but only until it drains`() {
         val id = running(bedwars, players = 6)
         val current = f.servers.get(id) ?: error("missing")
         f.servers.compareAndSet(current.revision, current.value.copy(gameState = DomainGameState.ENDING))
 
-        gameStates.handle(events.gameState(id, GameState.GAME_STATE_ENDING))
+        repeat(2) { gameStates.handle(events.gameState(id, GameState.GAME_STATE_ENDING)) }
 
         f.state(id) shouldBe ServerState.DRAINING
-        f.events.transfers shouldBe emptyList()
+        f.events.transfers shouldContainExactly listOf(id to TransferTarget.ToGroup(GroupId("lobby")))
     }
 
     @Test
