@@ -143,7 +143,9 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
 - Upgrading from 2.0.0-alpha.12 or older: the chart refuses values it does not know, which it ignored before, and times in
   `retention` without a unit. The switches for an external PostgreSQL, Kafka or Valkey, which never worked, are gone (D-0334).
 - Upgrading from 2.0.0-alpha.12 or older: with backups on, the templates are copied every hour instead of once a day, and
-  the dashboard and Prometheus say when a backup fails or stays away ([backups](backups.md), D-0336).
+  the dashboard and Prometheus say when a backup fails or stays away ([backups](backups.md), D-0336). An install with a
+  `backup.schedule` or `backup.templates.schedule` of its own also sets the `maxAge` beside it, to more than the time
+  between two runs.
 - Upgrading a k3s install (`deploy/k3s/install.sh`) from 2.0.0-alpha.10 or older: Traefik's and the load balancer's
   Services no longer open node ports, which answered from the internet past `ufw` (D-0290). Kubernetes keeps the ports
   a Service already has, so close them once, after the upgrade:
