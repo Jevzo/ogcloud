@@ -35,6 +35,7 @@ const (
 	endClosed   = "closed"
 	endReplaced = "replaced"
 	endSlow     = "slow"
+	endStopping = "stopping"
 	endError    = "error"
 )
 
@@ -129,6 +130,8 @@ func NewService(dependencies Dependencies, options Options) (*Service, error) {
 // NewServer serves the gateway's services with every call authenticated (D-0013); opts add e.g. TLS.
 func NewServer(auth *Authenticator, service *Service, agents *AgentService, opts ...grpc.ServerOption) *grpc.Server {
 	server := grpc.NewServer(append(opts,
+		// What the handlers use, such as the producer, is closed once the server has stopped.
+		grpc.WaitForHandlers(true),
 		// Nodes ping every PingSeconds when quiet (sessionkeepalive); the gateway pings quiet nodes too.
 		grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{
 			MinTime:             sessionkeepalive.MinimumPingSeconds * time.Second,
@@ -144,6 +147,22 @@ func NewServer(auth *Authenticator, service *Service, agents *AgentService, opts
 	nodev1.RegisterGatewayServiceServer(server, service)
 	nodev1.RegisterTemplateAgentServiceServer(server, agents)
 	return server
+}
+
+// Stop ends every session, so its node connects to another replica at once, and waits at most timeout for the calls under
+// way. A session hears everything until its end, so the caller keeps consuming Kafka meanwhile.
+func Stop(server *grpc.Server, sessions *Registry, timeout time.Duration) {
+	stopped := make(chan struct{})
+	go func() {
+		server.GracefulStop()
+		close(stopped)
+	}()
+	sessions.Close()
+	select {
+	case <-stopped:
+	case <-time.After(timeout):
+		server.Stop()
+	}
 }
 
 // Session holds one node's stream: Hello first, then Welcome, then messages both ways.
@@ -372,6 +391,8 @@ func endReason(err error) string {
 		return endReplaced
 	case errors.Is(err, ErrSlowNode):
 		return endSlow
+	case errors.Is(err, ErrStopping):
+		return endStopping
 	default:
 		return endError
 	}
@@ -386,6 +407,8 @@ func closing(err error) error {
 		return status.Error(codes.Aborted, err.Error())
 	case errors.Is(err, ErrSlowNode):
 		return status.Error(codes.ResourceExhausted, err.Error())
+	case errors.Is(err, ErrStopping):
+		return status.Error(codes.Unavailable, err.Error())
 	case errors.Is(err, context.Canceled):
 		return status.Error(codes.Canceled, "the session was cancelled")
 	default:

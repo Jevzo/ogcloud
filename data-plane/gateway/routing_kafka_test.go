@@ -54,7 +54,7 @@ func TestKafkaRecordsReachTheRightSessions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	broadcast, err := kafka.NewBroadcast(settings, slog.New(slog.NewTextHandler(io.Discard, nil)), "ogcloud-gateway-test",
+	broadcast, err := kafka.NewBroadcast(settings, slog.New(slog.NewTextHandler(io.Discard, nil)), time.Now,
 		kafkatopics.PlayerTransfer, kafkatopics.LiveChannel)
 	if err != nil {
 		t.Fatal(err)
@@ -67,21 +67,17 @@ func TestKafkaRecordsReachTheRightSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The broadcast joins at the latest offset once assigned, so each record is sent until it arrives.
-	transfer := awaitMessage(t, playersProxy, func() {
-		err := producer.Publish(ctx, kafkatopics.PlayerTransfer, playerUUID, &eventsv1.TransferRequested{
-			Subject: &eventsv1.TransferRequested_PlayerUuid{PlayerUuid: playerUUID}, Destination: &eventsv1.TransferRequested_GroupId{GroupId: "lobby"},
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
+	err = producer.Publish(ctx, kafkatopics.PlayerTransfer, playerUUID, &eventsv1.TransferRequested{
+		Subject: &eventsv1.TransferRequested_PlayerUuid{PlayerUuid: playerUUID}, Destination: &eventsv1.TransferRequested_GroupId{GroupId: "lobby"},
 	})
-	live := awaitMessage(t, subscriber, func() {
-		publish := &nodev1.LiveChannelPublish{Channel: "party", TypeId: "Invite", Payload: []byte("x")}
-		if err := service.handle(ctx, otherProxy, &nodev1.SessionRequest{Message: &nodev1.SessionRequest_LivePublish{LivePublish: publish}}); err != nil {
-			t.Fatal(err)
-		}
-	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	publish := &nodev1.LiveChannelPublish{Channel: "party", TypeId: "Invite", Payload: []byte("x")}
+	if err := service.handle(ctx, otherProxy, &nodev1.SessionRequest{Message: &nodev1.SessionRequest_LivePublish{LivePublish: publish}}); err != nil {
+		t.Fatal(err)
+	}
+	transfer, live := awaitMessage(t, playersProxy), awaitMessage(t, subscriber)
 
 	if transfer.GetDelivery().GetTransfer().GetGroupId() != "lobby" {
 		t.Errorf("proxy-1 got %v", transfer)
@@ -96,21 +92,13 @@ func TestKafkaRecordsReachTheRightSessions(t *testing.T) {
 	}
 }
 
-// awaitMessage repeats send until session receives something.
-func awaitMessage(t *testing.T, session *Session, send func()) *nodev1.SessionResponse {
+func awaitMessage(t *testing.T, session *Session) *nodev1.SessionResponse {
 	t.Helper()
-	deadline := time.After(time.Minute)
-	ticker := time.NewTicker(500 * time.Millisecond)
-	defer ticker.Stop()
-	send()
-	for {
-		select {
-		case message := <-session.out:
-			return message
-		case <-ticker.C:
-			send()
-		case <-deadline:
-			t.Fatal("nothing arrived")
-		}
+	select {
+	case message := <-session.out:
+		return message
+	case <-time.After(time.Minute):
+		t.Fatal("nothing arrived")
+		return nil
 	}
 }

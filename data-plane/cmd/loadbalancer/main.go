@@ -4,7 +4,6 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
 	"fmt"
 	"log/slog"
 	"net"
@@ -16,7 +15,6 @@ import (
 
 	"github.com/jevzo/ogcloud/data-plane/loadbalancer"
 	"github.com/jevzo/ogcloud/data-plane/pkg/config"
-	"github.com/jevzo/ogcloud/data-plane/pkg/ids"
 	"github.com/jevzo/ogcloud/data-plane/pkg/kafka"
 	"github.com/jevzo/ogcloud/data-plane/pkg/service"
 	"github.com/jevzo/ogcloud/data-plane/pkg/tlsfiles"
@@ -109,11 +107,7 @@ func serve(ctx context.Context, s settings, env service.Env) error {
 		return err
 	}
 	defer store.Close()
-	replica, err := ids.New(time.Now, rand.Reader).Next()
-	if err != nil {
-		return err
-	}
-	broadcast, err := kafka.NewBroadcast(s.kafka, logger, "ogcloud-loadbalancer-"+replica, loadbalancer.Topics...)
+	broadcast, err := kafka.NewBroadcast(s.kafka, logger, time.Now, loadbalancer.Topics...)
 	if err != nil {
 		return err
 	}
@@ -140,7 +134,7 @@ func serve(ctx context.Context, s settings, env service.Env) error {
 		consumed <- broadcast.Run(ctx, func(ctx context.Context, record *kgo.Record) { refresher.Handle(ctx, record.Topic, record.Value) })
 	}()
 	env.Readiness.Set(true)
-	logger.Info("serving", "address", s.listen, "bedrock", s.bedrock.listen, "replica", replica)
+	logger.Info("serving", "address", s.listen, "bedrock", s.bedrock.listen)
 
 	select {
 	case err := <-served:

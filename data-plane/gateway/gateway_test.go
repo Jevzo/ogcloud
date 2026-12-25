@@ -201,6 +201,7 @@ func (fakePresigner) Put(_ context.Context, key string, size int64) (string, err
 }
 
 type harness struct {
+	server     *grpc.Server
 	client     nodev1.GatewayServiceClient
 	agents     nodev1.TemplateAgentServiceClient
 	controller *fakeController
@@ -262,6 +263,7 @@ func start(t *testing.T, helloTimeout time.Duration) *harness {
 	}
 	t.Cleanup(func() { _ = conn.Close() })
 	return &harness{
+		server: server,
 		client: nodev1.NewGatewayServiceClient(conn), agents: nodev1.NewTemplateAgentServiceClient(conn), controller: controller,
 		published: publisher, sessions: dependencies.Sessions, state: state,
 		metrics: dependencies.Metrics, router: router, now: &now,

@@ -1,6 +1,6 @@
 // Package kafka connects the data plane to Kafka with franz-go (D-0109): SCRAM-SHA-512 over TLS like the
 // control plane (D-0041), an idempotent producer for events, and broadcast consumers that let every
-// replica see every record from now on.
+// replica see every record from its start on.
 package kafka
 
 import (
@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/twmb/franz-go/pkg/kgo"
@@ -23,7 +22,7 @@ const (
 	publishTimeout = 5 * time.Second
 )
 
-// Settings reach the cluster as one service, whose name prefixes the consumer groups its ACLs allow.
+// Settings reach the cluster as one service.
 type Settings struct {
 	Brokers  []string
 	ClientID string
@@ -89,32 +88,28 @@ func (p *Producer) Publish(ctx context.Context, topic, key string, event proto.M
 // Close disconnects; Publish is synchronous, so nothing is left buffered.
 func (p *Producer) Close() { p.client.Close() }
 
-// Broadcast reads topics with a consumer group of its own that never commits and starts at the end, so a
-// replica sees every record from now on. Delivery is at-most-once; callers resync from Valkey.
+// Broadcast reads every partition of its topics, without a consumer group: joining one takes seconds, and one lost
+// during an outage starts again at the end, so records would go unheard. The position is only kept in memory.
 type Broadcast struct {
 	client *kgo.Client
 	logger *slog.Logger
 }
 
-// NewBroadcast consumes topics in group, which must carry the service's ACL prefix ogcloud-<client id>.
-func NewBroadcast(s Settings, logger *slog.Logger, group string, topics ...string) (*Broadcast, error) {
-	if prefix := "ogcloud-" + s.ClientID; !strings.HasPrefix(group, prefix) {
-		return nil, fmt.Errorf("group %s must start with %s (ACLs)", group, prefix)
-	}
+// NewBroadcast consumes topics from now on, whenever the brokers first answer.
+func NewBroadcast(s Settings, logger *slog.Logger, now func() time.Time, topics ...string) (*Broadcast, error) {
 	client, err := kgo.NewClient(append(s.options(),
-		kgo.ConsumerGroup(group),
 		kgo.ConsumeTopics(topics...),
+		kgo.ConsumeStartOffset(kgo.NewOffset().AfterMilli(now().UnixMilli())),
+		// Only after Kafka lost records; the default would hand over a minute of commands and moves again.
 		kgo.ConsumeResetOffset(kgo.NewOffset().AtEnd()),
-		kgo.DisableAutoCommit(),
 	)...)
 	if err != nil {
-		return nil, fmt.Errorf("kafka broadcast %s: %w", group, err)
+		return nil, fmt.Errorf("kafka broadcast: %w", err)
 	}
-	return &Broadcast{client: client, logger: logger.With("group", group)}, nil
+	return &Broadcast{client: client, logger: logger}, nil
 }
 
-// Run hands every record to handle until ctx ends, then leaves the group. Fetch errors are logged and
-// retried by franz-go.
+// Run hands every record to handle until ctx ends. Fetch errors are logged and retried by franz-go.
 func (b *Broadcast) Run(ctx context.Context, handle func(context.Context, *kgo.Record)) error {
 	defer b.client.Close()
 	for {
