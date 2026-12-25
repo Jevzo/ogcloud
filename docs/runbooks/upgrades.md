@@ -121,8 +121,8 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
   connection to it and are replaced; their players are disconnected, and nobody can join for two or three minutes. Scripts
   that create proxy groups name the new profile.
 - Upgrading from 2.0.0-alpha.12 or older: a STATIC group's volume carries no note yet that its files were saved, so its
-  next server keeps the files even if another template was chosen meanwhile (D-0320). Stop that server once more, and
-  the chosen template comes in with the one after it.
+  next server keeps the files even if another template was chosen meanwhile (D-0320), and what it saves when it stops
+  becomes the active version. Choose the other template again after that.
 - Upgrading a k3s install (`deploy/k3s/install.sh`) from 2.0.0-alpha.10 or older: Traefik's and the load balancer's
   Services no longer open node ports, which answered from the internet past `ufw` (D-0290). Kubernetes keeps the ports
   a Service already has, so close them once, after the upgrade:
