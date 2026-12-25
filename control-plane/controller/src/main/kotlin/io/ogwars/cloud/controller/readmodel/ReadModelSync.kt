@@ -12,6 +12,7 @@ import io.ogwars.cloud.domain.store.PermissionGroupStore
 import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.store.ReadModelStore
 import io.ogwars.cloud.domain.store.SessionStore
+import io.ogwars.cloud.domain.store.allOnline
 import io.ogwars.cloud.livestate.ValkeyKeys
 import io.ogwars.cloud.text.TextError
 import io.ogwars.cloud.text.describe
@@ -169,7 +170,7 @@ class ReadModelSync(
                 )
         ).forEach { permissionGroup(it, resync = true) }
         permissionGroupList()
-        sessions.onlinePlayers().forEach(permissions::resync)
+        sessions.allOnline().forEach(permissions::resync)
     }
 
     /** Every group for the gateway's ListGroups (D-0132); only queried, so never broadcast. */

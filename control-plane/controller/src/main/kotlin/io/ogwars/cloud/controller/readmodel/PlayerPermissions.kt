@@ -2,6 +2,7 @@ package io.ogwars.cloud.controller.readmodel
 
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.player.Player
+import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.PermissionGroupStore
 import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.ReadModelKind
@@ -39,19 +40,15 @@ class PlayerPermissions(
     }
 
     /** A resync: writes the profile again and tells the proxy about a rank the session lacks (D-0100). */
-    fun resync(playerUuid: UUID) {
-        val stored = readModels.get(ReadModelKind.PLAYER_PROFILE, playerUuid.toString())
-        val player = players.find(playerUuid) ?: return
+    fun resync(session: PlayerSession) {
+        val id = session.playerUuid.toString()
+        val stored = readModels.get(ReadModelKind.PLAYER_PROFILE, id)
+        val player = players.find(session.playerUuid) ?: return
         // Written also when it is the same, which keeps an online player's profile from expiring.
-        readModels.replace(
-            ReadModelKind.PLAYER_PROFILE,
-            playerUuid.toString(),
-            stored,
-            ReadModelMessages.playerProfile(player).toByteArray(),
-        )
-        val session = sessions.get(playerUuid)?.value ?: return
+        val current = ReadModelMessages.playerProfile(player).toByteArray()
+        readModels.replace(ReadModelKind.PLAYER_PROFILE, id, stored, current)
         if (session.rankVersion < player.rankVersion && updateSession(player)) {
-            broadcasts.playerPermissions(player.uuid.toString(), player.rank.groupId, player.rankVersion)
+            broadcasts.playerPermissions(id, player.rank.groupId, player.rankVersion)
         }
     }
 
