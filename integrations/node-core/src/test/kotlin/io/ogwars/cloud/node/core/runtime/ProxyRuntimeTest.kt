@@ -636,11 +636,12 @@ class ProxyRuntimeTest {
     }
 
     @Test
-    fun `a proxy that missed lifecycle events learns of them with the next refresh`() {
+    fun `a proxy that missed lifecycle events learns of them with the next refreshes`() {
         // Meanwhile l-1 stopped and l-2 started, and neither event arrived.
         queries.servers += server("l-2", "lobby")
         queries.servers += server("b-1", "bedwars")
-        scheduler.runAll()
+        // A server missing once may only have lost its record for a moment.
+        repeat(2) { scheduler.runAll() }
 
         platform.registered shouldContainExactlyInAnyOrder listOf("b-1", "l-2")
         runtime
