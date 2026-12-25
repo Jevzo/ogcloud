@@ -199,9 +199,16 @@ charts:
         # over after every restart, so liveness waits ten minutes; readiness still keeps traffic away meanwhile.
         livenessProbe:
           failureThreshold: 60
+        # The chart's own role reads every Secret of the cluster, Infisical's root key included; extraManifests below
+        # brings one for ConfigMaps, which is all the sidecars look for.
+        rbac:
+          create: false
         sidecar:
           dashboards:
             searchNamespace: ALL
+            resource: configmap
+          datasources:
+            resource: configmap
         envFromSecrets:
           - name: ogcloud-grafana-oauth
             optional: true
@@ -215,6 +222,57 @@ charts:
             type: tempo
             uid: tempo
             url: http://tempo.monitoring.svc:3200
+      # The chart's defaults without Secrets, which no dashboard or alert counts.
+      kube-state-metrics:
+        collectors:
+          - certificatesigningrequests
+          - configmaps
+          - cronjobs
+          - daemonsets
+          - deployments
+          - endpointslices
+          - horizontalpodautoscalers
+          - ingresses
+          - jobs
+          - leases
+          - limitranges
+          - mutatingwebhookconfigurations
+          - namespaces
+          - networkpolicies
+          - nodes
+          - persistentvolumeclaims
+          - persistentvolumes
+          - poddisruptionbudgets
+          - pods
+          - replicasets
+          - replicationcontrollers
+          - resourcequotas
+          - services
+          - statefulsets
+          - storageclasses
+          - validatingwebhookconfigurations
+          - volumeattachments
+      extraManifests:
+        - apiVersion: rbac.authorization.k8s.io/v1
+          kind: ClusterRole
+          metadata:
+            name: ogcloud-grafana-configmaps
+          rules:
+            - apiGroups: [""]
+              resources: [configmaps]
+              verbs: [get, list, watch]
+        - apiVersion: rbac.authorization.k8s.io/v1
+          kind: ClusterRoleBinding
+          metadata:
+            name: ogcloud-grafana-configmaps
+          roleRef:
+            apiGroup: rbac.authorization.k8s.io
+            kind: ClusterRole
+            name: ogcloud-grafana-configmaps
+          subjects:
+            - kind: ServiceAccount
+              name: kube-prometheus-stack-grafana
+              namespace: monitoring
 
   - name: loki
     when: monitoring
@@ -263,6 +321,10 @@ charts:
         enabled: false
       lokiCanary:
         enabled: false
+      # Its search for alert rules, of which there are none, would read every Secret of the cluster.
+      sidecar:
+        rules:
+          enabled: false
       test:
         enabled: false
 
@@ -277,6 +339,16 @@ charts:
       # Its PodLogs CRD stays unused; the file tailing below needs none.
       crds:
         create: false
+      # What finding this node's pods needs, instead of every Secret and more; the chart wants both lists filled.
+      rbac:
+        rules:
+          - apiGroups: [""]
+            resources: [pods]
+            verbs: [get, list, watch]
+        clusterRules:
+          - apiGroups: [""]
+            resources: [nodes]
+            verbs: [get, list, watch]
       controller:
         type: daemonset
         # The game pool is tainted (D-0047), and its servers' logs matter most.
