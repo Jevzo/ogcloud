@@ -21,6 +21,9 @@ data class LeaderElectionProperties(
     /** How soon a leader retries starting its services (informers) after a failure. */
     val serviceRetry: Duration = Duration.ofSeconds(5),
 ) {
+    /** For one request about the Lease, so that a second one still fits into the deadline. */
+    val requestTimeout: Duration get() = renewDeadline.dividedBy(2)
+
     init {
         require(renewDeadline < leaseDuration) { "renewDeadline must be shorter than leaseDuration" }
         require(retryPeriod < renewDeadline) { "retryPeriod must be shorter than renewDeadline" }

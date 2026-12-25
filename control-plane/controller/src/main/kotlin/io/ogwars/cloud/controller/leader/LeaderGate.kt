@@ -1,10 +1,14 @@
 package io.ogwars.cloud.controller.leader
 
 import io.ogwars.cloud.controller.config.ControllerProperties
+import io.fabric8.kubernetes.client.ConfigBuilder
 import io.fabric8.kubernetes.client.KubernetesClient
+import io.fabric8.kubernetes.client.KubernetesClientBuilder
 import io.fabric8.kubernetes.client.extended.leaderelection.LeaderCallbacks
 import io.fabric8.kubernetes.client.extended.leaderelection.LeaderElectionConfigBuilder
+import io.fabric8.kubernetes.client.extended.leaderelection.resourcelock.LeaderElectionRecord
 import io.fabric8.kubernetes.client.extended.leaderelection.resourcelock.LeaseLock
+import io.fabric8.kubernetes.client.extended.leaderelection.resourcelock.Lock
 import io.micrometer.core.instrument.Counter
 import io.micrometer.core.instrument.Gauge
 import io.micrometer.core.instrument.MeterRegistry
@@ -23,7 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 @Component
 class LeaderGate(
-    private val client: KubernetesClient,
+    client: KubernetesClient,
     private val properties: ControllerProperties,
     private val loops: List<LeaderLoop>,
     private val services: List<LeaderService>,
@@ -33,8 +37,33 @@ class LeaderGate(
     private val running = AtomicBoolean(false)
     private val leading = AtomicBoolean(false)
     private val lock = Any()
+    private val stopping = Any()
     private var election: CompletableFuture<*>? = null
     private var scheduler: ScheduledExecutorService? = null
+
+    /** When the last successful renewal began, on the monotonic clock; the Lease holds from then. */
+    @Volatile
+    private var renewedAt = System.nanoTime()
+
+    /**
+     * The elector looks at its deadline between requests only. The shared client answers a dead API server with minutes
+     * of retries, so the election has a client of its own that gives up early.
+     */
+    private val electionClient: KubernetesClient =
+        KubernetesClientBuilder()
+            .withConfig(
+                ConfigBuilder(client.configuration)
+                    .withRequestRetryBackoffLimit(0)
+                    .withRequestTimeout(
+                        properties.leaderElection.requestTimeout
+                            .toMillis()
+                            .toInt(),
+                    ).withConnectionTimeout(
+                        properties.leaderElection.requestTimeout
+                            .toMillis()
+                            .toInt(),
+                    ).build(),
+            ).build()
 
     init {
         Gauge.builder(LEADER_METRIC, leading) { if (it.get()) 1.0 else 0.0 }.register(meters)
@@ -49,9 +78,11 @@ class LeaderGate(
 
     override fun stop() {
         running.set(false)
-        // Cancelling releases the Lease, so a standby takes over without waiting for it to expire.
-        synchronized(lock) { election?.cancel(true) }
+        // The loops end first, since cancelling releases the Lease and a standby then takes over at once.
         stopLeading()
+        // Outside of the lock: the elector calls back into the gate while it holds a lock of its own.
+        synchronized(lock) { election }?.cancel(true)
+        electionClient.close()
     }
 
     override fun isRunning(): Boolean = running.get()
@@ -61,7 +92,7 @@ class LeaderGate(
         val config =
             LeaderElectionConfigBuilder()
                 .withName(election.leaseName)
-                .withLock(LeaseLock(properties.namespace, election.leaseName, properties.identity))
+                .withLock(TimedLock(LeaseLock(properties.namespace, election.leaseName, properties.identity)))
                 .withLeaseDuration(election.leaseDuration)
                 .withRenewDeadline(election.renewDeadline)
                 .withRetryPeriod(election.retryPeriod)
@@ -70,8 +101,9 @@ class LeaderGate(
                     LeaderCallbacks(::startLeading, ::onLeadershipLost) { log.info("Controller leader is {}", it) },
                 ).build()
         synchronized(lock) {
+            if (!running.get()) return
             this.election =
-                client
+                electionClient
                     .leaderElector()
                     .withConfig(config)
                     .build()
@@ -81,6 +113,7 @@ class LeaderGate(
 
     private fun startLeading() {
         synchronized(lock) {
+            if (!running.get()) return
             log.info("{} leads; starting {} services and {} loops", properties.identity, services.size, loops.size)
             val executor =
                 Executors.newScheduledThreadPool(
@@ -90,6 +123,34 @@ class LeaderGate(
             scheduler = executor
             leading.set(true)
             executor.execute { startServicesThenLoops(executor) }
+            val won = election
+            Thread.ofVirtual().name("lease-watch").start { watchLease(executor, won) }
+        }
+    }
+
+    /**
+     * Ends the leadership of [executor] once the Lease was not renewed for the renew deadline. The elector does so too,
+     * but asks the API server first to take the Lease back, and another replica may lead by the time that fails.
+     */
+    private fun watchLease(
+        executor: ScheduledExecutorService,
+        election: CompletableFuture<*>?,
+    ) {
+        val deadline = properties.leaderElection.renewDeadline
+        while (!executor.isShutdown) {
+            val left = deadline.minusNanos(System.nanoTime() - renewedAt)
+            if (left.isPositive) {
+                Thread.sleep(left)
+                continue
+            }
+            log.warn(
+                "{} could not renew the controller Lease within {}; stopping its loops",
+                properties.identity,
+                deadline,
+            )
+            stopLeading()
+            // Ends the elector's own attempts; without this, a renewal that works after all would lead without loops.
+            election?.cancel(true)
         }
     }
 
@@ -106,7 +167,7 @@ class LeaderGate(
             }
         } catch (e: Exception) {
             started.asReversed().forEach(::stopQuietly)
-            if (isInterruption(e) || executor.isShutdown) return
+            if (e.isInterruption() || executor.isShutdown) return
             log.error("Starting the leader services failed; retrying in {}", properties.leaderElection.serviceRetry, e)
             Counter.builder(SERVICE_FAILURES_METRIC).register(meters).increment()
             executor.schedule({
@@ -149,16 +210,20 @@ class LeaderGate(
         }
     }
 
+    // One at a time, so nobody campaigns again while the loops and services of the last leadership still end.
     private fun stopLeading() {
-        synchronized(lock) {
-            if (leading.getAndSet(false)) services.forEach(::stopQuietly)
-            scheduler?.let { executor ->
-                executor.shutdownNow()
-                if (!executor.awaitTermination(LOOP_STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-                    log.error("Leader loops did not stop within {} s", LOOP_STOP_TIMEOUT_SECONDS)
-                }
+        synchronized(stopping) {
+            val executor =
+                synchronized(lock) {
+                    leading.set(false)
+                    scheduler.also { scheduler = null }
+                } ?: return
+            executor.shutdownNow()
+            if (!executor.awaitTermination(LOOP_STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                log.error("Leader loops did not stop within {} s", LOOP_STOP_TIMEOUT_SECONDS)
             }
-            scheduler = null
+            // After the loops: one that was still starting the services has ended by then, so none is left running.
+            services.forEach(::stopQuietly)
         }
     }
 
@@ -169,7 +234,7 @@ class LeaderGate(
             synchronized(loop) { loop.runOnce() }
         } catch (e: Exception) {
             // Losing the Lease interrupts running loops; that is not a failure of the loop.
-            if (isInterruption(e)) {
+            if (e.isInterruption()) {
                 log.debug("Leader loop {} stopped with the leadership", loop.name, e)
                 return
             }
@@ -182,8 +247,34 @@ class LeaderGate(
         }
     }
 
-    private fun isInterruption(e: Throwable) =
-        Thread.currentThread().isInterrupted || generateSequence(e) { it.cause }.any { it is InterruptedException }
+    /** Notes when the Lease was last renewed. */
+    private inner class TimedLock(
+        private val lease: Lock,
+    ) : Lock by lease {
+        private var began = System.nanoTime()
+
+        // The elector dates a renewal before it reads the Lease, not when it writes it.
+        override fun get(client: KubernetesClient): LeaderElectionRecord? {
+            began = System.nanoTime()
+            return lease.get(client)
+        }
+
+        override fun create(
+            client: KubernetesClient,
+            leaderElectionRecord: LeaderElectionRecord,
+        ) {
+            lease.create(client, leaderElectionRecord)
+            renewedAt = began
+        }
+
+        override fun update(
+            client: KubernetesClient,
+            leaderElectionRecord: LeaderElectionRecord,
+        ) {
+            lease.update(client, leaderElectionRecord)
+            renewedAt = began
+        }
+    }
 
     private companion object {
         const val LEADER_METRIC = "ogcloud.controller.leader"
