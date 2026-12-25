@@ -67,6 +67,8 @@ spec:
         checksum/scripts: {{ ($root.Files.Glob "files/valkey/*.sh").AsConfig | sha256sum }}
     spec:
       {{- include "ogcloud.platformPod" (dict "root" $root) | nindent 6 }}
+      {{- $selector := include "ogcloud.selector" $labels | fromYaml }}
+      {{- include "ogcloud.spread" (dict "labels" $selector "strict" (ge (int $root.Values.platformNodes) 3)) | nindent 6 }}
       {{- $env := list
         (dict "name" "HEADLESS_SERVICE" "value" $headless)
         (dict "name" "STATEFULSET" "value" $name)

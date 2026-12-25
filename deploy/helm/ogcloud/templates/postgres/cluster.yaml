@@ -39,6 +39,9 @@ spec:
         barmanObjectName: ogcloud-backups
         serverName: {{ .Values.backup.serverName }}
   {{- end }}
+  {{- if and .Values.restore.targetTime (not .Values.restore.fromServer) }}
+  {{- fail "restore.targetTime needs restore.fromServer, the backup to restore" }}
+  {{- end }}
   {{- with .Values.restore.fromServer }}
   {{- if not $.Values.backup.enabled }}
   {{- fail "restore.fromServer reads the backup target: set backup.enabled" }}
@@ -51,6 +54,10 @@ spec:
   bootstrap:
     recovery:
       source: backup
+      {{- with $.Values.restore.targetTime }}
+      recoveryTarget:
+        targetTime: {{ . | quote }}
+      {{- end }}
       {{- include "ogcloud.postgresInfisicalOwner" $ | nindent 6 }}
   externalClusters:
     - name: backup

@@ -184,6 +184,9 @@ backups, orphaned objects).
     reaches the API's own port, D-0190); Grafana loads the `OgCloud` dashboard. Grafana Alloy, one per node, tails every pod's log into Loki,
     a single binary that keeps 14 days (D-0187); it, Prometheus and Tempo keep their data on volumes (D-0297); Grafana shows Loki and Tempo next to Prometheus. Without it nothing
     is exported. `mise run check:chart` renders every platform chart with its values and each target's.
+  - Replicated services spread over the nodes, softly. With `platformNodes` at three or more, as on Hetzner, no two of
+    Kafka's or Valkey's replicas share a node, so losing any one leaves a majority, and services leave a dead node after
+    a minute. A stopping service pod keeps listening for 5 seconds, until nobody is sent to it any more.
   - Admin UIs (D-0045): with the VPN, Infisical and Grafana sit on the internal Gateway on Traefik's private
     `admin` entrypoint; Grafana signs in through OgCloud as a confidential client (D-0153) that gets no refresh
     token; owners become Grafana Admins and readers of the logs Viewers (D-0303), and Grafana's access tokens carry no
@@ -256,8 +259,8 @@ backups, orphaned objects).
   Infisical's root Secrets, bootstrap's identities, state and break-glass login, and the backup target's
   credentials, which PostgreSQL's recovery reads before Infisical runs; it fails when the root key, the state or the
   break-glass login is missing. A restore applies that file to a fresh
-  cluster, then installs with `restore.fromServer`: PostgreSQL recovers from the backup and archives under a new
-  server name, a Job copies the templates back, the controller stores runtime bundles again, and the resync rebuilds
+  cluster, then installs with `restore.fromServer`: PostgreSQL recovers from the backup, up to `restore.targetTime` when it
+  is set (D-0336), and archives under a new server name, a Job copies the templates back, the controller stores runtime bundles again, and the resync rebuilds
   Valkey's read models. Bootstrap's first run after the restore logs in with its break-glass credential and re-points Infisical's
   identities at the new cluster (D-0173). `mise run test:restore` drills it on k3d.
 - **Upgrades** (D-0171, D-0172, `docs/runbooks/upgrades.md`): CRDs first, then the operators, then OgCloud. CRDs

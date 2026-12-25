@@ -7,6 +7,7 @@ image:
   registry: ghcr.io/jevzo/ogcloud
 allowedImagePrefixes:
   - ghcr.io/jevzo/ogcloud/
+platformNodes: 3
 controller:
   pods:
     gamePool:

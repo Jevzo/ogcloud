@@ -6,14 +6,16 @@ previous version on k3d, upgrades it to the checkout and runs the end-to-end sui
 
 ## Before you start
 
-1. Take a PostgreSQL backup, because migrations cannot be undone:
+1. Take a PostgreSQL backup, because migrations cannot be undone. It needs `backup.enabled`; without it there is no way
+   back. Note the time: it is what a restore goes back to.
 
    ```sh
-   kubectl -n ogcloud apply -f - <<EOF
+   backup=before-upgrade-$(date -u +%Y%m%d%H%M)
+   kubectl -n ogcloud create -f - <<EOF
    apiVersion: postgresql.cnpg.io/v1
    kind: Backup
    metadata:
-     name: before-upgrade
+     name: $backup
    spec:
      cluster:
        name: ogcloud-postgres
@@ -21,7 +23,8 @@ previous version on k3d, upgrades it to the checkout and runs the end-to-end sui
      pluginConfiguration:
        name: barman-cloud.cloudnative-pg.io
    EOF
-   kubectl -n ogcloud wait --for=jsonpath='{.status.phase}'=completed backup/before-upgrade --timeout=15m
+   kubectl -n ogcloud wait --for=jsonpath='{.status.phase}'=completed "backup/$backup" --timeout=15m
+   date -u +%Y-%m-%dT%H:%M:%SZ
    ```
 
 2. Make sure your copy of `mise run backup:root-key` is current. It changes only when bootstrap adds root keys or
@@ -134,8 +137,10 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
   Players also come under their own addresses there (D-0310), so one address may again hold 8 connections and open 10 a
   second. Where many players or bots share one, raise `loadbalancer.limits`.
 
-- Rolling the chart back with Helm is safe only if no migration ran. Otherwise, restore the backup from above as in
-  the restore drill (`mise run test:restore`).
+- Rolling the chart back with Helm is safe only if no migration ran. Otherwise, restore the backup from above into a fresh
+  install, as the restore drill does (`mise run test:restore`), with `restore.targetTime` set to the time you noted (D-0336).
+  Without it PostgreSQL replays everything up to the last moment, the migration included. The templates come back from
+  their own copies, as they were last.
 - The seed (Infisical's first admin, the Cloudflare token, the backup target's keys) is the Secret `ogcloud-seed`
   that the installer applies, never a chart value (D-0188). A release installed before that kept the seed in its
   values, so Helm's release history (`sh.helm.release.v1.ogcloud.*` in the release namespace) still holds it until

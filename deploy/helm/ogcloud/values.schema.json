@@ -8,6 +8,11 @@
   "properties": {
     "image": { "type": "object" },
     "namespaces": { "type": "object" },
+    "platformNodes": {
+      "description": "The nodes that may run the platform; from three on, a majority of each store survives losing one.",
+      "type": "integer",
+      "minimum": 1
+    },
     "priorityClasses": { "type": "object" },
     "servers": { "type": "object" },
     "publicOrigin": {
@@ -207,7 +212,14 @@
       "description": "Restores a backup into a fresh install (T-0607).",
       "type": "object",
       "additionalProperties": false,
-      "properties": { "fromServer": { "type": "string" } }
+      "properties": {
+        "fromServer": { "type": "string" },
+        "targetTime": {
+          "description": "Where the database's recovery stops (D-0336), in RFC 3339, e.g. 2026-12-25T10:00:00Z.",
+          "type": "string",
+          "pattern": "^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2}))?$"
+        }
+      }
     },
     "backup": {
       "description": "Backups into an S3 target of their own (D-0166); the seed carries its credentials.",

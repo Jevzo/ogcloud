@@ -11,6 +11,10 @@ namespaces:
   # Game servers and proxies (D-0056); the platform runs in the release namespace.
   servers: ogcloud-servers
 
+# The nodes that may run the platform. From three on, no two of Kafka's and Valkey's replicas share one, so losing any
+# node leaves a majority, and the services leave a dead node after 1 minute instead of 5.
+platformNodes: 1
+
 # Ordered platform > proxies > default group > game (D-0056).
 priorityClasses:
   platform:
@@ -397,6 +401,9 @@ backup:
 # template archives. Apply the exported bootstrap state (mise run backup:restore-root-key) before installing.
 restore:
   fromServer: ""
+  # The database as it was at this time, e.g. 2026-12-25T10:00:00Z; empty, as it was last (D-0336). The base backup it
+  # starts from is the last one before that time.
+  targetTime: ""
 
 # Nothing piles up (D-0043); the controller's cleanup loop applies these.
 retention:
