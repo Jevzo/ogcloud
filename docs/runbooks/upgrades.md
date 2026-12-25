@@ -132,8 +132,11 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
     login at an API pod of the old release during the rollout, or signs in there, signs in once more.
   - A passkey works only on a device that checks a PIN, a fingerprint or the like. An owner whose only second factor is a
     key without one should add an authenticator before the upgrade.
+  - The Users page shows each user's last sign-in, counted from this upgrade on.
   - Nobody resets their own password through `PUT /api/v1/users/{id}/password`; that is
     `PUT /api/v1/me/password`, with the current one.
+- Upgrading from 2.0.0-alpha.12 or older: migration V10 drops two log columns nothing ever filled. Until the new pods
+  replace the old ones, the old ones' audit and scaling entries fail to save, for a minute or two.
 - Upgrading from 2.0.0-alpha.12 or older: a group's JVM flags may only set memory, garbage collection and a few named `-D`
   settings (D-0328). An existing group with another flag keeps it until its next edit, which the API refuses with the
   flag's name.

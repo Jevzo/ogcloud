@@ -48,5 +48,5 @@ class RoleManagement(
         roles.delete(id)
     }
 
-    private fun get(id: String) = roles.find(id) ?: throw NoSuchElementException("Role $id does not exist")
+    fun get(id: String): Revisioned<Role> = roles.find(id) ?: throw NoSuchElementException("Role $id does not exist")
 }

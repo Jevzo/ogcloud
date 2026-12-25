@@ -10,6 +10,6 @@ data class AuditEntry(
     val action: String,
     val targetType: String,
     val targetId: String,
-    val summary: String = "",
+    /** What the target does not say, such as the changed fields or the command that was run (D-0330). */
     val metadata: Map<String, String> = emptyMap(),
 )

@@ -16,5 +16,7 @@ export interface UserView {
   /** @nullable */
   linkedPlayerName?: string | null;
   createdAt: string;
+  /** @nullable */
+  lastLoginAt?: string | null;
   version: number;
 }

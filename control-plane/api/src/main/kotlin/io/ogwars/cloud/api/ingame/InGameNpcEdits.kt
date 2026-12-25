@@ -1,8 +1,10 @@
 package io.ogwars.cloud.api.ingame
 
+import io.ogwars.cloud.api.audit.AuditChanges
 import io.ogwars.cloud.api.audit.AuditTrail
 import io.ogwars.cloud.api.npcs.NPCS_PATH
 import io.ogwars.cloud.api.npcs.NpcManagement
+import io.ogwars.cloud.api.npcs.toView
 import io.ogwars.cloud.contracts.internal.v1.NpcChangeRequested
 import io.ogwars.cloud.contracts.internal.v1.NpcChangeRequested.ChangeCase
 import io.ogwars.cloud.domain.audit.Actor
@@ -30,6 +32,7 @@ class InGameNpcEdits(
     template: KafkaTemplate<String, ByteArray>,
     private val npcs: NpcManagement,
     private val trail: AuditTrail,
+    private val changes: AuditChanges,
 ) : ListenerContainers() {
     override val containers =
         listOf(
@@ -51,8 +54,9 @@ class InGameNpcEdits(
 
                 ChangeCase.UPDATE -> {
                     val stored = npcs.get(UUID.fromString(change.update.npcId)).inGroup(group)
-                    npcs.update(actor, change.update.applyTo(stored))
-                    audit(actor, "PUT $NPCS_PATH/{id}", stored.id)
+                    val updated = npcs.update(actor, change.update.applyTo(stored))
+                    val details = changes.between(stored.toView().settings, updated.toView().settings)
+                    audit(actor, "PUT $NPCS_PATH/{id}", stored.id, details)
                 }
 
                 ChangeCase.DELETE_NPC_ID -> {
@@ -76,7 +80,8 @@ class InGameNpcEdits(
         actor: Actor,
         action: String,
         id: UUID,
-    ) = trail.record(actor, action, TARGET_TYPE, id.toString())
+        details: Map<String, String> = emptyMap(),
+    ) = trail.record(actor, action, TARGET_TYPE, id.toString(), details)
 
     private companion object {
         const val GROUP = "ogcloud-api-npc-changes"

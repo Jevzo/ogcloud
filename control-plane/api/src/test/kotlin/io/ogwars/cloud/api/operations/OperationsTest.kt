@@ -151,7 +151,7 @@ class OperationsTest(
         val earlier = items("actor=$actor&until=$since")
 
         created.size shouldBe 1
-        deleted.map { it["action"] } shouldBe listOf("DELETE /api/v1/npcs/{id}")
+        deleted.map { it["action"] } shouldBe listOf("DELETE /api/v1/npcs/{id}", "POST /api/v1/npcs")
         earlier.map { it["targetId"] } shouldNotContain id
         oauth.call("GET", "$LOGS/audit?actor=nobody", admin).statusCode() shouldBe BAD_REQUEST
         oauth.call("GET", "$LOGS/audit?from=$since&until=$since", admin).statusCode() shouldBe BAD_REQUEST

@@ -1271,6 +1271,7 @@
     "columns": {
       "created": "Created",
       "email": "Email",
+      "lastLogin": "Last sign-in",
       "minecraft": "Minecraft",
       "role": "Role",
       "status": "Status",

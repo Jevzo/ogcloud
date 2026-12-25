@@ -2,6 +2,7 @@ package io.ogwars.cloud.api.auth.mfa
 
 import io.ogwars.cloud.apitest.TestPasskeys
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.security.web.webauthn.api.Bytes
@@ -9,7 +10,8 @@ import org.springframework.security.web.webauthn.management.MapUserCredentialRep
 
 class LabelledCredentialsTest {
     private val stored = MapUserCredentialRepository()
-    private val credentials = LabelledCredentials(stored)
+    private val added = mutableListOf<String>()
+    private val credentials = LabelledCredentials(stored) { added += it.label }
     private val user = Bytes.random()
     private val id = Bytes.random()
 
@@ -22,6 +24,7 @@ class LabelledCredentialsTest {
             shouldThrow<IllegalArgumentException> { credentials.save(TestPasskeys.record(user, label)) }
         }
         stored.findByUserId(user).size shouldBe 1
+        added shouldBe listOf("Work laptop")
     }
 
     @Test
@@ -32,5 +35,6 @@ class LabelledCredentialsTest {
         credentials.save(TestPasskeys.record(user, legacy, id))
 
         stored.findByCredentialId(id)?.label shouldBe legacy
+        added.shouldBeEmpty()
     }
 }

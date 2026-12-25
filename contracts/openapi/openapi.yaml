@@ -1831,6 +1831,11 @@ components:
         createdAt:
           type: string
           format: date-time
+        lastLoginAt:
+          type:
+          - string
+          - "null"
+          format: date-time
         version:
           type: integer
           format: int64
@@ -3083,8 +3088,6 @@ components:
           type: string
         targetId:
           type: string
-        summary:
-          type: string
         metadata:
           type: object
           additionalProperties:
@@ -3095,7 +3098,6 @@ components:
       - id
       - metadata
       - occurredAt
-      - summary
       - targetId
       - targetType
     UserExport:
@@ -3334,11 +3336,8 @@ components:
           - LOAD
           - SCALE_DOWN
           - STATIC
-        details:
-          type: string
       required:
       - action
-      - details
       - groupId
       - id
       - occurredAt

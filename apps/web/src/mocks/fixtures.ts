@@ -168,7 +168,6 @@ function scaling(): ScalingLogView[] {
     action,
     serverId: null,
     reason,
-    details: "",
   }));
 }
 
@@ -811,8 +810,9 @@ export const auditEntries: AuditEntryView[] = [
   action: String(action),
   targetType: String(targetType),
   targetId: String(targetId),
-  summary: "",
-  metadata: {},
+  metadata: String(action).startsWith("PUT")
+    ? { "scaling.maxInstances": "5 → 10", maintenance: "true → false" }
+    : {},
 }));
 
 /** An import that ended with notes; its version has the job's id (D-0273). */
@@ -965,6 +965,7 @@ const user = (
       : `5f1c2a9e-3b7d-4e8f-a1c2-00000000${index.toString().padStart(4, "0")}`,
   linkedPlayerName,
   createdAt: minutesAgo(days * 24 * 60),
+  lastLoginAt: enabled ? minutesAgo(days * 45) : null,
   version: 2,
 });
 

@@ -20,6 +20,7 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { KeyRound, Lock, LogOut, UserRound, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
+import { Ago } from "../../ago.tsx";
 import { DetailFallback, isUnavailable } from "../../detail-fallback.tsx";
 import { DetailRow } from "../../details.tsx";
 import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
@@ -186,6 +187,9 @@ function UserEditor({ user }: { user: UserView }) {
                   {user.linkedPlayerName}
                 </span>
               )}
+            </DetailRow>
+            <DetailRow label={t("users.columns.lastLogin")}>
+              <Ago at={user.lastLoginAt} className="" />
             </DetailRow>
           </IdentityCard>
         }

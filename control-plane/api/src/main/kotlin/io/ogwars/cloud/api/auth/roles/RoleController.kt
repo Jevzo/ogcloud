@@ -1,5 +1,6 @@
 package io.ogwars.cloud.api.auth.roles
 
+import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.domain.store.Revisioned
@@ -55,6 +56,7 @@ private fun Revisioned<Role>.toView() =
 class RoleController(
     private val roles: RoleManagement,
     private val actors: CurrentActor,
+    private val notes: AuditNotes,
 ) {
     @Requires(ApiPermission.ROLES_READ)
     @GetMapping
@@ -70,14 +72,23 @@ class RoleController(
     @ResponseStatus(HttpStatus.CREATED)
     fun create(
         @RequestBody request: CreateRoleRequest,
-    ): RoleView = roles.create(actors.current(), request.id, request.name, request.permissions).toView()
+    ): RoleView {
+        notes.target(request.id)
+        notes.details(mapOf("permissions" to request.permissions.joinToString()))
+        return roles.create(actors.current(), request.id, request.name, request.permissions).toView()
+    }
 
     @Requires(ApiPermission.ROLES_WRITE)
     @PutMapping("/{id}")
     fun update(
         @PathVariable id: String,
         @RequestBody request: UpdateRoleRequest,
-    ): RoleView = roles.update(actors.current(), id, request.version, request.name, request.permissions).toView()
+    ): RoleView {
+        val before = roles.get(id).toView()
+        return roles.update(actors.current(), id, request.version, request.name, request.permissions).toView().also {
+            notes.changed(before, it)
+        }
+    }
 
     @Requires(ApiPermission.ROLES_WRITE)
     @DeleteMapping("/{id}")

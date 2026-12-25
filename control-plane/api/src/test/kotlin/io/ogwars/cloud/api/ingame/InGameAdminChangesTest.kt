@@ -92,7 +92,8 @@ class InGameAdminChangesTest(
                 expiresAt.shouldBeBetween(sent.plus(Duration.ofHours(1)), Instant.now().plus(Duration.ofHours(1)))
                 players.find(forever)?.rank?.expiresAt shouldBe null
                 // Audited right after each change, so wait for the entries too.
-                audit.about(admin.toString()).map { it.action } shouldContainExactlyInAnyOrder
+                val changes = audit.about(admin.toString())
+                changes.map { it.action } shouldContainExactlyInAnyOrder
                     listOf(
                         "PUT $GROUPS_PATH/{id}",
                         "PUT $RANK_PATH",
@@ -100,6 +101,9 @@ class InGameAdminChangesTest(
                         "PUT $NETWORK_PATH",
                         "PUT $NETWORK_PATH",
                     )
+                changes.single { it.targetId == lobby }.metadata shouldBe mapOf("maintenance" to "true")
+                changes.single { it.targetId == forever.toString() }.metadata shouldBe
+                    mapOf("permissionGroupId" to DEFAULT_GROUP, "expiresAt" to "never")
             }
         }
     }

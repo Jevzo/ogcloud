@@ -17,21 +17,18 @@ fun passkeyLabel(raw: String): String =
     }
 
 /**
- * Spring's credential store, which checks a new passkey's name as a rename does. Sign-ins save existing passkeys too;
- * those pass unchecked, so a name stored before the rule never blocks a sign-in.
+ * Spring's credential store, which checks a new passkey's name as a rename does and reports it as [added]. Sign-ins save
+ * existing passkeys too; those pass unchecked, so a name stored before the rule never blocks a sign-in.
  */
 class LabelledCredentials(
     private val delegate: UserCredentialRepository,
+    private val added: (CredentialRecord) -> Unit,
 ) : UserCredentialRepository by delegate {
     override fun save(record: CredentialRecord) {
-        val fresh = delegate.findByCredentialId(record.credentialId) == null
-        delegate.save(
-            if (fresh) {
-                ImmutableCredentialRecord.fromCredentialRecord(record).label(passkeyLabel(record.label)).build()
-            } else {
-                record
-            },
-        )
+        if (delegate.findByCredentialId(record.credentialId) != null) return delegate.save(record)
+        val named = ImmutableCredentialRecord.fromCredentialRecord(record).label(passkeyLabel(record.label)).build()
+        delegate.save(named)
+        added(named)
     }
 }
 

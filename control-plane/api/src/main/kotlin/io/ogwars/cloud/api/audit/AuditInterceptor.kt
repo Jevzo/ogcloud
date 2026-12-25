@@ -34,7 +34,16 @@ class AuditTrail(
         action: String,
         targetType: String,
         targetId: String,
-    ) = audit.append(AuditEntry(ids.next(), clock.instant(), actor, action, targetType, targetId))
+        details: Map<String, String> = emptyMap(),
+    ) {
+        val held = details.mapValues { (_, text) -> text.take(MAX_DETAIL) }
+        audit.append(AuditEntry(ids.next(), clock.instant(), actor, action, targetType, targetId, held))
+    }
+
+    private companion object {
+        /** As long as a stored in-game text may be (D-0205). */
+        const val MAX_DETAIL = 2_048
+    }
 }
 
 /** Every successful change through the API lands in the audit log (D-0049 keeps it pseudonymisable). */
@@ -56,11 +65,14 @@ class AuditInterceptor(
         @Suppress("UNCHECKED_CAST") // Spring stores the URI template variables as a String map.
         val variables =
             request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) as? Map<String, String> ?: emptyMap()
+        // What belongs to a group names the group, so filtering by it finds its templates too.
+        val named = if (GROUP_ID in variables) GROUP_ID else variables.keys.firstOrNull()
         trail.record(
             actors.current(),
             "${request.method} $pattern",
-            pattern.removePrefix(API_PREFIX).trimStart('/').substringBefore('/'),
-            variables.values.firstOrNull().orEmpty(),
+            AuditNotes.typeOf(request) ?: pattern.removePrefix(API_PREFIX).trimStart('/').substringBefore('/'),
+            AuditNotes.targetOf(request) ?: variables[named].orEmpty(),
+            variables.filterKeys { it != named } + AuditNotes.detailsOf(request),
         )
     }
 
@@ -68,5 +80,6 @@ class AuditInterceptor(
         val CHANGING_METHODS = setOf("POST", "PUT", "PATCH", "DELETE")
         const val FIRST_ERROR_STATUS = 400
         const val API_PREFIX = "/api/v1"
+        const val GROUP_ID = "groupId"
     }
 }

@@ -46,6 +46,7 @@ import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator
 import java.security.SecureRandom
 import java.time.Clock
+import java.util.UUID
 
 /** The OIDC provider's parts (D-0012): JDBC storage from V2, keys from Infisical, tokens per D-0090. */
 @Configuration(proxyBeanMethods = false)
@@ -97,6 +98,7 @@ class AuthorizationServerConfiguration {
         rotated: RotatedTokenStore,
         clock: Clock,
         transactions: TransactionOperations,
+        accounts: AccountEvents,
     ): OAuth2AuthorizationService {
         val stored = authorizationJson()
         val service =
@@ -108,10 +110,15 @@ class AuthorizationServerConfiguration {
                     JdbcOAuth2AuthorizationService.JsonMapperOAuth2AuthorizationParametersMapper(stored),
                 )
             }
-        return RefreshTokenRotation(HashedTokens(service), rotated, clock, transactions) { id ->
-            jdbc
-                .queryForList("select id from oauth2_authorization where id = ? for update", String::class.java, id)
-                .isNotEmpty()
+        val rotation =
+            RefreshTokenRotation(HashedTokens(service), rotated, clock, transactions) { id ->
+                jdbc
+                    .queryForList("select id from oauth2_authorization where id = ? for update", String::class.java, id)
+                    .isNotEmpty()
+            }
+        return NoticedSignIns(rotation) { login ->
+            val client = checkNotNull(clients.findById(login.registeredClientId)) { "Login ${login.id} has no client" }
+            accounts.signedIn(UUID.fromString(login.principalName), client.clientId)
         }
     }
 
@@ -172,8 +179,15 @@ class AuthorizationServerConfiguration {
         JdbcPublicKeyCredentialUserEntityRepository(jdbc)
 
     @Bean
-    fun passkeyCredentials(jdbc: JdbcOperations): UserCredentialRepository =
-        LabelledCredentials(JdbcUserCredentialRepository(jdbc))
+    fun passkeyCredentials(
+        jdbc: JdbcOperations,
+        users: PublicKeyCredentialUserEntityRepository,
+        accounts: AccountEvents,
+    ): UserCredentialRepository =
+        LabelledCredentials(JdbcUserCredentialRepository(jdbc)) { passkey ->
+            val owner = checkNotNull(users.findById(passkey.userEntityUserId)) { "A passkey belongs to nobody" }
+            accounts.passkeyAdded(UUID.fromString(owner.name), passkey.credentialId.toBase64UrlString())
+        }
 
     /**
      * Passkeys belong to the public origin (D-0085, D-0098). One stands for two factors, so the device has to check

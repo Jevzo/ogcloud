@@ -202,16 +202,26 @@ interface AuditLogStore {
         limit: Int,
     ): List<AuditEntry>
 
-    /** Every entry a user or player [identifier] caused or was the target of, newest first (D-0049). */
-    fun about(identifier: String): List<AuditEntry>
+    /**
+     * Every entry a user or player [identifier] caused, was the target of or is mentioned in, also by one of their
+     * [names], newest first (D-0049, D-0330).
+     */
+    fun about(
+        identifier: String,
+        names: Set<String> = emptySet(),
+    ): List<AuditEntry>
 }
 
 /** Records that outlive an erasure: audit entries, job and template authors (D-0049). */
 interface PseudonymStore {
-    /** Replaces the user or player [identifier] with [pseudonym]; returns how many records changed. */
+    /**
+     * Replaces the user or player [identifier] with [pseudonym], and their [names] in what audit entries hold (D-0330);
+     * returns how many records changed.
+     */
     fun pseudonymise(
         identifier: String,
         pseudonym: String,
+        names: Set<String> = emptySet(),
     ): Int
 }
 
@@ -322,6 +332,12 @@ interface WebUserStore {
     fun setPasswordHash(
         id: UUID,
         passwordHash: String,
+    )
+
+    /** Notes when the user last signed in, which is no change to the account's version. */
+    fun recordSignIn(
+        id: UUID,
+        at: Instant,
     )
 
     /** Throws [ConflictException] for the last enabled owner. */

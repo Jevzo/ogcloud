@@ -15,5 +15,4 @@ export interface ScalingLogView {
   /** @nullable */
   serverId?: string | null;
   reason: ScalingLogViewReason;
-  details: string;
 }

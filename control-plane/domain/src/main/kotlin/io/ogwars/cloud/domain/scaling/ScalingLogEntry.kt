@@ -18,5 +18,4 @@ data class ScalingLogEntry(
     val action: ScalingAction,
     val serverId: UUID?,
     val reason: ScalingReason,
-    val details: String = "",
 )

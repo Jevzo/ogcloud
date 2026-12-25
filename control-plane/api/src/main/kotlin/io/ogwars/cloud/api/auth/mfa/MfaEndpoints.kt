@@ -1,5 +1,6 @@
 package io.ogwars.cloud.api.auth.mfa
 
+import io.ogwars.cloud.api.auth.AccountEvents
 import io.ogwars.cloud.api.auth.HeldBackException
 import io.ogwars.cloud.api.auth.login.LoginPages
 import io.ogwars.cloud.domain.common.REDACTED
@@ -37,6 +38,7 @@ class MfaEndpoints(
     private val requirements: MfaRequirements,
     private val totp: TotpService,
     private val users: WebUserStore,
+    private val accounts: AccountEvents,
     private val clock: Clock,
     private val resumed: RequestCache,
 ) {
@@ -86,7 +88,9 @@ class MfaEndpoints(
                 response.sendRedirect(PATH)
                 return
             }
-        if (confirmed) completeSecondFactor(request, response) else response.sendRedirect("$PATH?${LoginPages.REFUSED}")
+        if (!confirmed) return response.sendRedirect("$PATH?${LoginPages.REFUSED}")
+        accounts.authenticatorAdded(userId())
+        completeSecondFactor(request, response)
     }
 
     /** Where the pages go once nothing is missing, such as after registering a passkey. */

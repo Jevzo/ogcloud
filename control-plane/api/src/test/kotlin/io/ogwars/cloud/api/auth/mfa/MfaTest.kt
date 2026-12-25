@@ -8,6 +8,7 @@ import io.ogwars.cloud.apitest.TEST_TOTP_KEY_ID
 import io.ogwars.cloud.apitest.TestAuthenticators
 import io.ogwars.cloud.apitest.TestPasskeys
 import io.ogwars.cloud.apitest.TestUsers
+import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.Base32
 import io.ogwars.cloud.domain.user.BuiltInRole
@@ -35,6 +36,7 @@ class MfaTest(
     @Autowired private val jdbc: JdbcClient,
     @Autowired entities: PublicKeyCredentialUserEntityRepository,
     @Autowired credentials: UserCredentialRepository,
+    @Autowired private val audit: AuditLogStore,
 ) {
     private val oauth = OAuthHttp(port)
     private val testUsers = TestUsers(users, passwords)
@@ -142,6 +144,8 @@ class MfaTest(
                 verifier,
             ).accessToken
             .shouldNotBeNull()
+        audit.about(owner.id.toString()).map { it.action } shouldBe
+            listOf("account.signed-in", "account.authenticator-added")
     }
 
     @Test

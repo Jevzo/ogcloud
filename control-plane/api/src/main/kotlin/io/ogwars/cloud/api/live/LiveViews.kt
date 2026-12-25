@@ -93,7 +93,16 @@ data class TransferRequest(
     val routingStrategy: RoutingStrategy?,
     /** Disconnects the players with this tag text (D-0206) instead of moving them. */
     val kickMessage: String?,
-)
+) {
+    /** Where the players went. */
+    fun auditDetails(): Map<String, String> =
+        listOf(
+            "serverId" to serverId?.toString(),
+            "groupId" to groupId,
+            "routingStrategy" to routingStrategy?.name,
+            "kickMessage" to kickMessage,
+        ).mapNotNull { (name, value) -> value?.let { name to it } }.toMap()
+}
 
 enum class CommandTarget {
     ALL,

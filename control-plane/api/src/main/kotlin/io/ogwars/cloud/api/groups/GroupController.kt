@@ -1,5 +1,6 @@
 package io.ogwars.cloud.api.groups
 
+import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.jobs.JobView
 import io.ogwars.cloud.api.jobs.toView
@@ -24,6 +25,7 @@ const val GROUPS_PATH = "/api/v1/groups"
 class GroupController(
     private val groups: GroupManagement,
     private val actors: CurrentActor,
+    private val notes: AuditNotes,
 ) {
     @Requires(ApiPermission.GROUPS_READ)
     @GetMapping
@@ -45,14 +47,23 @@ class GroupController(
     @ResponseStatus(HttpStatus.CREATED)
     fun create(
         @RequestBody request: CreateGroupRequest,
-    ): GroupView = groups.create(actors.current(), GroupId(request.id), request.type, request.settings).toView()
+    ): GroupView {
+        notes.target(request.id)
+        return groups.create(actors.current(), GroupId(request.id), request.type, request.settings).toView()
+    }
 
     @Requires(ApiPermission.GROUPS_WRITE)
     @PutMapping("/{id}")
     fun update(
         @PathVariable id: String,
         @RequestBody request: UpdateGroupRequest,
-    ): GroupView = groups.update(actors.current(), GroupId(id), request.version, request.settings).toView()
+    ): GroupView {
+        val group = GroupId(id)
+        val before = groups.get(group).toView()
+        return groups.update(actors.current(), group, request.version, request.settings).toView().also {
+            notes.changed(before.settings, it.settings)
+        }
+    }
 
     @Requires(ApiPermission.GROUPS_WRITE)
     @DeleteMapping("/{id}")

@@ -1,5 +1,6 @@
 package io.ogwars.cloud.api.permissions
 
+import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.contracts.RankDurations
@@ -98,11 +99,14 @@ private fun Revisioned<PermissionGroup>.toView() =
 
 private fun PlayerRank.toView() = RankView(groupId, expiresAt)
 
+fun PlayerRank.auditDetails() = mapOf("permissionGroupId" to groupId, "expiresAt" to (expiresAt?.toString() ?: "never"))
+
 @RestController
 @RequestMapping("/api/v1/permission-groups")
 class PermissionGroupController(
     private val groups: PermissionGroups,
     private val actors: CurrentActor,
+    private val notes: AuditNotes,
 ) {
     @Requires(ApiPermission.PERMISSIONS_READ)
     @GetMapping
@@ -119,14 +123,22 @@ class PermissionGroupController(
     @ResponseStatus(HttpStatus.CREATED)
     fun create(
         @RequestBody request: CreatePermissionGroupRequest,
-    ): PermissionGroupView = groups.create(actors.current(), request.settings.toDomain(request.id)).toView()
+    ): PermissionGroupView {
+        notes.target(request.id)
+        return groups.create(actors.current(), request.settings.toDomain(request.id)).toView()
+    }
 
     @Requires(ApiPermission.PERMISSIONS_WRITE)
     @PutMapping("/{id}")
     fun update(
         @PathVariable id: String,
         @RequestBody request: UpdatePermissionGroupRequest,
-    ): PermissionGroupView = groups.update(actors.current(), request.version, request.settings.toDomain(id)).toView()
+    ): PermissionGroupView {
+        val before = groups.get(id).toView()
+        return groups.update(actors.current(), request.version, request.settings.toDomain(id)).toView().also {
+            notes.changed(before.settings, it.settings)
+        }
+    }
 
     /** Holders move to the default group (D-0102). */
     @Requires(ApiPermission.PERMISSIONS_WRITE)
@@ -144,18 +156,17 @@ const val RANK_PATH = "/api/v1/players/{uuid}/rank"
 class RankController(
     private val groups: PermissionGroups,
     private val actors: CurrentActor,
+    private val notes: AuditNotes,
 ) {
     @Requires(ApiPermission.PERMISSIONS_WRITE)
     @PutMapping
     fun set(
         @PathVariable uuid: UUID,
         @RequestBody request: SetRankRequest,
-    ): RankView =
-        groups
-            .setRank(
-                actors.current(),
-                uuid,
-                request.permissionGroupId,
-                RankDurations.parse(request.duration),
-            ).toView()
+    ): RankView {
+        val duration = RankDurations.parse(request.duration)
+        val rank = groups.setRank(actors.current(), uuid, request.permissionGroupId, duration)
+        notes.details(rank.auditDetails())
+        return rank.toView()
+    }
 }

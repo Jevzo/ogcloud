@@ -1,5 +1,6 @@
 package io.ogwars.cloud.api.npcs
 
+import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.events.Announcements
 import io.ogwars.cloud.api.web.Requires
@@ -81,7 +82,7 @@ data class NpcView(
     val settings: NpcSettings,
 )
 
-private fun Npc.toView() =
+internal fun Npc.toView() =
     NpcView(
         id,
         NpcSettings(
@@ -180,6 +181,7 @@ class NpcManagement(
 class NpcController(
     private val npcs: NpcManagement,
     private val actors: CurrentActor,
+    private val notes: AuditNotes,
 ) {
     @Requires(ApiPermission.NPCS_READ)
     @GetMapping
@@ -198,14 +200,17 @@ class NpcController(
     @ResponseStatus(HttpStatus.CREATED)
     fun create(
         @RequestBody settings: NpcSettings,
-    ): NpcView = npcs.create(actors.current(), settings).toView()
+    ): NpcView = npcs.create(actors.current(), settings).toView().also { notes.target(it.id) }
 
     @Requires(ApiPermission.NPCS_WRITE)
     @PutMapping("/{id}")
     fun update(
         @PathVariable id: UUID,
         @RequestBody settings: NpcSettings,
-    ): NpcView = npcs.update(actors.current(), id, settings).toView()
+    ): NpcView {
+        val before = npcs.get(id).toView()
+        return npcs.update(actors.current(), id, settings).toView().also { notes.changed(before.settings, it.settings) }
+    }
 
     @Requires(ApiPermission.NPCS_WRITE)
     @DeleteMapping("/{id}")

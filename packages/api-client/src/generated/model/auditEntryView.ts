@@ -13,6 +13,5 @@ export interface AuditEntryView {
   action: string;
   targetType: string;
   targetId: string;
-  summary: string;
   metadata: AuditEntryViewMetadata;
 }

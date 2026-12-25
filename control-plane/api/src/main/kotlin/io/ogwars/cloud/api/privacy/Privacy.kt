@@ -24,6 +24,7 @@ import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.store.ReadModelStore
 import io.ogwars.cloud.domain.store.SessionStore
 import io.ogwars.cloud.domain.store.WebUserStore
+import io.ogwars.cloud.domain.user.WebUser
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
@@ -73,7 +74,7 @@ class Privacy(
             PlayerExport(
                 player.toView(sessions.get(uuid)?.value),
                 users.findByLinkedPlayer(uuid)?.value?.id,
-                audit.about(uuid.toString()).map { it.toView() },
+                audit.about(uuid.toString(), setOf(player.name)).map { it.toView() },
             )
         trail.record(actor, "GET $PRIVACY$PLAYER", TARGET_TYPE, uuid.toString())
         return export
@@ -86,11 +87,12 @@ class Privacy(
     ) {
         if (sessions.get(uuid) != null) throw ConflictException("Player $uuid is online; erase them once they leave")
         val pseudonym = pseudonymizer.pseudonym(uuid.toString())
+        val names = setOfNotNull(players.find(uuid)?.name)
         // Gone first: an offline player's profile is rewritten at their next login anyway.
         readModels.delete(ReadModelKind.PLAYER_PROFILE, uuid.toString())
         transactions.executeWithoutResult {
             val deleted = players.delete(uuid)
-            val pseudonymised = pseudonyms.pseudonymise(uuid.toString(), pseudonym)
+            val pseudonymised = pseudonyms.pseudonymise(uuid.toString(), pseudonym, names)
             if (!deleted && pseudonymised == 0) throw NoSuchElementException("Nothing is stored about player $uuid")
             recordErasure(actor, "POST $PRIVACY$PLAYER$ERASURE", uuid.toString(), pseudonym)
         }
@@ -107,7 +109,7 @@ class Privacy(
                 totp.isEnrolled(id),
                 passkeys.list(id).map(PasskeyView::of),
                 logins.stored(id),
-                audit.about(id.toString()).map { it.toView() },
+                audit.about(id.toString(), user.value.names()).map { it.toView() },
             )
         trail.record(actor, "GET $PRIVACY$USER", TARGET_TYPE, id.toString())
         return export
@@ -125,10 +127,12 @@ class Privacy(
             users.delete(id)
             passkeys.deleteAll(id)
             logins.revokeUser(id)
-            pseudonyms.pseudonymise(id.toString(), pseudonym)
+            pseudonyms.pseudonymise(id.toString(), pseudonym, user.value.names())
             recordErasure(actor, "POST $PRIVACY$USER$ERASURE", id.toString(), pseudonym)
         }
     }
+
+    private fun WebUser.names() = setOf(username, email)
 
     // The entry itself must not name the erased person, even when they erased themselves.
     private fun recordErasure(

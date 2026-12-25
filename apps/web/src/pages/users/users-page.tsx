@@ -109,6 +109,12 @@ export function UsersPage() {
         }),
         agoColumn(
           columns,
+          "lastLoginAt",
+          t("users.columns.lastLogin"),
+          (user) => user.lastLoginAt,
+        ),
+        agoColumn(
+          columns,
           "createdAt",
           t("users.columns.created"),
           (user) => user.createdAt,

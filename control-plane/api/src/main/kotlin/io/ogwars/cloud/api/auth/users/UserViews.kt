@@ -19,6 +19,8 @@ data class UserView(
     /** The linked account's current Minecraft name (D-0106). */
     val linkedPlayerName: String?,
     val createdAt: Instant,
+    /** When they last signed in to an app; null before the first time (D-0329). */
+    val lastLoginAt: Instant?,
     /** Present it when updating; a stale one is refused with 409 (D-0069). */
     val version: Long,
 )
@@ -33,6 +35,7 @@ fun Revisioned<WebUser>.toView(linkedPlayerName: String?) =
         value.linkedPlayerUuid,
         linkedPlayerName,
         value.createdAt,
+        value.lastLoginAt,
         revision,
     )
 

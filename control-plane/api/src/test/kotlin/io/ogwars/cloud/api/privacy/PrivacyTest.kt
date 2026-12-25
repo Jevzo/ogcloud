@@ -76,12 +76,17 @@ class PrivacyTest(
         audit.append(
             AuditEntry(UUID.randomUUID(), Instant.now(), Actor.system("test"), "PUT /x", "players", uuid.toString()),
         )
+        // A command that named them, which the erasure covers too (D-0330).
+        val command = mapOf("command" to "op $name")
+        audit.append(
+            AuditEntry(UUID.randomUUID(), Instant.now(), Actor.system("test"), "POST /x", "commands", "all", command),
+        )
         readModels.put(ReadModelKind.PLAYER_PROFILE, uuid.toString(), byteArrayOf(1))
 
         val export = oauth.json(oauth.call("GET", "$PLAYERS/$uuid", owner))
         (export["player"] as Map<*, *>)["name"] shouldBe name
         export["linkedUserId"] shouldBe linked.id.toString()
-        (export["auditEntries"] as List<*>).size shouldBe 1
+        (export["auditEntries"] as List<*>).size shouldBe 2
 
         oauth.call("POST", "$PLAYERS/$uuid/erasure", owner).statusCode() shouldBe NO_CONTENT
 
@@ -89,6 +94,7 @@ class PrivacyTest(
         readModels.get(ReadModelKind.PLAYER_PROFILE, uuid.toString()) shouldBe null
         users.find(linked.id)?.value?.linkedPlayerUuid shouldBe null
         traces(uuid) shouldBe 0
+        audit.about("nobody", setOf(name)).shouldBeEmpty()
         audit.about(pseudonymizer.pseudonym(uuid.toString())).map { it.action } shouldContain
             "POST /api/v1/privacy/players/{uuid}/erasure"
         oauth.call("POST", "$PLAYERS/$uuid/erasure", owner).statusCode() shouldBe NOT_FOUND
@@ -120,7 +126,13 @@ class PrivacyTest(
         (export["passkeys"] as List<*>).size shouldBe 1
         (export["logins"] as List<*>).map { (it as Map<*, *>)["clientId"] } shouldContain FirstPartyClients.WEB
         (export["auditEntries"] as List<*>).map { (it as Map<*, *>)["action"] } shouldContainExactlyInAnyOrder
-            listOf("POST /x", "POST /api/v1/me/totp", "POST /api/v1/me/totp/confirm")
+            listOf(
+                "POST /x",
+                "account.signed-in",
+                "POST /api/v1/me/totp",
+                "POST /api/v1/me/totp/confirm",
+                "account.passkey-added",
+            )
 
         oauth.call("POST", "$USERS/${user.id}/erasure", owner).statusCode() shouldBe NO_CONTENT
 

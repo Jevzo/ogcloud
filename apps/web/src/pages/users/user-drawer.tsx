@@ -46,6 +46,9 @@ export function UserDrawer({
           <span className="font-mono text-mono">{user.linkedPlayerName}</span>
         )}
       </DetailRow>
+      <DetailRow label={t("users.columns.lastLogin")}>
+        <Ago at={user.lastLoginAt} className="" />
+      </DetailRow>
       <DetailRow label={t("users.columns.created")}>
         <Ago at={user.createdAt} className="" />
       </DetailRow>

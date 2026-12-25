@@ -1,5 +1,6 @@
 package io.ogwars.cloud.api.auth.users
 
+import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.auth.Logins
 import io.ogwars.cloud.api.auth.TokenClaims
@@ -39,6 +40,7 @@ class UserController(
     private val users: UserManagement,
     private val links: MinecraftLinks,
     private val actors: CurrentActor,
+    private val notes: AuditNotes,
 ) {
     @Requires(ApiPermission.USERS_READ)
     @GetMapping
@@ -63,15 +65,19 @@ class UserController(
     fun create(
         @RequestBody request: CreateUserRequest,
     ): UserView =
-        view(users.create(actors.current(), request.username, request.email, request.password, request.roleId))
+        view(users.create(actors.current(), request.username, request.email, request.password, request.roleId)).also {
+            notes.target(it.id)
+            notes.details(mapOf("roleId" to it.roleId))
+        }
 
     @Requires(ApiPermission.USERS_WRITE)
     @PutMapping("/{id}")
     fun update(
         @PathVariable id: UUID,
         @RequestBody request: UpdateUserRequest,
-    ): UserView =
-        view(
+    ): UserView {
+        val before = view(users.get(id))
+        val updated =
             users.update(
                 actors.current(),
                 id,
@@ -80,8 +86,9 @@ class UserController(
                 request.email,
                 request.roleId,
                 request.enabled,
-            ),
-        )
+            )
+        return view(updated).also { notes.changed(before, it, personal = setOf("username", "email")) }
+    }
 
     @Requires(ApiPermission.USERS_WRITE)
     @PutMapping("/{id}/password")
@@ -250,6 +257,7 @@ class MeController(
 class SetupController(
     private val setup: Setup,
     private val users: UserManagement,
+    private val notes: AuditNotes,
 ) {
     @Anonymous
     @GetMapping
@@ -264,4 +272,5 @@ class SetupController(
         users
             .get(setup.complete(request.setupToken, request.username, request.email, request.password).id)
             .toView(linkedPlayerName = null)
+            .also { notes.target(it.id) }
 }

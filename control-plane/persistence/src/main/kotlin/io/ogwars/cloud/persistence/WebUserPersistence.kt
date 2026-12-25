@@ -16,6 +16,7 @@ import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
+import java.time.Instant
 import java.util.UUID
 
 @Repository
@@ -158,6 +159,17 @@ class JdbcWebUserStore(
         if (updated == 0) throw NoSuchElementException("User $id does not exist")
     }
 
+    override fun recordSignIn(
+        id: UUID,
+        at: Instant,
+    ) {
+        jdbc
+            .sql("update web_users set last_login_at = :at where id = :id")
+            .param("id", id)
+            .param("at", at.toTimestamp())
+            .update()
+    }
+
     @Transactional
     override fun delete(id: UUID) {
         keepAnotherOwner(id)
@@ -212,6 +224,7 @@ class JdbcWebUserStore(
                         createdAt = rs.instant("created_at"),
                         linkedPlayerUuid = rs.uuidOrNull("linked_player_uuid"),
                         enabled = rs.getBoolean("enabled"),
+                        lastLoginAt = rs.instantOrNull("last_login_at"),
                     ),
                     rs.getLong("version"),
                 )
