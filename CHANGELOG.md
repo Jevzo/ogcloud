@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.0.0-alpha.12](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.11...v2.0.0-alpha.12) (2026-12-25)
+
+
+### Features
+
+* **web:** keep the sidebar's labels always in view ([41f2ccc](https://github.com/Jevzo/ogcloud/commit/41f2ccc14bd23e4f5ea88608f53f824e56906192))
+
+
+### Bug Fixes
+
+* **api:** keep a login whose refresh answer never arrived ([c5aa572](https://github.com/Jevzo/ogcloud/commit/c5aa5720685fca7f3756ed3e79921e57bbac1175))
+* **controller:** let a token rotation outlast Infisical's cache ([490ba2b](https://github.com/Jevzo/ogcloud/commit/490ba2b7796f3e7f33f85d29650de22b784d8346))
+* **velocity:** let joining players into a lobby that just emptied ([3c1a656](https://github.com/Jevzo/ogcloud/commit/3c1a6560ca62694831f4002cc72de4bd1e25e06f))
+* **web:** refuse a new group without a runtime in the form ([6a2bff3](https://github.com/Jevzo/ogcloud/commit/6a2bff38df381f5bbbf9c524f9bb6512515ac98b))
+
 ## [2.0.0-alpha.11](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.10...v2.0.0-alpha.11) (2026-12-24)
 
 
