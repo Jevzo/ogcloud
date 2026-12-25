@@ -12,11 +12,20 @@ import org.springframework.kafka.listener.MessageListenerContainer
 abstract class ListenerContainers : SmartLifecycle {
     protected abstract val containers: List<MessageListenerContainer>
 
-    override fun start() = containers.forEach { it.start() }
+    /** All or none: a container whose start failed counts as running, so only a stopped one can start again. */
+    override fun start() =
+        try {
+            containers.forEach { it.start() }
+        } catch (e: Exception) {
+            stopAll()
+            throw e
+        }
 
-    override fun stop() = containers.forEach { it.stop() }
+    override fun stop() = stopAll()
 
     override fun isRunning() = containers.any { it.isRunning }
+
+    private fun stopAll() = containers.forEach { it.stop() }
 }
 
 /** A container for [topic] that decodes each record with [parser] and hands it to [handle]. */

@@ -1,11 +1,14 @@
 package io.ogwars.cloud.messaging
 
+import io.ogwars.cloud.contracts.events.v1.JobProgress
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.audit.ActorType
 import io.ogwars.cloud.domain.common.IdGenerator
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.maps.shouldContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import org.apache.kafka.common.KafkaException
 import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Instant
@@ -43,5 +46,23 @@ class MessagingUnitTest {
         metadata.occurredAt.nanos shouldBe 500_000_000
         metadata.producer shouldBe "api"
         metadata.actor.userId shouldBe "u-1"
+    }
+
+    @Test
+    fun `containers whose start failed can start again`() {
+        val components = KafkaComponents(KafkaSettings("kafka.invalid:9092", "api"))
+        val container =
+            components
+                .listenerContainerFactory("ogcloud-api-test", components.template())
+                .protobufContainer(KafkaTopics.JOB_PROGRESS, JobProgress.parser()) {}
+        val listeners =
+            object : ListenerContainers() {
+                override val containers = listOf(container)
+            }
+
+        // A second start of a container that counts as running would do nothing, without a word.
+        repeat(2) { shouldThrow<KafkaException> { listeners.start() } }
+
+        listeners.isRunning shouldBe false
     }
 }

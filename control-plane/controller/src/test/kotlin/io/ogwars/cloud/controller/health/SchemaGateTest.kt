@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
 
 class SchemaGateTest {
@@ -55,6 +56,19 @@ class SchemaGateTest {
         PollingSchemaGate(probe).whenMigrated { migrated.set(true) }
         runBlocking { eventually(PATIENCE) { migrated.get() shouldBe true } }
         worked.get() shouldBe false
+    }
+
+    @Test
+    fun `work that fails is tried again`() {
+        migrated.set(true)
+        val tries = AtomicInteger()
+
+        PollingSchemaGate(probe).whenMigrated {
+            check(tries.incrementAndGet() > 1) { "Kafka's name does not resolve yet" }
+            worked.set(true)
+        }
+
+        runBlocking { eventually(PATIENCE) { worked.get() shouldBe true } }
     }
 
     private companion object {
