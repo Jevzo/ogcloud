@@ -3,18 +3,19 @@ package loadbalancer
 import (
 	"bufio"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
 	"net/netip"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/pires/go-proxyproto"
 	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/testutil"
 
 	"github.com/jevzo/ogcloud/data-plane/pkg/connlimit"
 	eventsv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/events/v1"
@@ -30,6 +31,10 @@ type lb struct {
 	address string
 	pool    *Pool
 	metrics *Metrics
+	server  *Server
+	// stop is the order to end; served gets what Serve returned.
+	stop   context.CancelFunc
+	served <-chan error
 }
 
 // startLB serves on a local port; trusted networks must send a PROXY header.
@@ -52,10 +57,11 @@ func startLBWith(t *testing.T, options Options, policy proxyproto.ConnPolicyFunc
 	if err != nil {
 		t.Fatal(err)
 	}
+	served := make(chan error, 1)
 	go func() {
-		_ = server.Serve(ctx, &proxyproto.Listener{Listener: listener, ConnPolicy: policy, ReadHeaderTimeout: patience})
+		served <- server.Serve(ctx, &proxyproto.Listener{Listener: listener, ConnPolicy: policy, ReadHeaderTimeout: patience})
 	}()
-	return &lb{address: listener.Addr().String(), pool: pool, metrics: metrics}
+	return &lb{address: listener.Addr().String(), pool: pool, metrics: metrics, server: server, stop: cancel, served: served}
 }
 
 type upstreamConn struct {
@@ -64,8 +70,29 @@ type upstreamConn struct {
 	conn   net.Conn
 }
 
-// fakeProxy accepts logins as Velocity would: a PROXY header first.
+// fakeProxy is the network's only proxy.
 func fakeProxy(t *testing.T, l *lb) <-chan upstreamConn {
+	t.Helper()
+	record, accepted := startProxy(t, "p-1")
+	l.pool.Update(0, []*internalv1.ServerRecord{record}, network)
+	return accepted
+}
+
+// deadProxy is one whose address nobody answers on any more.
+func deadProxy(t *testing.T, id string) *internalv1.ServerRecord {
+	t.Helper()
+	record, _ := startProxy(t, id)
+	listener, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	record.Port = uint32(listener.Addr().(*net.TCPAddr).Port) //nolint:gosec // G115: a port.
+	_ = listener.Close()
+	return record
+}
+
+// startProxy accepts logins as Velocity would: a PROXY header first.
+func startProxy(t *testing.T, id string) (*internalv1.ServerRecord, <-chan upstreamConn) {
 	t.Helper()
 	listener, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
 	if err != nil {
@@ -74,10 +101,10 @@ func fakeProxy(t *testing.T, l *lb) <-chan upstreamConn {
 	t.Cleanup(func() { _ = listener.Close() })
 	host, port, _ := net.SplitHostPort(listener.Addr().String())
 	number, _ := strconv.Atoi(port)
-	l.pool.Update(0, []*internalv1.ServerRecord{{
-		ServerId: "p-1", GroupType: eventsv1.GroupType_GROUP_TYPE_PROXY, State: eventsv1.ServerState_SERVER_STATE_RUNNING,
+	record := &internalv1.ServerRecord{
+		ServerId: id, GroupType: eventsv1.GroupType_GROUP_TYPE_PROXY, State: eventsv1.ServerState_SERVER_STATE_RUNNING,
 		Host: host, Port: uint32(number), MaxPlayers: 100,
-	}}, network)
+	}
 	accepted := make(chan upstreamConn, 8)
 	go func() {
 		for {
@@ -94,7 +121,7 @@ func fakeProxy(t *testing.T, l *lb) <-chan upstreamConn {
 			accepted <- upstreamConn{header: header, reader: reader, conn: conn}
 		}
 	}()
-	return accepted
+	return record, accepted
 }
 
 func dial(t *testing.T, address string) net.Conn {
@@ -108,6 +135,16 @@ func dial(t *testing.T, address string) net.Conn {
 		t.Fatal(err)
 	}
 	return conn
+}
+
+// logIn sends a login of the current Minecraft version.
+func logIn(t *testing.T, l *lb) net.Conn {
+	t.Helper()
+	client := dial(t, l.address)
+	if _, err := client.Write(append(handshakePacket(777, "x", 1, nextLogin), loginStart()...)); err != nil {
+		t.Fatal(err)
+	}
+	return client
 }
 
 func loginStart() []byte { return frame(appendString(appendVarInt(nil, 0x00), "Jevzo")) }
@@ -137,7 +174,7 @@ func TestLoginsReachAProxyWithTheClientAddressAndTheirOwnBytes(t *testing.T) {
 	if _, err := io.ReadFull(client, reply); err != nil || string(reply) != "welcome" {
 		t.Errorf("the client got %q, %v", reply, err)
 	}
-	if testutil.ToFloat64(l.metrics.connections.WithLabelValues(outcomeLogin)) != 1 {
+	if l.counted(outcomeLogin) != 1 {
 		t.Error("the login was not counted")
 	}
 }
@@ -196,6 +233,145 @@ func TestLoginsThatCannotBeServedAreRefusedWithAReason(t *testing.T) {
 	}
 }
 
+func TestALoginGoesOnToTheNextProxyWhenOneDoesNotAnswer(t *testing.T) {
+	l := startLB(t, testOptions)
+	alive, upstream := startProxy(t, "p-alive")
+	// The dead one looks emptiest: its players all left.
+	alive.Players = 90
+	l.pool.Update(0, []*internalv1.ServerRecord{deadProxy(t, "p-dead"), alive}, network)
+
+	for range 3 {
+		logIn(t, l)
+		select {
+		case proxy := <-upstream:
+			_ = proxy.conn.Close()
+		case <-time.After(patience):
+			t.Fatal("the login never reached the living proxy")
+		}
+	}
+	if l.counted(outcomeDialFailed) != 0 {
+		t.Error("a login was refused")
+	}
+}
+
+func TestALoginNoProxyAnswersIsRefusedEvenAfterTheHandshakesTime(t *testing.T) {
+	options := testOptions
+	options.HandshakeTimeout = 100 * time.Millisecond
+	l := startLB(t, options)
+	l.server.dialer.Control = func(string, string, syscall.RawConn) error {
+		time.Sleep(2 * options.HandshakeTimeout) // As a proxy whose machine is gone: nothing answers for a while.
+		return syscall.EHOSTUNREACH
+	}
+	l.pool.Update(0, []*internalv1.ServerRecord{deadProxy(t, "p-1"), deadProxy(t, "p-2")}, network)
+
+	id, body, _, err := readPacket(bufio.NewReader(logIn(t, l)), 4096)
+
+	if err != nil || id != packetLoginDisconnect || !strings.Contains(string(body), "No proxy is available") {
+		t.Errorf("got %d %q %v", id, body, err)
+	}
+	if l.counted(outcomeDialFailed) != 1 {
+		t.Error("the refusal was not counted")
+	}
+}
+
+func TestAClientThatSendsNothingIsLetGo(t *testing.T) {
+	options := testOptions
+	options.HandshakeTimeout = 50 * time.Millisecond
+	client := dial(t, startLB(t, options).address)
+
+	if _, err := client.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
+		t.Errorf("the connection ended with %v", err)
+	}
+}
+
+func TestPlayersStayWhenTheLoadBalancerIsToldToStop(t *testing.T) {
+	l := startLB(t, testOptions)
+	upstream := fakeProxy(t, l)
+	player := logIn(t, l)
+	proxy := <-upstream
+
+	l.stop()
+	if err := <-l.served; err != nil {
+		t.Fatal(err)
+	}
+
+	if conn, err := (&net.Dialer{}).DialContext(context.Background(), "tcp", l.address); err == nil {
+		_ = conn.Close()
+		t.Error("a new connection was taken")
+	}
+	hurried, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	l.server.Drain(hurried)
+	if hurried.Err() == nil {
+		t.Error("did not wait for the player")
+	}
+	if _, err := proxy.conn.Write([]byte("still here")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.ReadFull(player, make([]byte, len("still here"))); err != nil {
+		t.Errorf("the player was cut off: %v", err)
+	}
+
+	_ = player.Close()
+	patient, cancel := context.WithTimeout(context.Background(), patience)
+	defer cancel()
+	l.server.Drain(patient)
+	if patient.Err() != nil {
+		t.Error("still waits although the player left")
+	}
+}
+
+// A connection that is closed with something unread is reset, which can cost the other side the last message.
+func TestTheLastWordsArriveWhileTheClientStillSends(t *testing.T) {
+	flood := make([]byte, 64*1024)
+	kicked := func(t *testing.T) (net.Conn, string) {
+		l := startLB(t, testOptions)
+		upstream := fakeProxy(t, l)
+		client := logIn(t, l)
+		proxy := <-upstream
+		if _, err := proxy.conn.Write([]byte("kicked")); err != nil {
+			t.Fatal(err)
+		}
+		_ = proxy.conn.Close()
+		return client, "kicked"
+	}
+	refused := func(t *testing.T) (net.Conn, string) {
+		return logIn(t, startLB(t, testOptions)), "No proxy is available"
+	}
+	for name, end := range map[string]func(*testing.T) (net.Conn, string){"kicked": kicked, "refused": refused} {
+		t.Run(name, func(t *testing.T) {
+			client, words := end(t)
+			if _, err := client.Write(flood); err != nil {
+				t.Fatal(err)
+			}
+
+			if got, err := io.ReadAll(client); err != nil || !strings.Contains(string(got), words) {
+				t.Errorf("read %q, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestAClientsOwnProxyHeaderBehindATrustedOneIsNoWrongSetting(t *testing.T) {
+	l := startLB(t, testOptions, netip.MustParsePrefix("127.0.0.0/8"))
+	header := &proxyproto.Header{Version: 2, Command: proxyproto.PROXY, TransportProtocol: proxyproto.TCPv4,
+		SourceAddr: &net.TCPAddr{IP: net.ParseIP("198.51.100.9"), Port: 4000}, DestinationAddr: &net.TCPAddr{IP: net.ParseIP("10.0.0.1"), Port: 25565}}
+	client := dial(t, l.address)
+	for range 2 {
+		if _, err := header.WriteTo(client); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, err := client.Read(make([]byte, 1)); err == nil {
+		t.Error("the second header was accepted")
+	}
+
+	if l.counted(outcomeMalformed) != 1 || l.counted(outcomeProxyHeaderUntrusted) != 0 {
+		t.Error("the client's header was put down to the settings")
+	}
+}
+
 func TestProxyHeadersAreTakenOnlyFromTrustedNetworks(t *testing.T) {
 	spoofed := &proxyproto.Header{Version: 2, Command: proxyproto.PROXY, TransportProtocol: proxyproto.TCPv4,
 		SourceAddr: &net.TCPAddr{IP: net.ParseIP("198.51.100.9"), Port: 4000}, DestinationAddr: &net.TCPAddr{IP: net.ParseIP("10.0.0.1"), Port: 25565}}
@@ -241,7 +417,7 @@ func TestGeysersPortTakesNobodyWhoDoesNotNameThePlayer(t *testing.T) {
 	if _, err := bare.Read(make([]byte, 1)); err == nil {
 		t.Error("a login without a PROXY header was served")
 	}
-	if testutil.ToFloat64(l.metrics.connections.WithLabelValues(outcomeProxyHeaderMissing)) != 1 {
+	if l.counted(outcomeProxyHeaderMissing) != 1 {
 		t.Error("the missing header was not counted")
 	}
 
@@ -277,7 +453,7 @@ func TestEachAddressMayHoldOnlySoManyConnections(t *testing.T) {
 	if _, err := refused.Read(make([]byte, 1)); err == nil {
 		t.Error("a second connection from the same address was served")
 	}
-	if testutil.ToFloat64(l.metrics.connections.WithLabelValues(outcomeLimited)) != 1 {
+	if l.counted(outcomeLimited) != 1 {
 		t.Error("the refusal was not counted")
 	}
 }

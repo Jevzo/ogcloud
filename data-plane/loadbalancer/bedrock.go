@@ -74,9 +74,16 @@ func (s *Server) ServeBedrock(ctx context.Context, listener net.Listener, bedroc
 	}
 	// A connection takes one of its client's slots, so it ends with its answer.
 	web.SetKeepAlivesEnabled(false)
-	defer func() { _ = web.Close() }()
+	defer func() {
+		// Joins under way get their answer.
+		ending, cancel := context.WithTimeout(context.WithoutCancel(ctx), web.WriteTimeout)
+		defer cancel()
+		if web.Shutdown(ending) != nil {
+			_ = web.Close()
+		}
+	}()
 	go func() { _ = web.Serve(admitted) }()
-	return s.accept(ctx, listener, func(ctx context.Context, conn net.Conn) {
+	return s.accept(ctx, listener, func(_ context.Context, conn net.Conn) {
 		reader, release, ok := s.admit(conn)
 		if !ok || conn.SetDeadline(time.Time{}) != nil {
 			_ = conn.Close()
@@ -87,7 +94,7 @@ func (s *Server) ServeBedrock(ctx context.Context, listener net.Listener, bedroc
 		if first, err := reader.Peek(1); bedrock.TLS != nil && err == nil && first[0] == tlsHandshake {
 			client = tls.Server(client, bedrock.TLS)
 		}
-		admitted.hand(ctx, client)
+		admitted.hand(client)
 	})
 }
 
@@ -216,11 +223,9 @@ type admittedListener struct {
 }
 
 // hand waits until the HTTP server takes conn, and closes it when the server is gone.
-func (l *admittedListener) hand(ctx context.Context, conn net.Conn) {
+func (l *admittedListener) hand(conn net.Conn) {
 	select {
 	case l.conns <- conn:
-	case <-ctx.Done():
-		_ = conn.Close()
 	case <-l.closed:
 		_ = conn.Close()
 	}
