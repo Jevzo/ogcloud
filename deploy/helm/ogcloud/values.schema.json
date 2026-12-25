@@ -231,7 +231,9 @@
         "templates": {
           "type": "object",
           "additionalProperties": false,
-          "properties": { "maxUploadSize": { "$ref": "#/definitions/dataSize" } }
+          "properties": {
+            "maxUploadSize": { "$ref": "#/definitions/dataSize" }
+          }
         },
         "config": { "$ref": "#/definitions/springConfig" },
         "keys": {
@@ -372,7 +374,11 @@
         "scalingLog": { "$ref": "#/definitions/duration" },
         "finishedJobs": { "$ref": "#/definitions/duration" },
         "staleCredentials": { "$ref": "#/definitions/duration" },
-        "backups": { "description": "Days, such as 14d.", "type": "string", "pattern": "^[1-9][0-9]*d$" },
+        "backups": {
+          "description": "Days, such as 14d.",
+          "type": "string",
+          "pattern": "^[1-9][0-9]*d$"
+        },
         "jobTtlSeconds": { "type": "integer", "minimum": 0 }
       }
     },
@@ -384,7 +390,10 @@
         "ports": {
           "type": "object",
           "additionalProperties": false,
-          "properties": { "http": { "type": "integer" }, "https": { "type": "integer" } }
+          "properties": {
+            "http": { "type": "integer" },
+            "https": { "type": "integer" }
+          }
         },
         "tls": {
           "type": "object",
@@ -447,6 +456,7 @@
           "description": "CloudNativePG's six-field cron, seconds first.",
           "type": "string"
         },
+        "maxAge": { "$ref": "#/definitions/duration" },
         "s3": {
           "type": "object",
           "additionalProperties": false,
@@ -464,6 +474,7 @@
           "additionalProperties": false,
           "properties": {
             "schedule": { "type": "string" },
+            "maxAge": { "$ref": "#/definitions/duration" },
             "resources": { "$ref": "#/definitions/resources" }
           }
         }
@@ -496,14 +507,25 @@
     }
   },
   "definitions": {
-    "annotations": { "type": "object", "additionalProperties": { "type": "string" } },
+    "annotations": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
     "springConfig": {
       "description": "Any Spring properties, merged over the chart's own.",
       "type": "object"
     },
     "replicas": { "type": "integer", "minimum": 0 },
-    "duration": { "description": "Such as 90s, 5m, 12h or 7d.", "type": "string", "pattern": "^[1-9][0-9]*[smhd]$" },
-    "dataSize": { "description": "Such as 500MB or 8GB.", "type": "string", "pattern": "^[0-9]+(KB|MB|GB)$" },
+    "duration": {
+      "description": "Such as 90s, 5m, 12h or 7d.",
+      "type": "string",
+      "pattern": "^[1-9][0-9]*[smhd]$"
+    },
+    "dataSize": {
+      "description": "Such as 500MB or 8GB.",
+      "type": "string",
+      "pattern": "^[0-9]+(KB|MB|GB)$"
+    },
     "quantity": {
       "description": "Kubernetes' own, such as 500m or 2Gi.",
       "type": ["string", "number"],
@@ -537,7 +559,10 @@
     "priorityClass": {
       "type": "object",
       "additionalProperties": false,
-      "properties": { "name": { "type": "string", "minLength": 1 }, "value": { "type": "integer" } }
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "value": { "type": "integer" }
+      }
     },
     "nodePool": {
       "type": ["object", "null"],

@@ -45,8 +45,8 @@
   of personal data.
 - Game servers hold no database, Kafka or storage passwords; plugins only talk to a gateway. Secrets live in a
   self-hosted Infisical.
-- Optional metrics, logs and traces in Grafana, optional daily backups to a bucket of your own with a tested restore,
-  and automatic cleanup of old data.
+- Optional metrics, logs, traces and alerts in Grafana, [optional backups](docs/runbooks/backups.md) to a bucket of your
+  own with a tested restore, and automatic cleanup of old data.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-network-dark.png">

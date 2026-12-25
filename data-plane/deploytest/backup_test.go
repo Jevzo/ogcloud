@@ -2,6 +2,7 @@ package deploytest
 
 import (
 	"fmt"
+	"os"
 	"reflect"
 	"slices"
 	"strconv"
@@ -61,9 +62,12 @@ func TestBackupsStayOffUnlessEnabled(t *testing.T) {
 	}
 }
 
-// The template copy runs daily with both buckets' credentials and the backups' retention in days (D-0166).
-func TestTemplatesAreCopiedDaily(t *testing.T) {
+// The template copy runs every hour (D-0336) with both buckets' credentials and the backups' retention in days (D-0166).
+func TestTemplatesAreCopiedEveryHour(t *testing.T) {
 	job := render(t, hetznerValues).find(t, "CronJob", "ogcloud-backup-templates")
+	if schedule := str(job, "spec", "schedule"); schedule != "30 * * * *" {
+		t.Errorf("the copy runs at %q, want every hour", schedule)
+	}
 	container := firstContainer(t, job)
 	if args := stringList(get(container, "args")); !slices.Equal(args, []string{"templates"}) {
 		t.Errorf("the job runs %v", args)
@@ -204,6 +208,32 @@ func TestARestoreStopsAtItsTargetTime(t *testing.T) {
 	} {
 		if _, err := restore(args...); err == nil {
 			t.Errorf("%v renders, want it refused", args)
+		}
+	}
+}
+
+// The controller watches the backups the chart makes, by the names it gives them (D-0336).
+func TestTheControllerWatchesTheBackups(t *testing.T) {
+	watched := func(values string) map[string]any {
+		settings, _ := get(controllerSettings(t, render(t, values)), "ogcloud", "controller", "backups").(map[string]any)
+		return settings
+	}
+	if off := watched(minikubeValues); off["enabled"] != false {
+		t.Errorf("without backups the controller watches %v", off)
+	}
+	want := map[string]any{"enabled": true, "database-max-age": "2d", "templates-max-age": "3h"}
+	if on := watched(hetznerValues); !reflect.DeepEqual(on, want) {
+		t.Errorf("the controller watches %v, want %v", on, want)
+	}
+	source, err := os.ReadFile("../../control-plane/controller/src/main/kotlin/io/ogwars/cloud/controller/config/BackupProperties.kt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	objects := render(t, hetznerValues)
+	for kind, name := range map[string]string{"Cluster": "ogcloud-postgres", "CronJob": "ogcloud-backup-templates"} {
+		objects.find(t, kind, name)
+		if !strings.Contains(string(source), `"`+name+`"`) {
+			t.Errorf("the controller does not look for the %s %s", kind, name)
 		}
 	}
 }

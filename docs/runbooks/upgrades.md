@@ -142,6 +142,8 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
   flag's name.
 - Upgrading from 2.0.0-alpha.12 or older: the chart refuses values it does not know, which it ignored before, and times in
   `retention` without a unit. The switches for an external PostgreSQL, Kafka or Valkey, which never worked, are gone (D-0334).
+- Upgrading from 2.0.0-alpha.12 or older: with backups on, the templates are copied every hour instead of once a day, and
+  the dashboard and Prometheus say when a backup fails or stays away ([backups](backups.md), D-0336).
 - Upgrading a k3s install (`deploy/k3s/install.sh`) from 2.0.0-alpha.10 or older: Traefik's and the load balancer's
   Services no longer open node ports, which answered from the internet past `ufw` (D-0290). Kubernetes keeps the ports
   a Service already has, so close them once, after the upgrade:
@@ -159,7 +161,7 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
 - Rolling the chart back with Helm is safe only if no migration ran. Otherwise, restore the backup from above into a fresh
   install, as the restore drill does (`mise run test:restore`), with `restore.targetTime` set to the time you noted (D-0336).
   Without it PostgreSQL replays everything up to the last moment, the migration included. The templates come back from
-  their own copies, as they were last.
+  their own copies, as they were last. [The backup runbook](backups.md) has the steps.
 - The seed (Infisical's first admin, the Cloudflare token, the backup target's keys) is the Secret `ogcloud-seed`
   that the installer applies, never a chart value (D-0188). A release installed before that kept the seed in its
   values, so Helm's release history (`sh.helm.release.v1.ogcloud.*` in the release namespace) still holds it until

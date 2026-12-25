@@ -1,5 +1,5 @@
 {{- /*
-The template archives' copy (D-0166): daily, after PostgreSQL's base backup, `backup templates` copies new archives
+The template archives' copy (D-0166): every hour, `backup templates` copies new archives
 from the data bucket into the backup target and prunes copies of deleted ones after retention.backups (D-0043).
 */}}
 {{- if .Values.backup.enabled }}

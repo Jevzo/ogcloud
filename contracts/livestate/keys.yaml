@@ -89,6 +89,9 @@ keys:
   - name: unsavedWorld
     pattern: unsaved-world:{groupId:group}
     doc: The STATIC server that ended without saving its files; no ttl, the group's next push or its purge clears it (D-0320).
+  - name: problem
+    pattern: problem:{name:string}
+    doc: Something wrong with the platform itself, since when and in detail; it expires unless it is reported again (D-0336).
   - name: rotatedRefreshToken
     pattern: oauth:rotated:{tokenHash:string}
     doc: A rotated refresh token, by SHA-256 hex, with its authorization and when it was swapped; it expires with the token (D-0090, D-0312).

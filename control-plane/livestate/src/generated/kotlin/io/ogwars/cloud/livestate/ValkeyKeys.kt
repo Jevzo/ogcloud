@@ -35,6 +35,8 @@ object ValkeyKeys {
     fun crashLoopPaused(groupId: GroupId) = "crashloop:paused:${groupId}"
     /** The STATIC server that ended without saving its files; no ttl, the group's next push or its purge clears it (D-0320). */
     fun unsavedWorld(groupId: GroupId) = "unsaved-world:${groupId}"
+    /** Something wrong with the platform itself, since when and in detail; it expires unless it is reported again (D-0336). */
+    fun problem(name: String) = "problem:${name}"
     /** A rotated refresh token, by SHA-256 hex, with its authorization and when it was swapped; it expires with the token (D-0090, D-0312). */
     fun rotatedRefreshToken(tokenHash: String) = "oauth:rotated:${tokenHash}"
     /** A token bucket per limited class of request and client address (D-0086) or account (D-0293). */

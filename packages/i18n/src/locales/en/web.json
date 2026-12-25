@@ -166,8 +166,10 @@
   },
   "activity": {
     "alerts": {
+      "arrived": "Since you opened the dashboard",
       "empty": "No alerts",
-      "emptyDescription": "Alerts that arrive while the dashboard is open show here, such as a group that stopped starting servers."
+      "emptyDescription": "Alerts that arrive while the dashboard is open show here, such as a group that stopped starting servers.",
+      "problems": "Needs attention now"
     },
     "audit": {
       "action": "Action",
@@ -216,8 +218,7 @@
     "sections": "Sections",
     "tabs": {
       "alerts": "Alerts",
-      "alertsNew_one": "Alerts ({{count}} new)",
-      "alertsNew_other": "Alerts ({{count}} new)",
+      "alertsWaiting": "Alerts ({{count}})",
       "audit": "Changes",
       "jobs": "Jobs",
       "scaling": "Scaling"
@@ -942,6 +943,40 @@
       "title": "Recent requests"
     },
     "users": "Dashboard users"
+  },
+  "problems": {
+    "DATABASE_NOT_BACKED_UP": {
+      "text": "The last good one is from {{when}}. The backups of ogcloud-postgres and their log say what went wrong.",
+      "title": "The database backup failed or is late"
+    },
+    "HEARTBEATS_STALLED": {
+      "text": "The gateway, Kafka or Valkey holds the reports up. No server is stopped for its silence meanwhile.",
+      "title": "No server reports in any more"
+    },
+    "LOG_NOT_ARCHIVED": {
+      "text": "A restore would lose them. PostgreSQL says: {{detail}}",
+      "title": "New changes in the database are not backed up"
+    },
+    "MESSAGES_LOST": {
+      "text": "The log of the API or the controller says why. The last one came over {{detail}}.",
+      "title": "A command or an event was given up"
+    },
+    "NO_LEADER": {
+      "text": "Servers neither start nor stop until one is. Look at the controller's pods and their log.",
+      "title": "No controller is at work"
+    },
+    "TEMPLATES_GONE": {
+      "text": "None of those backed up before was there any more. Bring them back while the backup still holds its copies.",
+      "title": "The templates disappeared from the storage"
+    },
+    "TEMPLATES_LOST": {
+      "text": "These groups start from an older one, or have none left until you upload it: {{detail}}",
+      "title": "The restore lacked the newest templates"
+    },
+    "TEMPLATES_NOT_BACKED_UP": {
+      "text": "The last good one is from {{when}}. The log of ogcloud-backup-templates says what went wrong.",
+      "title": "The template backup failed or is late"
+    }
   },
   "roles": {
     "builtIn": "Built in",

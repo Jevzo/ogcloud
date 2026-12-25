@@ -39,8 +39,11 @@ class KafkaIntegrationTest {
     private val kafka = KafkaContainer(KAFKA_IMAGE).also { it.start() }
     private val settings = KafkaSettings(kafka.bootstrapServers, clientId = "test")
     private val failedAttempts = LinkedBlockingQueue<FailedAttempt>()
+    private val lostRecords = LinkedBlockingQueue<String>()
     private val components =
-        KafkaComponents(settings, listOf(OutageDetector { it is DependencyAway })) { failedAttempts.add(it) }
+        KafkaComponents(settings, listOf(OutageDetector { it is DependencyAway }), { lostRecords.add(it) }) {
+            failedAttempts.add(it)
+        }
     private val template: KafkaTemplate<String, ByteArray> = components.template()
     private val publisher = EventPublisher(template)
     private val ids = AtomicLong()
@@ -54,6 +57,7 @@ class KafkaIntegrationTest {
     fun stopListeners() {
         containers.forEach { it.stop() }
         containers.clear()
+        lostRecords.clear()
     }
 
     @AfterAll
@@ -124,6 +128,7 @@ class KafkaIntegrationTest {
         val parked = readOne(KafkaTopics.SERVER_COMMAND_DLT, sent.serverId).shouldNotBeNull()
         ServerCommand.parseFrom(parked) shouldBe sent
         attempts.get() shouldBe fastRetry.maxAttempts
+        lostRecords.poll(WAIT_SECONDS, TimeUnit.SECONDS) shouldBe KafkaTopics.SERVER_COMMAND
     }
 
     // An admin's stop was answered with 202, so it may not vanish because Valkey was failing over (D-0327).
@@ -166,6 +171,7 @@ class KafkaIntegrationTest {
         template.send(KafkaTopics.SERVER_LIFECYCLE, "healthy", byteArrayOf()).get()
 
         processed.poll(WAIT_SECONDS, TimeUnit.SECONDS) shouldBe "healthy"
+        lostRecords.poll(WAIT_SECONDS, TimeUnit.SECONDS) shouldBe KafkaTopics.SERVER_LIFECYCLE
     }
 
     @Test

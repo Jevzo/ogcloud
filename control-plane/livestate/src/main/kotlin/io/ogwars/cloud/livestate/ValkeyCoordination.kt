@@ -2,11 +2,14 @@ package io.ogwars.cloud.livestate
 
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.problem.PlatformProblem
+import io.ogwars.cloud.domain.problem.StandingProblem
 import io.ogwars.cloud.domain.store.CrashFailureStore
 import io.ogwars.cloud.domain.store.Lock
 import io.ogwars.cloud.domain.store.LockManager
 import io.ogwars.cloud.domain.store.OneTimeKind
 import io.ogwars.cloud.domain.store.OneTimeStore
+import io.ogwars.cloud.domain.store.ProblemStore
 import io.ogwars.cloud.domain.store.RateDecision
 import io.ogwars.cloud.domain.store.RateLimit
 import io.ogwars.cloud.domain.store.RateLimiter
@@ -135,6 +138,41 @@ class ValkeyUnsavedWorldStore(
 
     override fun clear(groupId: GroupId) {
         valkey.sync().del(ValkeyKeys.unsavedWorld(groupId))
+    }
+}
+
+class ValkeyProblemStore(
+    private val valkey: ValkeyConnection,
+) : ProblemStore {
+    override fun report(
+        problem: PlatformProblem,
+        detail: String,
+        at: Instant,
+        keep: Duration,
+    ) {
+        valkey.evalLong(
+            LuaScripts.REPORT_PROBLEM,
+            listOf(ValkeyKeys.problem(problem.name)),
+            at.toEpochMilli().toString().utf8(),
+            detail.utf8(),
+            keep.millisArg(),
+        )
+    }
+
+    override fun clear(problem: PlatformProblem) {
+        valkey.sync().del(ValkeyKeys.problem(problem.name))
+    }
+
+    override fun standing(): List<StandingProblem> =
+        PlatformProblem.entries.mapNotNull { problem ->
+            val (since, detail) =
+                valkey.sync().hmget(ValkeyKeys.problem(problem.name), SINCE, DETAIL).map { it.getValueOrElse(null) }
+            since?.let { StandingProblem(problem, Instant.ofEpochMilli(it.utf8().toLong()), detail?.utf8().orEmpty()) }
+        }
+
+    private companion object {
+        const val SINCE = "since"
+        const val DETAIL = "detail"
     }
 }
 

@@ -384,6 +384,8 @@ backup:
   serverName: ogcloud-postgres
   # CloudNativePG's six-field cron, seconds first: daily at 03:00.
   schedule: "0 0 3 * * *"
+  # The dashboard and Prometheus report a base backup older than this (D-0336); more than the schedule's distance.
+  maxAge: 2d
   s3:
     endpoint: ""
     region: ""
@@ -392,9 +394,10 @@ backup:
     cidrs: []
     port: 443
     pathStyle: false
-  # The template archives' daily copy, after PostgreSQL's base backup.
+  # The template archives' copy, every hour (D-0336), and how old the last one may be.
   templates:
-    schedule: "30 3 * * *"
+    schedule: "30 * * * *"
+    maxAge: 3h
     resources:
       requests:
         cpu: 50m

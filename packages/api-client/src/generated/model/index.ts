@@ -79,6 +79,8 @@ export * from './playerKnownParams.ts';
 export * from './playerOnlineParams.ts';
 export * from './playerSummary.ts';
 export * from './playerView.ts';
+export * from './problemView.ts';
+export * from './problemViewKind.ts';
 export * from './promoteRequest.ts';
 export * from './rankDisplayView.ts';
 export * from './rankView.ts';

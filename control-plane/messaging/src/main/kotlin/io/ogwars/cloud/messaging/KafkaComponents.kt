@@ -138,12 +138,14 @@ class FailedAttempt(
 )
 
 /**
- * Builds producers and listener containers with OgCloud's delivery guarantees. [failed] hears every failed delivery
- * that will be retried, which for topics without a dead-letter topic may be forever; it logs them by default.
+ * Builds producers and listener containers with OgCloud's delivery guarantees. [lost] hears the topic of every record a
+ * listener gives up on. [failed] hears every failed delivery that will be retried, which for topics without a
+ * dead-letter topic may be forever; it logs them by default.
  */
 class KafkaComponents(
     private val settings: KafkaSettings,
     dependencies: List<OutageDetector> = emptyList(),
+    private val lost: (String) -> Unit = {},
     private val failed: (FailedAttempt) -> Unit = ::logFailedAttempt,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -259,6 +261,7 @@ class KafkaComponents(
                         error,
                     )
                 }
+                lost(record.topic())
             }
         return DefaultErrorHandler(recoverer, backOff(retry, retry.maxAttempts)).apply {
             addNotRetryableExceptions(NonRetryableEventException::class.java)

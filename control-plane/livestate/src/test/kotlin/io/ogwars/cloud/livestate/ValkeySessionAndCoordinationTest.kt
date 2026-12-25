@@ -2,6 +2,8 @@ package io.ogwars.cloud.livestate
 
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.problem.PlatformProblem
+import io.ogwars.cloud.domain.problem.StandingProblem
 import io.ogwars.cloud.domain.session.OnlineFilter
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.OneTimeKind
@@ -187,6 +189,32 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
 
         unsaved.clear(smp)
         unsaved.isMarked(smp) shouldBe false
+    }
+
+    @Test
+    fun `a problem keeps its beginning while it is reported, and expires`() {
+        val problems = ValkeyProblemStore(valkey)
+        problems.standing() shouldBe emptyList()
+
+        problems.report(PlatformProblem.MESSAGES_LOST, "ogcloud.server.command", NOW, Duration.ofHours(1))
+        problems.report(
+            PlatformProblem.MESSAGES_LOST,
+            "ogcloud.config.changed",
+            NOW.plusSeconds(5),
+            Duration.ofHours(24),
+        )
+        problems.report(PlatformProblem.HEARTBEATS_STALLED, "", NOW, Duration.ofMinutes(1))
+
+        problems.standing() shouldContainExactly
+            listOf(
+                StandingProblem(PlatformProblem.HEARTBEATS_STALLED, NOW, ""),
+                StandingProblem(PlatformProblem.MESSAGES_LOST, NOW, "ogcloud.config.changed"),
+            )
+        val left = Duration.ofMillis(valkey.sync().pttl(ValkeyKeys.problem(PlatformProblem.MESSAGES_LOST.name)))
+        (left > Duration.ofHours(23) && left <= Duration.ofHours(24)) shouldBe true
+
+        problems.clear(PlatformProblem.HEARTBEATS_STALLED)
+        problems.standing().map { it.problem } shouldContainExactly listOf(PlatformProblem.MESSAGES_LOST)
     }
 
     @Test

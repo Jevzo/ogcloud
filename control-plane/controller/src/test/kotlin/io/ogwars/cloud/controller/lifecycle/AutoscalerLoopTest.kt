@@ -100,6 +100,7 @@ class AutoscalerLoopTest {
             f.pods,
             f.refusals,
             f.events,
+            f.problems,
             f.properties,
             f.clock,
             SimpleMeterRegistry(),

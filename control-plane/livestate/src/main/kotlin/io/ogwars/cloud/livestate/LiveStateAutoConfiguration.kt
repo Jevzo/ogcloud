@@ -6,6 +6,7 @@ import io.ogwars.cloud.domain.store.CrashFailureStore
 import io.ogwars.cloud.domain.store.LoadHistoryStore
 import io.ogwars.cloud.domain.store.LockManager
 import io.ogwars.cloud.domain.store.OneTimeStore
+import io.ogwars.cloud.domain.store.ProblemStore
 import io.ogwars.cloud.domain.store.RateLimiter
 import io.ogwars.cloud.domain.store.ReadModelStore
 import io.ogwars.cloud.domain.store.RotatedTokenStore
@@ -59,6 +60,9 @@ class LiveStateAutoConfiguration {
 
     @Bean
     fun unsavedWorldStore(valkey: ValkeyConnection): UnsavedWorldStore = ValkeyUnsavedWorldStore(valkey)
+
+    @Bean
+    fun problemStore(valkey: ValkeyConnection): ProblemStore = ValkeyProblemStore(valkey)
 
     @Bean
     fun readModelStore(valkey: ValkeyConnection): ReadModelStore = ValkeyReadModelStore(valkey)

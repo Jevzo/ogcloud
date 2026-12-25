@@ -4,6 +4,7 @@ import io.ogwars.cloud.controller.kube.PodGateway
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.group
+import io.ogwars.cloud.domain.problem.PlatformProblem
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
@@ -114,11 +115,13 @@ class DeadlineSweeperTest {
         val a = running(players = 0)
         val b = running(players = 0)
         sweeper.runOnce()
+        f.problems.standing() shouldBe emptyList()
         f.clock.advance(heartbeat.multipliedBy(10))
 
         sweeper.runOnce()
 
         listOf(a, b).map(f::state) shouldBe listOf(ServerState.RUNNING, ServerState.RUNNING)
+        f.problems.standing().map { it.problem } shouldBe listOf(PlatformProblem.HEARTBEATS_STALLED)
     }
 
     @Test
@@ -380,6 +383,7 @@ class DeadlineSweeperTest {
         pods,
         f.refusals,
         events,
+        f.problems,
         f.properties,
         f.clock,
         SimpleMeterRegistry(),

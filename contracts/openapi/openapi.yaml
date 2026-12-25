@@ -3347,14 +3347,44 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ScalingLogView"
+        problems:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProblemView"
       required:
       - eulaAccepted
       - groups
       - maintenance
       - maxPlayers
       - playersOnline
+      - problems
       - recentScaling
       - serversByState
+    ProblemView:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - NO_LEADER
+          - HEARTBEATS_STALLED
+          - MESSAGES_LOST
+          - LOG_NOT_ARCHIVED
+          - DATABASE_NOT_BACKED_UP
+          - TEMPLATES_NOT_BACKED_UP
+          - TEMPLATES_GONE
+          - TEMPLATES_LOST
+        since:
+          type:
+          - string
+          - "null"
+          format: date-time
+        detail:
+          type:
+          - string
+          - "null"
+      required:
+      - kind
     ScalingLogView:
       type: object
       properties:

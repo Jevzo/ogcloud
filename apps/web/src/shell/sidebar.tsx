@@ -101,7 +101,8 @@ function useNavCounts(): Partial<Record<NavItem["path"], string>> {
     query: { enabled, refetchInterval: COUNTS_REFRESH_MS },
   });
   const data = overview.data?.data;
-  const activity = unseen > 0 ? { "/activity": format.number(unseen) } : {};
+  const waiting = unseen + (data?.problems.length ?? 0);
+  const activity = waiting > 0 ? { "/activity": format.number(waiting) } : {};
   if (data === undefined) return activity;
   const servers = Object.values(data.serversByState).reduce(
     (sum, count) => sum + count,

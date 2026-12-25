@@ -2,6 +2,8 @@ package io.ogwars.cloud.domain.store
 
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.overview.LoadSample
+import io.ogwars.cloud.domain.problem.PlatformProblem
+import io.ogwars.cloud.domain.problem.StandingProblem
 import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.session.OnlineFilter
 import io.ogwars.cloud.domain.session.PlayerSession
@@ -135,6 +137,21 @@ interface UnsavedWorldStore {
 
     /** A push saved the group's files, or its volume is gone. */
     fun clear(groupId: GroupId)
+}
+
+/** What is wrong with the platform right now (D-0336): whoever notices reports it, the API reads. */
+interface ProblemStore {
+    /** [problem] stands, since [at] if it is new; it is over once nobody reports it again for [keep]. */
+    fun report(
+        problem: PlatformProblem,
+        detail: String,
+        at: Instant,
+        keep: Duration,
+    )
+
+    fun clear(problem: PlatformProblem)
+
+    fun standing(): List<StandingProblem>
 }
 
 /** The dashboard's 24-hour load history (D-0213): the controller leader records, the API reads. */

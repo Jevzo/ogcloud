@@ -9,6 +9,7 @@ import io.ogwars.cloud.controller.leader.forEachGuarded
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.problem.PlatformProblem
 import io.ogwars.cloud.domain.server.LifecyclePolicy
 import io.ogwars.cloud.domain.server.OverdueAction
 import io.ogwars.cloud.domain.server.Server
@@ -16,6 +17,7 @@ import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.server.TransferTarget
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.NetworkSettingsStore
+import io.ogwars.cloud.domain.store.ProblemStore
 import io.ogwars.cloud.domain.store.ServerStateStore
 import io.fabric8.kubernetes.api.model.Pod
 import io.micrometer.core.instrument.Counter
@@ -39,6 +41,7 @@ class DeadlineSweeper(
     private val pods: PodGateway,
     private val refusals: PodRefusals,
     private val events: ServerEvents,
+    private val problems: ProblemStore,
     private val properties: LifecycleProperties,
     private val clock: Clock,
     private val meters: MeterRegistry,
@@ -127,6 +130,7 @@ class DeadlineSweeper(
                 stallLimit,
             )
             Counter.builder(STALLED_METRIC).register(meters).increment()
+            problems.report(PlatformProblem.HEARTBEATS_STALLED, "", now, STALL_SHOWN)
         }
         return flowing
     }
@@ -216,5 +220,8 @@ class DeadlineSweeper(
 
         /** A stall shows long before the timeout, so a server heard last just before it is never taken for dead. */
         const val STALLS_PER_TIMEOUT = 3L
+
+        /** Several sweeps long, so the dashboard's note does not come and go. */
+        val STALL_SHOWN: Duration = Duration.ofMinutes(1)
     }
 }

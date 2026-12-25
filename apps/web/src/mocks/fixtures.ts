@@ -14,6 +14,7 @@ import type {
   PasskeyView,
   PermissionGroupView,
   PlayerView,
+  ProblemView,
   RoleView,
   RuntimeProfileView,
   ScalingLogView,
@@ -146,7 +147,28 @@ export const overview: OverviewView = {
     },
   ],
   recentScaling: scaling(),
+  problems: [],
 };
+
+/** A network whose backups broke, for the Activity page's screenshots. */
+export const problems: ProblemView[] = [
+  {
+    kind: "HEARTBEATS_STALLED",
+    since: minutesAgo(4),
+    detail: null,
+  },
+  {
+    kind: "LOG_NOT_ARCHIVED",
+    since: minutesAgo(130),
+    detail:
+      "unexpected failure invoking barman-cloud-wal-archive: exit status 4",
+  },
+  {
+    kind: "TEMPLATES_NOT_BACKED_UP",
+    since: minutesAgo(70),
+    detail: minutesAgo(130),
+  },
+];
 
 function scaling(): ScalingLogView[] {
   const entries: [

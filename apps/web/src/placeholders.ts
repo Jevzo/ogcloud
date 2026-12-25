@@ -239,6 +239,7 @@ export const placeholderOverview: OverviewView = {
     { ...placeholderGroupOverview, id: "proxy" },
   ],
   recentScaling: placeholderRows(placeholderScaling, 2),
+  problems: [],
 };
 
 export const placeholderNetwork: NetworkSettingsView = {

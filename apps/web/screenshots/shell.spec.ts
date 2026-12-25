@@ -38,6 +38,8 @@ const PAGES = [
   "/roles/builder",
   "/clients",
   "/clients/oc_2f6b9d1c8e4a",
+  // A platform in trouble.
+  "/activity?section=alerts&problems",
   "/privacy",
   "/account",
 ] as const;
@@ -61,19 +63,21 @@ async function open(page: Page, path: string, theme: string) {
 const slug = (path: string) =>
   path === "/"
     ? "overview"
-    : path.startsWith("/servers/")
-      ? "server"
-      : path.startsWith("/players/")
-        ? "player"
-        : path.startsWith("/npcs/")
-          ? "npc"
-          : path.startsWith("/users/")
-            ? "user"
-            : path.startsWith("/roles/")
-              ? "role"
-              : path.startsWith("/clients/")
-                ? "client"
-                : path.slice(1).replaceAll("/", "-");
+    : path.startsWith("/activity")
+      ? "alerts"
+      : path.startsWith("/servers/")
+        ? "server"
+        : path.startsWith("/players/")
+          ? "player"
+          : path.startsWith("/npcs/")
+            ? "npc"
+            : path.startsWith("/users/")
+              ? "user"
+              : path.startsWith("/roles/")
+                ? "role"
+                : path.startsWith("/clients/")
+                  ? "client"
+                  : path.slice(1).replaceAll("/", "-");
 
 for (const theme of THEMES) {
   for (const viewport of VIEWPORTS) {

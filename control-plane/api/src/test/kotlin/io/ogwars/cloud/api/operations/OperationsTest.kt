@@ -10,17 +10,21 @@ import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.overview.GroupLoad
 import io.ogwars.cloud.domain.overview.LoadHistory
 import io.ogwars.cloud.domain.overview.LoadSample
+import io.ogwars.cloud.domain.problem.PlatformProblem
 import io.ogwars.cloud.domain.scaling.ScalingAction
 import io.ogwars.cloud.domain.scaling.ScalingLogEntry
 import io.ogwars.cloud.domain.scaling.ScalingReason
 import io.ogwars.cloud.domain.server.server
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.LoadHistoryStore
+import io.ogwars.cloud.domain.store.ProblemStore
 import io.ogwars.cloud.domain.store.ScalingLogStore
 import io.ogwars.cloud.domain.store.ServerStateStore
 import io.ogwars.cloud.domain.store.UnsavedWorldStore
 import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.BuiltInRole
+import io.ogwars.cloud.livestate.ValkeyConnection
+import io.ogwars.cloud.livestate.ValkeyKeys
 import io.ogwars.cloud.messaging.KafkaTopics
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
@@ -47,6 +51,8 @@ class OperationsTest(
     @Autowired private val scaling: ScalingLogStore,
     @Autowired private val history: LoadHistoryStore,
     @Autowired private val unsaved: UnsavedWorldStore,
+    @Autowired private val problems: ProblemStore,
+    @Autowired private val valkey: ValkeyConnection,
     @Value("\${ogcloud.kafka.bootstrap-servers}") kafka: String,
 ) {
     private val oauth = OAuthHttp(port)
@@ -207,6 +213,27 @@ class OperationsTest(
         group["points"] shouldBe
             listOf(mapOf("at" to now.minusSeconds(60).toString(), "players" to PLAYERS, "running" to 2))
         oauth.call("GET", "$OVERVIEW/history?groupId=missing-group", admin).statusCode() shouldBe NOT_FOUND
+    }
+
+    @Test
+    fun `the overview shows what keeps the platform from working, a missing leader included`() {
+        val standing = {
+            (oauth.json(oauth.call("GET", OVERVIEW, admin))["problems"] as List<*>).map { it as Map<*, *> }
+        }
+        val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
+        // The leader samples the load once a minute; here nobody ever did, then nobody lately, then somebody did.
+        valkey.sync().del(ValkeyKeys.LOAD_HISTORY)
+        standing() shouldBe listOf(mapOf("kind" to "NO_LEADER", "since" to null, "detail" to null))
+        val lastSeen = now.minus(Duration.ofMinutes(10))
+        history.record(LoadSample(lastSeen, 0, emptyMap()), LoadHistory.KEPT)
+        standing() shouldBe listOf(mapOf("kind" to "NO_LEADER", "since" to "$lastSeen", "detail" to null))
+        history.record(LoadSample(now, 0, emptyMap()), LoadHistory.KEPT)
+        standing() shouldBe emptyList()
+
+        problems.report(PlatformProblem.MESSAGES_LOST, KafkaTopics.JOB_REQUESTED, now, Duration.ofMinutes(1))
+        val lost = mapOf("kind" to "MESSAGES_LOST", "since" to "$now", "detail" to KafkaTopics.JOB_REQUESTED)
+        standing() shouldBe listOf(lost)
+        problems.clear(PlatformProblem.MESSAGES_LOST)
     }
 
     @Test

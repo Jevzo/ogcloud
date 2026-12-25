@@ -23,6 +23,14 @@ internal object LuaScripts {
         return 1
     """
 
+    /** KEYS: problem. ARGV: since, detail, ttl ms. A problem that stands already keeps its since. */
+    const val REPORT_PROBLEM = """
+        redis.call('HSETNX', KEYS[1], 'since', ARGV[1])
+        redis.call('HSET', KEYS[1], 'detail', ARGV[2])
+        redis.call('PEXPIRE', KEYS[1], ARGV[3])
+        return 1
+    """
+
     /** KEYS: record. ARGV: expected revision, data, ttl ms. Returns 1 if replaced. */
     const val COMPARE_AND_SET = """
         local rev = redis.call('HGET', KEYS[1], 'rev')
