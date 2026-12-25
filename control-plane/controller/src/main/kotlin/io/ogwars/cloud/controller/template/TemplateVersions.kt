@@ -14,6 +14,7 @@ import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.store.ReadModelStore
 import io.ogwars.cloud.domain.store.ServerStateStore
 import io.ogwars.cloud.domain.store.TemplateVersionStore
+import io.ogwars.cloud.domain.store.UnsavedWorldStore
 import io.ogwars.cloud.domain.template.TemplateKeys
 import io.ogwars.cloud.domain.template.TemplatePromotion
 import io.ogwars.cloud.domain.template.TemplateSource
@@ -37,6 +38,7 @@ class TemplateVersions(
     private val groups: GroupStore,
     private val templates: TemplateVersionStore,
     private val readModels: ReadModelStore,
+    private val unsaved: UnsavedWorldStore,
     private val pods: PodGateway,
     private val ids: IdGenerator,
     private val clock: Clock,
@@ -62,35 +64,45 @@ class TemplateVersions(
         }
         require(sizeBytes > 0) { "An upload must not be empty" }
         val group = groups.find(groupId)?.value ?: throw NoSuchElementException("Group $groupId no longer exists")
-        templates.findByGroup(groupId).find { it.objectKey == objectKey }?.let {
-            return RegisteredVersion(
-                it.id,
-                group.activeTemplateVersionId == it.id,
-            )
-        }
-        val version =
-            TemplateVersion(
-                ids.next(),
-                group.id,
-                objectKey,
-                sha256,
-                sizeBytes,
-                TemplateSource.PUSH,
-                AGENT,
-                clock.instant(),
-            )
-        return add(group, version)
+        val known = templates.findByGroup(groupId).find { it.objectKey == objectKey }
+        val registered =
+            if (known != null) {
+                resume(group, known)
+            } else {
+                add(
+                    group,
+                    TemplateVersion(
+                        ids.next(),
+                        group.id,
+                        objectKey,
+                        sha256,
+                        sizeBytes,
+                        TemplateSource.PUSH,
+                        AGENT,
+                        clock.instant(),
+                    ),
+                )
+            }
+        // What the group's volume held is stored now (D-0320).
+        unsaved.clear(groupId)
+        return registered
     }
 
-    /**
-     * The version an earlier attempt of the import job [jobId] added, promoted now if that attempt did not get to it. A
-     * version that came after it stays: a STATIC server's push holds newer world data (D-0123).
-     */
+    /** The version an earlier attempt of the import job [jobId] added; null if it did not get that far. */
     fun imported(
         group: Group,
         jobId: UUID,
-    ): RegisteredVersion? {
-        val version = templates.find(jobId) ?: return null
+    ): RegisteredVersion? = templates.find(jobId)?.let { resume(group, it) }
+
+    /**
+     * [version] is there already, and is promoted now if the attempt that added it did not get to it. A version that came
+     * after it stays: a STATIC server's push holds newer world data (D-0123).
+     */
+    private fun resume(
+        group: Group,
+        version: TemplateVersion,
+    ): RegisteredVersion {
+        if (group.activeTemplateVersionId == version.id) return RegisteredVersion(version.id, true)
         val newest = templates.findByGroup(group.id).maxBy { it.createdAt }
         return if (newest.id == version.id) activate(group, version.id) else RegisteredVersion(version.id, false)
     }

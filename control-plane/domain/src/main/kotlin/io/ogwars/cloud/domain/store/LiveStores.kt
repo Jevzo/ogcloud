@@ -120,6 +120,20 @@ interface CrashFailureStore {
     fun clear(groupId: GroupId)
 }
 
+/** STATIC groups whose volume holds files that no push saved, so another template does not replace them (D-0320). */
+interface UnsavedWorldStore {
+    /** Remembers that [serverId] ended without a save; false when that is known already. */
+    fun mark(
+        groupId: GroupId,
+        serverId: UUID,
+    ): Boolean
+
+    fun isMarked(groupId: GroupId): Boolean
+
+    /** A push saved the group's files, or its volume is gone. */
+    fun clear(groupId: GroupId)
+}
+
 /** The dashboard's 24-hour load history (D-0213): the controller leader records, the API reads. */
 interface LoadHistoryStore {
     /** Adds [sample] and forgets samples older than [kept] before it. */

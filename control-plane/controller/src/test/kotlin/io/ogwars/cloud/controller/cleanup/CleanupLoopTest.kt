@@ -77,6 +77,7 @@ class CleanupLoopTest {
         template(smp.id, age = Duration.ofDays(1))
         f.pods.ensureVolumeClaim(claims.staticVolumeClaim(smp))
         readModels.put(ReadModelKind.GROUP, "smp", byteArrayOf(1))
+        f.unsaved.mark(smp.id, UUID.randomUUID())
         f.groupStore.softDelete(smp.id, f.clock.instant())
         f.clock.advance(Duration.ofDays(8))
 
@@ -86,6 +87,7 @@ class CleanupLoopTest {
         objects.objects shouldBe emptyMap()
         f.pods.claims shouldBe emptyList()
         readModels.get(ReadModelKind.GROUP, "smp") shouldBe null
+        f.unsaved.isMarked(smp.id) shouldBe false
     }
 
     @Test
@@ -209,6 +211,7 @@ class CleanupLoopTest {
             f.servers,
             jobs,
             readModels,
+            f.unsaved,
             f.pods,
             CleanupProperties(dryRun = dryRun),
             f.clock,

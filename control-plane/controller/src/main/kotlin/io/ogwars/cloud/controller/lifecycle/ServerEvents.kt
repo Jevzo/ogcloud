@@ -36,6 +36,12 @@ interface ServerEvents {
         failures: Int,
     )
 
+    fun saveFailed(
+        groupId: GroupId,
+        serverId: UUID,
+        reason: String,
+    )
+
     fun scalingDecided(entry: ScalingLogEntry)
 }
 
@@ -100,15 +106,38 @@ class KafkaServerEvents(
     override fun crashLoopPaused(
         groupId: GroupId,
         failures: Int,
+    ) = alert(
+        groupId,
+        AlertSeverity.ALERT_SEVERITY_CRITICAL,
+        CRASH_LOOP_PAUSED,
+        mapOf("failures" to failures.toString()),
+    )
+
+    override fun saveFailed(
+        groupId: GroupId,
+        serverId: UUID,
+        reason: String,
+    ) = alert(
+        groupId,
+        AlertSeverity.ALERT_SEVERITY_WARNING,
+        SAVE_FAILED,
+        mapOf("serverId" to serverId.toString(), "reason" to reason),
+    )
+
+    private fun alert(
+        groupId: GroupId,
+        severity: AlertSeverity,
+        kind: String,
+        attributes: Map<String, String>,
     ) {
         val event =
             AlertRaised
                 .newBuilder()
                 .setMetadata(metadata.create(SYSTEM))
                 .setSubjectId(groupId.value)
-                .setSeverity(AlertSeverity.ALERT_SEVERITY_CRITICAL)
-                .setKind(CRASH_LOOP_PAUSED)
-                .putAttributes("failures", failures.toString())
+                .setSeverity(severity)
+                .setKind(kind)
+                .putAllAttributes(attributes)
                 .build()
         publisher.publish(KafkaTopics.ALERT_RAISED, groupId.value, event)
     }
@@ -129,5 +158,6 @@ class KafkaServerEvents(
     private companion object {
         val SYSTEM = Actor.system("controller")
         const val CRASH_LOOP_PAUSED = "group.crash-loop-paused"
+        const val SAVE_FAILED = "group.save-failed"
     }
 }

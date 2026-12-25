@@ -15,6 +15,7 @@ import io.ogwars.cloud.domain.store.ReadModelStore
 import io.ogwars.cloud.domain.store.RotatedToken
 import io.ogwars.cloud.domain.store.RotatedTokenStore
 import io.ogwars.cloud.domain.store.ScalingCooldownStore
+import io.ogwars.cloud.domain.store.UnsavedWorldStore
 import io.lettuce.core.ScanArgs
 import io.lettuce.core.ScanCursor
 import io.lettuce.core.SetArgs
@@ -112,6 +113,24 @@ class ValkeyCrashFailureStore(
 
     private companion object {
         val PAUSED = "1".utf8()
+    }
+}
+
+class ValkeyUnsavedWorldStore(
+    private val valkey: ValkeyConnection,
+) : UnsavedWorldStore {
+    override fun mark(
+        groupId: GroupId,
+        serverId: UUID,
+    ): Boolean {
+        val server = serverId.toString()
+        return valkey.sync().setGet(ValkeyKeys.unsavedWorld(groupId), server.utf8())?.utf8() != server
+    }
+
+    override fun isMarked(groupId: GroupId): Boolean = valkey.sync().exists(ValkeyKeys.unsavedWorld(groupId)) == 1L
+
+    override fun clear(groupId: GroupId) {
+        valkey.sync().del(ValkeyKeys.unsavedWorld(groupId))
     }
 }
 

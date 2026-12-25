@@ -29,7 +29,13 @@ data class PodProperties(
     val gamePool: GamePool? = null,
     val priorityClasses: PriorityClasses = PriorityClasses(),
 ) {
+    /** A push gives up a moment before its pod is killed, so that the pod still says why. */
+    val pushTimeout: Duration get() = terminationGracePeriod - PUSH_RESERVE
+
     init {
+        require(
+            terminationGracePeriod > PUSH_RESERVE,
+        ) { "terminationGracePeriod must be over ${PUSH_RESERVE.seconds}s" }
         require(gatewayTokenTtl >= MIN_TOKEN_TTL) { "gatewayTokenTtl must be at least 10 minutes (Kubernetes minimum)" }
     }
 
@@ -49,5 +55,6 @@ data class PodProperties(
 
     private companion object {
         val MIN_TOKEN_TTL: Duration = Duration.ofMinutes(10)
+        val PUSH_RESERVE: Duration = Duration.ofSeconds(10)
     }
 }

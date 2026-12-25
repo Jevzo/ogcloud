@@ -299,6 +299,7 @@ function stateOf(view: GroupView): GroupOverview {
     type: view.type,
     maintenance: view.settings.maintenance,
     crashLoopPaused: false,
+    saveFailed: false,
     ...NO_LOAD,
   };
 }

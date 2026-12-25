@@ -11,6 +11,7 @@ export interface GroupOverview {
   type: GroupOverviewType;
   maintenance: boolean;
   crashLoopPaused: boolean;
+  saveFailed: boolean;
   running: number;
   pending: number;
   players: number;

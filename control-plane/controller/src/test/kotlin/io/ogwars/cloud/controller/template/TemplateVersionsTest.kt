@@ -20,7 +20,16 @@ class TemplateVersionsTest {
     private val store = InMemoryTemplateVersionStore()
     private val readModels = ValkeyReadModelStore(TestValkey.connection)
     private val versions =
-        TemplateVersions(f.servers, f.groupStore, store, readModels, f.pods, { UUID.randomUUID() }, f.clock)
+        TemplateVersions(
+            f.servers,
+            f.groupStore,
+            store,
+            readModels,
+            f.unsaved,
+            f.pods,
+            { UUID.randomUUID() },
+            f.clock,
+        )
 
     @Test
     fun `a STATIC server's push becomes the group's active template`() {
@@ -47,6 +56,17 @@ class TemplateVersionsTest {
     }
 
     @Test
+    fun `a push makes up for a save that failed`() {
+        val server = f.request(smp)
+        f.unsaved.mark(smp.id, UUID.randomUUID())
+        val key = key("smp")
+
+        versions.register(server, key, SHA, 1024)
+
+        f.unsaved.isMarked(smp.id) shouldBe false
+    }
+
+    @Test
     fun `a retried registration returns the first version`() {
         val server = f.request(bedwars)
         val key = key("bedwars")
@@ -55,6 +75,21 @@ class TemplateVersionsTest {
 
         versions.register(server, key, SHA, 1).id shouldBe first.id
         store.findByGroup(bedwars.id).size shouldBe 1
+    }
+
+    @Test
+    fun `a retry promotes a push whose first registration broke off before that`() {
+        val server = f.request(smp)
+        val key = key("smp")
+        val first = versions.register(server, key, SHA, 1)
+        f.groupStore.update(0, smp)
+
+        versions.register(server, key, SHA, 1) shouldBe RegisteredVersion(first.id, promoted = true)
+
+        f.groupStore
+            .find(smp.id)
+            ?.value
+            ?.activeTemplateVersionId shouldBe first.id
     }
 
     @Test

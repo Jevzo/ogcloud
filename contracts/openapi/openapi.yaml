@@ -3246,6 +3246,8 @@ components:
           type: boolean
         crashLoopPaused:
           type: boolean
+        saveFailed:
+          type: boolean
         running:
           type: integer
           format: int32
@@ -3266,6 +3268,7 @@ components:
       - pending
       - players
       - running
+      - saveFailed
       - type
     OverviewView:
       type: object

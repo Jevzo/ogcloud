@@ -103,7 +103,16 @@ class PackImportTest {
     ) {
         private val f = fixture.f
         private val versions =
-            TemplateVersions(f.servers, f.groupStore, store, readModels, f.pods, { UUID.randomUUID() }, f.clock)
+            TemplateVersions(
+                f.servers,
+                f.groupStore,
+                store,
+                readModels,
+                f.unsaved,
+                f.pods,
+                { UUID.randomUUID() },
+                f.clock,
+            )
         private val rules = PackRules(CatalogBundlePlan(RuntimeProperties(), BedrockProperties()), properties)
         val worker =
             PackImportWorker(
@@ -408,7 +417,16 @@ class PackImportTest {
         val f = fixture.f
         f.clock.advance(JobsFixture.TICK)
         val versions =
-            TemplateVersions(f.servers, f.groupStore, store, readModels, f.pods, { UUID.randomUUID() }, f.clock)
+            TemplateVersions(
+                f.servers,
+                f.groupStore,
+                store,
+                readModels,
+                f.unsaved,
+                f.pods,
+                { UUID.randomUUID() },
+                f.clock,
+            )
         val server = f.request(smp)
         val pushed = versions.register(server, TemplateKeys.of(smp.id, UUID.randomUUID()), "a".repeat(64), 1)
 

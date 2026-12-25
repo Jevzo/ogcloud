@@ -11,6 +11,7 @@ import io.ogwars.cloud.domain.store.RotatedTokenStore
 import io.ogwars.cloud.domain.store.ScalingCooldownStore
 import io.ogwars.cloud.domain.store.ServerStateStore
 import io.ogwars.cloud.domain.store.SessionStore
+import io.ogwars.cloud.domain.store.UnsavedWorldStore
 import io.lettuce.core.RedisClient
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.context.properties.EnableConfigurationProperties
@@ -43,6 +44,9 @@ class LiveStateAutoConfiguration {
 
     @Bean
     fun crashFailureStore(valkey: ValkeyConnection): CrashFailureStore = ValkeyCrashFailureStore(valkey)
+
+    @Bean
+    fun unsavedWorldStore(valkey: ValkeyConnection): UnsavedWorldStore = ValkeyUnsavedWorldStore(valkey)
 
     @Bean
     fun readModelStore(valkey: ValkeyConnection): ReadModelStore = ValkeyReadModelStore(valkey)

@@ -224,7 +224,8 @@
   },
   "alerts": {
     "crashLoopPaused": "{{subject}} is paused after repeated failed starts",
-    "other": "{{kind}} on {{subject}}"
+    "other": "{{kind}} on {{subject}}",
+    "saveFailed": "{{subject}} stopped without saving its files: {{reason}}"
   },
   "clients": {
     "columns": {
@@ -366,6 +367,7 @@
       "goneDescription": "It may have been deleted; recently deleted groups are listed under Groups.",
       "liveHidden": "Live servers and players show to roles that can read the overview.",
       "maintenance": "Only players with the bypass permission stay here; everyone else goes to the default group. The autoscaler leaves the group alone until maintenance ends.",
+      "saveFailed": "The last server stopped without saving its files. They are still on the group's volume, and the next server starts from them. A template you choose now comes in once a server has stopped and saved.",
       "sections": "Sections",
       "settings": "Settings",
       "templates": "Templates"

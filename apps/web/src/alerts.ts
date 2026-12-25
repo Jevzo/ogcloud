@@ -31,12 +31,21 @@ export const AlertsContext = createContext<Alerts>({
 });
 
 const CRASH_LOOP_PAUSED = "group.crash-loop-paused";
+const SAVE_FAILED = "group.save-failed";
 
 /** What an alert says, in the catalog's words where its kind has some. */
 export function alertMessage(t: TFunction<"web">, alert: Alert): string {
-  return alert.kind === CRASH_LOOP_PAUSED
-    ? t("alerts.crashLoopPaused", { subject: alert.subjectId })
-    : t("alerts.other", { kind: alert.kind, subject: alert.subjectId });
+  switch (alert.kind) {
+    case CRASH_LOOP_PAUSED:
+      return t("alerts.crashLoopPaused", { subject: alert.subjectId });
+    case SAVE_FAILED:
+      return t("alerts.saveFailed", {
+        subject: alert.subjectId,
+        reason: alert.attributes.reason,
+      });
+    default:
+      return t("alerts.other", { kind: alert.kind, subject: alert.subjectId });
+  }
 }
 
 export function useAlerts(): Alerts {

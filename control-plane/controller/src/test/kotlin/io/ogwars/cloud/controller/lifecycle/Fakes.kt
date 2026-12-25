@@ -76,6 +76,7 @@ class RecordingServerEvents : ServerEvents {
     val requestedGroups = CopyOnWriteArrayList<GroupId>()
     val transfers = CopyOnWriteArrayList<Pair<UUID, TransferTarget>>()
     val pausedGroups = CopyOnWriteArrayList<GroupId>()
+    val failedSaves = CopyOnWriteArrayList<Triple<GroupId, UUID, String>>()
     val scalings = CopyOnWriteArrayList<ScalingLogEntry>()
 
     override fun stateChanged(
@@ -104,6 +105,14 @@ class RecordingServerEvents : ServerEvents {
         failures: Int,
     ) {
         pausedGroups += groupId
+    }
+
+    override fun saveFailed(
+        groupId: GroupId,
+        serverId: UUID,
+        reason: String,
+    ) {
+        failedSaves += Triple(groupId, serverId, reason)
     }
 
     override fun scalingDecided(entry: ScalingLogEntry) {

@@ -174,6 +174,22 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
     }
 
     @Test
+    fun `an unsaved world is remembered until it is saved, and each server's end is new once`() {
+        val unsaved = ValkeyUnsavedWorldStore(valkey)
+        val smp = GroupId("smp")
+        unsaved.isMarked(smp) shouldBe false
+
+        unsaved.mark(smp, UUID(5, 1)) shouldBe true
+        unsaved.mark(smp, UUID(5, 1)) shouldBe false
+        unsaved.mark(smp, UUID(5, 2)) shouldBe true
+        unsaved.isMarked(smp) shouldBe true
+        valkey.sync().pttl(ValkeyKeys.unsavedWorld(smp)) shouldBe -1L
+
+        unsaved.clear(smp)
+        unsaved.isMarked(smp) shouldBe false
+    }
+
+    @Test
     fun `cooldowns, crash failures and read models`() {
         val cooldowns = ValkeyScalingCooldownStore(valkey)
         val failures = ValkeyCrashFailureStore(valkey)

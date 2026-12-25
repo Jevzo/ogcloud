@@ -3,6 +3,7 @@ package io.ogwars.cloud.controller.kube
 import io.ogwars.cloud.controller.config.PodProperties
 import io.ogwars.cloud.controller.leader.LeaderService
 import io.ogwars.cloud.controller.lifecycle.LifecycleService
+import io.ogwars.cloud.controller.lifecycle.UnsavedWorlds
 import io.ogwars.cloud.domain.audit.Actor
 import io.fabric8.kubernetes.api.model.Node
 import io.fabric8.kubernetes.api.model.Pod
@@ -27,6 +28,7 @@ class PodWatcher(
     private val client: KubernetesClient,
     private val settings: PodProperties,
     private val lifecycle: LifecycleService,
+    private val unsaved: UnsavedWorlds,
     private val pods: PodGateway,
 ) : LeaderService,
     ObservedPods {
@@ -89,6 +91,16 @@ class PodWatcher(
         }
     }
 
+    private fun noteUnsaved(
+        pod: Pod,
+        gone: Boolean,
+    ) {
+        val reason = PodObservation.unsavedReason(pod, gone) ?: return
+        val groupId = PodObservation.groupId(pod) ?: return
+        val serverId = PodObservation.serverId(pod) ?: return
+        guarded(pod.metadata.name) { unsaved.ended(groupId, serverId, reason) }
+    }
+
     private fun drainServersOn(node: String) {
         val onNode = current().filter { it.spec?.nodeName == node }
         log.info("Node {} was cordoned; draining {} servers", node, onNode.size)
@@ -111,17 +123,26 @@ class PodWatcher(
     }
 
     private inner class PodHandler : ResourceEventHandler<Pod> {
-        override fun onAdd(pod: Pod) = apply(PodObservation.of(pod), pod)
+        override fun onAdd(pod: Pod) = seen(pod)
 
         override fun onUpdate(
             old: Pod,
             pod: Pod,
-        ) = apply(PodObservation.of(pod), pod)
+        ) = seen(pod)
+
+        private fun seen(pod: Pod) {
+            noteUnsaved(pod, gone = false)
+            apply(PodObservation.of(pod), pod)
+        }
 
         override fun onDelete(
             pod: Pod,
             deletedFinalStateUnknown: Boolean,
-        ) = apply(PodObservation.deleted(pod), pod)
+        ) {
+            // An old state says nothing about a push that may have finished since.
+            if (!deletedFinalStateUnknown) noteUnsaved(pod, gone = true)
+            apply(PodObservation.deleted(pod), pod)
+        }
     }
 
     private inner class NodeHandler : ResourceEventHandler<Node> {

@@ -71,6 +71,7 @@ export const placeholderGroupOverview: GroupOverview = {
   type: "DYNAMIC",
   maintenance: false,
   crashLoopPaused: false,
+  saveFailed: false,
   running: 2,
   pending: 0,
   players: 12,
