@@ -10,7 +10,6 @@ import (
 	"os"
 	"path"
 	"slices"
-	"strings"
 )
 
 // Never pushed: the runtime bundle comes from the controller, the rest is the server's own churn (D-0119), Fabric's
@@ -26,14 +25,8 @@ var (
 type excluder struct{ bundle []string }
 
 func newExcluder(root *os.Root) (excluder, error) {
-	list, err := root.ReadFile(bundleList)
-	if errors.Is(err, fs.ErrNotExist) {
-		return excluder{}, nil
-	}
-	if err != nil {
-		return excluder{}, fmt.Errorf("read bundle list: %w", err)
-	}
-	return excluder{bundle: strings.Fields(string(list))}, nil
+	bundle, err := installedBundle(root)
+	return excluder{bundle: bundle}, err
 }
 
 func (e excluder) excludes(name string, dir bool) bool {

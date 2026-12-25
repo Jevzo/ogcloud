@@ -93,7 +93,7 @@ func (l *Loader) load(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("pod assets: %w", err)
 	}
-	previous, err := l.bundle()
+	previous, err := installedBundle(l.Data)
 	if err != nil {
 		return err
 	}
@@ -146,16 +146,16 @@ func (l *Loader) load(ctx context.Context) error {
 	return nil
 }
 
-// bundle returns the bundle files installed last time, nil if no load got that far.
-func (l *Loader) bundle() ([]string, error) {
-	list, err := l.Data.ReadFile(bundleList)
+// installedBundle returns the bundle files the last load installed, one a line, or nil if no load got that far.
+func installedBundle(root *os.Root) ([]string, error) {
+	list, err := root.ReadFile(bundleList)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("read bundle list: %w", err)
 	}
-	return strings.Fields(string(list)), nil
+	return strings.FieldsFunc(string(list), func(r rune) bool { return r == '\n' }), nil
 }
 
 // permanent tells failures a retry cannot fix from outages.
