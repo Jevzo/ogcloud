@@ -42,6 +42,20 @@ export class SignInRequired extends Error {
   }
 }
 
+/**
+ * The callback belongs to a sign-in of another tab: the API keeps one sign-in per browser, so tabs that ask together
+ * get each other's answers. This tab may ask once more, to land on `returnTo`.
+ */
+export class OtherTabsSignIn extends SignInRequired {
+  readonly returnTo: string;
+
+  constructor(returnTo: string) {
+    super("The sign-in callback belongs to another tab's sign-in");
+    this.name = "OtherTabsSignIn";
+    this.returnTo = returnTo;
+  }
+}
+
 /** The token endpoint answered with something other than tokens or a refusal, such as 429 from its rate limit. */
 export class TokenRequestFailed extends Error {
   readonly status: number;
@@ -79,12 +93,15 @@ export class AuthSession {
     this.deps = deps;
   }
 
-  /** The authorize URL to send the browser to; `returnTo` is where the callback lands afterwards. */
-  async beginSignIn(returnTo: string): Promise<URL> {
+  /**
+   * The authorize URL to send the browser to; `returnTo` is where the callback lands afterwards. A sign-in that is
+   * `repeated` after another tab's answer is not repeated again.
+   */
+  async beginSignIn(returnTo: string, repeated = false): Promise<URL> {
     const { verifier, challenge, state } = await createChallenge(
       this.deps.crypto,
     );
-    this.deps.pending.put({ verifier, state, returnTo });
+    this.deps.pending.put({ verifier, state, returnTo, repeated });
     const url = new URL("/oauth2/authorize", this.config.origin);
     url.search = new URLSearchParams({
       response_type: "code",
@@ -110,11 +127,16 @@ export class AuthSession {
       );
     }
     const code = callback.searchParams.get("code");
+    const state = callback.searchParams.get("state");
     if (
-      pending === undefined ||
-      code === null ||
-      callback.searchParams.get("state") !== pending.state
+      pending !== undefined &&
+      !pending.repeated &&
+      code !== null &&
+      state !== pending.state
     ) {
+      throw new OtherTabsSignIn(pending.returnTo);
+    }
+    if (pending === undefined || code === null || state !== pending.state) {
       throw new SignInRequired(
         "The sign-in callback does not match a sign-in this tab started",
       );

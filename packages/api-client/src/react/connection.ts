@@ -8,16 +8,19 @@ import { type Call, request } from "../request.ts";
 export interface ApiConnection {
   readonly origin?: string;
   readonly accessToken?: () => Promise<string>;
+  /** In place of the browser's own, e.g. to tell a lost connection apart. */
+  readonly fetch?: Call["fetch"];
 }
 
 /** Where and as whom a call on this connection goes, as the generated functions take it. */
 export async function callOptions(
   connection: ApiConnection,
-): Promise<Pick<Call, "origin" | "token">> {
+): Promise<Pick<Call, "origin" | "token" | "fetch">> {
   const token = await connection.accessToken?.();
   return {
     ...(connection.origin === undefined ? {} : { origin: connection.origin }),
     ...(token === undefined ? {} : { token }),
+    ...(connection.fetch === undefined ? {} : { fetch: connection.fetch }),
   };
 }
 

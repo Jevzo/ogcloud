@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   type AuthDependencies,
   AuthSession,
+  OtherTabsSignIn,
   SignInRequired,
   type SignOutChannel,
   TokenRequestFailed,
@@ -207,6 +208,28 @@ test("a callback whose state this tab did not send is refused", async () => {
     ),
     SignInRequired,
   );
+});
+
+// The API remembers one sign-in per browser, so the tab used to sign in may get the other tab's answer.
+test("a callback for another tab's sign-in asks for one repeat, which is refused for good", async () => {
+  const server = new FakeServer();
+  const { session } = setup(server);
+  const elsewhere = new URL(`${CONFIG.redirectUri}?code=abc&state=other-tab`);
+
+  await session.beginSignIn("/groups/lobby");
+  await assert.rejects(
+    session.completeSignIn(elsewhere),
+    (error: unknown) =>
+      error instanceof OtherTabsSignIn && error.returnTo === "/groups/lobby",
+  );
+
+  await session.beginSignIn("/groups/lobby", true);
+  await assert.rejects(
+    session.completeSignIn(elsewhere),
+    (error: unknown) =>
+      error instanceof SignInRequired && !(error instanceof OtherTabsSignIn),
+  );
+  assert.deepEqual(server.requests, []);
 });
 
 test("a sign-in the server turned down says why", async () => {
