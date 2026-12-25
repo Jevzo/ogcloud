@@ -5,6 +5,9 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -59,6 +62,69 @@ func TestPodTokensAreReviewedOnceUntilTheyExpire(t *testing.T) {
 	now = start.Add(time.Minute)
 	if _, err := reviewer.Review(context.Background(), token); err != nil || calls != 2 {
 		t.Errorf("after expiry: calls %d, err %v", calls, err)
+	}
+}
+
+// A pod's server and its template agent present the same token at the same moment.
+func TestConcurrentReviewsOfOneTokenShareARequest(t *testing.T) {
+	const callers = 8
+	var calls atomic.Int32
+	answer := make(chan struct{})
+	client := fake.NewClientset()
+	client.PrependReactor("create", "tokenreviews", func(k8stesting.Action) (bool, runtime.Object, error) {
+		calls.Add(1)
+		<-answer
+		return true, &authenticationv1.TokenReview{Status: authenticationv1.TokenReviewStatus{
+			Authenticated: true, Audiences: []string{"ogcloud-gateway"},
+			User: authenticationv1.UserInfo{Username: "system:serviceaccount:ogcloud-servers:game"},
+		}}, nil
+	})
+	reviewer := NewReviewer(client, "ogcloud-gateway", func() time.Time { return start })
+
+	impatient, cancel := context.WithCancel(context.Background())
+	gaveUp := make(chan error)
+	go func() {
+		_, err := reviewer.Review(impatient, "token")
+		gaveUp <- err
+	}()
+	cancel()
+	if err := <-gaveUp; !errors.Is(err, context.Canceled) {
+		t.Errorf("the impatient caller got %v", err)
+	}
+	results := make(chan error)
+	for range callers {
+		go func() {
+			_, err := reviewer.Review(context.Background(), "token")
+			results <- err
+		}()
+	}
+	close(answer)
+
+	for range callers {
+		if err := <-results; err != nil {
+			t.Errorf("Review: %v", err)
+		}
+	}
+	if calls.Load() != 1 {
+		t.Errorf("calls = %d, want 1", calls.Load())
+	}
+}
+
+// With client-go's own limit of 5 a second, 300 nodes that lost their gateway wait a minute to come back.
+func TestTheClientDoesNotLimitItself(t *testing.T) {
+	kubeconfig := filepath.Join(t.TempDir(), "kubeconfig")
+	content := `{"apiVersion":"v1","kind":"Config","current-context":"c","clusters":[{"name":"c","cluster":` +
+		`{"server":"http://127.0.0.1:1"}}],"contexts":[{"name":"c","context":{"cluster":"c","user":"u"}}],"users":[{"name":"u"}]}`
+	if err := os.WriteFile(kubeconfig, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	client, err := NewClient(kubeconfig)
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+	if limiter := client.AuthenticationV1().RESTClient().GetRateLimiter(); limiter != nil {
+		t.Errorf("the client allows %v requests a second", limiter.QPS())
 	}
 }
 
