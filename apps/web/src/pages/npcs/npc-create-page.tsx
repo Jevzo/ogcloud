@@ -12,6 +12,7 @@ import {
   EditorPage,
   editorAside,
   editorColumns,
+  submitOnce,
 } from "../../editing.tsx";
 import { useFailureToast } from "../../errors.ts";
 import { contractSchema, useAppForm } from "../../form.tsx";
@@ -75,13 +76,7 @@ export function NpcCreatePage() {
   return (
     <EditorPage>
       <PageHeader title={t("npcs.create.title")} />
-      <form
-        className={editorColumns}
-        onSubmit={(event) => {
-          event.preventDefault();
-          void form.handleSubmit();
-        }}
-      >
+      <form className={editorColumns} noValidate onSubmit={submitOnce(form)}>
         <div className="flex min-w-0 flex-col gap-6">
           <NpcFields form={form} fields="settings" groupIds={groupIds} />
           <CreateActions

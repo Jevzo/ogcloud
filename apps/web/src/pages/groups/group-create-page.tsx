@@ -25,17 +25,25 @@ import {
   EditorPage,
   editorAside,
   editorColumns,
+  submitOnce,
 } from "../../editing.tsx";
 import { loadFailure, useFailureToast } from "../../errors.ts";
 import { contractSchema, useAppForm } from "../../form.tsx";
+import { useGoneSignal } from "../../leave-guard.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
 import { useCan } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
+import { UploadGuard } from "../../upload-guard.tsx";
 import { CapacitySummary } from "./capacity-summary.tsx";
 import { newGroupSettings } from "./group-defaults.ts";
 import { GroupSettingsFields } from "./group-settings-fields.tsx";
 import { NewGroupPack } from "./new-group-pack.tsx";
-import { type PackChoice, takesPacks, usePackImport } from "./pack-import.ts";
+import {
+  type PackChoice,
+  packName,
+  takesPacks,
+  usePackImport,
+} from "./pack-import.ts";
 
 const TYPES: readonly GroupViewType[] = ["DYNAMIC", "STATIC", "PROXY"];
 
@@ -50,7 +58,7 @@ export function GroupCreatePage() {
   const runtime = useRuntimeList({ query: { enabled: canReadRuntimes } });
   const profiles = runtime.data?.data ?? [];
   const runtimeFailure =
-    runtime.data === undefined ? loadFailure(runtime) : undefined;
+    runtime.data === undefined ? loadFailure(runtime, t) : undefined;
   const create = useGroupCreate({
     mutation: {
       onSettled: () =>
@@ -69,13 +77,9 @@ export function GroupCreatePage() {
     pack: PackChoice;
   }>();
   const [sent, setSent] = useState<number>();
-  // Leaving the page ends a pack's upload, which nothing would show any more.
-  const leaving = useRef<AbortController>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    leaving.current = controller;
-    return () => controller.abort();
-  }, []);
+  const goneSignal = useGoneSignal();
+  // A ref, since the page moves on by itself as soon as the upload ends.
+  const uploading = useRef(false);
   const packFor = (profileId: string) =>
     picked?.profileId === profileId ? picked.pack : undefined;
 
@@ -103,12 +107,24 @@ export function GroupCreatePage() {
       }
       toast({ message: t("groups.create.done", { id: value.id }) });
       if (pack !== undefined) {
-        // The group exists either way; its templates offer the import again.
-        const left = leaving.current?.signal;
-        await importPack(value.id, pack, setSent, left).catch((error) => {
-          if (left?.aborted !== true) failed(error);
-        });
-        if (left?.aborted === true) return;
+        const gone = goneSignal();
+        uploading.current = pack.from === "file";
+        await importPack(value.id, pack, setSent, gone).catch(
+          (error: unknown) => {
+            if (gone?.aborted !== true) failed(error);
+            // The group exists either way, and its templates offer the import again.
+            else
+              toast({
+                message: t("groups.create.pack.notSent", {
+                  pack: packName(pack),
+                  id: value.id,
+                }),
+                tone: "warning",
+              });
+          },
+        );
+        uploading.current = false;
+        if (gone?.aborted === true) return;
         setSent(undefined);
       }
       void navigate({
@@ -133,13 +149,8 @@ export function GroupCreatePage() {
   return (
     <EditorPage>
       <PageHeader title={t("groups.create.title")} />
-      <form
-        className={editorColumns}
-        onSubmit={(event) => {
-          event.preventDefault();
-          void form.handleSubmit();
-        }}
-      >
+      <UploadGuard when={() => uploading.current} />
+      <form className={editorColumns} noValidate onSubmit={submitOnce(form)}>
         <div className="flex min-w-0 flex-col gap-6">
           {canReadRuntimes ? null : (
             <Note tone="warning" icon={TriangleAlert}>

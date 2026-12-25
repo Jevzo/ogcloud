@@ -19,7 +19,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowUpRight, Plus, Shield, Star } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { monoColumn } from "../../columns.tsx";
+import { monoColumn, RECORD_LINK } from "../../columns.tsx";
 import { loadFailure } from "../../errors.ts";
 import { NameIdDialog } from "../../name-id-dialog.tsx";
 import { useCan } from "../../permissions.ts";
@@ -59,7 +59,7 @@ export function PermissionGroupsPage() {
               <Link
                 to="/permissions/$permissionGroupId"
                 params={{ permissionGroupId: cell.row.original.id }}
-                className="font-label hover:underline"
+                className={RECORD_LINK}
               >
                 {cell.getValue()}
               </Link>
@@ -120,7 +120,7 @@ export function PermissionGroupsPage() {
         <DataTable
           label={t("nav.permissions")}
           data={rows}
-          failure={loadFailure(groups)}
+          failure={loadFailure(groups, t)}
           columns={groupColumns}
           getRowId={(group) => group.id}
           placeholder={placeholderPermissionGroup}

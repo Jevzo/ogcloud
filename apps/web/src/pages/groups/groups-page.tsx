@@ -223,7 +223,7 @@ export function GroupsPage() {
         <DataTable
           label={t("nav.groups")}
           data={shown}
-          failure={loadFailure(groups)}
+          failure={loadFailure(groups, t)}
           columns={groupColumns}
           getRowId={(row) => row.view.id}
           placeholder={PLACEHOLDER_ROW}
@@ -277,7 +277,7 @@ export function GroupsPage() {
                   <Button
                     size="sm"
                     icon={Undo2}
-                    onClick={() => actions.request("restore", group.id)}
+                    onClick={() => actions.request("restore", group)}
                   >
                     {t("groups.actions.restore")}
                   </Button>

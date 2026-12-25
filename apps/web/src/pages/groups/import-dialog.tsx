@@ -34,7 +34,9 @@ export function ImportDialog({
       title={t("templates.import.title")}
       className="w-[min(38rem,calc(100vw-2rem))]"
       submitLabel={submitLabel}
-      disabled={pack === undefined}
+      problems={{
+        pack: pack === undefined ? t("templates.import.pickPack") : undefined,
+      }}
       busy={false}
       onSubmit={() => {
         if (pack === undefined) return;

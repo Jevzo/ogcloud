@@ -1,6 +1,9 @@
 import { cn, type columnsFor } from "@ogcloud/ui";
 import { Ago } from "./ago.tsx";
 
+/** A record's name that leads to its page; the padding makes the line of text a 24 px target without moving it. */
+export const RECORD_LINK = "py-1 font-label hover:underline";
+
 type Columns<T extends object> = ReturnType<typeof columnsFor<T>>;
 
 /** A sortable column of moments, shown as how long ago they were. */

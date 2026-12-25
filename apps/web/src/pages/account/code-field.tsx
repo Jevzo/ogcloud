@@ -1,6 +1,10 @@
-import { Field, Input } from "@ogcloud/ui";
+import { Input } from "@ogcloud/ui";
+import type { TFunction } from "i18next";
+import { CheckedField } from "../../check.tsx";
 
-/** A six-digit code from an authenticator app. */
+const CODE_LENGTH = 6;
+
+/** A six-digit code from an authenticator app; its problem is the form's `code`. */
 export function CodeField({
   label,
   value,
@@ -11,7 +15,7 @@ export function CodeField({
   onChange: (code: string) => void;
 }) {
   return (
-    <Field label={label}>
+    <CheckedField name="code" label={label}>
       {(control) => (
         <Input
           {...control}
@@ -23,8 +27,14 @@ export function CodeField({
           onChange={(event) => onChange(event.target.value.replace(/\D/g, ""))}
         />
       )}
-    </Field>
+    </CheckedField>
   );
 }
 
-export const CODE_LENGTH = 6;
+/** What is wrong with a code before anybody checks it. */
+export function codeProblem(
+  code: string,
+  t: TFunction<"web">,
+): string | undefined {
+  return code.length === CODE_LENGTH ? undefined : t("forms.code");
+}

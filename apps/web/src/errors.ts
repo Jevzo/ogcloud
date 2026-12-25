@@ -1,7 +1,12 @@
 import { ApiError } from "@ogcloud/api-client";
+import { SignInRequired } from "@ogcloud/auth";
 import { type TableFailure, useToast } from "@ogcloud/ui";
+import type { TFunction } from "i18next";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import { signIn } from "./auth.ts";
+import { HttpStatus, statusOf, Unreachable } from "./http.ts";
+import { useSession } from "./session-context.ts";
 
 /** The API's own words for a failure, when it sent a ProblemDetail. */
 export function problemOf(error: unknown): string | undefined {
@@ -10,35 +15,76 @@ export function problemOf(error: unknown): string | undefined {
     : undefined;
 }
 
+/** What kept an answer from coming, for failures the API could not put into words itself. */
+type Cause = "signedOut" | "unreachable" | "tooMany" | "server";
+
+export function causeOf(error: unknown): Cause | undefined {
+  if (error instanceof SignInRequired) return "signedOut";
+  if (error instanceof Unreachable) return "unreachable";
+  const status = statusOf(error) ?? 0;
+  if (status === HttpStatus.TOO_MANY_REQUESTS) return "tooMany";
+  return status >= HttpStatus.SERVER_ERROR ? "server" : undefined;
+}
+
+/** The failure as it was thrown, for whoever looks into it. */
+export function technicalOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 /** Why something failed, as plainly as the error tells. */
-export function messageOf(error: unknown): string {
+export function messageOf(error: unknown, t: TFunction<"web">): string {
+  const cause = causeOf(error);
   return (
-    problemOf(error) ?? (error instanceof Error ? error.message : String(error))
+    problemOf(error) ??
+    (cause === undefined ? technicalOf(error) : t(`errors.cause.${cause}`))
+  );
+}
+
+/** Why an action failed, in the API's own words when it sent a ProblemDetail. */
+export function refusalOf(error: unknown, t: TFunction<"web">): string {
+  const cause = causeOf(error);
+  return (
+    problemOf(error) ??
+    t(cause === undefined ? "errors.action" : `errors.cause.${cause}`)
   );
 }
 
 /** A list's load failure as the data table shows it, or none while the list loaded. */
-export function loadFailure(list: {
-  error: unknown;
-  refetch: () => unknown;
-}): TableFailure | undefined {
+export function loadFailure(
+  list: { error: unknown; refetch: () => unknown },
+  t: TFunction<"web">,
+): TableFailure | undefined {
   if (list.error === null || list.error === undefined) return undefined;
-  return { message: messageOf(list.error), retry: () => void list.refetch() };
+  return {
+    message: messageOf(list.error, t),
+    retry: () => void list.refetch(),
+  };
 }
 
-/** Says why an action failed, in the API's own words when it sent a ProblemDetail, and logs the cause. */
+/**
+ * Says why an action failed and logs the cause. One that finds the login gone offers to sign in rather than leave at once: the page may hold unsaved edits.
+ */
 export function useFailureToast(): (error: unknown) => void {
   const { t } = useTranslation("web");
   const toast = useToast();
+  const session = useSession();
   return useCallback(
     (error: unknown) => {
       console.error("An action failed", error);
       toast({
-        message: problemOf(error) ?? t("errors.action"),
+        message: refusalOf(error, t),
         tone: "danger",
+        ...(causeOf(error) === "signedOut" && session !== null
+          ? {
+              action: {
+                label: t("signIn.action"),
+                onPress: () => void signIn(session),
+              },
+            }
+          : {}),
       });
     },
-    [t, toast],
+    [t, toast, session],
   );
 }
 

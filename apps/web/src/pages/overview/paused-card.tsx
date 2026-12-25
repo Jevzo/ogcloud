@@ -6,7 +6,7 @@ import { useCan } from "../../permissions.ts";
 
 interface PausedCardProps {
   paused: readonly GroupOverview[];
-  onResume: (groupId: string) => void;
+  onResume: (group: GroupOverview) => void;
 }
 
 /** Groups whose servers kept failing to start, each with the way to resume; absent while there are none. */
@@ -24,7 +24,7 @@ export function PausedCard({ paused, onResume }: PausedCardProps) {
             icon={TriangleAlert}
             action={
               canResume ? (
-                <Button size="sm" onClick={() => onResume(group.id)}>
+                <Button size="sm" onClick={() => onResume(group)}>
                   {t("groups.actions.resume")}
                 </Button>
               ) : undefined

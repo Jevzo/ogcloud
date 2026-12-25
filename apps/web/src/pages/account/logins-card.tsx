@@ -54,7 +54,7 @@ export function LoginsCard() {
   const logins = useMeListLogins();
   const revoke = useMeRevokeLogin();
   const [signingOutOthers, setSigningOutOthers] = useState(false);
-  const failure = loadFailure(logins);
+  const failure = loadFailure(logins, t);
   const loading = logins.data === undefined && failure === undefined;
   const list = logins.data?.data ?? (loading ? PLACEHOLDER_LOGINS : []);
   const others = list.filter((login) => !login.current);

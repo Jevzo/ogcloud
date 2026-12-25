@@ -62,7 +62,7 @@ export function RankDialog({ open, onOpenChange, player }: RankDialogProps) {
     chosenGroup ?? known?.permissionGroupId ?? player.permissionGroupId;
   const until =
     chosenEnd === undefined ? endOf(known?.rankExpiresAt) : chosenEnd;
-  const failure = known === undefined ? loadFailure(current) : undefined;
+  const failure = known === undefined ? loadFailure(current, t) : undefined;
   const setRank = useRankSet({
     mutation: {
       onSettled: () =>

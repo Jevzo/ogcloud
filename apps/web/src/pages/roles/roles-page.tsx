@@ -19,7 +19,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowUpRight, KeyRound, Lock, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { monoColumn } from "../../columns.tsx";
+import { monoColumn, RECORD_LINK } from "../../columns.tsx";
 import { loadFailure } from "../../errors.ts";
 import { NameIdDialog } from "../../name-id-dialog.tsx";
 import { useIsOwner } from "../../permissions.ts";
@@ -53,7 +53,7 @@ export function RolesPage() {
             <Link
               to="/roles/$roleId"
               params={{ roleId: cell.row.original.id }}
-              className="font-label hover:underline"
+              className={RECORD_LINK}
             >
               {cell.getValue()}
             </Link>
@@ -100,7 +100,7 @@ export function RolesPage() {
         <DataTable
           label={t("nav.roles")}
           data={roles.data?.data ?? []}
-          failure={loadFailure(roles)}
+          failure={loadFailure(roles, t)}
           columns={roleColumns}
           getRowId={(role) => role.id}
           placeholder={placeholderRole}

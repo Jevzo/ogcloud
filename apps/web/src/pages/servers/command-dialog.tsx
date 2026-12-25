@@ -1,9 +1,10 @@
 import type { ConsoleCommandRequestTarget } from "@ogcloud/api-client";
 import { useCommandRun } from "@ogcloud/api-client/react";
-import { Field, Input, Segmented, useToast } from "@ogcloud/ui";
-import { type FormEvent, useState } from "react";
+import { Input, Segmented, TypedName, useToast } from "@ogcloud/ui";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionDialog, useOnOpen } from "../../action-dialog.tsx";
+import { CheckedField } from "../../check.tsx";
 import { useFailureToast } from "../../errors.ts";
 import { GroupSelectField } from "../groups/group-select-field.tsx";
 
@@ -20,7 +21,10 @@ interface CommandDialogProps {
 
 type Scope = Exclude<ConsoleCommandRequestTarget, "SERVER">;
 
-/** Runs a console command on one server, a group's servers or every server (D-0101); output stays in the logs. */
+/**
+ * Runs a console command on one server, a group's servers or every server (D-0101); output stays in the logs. It starts
+ * without a target, and every server at once needs a typed name (D-0332).
+ */
 export function CommandDialog({
   open,
   onOpenChange,
@@ -29,35 +33,36 @@ export function CommandDialog({
   const { t } = useTranslation("web");
   const toast = useToast();
   const failed = useFailureToast();
-  const [scope, setScope] = useState<Scope>("ALL");
+  const [scope, setScope] = useState<Scope>();
   const [group, setGroup] = useState<string>();
   const [command, setCommand] = useState("");
+  const [typed, setTyped] = useState("");
   useOnOpen(open, () => {
-    setScope("ALL");
+    setScope(undefined);
     setGroup(undefined);
     setCommand("");
+    setTyped("");
   });
   const run = useCommandRun();
+  const choosing = target.kind === "choose";
+  const everywhere = choosing && scope === "ALL";
+  const network = t("network.typed");
 
-  const request =
-    target.kind === "server"
-      ? { target: "SERVER" as const, id: target.id }
-      : scope === "GROUP"
-        ? group === undefined
-          ? undefined
-          : { target: "GROUP" as const, id: group }
-        : { target: "ALL" as const, id: null };
-  const ready = request !== undefined && command.trim() !== "";
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!ready) return;
+  const submit = () => {
+    const receiver =
+      target.kind === "server"
+        ? { target: "SERVER" as const, id: target.id }
+        : scope === "GROUP" && group !== undefined
+          ? { target: "GROUP" as const, id: group }
+          : scope === "ALL"
+            ? { target: "ALL" as const, id: null }
+            : undefined;
+    if (receiver === undefined) return;
     run.mutate(
-      { data: { ...request, command: command.trim() } },
+      { data: { ...receiver, command: command.trim() } },
       {
         onSuccess: () => {
           toast({ message: t("servers.command.sent") });
-          setCommand("");
           onOpenChange(false);
         },
         onError: failed,
@@ -76,53 +81,69 @@ export function CommandDialog({
       }
       description={t("servers.command.description")}
       submitLabel={t("servers.command.submit")}
-      form="console-command"
-      disabled={!ready}
+      onSubmit={submit}
+      problems={{
+        scope:
+          choosing && scope === undefined
+            ? t("servers.command.pickScope")
+            : undefined,
+        group:
+          choosing && scope === "GROUP" && group === undefined
+            ? t("forms.choose")
+            : undefined,
+        command: command.trim() === "" ? t("forms.required") : undefined,
+      }}
+      disabled={everywhere && typed !== network}
       busy={run.isPending}
+      kind={everywhere ? "danger" : "primary"}
     >
-      <form
-        id="console-command"
-        onSubmit={submit}
-        className="flex flex-col gap-3"
-      >
-        {target.kind === "choose" ? (
-          <>
-            <Segmented
-              label={t("servers.command.scope")}
-              options={[
-                { value: "ALL", label: t("servers.command.all") },
-                { value: "GROUP", label: t("servers.command.group") },
-              ]}
-              value={scope}
-              onValueChange={setScope}
-            />
-            {scope === "GROUP" ? (
-              <GroupSelectField
-                label={t("servers.request.group")}
-                groupIds={target.groupIds}
-                value={group}
-                onValueChange={setGroup}
+      {choosing ? (
+        <>
+          <CheckedField name="scope" label={t("servers.command.scope")}>
+            {(control) => (
+              <Segmented
+                {...control}
+                label={t("servers.command.scope")}
+                options={[
+                  { value: "GROUP", label: t("servers.command.group") },
+                  { value: "ALL", label: t("servers.command.all") },
+                ]}
+                value={scope}
+                onValueChange={setScope}
               />
-            ) : null}
-          </>
-        ) : null}
-        <Field
-          label={t("servers.command.command")}
-          hint={t("servers.command.hint")}
-        >
-          {(control) => (
-            <Input
-              {...control}
-              mono
-              autoComplete="off"
-              spellCheck={false}
-              placeholder={t("servers.command.placeholder")}
-              value={command}
-              onChange={(event) => setCommand(event.target.value)}
+            )}
+          </CheckedField>
+          {scope === "GROUP" ? (
+            <GroupSelectField
+              name="group"
+              label={t("servers.request.group")}
+              groupIds={target.groupIds}
+              value={group}
+              onValueChange={setGroup}
             />
-          )}
-        </Field>
-      </form>
+          ) : null}
+        </>
+      ) : null}
+      <CheckedField
+        name="command"
+        label={t("servers.command.command")}
+        hint={t("servers.command.hint")}
+      >
+        {(control) => (
+          <Input
+            {...control}
+            mono
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={t("servers.command.placeholder")}
+            value={command}
+            onChange={(event) => setCommand(event.target.value)}
+          />
+        )}
+      </CheckedField>
+      {everywhere ? (
+        <TypedName name={network} value={typed} onChange={setTyped} />
+      ) : null}
     </ActionDialog>
   );
 }

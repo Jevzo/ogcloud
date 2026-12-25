@@ -22,7 +22,7 @@ import { useConfirmFailure, useFailureToast } from "../../errors.ts";
 import { usePendingAction } from "../../pending-action.ts";
 import { isOwner, useCan, useIsOwner, useMe } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
-import { isValidPassword, NewPasswordField } from "./new-password-field.tsx";
+import { NewPasswordField, passwordProblem } from "./new-password-field.tsx";
 import { useRoleNames } from "./role-names.ts";
 
 export type UserAction = "reset" | "signOut" | "unlink" | "delete";
@@ -208,7 +208,7 @@ function ResetPasswordDialog({
       description={t("users.actions.resetDescription")}
       submitLabel={t("users.actions.reset")}
       onSubmit={() => onSubmit(password)}
-      disabled={!isValidPassword(password)}
+      problems={{ password: passwordProblem(password, t) }}
       busy={busy}
     >
       <NewPasswordField value={password} onChange={setPassword} />

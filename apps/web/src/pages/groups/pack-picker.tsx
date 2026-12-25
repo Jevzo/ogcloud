@@ -1,7 +1,6 @@
 import type { RuntimeProfileView } from "@ogcloud/api-client";
 import {
   Button,
-  Field,
   FileButton,
   Input,
   Loading,
@@ -12,6 +11,7 @@ import {
 import { FileArchive, Package } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { CheckedField } from "../../check.tsx";
 import { TYPING_PAUSE_MS, useDebounced } from "../../debounce.ts";
 import { loadFailure } from "../../errors.ts";
 import { useFormat } from "../../format.ts";
@@ -84,7 +84,7 @@ function ModrinthPicker({
     useDebounced(query.trim(), TYPING_PAUSE_MS),
     profile,
   );
-  const failure = loadFailure(packs);
+  const failure = loadFailure(packs, t);
 
   if (pack !== undefined)
     return (
@@ -110,7 +110,8 @@ function ModrinthPicker({
     );
   return (
     <>
-      <Field
+      <CheckedField
+        name="pack"
         label={t("templates.import.search")}
         hint={t("templates.import.searchHint", { profile: profile.id })}
       >
@@ -123,7 +124,7 @@ function ModrinthPicker({
             onChange={(event) => setQuery(event.target.value)}
           />
         )}
-      </Field>
+      </CheckedField>
       {failure !== undefined ? (
         <LoadFailed failure={failure} />
       ) : packs.data?.length === 0 ? (
@@ -189,7 +190,7 @@ function ReleaseField({
   const format = useFormat();
   const releases = useModrinthReleases(pack.project_id, profile);
   const [chosen, setChosen] = useState<string>();
-  const failure = loadFailure(releases);
+  const failure = loadFailure(releases, t);
   const release =
     releases.data?.find(({ id }) => id === chosen) ?? releases.data?.[0];
 
@@ -212,7 +213,7 @@ function ReleaseField({
     );
   return (
     <Loading when={releases.data === undefined}>
-      <Field label={t("templates.import.release")}>
+      <CheckedField name="pack" label={t("templates.import.release")}>
         {(control) => (
           <Select
             {...control}
@@ -225,7 +226,7 @@ function ReleaseField({
             onValueChange={setChosen}
           />
         )}
-      </Field>
+      </CheckedField>
     </Loading>
   );
 }
@@ -247,7 +248,8 @@ function FilePicker({
     if (fits) onValueChange({ from: "file", file: picked });
   };
   return (
-    <Field
+    <CheckedField
+      name="pack"
       label={t("templates.import.packFile")}
       hint={t("templates.import.fileHint")}
       error={
@@ -278,6 +280,6 @@ function FilePicker({
           )}
         </div>
       )}
-    </Field>
+    </CheckedField>
   );
 }

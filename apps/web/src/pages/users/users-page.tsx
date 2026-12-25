@@ -11,7 +11,6 @@ import {
   columnsFor,
   DataTable,
   EmptyState,
-  Field,
   Input,
   PageHeader,
   Select,
@@ -23,14 +22,15 @@ import { ArrowUpRight, Plus, UserRound, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionDialog, useOnOpen } from "../../action-dialog.tsx";
-import { agoColumn } from "../../columns.tsx";
+import { CheckedField } from "../../check.tsx";
+import { agoColumn, RECORD_LINK } from "../../columns.tsx";
 import { loadFailure, useFailureToast } from "../../errors.ts";
 import { LoadMore } from "../../load-more.tsx";
 import { PAGE_SIZE, usePaged } from "../../paged.ts";
 import { useIsOwner, useMe } from "../../permissions.ts";
 import { placeholderUser } from "../../placeholders.ts";
 import { invalidatePaths } from "../../queries.ts";
-import { isValidPassword, NewPasswordField } from "./new-password-field.tsx";
+import { NewPasswordField, passwordProblem } from "./new-password-field.tsx";
 import { useRoleNames } from "./role-names.ts";
 import { SignInRulesCard } from "./sign-in-rules-card.tsx";
 import { groupsOf, useUserActions } from "./user-actions.tsx";
@@ -71,7 +71,7 @@ export function UsersPage() {
               <Link
                 to="/users/$userId"
                 params={{ userId: cell.row.original.id }}
-                className="font-label hover:underline"
+                className={RECORD_LINK}
               >
                 {cell.getValue()}
               </Link>
@@ -144,7 +144,7 @@ export function UsersPage() {
         <DataTable
           label={t("nav.users")}
           data={users.items}
-          failure={loadFailure(users)}
+          failure={loadFailure(users, t)}
           columns={userColumns}
           getRowId={(user) => user.id}
           placeholder={placeholderUser}
@@ -221,11 +221,6 @@ function CreateUserDialog({
       onSettled: () => invalidatePaths(queries, [getUserListQueryKey()[0]]),
     },
   });
-  const ready =
-    username.trim() !== "" &&
-    email.includes("@") &&
-    roleId !== undefined &&
-    isValidPassword(password);
 
   return (
     <ActionDialog
@@ -234,7 +229,12 @@ function CreateUserDialog({
       title={t("users.create.title")}
       description={t("users.create.description")}
       submitLabel={t("users.create.submit")}
-      disabled={!ready}
+      problems={{
+        username: username.trim() === "" ? t("forms.required") : undefined,
+        email: email.includes("@") ? undefined : t("forms.email"),
+        role: roleId === undefined ? t("forms.choose") : undefined,
+        password: passwordProblem(password, t),
+      }}
       busy={create.isPending}
       onSubmit={() =>
         roleId === undefined
@@ -266,7 +266,7 @@ function CreateUserDialog({
             )
       }
     >
-      <Field label={t("users.form.username")}>
+      <CheckedField name="username" label={t("users.form.username")}>
         {(control) => (
           <Input
             {...control}
@@ -275,8 +275,8 @@ function CreateUserDialog({
             onChange={(event) => setUsername(event.target.value)}
           />
         )}
-      </Field>
-      <Field label={t("users.form.email")}>
+      </CheckedField>
+      <CheckedField name="email" label={t("users.form.email")}>
         {(control) => (
           <Input
             {...control}
@@ -286,8 +286,8 @@ function CreateUserDialog({
             onChange={(event) => setEmail(event.target.value)}
           />
         )}
-      </Field>
-      <Field label={t("users.form.role")}>
+      </CheckedField>
+      <CheckedField name="role" label={t("users.form.role")}>
         {(control) => (
           <Select
             {...control}
@@ -297,7 +297,7 @@ function CreateUserDialog({
             onValueChange={setRoleId}
           />
         )}
-      </Field>
+      </CheckedField>
       <NewPasswordField value={password} onChange={setPassword} />
     </ActionDialog>
   );

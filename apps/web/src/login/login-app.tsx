@@ -8,7 +8,15 @@ import {
   Smartphone,
   TriangleAlert,
 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { BrandedPage } from "../branded-page.tsx";
 import { QrCode } from "../qr-code.tsx";
@@ -30,13 +38,20 @@ const CONTINUE = "/login/mfa/continue";
 const ADD_PASSKEY = "/login/passkeys/new";
 const ACCOUNT = "/account";
 
-/** Why the API sent a step back: what was entered is wrong, or the account has to wait (D-0293). */
-type Refusal = "error" | "wait";
+/**
+ * Why the API sent a step back: what was entered is wrong, the account has to wait (D-0293), or the page outlived its
+ * login session (D-0220).
+ */
+type Refusal = "error" | "wait" | "expired";
 
 function refusalOf(query: URLSearchParams): Refusal | null {
-  if (!query.has("error")) return null;
-  return query.get("error") === "wait" ? "wait" : "error";
+  const reason = query.get("error");
+  if (reason === null) return null;
+  return reason === "wait" || reason === "expired" ? reason : "error";
 }
+
+/** Reads the login state again, with a fresh form token, after a passkey step was refused for its old one. */
+const RenewContext = createContext<() => void>(() => undefined);
 
 /** The branded sign-in (D-0212): plain form posts to Spring's endpoints, and WebAuthn for passkeys. */
 export function LoginApp({ source }: { source: LoginSource }) {
@@ -53,34 +68,50 @@ export function LoginApp({ source }: { source: LoginSource }) {
     });
   }, [source]);
 
+  // The form token ends with the login session or a sign-in in another tab; what is typed meanwhile stays (D-0220).
+  const renew = useCallback(() => {
+    source.state().then(setState, (error: unknown) => {
+      console.warn("Could not renew the login state", error);
+    });
+  }, [source]);
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") renew();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [renew]);
+
   useEffect(() => {
     if (state?.step === "DONE" && !adding) window.location.replace(CONTINUE);
   }, [state, adding]);
 
   return (
-    <BrandedPage>
-      {failed ? (
-        <Note tone="danger" icon={TriangleAlert}>
-          {t("unavailable")}
-        </Note>
-      ) : state === null || (state.step === "DONE" && !adding) ? (
-        <div aria-busy="true" className="h-40" />
-      ) : state.step === "DONE" ? (
-        <AddPasskey csrf={state.csrf} />
-      ) : state.step === "CREDENTIALS" ? (
-        <Credentials csrf={state.csrf} refusal={refusal} />
-      ) : state.step === "TOTP" ? (
-        <TotpCode csrf={state.csrf} refusal={refusal} />
-      ) : state.step === "PASSKEY" ? (
-        <PasskeyFactor csrf={state.csrf} />
-      ) : (
-        <Enrolment
-          csrf={state.csrf}
-          rejected={refusal !== null}
-          source={source}
-        />
-      )}
-    </BrandedPage>
+    <RenewContext.Provider value={renew}>
+      <BrandedPage>
+        {failed ? (
+          <Note tone="danger" icon={TriangleAlert}>
+            {t("unavailable")}
+          </Note>
+        ) : state === null || (state.step === "DONE" && !adding) ? (
+          <div aria-busy="true" className="h-40" />
+        ) : state.step === "DONE" ? (
+          <AddPasskey csrf={state.csrf} />
+        ) : state.step === "CREDENTIALS" ? (
+          <Credentials csrf={state.csrf} refusal={refusal} />
+        ) : state.step === "TOTP" ? (
+          <TotpCode csrf={state.csrf} refusal={refusal} />
+        ) : state.step === "PASSKEY" ? (
+          <PasskeyFactor csrf={state.csrf} />
+        ) : (
+          <Enrolment
+            csrf={state.csrf}
+            rejected={refusal === "error"}
+            source={source}
+          />
+        )}
+      </BrandedPage>
+    </RenewContext.Provider>
   );
 }
 
@@ -109,11 +140,14 @@ function Actions({ children }: { children: ReactNode }) {
   );
 }
 
-function Problem({ children }: { children: ReactNode }) {
+/** Read out as it appears; its field names it through the id. */
+function Problem({ id, children }: { id?: string; children: ReactNode }) {
   return (
-    <Note tone="danger" icon={TriangleAlert}>
-      {children}
-    </Note>
+    <div id={id} role="alert">
+      <Note tone="danger" icon={TriangleAlert}>
+        {children}
+      </Note>
+    </div>
   );
 }
 
@@ -121,13 +155,16 @@ function usePasskey(task: () => Promise<void>) {
   const { t } = useTranslation("login");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<PasskeyProblem | null>(null);
+  const renew = useContext(RenewContext);
   const run = () => {
     setBusy(true);
     setProblem(null);
     task().catch((error: unknown) => {
       console.error("A passkey step failed", error);
-      setProblem(passkeyProblemOf(error));
+      const reason = passkeyProblemOf(error);
+      setProblem(reason);
       setBusy(false);
+      if (reason === "expired") renew();
     });
   };
   return {
@@ -145,6 +182,7 @@ function Credentials({
   refusal: Refusal | null;
 }) {
   const { t } = useTranslation("login");
+  const problemId = useId();
   const passkey = usePasskey(async () =>
     window.location.assign(await signInWithPasskey(csrf)),
   );
@@ -154,7 +192,9 @@ function Credentials({
         title={t("credentials.title")}
         description={t("credentials.description")}
       />
-      {refusal ? <Problem>{t(`credentials.${refusal}`)}</Problem> : null}
+      {refusal === null ? null : (
+        <Problem id={problemId}>{t(`credentials.${refusal}`)}</Problem>
+      )}
       {passkey.problem === null ? null : (
         <Problem>{t("passkey.failed", { detail: passkey.problem })}</Problem>
       )}
@@ -162,6 +202,7 @@ function Credentials({
         {(control) => (
           <Input
             {...control}
+            {...refusedField(refusal, problemId)}
             name="username"
             autoComplete="username webauthn"
             required
@@ -173,6 +214,7 @@ function Credentials({
         {(control) => (
           <Input
             {...control}
+            {...refusedField(refusal, problemId)}
             name="password"
             type="password"
             autoComplete="current-password"
@@ -193,17 +235,26 @@ function Credentials({
   );
 }
 
+/** Ties what was entered wrong to why it was refused; nothing is wrong with a field that only came too late. */
+function refusedField(refusal: Refusal | null, problemId: string) {
+  return refusal === "error"
+    ? { "aria-invalid": true as const, "aria-describedby": problemId }
+    : {};
+}
+
 function CodeForm({
   action,
   csrf,
   label,
   submit,
+  refused = {},
   secondary,
 }: {
   action: string;
   csrf: LoginCsrf;
   label: string;
   submit: string;
+  refused?: ReturnType<typeof refusedField>;
   secondary?: ReactNode;
 }) {
   return (
@@ -212,6 +263,7 @@ function CodeForm({
         {(control) => (
           <Input
             {...control}
+            {...refused}
             name="code"
             inputMode="numeric"
             autoComplete="one-time-code"
@@ -242,15 +294,19 @@ function TotpCode({
   refusal: Refusal | null;
 }) {
   const { t } = useTranslation("login");
+  const problemId = useId();
   return (
     <>
       <Heading title={t("totp.title")} description={t("totp.description")} />
-      {refusal ? <Problem>{t(`totp.${refusal}`)}</Problem> : null}
+      {refusal === null ? null : (
+        <Problem id={problemId}>{t(`totp.${refusal}`)}</Problem>
+      )}
       <CodeForm
         action="/login/mfa/totp"
         csrf={csrf}
         label={t("totp.code")}
         submit={t("totp.submit")}
+        refused={refusedField(refusal, problemId)}
       />
     </>
   );
@@ -385,6 +441,7 @@ function AuthenticatorSetup({
   back: ReactNode;
 }) {
   const { t } = useTranslation("login");
+  const problemId = useId();
   const [setup, setSetup] = useState<TotpSetup | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -397,7 +454,7 @@ function AuthenticatorSetup({
   if (setup === null) return <div aria-busy="true" className="h-60" />;
   return (
     <div className="flex flex-col gap-4">
-      {rejected ? <Problem>{t("enrol.error")}</Problem> : null}
+      {rejected ? <Problem id={problemId}>{t("enrol.error")}</Problem> : null}
       <p className="text-text-2">{t("enrol.scan")}</p>
       <div className="flex justify-center">
         <QrCode value={setup.uri} label={t("enrol.scan")} />
@@ -411,6 +468,7 @@ function AuthenticatorSetup({
         csrf={csrf}
         label={t("enrol.code")}
         submit={t("enrol.confirm")}
+        refused={refusedField(rejected ? "error" : null, problemId)}
         secondary={back}
       />
     </div>

@@ -1,6 +1,9 @@
 import { useRolePermissions } from "@ogcloud/api-client/react";
-import { Card, Checkbox, cn } from "@ogcloud/ui";
+import { Card, Checkbox, cn, type FieldControl, Loading } from "@ogcloud/ui";
 import { useTranslation } from "react-i18next";
+import { loadFailure } from "../../errors.ts";
+import { LoadFailed } from "../../load-failed.tsx";
+import { useCan } from "../../permissions.ts";
 
 // The catalog's areas and actions with labels (D-0092); anything newer shows as the API names it.
 const AREAS = [
@@ -20,6 +23,10 @@ const AREAS = [
 ] as const;
 const ACTIONS = ["read", "write", "command", "export", "erase"] as const;
 const READ = "read";
+const PLACEHOLDER_CATALOG = AREAS.flatMap((area) => [
+  `${area}:read`,
+  `${area}:write`,
+]);
 // Each action's column, so the boxes line up down the list: seeing first, then acting on it.
 const COLUMN: Record<string, string> = {
   read: "col-start-2",
@@ -66,7 +73,7 @@ export function heldAreas(
   return areasOf(sorted);
 }
 
-interface PermissionPickerProps {
+interface PermissionPickerProps extends Partial<FieldControl> {
   value: readonly string[];
   onChange: (value: string[]) => void;
   disabled?: boolean;
@@ -80,11 +87,17 @@ export function PermissionPicker({
   value,
   onChange,
   disabled = false,
+  ...control
 }: PermissionPickerProps) {
   const { t } = useTranslation("web");
-  // Every permission the API knows, in its order.
-  const catalog = useRolePermissions().data?.data ?? [];
+  // Every permission the API knows, in its order; a role that may not read them sees only those held.
+  const canRead = useCan("roles:read");
+  const known = useRolePermissions({ query: { enabled: canRead } });
+  const failure = loadFailure(known, t);
+  const catalog = canRead ? (known.data?.data ?? PLACEHOLDER_CATALOG) : value;
   const held = new Set(value);
+  if (known.data === undefined && failure !== undefined)
+    return <LoadFailed failure={failure} />;
 
   const toggle = (area: string, action: string, on: boolean) => {
     const next = new Set(held);
@@ -99,42 +112,52 @@ export function PermissionPicker({
     } else {
       next.delete(`${area}:${action}`);
     }
-    onChange(catalog.filter((permission) => next.has(permission)));
+    // Alphabetical, as the API sends them: another order would count as a change.
+    onChange([...next].sort());
   };
 
   return (
-    <fieldset
-      aria-label={t("access.title")}
-      className="m-0 flex min-w-0 flex-col border-0 p-0"
-    >
-      {areasOf(catalog).map(([area, actions]) => (
-        <div
-          key={area}
-          className="grid grid-cols-[minmax(0,1fr)_6rem_7.5rem] items-start gap-x-4 border-border-subtle border-t py-2.5 first:border-t-0 first:pt-0"
-        >
-          <div className="min-w-0">
-            <div className="font-label">
-              {isArea(area) ? t(`access.areas.${area}.name`) : area}
-            </div>
-            {isArea(area) ? (
-              <div className="text-meta text-text-3">
-                {t(`access.areas.${area}.description`)}
+    <Loading when={canRead && known.data === undefined}>
+      <fieldset
+        {...control}
+        // Only a refused form moves here, to show what is missing.
+        tabIndex={-1}
+        aria-label={t("access.title")}
+        className="m-0 flex min-w-0 flex-col border-0 p-0"
+      >
+        {(canRead ? areasOf(catalog) : heldAreas(catalog)).map(
+          ([area, actions]) => (
+            <div
+              key={area}
+              className="grid grid-cols-[minmax(0,1fr)_6rem_7.5rem] items-start gap-x-4 border-border-subtle border-t py-2.5 first:border-t-0 first:pt-0"
+            >
+              <div className="min-w-0">
+                <div className="font-label">
+                  {isArea(area) ? t(`access.areas.${area}.name`) : area}
+                </div>
+                {isArea(area) ? (
+                  <div className="text-meta text-text-3">
+                    {t(`access.areas.${area}.description`)}
+                  </div>
+                ) : null}
               </div>
-            ) : null}
-          </div>
-          {actions.map((action) => (
-            <Checkbox
-              key={action}
-              className={cn("row-start-1 pt-0.5", COLUMN[action])}
-              label={isAction(action) ? t(`access.actions.${action}`) : action}
-              checked={held.has(`${area}:${action}`)}
-              disabled={disabled}
-              onCheckedChange={(on) => toggle(area, action, on === true)}
-            />
-          ))}
-        </div>
-      ))}
-    </fieldset>
+              {actions.map((action) => (
+                <Checkbox
+                  key={action}
+                  className={cn("row-start-1 pt-0.5", COLUMN[action])}
+                  label={
+                    isAction(action) ? t(`access.actions.${action}`) : action
+                  }
+                  checked={held.has(`${area}:${action}`)}
+                  disabled={disabled}
+                  onCheckedChange={(on) => toggle(area, action, on === true)}
+                />
+              ))}
+            </div>
+          ),
+        )}
+      </fieldset>
+    </Loading>
   );
 }
 

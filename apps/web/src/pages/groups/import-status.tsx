@@ -7,6 +7,7 @@ import { CircleCheck, CircleX, PackagePlus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFailureToast } from "../../errors.ts";
+import { useGoneSignal } from "../../leave-guard.tsx";
 import { Load } from "../../load.tsx";
 import { invalidatePaths } from "../../queries.ts";
 import { type PackChoice, packName, usePackImport } from "./pack-import.ts";
@@ -37,6 +38,7 @@ export function useImports(groupId: string, onFinished: () => void) {
   const failed = useFailureToast();
   const client = useQueryClient();
   const importPack = usePackImport();
+  const goneSignal = useGoneSignal();
   const [starting, setStarting] = useState<Starting | null>(null);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const list = useJobList(
@@ -66,9 +68,13 @@ export function useImports(groupId: string, onFinished: () => void) {
   const start = (pack: PackChoice) => {
     const name = packName(pack);
     setStarting({ name, sent: pack.from === "file" ? 0 : undefined });
-    importPack(groupId, pack, (sent) => setStarting({ name, sent }))
+    const gone = goneSignal();
+    importPack(groupId, pack, (sent) => setStarting({ name, sent }), gone)
       .then(() => invalidatePaths(client, [getJobListQueryKey()[0]]))
-      .catch(failed)
+      .catch((error: unknown) => {
+        // Whoever left the page was asked, and knows that the upload stopped.
+        if (gone?.aborted !== true) failed(error);
+      })
       .finally(() => setStarting(null));
   };
   const dismiss = (jobId: string) =>

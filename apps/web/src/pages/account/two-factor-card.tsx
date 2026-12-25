@@ -15,7 +15,6 @@ import {
   Button,
   Card,
   CopyField,
-  Field,
   Input,
   Loading,
   useToast,
@@ -33,13 +32,14 @@ import { type ReactNode, useCallback, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { ActionDialog } from "../../action-dialog.tsx";
 import { Ago } from "../../ago.tsx";
+import { CheckedField } from "../../check.tsx";
 import { loadFailure, useFailureToast } from "../../errors.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { useMe } from "../../permissions.ts";
 import { placeholderPasskey } from "../../placeholders.ts";
 import { QrCode } from "../../qr-code.tsx";
-import { CODE_LENGTH, CodeField } from "./code-field.tsx";
+import { CodeField, codeProblem } from "./code-field.tsx";
 
 // The login page that adds a passkey for a full sign-in and comes back here (D-0218).
 const ADD_PASSKEY = "/login/passkeys/new";
@@ -219,8 +219,10 @@ function TotpSetupDialog({ open, onClose }: CodeDialogProps) {
           ? t("account.totp.continue")
           : t("account.totp.confirm")
       }
-      disabled={
-        enrollment === null ? password === "" : code.length !== CODE_LENGTH
+      problems={
+        enrollment === null
+          ? { password: password === "" ? t("forms.required") : undefined }
+          : { code: codeProblem(code, t) }
       }
       busy={enrollment === null ? start.isPending : confirm.isPending}
       onSubmit={enrollment === null ? begin : confirmCode}
@@ -257,7 +259,7 @@ function CurrentPasswordField({
 }) {
   const { t } = useTranslation("web");
   return (
-    <Field label={t("account.password.current")}>
+    <CheckedField name="password" label={t("account.password.current")}>
       {(control) => (
         <Input
           {...control}
@@ -267,7 +269,7 @@ function CurrentPasswordField({
           onChange={(event) => onChange(event.target.value)}
         />
       )}
-    </Field>
+    </CheckedField>
   );
 }
 
@@ -285,7 +287,7 @@ function TotpRemoveDialog({ open, onClose }: CodeDialogProps) {
       description={t("account.totp.removeDescription")}
       kind="danger"
       submitLabel={t("account.totp.remove")}
-      disabled={code.length !== CODE_LENGTH}
+      problems={{ code: codeProblem(code, t) }}
       busy={remove.isPending}
       onSubmit={() =>
         remove.mutate(
@@ -312,7 +314,7 @@ function PasskeyRows() {
   const { t } = useTranslation("web");
   const passkeys = useMeListPasskeys();
   const pending = usePendingAction<PasskeyAction, PasskeyView>();
-  const failure = loadFailure(passkeys);
+  const failure = loadFailure(passkeys, t);
   const loading = passkeys.data === undefined && failure === undefined;
   const list = passkeys.data?.data ?? (loading ? [placeholderPasskey] : []);
   return (
@@ -405,7 +407,9 @@ function RenamePasskeyDialog({
       title={t("account.passkeys.renameTitle")}
       description={t("account.passkeys.renameDescription")}
       submitLabel={t("account.passkeys.rename")}
-      disabled={value.trim() === ""}
+      problems={{
+        name: value.trim() === "" ? t("forms.required") : undefined,
+      }}
       busy={rename.isPending}
       onSubmit={() =>
         passkey === undefined
@@ -424,7 +428,7 @@ function RenamePasskeyDialog({
             )
       }
     >
-      <Field label={t("account.passkeys.name")}>
+      <CheckedField name="name" label={t("account.passkeys.name")}>
         {(control) => (
           <Input
             {...control}
@@ -433,7 +437,7 @@ function RenamePasskeyDialog({
             maxLength={meRenamePasskeyBodyLabelMax}
           />
         )}
-      </Field>
+      </CheckedField>
     </ActionDialog>
   );
 }
@@ -466,7 +470,9 @@ function RemovePasskeyDialog({
       description={t("account.passkeys.removeDescription")}
       kind="danger"
       submitLabel={t("account.passkeys.remove")}
-      disabled={password === ""}
+      problems={{
+        password: password === "" ? t("forms.required") : undefined,
+      }}
       busy={remove.isPending}
       onSubmit={() =>
         passkey === undefined

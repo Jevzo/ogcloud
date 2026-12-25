@@ -1,7 +1,9 @@
-import { Button, Field, Input } from "@ogcloud/ui";
+import { Button, Input } from "@ogcloud/ui";
+import type { TFunction } from "i18next";
 import { Dices } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { CheckedField } from "../../check.tsx";
 
 // Letters and digits without look-alikes (0/O, 1/l/I), so a generated password can be read out or typed.
 const ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -26,12 +28,21 @@ export function generatePassword(): string {
   return password;
 }
 
-export function isValidPassword(password: string): boolean {
+/** Why the API would refuse a new password, or none when it fits. */
+export function passwordProblem(
+  password: string,
+  t: TFunction<"web">,
+): string | undefined {
   const bytes = new TextEncoder().encode(password).length;
-  return bytes >= MIN_BYTES && bytes <= MAX_BYTES;
+  if (bytes === 0) return t("forms.required");
+  if (bytes < MIN_BYTES) return t("users.password.tooShort");
+  return bytes > MAX_BYTES ? t("users.password.tooLong") : undefined;
 }
 
-/** A password an admin sets for someone else: typed, or generated and shown so it can be passed on. */
+/**
+ * A password an admin sets for someone else: typed, or generated and shown so it can be passed on. Its problem is the
+ * form's `password`.
+ */
 export function NewPasswordField({
   value,
   onChange,
@@ -42,7 +53,11 @@ export function NewPasswordField({
   const { t } = useTranslation("web");
   const [shown, setShown] = useState(false);
   return (
-    <Field label={t("users.password.label")} hint={t("users.password.hint")}>
+    <CheckedField
+      name="password"
+      label={t("users.password.label")}
+      hint={t("users.password.hint")}
+    >
       {(control) => (
         <div className="flex gap-2">
           <Input
@@ -65,6 +80,6 @@ export function NewPasswordField({
           </Button>
         </div>
       )}
-    </Field>
+    </CheckedField>
   );
 }

@@ -36,7 +36,7 @@ export function PlayersCard({ history }: PlayersCardProps) {
   const points = (history.data?.data ?? placeholderHistory(now)).points
     .map((point) => ({ at: new Date(point.at), value: point.players }))
     .filter((point) => point.at.getTime() >= now - RANGES[range] * HOUR_MS);
-  const failure = loadFailure(history);
+  const failure = loadFailure(history, t);
   const rangeName = t(`overview.players.ranges.${range}`);
 
   return (

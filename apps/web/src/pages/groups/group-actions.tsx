@@ -1,3 +1,4 @@
+import type { GroupViewType } from "@ogcloud/api-client";
 import {
   getGroupDeletedQueryKey,
   getGroupListQueryKey,
@@ -5,10 +6,9 @@ import {
   getOverviewGetQueryKey,
   useCrashLoopResumeHook,
   useGroupDeleteHook,
-  useGroupGetHook,
   useGroupRestartHook,
   useGroupRestoreHook,
-  useGroupUpdateHook,
+  useGroupSetMaintenanceHook,
 } from "@ogcloud/api-client/react";
 import {
   ConfirmDialog,
@@ -33,10 +33,15 @@ import { usePendingAction } from "../../pending-action.ts";
 import { useCan } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
 import { RollDialog } from "../../roll-dialog.tsx";
+import { useMaintenanceEffect } from "./maintenance-effect.ts";
+
+interface GroupRef {
+  id: string;
+  type: GroupViewType;
+}
 
 /** What the actions need to know about a group, from the overview or the groups list. */
-export interface GroupState {
-  id: string;
+export interface GroupState extends GroupRef {
   maintenance: boolean;
   crashLoopPaused: boolean;
 }
@@ -56,8 +61,7 @@ interface RestoreOutcome {
 }
 
 function useGroupMutations(restoreOutcome: RestoreOutcome) {
-  const read = useGroupGetHook();
-  const update = useGroupUpdateHook();
+  const setMaintenance = useGroupSetMaintenanceHook();
   const restart = useGroupRestartHook();
   const resume = useCrashLoopResumeHook();
   const remove = useGroupDeleteHook();
@@ -73,14 +77,8 @@ function useGroupMutations(restoreOutcome: RestoreOutcome) {
   const settle = { onSettled: refresh };
   return {
     maintenance: useMutation({
-      mutationFn: async (change: { id: string; on: boolean }) => {
-        // Read just before writing, so the change carries the current version (D-0069).
-        const { data } = await read(change.id);
-        await update(change.id, {
-          settings: { ...data.settings, maintenance: change.on },
-          version: data.version,
-        });
-      },
+      mutationFn: (change: { id: string; on: boolean }) =>
+        setMaintenance(change.id, { enabled: change.on }),
       ...settle,
     }),
     restart: useMutation({
@@ -105,7 +103,7 @@ function useGroupMutations(restoreOutcome: RestoreOutcome) {
  */
 export function useGroupActions(options: { onDeleted?: () => void } = {}): {
   actionsFor: (group: GroupState) => RowActions;
-  request: (action: GroupAction, id: string) => void;
+  request: (action: GroupAction, group: GroupRef) => void;
   canWrite: boolean;
   dialogs: ReactNode;
 } {
@@ -122,11 +120,15 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
   });
   const confirming = usePendingAction<
     "startMaintenance" | "restart" | "delete",
-    string
+    GroupRef
   >();
+  const effect = useMaintenanceEffect(
+    confirming.isOpen("startMaintenance") ? confirming.target : undefined,
+  );
 
   const restore = (id: string) => mutations.restore.mutate(id);
-  const request = (action: GroupAction, id: string) => {
+  const request = (action: GroupAction, group: GroupRef) => {
+    const { id } = group;
     switch (action) {
       case "endMaintenance":
         mutations.maintenance.mutate(
@@ -149,26 +151,26 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
         restore(id);
         return;
       default:
-        confirming.open(action, id);
+        confirming.open(action, group);
     }
   };
   const item = (
     action: GroupAction,
-    id: string,
+    group: GroupRef,
     icon: LucideIcon,
     danger = false,
   ): MenuItem => ({
     label: t(`groups.actions.${action}`),
     icon,
     danger,
-    onSelect: () => request(action, id),
+    onSelect: () => request(action, group),
   });
 
   const actionsFor = (group: GroupState): RowActions => {
     const [toggle, toggleIcon] = group.maintenance
       ? (["endMaintenance", Play] as const)
       : (["startMaintenance", Construction] as const);
-    const maintenance = item(toggle, group.id, toggleIcon);
+    const maintenance = item(toggle, group, toggleIcon);
     return {
       ...(canWrite
         ? {
@@ -198,20 +200,18 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
               [
                 maintenance,
                 ...(group.maintenance
-                  ? [item("restart", group.id, RotateCw)]
+                  ? [item("restart", group, RotateCw)]
                   : []),
-                ...(group.crashLoopPaused
-                  ? [item("resume", group.id, Play)]
-                  : []),
+                ...(group.crashLoopPaused ? [item("resume", group, Play)] : []),
               ],
-              [item("delete", group.id, Trash2, true)],
+              [item("delete", group, Trash2, true)],
             ]
           : []),
       ],
     };
   };
 
-  const id = confirming.target ?? "";
+  const id = confirming.target?.id ?? "";
   const done = (message: string) => () => toast({ message });
   const dialogs = (
     <>
@@ -219,7 +219,9 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
         open={confirming.isOpen("startMaintenance")}
         onOpenChange={confirming.onOpenChange}
         title={t("groups.confirm.maintenanceTitle", { id })}
-        description={t("groups.confirm.maintenanceDescription", { id })}
+        description={t(`groups.confirm.maintenanceDescription.${effect}`, {
+          id,
+        })}
         confirmLabel={t("groups.actions.startMaintenance")}
         onConfirm={() =>
           mutations.maintenance

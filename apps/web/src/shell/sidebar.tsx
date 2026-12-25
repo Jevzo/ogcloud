@@ -35,24 +35,26 @@ export function Sidebar({ permissions, account }: SidebarProps) {
         <img src={mascot} alt="" className="size-7.5 shrink-0" />
         <span className="text-wordmark">OgCloud</span>
       </div>
-      <nav className="flex flex-col gap-0.5">
-        {allowed(PRIMARY_NAV, permissions).map((item) => (
-          <NavLink key={item.path} item={item} count={counts[item.path]} />
-        ))}
-      </nav>
-      {admin.length === 0 ? null : (
-        <>
-          <div className="px-2.5 pt-4.5 pb-1.5 font-label text-meta text-text-3">
-            {t("nav.administration")}
-          </div>
-          <nav className="flex flex-col gap-0.5">
-            {admin.map((item) => (
-              <NavLink key={item.path} item={item} />
-            ))}
-          </nav>
-        </>
-      )}
-      <div className="flex-1" />
+      {/* On a low window the pages scroll, so the account below stays in reach; the padding keeps focus rings whole. */}
+      <div className="-m-1 min-h-0 flex-1 overflow-y-auto p-1">
+        <nav className="flex flex-col gap-0.5">
+          {allowed(PRIMARY_NAV, permissions).map((item) => (
+            <NavLink key={item.path} item={item} count={counts[item.path]} />
+          ))}
+        </nav>
+        {admin.length === 0 ? null : (
+          <>
+            <div className="px-2.5 pt-4.5 pb-1.5 font-label text-meta text-text-3">
+              {t("nav.administration")}
+            </div>
+            <nav className="flex flex-col gap-0.5">
+              {admin.map((item) => (
+                <NavLink key={item.path} item={item} />
+              ))}
+            </nav>
+          </>
+        )}
+      </div>
       <div className="mt-3 border-border-subtle border-t pt-2">{account}</div>
     </aside>
   );

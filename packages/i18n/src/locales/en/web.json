@@ -61,6 +61,7 @@
         "name": "Users"
       }
     },
+    "pick": "Pick at least one",
     "title": "Permissions"
   },
   "account": {
@@ -281,6 +282,7 @@
     "leaveDescription_one": "Your change is lost if you leave now.",
     "leaveDescription_other": "Your {{count}} changes are lost if you leave now.",
     "leaveTitle": "Leave without saving?",
+    "readOnly": "You can read this but not change it: your role does not allow that.",
     "reload": "Reload",
     "saved": "Saved",
     "stale": "Someone changed this meanwhile. Reload to see their version; your edits are not kept."
@@ -288,15 +290,27 @@
   "errors": {
     "action": "That did not go through. Try again in a moment.",
     "back": "Back to the overview",
-    "generic": "Something went wrong: {{detail}}",
+    "cause": {
+      "server": "OgCloud had a problem answering. Try again in a moment.",
+      "signedOut": "Your login has ended. Sign in again to go on.",
+      "tooMany": "Too many requests in a short time. Wait a minute, then try again.",
+      "unreachable": "OgCloud did not answer. Check your connection, then try again."
+    },
     "load": "This did not load: {{detail}}",
     "notFound": "There is no page here.",
     "retry": "Try again"
   },
   "forms": {
+    "atLeast": "At least {{limit}}",
+    "atMost": "At most {{limit}}",
+    "choose": "Choose one",
+    "code": "Enter all 6 digits",
+    "email": "Enter an email address, such as steve@example.com",
+    "grouped": "Type {{whole}} without a comma, or use a point for decimals",
     "invalid": "Check this value",
     "number": "Enter a number",
-    "required": "Fill this in"
+    "required": "Fill this in",
+    "whole": "Enter a whole number"
   },
   "groups": {
     "actions": {
@@ -327,7 +341,12 @@
     "confirm": {
       "deleteDescription": "Its servers stop and it leaves the network. You can restore it while it is kept, 7 days by default; then its templates and volumes are deleted.",
       "deleteTitle": "Delete {{id}}?",
-      "maintenanceDescription": "Players without the bypass permission move to the default group, and the autoscaler leaves {{id}} alone until maintenance ends.",
+      "maintenanceDescription": {
+        "default": "{{id}} is where players land. Everyone in it without the bypass permission is disconnected, nobody without it can join the network, and the autoscaler leaves the group alone until maintenance ends.",
+        "other": "Players without the bypass permission move to the default group, and the autoscaler leaves {{id}} alone until maintenance ends.",
+        "proxy": "Everyone without the bypass permission who is connected through {{id}} is disconnected and cannot join through it, and the autoscaler leaves it alone until maintenance ends.",
+        "unknown": "Players without the bypass permission move to the default group, or are disconnected if {{id}} is the default group itself. The autoscaler leaves it alone until maintenance ends."
+      },
       "maintenanceTitle": "Start maintenance for {{id}}?",
       "restartDescription": "Every server of {{id}} stops and is replaced, a batch at a time. The restart runs as a job under Activity.",
       "restartTitle": "Restart {{id}}?"
@@ -350,7 +369,8 @@
         "choose": "Choose modpack",
         "use": "Use this pack",
         "remove": "Remove",
-        "maintenance": "The group is created in maintenance, so no server starts before the pack is in. End maintenance once it is imported and active."
+        "maintenance": "The group is created in maintenance, so no server starts before the pack is in. End maintenance once it is imported and active.",
+        "notSent": "{{pack}} was not sent. {{id}} waits in maintenance; import the pack under its templates."
       }
     },
     "deleted": {
@@ -366,7 +386,12 @@
       "gone": "This group does not exist",
       "goneDescription": "It may have been deleted; recently deleted groups are listed under Groups.",
       "liveHidden": "Live servers and players show to roles that can read the overview.",
-      "maintenance": "Only players with the bypass permission stay here; everyone else goes to the default group. The autoscaler leaves the group alone until maintenance ends.",
+      "maintenance": {
+        "default": "Players land here, so nobody without the bypass permission can join the network. The autoscaler leaves the group alone until maintenance ends.",
+        "other": "Only players with the bypass permission stay here; everyone else goes to the default group. The autoscaler leaves the group alone until maintenance ends.",
+        "proxy": "Only players with the bypass permission can join through these proxies. The autoscaler leaves the group alone until maintenance ends.",
+        "unknown": "Only players with the bypass permission stay here. The autoscaler leaves the group alone until maintenance ends."
+      },
       "saveFailed": "The last server stopped without saving its files. They are still on the group's volume, and the next server starts from them. To use another template, choose it after a server has stopped and saved.",
       "sections": "Sections",
       "settings": "Settings",
@@ -397,6 +422,7 @@
       "cpuRequest": "CPU request",
       "drainTimeout": "Drain timeout",
       "drainTimeoutHint": "How long players get to leave a draining server before they are moved.",
+      "drainTimeoutProxy": "A proxy that stops takes no new players and waits until its last one has left, however long that takes. 0 disconnects everyone at once.",
       "id": "Name",
       "idHint": "Lowercase letters, digits and dashes, starting with a letter. Server names start with it, and it cannot change later.",
       "image": "Image",
@@ -990,6 +1016,7 @@
       "description": "It runs as the server console. Its output goes to the server's log, not here.",
       "group": "One group",
       "hint": "Without the leading slash.",
+      "pickScope": "Choose where it runs",
       "placeholder": "say Restarting in 5 minutes",
       "scope": "Run on",
       "sent": "Command sent",
@@ -1004,6 +1031,7 @@
       "pushStatic": "Its files become a new template version of {{group}}, which the group uses at once.",
       "pushTitle": "Push the files of {{name}}?",
       "stopDescription": "Players move to other servers first; an empty or starting server stops at once.",
+      "stopProxy": "It takes no new players and stops once its last one has left, however long that takes. If its group's drain timeout is 0, everyone on it is disconnected at once.",
       "stopTitle": "Stop {{name}}?"
     },
     "detail": {
@@ -1103,7 +1131,6 @@
     "owner": {
       "description": "Owners have every permission and are the only ones who change roles and OAuth clients.",
       "submit": "Create owner account",
-      "taken": "An owner exists already. Sign in instead.",
       "title": "Create the owner account"
     },
     "progress": "Setup progress",
@@ -1139,11 +1166,8 @@
     "breadcrumbs": "Breadcrumb",
     "failure": {
       "other": "Your account did not load.",
-      "server": "OgCloud had a problem answering. Try again in a moment.",
       "signIn": "Sign in again",
-      "title": "The dashboard could not load",
-      "tooMany": "Too many page loads in a short time. Wait a minute, then try again.",
-      "unreachable": "OgCloud did not answer. Check your connection, then try again."
+      "title": "The dashboard could not load"
     },
     "live": {
       "connected": "Live",
@@ -1162,6 +1186,7 @@
     }
   },
   "signIn": {
+    "action": "Sign in",
     "failed": "Signing in did not finish: {{detail}}",
     "redirecting": "Taking you to sign in",
     "retry": "Sign in again"
@@ -1209,6 +1234,7 @@
       "file": "File",
       "search": "Search Modrinth",
       "searchHint": "Packs that run on a server and have a version for {{profile}}. Your browser asks Modrinth directly.",
+      "pickPack": "Pick a modpack",
       "packs": "Modpacks",
       "noPacks": "No server modpack for {{profile}} matches.",
       "downloads_one": "{{formatted}} download",
@@ -1248,6 +1274,11 @@
     },
     "moreProblems_one": "{{problem}} One more problem is marked.",
     "moreProblems_other": "{{problem}} {{count}} more problems are marked."
+  },
+  "uploads": {
+    "leave": "Leave and stop it",
+    "leaveDescription": "The file is still being sent, and the upload stops if you leave now.",
+    "leaveTitle": "Stop the upload?"
   },
   "users": {
     "actions": {
@@ -1291,8 +1322,7 @@
       "goneDescription": "They may have been deleted.",
       "id": "User id",
       "ownerOnly": "Only owners manage owners.",
-      "profile": "Profile",
-      "readOnly": "You can view this user but not change them."
+      "profile": "Profile"
     },
     "empty": "No users",
     "emptyDescription": "Owners add users with a first password.",
@@ -1312,7 +1342,9 @@
     "password": {
       "generate": "Generate",
       "hint": "12 to 72 characters.",
-      "label": "Password"
+      "label": "Password",
+      "tooLong": "Too long: use at most 72 characters",
+      "tooShort": "Too short: use at least 12 characters"
     },
     "signInRules": {
       "confirm": "Everyone without a linked Minecraft account loses the dashboard until they link one in game.",

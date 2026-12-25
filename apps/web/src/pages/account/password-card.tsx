@@ -1,11 +1,12 @@
 import { useMeChangePassword } from "@ogcloud/api-client/react";
-import { Button, Card, Field, Input, Note, useToast } from "@ogcloud/ui";
+import { Button, Card, Input, Note, useToast } from "@ogcloud/ui";
 import { LogOut } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { CheckedField, CheckedForm, useCheck } from "../../check.tsx";
 import { useFailureToast } from "../../errors.ts";
 import { useSignOut } from "../../session-context.ts";
-import { isValidPassword } from "../users/new-password-field.tsx";
+import { passwordProblem } from "../users/new-password-field.tsx";
 
 /** Changes the user's own password; that ends every login, this one too, so the dashboard signs in again. */
 export function PasswordCard() {
@@ -17,11 +18,10 @@ export function PasswordCard() {
   const [next, setNext] = useState("");
   const [repeated, setRepeated] = useState("");
   const change = useMeChangePassword();
-  const mismatch = repeated !== "" && repeated !== next;
-  const ready = current !== "" && isValidPassword(next) && repeated === next;
+  const mismatch =
+    repeated === next ? undefined : t("account.password.mismatch");
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const submit = () =>
     change.mutate(
       { data: { currentPassword: current, newPassword: next } },
       {
@@ -32,12 +32,19 @@ export function PasswordCard() {
         onError: failed,
       },
     );
-  };
+  const check = useCheck(
+    {
+      current: current === "" ? t("forms.required") : undefined,
+      next: passwordProblem(next, t),
+      repeated: mismatch,
+    },
+    submit,
+  );
 
   return (
     <Card title={t("account.password.title")}>
-      <form className="flex flex-col gap-3" onSubmit={submit}>
-        <Field label={t("account.password.current")}>
+      <CheckedForm check={check} className="flex flex-col gap-3">
+        <CheckedField name="current" label={t("account.password.current")}>
           {(control) => (
             <Input
               {...control}
@@ -47,9 +54,10 @@ export function PasswordCard() {
               onChange={(event) => setCurrent(event.target.value)}
             />
           )}
-        </Field>
+        </CheckedField>
         <div className="grid grid-cols-2 gap-4">
-          <Field
+          <CheckedField
+            name="next"
             label={t("account.password.new")}
             hint={t("users.password.hint")}
           >
@@ -62,10 +70,11 @@ export function PasswordCard() {
                 onChange={(event) => setNext(event.target.value)}
               />
             )}
-          </Field>
-          <Field
+          </CheckedField>
+          <CheckedField
+            name="repeated"
             label={t("account.password.repeat")}
-            error={mismatch ? t("account.password.mismatch") : undefined}
+            error={repeated === "" ? undefined : mismatch}
           >
             {(control) => (
               <Input
@@ -76,22 +85,17 @@ export function PasswordCard() {
                 onChange={(event) => setRepeated(event.target.value)}
               />
             )}
-          </Field>
+          </CheckedField>
         </div>
         <Note tone="info" icon={LogOut}>
           {t("account.password.signsOut")}
         </Note>
         <div className="flex justify-end">
-          <Button
-            type="submit"
-            kind="primary"
-            disabled={!ready}
-            loading={change.isPending}
-          >
+          <Button type="submit" kind="primary" loading={change.isPending}>
             {t("account.password.submit")}
           </Button>
         </div>
-      </form>
+      </CheckedForm>
     </Card>
   );
 }

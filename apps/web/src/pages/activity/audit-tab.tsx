@@ -171,7 +171,7 @@ export function AuditTab() {
         <DataTable
           label={t("activity.tabs.audit")}
           data={audit.items}
-          failure={loadFailure(audit)}
+          failure={loadFailure(audit, t)}
           columns={auditColumns}
           getRowId={(entry) => entry.id}
           placeholder={placeholderAudit}

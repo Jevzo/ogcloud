@@ -1,8 +1,9 @@
 import { useServerList } from "@ogcloud/api-client/react";
-import { Combobox, Field, Segmented } from "@ogcloud/ui";
+import { Combobox, Segmented } from "@ogcloud/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionDialog, useOnOpen } from "../../action-dialog.tsx";
+import { CheckedField } from "../../check.tsx";
 import { GroupSelectField } from "../groups/group-select-field.tsx";
 
 type Target = "group" | "server";
@@ -67,7 +68,12 @@ export function MoveDialog({
       description={description}
       submitLabel={submitLabel}
       onSubmit={submit}
-      disabled={(target === "group" ? group : server) === undefined}
+      problems={{
+        destination:
+          (target === "group" ? group : server) === undefined
+            ? t("forms.choose")
+            : undefined,
+      }}
       busy={busy}
     >
       <Segmented
@@ -81,13 +87,14 @@ export function MoveDialog({
       />
       {target === "group" ? (
         <GroupSelectField
+          name="destination"
           label={t("players.transfer.group")}
           groupIds={groupIds}
           value={group}
           onValueChange={setGroup}
         />
       ) : (
-        <Field label={t("players.transfer.server")}>
+        <CheckedField name="destination" label={t("players.transfer.server")}>
           {(control) => (
             <Combobox
               {...control}
@@ -102,7 +109,7 @@ export function MoveDialog({
               placeholder={t("players.transfer.pickServer")}
             />
           )}
-        </Field>
+        </CheckedField>
       )}
     </ActionDialog>
   );

@@ -1,7 +1,10 @@
-import { Field, Select } from "@ogcloud/ui";
+import { Select } from "@ogcloud/ui";
 import { useTranslation } from "react-i18next";
+import { CheckedField } from "../../check.tsx";
 
 interface GroupSelectFieldProps {
+  /** Its name in its dialog's problems. */
+  name: string;
   label: string;
   groupIds: readonly string[];
   value: string | undefined;
@@ -9,6 +12,7 @@ interface GroupSelectFieldProps {
 }
 
 export function GroupSelectField({
+  name,
   label,
   groupIds,
   value,
@@ -16,7 +20,7 @@ export function GroupSelectField({
 }: GroupSelectFieldProps) {
   const { t } = useTranslation("web");
   return (
-    <Field label={label}>
+    <CheckedField name={name} label={label}>
       {(control) => (
         <Select
           {...control}
@@ -26,6 +30,6 @@ export function GroupSelectField({
           placeholder={t("servers.request.pickGroup")}
         />
       )}
-    </Field>
+    </CheckedField>
   );
 }

@@ -6,7 +6,7 @@ import {
 } from "@ogcloud/api-client/react";
 import { onlineManager, useQueryClient } from "@tanstack/react-query";
 import { useContext, useEffect, useState, useSyncExternalStore } from "react";
-import { invalidatePaths } from "./queries.ts";
+import { gatherStale } from "./queries.ts";
 
 export type LiveState = "connecting" | "connected" | "reconnecting" | "offline";
 
@@ -20,6 +20,8 @@ const STALE_AFTER: Record<string, readonly string[]> = {
   scaling: ["/api/v1/logs/scaling", "/api/v1/overview"],
   alert: ["/api/v1/overview", "/api/v1/groups"],
 };
+// A rollout sends many events a second; reading for each would use up the API's rate limit.
+const READ_EVERY_MS = 1_000;
 const FIRST_RETRY_MS = 1_000;
 const LONGEST_RETRY_MS = 30_000;
 
@@ -80,6 +82,7 @@ export function useLiveEvents(
     let source: EventSource | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let pause = FIRST_RETRY_MS;
+    const stale = gatherStale(client, READ_EVERY_MS);
 
     const retry = () => {
       source?.close();
@@ -99,14 +102,12 @@ export function useLiveEvents(
           opened.onopen = () => {
             setState("connected");
             pause = FIRST_RETRY_MS;
-            void invalidatePaths(client, [
-              ...new Set(Object.values(STALE_AFTER).flat()),
-            ]);
+            stale.add(Object.values(STALE_AFTER).flat());
           };
           opened.onerror = retry;
           for (const [name, prefixes] of Object.entries(STALE_AFTER)) {
             opened.addEventListener(name, (event) => {
-              void invalidatePaths(client, prefixes);
+              stale.add(prefixes);
               if (name !== "alert") return;
               const alert = parseAlert((event as MessageEvent<string>).data);
               if (alert !== undefined) onAlert(alert);
@@ -123,6 +124,7 @@ export function useLiveEvents(
     return () => {
       stopped = true;
       clearTimeout(timer);
+      stale.stop();
       source?.close();
       setState("reconnecting");
     };

@@ -1,51 +1,35 @@
-import { Button, ConfirmDialog, SaveBar, useToast } from "@ogcloud/ui";
+import { Button, Note, SaveBar, useToast } from "@ogcloud/ui";
 import {
   type QueryClient,
   type QueryKey,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useBlocker } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { Lock } from "lucide-react";
+import type { FormEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { focusFirstInvalid } from "./check.tsx";
 import { useFailureToast } from "./errors.ts";
 import { versionOf } from "./form.tsx";
 import { HttpStatus, statusOf } from "./http.ts";
+import { LeaveGuard } from "./leave-guard.tsx";
 
 interface EditGuardProps {
   changes: number;
   saving: boolean;
   onDiscard: () => void;
-  onSave: () => void;
 }
 
 /** An in-place editor's save bar, and a question before leaving with unsaved changes (D-0210). */
-export function EditGuard({
-  changes,
-  saving,
-  onDiscard,
-  onSave,
-}: EditGuardProps) {
+function EditGuard({ changes, saving, onDiscard }: EditGuardProps) {
   const { t } = useTranslation("web");
-  const blocker = useBlocker({
-    shouldBlockFn: () => changes > 0,
-    enableBeforeUnload: () => changes > 0,
-    withResolver: true,
-  });
   return (
     <>
-      <SaveBar
-        changes={changes}
-        saving={saving}
-        onDiscard={onDiscard}
-        onSave={onSave}
-      />
-      <ConfirmDialog
-        open={blocker.status === "blocked"}
-        onOpenChange={(open) => (open ? undefined : blocker.reset?.())}
+      <SaveBar changes={changes} saving={saving} onDiscard={onDiscard} />
+      <LeaveGuard
+        when={() => changes > 0}
         title={t("editing.leaveTitle")}
         description={t("editing.leaveDescription", { count: changes })}
         confirmLabel={t("editing.leave")}
-        onConfirm={() => blocker.proceed?.()}
       />
     </>
   );
@@ -147,9 +131,31 @@ export function EditorPage({ children }: { children: ReactNode }) {
   return <div className="flex flex-col gap-6">{children}</div>;
 }
 
+interface PageForm {
+  handleSubmit: () => Promise<void>;
+  reset: () => void;
+  state: { isValid: boolean; isSubmitting: boolean };
+}
+
+/** A page form's submit, once at a time. A field that keeps it from going out gets the focus, so it is seen. */
+export function submitOnce(form: Omit<PageForm, "reset">) {
+  return (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (form.state.isSubmitting) return;
+    const element = event.currentTarget;
+    void form.handleSubmit().then(() => {
+      // The marks are drawn first.
+      if (!form.state.isValid)
+        requestAnimationFrame(() => focusFirstInvalid(element));
+    });
+  };
+}
+
 interface EditorFormProps {
-  form: { handleSubmit: () => Promise<void>; reset: () => void };
+  form: PageForm;
   canWrite: boolean;
+  /** Why it cannot be changed, where that is not the caller's role alone. */
+  readOnlyNote?: string | undefined;
   changes: number;
   saving: boolean;
   /** Beside the form on wide screens, such as live status or a preview (D-0210). */
@@ -164,23 +170,32 @@ interface EditorFormProps {
 export function EditorForm({
   form,
   canWrite,
+  readOnlyNote,
   changes,
   saving,
   aside,
   children,
 }: EditorFormProps) {
-  const save = () => void form.handleSubmit();
+  const { t } = useTranslation("web");
+  const save = submitOnce(form);
   return (
     <div className={editorColumns}>
       <form
+        noValidate
         className="flex min-w-0 flex-col gap-6"
-        onSubmit={(event) => {
-          event.preventDefault();
-          save();
-        }}
+        // Enter in a field sends the form too, also with nothing to save.
+        onSubmit={(event) =>
+          changes === 0 ? event.preventDefault() : save(event)
+        }
       >
+        {canWrite ? null : (
+          <Note tone="info" icon={Lock}>
+            {readOnlyNote ?? t("editing.readOnly")}
+          </Note>
+        )}
         <fieldset
           disabled={!canWrite}
+          data-readonly={canWrite ? undefined : ""}
           className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0"
         >
           {children}
@@ -190,7 +205,6 @@ export function EditorForm({
             changes={changes}
             saving={saving}
             onDiscard={() => form.reset()}
-            onSave={save}
           />
         ) : null}
       </form>

@@ -5,13 +5,8 @@ import {
   browserDependencies,
   SignInRequired,
 } from "@ogcloud/auth";
-import {
-  MutationCache,
-  onlineManager,
-  QueryCache,
-  QueryClient,
-} from "@tanstack/react-query";
-import { HttpStatus, statusOf } from "./http.ts";
+import { onlineManager, QueryCache, QueryClient } from "@tanstack/react-query";
+import { HttpStatus, send, statusOf } from "./http.ts";
 
 /** The dashboard's OAuth client (D-0012). */
 export const WEB_CLIENT = "ogcloud-web";
@@ -34,6 +29,7 @@ export function createSession(
     },
     {
       ...browserDependencies(),
+      fetch: send,
       endLoginSession: () => endLoginSession(origin),
     },
   );
@@ -41,8 +37,8 @@ export function createSession(
 
 /** Ends the API's login session in this browser, so signing out needs no ID token (D-0227). */
 async function endLoginSession(origin: string): Promise<void> {
-  const { csrf } = (await loginState({ origin })).data;
-  const response = await fetch(`${origin}${LOGOUT_PATH}`, {
+  const { csrf } = (await loginState({ origin, fetch: send })).data;
+  const response = await send(`${origin}${LOGOUT_PATH}`, {
     method: "POST",
     headers: { [csrf.headerName]: csrf.token },
   });
@@ -64,7 +60,7 @@ export async function signInOrSetUp(
   session: AuthSession,
   toSetup: () => void,
 ): Promise<void> {
-  const pending = await setupStatus().then(
+  const pending = await setupStatus({ fetch: send }).then(
     (status) => status.data.pending,
     (error: unknown) => {
       // Without an answer the sign-in page is the better guess: it explains an API that is down.
@@ -86,25 +82,34 @@ export async function signIn(session: AuthSession): Promise<void> {
   );
 }
 
+/** Asks again after another tab's answer arrived here; the login session exists by now, so it returns at once. */
+export async function repeatSignIn(
+  session: AuthSession,
+  returnTo: string,
+): Promise<void> {
+  window.location.assign(await session.beginSignIn(returnTo, true));
+}
+
 export function connectionFor(session: AuthSession): ApiConnection {
-  return { accessToken: () => session.accessToken() };
+  return { accessToken: () => session.accessToken(), fetch: send };
 }
 
 /**
  * Queries retry only what can recover: a token the API turned down is dropped and fetched again once, client errors
- * are not repeated, and a missing login sends the browser to sign in. Offline, everything fails at once: a held-back
- * action would run by itself later, and a held-back read would stay a skeleton.
+ * are not repeated, and a read that finds the login gone sends the browser to sign in; an action says so instead
+ * (useFailureToast). Offline, everything fails at once: a held-back action would run by itself later, and a held-back
+ * read would stay a skeleton.
  */
 export function createQueryClient(
   session: AuthSession | null,
   onSignInRequired: () => void,
 ): QueryClient {
-  const onError = (error: Error) => {
-    if (error instanceof SignInRequired) onSignInRequired();
-  };
   return new QueryClient({
-    queryCache: new QueryCache({ onError }),
-    mutationCache: new MutationCache({ onError }),
+    queryCache: new QueryCache({
+      onError: (error) => {
+        if (error instanceof SignInRequired) onSignInRequired();
+      },
+    }),
     defaultOptions: {
       mutations: { networkMode: "always" },
       queries: {

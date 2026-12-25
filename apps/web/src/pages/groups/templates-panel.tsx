@@ -46,10 +46,12 @@ import {
 } from "../../errors.ts";
 import { downloadFile, uploadWithProgress } from "../../files.ts";
 import { useFormat } from "../../format.ts";
+import { useGoneSignal } from "../../leave-guard.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan } from "../../permissions.ts";
 import { placeholderTemplate } from "../../placeholders.ts";
 import { invalidatePaths } from "../../queries.ts";
+import { UploadGuard } from "../../upload-guard.tsx";
 import { ImportDialog } from "./import-dialog.tsx";
 import { ImportStatus, useImports } from "./import-status.tsx";
 import { takesPacks } from "./pack-import.ts";
@@ -98,6 +100,9 @@ export function TemplatesPanel({
   );
   const [importing, setImporting] = useState(false);
   const imports = useImports(groupId, refresh);
+  const goneSignal = useGoneSignal();
+  const uploading =
+    progress !== null || typeof imports.starting?.sent === "number";
   const promote = useTemplatePromote({ mutation: { onSettled: refresh } });
   const remove = useTemplateDelete({ mutation: { onSettled: refresh } });
   const rows = [...(versions.data?.data ?? [])].sort((a, b) =>
@@ -110,12 +115,14 @@ export function TemplatesPanel({
   const upload = (file: File) => {
     if (connection === null) return;
     setProgress(0);
+    const gone = goneSignal();
     uploadWithProgress<TemplateVersionView>(
       connection,
       getTemplateUploadUrl(groupId),
       file,
       GZIP,
       (sent, total) => setProgress(total === 0 ? 0 : sent / total),
+      gone,
     )
       .then(
         () =>
@@ -125,7 +132,10 @@ export function TemplatesPanel({
                 ? t("templates.uploadedActive")
                 : t("templates.uploaded"),
           }),
-        failed,
+        (error: unknown) => {
+          // Whoever left the page was asked, and knows that the upload stopped.
+          if (gone?.aborted !== true) failed(error);
+        },
       )
       .finally(() => {
         setProgress(null);
@@ -192,6 +202,7 @@ export function TemplatesPanel({
 
   return (
     <div className="flex flex-col gap-6">
+      <UploadGuard when={() => uploading} />
       {type === "STATIC" && staticRunning ? (
         <Note tone="warning" icon={TriangleAlert}>
           {t("templates.staticWarning")}
@@ -248,7 +259,7 @@ export function TemplatesPanel({
         <DataTable
           label={t("templates.title")}
           data={rows}
-          failure={loadFailure(versions)}
+          failure={loadFailure(versions, t)}
           columns={versionColumns}
           getRowId={(version) => version.id}
           placeholder={placeholderTemplate}

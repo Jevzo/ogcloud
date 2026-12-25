@@ -91,8 +91,16 @@ interface NumberFieldProps {
 
 // Keeps a scaled fraction such as 0.8 → 80 free of floating-point tails.
 const SCALED_DIGITS = 1_000;
-// A number as typed: digits, a sign and one decimal point, nothing else.
-const NUMBER = /^-?\d*\.?\d*$/;
+// What a number field takes while typing; anything else never gets into it.
+const TYPED = /^-?[\d.,]*$/;
+// A comma is a decimal point to whoever typed "0,5", but before three digits it may as well group thousands (D-0332).
+const GROUPED = /,\d{3}(?!\d)/;
+
+/** The number a text stands for, or NaN for one that is unfinished or unclear. */
+function parsed(text: string): number {
+  if (GROUPED.test(text) || !/\d/.test(text)) return Number.NaN;
+  return Number(text.replace(",", "."));
+}
 
 /** A number written the way the field shows it, in the interface's English digits (D-0231). */
 function shown(value: number, scale: number): string {
@@ -107,10 +115,23 @@ function shown(value: number, scale: number): string {
  */
 function NumberField({ label, hint, suffix, scale = 1 }: NumberFieldProps) {
   const field = useFieldContext<number>();
+  const { t } = useTranslation("web");
+  const error = useFieldError();
+  const [typed, setTyped] = useState<string | null>(null);
   const value = field.state.value;
-  const [draft, setDraft] = useState<string | null>(null);
+  // Whatever else sets the value, such as Discard, also replaces what was typed.
+  const draft =
+    typed !== null && Object.is(parsed(typed) / scale, value) ? typed : null;
   return (
-    <Field label={label} hint={hint} error={useFieldError()}>
+    <Field
+      label={label}
+      hint={hint}
+      error={
+        draft !== null && GROUPED.test(draft)
+          ? t("forms.grouped", { whole: draft.replaceAll(",", "") })
+          : error
+      }
+    >
       {(control) => (
         <Input
           {...control}
@@ -118,19 +139,15 @@ function NumberField({ label, hint, suffix, scale = 1 }: NumberFieldProps) {
           suffix={suffix}
           value={draft ?? shown(value, scale)}
           onBlur={() => {
-            setDraft(null);
+            // A text that is no number stays, beside why.
+            if (!Number.isNaN(value)) setTyped(null);
             field.handleBlur();
           }}
           onChange={(event) => {
-            // A comma is a decimal point to whoever typed it.
-            const text = event.target.value.replace(",", ".");
-            if (!NUMBER.test(text)) return;
-            setDraft(text);
-            field.handleChange(
-              text === "" || text === "-" || text === "."
-                ? Number.NaN
-                : Number(text) / scale,
-            );
+            const text = event.target.value;
+            if (!TYPED.test(text)) return;
+            setTyped(text);
+            field.handleChange(parsed(text) / scale);
           }}
         />
       )}
@@ -293,12 +310,22 @@ export function countChanges(before: unknown, after: unknown): number {
 export function localizeValidation(t: TFunction<"web">): void {
   z.config({
     customError: (issue) => {
-      if (issue.code === "invalid_type") {
-        return issue.expected === "number"
-          ? t("forms.number")
-          : t("forms.required");
+      // An empty name breaks its pattern too, but what is wrong with it is that it is empty.
+      if (issue.input === "") return t("forms.required");
+      switch (issue.code) {
+        case "invalid_type":
+          return issue.expected === "number"
+            ? t("forms.number")
+            : issue.expected === "int"
+              ? t("forms.whole")
+              : t("forms.required");
+        case "too_small":
+          return t("forms.atLeast", { limit: String(issue.minimum) });
+        case "too_big":
+          return t("forms.atMost", { limit: String(issue.maximum) });
+        default:
+          return t("forms.invalid");
       }
-      return t("forms.invalid");
     },
   });
 }
