@@ -800,6 +800,7 @@
     "nodes": {
       "add": "Add",
       "node": "Permission node",
+      "hint": "Capitals do not matter. essentials.* grants everything below essentials, and * alone everything.",
       "none": "This group grants no permissions of its own.",
       "note": "What it allows",
       "noteFor": "What {{node}} allows",

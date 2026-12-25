@@ -4,7 +4,7 @@
 package permissionnodes
 
 const (
-	// Wildcard Grants every node (v1 semantics).
+	// Wildcard Grants every node, or behind a dot every node below the one before it (D-0326).
 	Wildcard        = "*"
 	AdminServer     = "ogcloud.admin.server"
 	AdminGroup      = "ogcloud.admin.group"

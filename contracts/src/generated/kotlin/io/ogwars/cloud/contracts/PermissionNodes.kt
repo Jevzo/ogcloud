@@ -3,7 +3,7 @@ package io.ogwars.cloud.contracts
 
 /** In-game permission nodes shared by the plugins and the gateway. */
 object PermissionNodes {
-    /** Grants every node (v1 semantics). */
+    /** Grants every node, or behind a dot every node below the one before it (D-0326). */
     const val WILDCARD = "*"
     const val ADMIN_SERVER = "ogcloud.admin.server"
     const val ADMIN_GROUP = "ogcloud.admin.group"

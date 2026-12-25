@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/jevzo/ogcloud/data-plane/pkg/nodeerrors"
 
@@ -55,7 +56,13 @@ func (s *Service) adminCheck(ctx context.Context, sender *Session, playerUUID, p
 	return errUnavailable
 }
 
-// grants follows the domain's rule: the exact node, or everything for the wildcard.
+// grants follows contracts/text's GrantedNodes (D-0326): capitals do not matter, "*" grants every node and "plugin.*"
+// every node below plugin.
 func grants(group *nodev1.PermissionGroup, permission string) bool {
-	return slices.Contains(group.GetPermissions(), permissionnodes.Wildcard) || slices.Contains(group.GetPermissions(), permission)
+	asked := strings.ToLower(permission)
+	return slices.ContainsFunc(group.GetPermissions(), func(node string) bool {
+		held := strings.ToLower(node)
+		below, wildcard := strings.CutSuffix(held, "."+permissionnodes.Wildcard)
+		return held == permissionnodes.Wildcard || held == asked || wildcard && strings.HasPrefix(asked, below+".")
+	})
 }

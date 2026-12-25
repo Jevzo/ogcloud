@@ -5,7 +5,7 @@ doc: In-game permission nodes shared by the plugins and the gateway.
 constants:
   - name: wildcard
     value: "*"
-    doc: Grants every node (v1 semantics).
+    doc: Grants every node, or behind a dot every node below the one before it (D-0326).
   - name: adminServer
     value: ogcloud.admin.server
   - name: adminGroup
