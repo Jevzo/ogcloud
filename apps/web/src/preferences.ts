@@ -1,30 +1,22 @@
 import { createContext, useContext } from "react";
 import { readStored, writeStored } from "./stored.ts";
 
-/** The theme follows the system unless the user picked one; theme and the sidebar are remembered on this device. */
+/** The theme follows the system unless the user picked one, which is remembered on this device. */
 export type ThemeChoice = "system" | "light" | "dark";
 
 export interface Preferences {
   theme: ThemeChoice;
-  /** The sidebar shows only its icon rail (D-0231). */
-  sidebarCollapsed: boolean;
 }
 
 const KEY = "ogcloud.preferences";
-const DEFAULTS: Preferences = {
-  theme: "system",
-  sidebarCollapsed: false,
-};
+const DEFAULTS: Preferences = { theme: "system" };
 
 export function readPreferences(storage: Storage = localStorage): Preferences {
   const stored = readStored(KEY, storage);
   if (typeof stored !== "object" || stored === null) return DEFAULTS;
-  // Only the known fields, so settings that are gone (the density, D-0235) drop out on the next write.
-  const {
-    theme = DEFAULTS.theme,
-    sidebarCollapsed = DEFAULTS.sidebarCollapsed,
-  } = stored as Partial<Preferences>;
-  return { theme, sidebarCollapsed };
+  // Only the known fields, so settings that are gone (density, D-0235; a small sidebar, D-0313) drop out on the next write.
+  const { theme = DEFAULTS.theme } = stored as Partial<Preferences>;
+  return { theme };
 }
 
 export function writePreferences(

@@ -124,7 +124,6 @@ function staticTheme(): Declaration[] {
     ["--spacing-button-sm", px(buttonHeights.sm)],
     ["--spacing-button-lg", px(buttonHeights.lg)],
     ["--spacing-sidebar", px(layout.sidebarWidth)],
-    ["--spacing-sidebar-rail", px(layout.sidebarRailWidth)],
     ["--spacing-header", px(layout.headerHeight)],
     ["--container-branded", px(layout.brandedWidth)],
     ["--container-setup", px(layout.setupWidth)],

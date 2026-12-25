@@ -1,4 +1,4 @@
-import { layout, themeNames } from "@ogcloud/tokens";
+import { layout, motion, themeNames } from "@ogcloud/tokens";
 import { type Page, test } from "@playwright/test";
 import {
   MOCK_NOW,
@@ -12,6 +12,8 @@ const OUT = new URL("../../../build/screenshots/web/", import.meta.url)
   .pathname;
 const VIEWPORTS = layout.reviewViewports;
 const THEMES = themeNames;
+// Counters count up and charts draw in once their data is there.
+const SETTLED_MS = motion.countUpMs + motion.durationMs.slow;
 // A busy bedwars server for the server page.
 const SERVER = servers.find((server) => server.gameState === "INGAME")?.id;
 const PAGES = [
@@ -51,7 +53,7 @@ async function open(page: Page, path: string, theme: string) {
   await page.goto(path);
   await page.getByRole("navigation").first().waitFor();
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(SETTLED_MS);
 }
 
 const slug = (path: string) =>
@@ -96,10 +98,6 @@ for (const theme of THEMES) {
     await page.getByRole("button", { name: /mira/ }).click();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}account-menu-${theme}.png` });
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Collapse the sidebar" }).click();
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: `${OUT}collapsed-${theme}.png` });
   });
 
   test(`unsaved edits, ${theme}`, async ({ page }) => {

@@ -299,8 +299,6 @@ export const effects = {
 
 export const layout = {
   sidebarWidth: 248,
-  /** The collapsed sidebar: icons only. */
-  sidebarRailWidth: 64,
   headerHeight: 56,
   /** The sign-in pages' card, and the setup wizard with its steps beside it. */
   brandedWidth: 416,

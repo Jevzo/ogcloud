@@ -89,19 +89,7 @@ export function AppShell() {
                 permissions={
                   loading ? PRIMARY_PERMISSIONS : profile.permissions
                 }
-                collapsed={preferences.sidebarCollapsed}
-                onToggle={() =>
-                  changePreferences({
-                    ...preferences,
-                    sidebarCollapsed: !preferences.sidebarCollapsed,
-                  })
-                }
-                account={
-                  <AccountMenu
-                    me={profile}
-                    collapsed={preferences.sidebarCollapsed}
-                  />
-                }
+                account={<AccountMenu me={profile} />}
               />
             </Loading>
             <div className="page-ground flex min-w-0 flex-1 flex-col">
