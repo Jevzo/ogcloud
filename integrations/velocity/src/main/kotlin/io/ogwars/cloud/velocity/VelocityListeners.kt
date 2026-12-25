@@ -90,19 +90,16 @@ internal class VelocityListeners(
      * A backend that kicks with a reason has the last word, as in v1. One that went down sends its players, those
      * still joining included, to another default-group server; a player who was only switching to it stays where they
      * are. A full backend that turns away a player who has no server to stay on, as Paper does at the end of a switch,
-     * sends them to another backend of its group instead (D-0142).
+     * sends them to another backend of its group instead (D-0142), or tells them that there is none (D-0311).
      */
     @Subscribe
     fun onKickedFromServer(event: KickedFromServerEvent) {
         if (event.player.currentServer.isEmpty && event.result is KickedFromServerEvent.DisconnectPlayer &&
             isFull(event)
         ) {
-            val instead = runtime.refused(event.player.uniqueId, event.server.serverInfo.name)
-            val server = (instead as? Route.To)?.let { proxy.getServer(it.backend.id).orElse(null) }
-            if (server != null) {
-                event.result = KickedFromServerEvent.RedirectPlayer.create(server, Component.empty())
-                return
-            }
+            val route = runtime.refused(event.player.uniqueId, event.server.serverInfo.name)
+            event.result = sentOn(route, Component.empty(), Message.KICK_NO_SERVERS)
+            return
         }
         if (!wentDown(event)) return
         if (event.kickedDuringServerConnect()) {
@@ -110,19 +107,28 @@ internal class VelocityListeners(
             return
         }
         val route = runtime.failed(event.player.uniqueId, event.server.serverInfo.name)
-        val server = (route as? Route.To)?.let { proxy.getServer(it.backend.id).orElse(null) }
         // Velocity still names the server that went down as the current one of a player who was on it.
-        val wasPlaying = event.player.currentServer.isPresent
         event.result =
-            if (server != null) {
-                // Without a message Velocity tells the player it could not connect them, although it just did.
-                val message = if (wasPlaying) text(Message.KICK_SERVER_DOWN) else Component.empty()
-                KickedFromServerEvent.RedirectPlayer.create(server, message)
+            if (event.player.currentServer.isPresent) {
+                sentOn(route, text(Message.KICK_SERVER_DOWN), Message.KICK_SERVER_DOWN)
             } else {
-                val nowhere = if (wasPlaying) Message.KICK_SERVER_DOWN else Message.KICK_NO_SERVERS
-                val reason = (route as? Route.Kick)?.reason ?: nowhere
-                KickedFromServerEvent.DisconnectPlayer.create(text(reason))
+                sentOn(route, Component.empty(), Message.KICK_NO_SERVERS)
             }
+    }
+
+    // A redirect always carries a [message], if an empty one: without it Velocity tells the player it could not connect
+    // them, although it just did.
+    private fun sentOn(
+        route: Route,
+        message: Component,
+        nowhere: Message,
+    ): KickedFromServerEvent.ServerKickResult {
+        val server = (route as? Route.To)?.let { proxy.getServer(it.backend.id).orElse(null) }
+        return if (server != null) {
+            KickedFromServerEvent.RedirectPlayer.create(server, message)
+        } else {
+            KickedFromServerEvent.DisconnectPlayer.create(text((route as? Route.Kick)?.reason ?: nowhere))
+        }
     }
 
     // A server that breaks off, as a stopping 1.8 one does, gives no reason, or Velocity fills in its own.

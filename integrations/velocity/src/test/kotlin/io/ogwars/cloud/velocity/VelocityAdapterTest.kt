@@ -283,7 +283,8 @@ class VelocityAdapterTest {
         (legacyRedirected.result as KickedFromServerEvent.RedirectPlayer).server shouldBe other
         (ogcloudRedirected.result as KickedFromServerEvent.RedirectPlayer).server shouldBe other
         (bannedThere.result as KickedFromServerEvent.DisconnectPlayer).reasonComponent shouldBe banned
-        (stranded.result as KickedFromServerEvent.DisconnectPlayer).reasonComponent shouldBe serverFull
+        plain((stranded.result as KickedFromServerEvent.DisconnectPlayer).reasonComponent) shouldBe
+            Messages.load().text(Message.KICK_NO_SERVERS).toPlain()
         verify(exactly = 4) { runtime.refused(steve, backend.id) }
     }
 

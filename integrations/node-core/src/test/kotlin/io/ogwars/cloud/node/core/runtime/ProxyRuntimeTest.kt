@@ -18,6 +18,7 @@ import io.ogwars.cloud.contracts.node.v1.ServerInfo
 import io.ogwars.cloud.contracts.node.v1.SessionRequest
 import io.ogwars.cloud.contracts.node.v1.Welcome
 import io.ogwars.cloud.node.core.query.FakeQueries
+import io.ogwars.cloud.node.core.routing.Destination
 import io.ogwars.cloud.node.core.routing.Route
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
@@ -384,6 +385,32 @@ class ProxyRuntimeTest {
             .initialServer(UUID.randomUUID())
             .shouldBeInstanceOf<Route.To>()
             .backend.id shouldBe "l-7"
+    }
+
+    @Test
+    fun `a lobby this proxy's players just left takes a joining player, though its heartbeat still counts them`() {
+        val leaving = List(2) { OnlinePlayer(UUID.randomUUID(), "leaver$it", "l-7") }
+        platform.players += leaving
+        welcomeLobby(maxPlayers = 2, "l-7", players = 2)
+        platform.players -= leaving.toSet()
+        // The next refresh comes before the lobby's next heartbeat.
+        queries.servers +=
+            server("l-7", "lobby")
+                .toBuilder()
+                .setMaxPlayers(2)
+                .setPlayers(2)
+                .build()
+        scheduler.runAll()
+
+        val joining = UUID.randomUUID()
+        val backend = { route: Route -> route.shouldBeInstanceOf<Route.To>().backend.id }
+        backend(runtime.initialServer(joining)) shouldBe "l-7"
+        // So does a player whose own server went down, while a transfer without room still moves nobody.
+        backend(runtime.failed(UUID.randomUUID(), "b-1")) shouldBe "l-7"
+        runtime.route(UUID.randomUUID(), Destination.Group("lobby")) shouldBe Route.NoRoom
+        // A lobby other proxies really filled refuses the player, who then hears it; the next one hears it at once.
+        runtime.refused(joining, "l-7") shouldBe Route.NoRoom
+        runtime.initialServer(UUID.randomUUID()) shouldBe Route.NoRoom
     }
 
     private fun welcomeLobby(

@@ -144,7 +144,7 @@ class ProxyRuntime(
 
     /** The first backend for a player who just logged in. */
     fun initialServer(player: UUID): Route =
-        sending(player) { full, players -> router.initial(bypass(player), full, players) }
+        sending(player, stranded = true) { full, players -> router.initial(bypass(player), full, players) }
 
     /**
      * Where a player goes whom [backendId] turned away as full while they had no server left. The backend counts as
@@ -156,7 +156,9 @@ class ProxyRuntime(
     ): Route {
         val backend = directory[backendId] ?: return Route.NoRoom
         fullSince[backendId] = clock.instant()
-        return sending(player) { full, players -> router.instead(backend, bypass(player), full, players) }
+        return sending(player, stranded = true) { full, players ->
+            router.instead(backend, bypass(player), full, players)
+        }
     }
 
     /**
@@ -173,7 +175,9 @@ class ProxyRuntime(
         failures.values.removeIf { it.last < now.minus(EN_ROUTE) }
         val failed = failures[player]?.backendIds.orEmpty() + backendId
         failures[player] = Failures(failed, now)
-        return sending(player) { full, players -> router.initial(bypass(player), full + failed, players) }
+        return sending(player, stranded = true) { full, players ->
+            router.initial(bypass(player), full + failed, players)
+        }
     }
 
     fun joined(
@@ -445,15 +449,23 @@ class ProxyRuntime(
     /**
      * Decides where player goes with the current counts, and remembers where they are headed. One decision at a time:
      * Velocity routes logins on several threads, and each must count the routes decided before it.
+     *
+     * A [stranded] player has no server to stay on. A heartbeat still counts players who just left, so when every
+     * backend looks full, one with room for this proxy's own players is tried, whose own limit decides (D-0311).
      */
     private fun sending(
         player: UUID,
+        stranded: Boolean = false,
         decide: (full: Set<String>, players: (Backend) -> Int) -> Route,
     ): Route =
         routing.withLock {
             val oldest = clock.instant().minus(EN_ROUTE)
             fullSince.values.removeIf { it < oldest }
-            decide(fullSince.keys.toSet(), playerCounts(oldest)).also { route ->
+            val full = fullSince.keys.toSet()
+            val own = ownPlayers(oldest)
+            val counted = decide(full) { backend -> (otherProxies[backend.id] ?: 0) + own(backend) }
+            val decided = if (stranded && counted == Route.NoRoom) decide(full, own) else counted
+            decided.also { route ->
                 if (route is Route.To) {
                     enRoute[player] = EnRoute(route.backend.id, clock.instant())
                 } else {
@@ -462,16 +474,16 @@ class ProxyRuntime(
             }
         }
 
-    // A backend's players: the other proxies' from the heartbeats, this proxy's own live, and those on their way there
-    // (D-0176). A route counts until its player arrives or is older than [oldest], say because the backend refused
-    // them; a backend that turned a player away as full is left out for as long (fullSince).
-    private fun playerCounts(oldest: Instant): (Backend) -> Int {
+    // This proxy's players on a backend, counted live, and those on their way there (D-0176). A route counts until its
+    // player arrives or is older than [oldest], say because the backend refused them; a backend that turned a player
+    // away as full is left out for as long (fullSince).
+    private fun ownPlayers(oldest: Instant): (Backend) -> Int {
         val online = platform.onlinePlayers()
         val where = online.associate { it.uuid to it.serverId }
         enRoute.entries.removeIf { (player, route) -> route.since < oldest || where[player] == route.backendId }
         val here = online.groupingBy { it.serverId }.eachCount()
         val coming = enRoute.values.groupingBy { it.backendId }.eachCount()
-        return { backend -> (otherProxies[backend.id] ?: 0) + (here[backend.id] ?: 0) + (coming[backend.id] ?: 0) }
+        return { backend -> (here[backend.id] ?: 0) + (coming[backend.id] ?: 0) }
     }
 
     private fun status(enabled: Boolean) =
