@@ -217,8 +217,11 @@ class OperationsTest(
 
     @Test
     fun `the overview shows what keeps the platform from working, a missing leader included`() {
+        // Another test's unreadable record may be given up meanwhile, which rightly shows as a lost message.
         val standing = {
-            (oauth.json(oauth.call("GET", OVERVIEW, admin))["problems"] as List<*>).map { it as Map<*, *> }
+            (oauth.json(oauth.call("GET", OVERVIEW, admin))["problems"] as List<*>)
+                .map { it as Map<*, *> }
+                .filter { it["kind"] != "MESSAGES_LOST" }
         }
         val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
         // The leader samples the load once a minute; here nobody ever did, then nobody lately, then somebody did.
@@ -230,10 +233,9 @@ class OperationsTest(
         history.record(LoadSample(now, 0, emptyMap()), LoadHistory.KEPT)
         standing() shouldBe emptyList()
 
-        problems.report(PlatformProblem.MESSAGES_LOST, KafkaTopics.JOB_REQUESTED, now, Duration.ofMinutes(1))
-        val lost = mapOf("kind" to "MESSAGES_LOST", "since" to "$now", "detail" to KafkaTopics.JOB_REQUESTED)
-        standing() shouldBe listOf(lost)
-        problems.clear(PlatformProblem.MESSAGES_LOST)
+        problems.report(PlatformProblem.TEMPLATES_LOST, "lobby", now, Duration.ofMinutes(1))
+        standing() shouldBe listOf(mapOf("kind" to "TEMPLATES_LOST", "since" to "$now", "detail" to "lobby"))
+        problems.clear(PlatformProblem.TEMPLATES_LOST)
     }
 
     @Test
