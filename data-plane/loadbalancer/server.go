@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/pires/go-proxyproto"
+
+	"github.com/jevzo/ogcloud/data-plane/pkg/connlimit"
 )
 
 const (
@@ -29,13 +31,14 @@ type Options struct {
 	HandshakeTimeout time.Duration
 	MaxPacketBytes   int
 	DialTimeout      time.Duration
-	Limits           Limits
+	// Per client, see clientOf.
+	Limits connlimit.Limits
 }
 
 // Server accepts Minecraft clients.
 type Server struct {
 	pool    *Pool
-	limiter *limiter
+	limiter *connlimit.Limiter
 	options Options
 	metrics *Metrics
 	logger  *slog.Logger
@@ -50,7 +53,7 @@ func NewServer(pool *Pool, options Options, metrics *Metrics, logger *slog.Logge
 		limits.Open < 1 || limits.New.PerSecond <= 0 || limits.New.Burst < 1 {
 		return nil, fmt.Errorf("load balancer options must be positive, with a burst of at least 1: %+v", options)
 	}
-	return &Server{pool: pool, limiter: newLimiter(limits), options: options, metrics: metrics, logger: logger, now: now}, nil
+	return &Server{pool: pool, limiter: connlimit.New(limits), options: options, metrics: metrics, logger: logger, now: now}, nil
 }
 
 // ProxyPolicy requires a PROXY header from trusted networks, the cloud load balancer (D-0118). Other
@@ -58,7 +61,7 @@ func NewServer(pool *Pool, options Options, metrics *Metrics, logger *slog.Logge
 // per-IP limits, and a header they send fails the handshake like any other garbage.
 func ProxyPolicy(trusted []netip.Prefix) proxyproto.ConnPolicyFunc {
 	return func(options proxyproto.ConnPolicyOptions) (proxyproto.Policy, error) {
-		addr := addrOf(options.Upstream)
+		addr := connlimit.AddrOf(options.Upstream)
 		for _, prefix := range trusted {
 			if prefix.Contains(addr) {
 				return proxyproto.REQUIRE, nil
@@ -108,7 +111,7 @@ func (s *Server) admit(conn net.Conn) (*bufio.Reader, func(), bool) {
 		return nil, nil, false
 	}
 	// With a PROXY header this is the client's address, read from the header.
-	release, ok := s.limiter.acquire(addrOf(conn.RemoteAddr()), s.now())
+	release, ok := s.limiter.Acquire(clientOf(connlimit.AddrOf(conn.RemoteAddr())), s.now())
 	if !ok {
 		s.metrics.outcome(outcomeLimited)
 		return nil, nil, false
@@ -251,12 +254,4 @@ func pipe(client net.Conn, fromClient io.Reader, upstream net.Conn) {
 	_ = client.Close()
 	_ = upstream.Close()
 	<-done
-}
-
-// addrOf returns the IP of a TCP address; anything else shares the zero address.
-func addrOf(addr net.Addr) netip.Addr {
-	if tcp, ok := addr.(*net.TCPAddr); ok {
-		return tcp.AddrPort().Addr().Unmap()
-	}
-	return netip.Addr{}
 }

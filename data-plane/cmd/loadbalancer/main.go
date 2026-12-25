@@ -15,6 +15,7 @@ import (
 
 	"github.com/jevzo/ogcloud/data-plane/loadbalancer"
 	"github.com/jevzo/ogcloud/data-plane/pkg/config"
+	"github.com/jevzo/ogcloud/data-plane/pkg/connlimit"
 	"github.com/jevzo/ogcloud/data-plane/pkg/kafka"
 	"github.com/jevzo/ogcloud/data-plane/pkg/service"
 	"github.com/jevzo/ogcloud/data-plane/pkg/tlsfiles"
@@ -74,7 +75,7 @@ func load(env *config.Source) (settings, error) {
 			HandshakeTimeout: env.Duration("OGCLOUD_LB_HANDSHAKE_TIMEOUT", handshakeTimeout),
 			MaxPacketBytes:   env.Int("OGCLOUD_LB_MAX_PACKET_BYTES", maxPacketBytes),
 			DialTimeout:      env.Duration("OGCLOUD_LB_DIAL_TIMEOUT", dialTimeout),
-			Limits: loadbalancer.Limits{
+			Limits: connlimit.Limits{
 				Open: env.Int("OGCLOUD_LB_MAX_OPEN_PER_IP", maxOpenPerIP),
 				New: tokenbucket.Limits{
 					Burst:     float64(env.Int("OGCLOUD_LB_NEW_BURST", newBurst)),

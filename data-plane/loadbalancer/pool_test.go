@@ -4,11 +4,9 @@ import (
 	"net/netip"
 	"slices"
 	"testing"
-	"time"
 
 	eventsv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/events/v1"
 	internalv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1"
-	"github.com/jevzo/ogcloud/data-plane/pkg/tokenbucket"
 )
 
 func proxyRecord(id string, state eventsv1.ServerState, players, maxPlayers uint32) *internalv1.ServerRecord {
@@ -78,44 +76,14 @@ func TestRoundRobinAndNoProxy(t *testing.T) {
 	}
 }
 
-func TestClientsAreLimitedPerAddress(t *testing.T) {
-	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
-	limits := newLimiter(Limits{Open: 2, New: tokenbucket.Limits{Burst: 3, PerSecond: 1}})
-	addr, other := netip.MustParseAddr("203.0.113.7"), netip.MustParseAddr("203.0.113.8")
-
-	release, ok := limits.acquire(addr, now)
-	_, second := limits.acquire(addr, now)
-	_, third := limits.acquire(addr, now)
-	if !ok || !second || third {
-		t.Fatalf("open limit: %v %v %v", ok, second, third)
+// An IPv6 connection comes with 2^64 addresses of one network, which are one client here.
+func TestTheAddressesOfOneIPv6NetworkAreOneClient(t *testing.T) {
+	clients := map[netip.Addr]bool{}
+	for _, address := range []string{"2001:db8:1:2::1", "2001:db8:1:2:ffff::3", "2001:db8:1:3::1", "203.0.113.7", "203.0.113.8"} {
+		clients[clientOf(netip.MustParseAddr(address))] = true
 	}
-	release()
-	release()
-	if _, ok := limits.acquire(addr, now); !ok {
-		t.Fatal("a released connection still counts")
-	}
-	if _, ok := limits.acquire(addr, now); ok {
-		t.Fatal("the burst of 3 was exceeded")
-	}
-	releaseOther, ok := limits.acquire(other, now)
-	if !ok {
-		t.Fatal("another address was limited")
-	}
-	releaseOther()
-
-	// An IPv6 connection comes with 2^64 addresses of one network, which are one client here.
-	neighbours := 0
-	for _, address := range []string{"2001:db8:1:2::1", "2001:db8:1:2::2", "2001:db8:1:2:ffff::3", "2001:db8:1:3::1"} {
-		if release, ok := limits.acquire(netip.MustParseAddr(address), now); ok {
-			neighbours++
-			defer release()
-		}
-	}
-	if neighbours != 3 {
-		t.Errorf("%d of 4 IPv6 connections were let in, want 2 of the first network and 1 of the second", neighbours)
-	}
-	if len(limits.held) != 3 {
-		t.Errorf("tracks %d addresses, want the 3 with open connections", len(limits.held))
+	if len(clients) != 4 {
+		t.Errorf("counts %d clients, want 4: %v", len(clients), clients)
 	}
 }
 

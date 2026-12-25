@@ -19,6 +19,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
+	"github.com/jevzo/ogcloud/data-plane/pkg/connlimit"
 	"github.com/jevzo/ogcloud/data-plane/pkg/tokenbucket"
 )
 
@@ -279,7 +280,7 @@ func TestAnOfferIsBounded(t *testing.T) {
 func TestJoinsCountTowardsTheirAddressesLimits(t *testing.T) {
 	geyser, _ := fakeGeyser(t, "answer")
 	options := testOptions
-	options.Limits = Limits{Open: 1, New: tokenbucket.Limits{Burst: 2, PerSecond: 0.001}}
+	options.Limits = connlimit.Limits{Open: 1, New: tokenbucket.Limits{Burst: 2, PerSecond: 0.001}}
 	l := startBedrock(t, options, Bedrock{Geysers: fixed(geyser)})
 	url := "http://" + l.address + "/v1/join"
 
