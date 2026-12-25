@@ -127,7 +127,7 @@ export const overview: OverviewView = {
       type: "STATIC",
       maintenance: false,
       crashLoopPaused: false,
-      saveFailed: false,
+      saveFailed: true,
       running: 1,
       pending: 0,
       players: 41,

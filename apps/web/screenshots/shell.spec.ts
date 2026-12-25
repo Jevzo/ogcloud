@@ -23,6 +23,8 @@ const PAGES = [
   "/groups",
   "/groups/new",
   "/groups/bedwars",
+  // Its last save failed.
+  "/groups/smp",
   "/players",
   `/players/${onlinePlayers[1]?.uuid}`,
   "/permissions",
@@ -177,7 +179,7 @@ for (const theme of THEMES) {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/groups/new", theme);
     await page.getByLabel("Profile").click();
-    await page.getByRole("option", { name: /fabric/ }).click();
+    await page.getByRole("option", { name: /^Fabric/ }).click();
     await page.getByRole("button", { name: "Choose modpack" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: /Hearthside/ }).click();
