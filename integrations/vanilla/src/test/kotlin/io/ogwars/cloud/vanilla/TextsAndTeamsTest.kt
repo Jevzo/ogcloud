@@ -34,7 +34,7 @@ class TextsAndTeamsTest {
     }
 
     @Test
-    fun `a created team carries its look and first member, and members join and leave by name`() {
+    fun `a created team carries its look and first member, and members join by name`() {
         val look = TeamLook(RichText.parseValid("<red>[A] "), Color.Hex(0xff5555))
 
         val created = TeamChange.Create("0100admin", look, "Steve").packet()
@@ -48,8 +48,6 @@ class TextsAndTeamsTest {
         val joined = TeamChange.Join("0100admin", "Alex").packet()
         joined.playerAction shouldBe ClientboundSetPlayerTeamPacket.Action.ADD
         joined.players shouldContainExactly listOf("Alex")
-        TeamChange.Leave("0100admin", "Alex").packet().playerAction shouldBe
-            ClientboundSetPlayerTeamPacket.Action.REMOVE
         TeamChange.Remove("0100admin").packet().teamAction shouldBe ClientboundSetPlayerTeamPacket.Action.REMOVE
     }
 }

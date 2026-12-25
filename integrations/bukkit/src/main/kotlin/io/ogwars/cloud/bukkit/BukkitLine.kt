@@ -24,6 +24,9 @@ interface BukkitLine {
     /** Hands every player to [task] over and over, on a server that reports neither teleports nor respawns (Folia). */
     fun watchPlayers(task: (Player) -> Unit) = Unit
 
+    /** Runs [task] every second on the main thread, on a server where rank teams and a game's own can meet (Paper). */
+    fun everySecond(task: Runnable) = Unit
+
     /** Sends a player's command tree again after their permissions changed; 1.8 clients have none. */
     fun refreshCommands(player: Player) = Unit
 

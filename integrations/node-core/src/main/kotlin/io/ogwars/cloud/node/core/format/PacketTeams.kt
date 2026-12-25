@@ -31,28 +31,28 @@ sealed interface TeamChange {
         val entry: String,
     ) : TeamChange
 
-    data class Leave(
-        override val team: String,
-        val entry: String,
-    ) : TeamChange
-
     data class Remove(
         override val team: String,
     ) : TeamChange
 }
 
 /**
- * Tablist teams as packets, without the server's scoreboards: each viewer's teams live only in their client, and this
- * remembers what each client holds; the platform turns each change into its packet. Any thread may call it.
+ * Tablist teams as packets, without the server's scoreboards: each viewer's teams live only in their client, and the
+ * platform turns each change into its packet. Any thread may call it.
+ *
+ * Clients disconnect when told to take a player out of a team they are not in by then, so nobody is ever taken out:
+ * joining a team leaves the last one. For the same reason a player in a team of the game's own, asked of [inGameTeam], is
+ * left there, or the game's removal would do it; its colour and order win (D-0326).
  */
 class PacketTeams<P>(
     private val idOf: (P) -> UUID,
+    private val inGameTeam: (viewer: P, entry: String) -> Boolean,
     private val send: (P, TeamChange) -> Unit,
 ) : TeamBoards<P> {
-    /** One viewer's client: each team's look, and the team of each entry. */
+    /** One viewer's client: each rank team's look, and the players the game had in a team of its own. */
     private class Board {
         val looks = HashMap<String, TeamLook>()
-        val teamOf = HashMap<String, String>()
+        val inGame = HashSet<String>()
     }
 
     private val boards = ConcurrentHashMap<UUID, Board>()
@@ -71,23 +71,29 @@ class PacketTeams<P>(
         val board = boards[idOf(viewer)] ?: return
         val look = TeamLook(prefix, nameColor)
         synchronized(board) {
-            leave(viewer, board, entry)
-            when (board.looks[team]) {
-                null -> {
-                    send(viewer, TeamChange.Create(team, look, entry))
-                }
-
-                look -> {
-                    send(viewer, TeamChange.Join(team, entry))
-                }
-
-                else -> {
-                    send(viewer, TeamChange.Update(team, look))
-                    send(viewer, TeamChange.Join(team, entry))
-                }
+            if (inGameTeam(viewer, entry)) {
+                board.inGame += entry
+                return
             }
-            board.looks[team] = look
-            board.teamOf[entry] = team
+            val known = board.looks.put(team, look)
+            if (known == null) {
+                send(viewer, TeamChange.Create(team, look, entry))
+                return
+            }
+            if (known != look) send(viewer, TeamChange.Update(team, look))
+            send(viewer, TeamChange.Join(team, entry))
+        }
+    }
+
+    override fun released(
+        viewer: P,
+        entry: String,
+    ): Boolean {
+        val board = boards[idOf(viewer)] ?: return false
+        synchronized(board) {
+            if (!inGameTeam(viewer, entry)) return board.inGame.remove(entry)
+            board.inGame += entry
+            return false
         }
     }
 
@@ -96,7 +102,7 @@ class PacketTeams<P>(
         entry: String,
     ) {
         val board = boards[idOf(viewer)] ?: return
-        synchronized(board) { leave(viewer, board, entry) }
+        synchronized(board) { board.inGame -= entry }
     }
 
     override fun close(viewer: P) {
@@ -105,15 +111,6 @@ class PacketTeams<P>(
 
     override fun forget(viewer: P) {
         boards.remove(idOf(viewer))
-    }
-
-    private fun leave(
-        viewer: P,
-        board: Board,
-        entry: String,
-    ) {
-        val team = board.teamOf.remove(entry) ?: return
-        send(viewer, TeamChange.Leave(team, entry))
     }
 
     private fun removeAll(

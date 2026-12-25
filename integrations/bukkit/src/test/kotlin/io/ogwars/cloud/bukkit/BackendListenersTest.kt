@@ -58,7 +58,7 @@ class BackendListenersTest {
     private val tablist =
         TeamTablist(
             BukkitPlayers(server),
-            PacketTeams(Player::getUniqueId) { to, change -> changes += to to change },
+            PacketTeams(Player::getUniqueId, { _, _ -> false }) { to, change -> changes += to to change },
             StoredTexts(),
         ) { ranks[it] }
     private val listeners =
@@ -141,7 +141,7 @@ class BackendListenersTest {
     }
 
     @Test
-    fun `tablist teams follow ranks and leave with the player`() {
+    fun `tablist teams follow ranks, and no client is told to take a leaving player out`() {
         val alex = server.addPlayer("Alex")
         ranks[steve.uniqueId] = Rank(PlayerProfile.getDefaultInstance(), admins)
         tablist.enable(true)
@@ -153,7 +153,7 @@ class BackendListenersTest {
         changes.clear()
 
         listeners.onQuit(PlayerQuitEvent(steve, Component.empty(), PlayerQuitEvent.QuitReason.DISCONNECTED))
-        changes shouldBe listOf(alex to TeamChange.Leave(team, "Steve"))
+        changes shouldBe emptyList()
         verify { runtime.left(steve.uniqueId) }
     }
 
