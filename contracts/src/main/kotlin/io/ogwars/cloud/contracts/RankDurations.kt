@@ -8,6 +8,7 @@ import java.time.Duration
  */
 object RankDurations {
     const val PERMANENT = "-1"
+    private const val MAX_YEARS = 100L
 
     /** Calendar-average units, as in v1: a month is 30.4375 days and a year 365.25 days. */
     private val UNITS: List<Pair<Char, Duration>> =
@@ -21,8 +22,10 @@ object RankDurations {
             's' to Duration.ofSeconds(1),
         )
     private val unitByChar = UNITS.toMap()
+    private val MAX = unitByChar.getValue('Y').multipliedBy(MAX_YEARS)
+    private const val TOO_LONG = "A timed rank lasts $MAX_YEARS years at most; use $PERMANENT for a permanent rank"
 
-    /** Null for a permanent rank; throws [IllegalArgumentException] for malformed text. */
+    /** Null for a permanent rank; throws [IllegalArgumentException] for malformed text and beyond [requireSensible]. */
     @JvmStatic
     fun parse(text: String): Duration? {
         val trimmed = text.trim()
@@ -30,11 +33,15 @@ object RankDurations {
         val parts = trimmed.split(Regex("\\s+")).filter(String::isNotEmpty)
         require(parts.isNotEmpty()) { "Rank duration is empty" }
         return try {
-            parts.fold(Duration.ZERO) { sum, part -> sum + part(part) }
+            parts.fold(Duration.ZERO) { sum, part -> sum + part(part) }.also(::requireSensible)
         } catch (e: ArithmeticException) {
-            throw IllegalArgumentException("Rank duration '$text' is too long", e)
+            throw IllegalArgumentException(TOO_LONG, e)
         }
     }
+
+    /** Refuses a rank for longer than a lifetime: whoever means for ever says so, and no date lies past the year 9999. */
+    @JvmStatic
+    fun requireSensible(duration: Duration) = require(duration <= MAX) { TOO_LONG }
 
     @JvmStatic
     fun format(duration: Duration?): String {

@@ -25,13 +25,20 @@ class RankDurationsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["", "5", "5x", "-5d", "0d", "d", "99999999999999999Y"])
+    @ValueSource(strings = ["", "5", "5x", "-5d", "0d", "d"])
     fun `rejects malformed durations`(text: String) {
         shouldThrow<IllegalArgumentException> { RankDurations.parse(text) }
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["1Y 2M 3w 4d 5h 6m 7s", "30d", "1h 30m"])
+    @ValueSource(strings = ["100Y 1s", "9999Y", "99999999999999999Y"])
+    fun `a rank for ever is a permanent one`(text: String) {
+        shouldThrow<IllegalArgumentException> { RankDurations.parse(text) }.message shouldBe
+            "A timed rank lasts 100 years at most; use -1 for a permanent rank"
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["1Y 2M 3w 4d 5h 6m 7s", "30d", "1h 30m", "100Y"])
     fun `format reverses parse`(text: String) {
         RankDurations.format(RankDurations.parse(text)) shouldBe text.replace("30d", "4w 2d")
     }
