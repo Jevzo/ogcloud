@@ -33,8 +33,11 @@ async function start(container: HTMLElement) {
   // Another tab signed out: this one reloads, finds no login and asks to sign in, rather than show the pages on.
   session?.onSignOutElsewhere(() => window.location.reload());
   // Every read that finds the login gone asks, but only one sign-in goes out: each would replace the pending PKCE
-  // state. Whoever stays to keep unsaved edits is not asked again by reads; the next action's toast offers it.
+  // state. Whoever stays to keep unsaved edits is not asked again by that page's reads; the next page's ask anew.
   let asked = false;
+  router.subscribe("onBeforeLoad", ({ pathChanged }) => {
+    if (pathChanged) asked = false;
+  });
   const queryClient = createQueryClient(session, () => {
     if (session === null || asked) return;
     asked = true;

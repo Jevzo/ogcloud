@@ -13,6 +13,7 @@ import {
   PRIMARY_NAV,
 } from "../navigation.ts";
 import { useCan } from "../permissions.ts";
+import { useProblems } from "../problems.ts";
 
 const COUNTS_REFRESH_MS = 10_000;
 
@@ -96,12 +97,13 @@ function NavLink({
 function useNavCounts(): Partial<Record<NavItem["path"], string>> {
   const format = useFormat();
   const { unseen } = useAlerts();
+  const problems = useProblems();
   const enabled = useCan("overview:read");
   const overview = useOverviewGet({
     query: { enabled, refetchInterval: COUNTS_REFRESH_MS },
   });
   const data = overview.data?.data;
-  const waiting = unseen + (data?.problems.length ?? 0);
+  const waiting = unseen + problems.length;
   const activity = waiting > 0 ? { "/activity": format.number(waiting) } : {};
   if (data === undefined) return activity;
   const servers = Object.values(data.serversByState).reduce(

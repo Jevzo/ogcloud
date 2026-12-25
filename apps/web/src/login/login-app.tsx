@@ -70,9 +70,15 @@ export function LoginApp({ source }: { source: LoginSource }) {
 
   // The form token ends with the login session or a sign-in in another tab; what is typed meanwhile stays (D-0220).
   const renew = useCallback(() => {
-    source.state().then(setState, (error: unknown) => {
-      console.warn("Could not renew the login state", error);
-    });
+    source.state().then(
+      (renewed) => {
+        setState(renewed);
+        setFailed(false);
+      },
+      (error: unknown) => {
+        console.warn("Could not renew the login state", error);
+      },
+    );
   }, [source]);
   useEffect(() => {
     const onVisible = () => {
