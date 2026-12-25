@@ -15,8 +15,9 @@ on:
 permissions:
   contents: read
 
+# A run by hand includes the heavy tests; only a push that starts them itself cancels those (heavy.yml).
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && 'by-hand' || 'auto' }}
   cancel-in-progress: true
 
 jobs:
