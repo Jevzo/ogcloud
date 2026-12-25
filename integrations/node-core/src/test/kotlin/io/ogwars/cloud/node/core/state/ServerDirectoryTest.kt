@@ -84,4 +84,42 @@ class ServerDirectoryTest {
         events shouldContainExactly listOf("+a", "+b", "-a", "+b", "-b", "+c")
         directory.all().map { it.id } shouldContainExactly listOf("c")
     }
+
+    @Test
+    fun `a full list repairs what lost events left wrong`() {
+        directory.reset(listOf(info("gone"), info("draining")))
+
+        directory.reconcile(
+            listOf(info("new"), info("draining", state = ServerState.SERVER_STATE_DRAINING)),
+            directory.changes(),
+        )
+
+        events shouldContainExactly listOf("+gone", "+draining", "-gone", "+new")
+        directory["draining"]?.draining shouldBe true
+    }
+
+    @Test
+    fun `an event that came while a list was on its way wins over it, as does a list asked for later`() {
+        directory.reset(listOf(info("stopped")))
+        val asked = directory.changes()
+        directory.apply(event("stopped", ServerState.SERVER_STATE_STOPPED))
+        directory.apply(event("started", ServerState.SERVER_STATE_RUNNING))
+        val askedLater = directory.changes()
+
+        directory.reconcile(listOf(info("stopped")), asked)
+        directory.all().map { it.id } shouldContainExactly listOf("started")
+
+        directory.reconcile(listOf(info("started"), info("late")), askedLater)
+        directory.reconcile(listOf(info("stopped")), asked)
+        directory.all().map { it.id }.sorted() shouldContainExactly listOf("late", "started")
+    }
+
+    @Test
+    fun `an empty list means that Valkey lost its records, not that every server is gone`() {
+        directory.reset(listOf(info("a")))
+
+        directory.reconcile(emptyList(), directory.changes())
+
+        directory.all().map { it.id } shouldContainExactly listOf("a")
+    }
 }

@@ -5,6 +5,8 @@ import io.ogwars.cloud.contracts.events.v1.ServerLifecycleChanged
 import io.ogwars.cloud.contracts.events.v1.ServerState
 import io.ogwars.cloud.contracts.node.v1.ServerInfo
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /** A backend a proxy can send players to. */
 data class Backend(
@@ -22,8 +24,8 @@ data class Backend(
 )
 
 /**
- * The backends a proxy knows: the Welcome's list, then lifecycle events. RUNNING backends with an address are
- * registered, DRAINING ones stay registered without new players, and stopping ones go.
+ * The backends a proxy knows: the Welcome's list, then lifecycle events, and full lists that repair what a lost event
+ * left wrong. RUNNING backends with an address are registered, DRAINING ones stay without new players, stopping ones go.
  */
 class ServerDirectory(
     private val listener: Listener,
@@ -36,21 +38,61 @@ class ServerDirectory(
     }
 
     private val backends = ConcurrentHashMap<String, Backend>()
+    private val lock = ReentrantLock()
+
+    // Counts the events; each server's last one, to tell which came after a list was asked for.
+    private var changes = 0L
+    private val changedAt = mutableMapOf<String, Long>()
+    private var reconciledAt = 0L
 
     /** Replaces everything with the Welcome's list; backends missing from it are gone. */
-    fun reset(servers: List<ServerInfo>) {
-        val welcomed = servers.mapNotNull { it.toBackend() }.associateBy { it.id }
-        (backends.keys - welcomed.keys).forEach(::remove)
-        welcomed.values.forEach(::put)
-    }
+    fun reset(servers: List<ServerInfo>) =
+        lock.withLock {
+            changedAt.clear()
+            reconciledAt = ++changes
+            replace(servers) { false }
+        }
 
     fun apply(event: ServerLifecycleChanged) {
         if (event.groupType == GroupType.GROUP_TYPE_PROXY) return
-        when (event.state) {
-            ServerState.SERVER_STATE_RUNNING, ServerState.SERVER_STATE_DRAINING -> event.toBackend()?.let(::put)
-            ServerState.SERVER_STATE_STOPPING, ServerState.SERVER_STATE_STOPPED -> remove(event.serverId)
-            else -> Unit
+        lock.withLock {
+            changedAt[event.serverId] = ++changes
+            when (event.state) {
+                ServerState.SERVER_STATE_RUNNING, ServerState.SERVER_STATE_DRAINING -> event.toBackend()?.let(::put)
+                ServerState.SERVER_STATE_STOPPING, ServerState.SERVER_STATE_STOPPED -> remove(event.serverId)
+                else -> Unit
+            }
         }
+    }
+
+    /** How far the events are, to be read before a full list is asked for and passed to [reconcile] with it. */
+    fun changes(): Long = lock.withLock { changes }
+
+    /**
+     * Applies the full list asked for at [asked]: a lost event would leave its server wrong until the next Welcome. What
+     * an event changed since then stays, as the list may be older. Without any backend it says nothing: Valkey lost its
+     * records, which the controller rebuilds, while the servers go on.
+     */
+    fun reconcile(
+        servers: List<ServerInfo>,
+        asked: Long,
+    ) {
+        if (servers.none { it.toBackend() != null }) return
+        lock.withLock {
+            if (asked < reconciledAt) return
+            reconciledAt = asked
+            changedAt.values.removeIf { it <= asked }
+            replace(servers) { it in changedAt }
+        }
+    }
+
+    private fun replace(
+        servers: List<ServerInfo>,
+        keep: (String) -> Boolean,
+    ) {
+        val listed = servers.mapNotNull { it.toBackend() }.associateBy { it.id }
+        (backends.keys - listed.keys).filterNot(keep).forEach(::remove)
+        listed.values.filterNot { keep(it.id) }.forEach(::put)
     }
 
     operator fun get(id: String): Backend? = backends[id]
