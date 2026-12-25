@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"strconv"
 	"testing"
 	"time"
 
@@ -52,6 +53,38 @@ func TestEveryBroadcastHearsAllRecordsFromItsStartOnAndNoOldOnes(t *testing.T) {
 			}
 		case <-time.After(wait):
 			t.Errorf("replica %d never heard the record published after its start", i)
+		}
+	}
+}
+
+func TestSentEventsArriveInOrderAlsoFromACallerThatIsGone(t *testing.T) {
+	broker := testkafka.Start(t, nil)
+	settings := Settings{Brokers: broker.Addresses, ClientID: "gateway"}
+	producer, err := NewProducer(settings)
+	if err != nil {
+		t.Fatalf("NewProducer: %v", err)
+	}
+	topic := "ogcloud.test.sent"
+	broker.CreateTopic(t, topic)
+	heard := listen(t, settings, topic)
+	ctx, cancel := context.WithCancel(context.Background())
+
+	const events = 200
+	for i := range events {
+		producer.Send(ctx, topic, "player", command(strconv.Itoa(i)), func(err error) { t.Errorf("event %d: %v", i, err) })
+	}
+	// The session that sent them ended, and the gateway stops.
+	cancel()
+	producer.Close()
+
+	for i := range events {
+		select {
+		case got := <-heard:
+			if got != strconv.Itoa(i) {
+				t.Fatalf("heard %q at place %d", got, i)
+			}
+		case <-time.After(wait):
+			t.Fatalf("event %d never arrived", i)
 		}
 	}
 }
@@ -113,7 +146,7 @@ func TestScramCredentialsAreRequired(t *testing.T) {
 	}
 }
 
-// listen starts a broadcast and returns the keys it receives.
+// listen starts a broadcast and returns the server ids of the commands it receives.
 func listen(t *testing.T, settings Settings, topic string) chan string {
 	t.Helper()
 	broadcast, err := NewBroadcast(settings, quiet(), time.Now, topic)
@@ -121,10 +154,16 @@ func listen(t *testing.T, settings Settings, topic string) chan string {
 		t.Fatalf("NewBroadcast: %v", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	keys := make(chan string, 100)
+	heard := make(chan string, 100)
 	done := make(chan error, 1)
 	go func() {
-		done <- broadcast.Run(ctx, func(_ context.Context, record *kgo.Record) { keys <- string(record.Key) })
+		done <- broadcast.Run(ctx, func(_ context.Context, record *kgo.Record) {
+			received := &eventsv1.ServerCommand{}
+			if err := proto.Unmarshal(record.Value, received); err != nil {
+				t.Errorf("decode: %v", err)
+			}
+			heard <- received.GetServerId()
+		})
 	}()
 	t.Cleanup(func() {
 		cancel()
@@ -132,7 +171,7 @@ func listen(t *testing.T, settings Settings, topic string) chan string {
 			t.Errorf("Run: %v", err)
 		}
 	})
-	return keys
+	return heard
 }
 
 func command(serverID string) proto.Message {

@@ -112,7 +112,7 @@ func serve(ctx context.Context, s settings, env service.Env) error {
 	if err != nil {
 		return err
 	}
-	defer producer.Close()
+	defer producer.Close() //nolint:contextcheck // ctx has ended by then, and what is on its way is still stored.
 	serverTLS, err := serverTLS(s.security, logger)
 	if err != nil {
 		return err

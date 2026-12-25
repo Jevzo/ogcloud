@@ -206,11 +206,12 @@ func (r *Router) deliver(targets []*Session, kind deliveryKind, action func(*nod
 		if kind == deliveryPushTemplate {
 			timeout = r.options.PushTimeout
 		}
-		session.deliveries.add(pendingDelivery{id: id, kind: kind, deadline: r.Now().Add(timeout)})
-		if !session.Send(&nodev1.SessionResponse{Message: &nodev1.SessionResponse_Delivery{Delivery: delivery}}) {
-			session.deliveries.take(id)
+		if !session.deliveries.add(pendingDelivery{id: id, kind: kind, deadline: r.Now().Add(timeout)}) {
 			r.Metrics.delivery(kind, outcomeDropped)
+			continue
 		}
+		// A full queue ends the session, which then counts it as dropped.
+		session.Send(&nodev1.SessionResponse{Message: &nodev1.SessionResponse_Delivery{Delivery: delivery}})
 	}
 }
 

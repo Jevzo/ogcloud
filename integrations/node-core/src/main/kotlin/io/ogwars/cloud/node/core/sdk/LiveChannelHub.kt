@@ -22,9 +22,11 @@ import java.util.function.Consumer
 internal class LiveChannelHub(
     private val session: NodeSession,
     private val callbacks: Executor,
+    nanoTime: () -> Long = System::nanoTime,
 ) : LiveChannels {
     private val log = System.getLogger(LiveChannelHub::class.java.name)
     private val subscribers = ConcurrentHashMap<String, CopyOnWriteArrayList<Subscriber>>()
+    private val budget = PublishBudget(nanoTime)
 
     private inner class Subscriber(
         private val channel: String,
@@ -53,6 +55,16 @@ internal class LiveChannelHub(
         }
         require(payload.size <= LiveChannelLimits.MAX_PAYLOAD_BYTES) {
             "payload is larger than ${LiveChannelLimits.MAX_PAYLOAD_BYTES} bytes"
+        }
+        if (!budget.take()) {
+            budget.report()?.let { dropped ->
+                log.log(
+                    System.Logger.Level.WARNING,
+                    "Dropped $dropped live-channel messages, the last one to $channel: a server publishes at most " +
+                        "${LiveChannelLimits.PUBLISHES_PER_SECOND} a second",
+                )
+            }
+            return
         }
         val publish =
             LiveChannelPublish

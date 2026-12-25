@@ -158,6 +158,12 @@ func (r *recorder) Publish(_ context.Context, topic, key string, event proto.Mes
 	return nil
 }
 
+func (r *recorder) Send(ctx context.Context, topic, key string, event proto.Message, lost func(error)) {
+	if err := r.Publish(ctx, topic, key, event); err != nil {
+		lost(err)
+	}
+}
+
 func gamePod(name, serverID, role, groupType string) *corev1.Pod {
 	profile := "paper-26.3"
 	if role == "proxy" {

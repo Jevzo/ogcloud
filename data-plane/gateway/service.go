@@ -55,7 +55,11 @@ type State interface {
 
 // Publisher sends events to Kafka.
 type Publisher interface {
+	// Publish waits until the event is stored.
 	Publish(ctx context.Context, topic, key string, event proto.Message) error
+	// Send does not wait; events of one topic and key are stored in the order they were sent, and lost hears of one that
+	// is not.
+	Send(ctx context.Context, topic, key string, event proto.Message, lost func(error))
 }
 
 // LoginResolver is the controller's login service (internal gRPC).
@@ -218,6 +222,10 @@ func (s *Service) Session(stream nodev1.GatewayService_SessionServer) error {
 	}
 	current := s.Sessions.Remove(session)
 	s.Metrics.closed(session, endReason(err), current)
+	for _, delivery := range session.deliveries.close() {
+		s.Metrics.delivery(delivery.kind, outcomeDropped)
+		logger.Warn("the session ended before the node answered", "kind", delivery.kind, "deliveryId", delivery.id)
+	}
 	logger.Info("session closed", "reason", err)
 	return closing(err)
 }

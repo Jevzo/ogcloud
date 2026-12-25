@@ -123,8 +123,36 @@ func TestANodeThatStopsReadingIsDisconnected(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 
-	if h.sessions.Holds(session) {
-		t.Error("the ended session is still routed to")
+	h.sessions.WhileCurrent(session, func() { t.Error("the ended session is still routed to") })
+}
+
+func TestDeliveriesOfASessionThatEndsCountAsDropped(t *testing.T) {
+	h := start(t, patience)
+	proxy := h.welcomed(t, proxyToken, eventsv1.NodeType_NODE_TYPE_PROXY)
+	session, ok := h.sessions.Get("s-proxy", eventsv1.NodeType_NODE_TYPE_PROXY)
+	if !ok {
+		t.Fatal("no session")
+	}
+	command := marshal(t, &eventsv1.NodeCommand{Target: &eventsv1.NodeCommand_All{All: true}, Command: "say hi"})
+	h.router.Handle(context.Background(), kafkatopics.NodeCommand, command)
+	if _, err := proxy.Recv(); err != nil {
+		t.Fatalf("the delivery: %v", err)
+	}
+	if err := proxy.CloseSend(); err != nil {
+		t.Fatal(err)
+	}
+	for {
+		if _, err := proxy.Recv(); err != nil {
+			break
+		}
+	}
+	// One whose target was looked up just before the session ended.
+	h.router.deliver([]*Session{session}, deliveryTransfer, func(*nodev1.Delivery) {})
+
+	for _, kind := range []deliveryKind{deliveryCommand, deliveryTransfer} {
+		if got := testutil.ToFloat64(h.metrics.deliveries.WithLabelValues(string(kind), outcomeDropped)); got != 1 {
+			t.Errorf("%s: %v dropped, want 1", kind, got)
+		}
 	}
 }
 

@@ -136,25 +136,26 @@ func (s *Service) reject(session *Session, message, reason string) {
 		"message", message, "reason", reason)
 }
 
-// emit publishes an event a node caused; a lost one is logged and counted, the session goes on.
+// emit sends an event a node caused in the order of the session's messages, which do not wait for Kafka; a lost one is
+// logged and counted, the session goes on.
 func (s *Service) emit(ctx context.Context, session *Session, message, topic, key string, actor *eventsv1.Actor,
 	event func(*eventsv1.EventMetadata) proto.Message,
 ) {
-	metadata, err := s.Stamper.Metadata(actor)
-	if err == nil {
-		err = s.Events.Publish(ctx, topic, key, event(metadata))
-	}
-	if err != nil {
+	lost := func(err error) {
 		s.Metrics.unsent.WithLabelValues(message).Inc()
 		s.quiet.Warn(session.Peer.ServerID+message, "node event not published", "serverId", session.Peer.ServerID, "message", message, "error", err)
 	}
+	metadata, err := s.Stamper.Metadata(actor)
+	if err != nil {
+		lost(err)
+		return
+	}
+	s.Events.Send(ctx, topic, key, event(metadata), lost)
 }
 
 // heartbeat forwards a node's vitals and updates its game metrics; a replaced session no longer owns them.
 func (s *Service) heartbeat(ctx context.Context, session *Session, heartbeat *nodev1.Heartbeat) {
-	if s.Sessions.Holds(session) {
-		s.Metrics.heartbeat(session, heartbeat)
-	}
+	s.Sessions.WhileCurrent(session, func() { s.Metrics.heartbeat(session, heartbeat) })
 	serverID := session.Peer.ServerID
 	s.emit(ctx, session, messageHeartbeat, kafkatopics.NodeHeartbeat, serverID, events.System(component),
 		func(metadata *eventsv1.EventMetadata) proto.Message {

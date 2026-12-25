@@ -118,11 +118,13 @@ func (r *Registry) Remove(session *Session) bool {
 	return true
 }
 
-// Holds reports whether session is the current one for its server and node type.
-func (r *Registry) Holds(session *Session) bool {
+// WhileCurrent runs act if session is the current one for its server and node type; Remove waits until it is done.
+func (r *Registry) WhileCurrent(session *Session, act func()) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	return r.sessions[sessionKey{session.Peer.ServerID, session.NodeType}] == session
+	if r.sessions[sessionKey{session.Peer.ServerID, session.NodeType}] == session {
+		act()
+	}
 }
 
 // Get returns the session of a server's node type.

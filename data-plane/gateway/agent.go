@@ -68,11 +68,9 @@ func (a *AgentService) CreateTemplateUpload(ctx context.Context, request *nodev1
 	if !ok {
 		return nil, status.Error(codes.Internal, "unauthenticated call")
 	}
-	if request.GetSizeBytes() > math.MaxInt64 {
-		return nil, status.Error(codes.InvalidArgument, "no archive is that large")
+	if request.GetSizeBytes() == 0 || request.GetSizeBytes() > math.MaxInt64 {
+		return nil, status.Error(codes.InvalidArgument, "an upload names the size of its archive")
 	}
-	// TODO(D-0295): refuse 0 after v2.0.0-alpha.11. Agents of the release before declare no size, and a STATIC
-	// server's stop push during the upgrade still comes from one.
 	size := int64(request.GetSizeBytes()) //nolint:gosec // G115: checked above.
 	id, err := a.IDs.Next()
 	if err != nil {
