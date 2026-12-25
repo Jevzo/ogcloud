@@ -21,6 +21,8 @@ data class PodProperties(
     val gatewayCaConfigMap: String = "ogcloud-internal-ca",
     /** Image prefixes a group's image override may use; empty forbids overrides. */
     val allowedImagePrefixes: List<String> = emptyList(),
+    /** Secrets in [namespace] an image override may be pulled with. */
+    val allowedPullSecrets: Set<String> = emptySet(),
     val staticStorageSize: String = "10Gi",
     val staticStorageClass: String? = null,
     /** Long enough for a STATIC server to push its template on shutdown (D-0042). */

@@ -421,7 +421,7 @@
       "profileHint": "The server software and version every server of the group runs.",
       "profileJava": "Java {{java}}",
       "pullSecret": "Pull secret",
-      "pullSecretHint": "The image pull secret's name, if the registry needs one.",
+      "pullSecretHint": "The image pull secret's name, if the registry needs one. It has to be among the chart's allowed pull secrets.",
       "resources": "Resources",
       "runtime": "Runtime",
       "scaleDown": "Scale down below",

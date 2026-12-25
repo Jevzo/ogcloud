@@ -26,6 +26,7 @@ ogcloud:
     eula-accepted: {{ .Values.minecraft.eulaAccepted }}
   groups:
     allowed-image-prefixes: {{ toJson .Values.allowedImagePrefixes }}
+    allowed-pull-secrets: {{ toJson .Values.allowedPullSecrets }}
   templates:
     max-upload-size: {{ .Values.api.templates.maxUploadSize }}
   {{- include "ogcloud.springDependencies" (dict "root" . "user" "api") | nindent 2 }}

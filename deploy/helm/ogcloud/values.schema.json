@@ -39,6 +39,10 @@
       "type": "array",
       "items": { "type": "string", "minLength": 1 }
     },
+    "allowedPullSecrets": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
     "postgres": { "$ref": "#/definitions/dependency" },
     "kafka": { "$ref": "#/definitions/dependency" },
     "valkey": {

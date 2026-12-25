@@ -58,6 +58,9 @@ minecraft:
 # Image prefixes a group may run instead of its runtime profile's image; empty forbids overrides (T-0306).
 allowedImagePrefixes: []
 
+# Image pull Secrets such an image may name; the operator creates them in the game servers' namespace (D-0327).
+allowedPullSecrets: []
+
 # The dependencies; this chart runs them in the cluster (T-0602) unless they point elsewhere.
 postgres:
   # On CloudNativePG in the cluster (D-0009, D-0021), or an external server at host and port.

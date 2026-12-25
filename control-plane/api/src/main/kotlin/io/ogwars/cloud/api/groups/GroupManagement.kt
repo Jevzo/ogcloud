@@ -26,6 +26,8 @@ import java.time.Clock
 data class GroupProperties(
     /** Custom server images must start with one of these; the controller enforces the same list. */
     val allowedImagePrefixes: List<String> = emptyList(),
+    /** The Secrets such an image may be pulled with, enforced by the controller too. */
+    val allowedPullSecrets: Set<String> = emptySet(),
 )
 
 /** Groups: committed to PostgreSQL, then announced for the controller's read models (D-0100). */
@@ -144,6 +146,9 @@ class GroupManagement(
         group.imageOverride?.let { override ->
             require(properties.allowedImagePrefixes.any(override.image::startsWith)) {
                 "Image ${override.image} is not allowed; allowed prefixes: ${properties.allowedImagePrefixes}"
+            }
+            require(override.pullSecretRef == null || override.pullSecretRef in properties.allowedPullSecrets) {
+                "Pull secret ${override.pullSecretRef} is not allowed; allowed secrets: ${properties.allowedPullSecrets}"
             }
         }
         val memoryLimit = checkResources(group)

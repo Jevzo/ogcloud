@@ -71,6 +71,26 @@ class GroupAdministrationTest(
     }
 
     @Test
+    fun `an own image may be pulled only with a secret the operator allows (D-0327)`() {
+        val image = "registry.example.com/paper:custom"
+
+        val refused =
+            oauth.call(
+                "POST",
+                GROUPS,
+                admin,
+                create(groupId(), image = image, pullSecret = "ogcloud-forwarding"),
+            )
+
+        refused.statusCode() shouldBe BAD_REQUEST
+        refused.body() shouldContain "Pull secret ogcloud-forwarding is not allowed"
+        listOf("registry-login", null).forEach { secret ->
+            val group = create(groupId(), image = image, pullSecret = secret)
+            oauth.call("POST", GROUPS, admin, group).statusCode() shouldBe CREATED
+        }
+    }
+
+    @Test
     fun `a Paper group needs its platform's minimum memory`() {
         val small = memory("1Gi")
         val refused = oauth.call("POST", GROUPS, admin, small)
@@ -211,11 +231,18 @@ class GroupAdministrationTest(
         type: String = "DYNAMIC",
         profileId: String = PAPER,
         image: String? = null,
+        pullSecret: String? = null,
         storageSize: String? = null,
     ) = mapOf(
         "id" to id,
         "type" to type,
-        "settings" to settings(profileId = profileId, image = image, storageSize = storageSize),
+        "settings" to
+            settings(
+                profileId = profileId,
+                image = image,
+                pullSecret = pullSecret,
+                storageSize = storageSize,
+            ),
     )
 
     private fun update(
@@ -228,6 +255,7 @@ class GroupAdministrationTest(
         maintenance: Boolean = false,
         profileId: String = PAPER,
         image: String? = null,
+        pullSecret: String? = null,
         storageSize: String? = null,
     ) = mapOf(
         "profileId" to profileId,
@@ -245,7 +273,7 @@ class GroupAdministrationTest(
         "resources" to
             mapOf("memoryRequest" to "1Gi", "memoryLimit" to "2Gi", "cpuRequest" to "500m", "cpuLimit" to null),
         "jvmFlags" to "",
-        "image" to image?.let { mapOf("image" to it, "pullSecretRef" to null) },
+        "image" to image?.let { mapOf("image" to it, "pullSecretRef" to pullSecret) },
         "storageSize" to storageSize,
     )
 

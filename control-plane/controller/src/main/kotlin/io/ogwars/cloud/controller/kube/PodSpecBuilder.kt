@@ -14,6 +14,7 @@ import io.ogwars.cloud.domain.server.Server
 import io.fabric8.kubernetes.api.model.Container
 import io.fabric8.kubernetes.api.model.ContainerBuilder
 import io.fabric8.kubernetes.api.model.EnvVar
+import io.fabric8.kubernetes.api.model.LocalObjectReference
 import io.fabric8.kubernetes.api.model.PersistentVolumeClaim
 import io.fabric8.kubernetes.api.model.PersistentVolumeClaimBuilder
 import io.fabric8.kubernetes.api.model.Pod
@@ -73,6 +74,7 @@ class PodSpecBuilder(
             .withInitContainers(templateLoader(server, profile), templateAgent(server))
             .withContainers(serverContainer(server, group, profile))
             .withVolumes(volumes(group))
+            .withImagePullSecrets(listOfNotNull(pullSecret(group)?.let(::LocalObjectReference)))
             .apply {
                 if (pool != null) {
                     addNewToleration()
@@ -130,6 +132,14 @@ class PodSpecBuilder(
             "Image ${override.image} of group ${group.id} is not in the allowed image prefixes"
         }
         return override.image
+    }
+
+    private fun pullSecret(group: Group): String? {
+        val name = group.imageOverride?.pullSecretRef ?: return null
+        require(name in settings.allowedPullSecrets) {
+            "Pull secret $name of group ${group.id} is not in the allowed pull secrets"
+        }
+        return name
     }
 
     private fun labels(

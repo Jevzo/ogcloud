@@ -18,6 +18,7 @@ ogcloud:
       gateway-address: ogcloud-gateway.{{ .Release.Namespace }}.svc:9443
       namespace: {{ include "ogcloud.serversNamespace" . }}
       allowed-image-prefixes: {{ toJson .Values.allowedImagePrefixes }}
+      allowed-pull-secrets: {{ toJson .Values.allowedPullSecrets }}
       static-storage-size: {{ $pods.staticStorageSize }}
       {{- with $pods.staticStorageClass }}
       static-storage-class: {{ . }}
