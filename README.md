@@ -1,56 +1,199 @@
-# OgCloud
+<p align="center">
+  <img src="apps/web/src/assets/mascot-256.png" alt="" width="128">
+</p>
 
-A Kubernetes-native control plane for Minecraft networks: it starts, scales and
-stops game servers and proxies automatically, routes every player to the right
-server, and ships the network features owners otherwise assemble from plugins.
+<h1 align="center">OgCloud</h1>
 
-> **Status:** OgCloud 2 is being rebuilt from scratch on the `v2` branch.
-> OgCloud 1.x lives on `main` until the 2.0 release.
+<p align="center">
+  Run a Minecraft network on Kubernetes. OgCloud starts, scales and stops the servers,<br>
+  sends every player to the right one, and gives you one dashboard for all of it.
+</p>
 
-## Repository layout
+<p align="center">
+  <a href="https://github.com/Jevzo/ogcloud/releases"><img alt="Newest release" src="https://img.shields.io/github/v/release/Jevzo/ogcloud?include_prereleases&filter=v2.*&label=release"></a>
+  <a href="https://github.com/Jevzo/ogcloud/actions/workflows/ci.yml?query=branch%3Av2"><img alt="CI on v2" src="https://github.com/Jevzo/ogcloud/actions/workflows/ci.yml/badge.svg?branch=v2"></a>
+</p>
 
-| Path | Contents |
+> **Status: alpha.** OgCloud 2 is a rewrite from scratch on the `v2` branch, released as `2.0.0-alpha.N`. A public
+> test network runs on it, but expect changes until 2.0. OgCloud 1.x stays on `main` until then and gets no further updates.
+> [What is done and what is coming](#progress) is listed below.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-overview-dark.png">
+  <img src="docs/images/dashboard-overview-light.png" alt="The dashboard's overview: players online, running servers, groups by state and recent scaling (demo data)">
+</picture>
+
+## What it does
+
+**Servers**
+- Groups of servers scale with their players: dynamic ones start from a template, static ones keep their world, proxies
+  scale the same way.
+- Servers drain before they stop, restarts and updates roll through in batches, and a group whose servers keep crashing
+  is paused instead of restarted forever.
+- Templates are versioned: promote one, roll back, or import a modpack from Modrinth or a CurseForge server pack.
+
+**Players**
+- One address for every version, with four routing strategies. Whoever stands on a server that goes down lands on another
+  one.
+- Ranks with prefixes, gradients, permissions and an end date, shown in chat, tablist and nametags.
+- NPCs that send players to a group, with live player counts, set up in the dashboard or in game.
+- Maintenance for the whole network or a single group.
+
+**Running it**
+- A web dashboard, a REST API with an [OpenAPI contract](contracts/openapi/openapi.yaml), and `/ogcloud` in game.
+- Sign-in with passkeys or an authenticator app, roles with fine-grained permissions, an audit log, and export and erasure
+  of personal data.
+- Game servers hold no database, Kafka or storage passwords; plugins only talk to a gateway. Secrets live in a
+  self-hosted Infisical.
+- Optional metrics, logs and traces in Grafana, optional daily backups to a bucket of your own with a tested restore,
+  and automatic cleanup of old data.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-network-dark.png">
+  <img src="docs/images/dashboard-network-light.png" alt="The network page: server icon and message of the day beside a preview of how they look in game (demo data)">
+</picture>
+
+## What it runs
+
+| | Versions |
 | --- | --- |
-| `contracts/` | Protobuf events and gRPC services, Kafka topics, runtime profiles, generated OpenAPI |
-| `control-plane/` | Kotlin: API and controller plus shared domain and adapter modules |
-| `data-plane/` | Go: node gateway, load balancer, template loader, bootstrap, backup |
-| `integrations/` | JVM plugins and mods (Velocity, Paper and Folia, PandaSpigot, Fabric, NeoForge) and the SDK |
-| `apps/`, `packages/` | The web dashboard and shared TypeScript packages |
-| `images/` | Server and platform container images, their bake files and smoke tests (`mise run images:build`, `mise run check:images`) |
-| `deploy/` | Helm chart, Terraform modules and local development config |
-| `docs/` | Architecture and runbooks |
+| Java players | 1.8 to 26.3 |
+| Bedrock players | 26.60 and newer on phones and PCs, through Geyser ([how it works](docs/runbooks/bedrock.md), off by default) |
+| Servers | Paper, Folia, Fabric and NeoForge 26.3, and PandaSpigot 1.8.8 |
+| Proxy | Velocity 4.3.0 with ViaVersion, ViaBackwards and ViaRewind |
+
+## How it works
+
+```mermaid
+flowchart LR
+  player([Player]) --> lb[Load balancer]
+  lb --> proxy[Velocity proxies]
+  proxy --> server[Game servers]
+  proxy <--> gateway[Gateway]
+  server <--> gateway
+  admin([Admin]) --> api[Dashboard and API]
+  api --> kafka[(Kafka)]
+  gateway <--> kafka
+  kafka <--> controller[Controller]
+  controller --> k8s[Kubernetes]
+  k8s -. starts and stops .-> proxy
+  k8s -. starts and stops .-> server
+```
+
+The controller and the API are written in Kotlin, the gateway and the load balancer in Go. PostgreSQL holds what must
+last, Valkey the live state, and S3 storage the templates. One Helm chart installs everything, dependencies included.
+[The architecture overview](docs/architecture/overview.md) goes into detail.
+
+## Try it on your machine
+
+You need Docker with about 6 CPUs and 14 GB of memory to spare, and [mise](https://mise.jdx.dev), which installs every
+other tool in its pinned version.
+
+```sh
+git clone -b v2 https://github.com/Jevzo/ogcloud.git && cd ogcloud
+mise install
+mise run dev         # OgCloud on minikube, rebuilt while you work
+```
+
+Then open <https://ogcloud.localhost:8443>. The certificate comes from a local CA, so the browser warns you. The setup
+wizard shows the command for the setup token and creates your account; Minecraft listens on `localhost:25565`.
+`mise run dev:clean` removes it all again.
+
+The local setup accepts the [Minecraft EULA](https://www.minecraft.net/eula) for you. Everywhere else you accept it
+yourself.
+
+## Install it on a server
+
+A step-by-step guide comes with the documentation site. Until then:
+
+- **Hetzner Cloud:** [`deploy/terraform`](deploy/terraform) creates a cluster with
+  [kube-hetzner](https://registry.terraform.io/modules/kube-hetzner/kube-hetzner/hcloud), which then installs OgCloud
+  itself. Start from [`examples/hetzner-basic`](deploy/terraform/examples/hetzner-basic); an optional WireGuard box keeps
+  the admin tools off the internet.
+- **A single k3s server:** [`deploy/k3s/install.sh`](deploy/k3s/install.sh) installs from this checkout with images built
+  on that server. The test network runs this way.
+- **Upgrades:** [the runbook](docs/runbooks/upgrades.md) lists what each version needs.
+
+> **The Hetzner setup is not tested live yet.** To save costs it has not been applied to a real Hetzner project, only
+> checked offline: `terraform test` with mock providers, `terraform validate`, chart render tests, and the VPN box's
+> cloud-init in a container.
+
+Images for amd64 and arm64 and the chart are on GHCR, signed with cosign
+([how to verify them](docs/runbooks/releases.md#verifying-an-artifact)).
+
+## Write plugins for it
+
+One SDK covers Paper, Folia, PandaSpigot, Fabric and NeoForge, and Velocity through `OgCloud.proxy()`:
+
+```java
+OgCloudServer server = OgCloud.server();
+
+// This round has started, so the server no longer counts as a free lobby.
+server.setGameState(GameState.INGAME);
+
+// Start one more server of a group, or send a player to one.
+server.requestServer("bedwars").thenAccept(serverId -> getLogger().info("Started " + serverId));
+server.transferPlayerToGroup(player.getUniqueId(), "lobby", RoutingStrategy.LEAST_FILLED);
+
+// Talk to your plugin on every other server and proxy.
+server.getLiveChannels().subscribe("party", message -> handle(message.payload()));
+```
+
+It comes to Maven Central as `io.ogwars.cloud:ogcloud-sdk` with 2.0. Until then, build it yourself with
+`./gradlew :integrations:sdk:publishToMavenLocal -PogcloudVersion=<version>`.
+
+## Progress
+
+**Done**
+- [x] The core: control plane, gateway, load balancer, plugins and the Helm chart, with backups, upgrades and load tests
+- [x] Signed releases, the first on 2026-11-10
+- [x] The web dashboard
+- [x] Folia, Fabric and NeoForge servers
+- [x] Modpack import from Modrinth and CurseForge server packs
+- [x] Bedrock players, tested with an automated client
+
+**In progress**
+- [ ] Bedrock with a real device and Xbox sign-in
+- [ ] The first live install on Hetzner: built and checked offline, paused to save costs
+
+**Coming next**
+- [ ] Desktop app with tray status and notifications
+- [ ] Documentation site: installing, the SDK, moving from 1.x
+- [ ] Discord bot
+- [ ] **2.0**, which replaces 1.x on `main` and brings the SDK to Maven Central
+
+**Later**
+- [ ] Minecraft 26.4, once Paper, Folia and NeoForge have stable builds for it
+- [ ] Mobile app with push alerts
+
+Coming from 1.x: version 2 has a new API, plugin API and data model, and takes over no data from 1.x.
+
+The [changelog](CHANGELOG.md) lists what each release brought.
 
 ## Development
 
-Every tool version is pinned in `mise.toml` and installed with [mise](https://mise.jdx.dev):
-
 ```sh
-mise install             # JDK, Go, Node, pnpm, Terraform, Helm, minikube, Tilt, linters
 mise run hooks:install   # commit-msg hook: Conventional Commits
 mise run check           # all quality gates
 mise run gen             # regenerate code from contracts/
 ```
 
-## Hetzner
-
-`deploy/terraform` provisions a Hetzner Cloud cluster with
-[kube-hetzner](https://registry.terraform.io/modules/kube-hetzner/kube-hetzner/hcloud) and lets it install OgCloud itself:
-
 | Path | Contents |
 | --- | --- |
-| `modules/ogcloud-hetzner` | The cluster, its network, load balancers, Object Storage buckets, Cloudflare records and the OgCloud install |
-| `modules/vpn-box` | An optional WireGuard box for admin access (kube API, SSH, Infisical, Grafana) |
-| `modules/k3s-helmcharts` | The k3s HelmCharts that install OgCloud and its dependencies |
-| `examples/hetzner-basic` | A cluster without the VPN, on local state |
-| `envs/prod` | OgCloud's own environment, with the VPN and its state on Object Storage |
-
-`mise run hetzner:snapshots` builds the Leap Micro snapshot kube-hetzner boots its nodes from.
-
-> **Not tested live yet.** To save costs, the Hetzner setup has not been applied to a real Hetzner project. It is
-> checked offline only: `terraform test` with mock providers, `terraform validate` of the roots, chart render tests
-> and the VPN box's cloud-init validated in a container (`mise run check:terraform`, `mise run check:vpn-box`).
+| `contracts/` | Protobuf events and gRPC services, Kafka topics, runtime profiles, generated OpenAPI |
+| `control-plane/` | Kotlin: API and controller plus shared domain and adapter modules |
+| `data-plane/` | Go: gateway, load balancer, template loader, bootstrap, backup |
+| `integrations/` | JVM plugins and mods (Velocity, Paper and Folia, PandaSpigot, Fabric, NeoForge) and the SDK |
+| `apps/`, `packages/` | The web dashboard and shared TypeScript packages |
+| `images/` | Server and platform container images, their bake files and smoke tests |
+| `deploy/` | Helm chart, Terraform modules, k3s scripts and local development config |
+| `testing/` | The end-to-end suite and the pinned test images |
+| `docs/` | Architecture and runbooks |
 
 ## License
 
-OgCloud is licensed under the [OgCloud License v1.1](LICENSE). The developer
-SDK, public APIs and generated clients are licensed under [MIT](LICENSE-MIT).
+OgCloud is licensed under the [OgCloud License v1.1](LICENSE): run your own servers and network with it and earn from
+your players, but do not sell OgCloud or offer it as a hosting service. The SDK, the public APIs and the generated clients
+are under [MIT](LICENSE-MIT).
+
+OgCloud is not affiliated with Mojang or Microsoft.
