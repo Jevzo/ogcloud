@@ -8,6 +8,7 @@ import io.ogwars.cloud.domain.store.OneTimeKind
 import io.ogwars.cloud.domain.store.RateDecision
 import io.ogwars.cloud.domain.store.RateLimit
 import io.ogwars.cloud.domain.store.ReadModelKind
+import io.ogwars.cloud.domain.store.RotatedToken
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.longs.shouldBeInRange
@@ -15,6 +16,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
 
@@ -242,11 +244,14 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
     fun `rotated refresh tokens are remembered until their own expiry`() {
         val rotated = ValkeyRotatedTokenStore(valkey)
 
-        rotated.remember("ab12", "authorization-1", Duration.ofMinutes(5))
+        rotated.remember("ab12", RotatedToken("authorization-1", NOW), Duration.ofMinutes(5))
 
-        rotated.authorizationOf("ab12") shouldBe "authorization-1"
-        rotated.authorizationOf("cd34") shouldBe null
+        rotated.find("ab12") shouldBe RotatedToken("authorization-1", NOW)
+        rotated.find("cd34") shouldBe null
         valkey.sync().pttl(ValkeyKeys.rotatedRefreshToken("ab12")) shouldBeInRange 1L..Duration.ofMinutes(5).toMillis()
+        // Releases before D-0312 stored no time; those tokens were rotated long ago.
+        valkey.sync().set(ValkeyKeys.rotatedRefreshToken("ef56"), "authorization-2".utf8())
+        rotated.find("ef56") shouldBe RotatedToken("authorization-2", Instant.EPOCH)
     }
 
     @Test

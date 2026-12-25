@@ -12,6 +12,7 @@ import io.ogwars.cloud.domain.store.RateLimit
 import io.ogwars.cloud.domain.store.RateLimiter
 import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.store.ReadModelStore
+import io.ogwars.cloud.domain.store.RotatedToken
 import io.ogwars.cloud.domain.store.RotatedTokenStore
 import io.ogwars.cloud.domain.store.ScalingCooldownStore
 import io.lettuce.core.ScanArgs
@@ -178,18 +179,26 @@ class ValkeyRotatedTokenStore(
 ) : RotatedTokenStore {
     override fun remember(
         tokenHash: String,
-        authorizationId: String,
+        token: RotatedToken,
         ttl: Duration,
     ) {
         valkey.sync().set(
             ValkeyKeys.rotatedRefreshToken(tokenHash),
-            authorizationId.utf8(),
+            "${token.authorizationId}$SEPARATOR${token.rotatedAt.toEpochMilli()}".utf8(),
             SetArgs().px(ttl.toMillis()),
         )
     }
 
-    override fun authorizationOf(tokenHash: String): String? =
-        valkey.sync().get(ValkeyKeys.rotatedRefreshToken(tokenHash))?.utf8()
+    override fun find(tokenHash: String): RotatedToken? {
+        val stored = valkey.sync().get(ValkeyKeys.rotatedRefreshToken(tokenHash))?.utf8() ?: return null
+        // Entries from before D-0312 hold the id alone, for up to 30 days.
+        val rotatedAt = stored.substringAfter(SEPARATOR, "0").toLong()
+        return RotatedToken(stored.substringBefore(SEPARATOR), Instant.ofEpochMilli(rotatedAt))
+    }
+
+    private companion object {
+        const val SEPARATOR = "@"
+    }
 }
 
 class ValkeyRateLimiter(

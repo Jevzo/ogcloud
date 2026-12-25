@@ -134,7 +134,7 @@ backups, orphaned objects).
 - Secrets live in Infisical and are synced into Kubernetes Secrets by its operator.
 - People and machines use the API's built-in OIDC provider. Access tokens are short-lived JWTs
   whose permissions come from one role per user (or a machine client's scopes); refresh tokens
-  rotate, and reusing an old one revokes the whole login.
+  rotate, and reusing an old one revokes the whole login, unless it was swapped within the last 30 seconds (D-0312).
 - Owners must use a second factor (TOTP or passkey); sign-in endpoints are rate-limited per client
   address. Wrong passwords and wrong codes also count against the account, 10 in a row and then one a minute, and are
   audited; passkeys are never held back (`SignInGuard`, D-0293). Login sessions live only on the sign-in paths (D-0220).

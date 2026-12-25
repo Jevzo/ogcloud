@@ -7,6 +7,8 @@ import io.ogwars.cloud.apitest.TEST_GRAFANA_SECRET
 import io.ogwars.cloud.apitest.TEST_ISSUER
 import io.ogwars.cloud.apitest.TestSigningKeys
 import io.ogwars.cloud.apitest.TestUsers
+import io.ogwars.cloud.domain.common.sha256Hex
+import io.ogwars.cloud.domain.store.RotatedTokenStore
 import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.BuiltInRole
 import io.ogwars.cloud.domain.user.WebUser
@@ -35,6 +37,7 @@ import org.springframework.security.oauth2.server.authorization.OAuth2Authorizat
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository
+import java.time.Duration
 import java.util.UUID
 
 @ApiTest
@@ -48,6 +51,7 @@ class AuthorizationServerTest(
     @Autowired private val valkey: ValkeyConnection,
     @Autowired private val authorizations: OAuth2AuthorizationService,
     @Autowired private val logins: Logins,
+    @Autowired private val rotated: RotatedTokenStore,
 ) {
     private val oauth = OAuthHttp(port)
     private val testUsers = TestUsers(users, passwords)
@@ -81,11 +85,42 @@ class AuthorizationServerTest(
 
         val second = oauth.tokens(oauth.refresh(FirstPartyClients.WEB, refreshOf(first)))
         second.refreshToken shouldNotBe first.refreshToken
+        swappedAgo(refreshOf(first), Duration.ofSeconds(31))
 
         val replay = oauth.refresh(FirstPartyClients.WEB, refreshOf(first))
         replay.statusCode() shouldBe BAD_REQUEST
         oauth.error(replay) shouldBe "invalid_grant"
         oauth.refresh(FirstPartyClients.WEB, refreshOf(second)).statusCode() shouldBe BAD_REQUEST
+    }
+
+    // The page was left before the answer arrived, so the browser still holds the old token (D-0312).
+    @Test
+    fun `a refresh repeated within 30 seconds goes on with the login`() {
+        val first = login(user(BuiltInRole.VIEWER))
+        oauth.tokens(oauth.refresh(FirstPartyClients.WEB, refreshOf(first)))
+
+        val again = oauth.tokens(oauth.refresh(FirstPartyClients.WEB, refreshOf(first)))
+
+        oauth.tokens(oauth.refresh(FirstPartyClients.WEB, refreshOf(again))).accessToken.shouldNotBeNull()
+    }
+
+    @Test
+    fun `signing out with a refresh token swapped a moment ago ends the login`() {
+        val first = login(user(BuiltInRole.VIEWER))
+        val second = oauth.tokens(oauth.refresh(FirstPartyClients.WEB, refreshOf(first)))
+
+        oauth.revoke(FirstPartyClients.WEB, refreshOf(first)).statusCode() shouldBe OK
+
+        oauth.refresh(FirstPartyClients.WEB, refreshOf(second)).statusCode() shouldBe BAD_REQUEST
+    }
+
+    private fun swappedAgo(
+        token: String,
+        age: Duration,
+    ) {
+        val hash = sha256Hex(token)
+        val swapped = rotated.find(hash).shouldNotBeNull()
+        rotated.remember(hash, swapped.copy(rotatedAt = swapped.rotatedAt.minus(age)), Duration.ofMinutes(5))
     }
 
     @Test

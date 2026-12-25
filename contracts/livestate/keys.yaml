@@ -88,7 +88,7 @@ keys:
     doc: Latched pause; no ttl, only an admin resume clears it.
   - name: rotatedRefreshToken
     pattern: oauth:rotated:{tokenHash:string}
-    doc: A rotated refresh token, by SHA-256 hex; it expires with the token (D-0090).
+    doc: A rotated refresh token, by SHA-256 hex, with its authorization and when it was swapped; it expires with the token (D-0090, D-0312).
   - name: rateLimit
     pattern: ratelimit:{bucket:string}:{client:string}
     doc: A token bucket per limited class of request and client address (D-0086) or account (D-0293).

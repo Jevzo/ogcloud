@@ -1,6 +1,7 @@
 package io.ogwars.cloud.api.auth
 
 import io.ogwars.cloud.domain.common.sha256Hex
+import io.ogwars.cloud.domain.store.RotatedToken
 import io.ogwars.cloud.domain.store.RotatedTokenStore
 import io.kotest.matchers.maps.shouldContainKey
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -14,32 +15,32 @@ import org.springframework.security.oauth2.server.authorization.OAuth2Authorizat
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient
 import org.springframework.transaction.support.TransactionOperations
-import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.InstantSource
 import java.time.ZoneOffset
 
 class RefreshTokenRotationTest {
-    private val now = Instant.parse("2026-10-27T12:00:00Z")
-    private val remembered = mutableMapOf<String, Pair<String, Duration>>()
+    private var now = Instant.parse("2026-10-27T12:00:00Z")
+    private val remembered = mutableMapOf<String, Pair<RotatedToken, Duration>>()
     private val rotated =
         object : RotatedTokenStore {
             override fun remember(
                 tokenHash: String,
-                authorizationId: String,
+                token: RotatedToken,
                 ttl: Duration,
             ) {
-                remembered[tokenHash] = authorizationId to ttl
+                remembered[tokenHash] = token to ttl
             }
 
-            override fun authorizationOf(tokenHash: String): String? = remembered[tokenHash]?.first
+            override fun find(tokenHash: String): RotatedToken? = remembered[tokenHash]?.first
         }
     private val delegate = InMemoryOAuth2AuthorizationService()
     private val service =
         RefreshTokenRotation(
             delegate,
             rotated,
-            Clock.fixed(now, ZoneOffset.UTC),
+            InstantSource { now }.withZone(ZoneOffset.UTC),
             TransactionOperations.withoutTransaction(),
         ) { delegate.findById(it) != null }
     private val first = authorization(refresh("first", expiresIn = Duration.ofDays(30)))
@@ -51,14 +52,43 @@ class RefreshTokenRotationTest {
         service.save(rotate(first, "second"))
 
         remembered shouldContainKey sha256Hex("first")
-        remembered.getValue(sha256Hex("first")) shouldBe (first.id to Duration.ofDays(30))
+        remembered.getValue(sha256Hex("first")) shouldBe (RotatedToken(first.id, now) to Duration.ofDays(30))
         service.findByToken("second", OAuth2TokenType.REFRESH_TOKEN).shouldNotBeNull()
     }
 
+    // The answer to a refresh never arrives when the page is left, so the browser still holds the old token (D-0312).
     @Test
-    fun `presenting a rotated token revokes the authorization`() {
+    fun `a token rotated within the last 30 seconds goes on with its authorization`() {
         service.save(first)
         service.save(rotate(first, "second"))
+        now = now.plusSeconds(30)
+
+        val again = service.findByToken("first", OAuth2TokenType.REFRESH_TOKEN).shouldNotBeNull()
+
+        again.refreshToken?.token?.tokenValue shouldBe "second"
+        service.save(rotate(again, "third"))
+        now = now.plusSeconds(1)
+        service.findByToken("second", OAuth2TokenType.REFRESH_TOKEN).shouldNotBeNull()
+        service.findByToken("first", OAuth2TokenType.REFRESH_TOKEN) shouldBe null
+        delegate.findById(first.id) shouldBe null
+    }
+
+    // Signing out names no token type; whoever does it with the old token wants the login gone.
+    @Test
+    fun `revoking a token rotated a moment ago ends the authorization`() {
+        service.save(first)
+        service.save(rotate(first, "second"))
+
+        service.findByToken("first", null) shouldBe null
+
+        delegate.findById(first.id) shouldBe null
+    }
+
+    @Test
+    fun `presenting a rotated token later revokes the authorization`() {
+        service.save(first)
+        service.save(rotate(first, "second"))
+        now = now.plusSeconds(31)
 
         service.findByToken("first", OAuth2TokenType.REFRESH_TOKEN) shouldBe null
 

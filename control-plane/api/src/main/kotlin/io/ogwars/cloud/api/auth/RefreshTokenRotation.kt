@@ -1,6 +1,7 @@
 package io.ogwars.cloud.api.auth
 
 import io.ogwars.cloud.domain.common.sha256Hex
+import io.ogwars.cloud.domain.store.RotatedToken
 import io.ogwars.cloud.domain.store.RotatedTokenStore
 import org.slf4j.LoggerFactory
 import org.springframework.security.oauth2.core.AuthorizationGrantType
@@ -15,7 +16,8 @@ import java.time.Duration
 
 /**
  * Remembers every refresh token rotated away. Presenting one again means the client or a thief kept a copy,
- * so the whole authorization is revoked (D-0090).
+ * so the whole authorization is revoked (D-0090), unless it was rotated a moment ago: then the answer may never have
+ * reached the client, say because its page was left, and the login goes on (D-0312).
  */
 class RefreshTokenRotation(
     private val delegate: OAuth2AuthorizationService,
@@ -37,8 +39,11 @@ class RefreshTokenRotation(
         val previous = delegate.findById(authorization.id)?.refreshToken?.token
         val expiresAt = previous?.expiresAt
         if (expiresAt != null && previous.tokenValue != authorization.refreshToken?.token?.tokenValue) {
-            val remaining = Duration.between(clock.instant(), expiresAt)
-            if (remaining.isPositive) rotated.remember(sha256Hex(previous.tokenValue), authorization.id, remaining)
+            val now = clock.instant()
+            val remaining = Duration.between(now, expiresAt)
+            if (remaining.isPositive) {
+                rotated.remember(sha256Hex(previous.tokenValue), RotatedToken(authorization.id, now), remaining)
+            }
         }
         delegate.save(authorization)
     }
@@ -46,23 +51,38 @@ class RefreshTokenRotation(
     override fun findByToken(
         token: String,
         tokenType: OAuth2TokenType?,
-    ): OAuth2Authorization? {
-        val found = delegate.findByToken(token, tokenType)
-        if (found == null && (tokenType == null || tokenType == OAuth2TokenType.REFRESH_TOKEN)) revokeIfReused(token)
-        return found
-    }
+    ): OAuth2Authorization? =
+        delegate.findByToken(token, tokenType)
+            ?: when (tokenType) {
+                OAuth2TokenType.REFRESH_TOKEN -> rotatedAway(token, GRACE)
+
+                // A revocation names no type and ends the login, whichever of its tokens it brings.
+                null -> rotatedAway(token, grace = Duration.ZERO)
+
+                else -> null
+            }
 
     /** A sign-in is stored first with its code alone, so one that has an access token was stored before. */
     private fun OAuth2Authorization.belongsToLogin() =
         authorizationGrantType == AuthorizationGrantType.AUTHORIZATION_CODE && accessToken != null
 
-    private fun revokeIfReused(token: String) {
-        val reused = rotated.authorizationOf(sha256Hex(token))?.let(delegate::findById) ?: return
+    private fun rotatedAway(
+        token: String,
+        grace: Duration,
+    ): OAuth2Authorization? {
+        val known = rotated.find(sha256Hex(token)) ?: return null
+        val reused = delegate.findById(known.authorizationId) ?: return null
+        if (grace.isPositive && Duration.between(known.rotatedAt, clock.instant()) <= grace) return reused
         log.warn(
             "A rotated refresh token was presented again; revoking authorization {} of {}",
             reused.id,
             reused.registeredClientId,
         )
         delegate.remove(reused)
+        return null
+    }
+
+    private companion object {
+        val GRACE: Duration = Duration.ofSeconds(30)
     }
 }

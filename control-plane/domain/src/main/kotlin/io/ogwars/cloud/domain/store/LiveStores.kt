@@ -162,15 +162,21 @@ interface ReadModelStore {
     ): Boolean
 }
 
+/** A refresh token rotated away: the authorization it belonged to, and when it was swapped. */
+data class RotatedToken(
+    val authorizationId: String,
+    val rotatedAt: Instant,
+)
+
 /** Refresh tokens rotated away, so presenting one again is detected as reuse (D-0090). */
 interface RotatedTokenStore {
     fun remember(
         tokenHash: String,
-        authorizationId: String,
+        token: RotatedToken,
         ttl: Duration,
     )
 
-    fun authorizationOf(tokenHash: String): String?
+    fun find(tokenHash: String): RotatedToken?
 }
 
 /** A token bucket: [capacity] requests at once, refilled at [perMinute] (D-0086). */

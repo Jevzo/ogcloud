@@ -108,7 +108,7 @@ func CrashLoopPaused(groupId string) string {
 	return "crashloop:paused:" + groupId
 }
 
-// RotatedRefreshToken returns the key oauth:rotated:{tokenHash:string}. A rotated refresh token, by SHA-256 hex; it expires with the token (D-0090).
+// RotatedRefreshToken returns the key oauth:rotated:{tokenHash:string}. A rotated refresh token, by SHA-256 hex, with its authorization and when it was swapped; it expires with the token (D-0090, D-0312).
 func RotatedRefreshToken(tokenHash string) string {
 	return "oauth:rotated:" + tokenHash
 }
