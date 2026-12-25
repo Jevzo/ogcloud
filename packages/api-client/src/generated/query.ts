@@ -44,6 +44,7 @@ import type {
   LogScalingParams,
   LoginState,
   LoginView,
+  MaintenanceRequest,
   MeView,
   MinecraftLinkConfirmation,
   MinecraftLinkRequest,
@@ -2308,6 +2309,91 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(useNetworkUpdateMutationOptions(options), queryClient);
     }
 
+export type networkSetMaintenanceResponse200 = {
+  data: NetworkSettingsView
+  status: 200
+}
+
+export type networkSetMaintenanceResponseSuccess = (networkSetMaintenanceResponse200) & {
+  headers: Headers;
+};
+;
+
+export type networkSetMaintenanceResponse = (networkSetMaintenanceResponseSuccess)
+
+export const getNetworkSetMaintenanceUrl = () => {
+
+
+
+
+  return `/api/v1/network/maintenance`
+}
+
+export const useNetworkSetMaintenanceHook = (): (maintenanceRequest: MaintenanceRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<networkSetMaintenanceResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (maintenanceRequest: MaintenanceRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getNetworkSetMaintenanceUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(maintenanceRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getNetworkSetMaintenanceMutationKey = () => ['networkSetMaintenance'] as const;
+
+export const useNetworkSetMaintenanceMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNetworkSetMaintenanceHook>>>, TError,NetworkSetMaintenanceMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNetworkSetMaintenanceHook>>>, TError,NetworkSetMaintenanceMutationVariables, TContext> => {
+
+const mutationKey = getNetworkSetMaintenanceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const networkSetMaintenance =  useNetworkSetMaintenanceHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useNetworkSetMaintenanceHook>>>, NetworkSetMaintenanceMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  networkSetMaintenance(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NetworkSetMaintenanceMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useNetworkSetMaintenanceHook>>>>
+    export type NetworkSetMaintenanceMutationBody = MaintenanceRequest
+    export type NetworkSetMaintenanceMutationError = unknown
+    export type NetworkSetMaintenanceMutationVariables = {data: MaintenanceRequest}
+
+    export const useNetworkSetMaintenance = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNetworkSetMaintenanceHook>>>, TError,NetworkSetMaintenanceMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useNetworkSetMaintenanceHook>>>,
+        TError,
+        NetworkSetMaintenanceMutationVariables,
+        TContext
+      > => {
+      return useMutation(useNetworkSetMaintenanceMutationOptions(options), queryClient);
+    }
+
 export type meChangePasswordResponse204 = {
   data: void
   status: 204
@@ -2849,6 +2935,93 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(useGroupDeleteMutationOptions(options), queryClient);
+    }
+
+export type groupSetMaintenanceResponse200 = {
+  data: GroupView
+  status: 200
+}
+
+export type groupSetMaintenanceResponseSuccess = (groupSetMaintenanceResponse200) & {
+  headers: Headers;
+};
+;
+
+export type groupSetMaintenanceResponse = (groupSetMaintenanceResponseSuccess)
+
+export const getGroupSetMaintenanceUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/groups/${id}/maintenance`
+}
+
+export const useGroupSetMaintenanceHook = (): (id: string,
+    maintenanceRequest: MaintenanceRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<groupSetMaintenanceResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string,
+    maintenanceRequest: MaintenanceRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getGroupSetMaintenanceUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(maintenanceRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getGroupSetMaintenanceMutationKey = () => ['groupSetMaintenance'] as const;
+
+export const useGroupSetMaintenanceMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useGroupSetMaintenanceHook>>>, TError,GroupSetMaintenanceMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useGroupSetMaintenanceHook>>>, TError,GroupSetMaintenanceMutationVariables, TContext> => {
+
+const mutationKey = getGroupSetMaintenanceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const groupSetMaintenance =  useGroupSetMaintenanceHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useGroupSetMaintenanceHook>>>, GroupSetMaintenanceMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  groupSetMaintenance(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GroupSetMaintenanceMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useGroupSetMaintenanceHook>>>>
+    export type GroupSetMaintenanceMutationBody = MaintenanceRequest
+    export type GroupSetMaintenanceMutationError = unknown
+    export type GroupSetMaintenanceMutationVariables = {id: string;data: MaintenanceRequest}
+
+    export const useGroupSetMaintenance = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useGroupSetMaintenanceHook>>>, TError,GroupSetMaintenanceMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useGroupSetMaintenanceHook>>>,
+        TError,
+        GroupSetMaintenanceMutationVariables,
+        TContext
+      > => {
+      return useMutation(useGroupSetMaintenanceMutationOptions(options), queryClient);
     }
 
 export type templatePromoteResponse200 = {

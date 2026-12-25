@@ -25,6 +25,7 @@ import type {
   LogScalingParams,
   LoginState,
   LoginView,
+  MaintenanceRequest,
   MeView,
   MinecraftLinkConfirmation,
   MinecraftLinkRequest,
@@ -1126,6 +1127,37 @@ export const networkUpdate = async (updateNetworkSettingsRequest: UpdateNetworkS
 
 
 
+export type networkSetMaintenanceResponse200 = {
+  data: NetworkSettingsView
+  status: 200
+}
+
+export type networkSetMaintenanceResponseSuccess = (networkSetMaintenanceResponse200) & {
+  headers: Headers;
+};
+;
+
+export type networkSetMaintenanceResponse = (networkSetMaintenanceResponseSuccess)
+
+export const getNetworkSetMaintenanceUrl = () => {
+
+
+
+
+  return `/api/v1/network/maintenance`
+}
+
+export const networkSetMaintenance = async (maintenanceRequest: MaintenanceRequest, options?: Parameters<typeof request>[1]): Promise<networkSetMaintenanceResponse> => {
+
+  return request<networkSetMaintenanceResponse>(getNetworkSetMaintenanceUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', maintenanceRequest, options?.headers)
+  }
+);}
+
+
+
 export type meChangePasswordResponse204 = {
   data: void
   status: 204
@@ -1314,6 +1346,38 @@ export const groupDelete = async (id: string, options?: Parameters<typeof reques
     method: 'DELETE'
 
 
+  }
+);}
+
+
+
+export type groupSetMaintenanceResponse200 = {
+  data: GroupView
+  status: 200
+}
+
+export type groupSetMaintenanceResponseSuccess = (groupSetMaintenanceResponse200) & {
+  headers: Headers;
+};
+;
+
+export type groupSetMaintenanceResponse = (groupSetMaintenanceResponseSuccess)
+
+export const getGroupSetMaintenanceUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/groups/${id}/maintenance`
+}
+
+export const groupSetMaintenance = async (id: string,
+    maintenanceRequest: MaintenanceRequest, options?: Parameters<typeof request>[1]): Promise<groupSetMaintenanceResponse> => {
+
+  return request<groupSetMaintenanceResponse>(getGroupSetMaintenanceUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', maintenanceRequest, options?.headers)
   }
 );}
 

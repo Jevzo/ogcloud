@@ -66,6 +66,19 @@ class GroupController(
     }
 
     @Requires(ApiPermission.GROUPS_WRITE)
+    @PutMapping("/{id}/maintenance")
+    fun setMaintenance(
+        @PathVariable id: String,
+        @RequestBody request: MaintenanceRequest,
+    ): GroupView {
+        val group = GroupId(id)
+        val before = groups.get(group).toView()
+        return groups.setMaintenance(actors.current(), group, request.enabled).toView().also {
+            notes.changed(before.settings, it.settings)
+        }
+    }
+
+    @Requires(ApiPermission.GROUPS_WRITE)
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.ACCEPTED)
     fun delete(

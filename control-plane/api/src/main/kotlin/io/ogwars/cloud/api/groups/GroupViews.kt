@@ -83,6 +83,10 @@ data class GroupView(
     val version: Long,
 )
 
+data class MaintenanceRequest(
+    val enabled: Boolean,
+)
+
 data class DeletedGroupView(
     val group: GroupView,
     val deletedAt: Instant,

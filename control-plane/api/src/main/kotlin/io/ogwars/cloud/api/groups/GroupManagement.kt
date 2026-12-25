@@ -73,12 +73,15 @@ class GroupManagement(
         return get(id)
     }
 
-    /** Turns a group's maintenance on or off, e.g. for an in-game admin (D-0132); other edits meanwhile stay. */
+    /**
+     * Turns only a group's maintenance on or off (D-0132, D-0331). Its other settings are not checked again, so a
+     * group saved under older rules can still be closed and opened, and other edits meanwhile stay.
+     */
     fun setMaintenance(
         actor: Actor,
         id: GroupId,
         enabled: Boolean,
-    ) {
+    ): Revisioned<Group> {
         retryOnStale(MAINTENANCE_ATTEMPTS) {
             val current = get(id)
             if (current.value.maintenance != enabled) {
@@ -86,6 +89,7 @@ class GroupManagement(
                 announcements.group(actor, id)
             }
         } ?: throw ConflictException("Group $id kept changing; try again")
+        return get(id)
     }
 
     /**

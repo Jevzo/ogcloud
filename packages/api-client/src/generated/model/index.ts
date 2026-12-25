@@ -44,6 +44,7 @@ export * from './loginState.ts';
 export * from './loginStateStep.ts';
 export * from './loginView.ts';
 export * from './logScalingParams.ts';
+export * from './maintenanceRequest.ts';
 export * from './meView.ts';
 export * from './minecraftLinkConfirmation.ts';
 export * from './minecraftLinkRequest.ts';

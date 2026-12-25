@@ -218,6 +218,13 @@ export const NetworkUpdateBody = zod.object({
 export const NetworkUpdateResponse = zod.unknown()
 
 
+export const NetworkSetMaintenanceBody = zod.object({
+  "enabled": zod.boolean()
+})
+
+export const NetworkSetMaintenanceResponse = zod.unknown()
+
+
 export const MeChangePasswordBody = zod.object({
   "currentPassword": zod.string(),
   "newPassword": zod.string()
@@ -301,6 +308,17 @@ export const GroupDeleteParams = zod.object({
 })
 
 export const GroupDeleteResponse = zod.void()
+
+
+export const GroupSetMaintenanceParams = zod.object({
+  "id": zod.string()
+})
+
+export const GroupSetMaintenanceBody = zod.object({
+  "enabled": zod.boolean()
+})
+
+export const GroupSetMaintenanceResponse = zod.unknown()
 
 
 export const TemplatePromoteParams = zod.object({

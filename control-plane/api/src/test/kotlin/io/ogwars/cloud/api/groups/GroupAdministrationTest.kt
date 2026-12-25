@@ -5,6 +5,10 @@ import io.ogwars.cloud.apitest.KafkaProbe
 import io.ogwars.cloud.apitest.OAuthHttp
 import io.ogwars.cloud.apitest.TestUsers
 import io.ogwars.cloud.contracts.events.v1.ConfigChanged
+import io.ogwars.cloud.domain.group.GroupType
+import io.ogwars.cloud.domain.group.ResourceSpec
+import io.ogwars.cloud.domain.group.group
+import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.ApiPermission
 import io.ogwars.cloud.domain.user.BuiltInRole
@@ -26,6 +30,7 @@ class GroupAdministrationTest(
     @LocalServerPort port: Int,
     @Autowired users: WebUserStore,
     @Autowired passwords: PasswordEncoder,
+    @Autowired private val groups: GroupStore,
     @Value("\${ogcloud.kafka.bootstrap-servers}") private val kafka: String,
 ) {
     private val oauth = OAuthHttp(port)
@@ -197,6 +202,22 @@ class GroupAdministrationTest(
         job["payload"] shouldBe mapOf("groupId" to id, "batchSize" to "2")
     }
 
+    // Its limit was fine when it was saved; the full update refuses it since D-0282.
+    @Test
+    fun `maintenance switches although the group's other settings are no longer allowed`() {
+        val id = groupId()
+        val resources = ResourceSpec("512Mi", "512Mi", "500m", null)
+        groups.create(group(id = id, type = GroupType.PROXY).copy(resources = resources))
+
+        val closed = oauth.call("PUT", "$GROUPS/$id/maintenance", admin, mapOf("enabled" to true))
+
+        closed.statusCode() shouldBe OK
+        (oauth.json(closed)["settings"] as Map<*, *>)["maintenance"] shouldBe true
+        oauth.call("PUT", "$GROUPS/$id/maintenance", admin, mapOf("enabled" to false)).statusCode() shouldBe OK
+        oauth.call("PUT", "$GROUPS/nowhere/maintenance", admin, mapOf("enabled" to true)).statusCode() shouldBe
+            NOT_FOUND
+    }
+
     @Test
     fun `viewers read groups and their jobs but change nothing`() {
         val viewer = testUsers.token(testUsers.create(BuiltInRole.VIEWER.id))
@@ -206,6 +227,7 @@ class GroupAdministrationTest(
 
         oauth.call("GET", GROUPS, viewer).statusCode() shouldBe OK
         oauth.call("POST", GROUPS, viewer, create(groupId())).statusCode() shouldBe FORBIDDEN
+        oauth.call("PUT", "$GROUPS/$id/maintenance", viewer, mapOf("enabled" to true)).statusCode() shouldBe FORBIDDEN
         oauth.jobIds(viewer) shouldContain job["id"]
         val networkOnly = testUsers.token(testUsers.create(BuiltInRole.ADMIN.id), listOf(ApiPermission.NETWORK_READ))
         oauth.jobIds(networkOnly) shouldNotContain job["id"]

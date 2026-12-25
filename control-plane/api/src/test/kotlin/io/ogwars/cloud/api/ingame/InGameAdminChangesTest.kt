@@ -95,11 +95,11 @@ class InGameAdminChangesTest(
                 val changes = audit.about(admin.toString())
                 changes.map { it.action } shouldContainExactlyInAnyOrder
                     listOf(
-                        "PUT $GROUPS_PATH/{id}",
+                        "PUT $GROUPS_PATH/{id}/maintenance",
                         "PUT $RANK_PATH",
                         "PUT $RANK_PATH",
-                        "PUT $NETWORK_PATH",
-                        "PUT $NETWORK_PATH",
+                        "PUT $NETWORK_PATH/maintenance",
+                        "PUT $NETWORK_PATH/maintenance",
                     )
                 changes.single { it.targetId == lobby }.metadata shouldBe mapOf("maintenance" to "true")
                 changes.single { it.targetId == forever.toString() }.metadata shouldBe

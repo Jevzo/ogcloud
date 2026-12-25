@@ -66,11 +66,14 @@ class NetworkManagement(
     fun recordEula(actor: Actor) =
         change(actor) { if (it.eulaAccepted) null else it.copy(eulaAcceptedAt = clock.instant()) }
 
-    /** Turns network maintenance on or off, e.g. for an in-game admin (D-0132). */
+    /** Turns only network maintenance on or off, without checking the other settings again (D-0132, D-0331). */
     fun setMaintenance(
         actor: Actor,
         enabled: Boolean,
-    ) = change(actor) { if (it.maintenance == enabled) null else it.copy(maintenance = enabled) }
+    ): Revisioned<NetworkSettings> {
+        change(actor) { if (it.maintenance == enabled) null else it.copy(maintenance = enabled) }
+        return get()
+    }
 
     /** Applies [edit] on top of concurrent changes; an edit returning null leaves the settings as they are. */
     private fun change(

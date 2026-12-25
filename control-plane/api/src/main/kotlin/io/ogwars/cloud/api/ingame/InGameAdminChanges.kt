@@ -50,14 +50,14 @@ class InGameAdminChanges(
                     val id = GroupId(change.groupMaintenance.groupId)
                     groups.setMaintenance(actor, id, change.groupMaintenance.enabled)
                     val details = maintenance(change.groupMaintenance.enabled)
-                    trail.record(actor, "PUT $GROUPS_PATH/{id}", "groups", id.value, details)
+                    trail.record(actor, "PUT $GROUPS_PATH/{id}/maintenance", "groups", id.value, details)
                 }
 
                 ChangeCase.NETWORK_MAINTENANCE -> {
                     network.setMaintenance(actor, change.networkMaintenance.enabled)
                     trail.record(
                         actor,
-                        "PUT $NETWORK_PATH",
+                        "PUT $NETWORK_PATH/maintenance",
                         "network",
                         "",
                         maintenance(change.networkMaintenance.enabled),

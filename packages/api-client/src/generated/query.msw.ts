@@ -36,6 +36,7 @@ import type {
   LoadHistoryView,
   LoginState,
   LoginView,
+  MaintenanceRequest,
   MeView,
   MinecraftLinkConfirmation,
   MinecraftLinkRequest,
@@ -133,6 +134,8 @@ export const getNetworkGetResponseMock = (overrideResponse: Partial<Extract<Netw
 
 export const getNetworkUpdateResponseMock = (overrideResponse: Partial<Extract<NetworkSettingsView, object>> = {}): NetworkSettingsView => ({settings: {maintenance: faker.datatype.boolean(), motd: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceMotd: faker.string.alpha({length: {min: 10, max: 20}}), versionName: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceVersionName: faker.string.alpha({length: {min: 10, max: 20}}), maxPlayers: faker.number.int(), defaultGroupId: faker.string.alpha({length: {min: 10, max: 20}}), routingStrategy: faker.helpers.arrayElement(['LEAST_FILLED','MOST_FILLED','BALANCED','ROUND_ROBIN'] as const), permissionSystemEnabled: faker.datatype.boolean(), tablistEnabled: faker.datatype.boolean(), tablistHeader: faker.string.alpha({length: {min: 10, max: 20}}), tablistFooter: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceKickMessage: faker.string.alpha({length: {min: 10, max: 20}}), serverIcon: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, eulaAcceptedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), version: faker.number.int(), ...overrideResponse})
 
+export const getNetworkSetMaintenanceResponseMock = (overrideResponse: Partial<Extract<NetworkSettingsView, object>> = {}): NetworkSettingsView => ({settings: {maintenance: faker.datatype.boolean(), motd: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceMotd: faker.string.alpha({length: {min: 10, max: 20}}), versionName: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceVersionName: faker.string.alpha({length: {min: 10, max: 20}}), maxPlayers: faker.number.int(), defaultGroupId: faker.string.alpha({length: {min: 10, max: 20}}), routingStrategy: faker.helpers.arrayElement(['LEAST_FILLED','MOST_FILLED','BALANCED','ROUND_ROBIN'] as const), permissionSystemEnabled: faker.datatype.boolean(), tablistEnabled: faker.datatype.boolean(), tablistHeader: faker.string.alpha({length: {min: 10, max: 20}}), tablistFooter: faker.string.alpha({length: {min: 10, max: 20}}), maintenanceKickMessage: faker.string.alpha({length: {min: 10, max: 20}}), serverIcon: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, eulaAcceptedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), version: faker.number.int(), ...overrideResponse})
+
 export const getMeRenamePasskeyResponseMock = (overrideResponse: Partial<Extract<PasskeyView, object>> = {}): PasskeyView => ({id: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', lastUsedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
 
 export const getGroupGetResponseImageViewMock = (overrideResponse: Partial<ImageView> = {}): ImageView => ({...{image: faker.string.alpha({length: {min: 10, max: 20}}), pullSecretRef: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
@@ -146,6 +149,10 @@ export const getGroupUpdateResponseMock = (overrideResponse: Partial<Extract<Gro
 export const getGroupDeleteResponseMock = (overrideResponse: Partial<Extract<JobView, object>> = {}): JobView => ({id: faker.string.uuid(), kind: faker.string.alpha({length: {min: 10, max: 20}}), state: faker.helpers.arrayElement(['QUEUED','RUNNING','SUCCEEDED','FAILED'] as const), payload: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }, completedSteps: faker.number.int(), totalSteps: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), createdBy: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', startedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), finishedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), ...overrideResponse})
+
+export const getGroupSetMaintenanceResponseImageViewMock = (overrideResponse: Partial<ImageView> = {}): ImageView => ({...{image: faker.string.alpha({length: {min: 10, max: 20}}), pullSecretRef: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
+
+export const getGroupSetMaintenanceResponseMock = (overrideResponse: Partial<Extract<GroupView, object>> = {}): GroupView => ({id: faker.string.alpha({length: {min: 10, max: 20}}), type: faker.helpers.arrayElement(['DYNAMIC','STATIC','PROXY'] as const), settings: {profileId: faker.string.alpha({length: {min: 10, max: 20}}), scaling: {minOnline: faker.number.int(), maxInstances: faker.number.int(), playersPerServer: faker.number.int(), scaleUpThreshold: faker.number.float({fractionDigits: 2}), scaleDownThreshold: faker.number.float({fractionDigits: 2}), cooldownSeconds: faker.number.int()}, drainTimeoutSeconds: faker.number.int(), maintenance: faker.datatype.boolean(), resources: {memoryRequest: faker.string.alpha({length: {min: 10, max: 20}}), memoryLimit: faker.string.alpha({length: {min: 10, max: 20}}), cpuRequest: faker.string.alpha({length: {min: 10, max: 20}}), cpuLimit: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, jvmFlags: faker.string.alpha({length: {min: 10, max: 20}}), image: faker.helpers.arrayElement([{...getGroupSetMaintenanceResponseImageViewMock()},null,]), storageSize: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, runtime: faker.string.alpha({length: {min: 10, max: 20}}), version: faker.number.int(), ...overrideResponse})
 
 export const getTemplatePromoteResponseMock = (overrideResponse: Partial<Extract<TemplateVersionView, object>> = {}): TemplateVersionView => ({id: faker.string.uuid(), sha256: faker.string.alpha({length: {min: 10, max: 20}}), sizeBytes: faker.number.int(), source: faker.helpers.arrayElement(['UPLOAD','PUSH','IMPORT'] as const), createdBy: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', active: faker.datatype.boolean(), ...overrideResponse})
 
@@ -534,6 +541,18 @@ export const getNetworkUpdateMockHandler = (overrideResponse?: NetworkSettingsVi
   }, options)
 }
 
+export const getNetworkSetMaintenanceMockHandler = (overrideResponse?: NetworkSettingsView | ((info: Parameters<HttpResponseResolver<PathParams, MaintenanceRequest>>[0]) => Promise<NetworkSettingsView> | NetworkSettingsView), options?: RequestHandlerOptions) => {
+  return http.put<PathParams, MaintenanceRequest>('*/api/v1/network/maintenance', async (info: Parameters<HttpResponseResolver<PathParams, MaintenanceRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getNetworkSetMaintenanceResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getMeChangePasswordMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, ChangePasswordRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
   return http.put<PathParams, ChangePasswordRequest>('*/api/v1/me/password', async (info: Parameters<HttpResponseResolver<PathParams, ChangePasswordRequest>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
@@ -598,6 +617,18 @@ export const getGroupDeleteMockHandler = (overrideResponse?: JobView | ((info: P
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getGroupDeleteResponseMock(),
       { status: 202
+      })
+  }, options)
+}
+
+export const getGroupSetMaintenanceMockHandler = (overrideResponse?: GroupView | ((info: Parameters<HttpResponseResolver<{ id: string }, MaintenanceRequest>>[0]) => Promise<GroupView> | GroupView), options?: RequestHandlerOptions) => {
+  return http.put<{ id: string }, MaintenanceRequest>('*/api/v1/groups/:id/maintenance', async (info: Parameters<HttpResponseResolver<{ id: string }, MaintenanceRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGroupSetMaintenanceResponseMock(),
+      { status: 200
       })
   }, options)
 }
@@ -1450,12 +1481,14 @@ export const getOgCloudAPIMock = () => [
   getNpcDeleteMockHandler(),
   getNetworkGetMockHandler(),
   getNetworkUpdateMockHandler(),
+  getNetworkSetMaintenanceMockHandler(),
   getMeChangePasswordMockHandler(),
   getMeRenamePasskeyMockHandler(),
   getMeRemovePasskeyMockHandler(),
   getGroupGetMockHandler(),
   getGroupUpdateMockHandler(),
   getGroupDeleteMockHandler(),
+  getGroupSetMaintenanceMockHandler(),
   getTemplatePromoteMockHandler(),
   getUserListMockHandler(),
   getUserCreateMockHandler(),
