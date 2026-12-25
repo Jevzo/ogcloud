@@ -339,6 +339,13 @@ run "runs_the_kubernetes_minor_the_tests_run" {
     ))
     error_message = "local.k3s_version and the k3s in testing/images.properties are on different Kubernetes minors: raise both"
   }
+
+  assert {
+    condition = regex("^v\\d+\\.\\d+", local.k3s_version) == one(regex(
+      "cluster_autoscaler_version += \"(v\\d+\\.\\d+)", file("${path.module}/cluster.tf"),
+    ))
+    error_message = "the cluster autoscaler is made for another Kubernetes minor than local.k3s_version: raise both"
+  }
 }
 
 run "refuses_an_allowlist_open_to_the_world" {
