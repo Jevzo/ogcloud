@@ -9,6 +9,8 @@ import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.StaleUpdateException
 import io.ogwars.cloud.domain.text.InvalidTextException
 import io.ogwars.cloud.messaging.PublishException
+import org.slf4j.LoggerFactory
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
@@ -25,6 +27,8 @@ import java.security.Principal
  */
 @RestControllerAdvice(annotations = [RestController::class])
 class ApiErrors {
+    private val log = LoggerFactory.getLogger(javaClass)
+
     @ExceptionHandler(NoSuchElementException::class)
     fun notFound(e: NoSuchElementException): ProblemDetail = problem(HttpStatus.NOT_FOUND, e)
 
@@ -45,6 +49,16 @@ class ApiErrors {
     /** The change contradicts current state, e.g. it would remove the last owner. */
     @ExceptionHandler(ConflictException::class)
     fun conflict(e: ConflictException): ProblemDetail = problem(HttpStatus.CONFLICT, e)
+
+    /** Somebody else's change came between the caller's checks and the write. */
+    @ExceptionHandler(DataIntegrityViolationException::class)
+    fun contradicted(e: DataIntegrityViolationException): ProblemDetail {
+        log.warn("The database refused a change", e)
+        return ProblemDetail.forStatusAndDetail(
+            HttpStatus.CONFLICT,
+            "Something this change depends on has changed meanwhile; reload and try again",
+        )
+    }
 
     /** A command could not be handed to Kafka; nothing was saved, so retrying is safe. */
     @ExceptionHandler(PublishException::class)

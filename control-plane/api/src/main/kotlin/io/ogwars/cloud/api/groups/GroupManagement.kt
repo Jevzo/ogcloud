@@ -6,7 +6,9 @@ import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.KubernetesQuantity
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.group.GroupLimits
 import io.ogwars.cloud.domain.group.GroupType
+import io.ogwars.cloud.domain.group.ImageOverride
 import io.ogwars.cloud.domain.group.JvmFlags
 import io.ogwars.cloud.domain.job.Job
 import io.ogwars.cloud.domain.job.JobKinds
@@ -160,6 +162,7 @@ class GroupManagement(
                 "Pull secret ${override.pullSecretRef} is not allowed; allowed secrets: ${properties.allowedPullSecrets}"
             }
         }
+        GroupLimits.check(group)
         JvmFlags.check(group.jvmFlags)
         val memoryLimit = checkResources(group)
         // Stored groups below a minimum still load; only new settings must meet it (D-0177).

@@ -15,13 +15,18 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.transaction.annotation.Propagation
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 
 @PersistenceTest
 class SettingsAndPermissionsTest(
     @Autowired private val settings: NetworkSettingsStore,
     @Autowired private val permissionGroups: PermissionGroupStore,
     @Autowired private val players: PlayerStore,
+    @Autowired private val transactions: TransactionTemplate,
 ) {
     @Test
     fun `network settings start from the seeded defaults and save changes`() {
@@ -72,6 +77,29 @@ class SettingsAndPermissionsTest(
         permissionGroups.findDefault().value shouldBe renamed
         shouldThrow<StaleUpdateException> { permissionGroups.update(seeded.revision, renamed.copy(weight = 1)) }
         shouldThrow<ConflictException> { permissionGroups.update(seeded.revision + 1, renamed.copy(isDefault = false)) }
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun `two groups made the default at once take turns`() {
+        val seeded = permissionGroups.findDefault().value
+        try {
+            lateinit var other: CompletableFuture<Unit>
+            transactions.executeWithoutResult {
+                permissionGroups.create(rank("first", weight = 50, isDefault = true))
+                // Runs while this transaction holds the lock, so it waits for the commit below.
+                other =
+                    CompletableFuture.supplyAsync {
+                        permissionGroups.create(rank("second", weight = 60, isDefault = true))
+                    }
+            }
+
+            other.get()
+            permissionGroups.findDefault().value.id shouldBe "second"
+        } finally {
+            permissionGroups.update(checkNotNull(permissionGroups.find(seeded.id)).revision, seeded)
+            listOf("first", "second").forEach { if (permissionGroups.find(it) != null) permissionGroups.delete(it) }
+        }
     }
 
     @Test

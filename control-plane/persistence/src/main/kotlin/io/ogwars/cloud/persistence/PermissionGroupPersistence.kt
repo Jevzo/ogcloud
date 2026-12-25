@@ -50,6 +50,9 @@ interface PermissionGroupRecordRepository : CrudRepository<PermissionGroupRecord
     @Modifying
     @Query("update permission_groups set is_default = false, version = version + 1 where is_default and id <> :keep")
     fun clearDefaultExcept(keep: String): Int
+
+    @Query("select * from permission_groups where is_default")
+    fun findDefault(): PermissionGroupRecord?
 }
 
 @Repository
@@ -66,13 +69,13 @@ class JdbcPermissionGroupStore(
 
     // The partial unique index guarantees one row; the migration seeds it.
     override fun findDefault(): Revisioned<PermissionGroup> =
-        findAll().singleOrNull { it.value.isDefault } ?: throw IllegalStateException("No default permission group")
+        records.findDefault()?.let(::revisioned) ?: throw IllegalStateException("No default permission group")
 
     private fun revisioned(record: PermissionGroupRecord) = Revisioned(toDomain(record), record.version)
 
     @Transactional
     override fun create(group: PermissionGroup) {
-        if (group.isDefault) records.clearDefaultExcept(group.id)
+        if (group.isDefault) replaceDefault(group.id)
         val now = clock.instant()
         try {
             aggregates.insert(toRecord(group, createdAt = now, updatedAt = now, version = 0))
@@ -86,12 +89,12 @@ class JdbcPermissionGroupStore(
         expectedVersion: Long,
         group: PermissionGroup,
     ) {
+        if (group.isDefault) replaceDefault(group.id)
         val existing =
             records.findById(group.id).orElseThrow {
                 NoSuchElementException("Permission group ${group.id} does not exist")
             }
         if (existing.isDefault && !group.isDefault) throw ConflictException("Make another group the default instead")
-        if (group.isDefault) records.clearDefaultExcept(group.id)
         try {
             aggregates.update(
                 toRecord(group, createdAt = existing.createdAt, updatedAt = clock.instant(), version = expectedVersion),
@@ -101,6 +104,16 @@ class JdbcPermissionGroupStore(
                 "Permission group ${group.id} changed since version $expectedVersion",
             ).apply { initCause(e) }
         }
+    }
+
+    /** Two people may each make another group the default at once; there is only ever one, so they take turns. */
+    private fun replaceDefault(id: String) {
+        jdbc
+            .sql("select pg_advisory_xact_lock(:key)")
+            .param("key", DEFAULT_CHANGE_LOCK)
+            .query()
+            .singleRow()
+        records.clearDefaultExcept(id)
     }
 
     @Transactional
@@ -159,4 +172,9 @@ class JdbcPermissionGroupStore(
             display = RankDisplay(record.chatPrefix, record.chatSuffix, record.nameFormat, record.tabPrefix),
             isDefault = record.isDefault,
         )
+
+    private companion object {
+        /** Any number no other lock uses. */
+        const val DEFAULT_CHANGE_LOCK = 0x72616e6b73L
+    }
 }
