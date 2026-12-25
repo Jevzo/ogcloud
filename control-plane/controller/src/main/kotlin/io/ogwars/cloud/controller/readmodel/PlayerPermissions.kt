@@ -38,15 +38,16 @@ class PlayerPermissions(
         }
     }
 
-    /** A resync: rewrites a profile that differs and tells the proxy about a rank the session lacks (D-0100). */
+    /** A resync: writes the profile again and tells the proxy about a rank the session lacks (D-0100). */
     fun resync(playerUuid: UUID) {
-        val write = ReadModelWrite.of(readModels, ReadModelKind.PLAYER_PROFILE, playerUuid.toString(), resync = true)
+        val stored = readModels.get(ReadModelKind.PLAYER_PROFILE, playerUuid.toString())
         val player = players.find(playerUuid) ?: return
-        readModels.write(
+        // Written also when it is the same, which keeps an online player's profile from expiring.
+        readModels.replace(
             ReadModelKind.PLAYER_PROFILE,
             playerUuid.toString(),
+            stored,
             ReadModelMessages.playerProfile(player).toByteArray(),
-            write,
         )
         val session = sessions.get(playerUuid)?.value ?: return
         if (session.rankVersion < player.rankVersion && updateSession(player)) {

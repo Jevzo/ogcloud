@@ -156,6 +156,21 @@ class RuntimeBundlesTest {
     }
 
     @Test
+    fun `a bundle that changed while its manifest was lost still rolls out`() {
+        bundles.runOnce()
+        f.request(group(GroupType.PROXY, id = "proxy"))
+        readModels.delete(ReadModelKind.RUNTIME_BUNDLE, "velocity")
+        bundles.runOnce()
+        jobs.findActive() shouldBe emptyList()
+
+        readModels.delete(ReadModelKind.RUNTIME_BUNDLE, "velocity")
+        Files.writeString(pluginsDir.resolve("ogcloud-velocity.jar"), "ogcloud-2")
+        bundles.runOnce()
+
+        jobs.findActive().map { it.kind } shouldContainExactly listOf(JobKinds.BUNDLE_ROLLOUT)
+    }
+
+    @Test
     fun `a file that left the bundle leaves its records too, so the cleanup deletes it`() {
         bundles.runOnce()
         withVia = false

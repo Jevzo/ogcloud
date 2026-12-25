@@ -175,7 +175,10 @@ interface LoadHistoryStore {
     fun since(from: Instant): List<LoadSample>
 }
 
-/** Encoded read models the gateway and load balancer serve from (D-0007); the controller writes them. */
+/**
+ * Encoded read models the gateway and load balancer serve from (D-0007); the controller writes them. Player profiles
+ * expire a day after they were last written, everything else stays.
+ */
 interface ReadModelStore {
     fun put(
         kind: ReadModelKind,

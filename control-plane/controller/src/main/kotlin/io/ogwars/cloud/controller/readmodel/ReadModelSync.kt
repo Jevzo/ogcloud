@@ -15,6 +15,7 @@ import io.ogwars.cloud.domain.store.SessionStore
 import io.ogwars.cloud.livestate.ValkeyKeys
 import io.ogwars.cloud.text.TextError
 import io.ogwars.cloud.text.describe
+import com.google.protobuf.Message
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import java.util.concurrent.ConcurrentHashMap
@@ -173,18 +174,25 @@ class ReadModelSync(
 
     /** Every group for the gateway's ListGroups (D-0132); only queried, so never broadcast. */
     private fun groupList() =
-        readModels.put(
-            ReadModelKind.GROUP_LIST,
-            ValkeyKeys.LIST_ID,
-            ReadModelMessages.groupList(groups.findAll().map { it.value }).toByteArray(),
-        )
+        writeList(ReadModelKind.GROUP_LIST) { ReadModelMessages.groupList(groups.findAll().map { it.value }) }
 
     private fun permissionGroupList() =
-        readModels.put(
-            ReadModelKind.PERMISSION_GROUP_LIST,
-            ValkeyKeys.LIST_ID,
-            ReadModelMessages.permissionGroupList(permissionGroups.findAll()).toByteArray(),
-        )
+        writeList(ReadModelKind.PERMISSION_GROUP_LIST) {
+            ReadModelMessages.permissionGroupList(permissionGroups.findAll())
+        }
+
+    /** Every change writes the whole list, so a list read before somebody else's change must not come after theirs. */
+    private fun writeList(
+        kind: ReadModelKind,
+        read: () -> Message,
+    ) {
+        repeat(MAX_ATTEMPTS) {
+            val stored = readModels.get(kind, ValkeyKeys.LIST_ID)
+            val current = read().toByteArray()
+            if (stored.contentEquals(current) || readModels.replace(kind, ValkeyKeys.LIST_ID, stored, current)) return
+        }
+        throw IllegalStateException("The $kind kept changing")
+    }
 
     private fun resyncNpcs(groupId: GroupId) {
         val stored = readModels.get(ReadModelKind.NPCS_BY_GROUP, groupId.value)
@@ -216,5 +224,9 @@ class ReadModelSync(
     /** The permission system was switched back on: every online player's proxy needs their rank again. */
     private fun resyncOnlinePlayers() {
         sessions.onlinePlayers().forEach(permissions::publish)
+    }
+
+    private companion object {
+        const val MAX_ATTEMPTS = 10
     }
 }

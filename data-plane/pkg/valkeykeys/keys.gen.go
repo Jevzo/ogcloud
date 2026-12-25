@@ -18,6 +18,8 @@ const (
 	// Refreshed on every write; abandoned records expire and the reconciler cleans up.
 	ServerTTL  = 15 * time.Minute
 	SessionTTL = 24 * time.Hour
+	// Renewed while the player is online; every login writes the profile again.
+	PlayerProfileTTL = 24 * time.Hour
 	// Longer than a proxy's player snapshot is under way.
 	PlayerLeftTTL = 5 * time.Minute
 )
@@ -40,8 +42,9 @@ const (
 	ReadModelServerIcon      ReadModelKind = "server-icon"
 	ReadModelGroup           ReadModelKind = "group"
 	ReadModelPermissionGroup ReadModelKind = "permission-group"
-	ReadModelPlayerProfile   ReadModelKind = "player-profile"
-	ReadModelNpcsByGroup     ReadModelKind = "npcs-by-group"
+	// The rank of a player; the one kind that expires, since anybody may join.
+	ReadModelPlayerProfile ReadModelKind = "player-profile"
+	ReadModelNpcsByGroup   ReadModelKind = "npcs-by-group"
 	// Every group, for the gateway's ListGroups (D-0132).
 	ReadModelGroupList ReadModelKind = "group-list"
 	// Every permission group, for the gateway's ListPermissionGroups (D-0132).

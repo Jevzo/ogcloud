@@ -15,6 +15,9 @@ ttls:
     doc: Refreshed on every write; abandoned records expire and the reconciler cleans up.
   - name: session
     duration: 24h
+  - name: playerProfile
+    duration: 24h
+    doc: Renewed while the player is online; every login writes the profile again.
   - name: playerLeft
     duration: 5m
     doc: Longer than a proxy's player snapshot is under way.
@@ -42,6 +45,7 @@ readModelKinds:
     key: permission-group
   - name: playerProfile
     key: player-profile
+    doc: The rank of a player; the one kind that expires, since anybody may join.
   - name: npcsByGroup
     key: npcs-by-group
   - name: groupList

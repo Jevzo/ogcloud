@@ -9,10 +9,14 @@ import io.ogwars.cloud.controller.consume.PlayerActivityHandler
 import io.ogwars.cloud.controller.lifecycle.LifecycleFixture
 import io.ogwars.cloud.controller.readmodel.InMemoryPermissionGroupStore
 import io.ogwars.cloud.controller.readmodel.InMemoryPlayerStore
+import io.ogwars.cloud.controller.readmodel.PlayerPermissions
+import io.ogwars.cloud.controller.readmodel.RecordingBroadcasts
 import io.ogwars.cloud.controller.readmodel.permissionGroup
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.permission.PlayerRank
+import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.ReadModelKind
+import io.ogwars.cloud.domain.store.SessionStore
 import io.ogwars.cloud.livestate.ValkeyReadModelStore
 import io.ogwars.cloud.livestate.ValkeySessionStore
 import io.kotest.matchers.shouldBe
@@ -84,6 +88,31 @@ class LoginResolverTest {
         f.clock.advance(Duration.ofHours(2))
 
         resolver.resolve(player, "Steve", proxyA).profile.permissionGroupId shouldBe "default"
+    }
+
+    @Test
+    fun `a rank that changes while the player logs in counts at once`() {
+        val permissions = PlayerPermissions(players, permissionGroups, sessions, readModels, RecordingBroadcasts())
+        players.recordSeen(player, "Steve", f.clock.instant(), PlayerRank(player, "default", null))
+        val promoting =
+            object : SessionStore by sessions {
+                override fun put(session: PlayerSession): PlayerSession? {
+                    players.updateRank(PlayerRank(player, "staff", null))
+                    permissions.publish(player)
+                    return sessions.put(session)
+                }
+            }
+
+        val result =
+            LoginResolver(players, permissionGroups, f.network, promoting, readModels, f.clock)
+                .resolve(player, "Steve", proxyA)
+
+        result.profile.permissionGroupId shouldBe "staff"
+        sessions.get(player)?.value?.permissionGroupId shouldBe "staff"
+        sessions.get(player)?.value?.rankVersion shouldBe result.profile.version
+        PlayerProfile
+            .parseFrom(readModels.get(ReadModelKind.PLAYER_PROFILE, player.toString()))
+            .permissionGroupId shouldBe "staff"
     }
 
     @Test

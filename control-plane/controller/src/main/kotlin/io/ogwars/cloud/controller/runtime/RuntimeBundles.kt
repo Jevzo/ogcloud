@@ -88,8 +88,10 @@ class RuntimeBundles(
         removed.forEach { artifacts.delete(profile.id, it) }
         val manifest = manifest(profile, current)
         // Compared with the published manifest, so a run that failed after storing still queues the rollout next time.
+        // The records stand in for one that Valkey lost.
         val published = readModels.get(ReadModelKind.RUNTIME_BUNDLE, profile.id)?.let(RuntimeBundle::parseFrom)
-        if (published != null && published.digest != manifest.digest) requestRollout(profile)
+        val before = published?.digest ?: stored.values.takeIf { it.isNotEmpty() }?.let(::digestOf)
+        if (before != null && before != manifest.digest) requestRollout(profile)
         readModels.put(ReadModelKind.RUNTIME_BUNDLE, profile.id, manifest.toByteArray())
     }
 
@@ -208,15 +210,13 @@ class RuntimeBundles(
     private fun manifest(
         profile: RuntimeProfile,
         current: List<RuntimeArtifact>,
-    ): RuntimeBundle {
-        val sorted = current.sortedBy { it.path }
-        val digest = sha256(sorted.joinToString("\n") { "${it.path}:${it.sha256}" }.byteInputStream())
-        return RuntimeBundle
+    ): RuntimeBundle =
+        RuntimeBundle
             .newBuilder()
             .setProfileId(profile.id)
-            .setDigest(digest)
+            .setDigest(digestOf(current))
             .addAllArtifacts(
-                sorted.map {
+                current.sortedBy { it.path }.map {
                     RuntimeBundleArtifact
                         .newBuilder()
                         .setPath(it.path)
@@ -226,7 +226,9 @@ class RuntimeBundles(
                         .build()
                 },
             ).build()
-    }
+
+    private fun digestOf(files: Collection<RuntimeArtifact>): String =
+        sha256(files.sortedBy { it.path }.joinToString("\n") { "${it.path}:${it.sha256}" }.byteInputStream())
 
     private fun sourceOf(source: BundleSource): String =
         when (source) {

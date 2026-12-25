@@ -268,6 +268,24 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
     }
 
     @Test
+    fun `player profiles expire, the other read models stay`() {
+        val readModels = ValkeyReadModelStore(valkey)
+        val ttl = { kind: ReadModelKind -> valkey.sync().ttl(ValkeyKeys.readModel(kind, "x")) }
+        val fresh = ValkeyKeys.PLAYER_PROFILE_TTL.seconds.let { it - 30..it }
+
+        listOf(ReadModelKind.PLAYER_PROFILE, ReadModelKind.GROUP).forEach { readModels.put(it, "x", byteArrayOf(1)) }
+        ttl(ReadModelKind.PLAYER_PROFILE) shouldBeInRange fresh
+        ttl(ReadModelKind.GROUP) shouldBe -1
+
+        valkey.sync().expire(ValkeyKeys.readModel(ReadModelKind.PLAYER_PROFILE, "x"), 60)
+        listOf(ReadModelKind.PLAYER_PROFILE, ReadModelKind.GROUP).forEach {
+            readModels.replace(it, "x", byteArrayOf(1), byteArrayOf(1)) shouldBe true
+        }
+        ttl(ReadModelKind.PLAYER_PROFILE) shouldBeInRange fresh
+        ttl(ReadModelKind.GROUP) shouldBe -1
+    }
+
+    @Test
     fun `a read model is replaced only while it is still the expected copy`() {
         val readModels = ValkeyReadModelStore(valkey)
 

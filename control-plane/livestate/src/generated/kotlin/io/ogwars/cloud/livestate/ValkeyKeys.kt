@@ -14,6 +14,8 @@ object ValkeyKeys {
     /** Refreshed on every write; abandoned records expire and the reconciler cleans up. */
     val SERVER_TTL: Duration = Duration.ofMinutes(15)
     val SESSION_TTL: Duration = Duration.ofHours(24)
+    /** Renewed while the player is online; every login writes the profile again. */
+    val PLAYER_PROFILE_TTL: Duration = Duration.ofHours(24)
     /** Longer than a proxy's player snapshot is under way. */
     val PLAYER_LEFT_TTL: Duration = Duration.ofMinutes(5)
     /** Spring Session's namespace for the API's login sessions (D-0091). */

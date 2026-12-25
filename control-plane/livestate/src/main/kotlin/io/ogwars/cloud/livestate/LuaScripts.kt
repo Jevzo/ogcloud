@@ -84,7 +84,7 @@ internal object LuaScripts {
 
     /**
      * KEYS: read model. ARGV: "1" if a copy is expected, the expected bytes, "1" to write (else delete), the new
-     * bytes. Returns 1 if the stored copy was the expected one and got replaced.
+     * bytes, ttl ms or "0". Returns 1 if the stored copy was the expected one and got replaced.
      */
     const val REPLACE_READ_MODEL = """
         local current = redis.call('GET', KEYS[1])
@@ -94,6 +94,7 @@ internal object LuaScripts {
             return 0
         end
         if ARGV[3] == '1' then redis.call('SET', KEYS[1], ARGV[4]) else redis.call('DEL', KEYS[1]) end
+        if ARGV[5] ~= '0' then redis.call('PEXPIRE', KEYS[1], ARGV[5]) end
         return 1
     """
 

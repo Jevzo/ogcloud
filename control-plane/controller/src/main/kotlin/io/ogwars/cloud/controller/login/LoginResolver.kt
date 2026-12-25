@@ -124,8 +124,42 @@ class LoginResolver(
         } else if (!sessions.createIfAbsent(session)) {
             return null
         }
-        val profile = ReadModelMessages.playerProfile(player.copy(rank = player.rank.copy(groupId = group.id)))
-        readModels.put(ReadModelKind.PLAYER_PROFILE, player.uuid.toString(), profile.toByteArray())
-        return profile
+        return writeProfile(ReadModelMessages.playerProfile(player.copy(rank = player.rank.copy(groupId = group.id))))
+    }
+
+    /**
+     * A rank may change between this login's read and its session. Whoever changes one writes the profile before looking
+     * for a session, so either they find this one, or their newer profile is found here and counts.
+     */
+    private fun writeProfile(read: PlayerProfile): PlayerProfile {
+        repeat(MAX_ATTEMPTS) {
+            val stored = readModels.get(ReadModelKind.PLAYER_PROFILE, read.playerUuid)
+            val newer = stored?.let(PlayerProfile::parseFrom)?.takeIf { it.version > read.version }
+            if (newer != null) return newer.also(::adoptRank)
+            if (readModels.replace(
+                    ReadModelKind.PLAYER_PROFILE,
+                    read.playerUuid,
+                    stored,
+                    read.toByteArray(),
+                )
+            ) {
+                return read
+            }
+        }
+        throw IllegalStateException("The profile of ${read.playerUuid} kept changing")
+    }
+
+    private fun adoptRank(profile: PlayerProfile) {
+        repeat(MAX_ATTEMPTS) {
+            val session = sessions.get(UUID.fromString(profile.playerUuid)) ?: return
+            if (session.value.rankVersion >= profile.version) return
+            val ranked =
+                session.value.copy(permissionGroupId = profile.permissionGroupId, rankVersion = profile.version)
+            if (sessions.compareAndSet(session.revision, ranked)) return
+        }
+    }
+
+    private companion object {
+        const val MAX_ATTEMPTS = 10
     }
 }
