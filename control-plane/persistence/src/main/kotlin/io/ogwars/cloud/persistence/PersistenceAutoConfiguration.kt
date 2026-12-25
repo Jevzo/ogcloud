@@ -15,6 +15,7 @@ class PersistenceAutoConfiguration
 @Configuration(proxyBeanMethods = false)
 @Import(
     JsonCodec::class,
+    PostgresOutages::class,
     JdbcGroupStore::class,
     JdbcNetworkSettingsStore::class,
     JdbcPermissionGroupStore::class,

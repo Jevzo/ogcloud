@@ -1,6 +1,8 @@
 package io.ogwars.cloud.messaging
 
 import io.ogwars.cloud.domain.common.IdGenerator
+import io.ogwars.cloud.domain.common.OutageDetector
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
@@ -12,7 +14,10 @@ import java.time.Clock
 @EnableConfigurationProperties(KafkaSettings::class)
 class MessagingAutoConfiguration {
     @Bean
-    fun kafkaComponents(settings: KafkaSettings): KafkaComponents = KafkaComponents(settings)
+    fun kafkaComponents(
+        settings: KafkaSettings,
+        dependencies: ObjectProvider<OutageDetector>,
+    ): KafkaComponents = KafkaComponents(settings, dependencies.toList())
 
     @Bean
     fun kafkaTemplate(components: KafkaComponents): KafkaTemplate<String, ByteArray> = components.template()

@@ -1,5 +1,7 @@
 package io.ogwars.cloud.messaging
 
+import io.ogwars.cloud.domain.common.OutageDetector
+import io.ogwars.cloud.domain.common.isOutage
 import com.google.protobuf.InvalidProtocolBufferException
 import com.google.protobuf.Message
 import com.google.protobuf.Parser
@@ -10,6 +12,7 @@ import org.apache.kafka.clients.producer.ProducerRecord
 import org.apache.kafka.clients.producer.RecordMetadata
 import org.apache.kafka.common.TopicPartition
 import org.apache.kafka.common.errors.AuthenticationException
+import org.apache.kafka.common.errors.RetriableException
 import org.apache.kafka.common.errors.TimeoutException
 import org.apache.kafka.common.serialization.ByteArrayDeserializer
 import org.apache.kafka.common.serialization.ByteArraySerializer
@@ -29,6 +32,7 @@ import org.springframework.kafka.listener.RetryListener
 import org.springframework.kafka.support.ProducerListener
 import org.springframework.util.backoff.ExponentialBackOff
 import org.springframework.util.backoff.FixedBackOff
+import java.io.IOException
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -103,7 +107,7 @@ internal class ProducerRecovery(
 data class RetryPolicy(
     val initialInterval: Duration = Duration.ofSeconds(1),
     val multiplier: Double = 2.0,
-    /** Attempts before a record is dead-lettered; topics without a dead-letter topic retry until they succeed. */
+    /** Attempts before a record is dead-lettered, outages aside; topics without a dead-letter topic never give up. */
     val maxAttempts: Int = 4,
     val maxInterval: Duration = Duration.ofSeconds(30),
 )
@@ -139,9 +143,11 @@ class FailedAttempt(
  */
 class KafkaComponents(
     private val settings: KafkaSettings,
+    dependencies: List<OutageDetector> = emptyList(),
     private val failed: (FailedAttempt) -> Unit = ::logFailedAttempt,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
+    private val outages = dependencies + OutageDetector { it is IOException || it is RetriableException }
 
     fun template(): KafkaTemplate<String, ByteArray> {
         val properties =
@@ -161,9 +167,9 @@ class KafkaComponents(
     }
 
     /**
-     * Listener containers for one consumer group. Failed records are retried with backoff and then parked in
-     * `<topic>.dlt`. Topics without one retry until the dependency recovers, so an outage never drops records;
-     * only non-retryable records are logged and skipped there.
+     * Listener containers for one consumer group. A record that meets an outage waits for its end, however long that
+     * takes (D-0327). Any other failure is retried with backoff and then parked in `<topic>.dlt`; topics without one
+     * retry it for ever, and only log and skip non-retryable records.
      */
     fun listenerContainerFactory(
         groupId: String,
@@ -259,8 +265,9 @@ class KafkaComponents(
             setRetryListeners(
                 RetryListener { record, error, attempt -> failed(FailedAttempt(record, listenersOwn(error), attempt)) },
             )
-            setBackOffFunction { record, _ ->
-                if (record.topic() in KafkaTopics.DEAD_LETTERED) null else backOff(retry, attempts = null)
+            setBackOffFunction { record, error ->
+                val givesUp = record.topic() in KafkaTopics.DEAD_LETTERED && !outages.isOutage(error)
+                if (givesUp) null else backOff(retry, attempts = null)
             }
         }
     }
