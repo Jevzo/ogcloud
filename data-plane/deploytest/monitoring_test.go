@@ -125,7 +125,7 @@ func TestAlertsWatchOnlyMetricsTheServicesExport(t *testing.T) {
 			}
 		}
 	}
-	for _, want := range []string{"OgCloudNoLeader", "OgCloudHeartbeatsStalled", "OgCloudMessagesLost", "OgCloudBackupProblem"} {
+	for _, want := range []string{"OgCloudNoLeader", "OgCloudLeaderWithoutWork", "OgCloudHeartbeatsStalled", "OgCloudMessagesLost", "OgCloudBackupProblem"} {
 		if !slices.Contains(alerts, want) {
 			t.Errorf("no alert %s among %v", want, alerts)
 		}

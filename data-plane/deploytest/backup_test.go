@@ -47,6 +47,9 @@ func TestPostgresBacksUpIntoTheBackupTarget(t *testing.T) {
 	if str(schedule, "spec", "method") != "plugin" || str(schedule, "spec", "cluster", "name") != "ogcloud-postgres" {
 		t.Error("the daily backup does not run the plugin on ogcloud-postgres")
 	}
+	if get(schedule, "spec", "immediate") != true {
+		t.Error("a new install has no base backup until the first night, so its log alone restores nothing")
+	}
 	if fields := strings.Fields(str(schedule, "spec", "schedule")); len(fields) != 6 {
 		t.Errorf("the schedule has %d fields; CloudNativePG's cron has six, seconds first", len(fields))
 	}
@@ -131,6 +134,12 @@ func TestARestoreRecoversPostgresAndThenTheTemplates(t *testing.T) {
 	job := objects.find(t, "Job", "ogcloud-restore-templates")
 	if args := stringList(get(firstContainer(t, job), "args")); !slices.Equal(args, []string{"restore-templates"}) {
 		t.Errorf("the restore job runs %v", args)
+	}
+	// The copy waits for the restore by the name both know.
+	for _, pod := range []object{job, objects.find(t, "CronJob", "ogcloud-backup-templates")} {
+		if as := podEnv(t, firstContainer(t, pod), nil)["OGCLOUD_BACKUP_RESTORED_AS"]; as != "ogcloud-postgres-2" {
+			t.Errorf("%s restores as %q, want the new server's name", pod.name(), as)
+		}
 	}
 	weight := func(o object) int {
 		w, _ := strconv.Atoi(str(o, "metadata", "annotations", "helm.sh/hook-weight"))

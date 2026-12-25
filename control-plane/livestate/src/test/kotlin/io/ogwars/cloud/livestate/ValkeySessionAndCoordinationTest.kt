@@ -43,6 +43,21 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
     )
 
     @Test
+    fun `a session is read as it was written`() {
+        val full =
+            session(alice, "Alice").copy(
+                serverId = UUID(3, 1),
+                rankVersion = 7,
+                serverSince = NOW.plusSeconds(1),
+                replacedProxyIds = setOf(UUID(2, 2), UUID(2, 3)),
+            )
+
+        sessions.put(full)
+
+        sessions.get(alice)?.value shouldBe full
+    }
+
+    @Test
     fun `sessions are found by uuid and by name, case-insensitively`() {
         sessions.put(session(alice, "Alice"))
 

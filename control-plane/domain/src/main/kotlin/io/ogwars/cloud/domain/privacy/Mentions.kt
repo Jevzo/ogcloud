@@ -1,8 +1,10 @@
 package io.ogwars.cloud.domain.privacy
 
+import io.ogwars.cloud.domain.audit.AuditEntry
+
 /**
- * Finds a person in free text, such as an audited console command: their id or a name they go by, as a whole word and
- * whatever its case.
+ * Finds a person in what an audit entry holds, as whole words and whatever their case: their id anywhere, a name they
+ * go by only in what people wrote, or erasing a user called `admin` would rewrite who got the role of that name.
  */
 class Mentions(
     identifier: String,
@@ -11,13 +13,21 @@ class Mentions(
     /** What to look for; blank names say nothing. */
     val terms: Set<String> = (names.filter(String::isNotBlank) + identifier).toSet()
 
-    private val pattern =
-        Regex(terms.joinToString("|", "(?<!\\w)(?:", ")(?!\\w)") { Regex.escape(it) }, RegexOption.IGNORE_CASE)
+    private val anywhere = wordsOf(setOf(identifier))
+    private val inFreeText = wordsOf(terms)
 
-    fun isIn(text: String): Boolean = pattern.containsMatchIn(text)
+    fun areIn(held: Map<String, String>): Boolean = held.any { (key, text) -> wordsFor(key).containsMatchIn(text) }
 
     fun replaceIn(
-        text: String,
+        held: Map<String, String>,
         pseudonym: String,
-    ): String = pattern.replace(text, Regex.escapeReplacement(pseudonym))
+    ): Map<String, String> {
+        val replacement = Regex.escapeReplacement(pseudonym)
+        return held.mapValues { (key, text) -> wordsFor(key).replace(text, replacement) }
+    }
+
+    private fun wordsFor(key: String) = if (AuditEntry.isFreeText(key)) inFreeText else anywhere
+
+    private fun wordsOf(terms: Set<String>) =
+        Regex(terms.joinToString("|", "(?<!\\w)(?:", ")(?!\\w)") { Regex.escape(it) }, RegexOption.IGNORE_CASE)
 }

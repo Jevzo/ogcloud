@@ -6,6 +6,7 @@ import io.ogwars.cloud.contracts.events.v1.PlayerActivity
 import io.ogwars.cloud.contracts.events.v1.PlayerActivity.ActivityCase
 import io.ogwars.cloud.contracts.toInstant
 import io.ogwars.cloud.controller.lifecycle.LifecycleService
+import io.ogwars.cloud.controller.lifecycle.ServerEvents
 import io.ogwars.cloud.domain.store.SessionStore
 import io.ogwars.cloud.livestate.toDomain
 import io.ogwars.cloud.messaging.NonRetryableEventException
@@ -50,6 +51,7 @@ class GameStateHandler(
 @Component
 class PlayerActivityHandler(
     private val sessions: SessionStore,
+    private val events: ServerEvents,
 ) {
     fun handle(activity: PlayerActivity) {
         val player = activity.playerUuid.toUuid("player_uuid")
@@ -81,7 +83,12 @@ class PlayerActivityHandler(
                 if (session.value.proxyId == proxy && !newer) sessions.remove(session)
             }
 
-            ActivityCase.CONNECTED -> {}
+            ActivityCase.CONNECTED -> {
+                val session = sessions.get(player)?.value ?: return
+                if (session.proxyId == activity.connected.proxyId.toUuid("proxy_id")) {
+                    session.replacedProxyIds.forEach { events.loginReplaced(player, it) }
+                }
+            }
 
             ActivityCase.ACTIVITY_NOT_SET, null -> {
                 throw NonRetryableEventException("Activity of $player carries no activity")

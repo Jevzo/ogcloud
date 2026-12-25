@@ -51,6 +51,13 @@ interface GroupStore {
     /** False if no deleted group has [id]. */
     fun restore(id: GroupId): Boolean
 
+    /** Makes [to] the template of a group, deleted or not, that starts from [from]; false if it does not. */
+    fun replaceTemplate(
+        id: GroupId,
+        from: UUID,
+        to: UUID,
+    ): Boolean
+
     /** Every soft-deleted group, whatever its deletion time, oldest deletion first. */
     fun findDeleted(): List<DeletedGroup>
 

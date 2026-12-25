@@ -12,6 +12,7 @@ import {
   oauthClientList,
   overviewGet,
   permissionGroupCreate,
+  permissionGroupDelete,
   permissionGroupList,
   playerKnown,
   rankSet,
@@ -37,7 +38,8 @@ import { eventually } from "./wait.ts";
 
 // The restore drill (T-0607): `snapshot` records what a backup must bring back and `verify` checks a restored cluster, as
 // after an upgrade. In between, `outrun` gives the lobby a template too late for the templates' copy, but not for the
-// database's, and `settle` waits until the restored lobby is back on the older one (D-0336).
+// database's, `regret` changes what a restore to an earlier time leaves out, and `settle` waits until the restored lobby
+// is back on the older template (D-0336).
 
 type Templates = Readonly<Record<string, readonly TemplateVersionView[]>>;
 
@@ -175,6 +177,16 @@ async function outrun({ api }: Suite): Promise<void> {
   console.log("Gave the lobby a template no copy has");
 }
 
+/** Its player loses the rank as well; `verify` finds both only if the restore stopped before this. */
+async function regret({ api }: Suite): Promise<void> {
+  expectStatus(
+    await permissionGroupDelete(DRILL, api),
+    204,
+    "Deleting the drill's rank",
+  );
+  console.log("Deleted a rank after the time the restore goes back to");
+}
+
 /** The newer template's row comes back without its archive, so the lobby returns to the one the copy has. */
 async function settle({ api }: Suite): Promise<void> {
   await eventually(
@@ -310,7 +322,7 @@ async function expectContent(
   }
 }
 
-const COMMANDS = { snapshot, outrun, settle, verify } as const;
+const COMMANDS = { snapshot, outrun, regret, settle, verify } as const;
 
 if (import.meta.main) {
   const command = Object.keys(COMMANDS).find(

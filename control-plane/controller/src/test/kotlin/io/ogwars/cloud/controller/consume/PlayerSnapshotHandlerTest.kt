@@ -31,7 +31,6 @@ class PlayerSnapshotHandlerTest {
             f.network,
             sessions,
             ValkeyReadModelStore(TestValkey.connection),
-            f.events,
             f.clock,
         )
     private val handler = PlayerSnapshotHandler(sessions, logins)

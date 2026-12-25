@@ -14,6 +14,9 @@ import (
 // retention (D-0186).
 const markPrefix = "templates-gone/"
 
+// restoredPrefix holds, in the target, one empty object per restored cluster, named like its PostgreSQL's archive.
+const restoredPrefix = "templates-restored/"
+
 // Result counts what one run did.
 type Result struct {
 	Copied int
@@ -53,9 +56,9 @@ func BackUp(ctx context.Context, data, target *Bucket, now time.Time, retention 
 	return result, target.delete(ctx, markKeys(append(plan.Prune, plan.Unmark...)))
 }
 
-// Restore copies the archives data lacks back from target. Its mark then tells the controller to look for versions whose
-// archive no backup had (D-0336).
-func Restore(ctx context.Context, target, data *Bucket) (Result, error) {
+// Restore copies the archives data lacks back from target. Its mark in data tells the controller to look for versions
+// whose archive no backup had (D-0336), the one in target ends AwaitRestore for the cluster restored as restoredAs.
+func Restore(ctx context.Context, target, data *Bucket, restoredAs string) (Result, error) {
 	copies, present, err := listBoth(ctx, target, data)
 	if err != nil {
 		return Result{}, err
@@ -64,7 +67,31 @@ func Restore(ctx context.Context, target, data *Bucket) (Result, error) {
 	if err := copyAll(ctx, plan.Copy, target, data); err != nil {
 		return Result{}, err
 	}
-	return Result{Copied: len(plan.Copy)}, data.putEmpty(ctx, []string{templateobjects.RestoredMark})
+	result := Result{Copied: len(plan.Copy)}
+	if err := data.putEmpty(ctx, []string{templateobjects.RestoredMark}); err != nil || restoredAs == "" {
+		return result, err
+	}
+	return result, target.putEmpty(ctx, []string{restoredPrefix + restoredAs})
+}
+
+// AwaitRestore returns once the cluster restored as restoredAs has its templates back. A copy that ran before would take
+// the bucket it is restored into for an emptied one.
+func AwaitRestore(ctx context.Context, target *Bucket, restoredAs string, interval time.Duration) error {
+	key := restoredPrefix + restoredAs
+	for {
+		marks, err := target.List(ctx, key)
+		if err != nil {
+			return err
+		}
+		if _, restored := byKey(marks)[key]; restored {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("the templates of %s are not restored yet: %w", restoredAs, ctx.Err())
+		case <-time.After(interval):
+		}
+	}
 }
 
 func listBoth(ctx context.Context, from, to *Bucket) ([]Object, []Object, error) {

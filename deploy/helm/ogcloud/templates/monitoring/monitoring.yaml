@@ -45,7 +45,8 @@ spec:
 ---
 {{- /*
 What an operator has to look at (D-0336); the dashboard's Activity shows the same. Prometheus finds the rules in every
-namespace. Each loop runs at least every 5 minutes, so only one that keeps failing fails in every window.
+namespace. All loops but the hourly cleanup run at least every 5 minutes, so only one that keeps failing fails in every
+window.
 */}}
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
@@ -66,9 +67,18 @@ spec:
           annotations:
             summary: No controller leads
             description: Servers are neither started nor scaled nor given up until a controller takes over.
+        - alert: OgCloudLeaderWithoutWork
+          expr: sum(increase(ogcloud_controller_leader_service_failures_total[5m])) > 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: A controller leads, but cannot start its work
+            description: Servers are neither started nor scaled nor given up. The controller's log says what does not start.
         - alert: OgCloudHeartbeatsStalled
-          expr: sum(increase(ogcloud_controller_heartbeats_stalled_total[5m])) > 0
-          for: 2m
+          # Counts up every few seconds of a stall, so this means two minutes of one: a restarted Kafka is back sooner.
+          expr: sum(increase(ogcloud_controller_heartbeats_stalled_total[2m])) > 0
+          for: 4m
           labels:
             severity: critical
           annotations:

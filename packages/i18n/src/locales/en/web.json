@@ -292,6 +292,7 @@
     "action": "That did not go through. Try again in a moment.",
     "back": "Back to the overview",
     "cause": {
+      "modrinth": "Modrinth did not answer. Try again in a moment, or upload the pack's file.",
       "server": "OgCloud had a problem answering. Try again in a moment.",
       "signedOut": "Your login has ended. Sign in again to go on.",
       "tooMany": "Too many requests in a short time. Wait a minute, then try again.",

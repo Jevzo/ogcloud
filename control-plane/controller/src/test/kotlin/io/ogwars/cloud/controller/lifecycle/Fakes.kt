@@ -175,6 +175,20 @@ class InMemoryGroupStore(
 
     override fun restore(id: GroupId): Boolean = deleted.remove(id)?.let { groups[id] = it.first } != null
 
+    override fun replaceTemplate(
+        id: GroupId,
+        from: UUID,
+        to: UUID,
+    ): Boolean {
+        groups[id]?.takeIf { it.activeTemplateVersionId == from }?.let {
+            groups[id] = it.copy(activeTemplateVersionId = to)
+            return true
+        }
+        val (group, at) = deleted[id]?.takeIf { it.first.activeTemplateVersionId == from } ?: return false
+        deleted[id] = group.copy(activeTemplateVersionId = to) to at
+        return true
+    }
+
     override fun findDeleted(): List<DeletedGroup> =
         deleted.values
             .sortedBy {

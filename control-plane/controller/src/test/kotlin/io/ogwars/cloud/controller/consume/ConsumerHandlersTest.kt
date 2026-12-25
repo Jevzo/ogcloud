@@ -30,7 +30,7 @@ class ConsumerHandlersTest {
     private val commands = ServerCommandHandler(f.lifecycle, f.groupStore, f.servers)
     private val heartbeats = HeartbeatHandler(f.lifecycle)
     private val gameStates = GameStateHandler(f.lifecycle)
-    private val activity = PlayerActivityHandler(sessions)
+    private val activity = PlayerActivityHandler(sessions, f.events)
 
     @Test
     fun `a request creates the server under the requested id`() {
@@ -216,6 +216,19 @@ class ConsumerHandlersTest {
         sessions.get(player)?.value?.proxyId shouldBe proxy
         activity.handle(events.disconnected(player, proxy))
         sessions.get(player) shouldBe null
+    }
+
+    @Test
+    fun `an older connection that ends late leaves the new session on the same proxy`() {
+        val player = UUID.randomUUID()
+        val proxy = UUID.randomUUID()
+        val late = events.disconnected(player, proxy)
+        f.clock.advance(Duration.ofSeconds(2))
+        sessions.put(PlayerSession(player, "Steve", proxy, null, "default", 0, f.clock.instant()))
+
+        activity.handle(late)
+
+        sessions.get(player)?.value?.proxyId shouldBe proxy
     }
 
     private fun starting(group: Group): UUID {

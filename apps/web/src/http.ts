@@ -20,6 +20,14 @@ export class Unreachable extends Error {
   }
 }
 
+/** Modrinth, which the browser reads itself (D-0268), refused or gave no answer. */
+export class ModrinthUnavailable extends Error {
+  constructor(cause: unknown) {
+    super("Modrinth did not answer", { cause });
+    this.name = "ModrinthUnavailable";
+  }
+}
+
 /** The browser's fetch, whose own words for a lost connection differ per browser and say little. */
 export async function send(url: string, init: RequestInit): Promise<Response> {
   try {

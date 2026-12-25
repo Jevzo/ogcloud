@@ -5,7 +5,12 @@ import type { TFunction } from "i18next";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { signIn } from "./auth.ts";
-import { HttpStatus, statusOf, Unreachable } from "./http.ts";
+import {
+  HttpStatus,
+  ModrinthUnavailable,
+  statusOf,
+  Unreachable,
+} from "./http.ts";
 import { useSession } from "./session-context.ts";
 
 /** The API's own words for a failure, when it sent a ProblemDetail. */
@@ -16,11 +21,12 @@ export function problemOf(error: unknown): string | undefined {
 }
 
 /** What kept an answer from coming, for failures the API could not put into words itself. */
-type Cause = "signedOut" | "unreachable" | "tooMany" | "server";
+type Cause = "signedOut" | "unreachable" | "modrinth" | "tooMany" | "server";
 
 export function causeOf(error: unknown): Cause | undefined {
   if (error instanceof SignInRequired) return "signedOut";
   if (error instanceof Unreachable) return "unreachable";
+  if (error instanceof ModrinthUnavailable) return "modrinth";
   const status = statusOf(error) ?? 0;
   if (status === HttpStatus.TOO_MANY_REQUESTS) return "tooMany";
   return status >= HttpStatus.SERVER_ERROR ? "server" : undefined;

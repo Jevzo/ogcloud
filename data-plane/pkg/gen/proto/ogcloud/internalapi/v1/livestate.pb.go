@@ -206,9 +206,11 @@ type PlayerSession struct {
 	RankVersion       uint64                 `protobuf:"varint,6,opt,name=rank_version,json=rankVersion,proto3" json:"rank_version,omitempty"`
 	ConnectedAt       *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=connected_at,json=connectedAt,proto3" json:"connected_at,omitempty"`
 	// When server_id last changed; unset while it dates from connected_at.
-	ServerSince   *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=server_since,json=serverSince,proto3" json:"server_since,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ServerSince *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=server_since,json=serverSince,proto3" json:"server_since,omitempty"`
+	// Other proxies that may still hold an earlier login of the player, which ends once this one is in (D-0325).
+	ReplacedProxyIds []string `protobuf:"bytes,9,rep,name=replaced_proxy_ids,json=replacedProxyIds,proto3" json:"replaced_proxy_ids,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *PlayerSession) Reset() {
@@ -293,6 +295,13 @@ func (x *PlayerSession) GetConnectedAt() *timestamppb.Timestamp {
 func (x *PlayerSession) GetServerSince() *timestamppb.Timestamp {
 	if x != nil {
 		return x.ServerSince
+	}
+	return nil
+}
+
+func (x *PlayerSession) GetReplacedProxyIds() []string {
+	if x != nil {
+		return x.ReplacedProxyIds
 	}
 	return nil
 }
@@ -458,7 +467,7 @@ const file_ogcloud_internal_v1_livestate_proto_rawDesc = "" +
 	"\fdisplay_name\x18\x0e \x01(\tR\vdisplayName\x12>\n" +
 	"\rgame_state_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vgameStateAt\x12\x1f\n" +
 	"\vscaled_down\x18\x10 \x01(\bR\n" +
-	"scaledDown\"\xda\x02\n" +
+	"scaledDown\"\x88\x03\n" +
 	"\rPlayerSession\x12\x1f\n" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
 	"playerUuid\x12\x1f\n" +
@@ -469,7 +478,8 @@ const file_ogcloud_internal_v1_livestate_proto_rawDesc = "" +
 	"\x13permission_group_id\x18\x05 \x01(\tR\x11permissionGroupId\x12!\n" +
 	"\frank_version\x18\x06 \x01(\x04R\vrankVersion\x12=\n" +
 	"\fconnected_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vconnectedAt\x12=\n" +
-	"\fserver_since\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\vserverSince\"\x8a\x01\n" +
+	"\fserver_since\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\vserverSince\x12,\n" +
+	"\x12replaced_proxy_ids\x18\t \x03(\tR\x10replacedProxyIds\"\x8a\x01\n" +
 	"\n" +
 	"LoadSample\x12*\n" +
 	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x18\n" +

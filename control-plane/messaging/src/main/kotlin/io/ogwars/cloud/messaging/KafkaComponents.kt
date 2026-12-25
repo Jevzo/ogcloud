@@ -5,6 +5,7 @@ import io.ogwars.cloud.domain.common.isOutage
 import com.google.protobuf.InvalidProtocolBufferException
 import com.google.protobuf.Message
 import com.google.protobuf.Parser
+import org.apache.kafka.clients.consumer.Consumer
 import org.apache.kafka.clients.consumer.ConsumerConfig
 import org.apache.kafka.clients.consumer.ConsumerRecord
 import org.apache.kafka.clients.producer.ProducerConfig
@@ -28,6 +29,7 @@ import org.springframework.kafka.listener.ContainerProperties
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer
 import org.springframework.kafka.listener.DefaultErrorHandler
 import org.springframework.kafka.listener.ListenerExecutionFailedException
+import org.springframework.kafka.listener.MessageListenerContainer
 import org.springframework.kafka.listener.RetryListener
 import org.springframework.kafka.support.ProducerListener
 import org.springframework.util.backoff.ExponentialBackOff
@@ -128,7 +130,19 @@ private fun logFailedAttempt(failure: FailedAttempt) {
 
 // Spring Kafka wraps what the listener threw.
 private fun listenersOwn(error: Exception?): Exception? =
-    if (error is ListenerExecutionFailedException) error.cause as? Exception ?: error else error
+    if (error is ListenerExecutionFailedException || error is Outage) {
+        listenersOwn(error.cause as? Exception) ?: error
+    } else {
+        error
+    }
+
+/**
+ * A failure that an outage caused. Spring Kafka decides anew how often to retry a record only when the class of its
+ * failure changes, and a client may throw one class for an outage and for everything else.
+ */
+private class Outage(
+    cause: Exception,
+) : RuntimeException("A dependency does not answer", cause)
 
 /** A delivery of a record that its listener failed; [attempt] counts from 1, and Spring Kafka may omit [error]. */
 class FailedAttempt(
@@ -263,17 +277,33 @@ class KafkaComponents(
                 }
                 lost(record.topic())
             }
-        return DefaultErrorHandler(recoverer, backOff(retry, retry.maxAttempts)).apply {
+        val handler =
+            object : DefaultErrorHandler(recoverer, backOff(retry, retry.maxAttempts)) {
+                override fun handleRemaining(
+                    thrownException: Exception,
+                    records: List<ConsumerRecord<*, *>>,
+                    consumer: Consumer<*, *>,
+                    container: MessageListenerContainer,
+                ) = super.handleRemaining(marked(thrownException), records, consumer, container)
+            }
+        return handler.apply {
             addNotRetryableExceptions(NonRetryableEventException::class.java)
             setRetryListeners(
                 RetryListener { record, error, attempt -> failed(FailedAttempt(record, listenersOwn(error), attempt)) },
             )
             setBackOffFunction { record, error ->
-                val givesUp = record.topic() in KafkaTopics.DEAD_LETTERED && !outages.isOutage(error)
+                val givesUp = record.topic() in KafkaTopics.DEAD_LETTERED && error !is Outage
                 if (givesUp) null else backOff(retry, attempts = null)
             }
         }
     }
+
+    private fun marked(thrown: Exception): Exception =
+        if (outages.isOutage(thrown)) {
+            ListenerExecutionFailedException(thrown.message.orEmpty(), Outage(listenersOwn(thrown) ?: thrown))
+        } else {
+            thrown
+        }
 
     /** [attempts] counts the first delivery; null retries without limit. */
     private fun backOff(

@@ -42,6 +42,8 @@ spec:
   cluster:
     name: ogcloud-postgres
   schedule: {{ .Values.backup.schedule | quote }}
+  # The first one at once: until then nothing can be restored.
+  immediate: true
   method: plugin
   pluginConfiguration:
     name: barman-cloud.cloudnative-pg.io

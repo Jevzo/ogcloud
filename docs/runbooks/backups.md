@@ -25,8 +25,20 @@ monitoring on Prometheus raises `OgCloudBackupProblem`.
 | `LOG_NOT_ARCHIVED` | PostgreSQL cannot send its log. Usually the bucket, its keys or the network: `kubectl -n ogcloud describe cluster.postgresql.cnpg.io ogcloud-postgres`. Do not leave it for days: the log piles up on PostgreSQL's volume until that is full, and PostgreSQL stops. |
 | `DATABASE_NOT_BACKED_UP` | The last base backup failed, or is older than `backup.maxAge` (2 days). `kubectl -n ogcloud get backups` lists them; `kubectl -n ogcloud describe backup <name>` says why one failed. |
 | `TEMPLATES_NOT_BACKED_UP` | The last copy failed, or is older than `backup.templates.maxAge` (3 hours). `kubectl -n ogcloud get jobs` lists the failed ones; their pods keep the log. |
-| `TEMPLATES_GONE` | None of the templates copied before is in the data bucket any more (D-0298): somebody emptied or replaced it. Bring them back before the copies run out after 14 days, with the install's `restore.fromServer` or by copying `templates/` over. |
+| `TEMPLATES_GONE` | None of the templates copied before is in the data bucket any more (D-0298): somebody emptied or replaced it. Bring them back [as below](#bringing-the-templates-back) before the copies run out after 14 days. |
 | `TEMPLATES_LOST` | Only after a restore, see below. |
+
+## Bringing the templates back
+
+When only the data bucket lost its templates, the cluster stays as it is. One Job copies back whatever is missing:
+
+```sh
+kubectl -n ogcloud create job bring-templates-back --from=cronjob/ogcloud-backup-templates --dry-run=client -o json \
+  | jq '.spec.template.spec.containers[0].args = ["restore-templates"]' | kubectl apply -f -
+kubectl -n ogcloud wait --for=condition=Complete job/bring-templates-back --timeout=1h
+```
+
+Do not set `restore.fromServer` for this: that is for a new cluster.
 
 ## Restoring
 
@@ -43,9 +55,11 @@ Into a fresh cluster, whose bucket for the data is empty or still there:
      targetTime: "" # or a moment, such as 2026-12-25T10:00:00Z
    ```
 
-PostgreSQL comes back as it was at that moment, the templates as they were at their last copy. A template made in between
-is in the database but nowhere else, so each group that used one goes back to its newest template that is there. Activity
-names those groups as `TEMPLATES_LOST` for 3 days. A group with none left keeps its entry and starts no server until you
-upload a template.
+PostgreSQL comes back as it was at that moment. Choose one before the last change that reached the backup, or it does not
+start.
+
+The templates come back as they were at their last copy. A template made after it is in the database but nowhere else, so
+each group that used one goes back to its newest template that is there. Activity names those groups as `TEMPLATES_LOST`
+for 3 days. A group with none left keeps its entry and starts no server until you upload a template.
 
 `mise run test:restore` plays all of this through on k3d.

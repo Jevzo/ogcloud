@@ -93,7 +93,7 @@ class JdbcAuditLogStore(
             .query(auditEntry)
             .list()
             .filter { entry ->
-                identifier in listOf(entry.targetId, entry.actor.id) || entry.metadata.values.any(person::isIn)
+                identifier in listOf(entry.targetId, entry.actor.id) || person.areIn(entry.metadata)
             }
     }
 
@@ -111,7 +111,7 @@ class JdbcAuditLogStore(
         }
 }
 
-/** Narrows the entries down for [Mentions], which knows whole words. */
+/** Narrows the entries down for [Mentions], which knows whole words and which of an entry's texts to look at. */
 private const val HOLDS_A_TERM =
     "exists (select 1 from jsonb_each_text(metadata) held, unnest(array[:terms]::text[]) term " +
         "where position(lower(term) in lower(held.value)) > 0)"
@@ -161,12 +161,12 @@ class JdbcPseudonymStore(
             .param("terms", person.terms)
             .query { rs, _ -> rs.uuid("id") to json.readStringMap(rs.getString("metadata")) }
             .list()
-            .filter { (_, held) -> held.values.any(person::isIn) }
+            .filter { (_, held) -> person.areIn(held) }
             .sumOf { (id, held) ->
                 jdbc
                     .sql("update audit_log set metadata = cast(:metadata as jsonb) where id = :id")
                     .param("id", id)
-                    .param("metadata", json.write(held.mapValues { (_, text) -> person.replaceIn(text, pseudonym) }))
+                    .param("metadata", json.write(person.replaceIn(held, pseudonym)))
                     .update()
             }
 

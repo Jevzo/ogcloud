@@ -219,6 +219,11 @@ func TestEveryPlatformChartRendersWithItsValues(t *testing.T) {
 	}
 	deps := loadPlatformDeps(t)
 	cache := filepath.Join("..", "..", "build", "charts")
+	// images/upstream-report.sh reads the images from here.
+	manifests := filepath.Join(cache, "rendered")
+	if err := errors.Join(os.RemoveAll(manifests), os.MkdirAll(manifests, 0o750)); err != nil {
+		t.Fatal(err)
+	}
 	for _, chart := range deps.Charts {
 		t.Run(chart.Name, func(t *testing.T) {
 			// A directory per pin: an archive is named after the chart's own name, which may differ from chart.Chart.
@@ -245,8 +250,12 @@ func TestEveryPlatformChartRendersWithItsValues(t *testing.T) {
 					}
 					args = append(args, "-f", writeYAML(t, values))
 				}
+				manifest := run(t, "helm", args...)
+				if err := os.WriteFile(filepath.Join(manifests, chart.Name+"-"+target+".yaml"), manifest, 0o600); err != nil {
+					t.Fatal(err)
+				}
+				objects := decodeRendered(t, manifest)
 				// A database without a volume starts empty with every new pod (D-0297).
-				objects := decodeRendered(t, run(t, "helm", args...))
 				if claim, ok := monitoringVolumes[chart.Name]; ok && get(objects.find(t, claim.kind, claim.name), claim.path...) == nil {
 					t.Errorf("%s %s keeps its data on no volume", claim.kind, claim.name)
 				}

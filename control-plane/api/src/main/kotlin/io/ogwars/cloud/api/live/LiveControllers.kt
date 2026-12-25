@@ -104,13 +104,13 @@ class CommandController(
     fun run(
         @RequestBody request: ConsoleCommandRequest,
     ) {
-        servers.console(actors.current(), request.target, request.id, request.command)
+        val line = servers.console(actors.current(), request.target, request.id, request.command)
         when (request.target) {
             CommandTarget.ALL -> notes.target("all")
             CommandTarget.SERVER -> notes.target(request.id.orEmpty(), "servers")
             CommandTarget.GROUP -> notes.target(request.id.orEmpty(), "groups")
         }
-        notes.details(mapOf("command" to request.command))
+        notes.details(mapOf("command" to line))
     }
 }
 

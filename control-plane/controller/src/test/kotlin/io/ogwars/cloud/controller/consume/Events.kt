@@ -5,6 +5,7 @@ import io.ogwars.cloud.contracts.events.v1.GameStateChanged
 import io.ogwars.cloud.contracts.events.v1.KillServer
 import io.ogwars.cloud.contracts.events.v1.NodeHeartbeat
 import io.ogwars.cloud.contracts.events.v1.PlayerActivity
+import io.ogwars.cloud.contracts.events.v1.PlayerConnected
 import io.ogwars.cloud.contracts.events.v1.PlayerDisconnected
 import io.ogwars.cloud.contracts.events.v1.PlayerSwitched
 import io.ogwars.cloud.contracts.events.v1.PushTemplate
@@ -75,6 +76,11 @@ class Events(
         activity(player)
             .setSwitched(PlayerSwitched.newBuilder().setProxyId(proxy.toString()).setToServerId(to.toString()))
             .build()
+
+    fun connected(
+        player: UUID,
+        proxy: UUID,
+    ): PlayerActivity = activity(player).setConnected(PlayerConnected.newBuilder().setProxyId(proxy.toString())).build()
 
     fun disconnected(
         player: UUID,

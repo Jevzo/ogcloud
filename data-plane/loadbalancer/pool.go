@@ -40,6 +40,13 @@ type memory struct {
 	unreachableUntil time.Time
 }
 
+// Pick is the proxy selected for one login, which counts as one of its players until a heartbeat does or it ended.
+type Pick struct {
+	id, address string
+	at          time.Time
+	proxy       *memory
+}
+
 // used is the players the proxy has or is about to have.
 func (p *proxy) used() uint32 { return p.players + uint32(len(p.sent)) } //nolint:gosec // G115: a few hundred at most.
 
@@ -169,7 +176,7 @@ func (p *Pool) Status() (network *eventsv1.NetworkSettingsUpdated, online uint32
 
 // Select picks a proxy with room by the network's routing strategy: round robin, or the least filled. Those in tried are
 // out; one that recently did not answer is only taken when no other is left.
-func (p *Pool) Select(now time.Time, tried ...string) (id, address string, err error) {
+func (p *Pool) Select(now time.Time, tried ...string) (*Pick, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	var open, silent []*proxy
@@ -187,7 +194,7 @@ func (p *Pool) Select(now time.Time, tried ...string) (id, address string, err e
 		open = silent
 	}
 	if len(open) == 0 {
-		return "", "", errNoProxy
+		return nil, errNoProxy
 	}
 	chosen := open[0]
 	if p.network.GetRoutingStrategy() == eventsv1.RoutingStrategy_ROUTING_STRATEGY_ROUND_ROBIN {
@@ -201,17 +208,22 @@ func (p *Pool) Select(now time.Time, tried ...string) (id, address string, err e
 		}
 	}
 	chosen.sent = append(chosen.sent, now)
-	return chosen.id, chosen.address, nil
+	return &Pick{id: chosen.id, address: chosen.address, at: now, proxy: chosen.memory}, nil
+}
+
+// Ended gives the login's place back, or logins that are dropped at once would fill a proxy that nobody is on.
+func (p *Pool) Ended(login *Pick) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if i := slices.Index(login.proxy.sent, login.at); i >= 0 {
+		login.proxy.sent = slices.Delete(login.proxy.sent, i, i+1)
+	}
 }
 
 // Unreachable leaves a proxy out for a while after it did not take the login it was selected for.
-func (p *Pool) Unreachable(id string, now time.Time) {
+func (p *Pool) Unreachable(login *Pick, now time.Time) {
+	p.Ended(login)
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	for _, candidate := range p.proxies {
-		if candidate.id == id {
-			candidate.unreachableUntil = now.Add(unreachableFor)
-			candidate.sent = candidate.sent[:max(len(candidate.sent)-1, 0)]
-		}
-	}
+	login.proxy.unreachableUntil = now.Add(unreachableFor)
 }
