@@ -53,19 +53,19 @@ internal open class NodeApi(
     override val groupType get() = identity.groupType
 
     override fun servers(): CompletableFuture<List<ServerInfo>> =
-        queries.servers().thenApply { it.mapNotNull(ProtoServerInfo::toSdk) }
+        lookup(queries.servers()) { it.mapNotNull(ProtoServerInfo::toSdk) }
 
     override fun servers(groupId: String): CompletableFuture<List<ServerInfo>> =
-        queries.servers(groupId).thenApply { it.mapNotNull(ProtoServerInfo::toSdk) }
+        lookup(queries.servers(groupId)) { it.mapNotNull(ProtoServerInfo::toSdk) }
 
     override fun server(serverId: String): CompletableFuture<Optional<ServerInfo>> =
-        queries.server(serverId).thenApply { Optional.ofNullable(it?.toSdk()) }
+        lookup(queries.server(serverId)) { Optional.ofNullable(it?.toSdk()) }
 
     override fun findPlayer(player: UUID): CompletableFuture<Optional<PlayerLocation>> =
-        queries.findPlayer(player).thenApply { Optional.ofNullable(it?.let(ProtoPlayerLocation::toSdk)) }
+        lookup(queries.findPlayer(player)) { Optional.ofNullable(it?.let(ProtoPlayerLocation::toSdk)) }
 
     override fun findPlayer(name: String): CompletableFuture<Optional<PlayerLocation>> =
-        queries.findPlayer(name).thenApply { Optional.ofNullable(it?.let(ProtoPlayerLocation::toSdk)) }
+        lookup(queries.findPlayer(name)) { Optional.ofNullable(it?.let(ProtoPlayerLocation::toSdk)) }
 
     override fun requestServer(groupId: String): CompletableFuture<String> =
         command(ServerCommandRequest.newBuilder().setRequest(RequestServer.newBuilder().setGroupId(groupId)))
@@ -94,6 +94,16 @@ internal open class NodeApi(
             null
         }
     }
+
+    /** Plugins cannot name the gateway's own exceptions, so a failed lookup is an [OgCloudException] like the rest. */
+    private fun <F, T> lookup(
+        query: CompletableFuture<F>,
+        toSdk: (F) -> T,
+    ): CompletableFuture<T> =
+        query.handleAsync({ found, error ->
+            if (error != null) throw OgCloudException(messages.text(Message.ERROR_UNAVAILABLE).toPlain(), error)
+            toSdk(found)
+        }, callbacks)
 
     /** Sends a server command; a refusal fails the future with an [OgCloudException] in the catalog's plain words. */
     protected fun command(request: ServerCommandRequest.Builder): CompletableFuture<ServerCommandResult> =

@@ -2,7 +2,6 @@ public final class io/ogwars/cloud/sdk/GameState : java/lang/Enum {
 	public static final field ENDING Lio/ogwars/cloud/sdk/GameState;
 	public static final field INGAME Lio/ogwars/cloud/sdk/GameState;
 	public static final field LOBBY Lio/ogwars/cloud/sdk/GameState;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/ogwars/cloud/sdk/GameState;
 	public static fun values ()[Lio/ogwars/cloud/sdk/GameState;
 }
@@ -11,7 +10,6 @@ public final class io/ogwars/cloud/sdk/GroupType : java/lang/Enum {
 	public static final field DYNAMIC Lio/ogwars/cloud/sdk/GroupType;
 	public static final field PROXY Lio/ogwars/cloud/sdk/GroupType;
 	public static final field STATIC Lio/ogwars/cloud/sdk/GroupType;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/ogwars/cloud/sdk/GroupType;
 	public static fun values ()[Lio/ogwars/cloud/sdk/GroupType;
 }
@@ -43,7 +41,6 @@ public final class io/ogwars/cloud/sdk/OgCloud {
 public final class io/ogwars/cloud/sdk/OgCloudException : java/lang/RuntimeException {
 	public fun <init> (Ljava/lang/String;)V
 	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
 public abstract interface annotation class io/ogwars/cloud/sdk/OgCloudInternalApi : java/lang/annotation/Annotation {
@@ -89,7 +86,6 @@ public final class io/ogwars/cloud/sdk/RoutingStrategy : java/lang/Enum {
 	public static final field LEAST_FILLED Lio/ogwars/cloud/sdk/RoutingStrategy;
 	public static final field MOST_FILLED Lio/ogwars/cloud/sdk/RoutingStrategy;
 	public static final field ROUND_ROBIN Lio/ogwars/cloud/sdk/RoutingStrategy;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/ogwars/cloud/sdk/RoutingStrategy;
 	public static fun values ()[Lio/ogwars/cloud/sdk/RoutingStrategy;
 }
@@ -136,7 +132,6 @@ public final class io/ogwars/cloud/sdk/ServerState : java/lang/Enum {
 	public static final field STARTING Lio/ogwars/cloud/sdk/ServerState;
 	public static final field STOPPED Lio/ogwars/cloud/sdk/ServerState;
 	public static final field STOPPING Lio/ogwars/cloud/sdk/ServerState;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/ogwars/cloud/sdk/ServerState;
 	public static fun values ()[Lio/ogwars/cloud/sdk/ServerState;
 }

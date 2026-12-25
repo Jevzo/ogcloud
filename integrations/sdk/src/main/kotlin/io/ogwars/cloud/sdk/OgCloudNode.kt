@@ -5,8 +5,9 @@ import java.util.UUID
 import java.util.concurrent.CompletableFuture
 
 /**
- * What every server and proxy can do. Lookups ask the gateway and complete off the server thread; switch to the
- * game's thread (the main thread, or the region on Folia) before touching the game.
+ * What every server and proxy can do. Lookups ask the gateway and complete off the server thread, or fail with
+ * [OgCloudException] when it cannot be reached; switch to the game's thread (the main thread, or the region on Folia)
+ * before touching the game.
  */
 interface OgCloudNode {
     /** This node's id; proxies have one too. */
@@ -33,8 +34,9 @@ interface OgCloudNode {
     fun requestServer(groupId: String): CompletableFuture<String>
 
     /**
-     * Moves a player to a server; the player's proxy performs it. A proxy may move anyone, a backend only a player on
-     * it. Completes once sent, and fails with [OgCloudException] when that is not allowed or this node not connected.
+     * Moves a player to a server; the player's proxy performs it, or leaves them where they are when the server's group is
+     * in maintenance. A proxy may move anyone, a backend only a player on it. Completes once sent, and fails with
+     * [OgCloudException] when that is not allowed or this node not connected.
      */
     fun transferPlayer(
         player: UUID,
@@ -85,9 +87,10 @@ interface OgCloudServer : OgCloudNode {
 interface OgCloudProxy : OgCloudNode
 
 /** Thrown when the network refuses a request or cannot be reached; [message] says why. */
-class OgCloudException
-    @JvmOverloads
-    constructor(
-        message: String,
-        cause: Throwable? = null,
-    ) : RuntimeException(message, cause)
+class OgCloudException(
+    message: String,
+    cause: Throwable?,
+) : RuntimeException(message, cause) {
+    // Not a default argument: its constructor would name a Kotlin type that OgCloud's plugins relocate (D-0333).
+    constructor(message: String) : this(message, null)
+}

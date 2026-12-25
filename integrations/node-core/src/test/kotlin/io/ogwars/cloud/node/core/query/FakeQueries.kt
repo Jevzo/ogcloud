@@ -24,25 +24,22 @@ class FakeQueries : NodeQueries {
     val groups = mutableListOf<GroupInfo>()
     val npcs = mutableListOf<Npc>()
 
+    /** Whether the plugins' lookups fail, as while the gateway cannot be reached. */
+    var down = false
+
     /** The answer to logins; null fails them like a gateway outage. */
     var login: ResolveLoginResponse? = null
 
-    override fun server(id: String): CompletableFuture<ServerInfo?> =
-        completedFuture(
-            servers.firstOrNull {
-                it.serverId ==
-                    id
-            },
-        )
+    override fun server(id: String): CompletableFuture<ServerInfo?> = lookup(servers.firstOrNull { it.serverId == id })
 
     override fun servers(groupId: String?): CompletableFuture<List<ServerInfo>> =
-        completedFuture(servers.filter { groupId == null || it.groupId == groupId })
+        lookup(servers.filter { groupId == null || it.groupId == groupId })
 
     override fun findPlayer(uuid: UUID): CompletableFuture<PlayerLocation?> =
-        completedFuture(players.firstOrNull { it.playerUuid == uuid.toString() })
+        lookup(players.firstOrNull { it.playerUuid == uuid.toString() })
 
     override fun findPlayer(name: String): CompletableFuture<PlayerLocation?> =
-        completedFuture(players.firstOrNull { it.playerName.equals(name, ignoreCase = true) })
+        lookup(players.firstOrNull { it.playerName.equals(name, ignoreCase = true) })
 
     override fun players(serverId: String): CompletableFuture<List<PlayerLocation>> =
         completedFuture(players.filter { it.serverId == serverId || it.proxyId == serverId })
@@ -68,4 +65,7 @@ class FakeQueries : NodeQueries {
 
     override fun resolveLogin(request: ResolveLoginRequest): CompletableFuture<ResolveLoginResponse> =
         login?.let { completedFuture(it) } ?: CompletableFuture.failedFuture(IllegalStateException("gateway down"))
+
+    private fun <T> lookup(found: T): CompletableFuture<T> =
+        if (down) CompletableFuture.failedFuture(IllegalStateException("gateway down")) else completedFuture(found)
 }
