@@ -23,9 +23,11 @@ var (
 	sessionRate = tokenbucket.Limits{Burst: 10, PerSecond: 0.5}
 	// Messages it sends; more of them wait instead of being lost. A proxy sends one for each player who moves.
 	messageRate = tokenbucket.Limits{Burst: 1000, PerSecond: 300}
-	// Logins count on their own, so no plugin's queries hold them up; when a proxy is lost, hundreds of its players log in
-	// through another within seconds. Each login also asks for the player's rank.
+	// Logins and the ranks they need count on their own, so no plugin's other queries hold them up; when a proxy is lost,
+	// hundreds of its players log in through another within seconds.
 	loginRate = tokenbucket.Limits{Burst: 500, PerSecond: 100}
+	// A server that lost its gateway asks for the profile and the group of each of its players at once.
+	rankRate  = tokenbucket.Limits{Burst: 2000, PerSecond: 200}
 	queryRate = tokenbucket.Limits{Burst: 500, PerSecond: 100}
 	// ListServers reads every server of the network, ListPlayers every player.
 	serverListRate = tokenbucket.Limits{Burst: 60, PerSecond: 20}
@@ -43,14 +45,17 @@ type nodeLimits struct {
 }
 
 func newNodeLimits() nodeLimits {
+	ranks := tokenbucket.NewBuckets[string](rankRate)
 	return nodeLimits{
 		sessions: tokenbucket.NewBuckets[string](sessionRate),
 		messages: tokenbucket.NewBuckets[string](messageRate),
 		queries:  tokenbucket.NewBuckets[string](queryRate),
 		special: map[string]*tokenbucket.Buckets[string]{
-			nodev1.GatewayService_ResolveLogin_FullMethodName: tokenbucket.NewBuckets[string](loginRate),
-			nodev1.GatewayService_ListServers_FullMethodName:  tokenbucket.NewBuckets[string](serverListRate),
-			nodev1.GatewayService_ListPlayers_FullMethodName:  tokenbucket.NewBuckets[string](playerListRate),
+			nodev1.GatewayService_ResolveLogin_FullMethodName:       tokenbucket.NewBuckets[string](loginRate),
+			nodev1.GatewayService_GetPlayerProfile_FullMethodName:   ranks,
+			nodev1.GatewayService_GetPermissionGroup_FullMethodName: ranks,
+			nodev1.GatewayService_ListServers_FullMethodName:        tokenbucket.NewBuckets[string](serverListRate),
+			nodev1.GatewayService_ListPlayers_FullMethodName:        tokenbucket.NewBuckets[string](playerListRate),
 		},
 	}
 }

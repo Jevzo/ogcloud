@@ -63,10 +63,12 @@ func TestAPluginsQueriesDoNotHoldUpLogins(t *testing.T) {
 		last = status.Code(err)
 	}
 
-	_, err := h.client.ResolveLogin(as(t, proxyToken), &nodev1.ResolveLoginRequest{PlayerUuid: visitorUUID, PlayerName: "Jevzo", Protocol: 47})
+	_, login := h.client.ResolveLogin(as(t, proxyToken), &nodev1.ResolveLoginRequest{PlayerUuid: visitorUUID, PlayerName: "Jevzo", Protocol: 47})
+	// The proxy asks for the player's rank next and turns them away without an answer.
+	_, rank := h.client.GetPermissionGroup(as(t, proxyToken), &nodev1.GetPermissionGroupRequest{PermissionGroupId: "vip"})
 
-	if last != codes.ResourceExhausted || err != nil {
-		t.Errorf("the last query answered %v, the login %v", last, err)
+	if last != codes.ResourceExhausted || login != nil || status.Code(rank) == codes.ResourceExhausted {
+		t.Errorf("the last query answered %v, the login %v, its rank %v", last, login, rank)
 	}
 }
 
