@@ -139,6 +139,10 @@ for image in $servers; do
 done
 """
 
+[tasks."report:upstream"]
+description = "Known holes in the images others make, and whether our images' Java is the newest"
+run = "images/upstream-report.sh"
+
 [tasks."fmt:jvm"]
 description = "Format Kotlin sources and Gradle scripts"
 run = "./gradlew spotlessApply"
