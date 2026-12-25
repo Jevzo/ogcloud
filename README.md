@@ -154,10 +154,10 @@ It comes to Maven Central as `io.ogwars.cloud:ogcloud-sdk` with 2.0. Until then,
 
 **In progress**
 - [ ] Bedrock with a real device and Xbox sign-in
+- [ ] Desktop app with tray status and notifications
 - [ ] The first live install on Hetzner: built and checked offline, paused to save costs
 
 **Coming next**
-- [ ] Desktop app with tray status and notifications
 - [ ] Documentation site: installing, the SDK, moving from 1.x
 - [ ] Discord bot
 - [ ] **2.0**, which replaces 1.x on `main` and brings the SDK to Maven Central
