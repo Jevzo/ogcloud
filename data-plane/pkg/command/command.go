@@ -10,6 +10,9 @@ import (
 	"strings"
 )
 
+// terminationLog is where Kubernetes reads why a container ended; the pod's status then says it, logs gone or not.
+const terminationLog = "/dev/termination-log"
+
 // FinalStatus is the exit status of a Final error, on which the chart's Jobs give up instead of trying again.
 const FinalStatus = 3
 
@@ -24,8 +27,19 @@ func Final(err error) error { return finalError{err} }
 func Main(component string, run func(args []string) error) {
 	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, component+":", err)
+		explain(terminationLog, err)
 		os.Exit(status(err))
 	}
+}
+
+// explain leaves the error in log. Outside a container there is none, and stderr has the error anyway.
+func explain(log string, err error) {
+	file, openErr := os.OpenFile(log, os.O_WRONLY|os.O_TRUNC, 0) //nolint:gosec // G304: a constant, or a test's file.
+	if openErr != nil {
+		return
+	}
+	_, _ = file.WriteString(err.Error())
+	_ = file.Close()
 }
 
 func status(err error) int {

@@ -32,5 +32,8 @@ constants:
   - name: pushOnShutdown
     value: OGCLOUD_PUSH_ON_SHUTDOWN
     doc: true for STATIC servers, whose agent pushes when the pod stops (D-0123).
+  - name: pushTimeout
+    value: OGCLOUD_PUSH_TIMEOUT
+    doc: How long the push on shutdown may take, as a Go duration; a little less than the pod's grace period (D-0320).
   - name: profileId
     value: OGCLOUD_PROFILE_ID

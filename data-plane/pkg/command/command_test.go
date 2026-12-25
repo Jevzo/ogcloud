@@ -3,6 +3,8 @@ package command
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -17,6 +19,23 @@ func TestOnlyFinalErrorsKeepAJobFromTryingAgain(t *testing.T) {
 	}
 	if !errors.Is(final, cause) || final.Error() != "backing up: the bucket is empty" {
 		t.Errorf("a final error hides its cause: %v", final)
+	}
+}
+
+func TestKubernetesLearnsWhyACommandEnded(t *testing.T) {
+	log := filepath.Join(t.TempDir(), "termination-log")
+	explain(log, errors.New("nobody reads this"))
+	if _, err := os.Stat(log); !errors.Is(err, os.ErrNotExist) {
+		t.Error("a termination log was made where Kubernetes provides none")
+	}
+	if err := os.WriteFile(log, []byte("an older and longer reason"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	explain(log, errors.New("upload: status 507"))
+
+	if got, _ := os.ReadFile(log); string(got) != "upload: status 507" { //nolint:gosec // G304: the test's own file.
+		t.Errorf("the termination log says %q", got)
 	}
 }
 

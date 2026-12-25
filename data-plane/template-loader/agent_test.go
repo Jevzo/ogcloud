@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -18,13 +19,18 @@ import (
 	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
 )
 
 const patience = 10 * time.Second
+
+// noPause tries again at once.
+func noPause(ctx context.Context, _ time.Duration) error { return ctx.Err() }
 
 // fakeGateway asks the agent for one push per session and records what came back.
 type fakeGateway struct {
@@ -34,12 +40,29 @@ type fakeGateway struct {
 	promoted bool
 	// What the gateway asks of the agent; a push unless set.
 	delivery *nodev1.Delivery
+	// How many sessions it ends right after the welcome, as one that restarts does.
+	dropped int
+	// How many upload requests and registrations it is away for, and how many registrations it answers into the void.
+	createsAway, registersAway, answersLost int
+	refusal                                 error
 
-	mu        sync.Mutex
-	hello     *nodev1.Hello
-	declared  uint64
-	completed *nodev1.CompleteTemplateUploadRequest
-	results   chan *nodev1.DeliveryResult
+	mu            sync.Mutex
+	hello         *nodev1.Hello
+	declared      uint64
+	completed     *nodev1.CompleteTemplateUploadRequest
+	registrations []string
+	results       chan *nodev1.DeliveryResult
+}
+
+// passes counts one failure down and reports whether none is left.
+func (g *fakeGateway) passes(failures *int) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if *failures == 0 {
+		return true
+	}
+	*failures--
+	return false
 }
 
 func (g *fakeGateway) Session(stream nodev1.GatewayService_SessionServer) error {
@@ -52,6 +75,9 @@ func (g *fakeGateway) Session(stream nodev1.GatewayService_SessionServer) error 
 	g.mu.Unlock()
 	if err := stream.Send(&nodev1.SessionResponse{Message: &nodev1.SessionResponse_Welcome{Welcome: &nodev1.Welcome{}}}); err != nil {
 		return err
+	}
+	if !g.passes(&g.dropped) {
+		return status.Error(codes.Unavailable, "restarting")
 	}
 	delivery := g.delivery
 	if delivery == nil {
@@ -70,6 +96,9 @@ func (g *fakeGateway) Session(stream nodev1.GatewayService_SessionServer) error 
 }
 
 func (g *fakeGateway) CreateTemplateUpload(_ context.Context, in *nodev1.CreateTemplateUploadRequest) (*nodev1.CreateTemplateUploadResponse, error) {
+	if !g.passes(&g.createsAway) {
+		return nil, status.Error(codes.Unavailable, "restarting")
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.declared = in.GetSizeBytes()
@@ -77,17 +106,38 @@ func (g *fakeGateway) CreateTemplateUpload(_ context.Context, in *nodev1.CreateT
 }
 
 func (g *fakeGateway) CompleteTemplateUpload(_ context.Context, in *nodev1.CompleteTemplateUploadRequest) (*nodev1.CompleteTemplateUploadResponse, error) {
+	if g.refusal != nil {
+		return nil, g.refusal
+	}
+	if !g.passes(&g.registersAway) {
+		return nil, status.Error(codes.Unavailable, "restarting")
+	}
 	g.mu.Lock()
-	defer g.mu.Unlock()
 	g.completed = in
+	g.registrations = append(g.registrations, in.GetUploadId())
+	g.mu.Unlock()
+	if !g.passes(&g.answersLost) {
+		return nil, status.Error(codes.Unavailable, "connection lost")
+	}
 	return &nodev1.CompleteTemplateUploadResponse{TemplateVersionId: "v-2", Promoted: g.promoted}, nil
 }
 
 type uploads struct {
-	mu     sync.Mutex
-	body   []byte
-	count  int
-	refuse bool
+	mu    sync.Mutex
+	body  []byte
+	count int
+	// How many uploads storage refuses before it takes one; negative refuses all.
+	refuse int
+}
+
+func (u *uploads) refused() bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.refuse == 0 {
+		return false
+	}
+	u.refuse--
+	return true
 }
 
 func (u *uploads) last() []byte {
@@ -106,7 +156,7 @@ func startAgent(t *testing.T, promoted, pushOnShutdown bool) (*Agent, *fakeGatew
 	t.Helper()
 	received := &uploads{}
 	storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if received.refuse {
+		if received.refused() {
 			http.Error(w, "full", http.StatusInsufficientStorage)
 			return
 		}
@@ -162,31 +212,34 @@ func startAgent(t *testing.T, promoted, pushOnShutdown bool) (*Agent, *fakeGatew
 	}
 	agent := &Agent{
 		Gateway: nodev1.NewGatewayServiceClient(conn), Uploads: nodev1.NewTemplateAgentServiceClient(conn), HTTP: storage.Client(),
-		Data: root, TmpDir: t.TempDir(), PushOnShutdown: pushOnShutdown, ShutdownTimeout: patience, Version: "2.0.0", Logger: quiet(),
+		Data: root, TmpDir: t.TempDir(), PushOnShutdown: pushOnShutdown, ShutdownTimeout: patience, Version: "2.0.0", Logger: quiet(), Pause: noPause,
 	}
 	return agent, gateway, received, dir
 }
 
-// names lists the files in a pushed archive.
-func names(t *testing.T, archive []byte) []string {
+// contents reads the files in a pushed archive.
+func contents(t *testing.T, archive []byte) map[string]string {
 	t.Helper()
 	unzipped, err := gzip.NewReader(bytes.NewReader(archive))
 	if err != nil {
 		t.Fatal(err)
 	}
 	entries := tar.NewReader(unzipped)
-	var files []string
+	files := map[string]string{}
 	for {
 		header, err := entries.Next()
 		if errors.Is(err, io.EOF) {
-			slices.Sort(files)
 			return files
 		}
 		if err != nil {
 			t.Fatal(err)
 		}
 		if header.Typeflag == tar.TypeReg {
-			files = append(files, header.Name)
+			content, err := io.ReadAll(entries)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files[header.Name] = string(content)
 		}
 	}
 }
@@ -207,8 +260,8 @@ func TestAPushDeliveryUploadsTheServerWithoutBundleOrChurn(t *testing.T) {
 	if !result.GetSuccess() || result.GetDeliveryId() != "d-1" || result.GetMessage() != "v-2" {
 		t.Errorf("result = %v", result)
 	}
-	want := []string{"plugins/Essentials.jar", "server.properties", "world/level.dat"}
-	if got := names(t, received.last()); !slices.Equal(got, want) {
+	want := map[string]string{"plugins/Essentials.jar": "group", "server.properties": "motd=hi", "world/level.dat": "level"}
+	if got := contents(t, received.last()); !maps.Equal(got, want) {
 		t.Errorf("pushed %v, want %v", got, want)
 	}
 	gateway.mu.Lock()
@@ -219,6 +272,107 @@ func TestAPushDeliveryUploadsTheServerWithoutBundleOrChurn(t *testing.T) {
 	}
 	if marker, _ := os.ReadFile(filepath.Join(dir, ".ogcloud", "template.sha256")); string(marker) != sum(received.last())+"\n" {
 		t.Errorf("marker = %q; a promoted push must mark the volume", marker)
+	}
+	// The server plays on, so what it changes from now on is not in this push.
+	if saved(dir) {
+		t.Error("a push of a running server marked its volume as saved")
+	}
+}
+
+func saved(dir string) bool {
+	_, err := os.Stat(filepath.Join(dir, ".ogcloud", "saved"))
+	return err == nil
+}
+
+// shutDown runs the agent without a gateway session and stops it, so only the push on shutdown happens.
+func shutDown(t *testing.T, agent *Agent) error {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	return agent.Run(ctx)
+}
+
+func TestTheStopPushOutlivesAnOutage(t *testing.T) {
+	for name, tt := range map[string]struct {
+		outage                 func(*fakeGateway, *uploads)
+		uploads, registrations int
+	}{
+		"the gateway restarts":              {func(g *fakeGateway, _ *uploads) { g.createsAway = 2 }, 1, 1},
+		"storage refuses":                   {func(_ *fakeGateway, u *uploads) { u.refuse = 2 }, 1, 1},
+		"the registration fails":            {func(g *fakeGateway, _ *uploads) { g.registersAway = 2 }, 1, 1},
+		"the registration's answer is lost": {func(g *fakeGateway, _ *uploads) { g.answersLost = 1 }, 1, 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			agent, gateway, received, dir := startAgent(t, true, true)
+			tt.outage(gateway, received)
+
+			if err := shutDown(t, agent); err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+
+			if received.total() != tt.uploads || len(gateway.registrations) != tt.registrations {
+				t.Errorf("%d uploads, registrations %v", received.total(), gateway.registrations)
+			}
+			// The controller answers a repeated registration of one upload with the version it made first.
+			if ids := slices.Compact(slices.Clone(gateway.registrations)); len(ids) != 1 {
+				t.Errorf("registered %v; a retry must not make another version", ids)
+			}
+			if !saved(dir) {
+				t.Error("the volume is not marked as saved")
+			}
+		})
+	}
+}
+
+func TestAStopPushThatDoesNotComeThroughLeavesTheVolumeUnsaved(t *testing.T) {
+	for name, outage := range map[string]func(*fakeGateway, *uploads){
+		"storage stays away":     func(_ *fakeGateway, u *uploads) { u.refuse = -1 },
+		"the group was deleted":  func(g *fakeGateway, _ *uploads) { g.refusal = status.Error(codes.NotFound, "no such group") },
+		"nobody answers in time": func(g *fakeGateway, _ *uploads) { g.registersAway = -1 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			agent, gateway, received, dir := startAgent(t, true, true)
+			outage(gateway, received)
+			// Each pause uses up a good part of the budget, as the real ones do.
+			agent.ShutdownTimeout = time.Hour
+			pauses := 0
+			agent.Pause = func(ctx context.Context, _ time.Duration) error {
+				if pauses++; pauses == 5 {
+					return context.DeadlineExceeded
+				}
+				return ctx.Err()
+			}
+
+			if err := shutDown(t, agent); err == nil {
+				t.Error("Run reported a push that failed as done")
+			}
+
+			if saved(dir) {
+				t.Error("the volume is marked as saved")
+			}
+		})
+	}
+}
+
+func TestALostSessionIsOpenedAgainInsteadOfPushing(t *testing.T) {
+	agent, gateway, received, _ := startAgent(t, true, true)
+	gateway.dropped = 2
+	gateway.delivery = &nodev1.Delivery{DeliveryId: "d-1", Action: &nodev1.Delivery_Command{}}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- agent.Run(ctx) }()
+
+	select {
+	case <-gateway.results:
+	case <-time.After(patience):
+		t.Fatal("the agent did not open a third session")
+	}
+	if received.total() != 0 {
+		t.Error("a lost session was taken for the server's stop")
+	}
+	cancel()
+	if err := <-done; err != nil || received.total() != 1 {
+		t.Errorf("Run = %v after %d uploads", err, received.total())
 	}
 }
 
@@ -240,6 +394,9 @@ func TestStaticServersPushOnShutdownAndUnpromotedPushesLeaveTheMarker(t *testing
 	if _, err := os.Stat(filepath.Join(dir, ".ogcloud", "template.sha256")); !errors.Is(err, os.ErrNotExist) {
 		t.Error("an unpromoted push marked the volume")
 	}
+	if !saved(dir) {
+		t.Error("the volume is not marked as saved")
+	}
 }
 
 func TestDeliveriesOtherThanPushesAndFailedPushesAreAnsweredAsFailures(t *testing.T) {
@@ -247,7 +404,7 @@ func TestDeliveriesOtherThanPushesAndFailedPushesAreAnsweredAsFailures(t *testin
 		"not a push": func(g *fakeGateway, _ *uploads) {
 			g.delivery = &nodev1.Delivery{DeliveryId: "d-1", Action: &nodev1.Delivery_Command{}}
 		},
-		"upload refused": func(_ *fakeGateway, u *uploads) { u.refuse = true },
+		"upload refused": func(_ *fakeGateway, u *uploads) { u.refuse = -1 },
 	} {
 		t.Run(name, func(t *testing.T) {
 			agent, gateway, received, _ := startAgent(t, true, false)

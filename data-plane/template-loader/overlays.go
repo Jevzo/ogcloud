@@ -45,7 +45,7 @@ func applyOverlays(root *os.Root, overlays []runtimeprofiles.Overlay) error {
 		default:
 			return fmt.Errorf("%s: unknown overlay format %q", file, byFile[file][0].Format)
 		}
-		if err := writeFile(root, file, bytes.NewReader(patched)); err != nil {
+		if err := replaceFile(root, file, bytes.NewReader(patched)); err != nil {
 			return err
 		}
 	}
