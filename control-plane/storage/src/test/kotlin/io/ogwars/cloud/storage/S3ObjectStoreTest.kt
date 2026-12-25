@@ -101,6 +101,7 @@ class S3ObjectStoreTest {
     fun `stale multipart uploads are aborted`() {
         admin.createMultipartUpload { it.bucket(BUCKET).key("templates/abandoned.tar.gz") }.uploadId().shouldNotBeNull()
 
+        store.abortStaleUploads(Instant.now().minus(Duration.ofMinutes(1))) shouldBe 0
         store.abortStaleUploads(Instant.now().plus(Duration.ofMinutes(1))) shouldBe 1
         store.abortStaleUploads(Instant.now().plus(Duration.ofMinutes(1))) shouldBe 0
     }

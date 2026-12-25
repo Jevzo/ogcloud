@@ -151,7 +151,7 @@ class ReadModelSync(
             group(id, resync = true)
             resyncNpcs(id)
         }
-        (readModels.ids(ReadModelKind.GROUP) - activeIds).forEach { group(GroupId(it), deleted = true, resync = true) }
+        (readModels.ids(ReadModelKind.GROUP) - activeIds).forEach { group(GroupId(it), resync = true) }
         groupList()
         // A group restored meanwhile gets its list back on the next resync.
         (

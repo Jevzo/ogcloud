@@ -1,5 +1,7 @@
 package io.ogwars.cloud.controller.cleanup
 
+import io.ogwars.cloud.contracts.internal.v1.RuntimeBundle
+import io.ogwars.cloud.contracts.internal.v1.RuntimeBundleArtifact
 import io.ogwars.cloud.controller.TestValkey
 import io.ogwars.cloud.controller.config.BedrockProperties
 import io.ogwars.cloud.controller.config.CleanupProperties
@@ -18,8 +20,10 @@ import io.ogwars.cloud.domain.job.JobKinds
 import io.ogwars.cloud.domain.job.JobState
 import io.ogwars.cloud.domain.retention.RetentionKind
 import io.ogwars.cloud.domain.runtime.RuntimeArtifact
+import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.store.RetentionStore
+import io.ogwars.cloud.domain.store.TemplateVersionStore
 import io.ogwars.cloud.domain.template.PackKeys
 import io.ogwars.cloud.domain.template.TemplateSource
 import io.ogwars.cloud.domain.template.TemplateVersion
@@ -45,7 +49,18 @@ class CleanupLoopTest {
     private val artifacts = InMemoryRuntimeArtifactStore()
     private val readModels = ValkeyReadModelStore(TestValkey.connection)
     private val jobs = JdbcJobStore(TestDatabase.jdbc, JsonCodec())
-    private val records = FakeRetentionStore(mapOf(RetentionKind.AUDIT_LOG to 2500))
+    private val records =
+        FakeRetentionStore(
+            RetentionKind.entries.associateWith {
+                if (it ==
+                    RetentionKind.AUDIT_LOG
+                ) {
+                    2500
+                } else {
+                    1
+                }
+            },
+        )
     private val claims =
         PodSpecBuilder(PodProperties("ghcr.io/jevzo/ogcloud", "2.0.0", "gateway:9443"), BedrockProperties())
 
@@ -54,10 +69,19 @@ class CleanupLoopTest {
     }
 
     @Test
-    fun `old records go in bounded batches`() {
+    fun `old records go in bounded batches, each kind after its own time`() {
         loop().runOnce()
 
-        records.deletes shouldContainExactly listOf(1000, 1000, 500)
+        records.deletes shouldContainExactly
+            listOf(RetentionKind.AUDIT_LOG to 1000, RetentionKind.AUDIT_LOG to 1000, RetentionKind.AUDIT_LOG to 500) +
+            listOf(RetentionKind.SCALING_LOG to 1, RetentionKind.FINISHED_JOB to 1, RetentionKind.STALE_CREDENTIAL to 1)
+        records.cutoffs.mapValues { Duration.between(it.value, f.clock.instant()).toDays() } shouldBe
+            mapOf(
+                RetentionKind.AUDIT_LOG to 90L,
+                RetentionKind.SCALING_LOG to 30L,
+                RetentionKind.FINISHED_JOB to 30L,
+                RetentionKind.STALE_CREDENTIAL to 30L,
+            )
     }
 
     @Test
@@ -190,6 +214,73 @@ class CleanupLoopTest {
     }
 
     @Test
+    fun `an upload gets a day before it counts as abandoned`() {
+        val grace = Duration.ofDays(1)
+        objects.now = f.clock.instant().minus(grace)
+        objects.upload("templates/bedwars/registering.tar.gz", "x".byteInputStream())
+        objects.now = objects.now.minusSeconds(1)
+        objects.upload("templates/bedwars/abandoned.tar.gz", "x".byteInputStream())
+
+        loop().runOnce()
+
+        objects.objects.keys shouldContainExactly setOf("templates/bedwars/registering.tar.gz")
+        objects.abortedBefore shouldBe f.clock.instant().minus(grace)
+    }
+
+    @Test
+    fun `a template version that is promoted while the cleanup runs keeps its archive`() {
+        val versions = (0L..4L).map { template(bedwars.id, age = Duration.ofDays(10 - it)) }
+        val promoted = versions.first()
+        val promoting =
+            object : TemplateVersionStore by templates {
+                override fun delete(id: UUID) =
+                    if (id == promoted.id) throw ConflictException("version $id is active") else templates.delete(id)
+            }
+
+        loop(templates = promoting).runOnce()
+
+        objects.objects.keys shouldContainExactlyInAnyOrder
+            listOf(0, 2, 3, 4).map { versions[it].objectKey }
+    }
+
+    @Test
+    fun `a category that fails leaves the others their turn`() {
+        objects.upload("templates/bedwars/abandoned.tar.gz", "x".byteInputStream())
+        val failing =
+            object : RetentionStore by records {
+                override fun deleteOlderThan(
+                    kind: RetentionKind,
+                    cutoff: Instant,
+                    limit: Int,
+                ): Int = throw IllegalStateException("database unavailable")
+            }
+
+        loop(records = failing).runOnce()
+
+        objects.objects shouldBe emptyMap()
+    }
+
+    // A sync that could not download one file has replaced the others' rows, but not what pods are given.
+    @Test
+    fun `files the published bundle names stay, whatever the records say`() {
+        val published = "runtime/paper-26.3/aaa/ogcloud-paper.jar"
+        objects.upload(published, "old".byteInputStream())
+        readModels.put(
+            ReadModelKind.RUNTIME_BUNDLE,
+            "paper-26.3",
+            RuntimeBundle
+                .newBuilder()
+                .addArtifacts(RuntimeBundleArtifact.newBuilder().setObjectKey(published))
+                .build()
+                .toByteArray(),
+        )
+
+        loop().runOnce()
+
+        objects.objects.keys shouldContainExactly setOf(published)
+    }
+
+    @Test
     fun `a dry run deletes nothing`() {
         objects.upload("templates/bedwars/abandoned.tar.gz", "x".byteInputStream())
         f.pods.ensureVolumeClaim(claims.staticVolumeClaim(group(GroupType.STATIC, id = "ghost")))
@@ -201,22 +292,25 @@ class CleanupLoopTest {
         records.deletes shouldBe emptyList()
     }
 
-    private fun loop(dryRun: Boolean = false) =
-        CleanupLoop(
-            records,
-            f.groupStore,
-            templates,
-            artifacts,
-            objects,
-            f.servers,
-            jobs,
-            readModels,
-            f.unsaved,
-            f.pods,
-            CleanupProperties(dryRun = dryRun),
-            f.clock,
-            SimpleMeterRegistry(),
-        )
+    private fun loop(
+        dryRun: Boolean = false,
+        records: RetentionStore = this.records,
+        templates: TemplateVersionStore = this.templates,
+    ) = CleanupLoop(
+        records,
+        f.groupStore,
+        templates,
+        artifacts,
+        objects,
+        f.servers,
+        jobs,
+        readModels,
+        f.unsaved,
+        f.pods,
+        CleanupProperties(dryRun = dryRun),
+        f.clock,
+        SimpleMeterRegistry(),
+    )
 
     private fun template(
         groupId: GroupId,
@@ -244,7 +338,8 @@ class CleanupLoopTest {
         pending: Map<RetentionKind, Int>,
     ) : RetentionStore {
         private val remaining = pending.toMutableMap()
-        val deletes = mutableListOf<Int>()
+        val deletes = mutableListOf<Pair<RetentionKind, Int>>()
+        val cutoffs = mutableMapOf<RetentionKind, Instant>()
 
         override val kinds = pending.keys
 
@@ -260,7 +355,8 @@ class CleanupLoopTest {
         ): Int {
             val batch = minOf(limit, remaining.getValue(kind))
             remaining[kind] = remaining.getValue(kind) - batch
-            deletes += batch
+            deletes += kind to batch
+            cutoffs[kind] = cutoff
             return batch
         }
     }

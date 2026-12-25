@@ -41,6 +41,7 @@ class RuntimeBundlesTest {
     private val jobs = JdbcJobStore(TestDatabase.jdbc, JsonCodec())
     private val pluginsDir = Files.createTempDirectory("ogcloud-plugins")
     private val viaUrl = URI("https://cdn.modrinth.com/data/test/ViaVersion.jar")
+    private var withVia = true
     private var viaBytes = "via-1".toByteArray()
     private var viaAlgorithm = Digests.SHA_512
     private var viaHash = digest("SHA-512", viaBytes)
@@ -52,9 +53,9 @@ class RuntimeBundlesTest {
             if (profile.platform != Platform.VELOCITY) {
                 emptyList()
             } else {
-                listOf(
+                listOfNotNull(
                     BundleSource.LocalFile("plugins/ogcloud-velocity.jar", pluginsDir.resolve("ogcloud-velocity.jar")),
-                    BundleSource.Download("plugins/ViaVersion.jar", viaUrl, viaAlgorithm, viaHash),
+                    BundleSource.Download("plugins/ViaVersion.jar", viaUrl, viaAlgorithm, viaHash).takeIf { withVia },
                     BundleSource.Generated(
                         "velocity.toml",
                         GeneratedConfigs.velocityToml(onlineMode = true).toByteArray(),
@@ -152,6 +153,21 @@ class RuntimeBundlesTest {
         objects.objects.size shouldBe 4
         jobs.findActive().map { it.kind to it.payload[JobKinds.PROFILE_ID] } shouldContainExactly
             listOf(JobKinds.BUNDLE_ROLLOUT to "velocity")
+    }
+
+    @Test
+    fun `a file that left the bundle leaves its records too, so the cleanup deletes it`() {
+        bundles.runOnce()
+        withVia = false
+
+        bundles.runOnce()
+
+        val left = listOf("plugins/ogcloud-velocity.jar", "velocity.toml")
+        artifacts.findByProfile("velocity").map { it.path } shouldContainExactlyInAnyOrder left
+        RuntimeBundle
+            .parseFrom(readModels.get(ReadModelKind.RUNTIME_BUNDLE, "velocity"))
+            .artifactsList
+            .map { it.path } shouldContainExactlyInAnyOrder left
     }
 
     // A running rollout has replaced servers already, and those got the bundle from before the second change.
