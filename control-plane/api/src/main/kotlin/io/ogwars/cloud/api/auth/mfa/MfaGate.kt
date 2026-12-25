@@ -6,7 +6,7 @@ import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.security.authentication.AnonymousAuthenticationToken
 import org.springframework.security.core.context.SecurityContextHolder
-import org.springframework.security.web.savedrequest.HttpSessionRequestCache
+import org.springframework.security.web.savedrequest.RequestCache
 import org.springframework.security.web.util.matcher.RequestMatcher
 import org.springframework.web.filter.OncePerRequestFilter
 
@@ -17,9 +17,8 @@ import org.springframework.web.filter.OncePerRequestFilter
 class MfaGate(
     private val authorizationEndpoint: RequestMatcher,
     private val requirements: MfaRequirements,
+    private val resumed: RequestCache,
 ) : OncePerRequestFilter() {
-    private val requestCache = HttpSessionRequestCache()
-
     override fun shouldNotFilter(request: HttpServletRequest): Boolean = !authorizationEndpoint.matches(request)
 
     override fun doFilterInternal(
@@ -34,7 +33,7 @@ class MfaGate(
             chain.doFilter(request, response)
             return
         }
-        requestCache.saveRequest(request, response)
+        resumed.saveRequest(request, response)
         response.sendRedirect(request.contextPath + MfaEndpoints.PATH)
     }
 }

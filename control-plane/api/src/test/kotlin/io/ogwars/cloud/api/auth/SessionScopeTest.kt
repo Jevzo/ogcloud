@@ -12,12 +12,16 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.session.data.redis.RedisIndexedSessionRepository
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import java.util.UUID
 
 /** Only the sign-in paths read or extend a login session (D-0220), so the dashboard's calls never keep one alive. */
 @ApiTest
 class SessionScopeTest(
-    @LocalServerPort port: Int,
+    @LocalServerPort private val port: Int,
     @Autowired users: WebUserStore,
     @Autowired passwords: PasswordEncoder,
     @Autowired private val sessions: RedisIndexedSessionRepository,
@@ -38,7 +42,35 @@ class SessionScopeTest(
         sessions.findById(browser.sessionId)?.lastAccessedTime shouldBe before
     }
 
+    /** Each session stays in Valkey for half an hour, so whatever starts one has to count in a strict bucket. */
+    @Test
+    fun `requests nobody has to sign in for start no login session`() {
+        val client = HttpClient.newHttpClient()
+        val filler = "x".repeat(LONG_QUERY)
+        listOf(
+            "/.well-known/x",
+            "/.well-known/openid-configuration",
+            "/oauth2/x",
+            "/oauth2/userinfo",
+            "/oauth2/authorize",
+            "/login/x",
+            "/login/passkeys/new",
+        ).associateWith { path ->
+            val request =
+                HttpRequest
+                    .newBuilder(URI("http://localhost:$port$path?$filler"))
+                    .header("Accept", "text/html")
+                    .build()
+            client
+                .send(request, HttpResponse.BodyHandlers.discarding())
+                .headers()
+                .allValues("Set-Cookie")
+                .filter { it.startsWith("SESSION=") }
+        }.filterValues { it.isNotEmpty() } shouldBe emptyMap()
+    }
+
     private companion object {
+        const val LONG_QUERY = 7_000
         const val CALLBACK = "$TEST_ISSUER/auth/callback"
         const val OK = 200
     }

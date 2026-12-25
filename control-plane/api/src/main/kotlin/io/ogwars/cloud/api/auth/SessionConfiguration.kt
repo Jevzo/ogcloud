@@ -56,7 +56,9 @@ class SessionConfiguration {
     companion object {
         // Boot registers Spring Session's filter under this name; servlet prefix patterns also match the bare path.
         private const val SESSION_FILTER_REGISTRATION = "sessionRepositoryFilterRegistration"
-        private val SIGN_IN_PATHS = listOf("/login/*", "/oauth2/*", "/webauthn/*", "/.well-known/*")
+
+        /** The paths that may start a login session, each with everything below it. */
+        val SIGN_IN_ROOTS = listOf("/login", "/oauth2", "/webauthn", "/.well-known")
 
         /**
          * Only the sign-in paths read, create or extend a login session (D-0220): API calls carry the cookie too and
@@ -71,7 +73,7 @@ class SessionConfiguration {
                     beanName: String,
                 ): Any {
                     if (bean is DelegatingFilterProxyRegistrationBean && beanName == SESSION_FILTER_REGISTRATION) {
-                        bean.urlPatterns = SIGN_IN_PATHS
+                        bean.urlPatterns = SIGN_IN_ROOTS.map { "$it/*" }
                     }
                     return bean
                 }

@@ -23,16 +23,38 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler
+import org.springframework.security.web.authentication.HttpMessageConverterAuthenticationSuccessHandler
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler
 import org.springframework.security.web.context.SecurityContextHolderFilter
+import org.springframework.security.web.savedrequest.CookieRequestCache
+import org.springframework.security.web.savedrequest.RequestCache
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher
 import org.springframework.security.web.util.matcher.OrRequestMatcher
+import org.springframework.security.web.webauthn.authentication.WebAuthnAuthenticationFilter
 
 /** Three chains: the authorization server, the bearer-token API, and the login pages (D-0098, D-0083). */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
+    /**
+     * What a login goes back to: an app's authorization request or the add-passkey page (D-0218). The browser keeps
+     * it, since a session for every request nobody has signed in for yet would let anybody fill Valkey.
+     */
+    @Bean
+    fun resumedRequests(settings: AuthorizationServerSettings): RequestCache {
+        val paths = PathPatternRequestMatcher.withDefaults()
+        return CookieRequestCache().apply {
+            setRequestMatcher(
+                OrRequestMatcher(
+                    paths.matcher(HttpMethod.GET, settings.authorizationEndpoint),
+                    paths.matcher(HttpMethod.GET, LoginPages.ADD_PASSKEY_PAGE),
+                ),
+            )
+            setCookieCustomizer { it.setAttribute("SameSite", "Lax") }
+        }
+    }
+
     @Bean
     @Order(1)
     fun authorizationServerChain(
@@ -41,6 +63,7 @@ class SecurityConfiguration {
         clients: RegisteredClientRepository,
         tokens: OAuth2TokenGenerator<OAuth2Token>,
         mfa: MfaRequirements,
+        resumed: RequestCache,
     ): SecurityFilterChain {
         val authorizationServer = OAuth2AuthorizationServerConfigurer()
         val post = PathPatternRequestMatcher.withDefaults()
@@ -61,7 +84,7 @@ class SecurityConfiguration {
                 }
             }.authorizeHttpRequests { it.anyRequest().authenticated() }
             // Before the authorization endpoint issues a code (D-0097).
-            .addFilterAfter(MfaGate(authorizationEndpoint, mfa), SecurityContextHolderFilter::class.java)
+            .addFilterAfter(MfaGate(authorizationEndpoint, mfa, resumed), SecurityContextHolderFilter::class.java)
             // The OIDC user info endpoint takes the caller's access token.
             .oauth2ResourceServer { it.jwt(Customizer.withDefaults()) }
             .exceptionHandling {
@@ -100,6 +123,7 @@ class SecurityConfiguration {
         http: HttpSecurity,
         properties: AuthProperties,
         mfa: MfaRequirements,
+        resumed: RequestCache,
     ): SecurityFilterChain {
         val paths = PathPatternRequestMatcher.withDefaults()
         return http
@@ -125,7 +149,7 @@ class SecurityConfiguration {
             )
             // Adding a passkey waits for the second factor, like an app's authorization request (D-0218).
             .addFilterAfter(
-                MfaGate(paths.matcher(HttpMethod.GET, LoginPages.ADD_PASSKEY_PAGE), mfa),
+                MfaGate(paths.matcher(HttpMethod.GET, LoginPages.ADD_PASSKEY_PAGE), mfa, resumed),
                 SecurityContextHolderFilter::class.java,
             ).formLogin { it.loginPage(LoginPages.LOGIN_PAGE).failureHandler(backToTheLoginPage()).permitAll() }
             // Spring's /logout reaches the web app, not the API (D-0098); the dashboard posts this one (D-0227).
@@ -140,7 +164,16 @@ class SecurityConfiguration {
                 it.allowedOrigins(properties.issuer.toString())
                 it.disableDefaultRegistrationPage(true)
             }.build()
+            .also { chain -> resumeAfterPasskeys(chain, resumed) }
     }
+
+    /** Spring's passkey sign-in looks for the resumed request in the session, whatever the chain uses. */
+    private fun resumeAfterPasskeys(
+        chain: SecurityFilterChain,
+        resumed: RequestCache,
+    ) = chain.filters.filterIsInstance<WebAuthnAuthenticationFilter>().single().setAuthenticationSuccessHandler(
+        HttpMessageConverterAuthenticationSuccessHandler().apply { setRequestCache(resumed) },
+    )
 
     private fun backToTheLoginPage() =
         ExceptionMappingAuthenticationFailureHandler().apply {

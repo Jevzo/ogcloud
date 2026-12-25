@@ -16,6 +16,7 @@ import java.time.ZoneOffset
 class RateLimitFilterTest {
     private val limits = RateLimitProperties()
     private val taken = mutableListOf<Triple<String, String, RateLimit>>()
+    private val sessions = mutableListOf<String>()
     private var decision = RateDecision(true, Duration.ZERO)
     private val limiter =
         object : RateLimiter {
@@ -25,7 +26,7 @@ class RateLimitFilterTest {
                 limit: RateLimit,
                 at: Instant,
             ): RateDecision {
-                taken += Triple(bucket, client, limit)
+                if (bucket == "sessions") sessions += client else taken += Triple(bucket, client, limit)
                 return decision
             }
 
@@ -80,6 +81,31 @@ class RateLimitFilterTest {
 
         taken.map { it.first } shouldBe listOf("pages", "pages", "pages")
         taken.first().third shouldBe limits.pages
+    }
+
+    @Test
+    fun `whatever else may start a login session uses the pages' bucket too`() {
+        // Checking a form's CSRF token starts a session when there is none.
+        run("POST", "/.well-known/x")
+        run("PUT", "/oauth2/x")
+        run("HEAD", "/login")
+        run("GET", "/.well-known/openid-configuration")
+
+        taken.map { it.first } shouldBe listOf("pages", "pages", "pages", "api")
+    }
+
+    @Test
+    fun `everybody's new login sessions share one more bucket, which other requests leave alone`() {
+        run("GET", "/login/state")
+        run("POST", "/login")
+        run("POST", "/webauthn/authenticate/options")
+        run("POST", "/oauth2/x")
+        sessions shouldBe List(4) { "all" }
+
+        run("POST", "/oauth2/token")
+        run("GET", "/oauth2/jwks")
+        run("GET", "/api/v1/users")
+        sessions.size shouldBe 4
     }
 
     @Test

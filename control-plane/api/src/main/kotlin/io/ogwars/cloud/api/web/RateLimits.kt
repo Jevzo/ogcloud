@@ -1,5 +1,6 @@
 package io.ogwars.cloud.api.web
 
+import io.ogwars.cloud.api.auth.SessionConfiguration
 import io.ogwars.cloud.api.auth.login.LoginPages
 import io.ogwars.cloud.domain.store.RateLimit
 import io.ogwars.cloud.domain.store.RateLimiter
@@ -26,15 +27,20 @@ import java.net.InetAddress
 import java.time.Clock
 import java.time.Duration
 
-/** `ogcloud.rate-limits.*`, per client address but for [account] (D-0086, D-0097). */
+/** `ogcloud.rate-limits.*`, per client address but for [sessions] and [account] (D-0086, D-0097). */
 @ConfigurationProperties("ogcloud.rate-limits")
 data class RateLimitProperties(
     /** Sign-in, second factor, token, setup, passkey, password-change and Minecraft-link endpoints. */
     val auth: RateLimit = RateLimit(capacity = 20, perMinute = 10),
     /** Token refreshes, which every page load and new tab of an app makes (D-0233). */
     val refresh: RateLimit = RateLimit(capacity = 60, perMinute = 60),
-    /** Loading the sign-in pages and their state, which starts a login session (D-0222). */
+    /** Loading the sign-in pages and their state, and whatever else may start a login session (D-0222). */
     val pages: RateLimit = RateLimit(capacity = 60, perMinute = 60),
+    /**
+     * What may start a login session, from everybody together: sessions live in Valkey beside the whole network's state,
+     * and an attacker has more addresses than any limit per address allows for. Past it nobody signs in for a moment.
+     */
+    val sessions: RateLimit = RateLimit(capacity = 1200, perMinute = 1200),
     val api: RateLimit = RateLimit(capacity = 600, perMinute = 600),
     /** Wrong passwords, and wrong codes, in a row at one account, whatever addresses they come from (D-0293). */
     val account: RateLimit = RateLimit(capacity = 10, perMinute = 1),
@@ -65,7 +71,10 @@ class RateLimitFilter(
                 SIGN_IN_PAGES.matches(request) -> PAGES_BUCKET to limits.pages
                 else -> API_BUCKET to limits.api
             }
-        val decision = limiter().tryAcquire(bucket, clientOf(request.remoteAddr), limit, clock.instant())
+        var decision = limiter().tryAcquire(bucket, clientOf(request.remoteAddr), limit, clock.instant())
+        if (decision.allowed && (bucket == PAGES_BUCKET || SIGN_IN_FORMS.matches(request))) {
+            decision = limiter().tryAcquire(SESSIONS_BUCKET, EVERYBODY, limits.sessions, clock.instant())
+        }
         if (decision.allowed) {
             chain.doFilter(request, response)
             return
@@ -93,6 +102,8 @@ class RateLimitFilter(
         const val REFRESH_BUCKET = "refresh"
         const val PAGES_BUCKET = "pages"
         const val API_BUCKET = "api"
+        const val SESSIONS_BUCKET = "sessions"
+        private const val EVERYBODY = "all"
         private val paths = PathPatternRequestMatcher.withDefaults()
 
         val SIGN_IN: RequestMatcher =
@@ -123,9 +134,22 @@ class RateLimitFilter(
                 RequestMatcher { it.getParameter("client_secret") == null && it.getHeader("Authorization") == null },
             )
 
-        /** The sign-in pages and their state; each load starts a login session (D-0222). */
+        /**
+         * What may start a login session (D-0222): the sign-in pages with their state, and any request but a GET, whose
+         * check for a CSRF token starts one. The other GETs, such as the discovery document, start none.
+         */
         val SIGN_IN_PAGES: RequestMatcher =
-            OrRequestMatcher(paths.matcher(HttpMethod.GET, "/login"), paths.matcher(HttpMethod.GET, "/login/**"))
+            OrRequestMatcher(
+                paths.matcher("/login/**"),
+                AndRequestMatcher(
+                    OrRequestMatcher(SessionConfiguration.SIGN_IN_ROOTS.map { paths.matcher("$it/**") }),
+                    RequestMatcher { it.method != HttpMethod.GET.name() },
+                ),
+            )
+
+        // These keep a CSRF token or a passkey's challenge in the session.
+        private val SIGN_IN_FORMS: RequestMatcher =
+            OrRequestMatcher(paths.matcher("/login/**"), paths.matcher("/webauthn/**"))
 
         // The pages' hashed scripts, styles and fonts: static, cached for a year, never limited.
         private val ASSETS: RequestMatcher = paths.matcher(HttpMethod.GET, LoginPages.ASSETS)
