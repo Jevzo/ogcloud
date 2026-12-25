@@ -37,14 +37,14 @@ class TotpKeyRotationTest(
 
     @Test
     fun `authenticators move to the key in use, and only then can the old key go`() {
-        val secret = service(TEST_TOTP_KEY_ID).startEnrollment(user).secret
+        val started = service(TEST_TOTP_KEY_ID).startEnrollment(user)
         try {
             shouldThrow<IllegalStateException> { rotation("new", without = TEST_TOTP_KEY_ID).start() }
 
             rotation("new").run()
 
             totps.find(user.id)?.keyId shouldBe "new"
-            service("new", without = TEST_TOTP_KEY_ID).pendingOrStart(user).secret shouldBe secret
+            service("new", without = TEST_TOTP_KEY_ID).resumeOrStart(user, started.fingerprint) shouldBe started
             rotation("new", without = TEST_TOTP_KEY_ID).start()
         } finally {
             // Other tests share the database and know only their own key.
