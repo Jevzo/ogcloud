@@ -11,12 +11,14 @@ import (
 	"os"
 	"sync"
 	"time"
+
+	"github.com/jevzo/ogcloud/data-plane/pkg/logging"
 )
 
 // Server returns a configuration that serves the certificate in certFile and keyFile, rereading both when
 // either file changes. Failed reloads are logged, while the previous certificate keeps serving.
 func Server(certFile, keyFile string, logger *slog.Logger) (*tls.Config, error) {
-	reloader := &reloader{certFile: certFile, keyFile: keyFile, logger: logger}
+	reloader := newReloader(certFile, keyFile, logger)
 	if _, err := reloader.certificate(); err != nil {
 		return nil, err
 	}
@@ -26,7 +28,7 @@ func Server(certFile, keyFile string, logger *slog.Logger) (*tls.Config, error) 
 // PublicServer is Server for clients outside the cluster: TLS 1.2 is enough, and while a public issuer has not issued
 // the certificate yet only the handshakes fail, not the service's start.
 func PublicServer(certFile, keyFile string, logger *slog.Logger) *tls.Config {
-	reloader := &reloader{certFile: certFile, keyFile: keyFile, logger: logger}
+	reloader := newReloader(certFile, keyFile, logger)
 	if _, err := reloader.certificate(); err != nil {
 		logger.Warn("no certificate yet, clients are refused until there is one", "certFile", certFile, "error", err)
 	}
@@ -49,11 +51,16 @@ func Client(caFile, serverName string) (*tls.Config, error) {
 
 type reloader struct {
 	certFile, keyFile string
-	logger            *slog.Logger
+	// Every handshake tries a failed reload again.
+	quiet *logging.Quiet
 
 	mu       sync.Mutex
 	current  *tls.Certificate
 	modified [2]time.Time
+}
+
+func newReloader(certFile, keyFile string, logger *slog.Logger) *reloader {
+	return &reloader{certFile: certFile, keyFile: keyFile, quiet: logging.NewQuiet(logger, time.Now)}
 }
 
 func (r *reloader) config(minVersion uint16) *tls.Config {
@@ -65,26 +72,32 @@ func (r *reloader) config(minVersion uint16) *tls.Config {
 
 // certificate returns the cached certificate, reloading it first if a file's modification time changed.
 func (r *reloader) certificate() (*tls.Certificate, error) {
-	modified, err := r.modTimes()
-	if err != nil {
-		return nil, err
-	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if err := r.reload(); err != nil {
+		// Mid-rotation the files may not match yet or be gone for a moment.
+		if r.current == nil {
+			return nil, err
+		}
+		r.quiet.Warn(r.certFile, "certificate reload failed, serving the previous one", "certFile", r.certFile, "error", err)
+	}
+	return r.current, nil
+}
+
+func (r *reloader) reload() error {
+	modified, err := r.modTimes()
+	if err != nil {
+		return err
+	}
 	if r.current != nil && modified == r.modified {
-		return r.current, nil
+		return nil
 	}
 	pair, err := tls.LoadX509KeyPair(r.certFile, r.keyFile)
 	if err != nil {
-		// Mid-rotation the files may not match yet; keep serving the previous certificate.
-		if r.current != nil {
-			r.logger.Warn("certificate reload failed, serving the previous one", "certFile", r.certFile, "error", err)
-			return r.current, nil
-		}
-		return nil, fmt.Errorf("load key pair %s, %s: %w", r.certFile, r.keyFile, err)
+		return fmt.Errorf("load key pair %s, %s: %w", r.certFile, r.keyFile, err)
 	}
 	r.current, r.modified = &pair, modified
-	return r.current, nil
+	return nil
 }
 
 func (r *reloader) modTimes() ([2]time.Time, error) {

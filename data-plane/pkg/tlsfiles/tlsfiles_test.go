@@ -48,6 +48,13 @@ func TestServersPickUpRenewedCertificates(t *testing.T) {
 	if got := handshake(t, server, client); got != "second" {
 		t.Errorf("served %q after renewal, want second", got)
 	}
+	// An operator may delete the Secret to force a new certificate.
+	if err := os.Remove(filepath.Join(dir, "tls.crt")); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := connect(t, server, client); err != nil || got != "second" {
+		t.Errorf("served %q (%v) without its files, want second", got, err)
+	}
 }
 
 func TestAPublicServerStartsBeforeItsCertificateIsIssued(t *testing.T) {
