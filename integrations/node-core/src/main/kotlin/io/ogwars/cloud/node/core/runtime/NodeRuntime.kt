@@ -1,5 +1,6 @@
 package io.ogwars.cloud.node.core.runtime
 
+import io.ogwars.cloud.contracts.events.v1.GameState
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
 import io.ogwars.cloud.contracts.events.v1.NpcUpdated
@@ -106,6 +107,9 @@ abstract class NodeRuntime(
         tasks += scheduler.scheduleAtFixedRate(guarded, interval.toMillis(), interval.toMillis(), TimeUnit.MILLISECONDS)
     }
 
+    /** The state of the game a backend runs; every heartbeat carries it (D-0326). */
+    protected open val gameState: GameState get() = GameState.GAME_STATE_UNSPECIFIED
+
     protected open fun startTasks() = Unit
 
     protected abstract fun welcomed(welcome: Welcome)
@@ -145,6 +149,7 @@ abstract class NodeRuntime(
                 .setMspt(sample.mspt)
                 .setMemoryUsedBytes(sample.memoryUsedBytes)
                 .setMemoryMaxBytes(sample.memoryMaxBytes)
+                .setGameState(gameState)
         session.send(SessionRequest.newBuilder().setHeartbeat(heartbeat).build())
     }
 

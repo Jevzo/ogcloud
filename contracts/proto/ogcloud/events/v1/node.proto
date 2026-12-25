@@ -19,6 +19,7 @@ message NodeHeartbeat {
   double mspt = 7;
   uint64 memory_used_bytes = 8;
   uint64 memory_max_bytes = 9;
+  GameState game_state = 10;
 }
 
 // Topic ogcloud.node.broadcast, key subject_id. State the gateway and load balancer

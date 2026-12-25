@@ -162,6 +162,7 @@ func (s *Service) heartbeat(ctx context.Context, session *Session, heartbeat *no
 				Metadata: metadata, ServerId: serverID, NodeType: session.NodeType,
 				Players: heartbeat.GetPlayers(), MaxPlayers: heartbeat.GetMaxPlayers(), Tps: heartbeat.GetTps(),
 				Mspt: heartbeat.GetMspt(), MemoryUsedBytes: heartbeat.GetMemoryUsedBytes(), MemoryMaxBytes: heartbeat.GetMemoryMaxBytes(),
+				GameState: heartbeat.GetGameState(),
 			}
 		})
 }

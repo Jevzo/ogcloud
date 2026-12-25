@@ -28,6 +28,10 @@ message ServerRecord {
   google.protobuf.Timestamp last_heartbeat_at = 13;
   // Short name shown to players, e.g. lobby-789abc.
   string display_name = 14;
+  // When the server reported game_state; reports from before it are outdated.
+  google.protobuf.Timestamp game_state_at = 15;
+  // It drains because the autoscaler has too many, which alone may bring it back (D-0324).
+  bool scaled_down = 16;
 }
 
 // Online player session (key "session:<uuid>", field "data").

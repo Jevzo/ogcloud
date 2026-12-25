@@ -394,7 +394,9 @@ func TestHeartbeatsBecomeNodeHeartbeatEvents(t *testing.T) {
 		t.Fatalf("Welcome: %v", err)
 	}
 
-	err := stream.Send(&nodev1.SessionRequest{Message: &nodev1.SessionRequest_Heartbeat{Heartbeat: &nodev1.Heartbeat{Players: 3, Tps: 19.9}}})
+	err := stream.Send(&nodev1.SessionRequest{Message: &nodev1.SessionRequest_Heartbeat{Heartbeat: &nodev1.Heartbeat{
+		Players: 3, Tps: 19.9, GameState: eventsv1.GameState_GAME_STATE_INGAME,
+	}}})
 	if err != nil {
 		t.Fatalf("send: %v", err)
 	}
@@ -403,7 +405,7 @@ func TestHeartbeatsBecomeNodeHeartbeatEvents(t *testing.T) {
 	case event := <-h.published.events:
 		heartbeat, ok := event.event.(*eventsv1.NodeHeartbeat)
 		if event.topic != kafkatopics.NodeHeartbeat || event.key != "s-lobby" || !ok ||
-			heartbeat.GetPlayers() != 3 || heartbeat.GetNodeType() != eventsv1.NodeType_NODE_TYPE_BACKEND ||
+			heartbeat.GetPlayers() != 3 || heartbeat.GetGameState() != eventsv1.GameState_GAME_STATE_INGAME || heartbeat.GetNodeType() != eventsv1.NodeType_NODE_TYPE_BACKEND ||
 			heartbeat.GetMetadata().GetProducer() != "gateway" {
 			t.Errorf("published %+v", event)
 		}

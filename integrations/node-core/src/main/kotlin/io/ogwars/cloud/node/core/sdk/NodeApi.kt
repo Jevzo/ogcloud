@@ -167,7 +167,9 @@ internal class ServerApi(
         get() = state
         set(value) {
             state = value
-            announceGameState()
+            // At once; the heartbeats repeat it, so a lost one matters for seconds only (D-0326).
+            val update = GameStateUpdate.newBuilder().setGameState(value.toProto())
+            session.send(SessionRequest.newBuilder().setGameState(update).build())
         }
 
     override fun pushTemplate(): CompletableFuture<Void> =
@@ -176,12 +178,6 @@ internal class ServerApi(
     override fun stop(): CompletableFuture<Void> =
         command(ServerCommandRequest.newBuilder().setStop(StopServer.newBuilder().setReason(STOP_REASON)))
             .thenAccept { }
-
-    /** Tells the gateway the game state; also after every Welcome, so a change made while reconnecting arrives. */
-    fun announceGameState() {
-        val update = GameStateUpdate.newBuilder().setGameState(state.toProto())
-        session.send(SessionRequest.newBuilder().setGameState(update).build())
-    }
 
     private companion object {
         const val STOP_REASON = "plugin"
