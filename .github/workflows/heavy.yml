@@ -1,0 +1,125 @@
+name: Heavy tests
+
+# Every image on both architectures and the k3d clusters: about two hours of runners. They run on every push that touches
+# more than documentation, never on pull requests (D-0247, D-0339); by hand through the CI workflow, on any branch.
+on:
+  push:
+    branches: [v2, main]
+    paths-ignore:
+      - docs/**
+      - "*.md"
+  workflow_call:
+    inputs:
+      upgrade_from:
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+# A documentation push starts no run here, so it cancels none either.
+concurrency:
+  group: heavy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Builds every image, boots the server images with OgCloud's plugin (D-0139), starts the platform images, runs the
+  # node client against the gateway image (T-0510) and scans the platform images.
+  images:
+    strategy:
+      fail-fast: false
+      matrix:
+        # The publish workflow's runners: what builds on one architecture only must fail here, before a tag (D-0276).
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/free-disk
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: ./.github/actions/setup-gradle
+      - run: mise run check:images
+
+  # Applies every k3s HelmChart at once to a fresh k3d cluster, waits until OgCloud converges (T-0605, D-0159), then
+  # runs the end-to-end suite on it (T-0606).
+  k3s:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    # The build's Gradle and Kotlin daemons would keep several GiB beside the k3d cluster on the 16 GiB runner.
+    env:
+      GRADLE_OPTS: -Dorg.gradle.daemon=false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/free-disk
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: ./.github/actions/setup-gradle
+      - run: pnpm install --frozen-lockfile
+      # The seed sets the fresh install up through the dashboard's wizard in Chromium (T-0710).
+      - run: pnpm --filter @ogcloud/e2e exec playwright install --with-deps chromium
+      # Then the end-to-end suite on the same cluster (T-0606).
+      - run: mise run test:k3s
+        env:
+          OGCLOUD_K3S_E2E: "true"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: k3s-logs
+          path: build/k3s/logs
+          if-no-files-found: ignore
+
+  # The backup and restore drill: two installs on k3d with the cluster deleted in between (T-0607).
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    # The build's Gradle and Kotlin daemons would keep several GiB beside the k3d cluster on the 16 GiB runner.
+    env:
+      GRADLE_OPTS: -Dorg.gradle.daemon=false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/free-disk
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: ./.github/actions/setup-gradle
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ogcloud/e2e exec playwright install --with-deps chromium
+      - run: mise run test:restore
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: restore-logs
+          path: build/k3s/logs
+          if-no-files-found: ignore
+
+  # N-1 upgraded to this commit, with the end-to-end suite after it (T-0608, D-0172).
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    # The build's Gradle and Kotlin daemons would keep several GiB beside the k3d cluster on the 16 GiB runner.
+    env:
+      GRADLE_OPTS: -Dorg.gradle.daemon=false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # N-1 is a tag or origin/v2, so the history comes along.
+          fetch-depth: 0
+      - uses: ./.github/actions/free-disk
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: ./.github/actions/setup-gradle
+      - run: pnpm install --frozen-lockfile
+      # Both installs are seeded through the setup wizard in Chromium (T-0710).
+      - run: pnpm --filter @ogcloud/e2e exec playwright install --with-deps chromium
+      # Without a tag, origin/v2 is this commit after a push, which the test refuses (D-0191).
+      - run: mise run test:upgrade
+        env:
+          OGCLOUD_UPGRADE_FROM: ${{ inputs.upgrade_from }}
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upgrade-logs
+          path: build/k3s/logs
+          if-no-files-found: ignore

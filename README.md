@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://github.com/Jevzo/ogcloud/releases"><img alt="Newest release" src="https://img.shields.io/github/v/release/Jevzo/ogcloud?include_prereleases&filter=v2.*&label=release"></a>
   <a href="https://github.com/Jevzo/ogcloud/actions/workflows/ci.yml?query=branch%3Av2"><img alt="CI on v2" src="https://github.com/Jevzo/ogcloud/actions/workflows/ci.yml/badge.svg?branch=v2"></a>
+  <a href="https://github.com/Jevzo/ogcloud/actions/workflows/heavy.yml?query=branch%3Av2"><img alt="Heavy tests on v2" src="https://github.com/Jevzo/ogcloud/actions/workflows/heavy.yml/badge.svg?branch=v2"></a>
 </p>
 
 > **Status: alpha.** OgCloud 2 is a rewrite from scratch on the `v2` branch, released as `2.0.0-alpha.N`. A public

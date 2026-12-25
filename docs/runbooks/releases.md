@@ -15,9 +15,16 @@ Images and the chart are signed keyless with cosign by the publish workflow (D-0
 
 1. Every push to `v2` updates release-please's pull request, which bumps `.release-please-manifest.json` and
    `CHANGELOG.md` from the Conventional Commits since the last release.
-2. Check `v2`'s newest commit before merging: its CI run must be finished with every job green, `images` on both
-   architectures included (`gh run list --branch v2 --workflow ci.yml`). A merge cancels a run still going, and the tag
-   it creates can only publish what that commit builds (D-0276).
+2. Check `v2` before merging. The newest commit that changed more than documentation must have a finished `Heavy tests`
+   run with every job green, `images` on both architectures included, and the newest commit a green `CI` run:
+
+   ```sh
+   gh run list --branch v2 --workflow heavy.yml --limit 3
+   gh run list --branch v2 --workflow ci.yml --limit 3
+   ```
+
+   Pushes that touch only `docs/` or a Markdown file at the root start no heavy tests (D-0339). A merge cancels a run
+   still going, and the tag it creates can only publish what that commit builds (D-0276).
 3. Merging that pull request tags `v<version>` and creates the GitHub release. GitHub does not run CI on pull requests
    opened with the workflow token; start CI by hand on the pull request's branch if the release should be checked
    again first.
