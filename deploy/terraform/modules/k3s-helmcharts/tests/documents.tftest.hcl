@@ -120,6 +120,15 @@ run "layers_the_targets_values_over_the_charts" {
   }
 }
 
+run "gives_a_chart_the_name_its_target_asks_for" {
+  command = plan
+
+  assert {
+    condition     = yamldecode(output.documents["helmchart-tuned.yaml"]).metadata.name == "our-tuned"
+    error_message = "the HelmChart keeps the name that something on the target deletes"
+  }
+}
+
 run "leaves_other_targets_values_out" {
   command = plan
 
@@ -130,6 +139,11 @@ run "leaves_other_targets_values_out" {
   assert {
     condition     = !contains(keys(yamldecode(output.documents["helmchart-tuned.yaml"]).spec), "values")
     error_message = "another target's values reached the chart"
+  }
+
+  assert {
+    condition     = yamldecode(output.documents["helmchart-tuned.yaml"]).metadata.name == "tuned"
+    error_message = "another target's name reached the chart"
   }
 }
 
@@ -343,7 +357,7 @@ run "layers_the_callers_values_as_a_helmchartconfig" {
     condition = yamldecode(output.documents["helmchartconfig-tuned.yaml"]) == {
       apiVersion = "helm.cattle.io/v1"
       kind       = "HelmChartConfig"
-      metadata   = { name = "tuned", namespace = "kube-system" }
+      metadata   = { name = "our-tuned", namespace = "kube-system" }
       spec       = { valuesContent = "ports:\n  web:\n    trustedIPs: [10.80.0.0/16]\n" }
     }
     error_message = "the caller's values are not a HelmChartConfig beside their chart"

@@ -26,6 +26,8 @@ charts:
     repository: https://charts.example.test
     chart: tuned
     version: 2.0.0
+    names:
+      hetzner: our-tuned
     values:
       service:
         type: ClusterIP

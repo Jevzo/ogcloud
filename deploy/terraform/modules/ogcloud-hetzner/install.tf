@@ -5,11 +5,15 @@ locals {
   # The node label and taint of the game and Bedrock pools (D-0047, D-0283), shared by kube-hetzner's pools and the chart.
   pool_label = "ogcloud.io/pool"
 
+  # Keeps the cloud controller from adding a node to the load balancers.
+  no_load_balancer_label = "node.kubernetes.io/exclude-from-external-load-balancers"
+
   ogcloud_values = {
     publicOrigin         = "https://${var.hostnames.public}"
     image                = { registry = var.ogcloud.registry }
     allowedImagePrefixes = ["${var.ogcloud.registry}/"]
     minecraft            = { eulaAccepted = var.minecraft_eula_accepted }
+    platformNodes        = var.system_pool.count
     controller = {
       pods = { gamePool = { nodeLabel = local.pool_label, nodeLabelValue = "game", taintKey = local.pool_label, taintValue = "game" } }
       # A full game pool needs a new node first (D-0302).

@@ -249,6 +249,16 @@ run "renders_the_charts_hetzner_values" {
   }
 }
 
+# Hetzner's smallest load balancer takes 25 targets; once full, a new system node gets no players and no visitors.
+run "keeps_game_nodes_out_of_the_load_balancers" {
+  command = plan
+
+  assert {
+    condition     = local.autoscaler_nodepools[0].labels == { "ogcloud.io/pool" = "game", "node.kubernetes.io/exclude-from-external-load-balancers" = "true" }
+    error_message = "every game node would take a target of each load balancer"
+  }
+}
+
 run "has_no_bedrock_node_unless_asked" {
   command = apply
 

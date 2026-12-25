@@ -35,6 +35,8 @@ type platformDeps struct {
 		Version    string         `yaml:"version"`
 		Values     map[string]any `yaml:"values"`
 		Targets    map[string]any `yaml:"targets"`
+		// The release's name where a target needs another than Name.
+		Names map[string]string `yaml:"names"`
 	} `yaml:"charts"`
 }
 
@@ -142,6 +144,33 @@ func TestTraefikKeepsClientAddressesAndOpensNoNodePortsOnK3s(t *testing.T) {
 			if policy := str(chart.Targets, target, "service", "spec", "externalTrafficPolicy"); policy != "Local" {
 				t.Errorf("Traefik on %s: externalTrafficPolicy = %q, want Local", target, policy)
 			}
+		}
+	}
+}
+
+// kube-hetzner (3.4.0, init.tf) deletes these HelmCharts whenever one of its add-ons changes, and k3s then uninstalls
+// the release; nothing would bring it back.
+func TestNoChartOnHetznerHasANameKubeHetznerDeletes(t *testing.T) {
+	for _, chart := range loadPlatformDeps(t).Charts {
+		name := chart.Name
+		if other := chart.Names["hetzner"]; other != "" {
+			name = other
+		}
+		if slices.Contains([]string{"traefik", "nginx", "haproxy"}, name) {
+			t.Errorf("chart %s is installed as %s on Hetzner, which kube-hetzner deletes", chart.Name, name)
+		}
+	}
+}
+
+// Traefik ends a request whose body takes longer than a minute unless told otherwise, and worlds of many gigabytes
+// come in through the dashboard (D-0336).
+func TestTraefikWaitsHoursForAnUpload(t *testing.T) {
+	for _, chart := range loadPlatformDeps(t).Charts {
+		if chart.Name != "traefik" {
+			continue
+		}
+		if got := str(chart.Values, "ports", "websecure", "transport", "respondingTimeouts", "readTimeout"); got != "6h" {
+			t.Errorf("Traefik gives a request %q to arrive, want 6h", got)
 		}
 	}
 }

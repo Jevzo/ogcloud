@@ -10,7 +10,7 @@ locals {
     server_type = var.bedrock.server_type
     location    = var.location
     # Without the second label the load balancers would send a share of every player and dashboard user through it.
-    labels             = ["${local.pool_label}=${name}", "node.kubernetes.io/exclude-from-external-load-balancers=true"]
+    labels             = ["${local.pool_label}=${name}", "${local.no_load_balancer_label}=true"]
     taints             = ["${local.pool_label}=${name}:NoSchedule"]
     count              = 1
     primary_ipv4_id    = tonumber(hcloud_primary_ip.bedrock[0].id)

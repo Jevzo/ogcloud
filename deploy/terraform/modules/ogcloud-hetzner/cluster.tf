@@ -12,6 +12,18 @@ locals {
     count             = var.system_pool.count
     delete_protection = var.delete_protection
   }], local.bedrock_pools)
+
+  # The chart's controller.pods.gamePool matches these (D-0047).
+  autoscaler_nodepools = [{
+    name        = local.game_pool
+    server_type = var.game_pool.server_type
+    location    = var.location
+    min_nodes   = var.game_pool.min
+    max_nodes   = var.game_pool.max
+    # A load balancer takes 25 targets, and no game node runs anything behind one.
+    labels = { (local.pool_label) = "game", (local.no_load_balancer_label) = "true" }
+    taints = [{ key = local.pool_label, value = "game", effect = "NoSchedule" }]
+  }]
 }
 
 module "kube_hetzner" {
@@ -89,16 +101,7 @@ module "kube_hetzner" {
   # Without it the autoscaler never starts a pool's minimum by itself.
   cluster_autoscaler_extra_args = ["--enforce-node-group-min-size=true"]
 
-  # The chart's controller.pods.gamePool matches these (D-0047).
-  autoscaler_nodepools = [{
-    name        = local.game_pool
-    server_type = var.game_pool.server_type
-    location    = var.location
-    min_nodes   = var.game_pool.min
-    max_nodes   = var.game_pool.max
-    labels      = { (local.pool_label) = "game" }
-    taints      = [{ key = local.pool_label, value = "game", effect = "NoSchedule" }]
-  }]
+  autoscaler_nodepools = local.autoscaler_nodepools
 
   # The pinned CRDs first, forced (D-0244), then everything else at once (D-0159).
   user_kustomizations = {
