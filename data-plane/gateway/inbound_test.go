@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -120,6 +121,50 @@ func TestPlayerActivityNamesTheReportingProxy(t *testing.T) {
 	activity, ok := published[0].event.(*eventsv1.PlayerActivity)
 	if !ok || published[0].key != visitorUUID || activity.GetConnected().GetProxyId() != "s-proxy" || activity.GetMetadata().GetEventId() == "" {
 		t.Errorf("published %+v", published[0])
+	}
+}
+
+// The API gives a linked user the name, and the controller stores it.
+func TestReportsNamePlayersAsMinecraftDoes(t *testing.T) {
+	h := start(t, patience)
+	proxy := h.welcomed(t, proxyToken, eventsv1.NodeType_NODE_TYPE_PROXY)
+	names := []string{"Jevzo", ".Bedrock_1", "", "admin@ogcloud.dev", "a\x00b", "SeventeenLetters1"}
+
+	for _, name := range names {
+		send(t, proxy, &nodev1.SessionRequest{Message: &nodev1.SessionRequest_PlayerActivity{PlayerActivity: &nodev1.PlayerActivityReport{
+			PlayerUuid: visitorUUID, Activity: &nodev1.PlayerActivityReport_Connected{Connected: &eventsv1.PlayerConnected{PlayerName: name}},
+		}}})
+		send(t, proxy, &nodev1.SessionRequest{Message: &nodev1.SessionRequest_PlayerSnapshot{PlayerSnapshot: &nodev1.PlayerSnapshot{
+			Players: []*eventsv1.SnapshotPlayer{{PlayerUuid: visitorUUID, PlayerName: name}},
+		}}})
+	}
+
+	if published := h.settle(t, proxy); len(published) != 4 {
+		t.Errorf("published %v; only the first two names are players'", published)
+	}
+	for _, message := range []string{messagePlayerActivity, messagePlayerSnapshot} {
+		if got := testutil.ToFloat64(h.metrics.rejected.WithLabelValues(message, rejectInvalid)); got != 4 {
+			t.Errorf("%s: %v rejected, want 4", message, got)
+		}
+	}
+}
+
+func TestReportedPlayerCountsAreBounded(t *testing.T) {
+	h := start(t, patience)
+	backend := h.welcomed(t, lobbyToken, eventsv1.NodeType_NODE_TYPE_BACKEND)
+
+	send(t, backend, &nodev1.SessionRequest{Message: &nodev1.SessionRequest_Heartbeat{Heartbeat: &nodev1.Heartbeat{
+		Players: math.MaxUint32, MaxPlayers: math.MaxUint32,
+	}}})
+
+	select {
+	case event := <-h.published.events:
+		heartbeat, ok := event.event.(*eventsv1.NodeHeartbeat)
+		if !ok || heartbeat.GetPlayers() != maxReportedPlayers || heartbeat.GetMaxPlayers() != maxReportedPlayers {
+			t.Errorf("published %+v", event)
+		}
+	case <-time.After(patience):
+		t.Fatal("the heartbeat never arrived")
 	}
 }
 

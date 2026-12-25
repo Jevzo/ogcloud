@@ -20,6 +20,7 @@ import (
 	"github.com/jevzo/ogcloud/data-plane/pkg/kafkakeys"
 	"github.com/jevzo/ogcloud/data-plane/pkg/kafkatopics"
 	"github.com/jevzo/ogcloud/data-plane/pkg/permissionnodes"
+	"github.com/jevzo/ogcloud/data-plane/pkg/playernames"
 )
 
 // Message names in metrics and logs.
@@ -53,6 +54,8 @@ const (
 	arrivalChecks = 10
 	// maxArrivals is how many moves of one backend may wait at once; more are refused right away.
 	maxArrivals = 64
+	// maxReportedPlayers is more than any server holds; the controller's counts are signed, and whole networks are summed.
+	maxReportedPlayers = 100_000
 )
 
 var (
@@ -60,6 +63,7 @@ var (
 	backends           = []eventsv1.NodeType{eventsv1.NodeType_NODE_TYPE_BACKEND}
 	proxiesAndBackends = []eventsv1.NodeType{eventsv1.NodeType_NODE_TYPE_PROXY, eventsv1.NodeType_NODE_TYPE_BACKEND}
 	uuidText           = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+	playerName         = regexp.MustCompile(playernames.Pattern)
 )
 
 // handle acts on one message from a node. What its node type may not send, or what is invalid, is dropped
@@ -155,6 +159,8 @@ func (s *Service) emit(ctx context.Context, session *Session, message, topic, ke
 
 // heartbeat forwards a node's vitals and updates its game metrics; a replaced session no longer owns them.
 func (s *Service) heartbeat(ctx context.Context, session *Session, heartbeat *nodev1.Heartbeat) {
+	heartbeat.Players = min(heartbeat.GetPlayers(), maxReportedPlayers)
+	heartbeat.MaxPlayers = min(heartbeat.GetMaxPlayers(), maxReportedPlayers)
 	s.Sessions.WhileCurrent(session, func() { s.Metrics.heartbeat(session, heartbeat) })
 	serverID := session.Peer.ServerID
 	s.emit(ctx, session, messageHeartbeat, kafkatopics.NodeHeartbeat, serverID, events.System(component),
@@ -190,7 +196,9 @@ func (s *Service) playerActivity(ctx context.Context, session *Session, report *
 		reported.Disconnected.ProxyId = session.Peer.ServerID
 		activity.Activity = &eventsv1.PlayerActivity_Disconnected{Disconnected: reported.Disconnected}
 	}
-	if activity.Activity == nil || !uuidText.MatchString(activity.GetPlayerUuid()) {
+	connected := activity.GetConnected()
+	if activity.Activity == nil || !uuidText.MatchString(activity.GetPlayerUuid()) ||
+		(connected != nil && !playerName.MatchString(connected.GetPlayerName())) {
 		s.reject(session, messagePlayerActivity, rejectInvalid)
 		return
 	}
@@ -302,7 +310,7 @@ func (s *Service) nodeCommand(ctx context.Context, session *Session, request *no
 // playerSnapshot forwards a proxy's online players, keyed by and stamped with the sending proxy's id (D-0130).
 func (s *Service) playerSnapshot(ctx context.Context, session *Session, snapshot *nodev1.PlayerSnapshot) {
 	for _, player := range snapshot.GetPlayers() {
-		if !uuidText.MatchString(player.GetPlayerUuid()) {
+		if !uuidText.MatchString(player.GetPlayerUuid()) || !playerName.MatchString(player.GetPlayerName()) {
 			s.reject(session, messagePlayerSnapshot, rejectInvalid)
 			return
 		}

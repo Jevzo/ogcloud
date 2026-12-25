@@ -1,0 +1,8 @@
+# What a player's name looks like. The controller checks it at login, the gateway in what proxies report about players
+# afterwards. Regenerate with `mise run gen` after editing.
+object: PlayerNames
+doc: The rule for player names.
+constants:
+  - name: pattern
+    value: "^([A-Za-z0-9_]{1,16}|[.][A-Za-z0-9_]{1,15})$"
+    doc: Java Edition names, or Bedrock ones behind the dot Floodgate puts in front, 16 characters in all (D-0286).

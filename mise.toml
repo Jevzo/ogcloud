@@ -378,7 +378,7 @@ fi
 
 [tasks.gen]
 description = "Regenerate every generated source from contracts/"
-depends = ["gen:proto", "gen:profiles", "gen:topics", "gen:livestate", "gen:pod-labels", "gen:permission-nodes", "gen:kafka-keys", "gen:template-objects", "gen:pod-env", "gen:live-channels", "gen:node-errors", "gen:session-keepalive", "gen:api-client", "gen:tokens"]
+depends = ["gen:proto", "gen:profiles", "gen:topics", "gen:livestate", "gen:pod-labels", "gen:permission-nodes", "gen:kafka-keys", "gen:template-objects", "gen:pod-env", "gen:live-channels", "gen:node-errors", "gen:player-names", "gen:session-keepalive", "gen:api-client", "gen:tokens"]
 
 [tasks."gen:api-client"]
 description = "Generate the TypeScript API client from contracts/openapi/openapi.yaml (D-0163)"
@@ -431,6 +431,10 @@ run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/session-keepa
 [tasks."gen:live-channels"]
 description = "Generate the live-channel limits for Go and Kotlin from contracts/live-channels.yaml"
 run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/live-channels.yaml -go-package livechannels -go-out data-plane/pkg/livechannels/limits.gen.go -kotlin-package io.ogwars.cloud.contracts -kotlin-out contracts/src/generated/kotlin/io/ogwars/cloud/contracts/LiveChannelLimits.kt"
+
+[tasks."gen:player-names"]
+description = "Generate the rule for player names for Go and Kotlin from contracts/player-names.yaml"
+run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/player-names.yaml -go-package playernames -go-out data-plane/pkg/playernames/names.gen.go -kotlin-package io.ogwars.cloud.contracts -kotlin-out contracts/src/generated/kotlin/io/ogwars/cloud/contracts/PlayerNames.kt"
 
 [tasks."gen:node-errors"]
 description = "Generate the gateway's refusal reasons for Go and Kotlin from contracts/node-errors.yaml"

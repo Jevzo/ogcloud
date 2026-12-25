@@ -3,6 +3,7 @@ package io.ogwars.cloud.controller.login
 import io.ogwars.cloud.contracts.internal.v1.LoginServiceGrpc
 import io.ogwars.cloud.contracts.internal.v1.ResolveLoginRequest
 import io.ogwars.cloud.contracts.internal.v1.ResolveLoginResponse
+import io.ogwars.cloud.contracts.isPlayerName
 import io.grpc.Status
 import io.grpc.stub.StreamObserver
 import org.springframework.stereotype.Service
@@ -20,7 +21,7 @@ class LoginGrpcService(
         val player = request.login.playerUuid.toUuidOrNull()
         val proxy = request.proxyServerId.toUuidOrNull()
         val name = request.login.playerName
-        if (player == null || proxy == null || !MINECRAFT_NAME.matches(name)) {
+        if (player == null || proxy == null || !isPlayerName(name)) {
             response.onError(
                 Status.INVALID_ARGUMENT.withDescription("Invalid player uuid, name or proxy id").asRuntimeException(),
             )
@@ -32,9 +33,4 @@ class LoginGrpcService(
     }
 
     private fun String.toUuidOrNull(): UUID? = runCatching { UUID.fromString(this) }.getOrNull()
-
-    private companion object {
-        /** Java Edition names, or Bedrock ones behind the dot Floodgate puts in front, 16 characters in all (D-0286). */
-        val MINECRAFT_NAME = Regex("^(?=.{1,16}$)\\.?[A-Za-z0-9_]+$")
-    }
 }

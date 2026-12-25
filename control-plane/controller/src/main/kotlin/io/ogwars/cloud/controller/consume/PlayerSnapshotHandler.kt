@@ -1,10 +1,13 @@
 package io.ogwars.cloud.controller.consume
 
 import io.ogwars.cloud.contracts.events.v1.ProxyPlayersSnapshot
+import io.ogwars.cloud.contracts.isPlayerName
 import io.ogwars.cloud.contracts.toInstant
 import io.ogwars.cloud.controller.login.LoginResolver
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.SessionStore
+import io.ogwars.cloud.domain.store.allOnline
+import io.ogwars.cloud.messaging.NonRetryableEventException
 import io.ogwars.cloud.messaging.toUuid
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
@@ -29,6 +32,9 @@ class PlayerSnapshotHandler(
         val takenAt = snapshot.metadata.occurredAt.toInstant()
         val cutoff = takenAt.minus(GRACE)
         val listed = snapshot.playersList.associateBy { it.playerUuid.toUuid("player_uuid") }
+        snapshot.playersList.find { !isPlayerName(it.playerName) }?.let {
+            throw NonRetryableEventException("Proxy $proxy names ${it.playerUuid} in a way no player is called")
+        }
         listed.forEach { (player, entry) ->
             val server = entry.serverId.takeIf(String::isNotEmpty)?.toUuid("server_id")
             val session = sessions.get(player)
@@ -46,21 +52,17 @@ class PlayerSnapshotHandler(
                 }
             }
         }
-        var after: UUID? = null
-        do {
-            val page = sessions.listOnline(after, PAGE_SIZE)
-            page
-                .filter { it.proxyId == proxy && it.playerUuid !in listed && it.connectedAt.isBefore(cutoff) }
-                .forEach { stale ->
-                    val current = sessions.get(stale.playerUuid) ?: return@forEach
-                    // Removal is conditional on the revision read, so a reconnect in between survives (D-0069).
-                    val stillStale = current.value.proxyId == proxy && current.value.connectedAt.isBefore(cutoff)
-                    if (stillStale && sessions.remove(current)) {
-                        log.info("Dropped the stale session of {} on proxy {}", stale.playerUuid, proxy)
-                    }
+        sessions
+            .allOnline()
+            .filter { it.proxyId == proxy && it.playerUuid !in listed && it.connectedAt.isBefore(cutoff) }
+            .forEach { stale ->
+                val current = sessions.get(stale.playerUuid) ?: return@forEach
+                // Removal is conditional on the revision read, so a reconnect in between survives (D-0069).
+                val stillStale = current.value.proxyId == proxy && current.value.connectedAt.isBefore(cutoff)
+                if (stillStale && sessions.remove(current)) {
+                    log.info("Dropped the stale session of {} on proxy {}", stale.playerUuid, proxy)
                 }
-            after = page.lastOrNull()?.playerUuid
-        } while (page.size == PAGE_SIZE)
+            }
     }
 
     private fun PlayerSession.missedSwitch(
@@ -70,8 +72,6 @@ class PlayerSnapshotHandler(
     ) = proxyId == proxy && serverId != server && (serverSince ?: connectedAt).isBefore(cutoff)
 
     private companion object {
-        const val PAGE_SIZE = 500
-
         /**
          * The proxy's player list runs behind what it reports: a session is written while the proxy still holds the
          * login, which resolves within its 5-second query deadline, and a switch is reported just before the list

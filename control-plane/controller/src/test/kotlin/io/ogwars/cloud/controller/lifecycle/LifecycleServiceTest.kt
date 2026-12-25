@@ -49,6 +49,17 @@ class LifecycleServiceTest {
     }
 
     @Test
+    fun `a gateway whose clock is ahead does not silence the others`() {
+        val id = running()
+        lifecycle.heartbeat(id, players = 20, maxPlayers = 50, at = clock.instant().plusSeconds(3_600))
+        clock.advance(Duration.ofSeconds(5))
+
+        lifecycle.heartbeat(id, players = 3, maxPlayers = 50, at = clock.instant())
+
+        f.server(id).players shouldBe 3
+    }
+
+    @Test
     fun `a heartbeat never waits for Kubernetes`() {
         val id = running()
 

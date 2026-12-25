@@ -82,6 +82,19 @@ interface SessionStore {
     ): List<PlayerSession>
 }
 
+/** The sessions of all online players, read in pages. */
+fun SessionStore.allOnline(): Sequence<PlayerSession> =
+    sequence {
+        var after: UUID? = null
+        do {
+            val page = listOnline(after, ONLINE_PAGE)
+            yieldAll(page)
+            after = page.lastOrNull()?.playerUuid
+        } while (page.size == ONLINE_PAGE)
+    }
+
+private const val ONLINE_PAGE = 500
+
 /** Mutual exclusion across replicas, e.g. for restarts or the permission re-enable sync. */
 interface LockManager {
     /** Returns the lock, or null when someone else holds it. */
