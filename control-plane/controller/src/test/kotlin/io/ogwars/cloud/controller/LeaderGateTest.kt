@@ -155,6 +155,24 @@ class LeaderGateTest {
     }
 
     @Test
+    fun `a leader whose Lease another replica took stops, and leads again once that one is gone`() {
+        val api = LeaseApi()
+        val front = api.front()
+        val replica = Replica("taken", "first", client = front.client()).also(gates::add)
+        replica.gate.start()
+        runBlocking { eventually(ELECTION_TIMEOUT) { replica.loop.runs.get() shouldBeGreaterThan 0 } }
+
+        api.giveTo("second")
+
+        runBlocking { eventually(ELECTION_TIMEOUT) { replica.gate.isLeader shouldBe false } }
+        val stoppedAt = replica.loop.runs.get()
+        // The second one never renews it.
+        runBlocking { eventually(ELECTION_TIMEOUT) { replica.loop.runs.get() shouldBeGreaterThan stoppedAt } }
+        replica.gate.isLeader shouldBe true
+        front.close()
+    }
+
+    @Test
     fun `a service that is still starting when the leadership ends does not stay on`() {
         val starting = CountDownLatch(1)
         val on = AtomicInteger()
