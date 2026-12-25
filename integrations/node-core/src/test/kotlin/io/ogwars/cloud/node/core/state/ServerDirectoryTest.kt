@@ -89,12 +89,11 @@ class ServerDirectoryTest {
     fun `a full list repairs what lost events left wrong`() {
         directory.reset(listOf(info("gone"), info("draining")))
 
-        directory.reconcile(
-            listOf(info("new"), info("draining", state = ServerState.SERVER_STATE_DRAINING)),
-            directory.changes(),
-        )
+        val list = listOf(info("new"), info("draining", state = ServerState.SERVER_STATE_DRAINING))
+        directory.reconcile(list, directory.changes())
+        directory.reconcile(list, directory.changes())
 
-        events shouldContainExactly listOf("+gone", "+draining", "-gone", "+new")
+        events shouldContainExactly listOf("+gone", "+draining", "+new", "-gone")
         directory["draining"]?.draining shouldBe true
     }
 
@@ -112,6 +111,19 @@ class ServerDirectoryTest {
         directory.reconcile(listOf(info("started"), info("late")), askedLater)
         directory.reconcile(listOf(info("stopped")), asked)
         directory.all().map { it.id }.sorted() shouldContainExactly listOf("late", "started")
+    }
+
+    // The controller restores lost records as starting, and each server's next heartbeat makes it running again.
+    @Test
+    fun `servers whose records come back one by one stay`() {
+        directory.reset(listOf(info("a"), info("b"), info("c")))
+        val rebuilding = listOf(info("a"), info("b", state = ServerState.SERVER_STATE_STARTING))
+
+        directory.reconcile(rebuilding, directory.changes())
+        directory.reconcile(rebuilding + info("c", state = ServerState.SERVER_STATE_STARTING), directory.changes())
+        directory.reconcile(rebuilding, directory.changes())
+
+        events shouldContainExactly listOf("+a", "+b", "+c")
     }
 
     @Test

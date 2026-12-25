@@ -45,10 +45,14 @@ class ServerDirectory(
     private val changedAt = mutableMapOf<String, Long>()
     private var reconciledAt = 0L
 
+    /** Backends the last full list did not name. */
+    private var missing = emptySet<String>()
+
     /** Replaces everything with the Welcome's list; backends missing from it are gone. */
     fun reset(servers: List<ServerInfo>) =
         lock.withLock {
             changedAt.clear()
+            missing = emptySet()
             reconciledAt = ++changes
             replace(servers) { false }
         }
@@ -70,8 +74,9 @@ class ServerDirectory(
 
     /**
      * Applies the full list asked for at [asked]: a lost event would leave its server wrong until the next Welcome. What
-     * an event changed since then stays, as the list may be older. Without any backend it says nothing: Valkey lost its
-     * records, which the controller rebuilds, while the servers go on.
+     * an event changed since then stays, as the list may be older. While the controller rebuilds records that Valkey lost,
+     * running servers are missing for a moment or named as starting: only one missing twice in a row is gone, and a list
+     * without any backend says nothing.
      */
     fun reconcile(
         servers: List<ServerInfo>,
@@ -82,7 +87,12 @@ class ServerDirectory(
             if (asked < reconciledAt) return
             reconciledAt = asked
             changedAt.values.removeIf { it <= asked }
-            replace(servers) { it in changedAt }
+            val states = servers.associate { it.serverId to it.state }
+            val missingBefore = missing
+            missing = backends.keys - states.keys
+            replace(servers) { id ->
+                id in changedAt || states[id] in NOT_RUNNING_YET || (id in missing && id !in missingBefore)
+            }
         }
     }
 
@@ -151,5 +161,14 @@ class ServerDirectory(
             protocol,
             state == ServerState.SERVER_STATE_DRAINING,
         )
+    }
+
+    private companion object {
+        val NOT_RUNNING_YET =
+            setOf(
+                ServerState.SERVER_STATE_REQUESTED,
+                ServerState.SERVER_STATE_PREPARING,
+                ServerState.SERVER_STATE_STARTING,
+            )
     }
 }
