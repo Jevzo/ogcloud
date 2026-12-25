@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 656 484" width="656" height="484" role="img">
+  <title>How OgCloud works</title>
+  <style>
+    :root { --page: #FBF8F1; --box: #FFFFFF; --line: #D0C8B6; --text: #25231F; --muted: #6A6457; --accent: #2F3E73; --soft: #E6E9F4 }
+    @media (prefers-color-scheme: dark) {
+      :root { --page: #171612; --box: #28261F; --line: #575245; --text: #F1ECDF; --muted: #B4AD9C; --accent: #A3B2EE; --soft: #262B45 }
+    }
+    text { font: 600 20px "Atkinson Hyperlegible Next Variable", system-ui, sans-serif; fill: var(--text); text-anchor: middle }
+    .box { fill: var(--box); stroke: var(--line); stroke-width: 1.5 }
+    .own { fill: var(--soft); stroke: var(--accent) }
+    .pods { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 5 }
+    .note { font-size: 16px; font-weight: 400; fill: var(--muted); text-anchor: end }
+    .wire { fill: none; stroke: var(--accent); stroke-width: 2; marker-end: url(#head) }
+    .both { marker-start: url(#head) }
+    marker path { fill: var(--accent) }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="654" height="482" rx="12" fill="var(--page)" stroke="var(--line)"/>
+
+  <rect class="pods" x="324" y="24" width="308" height="116" rx="12"/>
+  <rect class="box" x="24" y="36" width="128" height="72" rx="36"/>
+  <text x="88" y="79">Players</text>
+  <rect class="box own" x="180" y="36" width="128" height="72" rx="8"/>
+  <text x="244" y="67">Load</text><text x="244" y="91">balancer</text>
+  <rect class="box" x="336" y="36" width="128" height="72" rx="8"/>
+  <text x="400" y="67">Velocity</text><text x="400" y="91">proxies</text>
+  <rect class="box" x="492" y="36" width="128" height="72" rx="8"/>
+  <text x="556" y="67">Game</text><text x="556" y="91">servers</text>
+  <path class="wire" d="M152 72H179"/>
+  <path class="wire" d="M308 72H335"/>
+  <path class="wire" d="M464 72H491"/>
+
+  <rect class="box own" x="180" y="188" width="128" height="60" rx="8"/>
+  <text x="244" y="225">Controller</text>
+  <rect class="box own" x="336" y="188" width="284" height="60" rx="8"/>
+  <text x="478" y="225">Gateway</text>
+  <path class="wire" d="M244 188V124H323"/>
+  <text class="note" x="234" y="148">starts and stops them</text>
+  <text class="note" x="234" y="169">through Kubernetes</text>
+  <path class="wire both" d="M400 109V187"/>
+  <path class="wire both" d="M556 109V187"/>
+
+  <rect class="box" x="180" y="296" width="440" height="56" rx="8"/>
+  <text x="400" y="331">Kafka</text>
+  <path class="wire both" d="M244 249V295"/>
+  <path class="wire both" d="M478 249V295"/>
+
+  <rect class="box" x="24" y="400" width="128" height="60" rx="30"/>
+  <text x="88" y="437">Admins</text>
+  <rect class="box own" x="180" y="400" width="440" height="60" rx="8"/>
+  <text x="400" y="437">Dashboard and API</text>
+  <path class="wire" d="M152 430H179"/>
+  <path class="wire both" d="M400 353V399"/>
+</svg>

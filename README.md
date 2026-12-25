@@ -64,23 +64,12 @@
 
 ## How it works
 
-```mermaid
-flowchart LR
-  player([Player]) --> lb[Load balancer]
-  lb --> proxy[Velocity proxies]
-  proxy --> server[Game servers]
-  proxy <--> gateway[Gateway]
-  server <--> gateway
-  admin([Admin]) --> api[Dashboard and API]
-  api --> kafka[(Kafka)]
-  gateway <--> kafka
-  kafka <--> controller[Controller]
-  controller --> k8s[Kubernetes]
-  k8s -. starts and stops .-> proxy
-  k8s -. starts and stops .-> server
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.png">
+  <img src="docs/images/how-it-works-light.png" width="656" alt="Players reach the game servers through the load balancer and the Velocity proxies. Proxies and servers talk to the gateway only. Gateway, controller, dashboard and API exchange events over Kafka, and the controller starts and stops proxies and servers through Kubernetes.">
+</picture>
 
-The controller and the API are written in Kotlin, the gateway and the load balancer in Go. PostgreSQL holds what must
+The blue parts are OgCloud's own. The controller and the API are written in Kotlin, the gateway and the load balancer in Go. PostgreSQL holds what must
 last, Valkey the live state, and S3 storage the templates. One Helm chart installs everything, dependencies included.
 [The architecture overview](docs/architecture/overview.md) goes into detail.
 
