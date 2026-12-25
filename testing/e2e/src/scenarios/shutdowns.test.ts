@@ -39,10 +39,7 @@ for (const group of [GROUPS.legacy, GROUPS.fabric]) {
       await moveTo(context.api, player.name, group);
       const server = await serverOf(player);
 
-      expectStatus(await end(server, context.api), 202, `Ending ${server}`);
-
-      const next = await movedOn(player, server);
-      assert.ok((await lobbies()).includes(next), `${next} is no lobby`);
+      await assertGoesOnFrom(server, player, end);
       // The group's next server, which the scenarios after this one need.
       await runningServer(context.api, group);
     });
@@ -61,13 +58,21 @@ test("players on a lobby that is stopped, then killed, go on to the other one", 
     const server = await serverOf(player);
     await anotherLobby(server);
 
-    expectStatus(await end(server, context.api), 202, `Ending ${server}`);
-
-    const next = await movedOn(player, server);
-    assert.ok((await lobbies()).includes(next), `${next} is no lobby`);
+    await assertGoesOnFrom(server, player, end);
   }
   players.forEach(assertConnected);
 });
+
+/** Ends the server and follows the player from it to a lobby. */
+async function assertGoesOnFrom(
+  server: string,
+  player: Player,
+  end: (typeof ENDINGS)[number]["end"],
+): Promise<void> {
+  expectStatus(await end(server, context.api), 202, `Ending ${server}`);
+  const next = await movedOn(player, server);
+  assert.ok((await lobbies()).includes(next), `${next} is no lobby`);
+}
 
 /** The server the player is on now. */
 function serverOf(player: Player): Promise<string> {
