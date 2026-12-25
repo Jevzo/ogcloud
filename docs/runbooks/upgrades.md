@@ -134,6 +134,9 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
     key without one should add an authenticator before the upgrade.
   - Nobody resets their own password through `PUT /api/v1/users/{id}/password`; that is
     `PUT /api/v1/me/password`, with the current one.
+- Upgrading from 2.0.0-alpha.12 or older: a group's JVM flags may only set memory, garbage collection and a few named `-D`
+  settings (D-0328). An existing group with another flag keeps it until its next edit, which the API refuses with the
+  flag's name.
 - Upgrading a k3s install (`deploy/k3s/install.sh`) from 2.0.0-alpha.10 or older: Traefik's and the load balancer's
   Services no longer open node ports, which answered from the internet past `ufw` (D-0290). Kubernetes keeps the ports
   a Service already has, so close them once, after the upgrade:

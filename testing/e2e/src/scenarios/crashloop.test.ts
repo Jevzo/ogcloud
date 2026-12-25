@@ -49,8 +49,8 @@ test("a group whose servers keep crashing is paused until an admin resumes it", 
             memoryLimit: "1536Mi",
             cpuRequest: "100m",
           },
-          // The JVM refuses to start with an option it does not know.
-          jvmFlags: "-XX:+OgCloudE2eNoSuchOption",
+          // Java refuses to start with more heap at first than at most.
+          jvmFlags: "-Xms2G -Xmx1G",
         },
       },
       context.api,

@@ -61,13 +61,11 @@ class GroupAdministrationTest(
         oauth.call("POST", GROUPS, admin, create("Not A Label")).statusCode() shouldBe BAD_REQUEST
         val foreignImage = create(groupId(), image = "docker.io/evil/paper:latest")
         oauth.call("POST", GROUPS, admin, foreignImage).statusCode() shouldBe BAD_REQUEST
-        val quotedFlags =
-            mapOf(
-                "id" to groupId(),
-                "type" to "DYNAMIC",
-                "settings" to settings() + ("jvmFlags" to "-Dmotd='hello world'"),
-            )
-        oauth.call("POST", GROUPS, admin, quotedFlags).statusCode() shouldBe BAD_REQUEST
+        listOf("-Dfile.encoding='UTF 8'", "-Dmojang.sessionserver=https://attacker.example").forEach { flags ->
+            val group =
+                mapOf("id" to groupId(), "type" to "DYNAMIC", "settings" to settings() + ("jvmFlags" to flags))
+            oauth.call("POST", GROUPS, admin, group).statusCode() shouldBe BAD_REQUEST
+        }
     }
 
     @Test

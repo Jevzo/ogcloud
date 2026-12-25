@@ -404,7 +404,7 @@
       "imageHint": "A custom image instead of OgCloud's; it must start with a prefix the network allows.",
       "imageName": "Custom image",
       "jvmFlags": "JVM flags",
-      "jvmFlagsHint": "Added after the runtime's defaults, separated by spaces; each starts with a dash. The heap follows the memory limit unless a flag such as -Xmx sets it.",
+      "jvmFlagsHint": "Added after the runtime's defaults, separated by spaces: memory, garbage collection and a few named -D settings. The heap follows the memory limit unless a flag such as -Xmx sets it.",
       "maxInstances": "Most servers",
       "maxInstancesHint": "The autoscaler never runs more.",
       "memoryHint": "A Kubernetes quantity, such as 1536Mi or 2Gi.",
