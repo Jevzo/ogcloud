@@ -59,6 +59,26 @@ func read(t *testing.T, client *s3.Client, bucket, key string) []byte {
 	return content
 }
 
+// Its bucket is still empty then, which looks like one that lost everything (D-0298).
+func TestACopyWaitsUntilItsClusterIsRestored(t *testing.T) {
+	data, target, _ := buckets(t)
+	soon, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	// Another cluster's restore, whose name only begins the same.
+	if _, err := Restore(context.Background(), target, data, "ogcloud-22"); err != nil {
+		t.Fatal(err)
+	}
+	if err := AwaitRestore(soon, target, "ogcloud-2", 10*time.Millisecond); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("before its restore: %v, want it to wait", err)
+	}
+	if _, err := Restore(context.Background(), target, data, "ogcloud-2"); err != nil {
+		t.Fatal(err)
+	}
+	if err := AwaitRestore(context.Background(), target, "ogcloud-2", time.Hour); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestBackUpCopiesTemplatesPrunesCopiesLongGoneAndRestores(t *testing.T) {
 	ctx := context.Background()
 	data, target, client := buckets(t)
@@ -116,7 +136,7 @@ func TestBackUpCopiesTemplatesPrunesCopiesLongGoneAndRestores(t *testing.T) {
 	if !bytes.Equal(read(t, client, targetBucket, "templates/lobby/new.tar.gz"), replacement) {
 		t.Error("the new archive was not backed up")
 	}
-	restored, err := Restore(ctx, target, data)
+	restored, err := Restore(ctx, target, data, "ogcloud-2")
 	if err != nil || restored.Copied != 1 {
 		t.Fatalf("restore: %+v, %v", restored, err)
 	}
