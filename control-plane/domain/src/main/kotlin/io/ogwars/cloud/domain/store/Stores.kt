@@ -401,6 +401,19 @@ interface TotpStore {
         step: Long,
     ): Boolean
 
+    /** The keys stored secrets are encrypted under. */
+    fun keyIds(): Set<String>
+
+    /** Every enrollment whose secret is encrypted under another key than [keyId]. */
+    fun notUnder(keyId: String): List<StoredTotp>
+
+    /** Replaces the encrypted secret of [stored]; false when the enrollment was removed or started anew meanwhile. */
+    fun reseal(
+        stored: StoredTotp,
+        keyId: String,
+        encryptedSecret: ByteArray,
+    ): Boolean
+
     /** Records [step] as used if it is newer than the last one; false for a replayed code. */
     fun markUsed(
         userId: UUID,

@@ -105,7 +105,20 @@
       "properties": { "replicas": { "type": "integer", "minimum": 1 } }
     },
     "certManager": { "type": "object" },
-    "api": { "type": "object" },
+    "api": {
+      "type": "object",
+      "properties": {
+        "keys": {
+          "description": "Key ids, the one in use first (D-0330).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "signing": { "$ref": "#/definitions/keyIds" },
+            "totp": { "$ref": "#/definitions/keyIds" }
+          }
+        }
+      }
+    },
     "web": { "type": "object" },
     "controller": {
       "type": "object",
@@ -287,6 +300,12 @@
       "description": "In the cluster, or an external endpoint (D-0021).",
       "type": "object",
       "properties": { "inCluster": { "type": "boolean" } }
+    },
+    "keyIds": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^k[1-9][0-9]*$" }
     },
     "bedrockBuild": {
       "description": "A build in place of this release's (D-0284); needs both.",

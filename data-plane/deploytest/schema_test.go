@@ -17,6 +17,12 @@ func TestTheSchemaRefusesValuesOperatorsGotWrong(t *testing.T) {
 		"an origin with a path": {
 			[]string{"--set", "publicOrigin=https://cloud.example.com/app", "--set", "minecraft.eulaAccepted=true"}, "publicOrigin",
 		},
+		"no key in use": {
+			[]string{
+				"--set", "publicOrigin=https://cloud.example.com", "--set", "minecraft.eulaAccepted=true",
+				"--set-json", "api.keys.totp=[]",
+			}, "totp",
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := helmTemplate(t, nil, test.args...)

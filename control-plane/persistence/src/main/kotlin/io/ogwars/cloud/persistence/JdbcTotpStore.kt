@@ -62,6 +62,37 @@ class JdbcTotpStore(
             .param("step", step)
             .update() == 1
 
+    override fun keyIds(): Set<String> =
+        jdbc
+            .sql("select distinct key_id from web_user_totp")
+            .query { rs, _ -> rs.getString("key_id") }
+            .list()
+            .toSet()
+
+    override fun notUnder(keyId: String): List<StoredTotp> =
+        jdbc
+            .sql("select * from web_user_totp where key_id <> :keyId")
+            .param("keyId", keyId)
+            .query(TOTP)
+            .list()
+
+    override fun reseal(
+        stored: StoredTotp,
+        keyId: String,
+        encryptedSecret: ByteArray,
+    ): Boolean =
+        jdbc
+            .sql(
+                """
+                update web_user_totp set key_id = :keyId, secret_encrypted = :secret
+                where user_id = :userId and secret_encrypted = :stored
+                """.trimIndent(),
+            ).param("userId", stored.userId)
+            .param("stored", stored.encryptedSecret)
+            .param("keyId", keyId)
+            .param("secret", encryptedSecret)
+            .update() == 1
+
     override fun delete(userId: UUID) {
         jdbc.sql("delete from web_user_totp where user_id = :userId").param("userId", userId).update()
     }

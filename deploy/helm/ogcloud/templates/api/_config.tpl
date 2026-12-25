@@ -19,9 +19,9 @@ ogcloud:
         redirect-uri: {{ include "ogcloud.grafanaUrl" . }}/login/generic_oauth
     {{- end }}
     signing:
-      active-key-id: k1
+      active-key-id: {{ first .Values.api.keys.signing }}
     totp:
-      active-key-id: k1
+      active-key-id: {{ first .Values.api.keys.totp }}
   minecraft:
     eula-accepted: {{ .Values.minecraft.eulaAccepted }}
   groups:

@@ -14,8 +14,10 @@ import io.ogwars.cloud.domain.user.Base32
 import io.ogwars.cloud.domain.user.Totp
 import io.ogwars.cloud.domain.user.WebUser
 import io.ogwars.cloud.service.SecretGenerator
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.net.URLEncoder
+import java.security.GeneralSecurityException
 import java.time.Clock
 import java.util.Base64
 import java.util.UUID
@@ -40,6 +42,7 @@ class TotpService(
     private val properties: AuthProperties,
     private val clock: Clock,
 ) {
+    private val log = LoggerFactory.getLogger(javaClass)
     private val totp = Totp()
 
     fun isEnrolled(userId: UUID): Boolean = totps.find(userId)?.confirmedAt != null
@@ -93,6 +96,21 @@ class TotpService(
         require(verify(user.id, code)) { "Wrong code" }
         totps.delete(user.id)
     }
+
+    /** Keys that stored authenticators need and the API does not have. */
+    fun missingKeys(): Set<String> = totps.keyIds() - cipher.keyIds
+
+    /** Stores every authenticator under the active key, but for unreadable ones; returns how many moved. */
+    fun resealUnderActiveKey(): Int = totps.notUnder(cipher.activeKeyId).count(::reseal)
+
+    private fun reseal(stored: StoredTotp): Boolean =
+        try {
+            val sealed = cipher.seal(open(stored), context(stored.userId))
+            totps.reseal(stored, sealed.keyId, sealed.bytes)
+        } catch (e: GeneralSecurityException) {
+            log.error("The authenticator of user {} does not open under key {}", stored.userId, stored.keyId, e)
+            false
+        }
 
     private fun enrollment(
         username: String,

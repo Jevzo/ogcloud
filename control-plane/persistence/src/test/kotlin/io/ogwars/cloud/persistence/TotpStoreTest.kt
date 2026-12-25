@@ -48,4 +48,18 @@ class TotpStoreTest(
         totps.delete(userId)
         totps.find(userId) shouldBe null
     }
+
+    @Test
+    fun `a secret moves to another key unless the enrollment changed meanwhile`() {
+        totps.startEnrollment(enrollment)
+        totps.confirm(userId, NOW, step = 1)
+        val stored = totps.notUnder("k2").single()
+
+        totps.reseal(stored, "k2", byteArrayOf(4, 5)) shouldBe true
+        totps.reseal(stored, "k2", byteArrayOf(6)) shouldBe false
+
+        totps.find(userId) shouldBe stored.copy(keyId = "k2", encryptedSecret = byteArrayOf(4, 5))
+        totps.keyIds() shouldBe setOf("k2")
+        totps.notUnder("k2") shouldBe emptyList()
+    }
 }
