@@ -130,6 +130,15 @@ class OAuthHttp(
             .location()
     }
 
+    /** The answers to a sign-in from a page whose login session is over, sent as its form and as its script does. */
+    fun signInTooLate(): Pair<HttpResponse<String>, HttpResponse<String>> {
+        val browser = Browser()
+        val csrf = browser.csrf()
+        val login = form(listOf("username" to "steve", "password" to "irrelevant", "_csrf" to csrf))
+        browser.forget()
+        return browser.post("/login", login) to browser.postJson("/webauthn/authenticate/options", csrf)
+    }
+
     /** As [authorize] without a second factor, but the browser stays: its cookies still hold the login session. */
     fun signInBrowser(
         clientId: String,
@@ -444,6 +453,8 @@ class OAuthHttp(
             path: String,
             accessToken: String,
         ) = exchange(HttpRequest.newBuilder(uri(path)).header("Authorization", "Bearer $accessToken").GET())
+
+        fun forget() = cookies.clear()
 
         fun sessionId(): String =
             cookies[SESSION_COOKIE]?.let { String(Base64.getDecoder().decode(it)) } ?: error("No login session cookie")

@@ -5,6 +5,8 @@ import io.ogwars.cloud.api.auth.mfa.EnrollmentGate
 import io.ogwars.cloud.api.auth.mfa.MfaEndpoints
 import io.ogwars.cloud.api.auth.mfa.MfaGate
 import io.ogwars.cloud.api.auth.mfa.MfaRequirements
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
 import org.springframework.cache.support.NoOpCache
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -12,6 +14,7 @@ import org.springframework.core.annotation.Order
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
+import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.config.Customizer
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configurers.oauth2.server.authorization.OAuth2AuthorizationServerConfigurer
@@ -26,12 +29,14 @@ import org.springframework.security.oauth2.server.authorization.token.OAuth2Toke
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.access.AccessDeniedHandlerImpl
 import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler
 import org.springframework.security.web.authentication.HttpMessageConverterAuthenticationSuccessHandler
 import org.springframework.security.web.authentication.HttpStatusEntryPoint
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler
 import org.springframework.security.web.context.SecurityContextHolderFilter
+import org.springframework.security.web.csrf.CsrfException
 import org.springframework.security.web.savedrequest.CookieRequestCache
 import org.springframework.security.web.savedrequest.RequestCache
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
@@ -195,6 +200,7 @@ class SecurityConfiguration {
                 MfaGate(paths.matcher(HttpMethod.GET, LoginPages.ADD_PASSKEY_PAGE), mfa, resumed),
                 SecurityContextHolderFilter::class.java,
             ).formLogin { it.loginPage(LoginPages.LOGIN_PAGE).failureHandler(backToTheLoginPage()).permitAll() }
+            .exceptionHandling { it.accessDeniedHandler(::expiredPage) }
             // Spring's /logout reaches the web app, not the API (D-0098); the dashboard posts this one (D-0227).
             .logout {
                 it.logoutRequestMatcher(paths.matcher(HttpMethod.POST, LoginPages.LOGOUT_PATH))
@@ -226,6 +232,17 @@ class SecurityConfiguration {
             )
         }
 
+    /** A page's form whose token is no longer good starts over; its scripts get the status and read a new token. */
+    private fun expiredPage(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+        denied: AccessDeniedException,
+    ) = if (denied is CsrfException && FORMS.matches(request)) {
+        response.sendRedirect("${LoginPages.LOGIN_PAGE}?${LoginPages.EXPIRED}")
+    } else {
+        REFUSAL.handle(request, response, denied)
+    }
+
     /** The access token's permissions become authorities without a prefix, e.g. `groups:write` (D-0092). */
     @Bean
     fun jwtAuthenticationConverter(): JwtAuthenticationConverter =
@@ -240,6 +257,10 @@ class SecurityConfiguration {
 
     private companion object {
         const val API_PATHS = "/api"
+        val REFUSAL = AccessDeniedHandlerImpl()
+
+        // Browsers name HTML when they send a form; a script that names nothing takes anything.
+        val FORMS = MediaTypeRequestMatcher(MediaType.TEXT_HTML).apply { setIgnoredMediaTypes(setOf(MediaType.ALL)) }
         val UNUSED_ENDPOINTS =
             listOf(
                 OAuth2AuthorizationServerMetadataClaimNames.INTROSPECTION_ENDPOINT,
