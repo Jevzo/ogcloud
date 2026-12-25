@@ -58,7 +58,13 @@ type Producer struct {
 
 // NewProducer connects lazily; the first publish reaches the brokers.
 func NewProducer(s Settings) (*Producer, error) {
-	client, err := kgo.NewClient(append(s.options(), kgo.ProducerLinger(lingerTime), kgo.RecordDeliveryTimeout(publishTimeout))...)
+	client, err := kgo.NewClient(append(s.options(),
+		kgo.ProducerLinger(lingerTime),
+		kgo.RecordDeliveryTimeout(publishTimeout),
+		// Without it a record that may have reached a broker is waited for without limit. One that arrived after all is
+		// a duplicate, which consumers drop by its event id.
+		kgo.AllowIdempotentProduceCancellation(),
+	)...)
 	if err != nil {
 		return nil, fmt.Errorf("kafka producer: %w", err)
 	}

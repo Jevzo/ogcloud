@@ -20,7 +20,11 @@ import (
 	"github.com/jevzo/ogcloud/data-plane/pkg/valkeykeys"
 )
 
-const sentinelRefresh = 5 * time.Second
+const (
+	sentinelRefresh = 5 * time.Second
+	// valkey-go repeats a read for as long as its context lives, so during an outage each caller would wait for its end.
+	readTimeout = 2 * time.Second
+)
 
 // Settings reach a standalone Valkey, or the primary that Sentinel names when SentinelMaster is set (D-0048).
 type Settings struct {
@@ -79,6 +83,8 @@ func (s *Store) Close() { s.client.Close() }
 
 // Ping checks the connection, e.g. for readiness.
 func (s *Store) Ping(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, readTimeout)
+	defer cancel()
 	if err := s.client.Do(ctx, s.client.B().Ping().Build()).Error(); err != nil {
 		return fmt.Errorf("ping Valkey: %w", err)
 	}
@@ -126,6 +132,8 @@ func (s *Store) Session(ctx context.Context, playerUUID string) (*internalv1.Pla
 
 // SessionByName returns the session of the online player with name, ignoring case, or nil.
 func (s *Store) SessionByName(ctx context.Context, name string) (*internalv1.PlayerSession, error) {
+	ctx, cancel := context.WithTimeout(ctx, readTimeout)
+	defer cancel()
 	uuid, err := s.client.Do(ctx, s.client.B().Get().Key(valkeykeys.SessionName(name)).Build()).ToString()
 	if valkey.IsValkeyNil(err) {
 		return nil, nil
@@ -138,6 +146,8 @@ func (s *Store) SessionByName(ctx context.Context, name string) (*internalv1.Pla
 
 // ReadModel returns the stored bytes of a read model, or nil when there is none.
 func (s *Store) ReadModel(ctx context.Context, kind valkeykeys.ReadModelKind, id string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, readTimeout)
+	defer cancel()
 	encoded, err := s.client.Do(ctx, s.client.B().Get().Key(valkeykeys.ReadModel(kind, id)).Build()).AsBytes()
 	if valkey.IsValkeyNil(err) {
 		return nil, nil
@@ -150,6 +160,8 @@ func (s *Store) ReadModel(ctx context.Context, kind valkeykeys.ReadModelKind, id
 
 // recordsIn reads the records whose ids the set lists; keyOf turns an id into its record's key.
 func recordsIn[T proto.Message](ctx context.Context, s *Store, set string, keyOf func(string) string) ([]T, error) {
+	ctx, cancel := context.WithTimeout(ctx, readTimeout)
+	defer cancel()
 	ids, err := s.client.Do(ctx, s.client.B().Smembers().Key(set).Build()).AsStrSlice()
 	if err != nil {
 		return nil, fmt.Errorf("list %s: %w", set, err)
@@ -168,6 +180,8 @@ func readRecords[T proto.Message](ctx context.Context, s *Store, keys []string, 
 	if len(keys) == 0 {
 		return nil, nil
 	}
+	ctx, cancel := context.WithTimeout(ctx, readTimeout)
+	defer cancel()
 	commands := make(valkey.Commands, len(keys))
 	for i, key := range keys {
 		commands[i] = s.client.B().Hget().Key(key).Field(valkeykeys.FieldData).Build()

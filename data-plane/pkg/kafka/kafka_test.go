@@ -12,6 +12,7 @@ import (
 	"github.com/twmb/franz-go/pkg/kgo"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/jevzo/ogcloud/data-plane/internal/testdocker"
 	"github.com/jevzo/ogcloud/data-plane/internal/testkafka"
 	eventsv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/events/v1"
 )
@@ -47,6 +48,28 @@ func TestBroadcastsSeeNewRecordsOnEveryReplicaButNotOldOnes(t *testing.T) {
 		if got := await(t, replica, func() { publish(t, producer, topic, "new") }); got != "new" {
 			t.Errorf("replica saw %q first, want new", got)
 		}
+	}
+}
+
+func TestAPublishGivesUpOnABrokerThatStoppedAnswering(t *testing.T) {
+	broker := testkafka.Start(t, nil)
+	producer, err := NewProducer(Settings{Brokers: broker.Addresses, ClientID: "gateway"})
+	if err != nil {
+		t.Fatalf("NewProducer: %v", err)
+	}
+	defer producer.Close()
+	topic := "ogcloud.test.frozen"
+	broker.CreateTopic(t, topic)
+	if err := producer.Publish(context.Background(), topic, "k", command("before")); err != nil {
+		t.Fatalf("Publish: %v", err)
+	}
+	testdocker.Freeze(t, broker.Container)
+	started := time.Now()
+
+	err = producer.Publish(context.Background(), topic, "k", command("lost"))
+
+	if took := time.Since(started); err == nil || took > 2*publishTimeout {
+		t.Errorf("Publish = %v after %v", err, took)
 	}
 }
 
