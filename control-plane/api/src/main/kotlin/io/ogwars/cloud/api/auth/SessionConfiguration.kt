@@ -3,8 +3,7 @@ package io.ogwars.cloud.api.auth
 import io.ogwars.cloud.livestate.ValkeyConnections
 import io.ogwars.cloud.livestate.ValkeyKeys
 import io.ogwars.cloud.livestate.ValkeyProperties
-import io.ogwars.cloud.livestate.ValkeyTopology
-import io.lettuce.core.ReadFrom
+import io.lettuce.core.resource.ClientResources
 import org.springframework.beans.factory.config.BeanPostProcessor
 import org.springframework.boot.web.servlet.DelegatingFilterProxyRegistrationBean
 import org.springframework.context.annotation.Bean
@@ -24,15 +23,17 @@ import org.springframework.session.security.SpringSessionBackedSessionRegistry
 class SessionConfiguration {
     /** Built from `ogcloud.valkey.*`, so Sentinel, ACL and TLS settings live in one place. */
     @Bean
-    fun redisConnectionFactory(properties: ValkeyProperties): LettuceConnectionFactory {
+    fun redisConnectionFactory(
+        properties: ValkeyProperties,
+        resources: ClientResources,
+    ): LettuceConnectionFactory {
         val settings = properties.toSettings()
         val client =
             LettuceClientConfiguration
                 .builder()
                 .commandTimeout(settings.timeout)
                 .clientOptions(ValkeyConnections.clientOptions(settings))
-                // Naming where to read from makes Spring follow Sentinel's announcements (ValkeyConnections.open).
-                .apply { if (settings.topology is ValkeyTopology.Sentinel) readFrom(ReadFrom.UPSTREAM) }
+                .clientResources(resources)
                 .apply { if (settings.tls != null) useSsl() }
                 .build()
         val configuration = LettuceConnectionFactory.createRedisConfiguration(ValkeyConnections.uri(settings))

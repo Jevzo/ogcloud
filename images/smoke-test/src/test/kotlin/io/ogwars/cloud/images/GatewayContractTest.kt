@@ -39,6 +39,7 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
+import io.lettuce.core.resource.ClientResources
 import org.apache.kafka.clients.admin.AdminClient
 import org.apache.kafka.clients.admin.NewTopic
 import org.apache.kafka.clients.consumer.ConsumerConfig
@@ -257,9 +258,11 @@ class GatewayContractTest {
     }
 
     private fun seedValkey() {
+        val resources = ClientResources.create()
         val (client, connection) =
             ValkeyConnections.connect(
                 ValkeySettings(ValkeyTopology.Standalone(HostAndPort(valkey.host, valkey.getMappedPort(VALKEY_PORT)))),
+                resources,
             )
         connection.use {
             val readModels = ValkeyReadModelStore(it)
@@ -287,6 +290,7 @@ class GatewayContractTest {
             ValkeyServerStateStore(it).create(server) shouldBe true
         }
         client.shutdown()
+        resources.shutdown()
     }
 
     private fun createTopics() =

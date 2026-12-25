@@ -6,13 +6,11 @@ import io.ogwars.cloud.livestate.ValkeyTls
 import io.ogwars.cloud.service.TestTls
 import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.matchers.shouldBe
+import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.springframework.data.redis.connection.RedisPassword
-import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration
-import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory
 import org.springframework.data.redis.core.StringRedisTemplate
-import java.util.Optional
 import kotlin.time.Duration.Companion.seconds
 
 class SessionConfigurationTest {
@@ -26,6 +24,7 @@ class SessionConfigurationTest {
                     password = "s3cret",
                     tls = ValkeyTls(TestTls.certificate.toString()),
                 ),
+                mockk(),
             )
 
         val sentinels = factory.sentinelConfiguration
@@ -37,12 +36,7 @@ class SessionConfigurationTest {
     @Test
     fun `follows Sentinel to the new primary when the old one's machine goes silent`() {
         ValkeySentinelCluster().use { cluster ->
-            val built = SessionConfiguration().redisConnectionFactory(cluster.properties)
-            val reachable =
-                object : LettuceClientConfiguration by built.clientConfiguration {
-                    override fun getClientResources() = Optional.of(cluster.resources)
-                }
-            val factory = LettuceConnectionFactory(checkNotNull(built.sentinelConfiguration), reachable)
+            val factory = SessionConfiguration().redisConnectionFactory(cluster.properties, cluster.resources)
             factory.afterPropertiesSet()
             factory.start()
             try {

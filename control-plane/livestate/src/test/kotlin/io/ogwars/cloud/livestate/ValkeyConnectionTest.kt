@@ -64,6 +64,23 @@ class ValkeyConnectionTest {
         }
     }
 
+    // While Valkey's pods restart one after the other, a client may be connected to no Sentinel as the primary moves.
+    @Test
+    fun `finds the new primary although nobody announced it`() {
+        ValkeySentinelCluster().use { cluster ->
+            withConnection(cluster.properties.toSettings(), cluster.resources) { connection ->
+                connection.sync().set("probe", "ok".utf8())
+                cluster.silenceAnnouncements()
+
+                cluster.silencePrimary()
+
+                runBlocking {
+                    eventually(60.seconds) { connection.sync().set("after", "ok".utf8()) shouldBe "OK" }
+                }
+            }
+        }
+    }
+
     private fun withConnection(
         settings: ValkeySettings,
         resources: ClientResources = ClientResources.create(),

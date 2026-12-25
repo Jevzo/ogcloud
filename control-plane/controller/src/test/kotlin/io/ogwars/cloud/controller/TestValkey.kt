@@ -7,6 +7,7 @@ import io.ogwars.cloud.livestate.ValkeyConnections
 import io.ogwars.cloud.livestate.ValkeySettings
 import io.ogwars.cloud.livestate.ValkeyTopology
 import io.ogwars.cloud.livestate.valkeyContainer
+import io.lettuce.core.resource.ClientResources
 
 /** One Valkey per test JVM for service tests; each test flushes it first. */
 object TestValkey {
@@ -17,6 +18,7 @@ object TestValkey {
                 ValkeySettings(
                     ValkeyTopology.Standalone(HostAndPort(container.host, container.getMappedPort(VALKEY_PORT))),
                 ),
+                ClientResources.create(),
             ).second
     }
 

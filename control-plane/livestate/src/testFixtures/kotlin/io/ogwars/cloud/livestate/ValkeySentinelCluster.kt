@@ -18,9 +18,6 @@ class ValkeySentinelCluster : AutoCloseable {
     private val replica = server(REPLICA, "--replicaof", PRIMARY, "$VALKEY_PORT").apply { start() }
     private val sentinel = sentinel().apply { start() }
 
-    /** Clients see the servers under the names Sentinel gives them; this maps those to the ports Docker exposes. */
-    val resources: ClientResources = resources(PRIMARY to primary, REPLICA to replica)
-
     val properties =
         ValkeyProperties(
             sentinel =
@@ -34,9 +31,19 @@ class ValkeySentinelCluster : AutoCloseable {
             timeout = Duration.ofSeconds(2),
         )
 
+    /** Clients see the servers under the names Sentinel gives them; this maps those to the ports Docker exposes. */
+    val resources: ClientResources = resources(PRIMARY to primary, REPLICA to replica)
+
     /** The primary's machine loses its power: its connections stay open and nothing answers on them any more. */
     fun silencePrimary() {
         primary.dockerClient.pauseContainerCmd(primary.containerId).exec()
+    }
+
+    /** Clients hear nothing from the Sentinel any more, as while they are cut off from it; it still answers them. */
+    fun silenceAnnouncements() {
+        val cli = "valkey-cli --tls --insecure -p $SENTINEL_PORT --user $ADMIN --pass $PASSWORD".split(' ')
+        val result = sentinel.execInContainer(*cli.toTypedArray(), "ACL", "SETUSER", USER, "resetchannels")
+        check(result.stdout.trim() == "OK") { result }
     }
 
     override fun close() {
@@ -49,8 +56,8 @@ class ValkeySentinelCluster : AutoCloseable {
             servers.associate { (alias, server) ->
                 alias to LettuceHostAndPort.of(server.host, server.getMappedPort(VALKEY_PORT))
             }
-        return ClientResources
-            .builder()
+        return ValkeyConnections
+            .resources(properties.toSettings())
             .socketAddressResolver(
                 MappingSocketAddressResolver.create(DnsResolvers.UNRESOLVED) { exposed[it.hostText] ?: it },
             ).build()
@@ -114,6 +121,7 @@ class ValkeySentinelCluster : AutoCloseable {
         const val MASTER = "ogcloud"
         const val SENTINEL_PORT = 26379
         const val USER = "ogcloud"
+        const val ADMIN = "admin"
         const val PASSWORD = "s3cret"
         const val READABLE = 0b110_100_100
 
@@ -133,6 +141,7 @@ class ValkeySentinelCluster : AutoCloseable {
                 "sentinel auth-pass $MASTER $PASSWORD",
                 "user default off",
                 "user $USER on >$PASSWORD $DISCOVERY",
+                "user $ADMIN on >$PASSWORD allchannels +@all",
             )
         val TLS_ARGS =
             arrayOf(

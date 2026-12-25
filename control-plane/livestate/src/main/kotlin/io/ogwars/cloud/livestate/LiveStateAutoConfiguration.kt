@@ -13,6 +13,7 @@ import io.ogwars.cloud.domain.store.ServerStateStore
 import io.ogwars.cloud.domain.store.SessionStore
 import io.ogwars.cloud.domain.store.UnsavedWorldStore
 import io.lettuce.core.RedisClient
+import io.lettuce.core.resource.ClientResources
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
@@ -22,13 +23,17 @@ import org.springframework.context.annotation.Bean
 @EnableConfigurationProperties(ValkeyProperties::class)
 class LiveStateAutoConfiguration {
     @Bean(destroyMethod = "shutdown")
-    fun valkeyClient(properties: ValkeyProperties): RedisClient = ValkeyConnections.client(properties.toSettings())
+    fun valkeyResources(properties: ValkeyProperties): ClientResources =
+        ValkeyConnections.resources(properties.toSettings()).build()
+
+    @Bean(destroyMethod = "shutdown")
+    fun valkeyClient(
+        properties: ValkeyProperties,
+        resources: ClientResources,
+    ): RedisClient = ValkeyConnections.client(properties.toSettings(), resources)
 
     @Bean(destroyMethod = "close")
-    fun valkeyConnection(
-        client: RedisClient,
-        properties: ValkeyProperties,
-    ): ValkeyConnection = ValkeyConnections.open(client, properties.toSettings())
+    fun valkeyConnection(client: RedisClient): ValkeyConnection = ValkeyConnections.open(client)
 
     @Bean
     fun serverStateStore(valkey: ValkeyConnection): ServerStateStore = ValkeyServerStateStore(valkey)
