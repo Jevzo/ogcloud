@@ -320,12 +320,58 @@ func TestPlayersStayWhenTheLoadBalancerIsToldToStop(t *testing.T) {
 	}
 
 	_ = player.Close()
+	drained(t, l)
+}
+
+// drained waits until the load balancer holds no connection any more.
+func drained(t *testing.T, l *lb) {
+	t.Helper()
 	patient, cancel := context.WithTimeout(context.Background(), patience)
 	defer cancel()
 	l.server.Drain(patient)
 	if patient.Err() != nil {
-		t.Error("still waits although the player left")
+		t.Fatal("a connection was never let go")
 	}
+}
+
+func TestALoginThatIsDroppedAtOnceTakesNobodysPlace(t *testing.T) {
+	l := startLB(t, testOptions)
+	record, upstream := startProxy(t, "p-1")
+	record.MaxPlayers = 1
+	l.pool.Update(0, []*internalv1.ServerRecord{record}, network)
+	player := logIn(t, l)
+	proxy := <-upstream
+
+	_ = player.Close()
+	_ = proxy.conn.Close()
+
+	// Sooner than a login stops counting by itself.
+	for limit := time.Now().Add(patience); ; time.Sleep(10 * time.Millisecond) {
+		if _, err := l.pool.Select(time.Now()); err == nil {
+			return
+		}
+		if time.Now().After(limit) {
+			t.Fatal("an empty proxy stayed full")
+		}
+	}
+}
+
+func TestAClientThatHungUpWithoutReadingIsLetGo(t *testing.T) {
+	l := startLB(t, testOptions)
+	upstream := fakeProxy(t, l)
+	client := logIn(t, l)
+	proxy := <-upstream
+	go func() {
+		// More than the buffers in between hold, so the load balancer cannot hand it all over.
+		_, _ = proxy.conn.Write(make([]byte, 64*1024*1024))
+		_ = proxy.conn.Close()
+	}()
+
+	if err := client.(*net.TCPConn).CloseWrite(); err != nil {
+		t.Fatal(err)
+	}
+
+	drained(t, l)
 }
 
 // A connection that is closed with something unread is reset, which can cost the other side the last message.
@@ -339,7 +385,14 @@ func TestTheLastWordsArriveWhileTheClientStillSends(t *testing.T) {
 		if _, err := proxy.conn.Write([]byte("kicked")); err != nil {
 			t.Fatal(err)
 		}
-		_ = proxy.conn.Close()
+		// It reads on until the other side closed too: a reset here could overtake its own last words.
+		if err := proxy.conn.(*net.TCPConn).CloseWrite(); err != nil {
+			t.Fatal(err)
+		}
+		go func() {
+			_, _ = io.Copy(io.Discard, proxy.reader)
+			_ = proxy.conn.Close()
+		}()
 		return client, "kicked"
 	}
 	refused := func(t *testing.T) (net.Conn, string) {

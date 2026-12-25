@@ -30,9 +30,9 @@ var (
 func picks(pool *Pool, now time.Time, count int, tried ...string) []string {
 	var ids []string
 	for range count {
-		id, _, err := pool.Select(now, tried...)
-		if err != nil {
-			id = "-"
+		id := "-"
+		if login, err := pool.Select(now, tried...); err == nil {
+			id = login.id
 		}
 		ids = append(ids, id)
 	}
@@ -48,8 +48,8 @@ func TestADrainingProxyNeverTakesLogins(t *testing.T) {
 	}, network)
 
 	for range 5 {
-		if id, _, err := pool.Select(noon); err != nil || id != "p-2" {
-			t.Fatalf("selected %s, %v", id, err)
+		if got := picks(pool, noon, 1); got[0] != "p-2" {
+			t.Fatalf("selected %v", got)
 		}
 	}
 	if _, online, _ := pool.Status(); online != 90 {
@@ -138,18 +138,41 @@ func TestALoginStopsCountingWithoutHeartbeats(t *testing.T) {
 	}
 }
 
+func TestALoginThatEndedGivesItsPlaceBack(t *testing.T) {
+	records := []*internalv1.ServerRecord{proxyRecord("p-1", running, 98, 100)}
+	pool := NewPool()
+	pool.Update(0, records, network)
+	dropped, err := pool.Select(noon)
+	if err != nil {
+		t.Fatal(err)
+	}
+	taken := picks(pool, noon.Add(time.Millisecond), 1)
+	pool.Update(0, records, network)
+
+	pool.Ended(dropped)
+	pool.Ended(dropped)
+
+	taken = append(taken, picks(pool, noon.Add(time.Second), 2)...)
+	if want := []string{"p-1", "p-1", "-"}; !slices.Equal(taken, want) {
+		t.Errorf("picks %v, want %v", taken, want)
+	}
+}
+
 func TestAProxyThatDoesNotAnswerIsLeftOutForAWhile(t *testing.T) {
 	records := []*internalv1.ServerRecord{proxyRecord("p-1", running, 0, 100), proxyRecord("p-2", running, 90, 100)}
 	pool := NewPool()
 	pool.Update(0, records, network)
 
-	first := picks(pool, noon, 1)
-	pool.Unreachable("p-1", noon)
+	first, err := pool.Select(noon)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool.Unreachable(first, noon)
 	pool.Update(0, records, network)
 	left := picks(pool, noon.Add(unreachableFor-time.Second), 2)
 	back := picks(pool, noon.Add(unreachableFor), 1)
 
-	if got, want := slices.Concat(first, left, back), []string{"p-1", "p-2", "p-2", "p-1"}; !slices.Equal(got, want) {
+	if got, want := slices.Concat([]string{first.id}, left, back), []string{"p-1", "p-2", "p-2", "p-1"}; !slices.Equal(got, want) {
 		t.Errorf("picks %v, want %v", got, want)
 	}
 }
@@ -157,7 +180,11 @@ func TestAProxyThatDoesNotAnswerIsLeftOutForAWhile(t *testing.T) {
 func TestSilentProxiesAreAskedWhenNoOtherIsLeft(t *testing.T) {
 	pool := NewPool()
 	pool.Update(0, []*internalv1.ServerRecord{proxyRecord("p-1", running, 0, 100), proxyRecord("p-2", running, 100, 100)}, network)
-	pool.Unreachable("p-1", noon)
+	silent, err := pool.Select(noon)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool.Unreachable(silent, noon)
 
 	if got := picks(pool, noon, 1); got[0] != "p-1" {
 		t.Errorf("picked %v although only p-1 has room", got)
@@ -189,8 +216,8 @@ func TestARefreshReadBeforeARemovalCannotBringTheProxyBack(t *testing.T) {
 	pool.Update(staleRead, records, network)
 
 	for range 3 {
-		if id, _, err := pool.Select(noon); err != nil || id != "p-2" {
-			t.Fatalf("selected %s, %v", id, err)
+		if got := picks(pool, noon, 1); got[0] != "p-2" {
+			t.Fatalf("selected %v", got)
 		}
 	}
 	// A later read shows the drain itself, so the removal need not be remembered any longer.

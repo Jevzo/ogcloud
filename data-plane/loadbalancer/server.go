@@ -125,6 +125,9 @@ func (s *Server) accept(ctx context.Context, listener net.Listener, handle func(
 	for {
 		conn, err := listener.Accept()
 		if ctx.Err() != nil {
+			if err == nil {
+				_ = conn.Close()
+			}
 			return nil
 		}
 		if err != nil {
@@ -225,11 +228,12 @@ func (s *Server) login(
 		s.refuse(conn, outcomeUnsupported, unsupportedVersionMessage)
 		return
 	}
-	upstream, refusal := s.reachProxy(ctx, conn, raw)
+	upstream, taken, refusal := s.reachProxy(ctx, conn, raw)
 	if upstream == nil {
 		s.refuse(conn, refusal, noProxyMessage)
 		return
 	}
+	defer s.pool.Ended(taken)
 	defer func() { _ = upstream.Close() }()
 	if err := conn.SetDeadline(time.Time{}); err != nil {
 		return
@@ -242,25 +246,25 @@ func (s *Server) login(
 }
 
 // reachProxy hands the login to a proxy, one after the other until one takes it; without any it returns the outcome.
-func (s *Server) reachProxy(ctx context.Context, conn net.Conn, raw []byte) (net.Conn, string) {
+func (s *Server) reachProxy(ctx context.Context, conn net.Conn, raw []byte) (net.Conn, *Pick, string) {
 	var tried []string
 	for range maxProxiesAsked {
-		id, address, err := s.pool.Select(s.now(), tried...)
+		login, err := s.pool.Select(s.now(), tried...)
 		if err != nil {
 			break
 		}
-		upstream, err := s.handOver(ctx, conn, address, raw)
+		upstream, err := s.handOver(ctx, conn, login.address, raw)
 		if err == nil {
-			return upstream, ""
+			return upstream, login, ""
 		}
-		s.quiet.Warn(id, "proxy unreachable", "proxyId", id, "error", err)
-		s.pool.Unreachable(id, s.now())
-		tried = append(tried, id)
+		s.quiet.Warn(login.id, "proxy unreachable", "proxyId", login.id, "error", err)
+		s.pool.Unreachable(login, s.now())
+		tried = append(tried, login.id)
 	}
 	if len(tried) == 0 {
-		return nil, outcomeNoProxy
+		return nil, nil, outcomeNoProxy
 	}
-	return nil, outcomeDialFailed
+	return nil, nil, outcomeDialFailed
 }
 
 // handOver connects to a proxy and sends it the client's address and handshake.
@@ -326,6 +330,8 @@ func pipe(client net.Conn, fromClient io.Reader, upstream net.Conn) {
 		defer close(ended)
 		_, _ = io.Copy(upstream, fromClient)
 		hangUp(upstream)
+		// Whoever left may not read any more either, and must not keep the proxy's last words waiting.
+		_ = client.SetWriteDeadline(time.Now().Add(linger))
 	}()
 	_, _ = io.Copy(client, upstream)
 	hangUp(client)

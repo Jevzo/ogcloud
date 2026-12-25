@@ -70,8 +70,8 @@ func TestTheRefresherFollowsValkeyAndDropsLeavingProxiesAtOnce(t *testing.T) {
 		t.Errorf("status %v %d, proxies %v", settings, online, testutil.ToFloat64(metrics.proxies))
 	}
 	for range 3 {
-		if id, _, err := pool.Select(noon); err != nil || id != "p-2" {
-			t.Fatalf("selected %s, %v; the draining proxy must be gone before the next refresh", id, err)
+		if got := picks(pool, noon, 1); got[0] != "p-2" {
+			t.Fatalf("selected %v; the draining proxy must be gone before the next refresh", got)
 		}
 	}
 	select {
@@ -94,8 +94,8 @@ func TestAFailedReadKeepsTheProxies(t *testing.T) {
 	if err := refresher.Refresh(context.Background()); err == nil {
 		t.Error("the failure was not reported")
 	}
-	if id, _, err := pool.Select(noon); err != nil || id != "p-1" {
-		t.Errorf("selected %s, %v", id, err)
+	if got := picks(pool, noon, 1); got[0] != "p-1" {
+		t.Errorf("selected %v", got)
 	}
 }
 
