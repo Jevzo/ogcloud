@@ -3,7 +3,7 @@ package io.ogwars.cloud.controller.login
 import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.contracts.node.v1.ResolveLoginResponse
-import io.ogwars.cloud.controller.lifecycle.ServerEvents
+import io.ogwars.cloud.controller.consume.PlayerActivityHandler
 import io.ogwars.cloud.controller.readmodel.ReadModelMessages
 import io.ogwars.cloud.domain.permission.PermissionGroup
 import io.ogwars.cloud.domain.permission.PlayerRank
@@ -32,7 +32,6 @@ class LoginResolver(
     private val network: NetworkSettingsStore,
     private val sessions: SessionStore,
     private val readModels: ReadModelStore,
-    private val events: ServerEvents,
     private val clock: Clock,
 ) {
     fun resolve(
@@ -97,6 +96,18 @@ class LoginResolver(
         return player to (permissionGroups.find(player.rank.groupId)?.value ?: defaultGroup)
     }
 
+    /**
+     * Notes where [former] may still be connected. Those logins end once the new one is in ([PlayerActivityHandler]):
+     * its proxy may still refuse it, and a login must not wait for Kafka.
+     */
+    private fun noteReplaced(former: PlayerSession) {
+        val session = sessions.get(former.playerUuid) ?: return
+        val others = former.replacedProxyIds + former.proxyId - session.value.proxyId
+        if (others.isNotEmpty()) {
+            sessions.compareAndSet(session.revision, session.value.copy(replacedProxyIds = others))
+        }
+    }
+
     /** Writes the session and profile; null when only creating ([replace] false) and a session exists. */
     private fun open(
         player: Player,
@@ -109,11 +120,7 @@ class LoginResolver(
         val session =
             PlayerSession(player.uuid, player.name, proxyId, serverId, group.id, player.rankVersion, connectedAt)
         if (replace) {
-            sessions
-                .put(
-                    session,
-                )?.takeIf { it.proxyId != proxyId }
-                ?.let { events.loginReplaced(player.uuid, it.proxyId) }
+            sessions.put(session)?.let(::noteReplaced)
         } else if (!sessions.createIfAbsent(session)) {
             return null
         }

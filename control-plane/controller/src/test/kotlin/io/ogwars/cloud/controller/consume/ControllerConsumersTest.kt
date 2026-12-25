@@ -55,7 +55,7 @@ class ControllerConsumersTest {
             ServerCommandHandler(f.lifecycle, f.groupStore, f.servers),
             HeartbeatHandler(f.lifecycle),
             GameStateHandler(f.lifecycle),
-            PlayerActivityHandler(ValkeySessionStore(TestValkey.connection)),
+            PlayerActivityHandler(ValkeySessionStore(TestValkey.connection), f.events),
             snapshotHandler(),
             configHandler(),
             JobRequestedHandler {},
@@ -67,7 +67,7 @@ class ControllerConsumersTest {
         val readModels = ValkeyReadModelStore(TestValkey.connection)
         return PlayerSnapshotHandler(
             sessions,
-            LoginResolver(InMemoryPlayerStore(), permissionGroups, f.network, sessions, readModels, f.events, f.clock),
+            LoginResolver(InMemoryPlayerStore(), permissionGroups, f.network, sessions, readModels, f.clock),
         )
     }
 

@@ -73,6 +73,7 @@ internal object RecordCodec {
             .setRankVersion(session.rankVersion)
             .setConnectedAt(session.connectedAt.toTimestamp())
             .apply { session.serverSince?.let { setServerSince(it.toTimestamp()) } }
+            .addAllReplacedProxyIds(session.replacedProxyIds.map(UUID::toString))
             .build()
             .toByteArray()
 
@@ -91,6 +92,7 @@ internal object RecordCodec {
                 rankVersion = record.rankVersion,
                 connectedAt = record.connectedAt.toInstant(),
                 serverSince = if (record.hasServerSince()) record.serverSince.toInstant() else null,
+                replacedProxyIds = record.replacedProxyIdsList.map { it.storedUuid() }.toSet(),
             )
         }
 

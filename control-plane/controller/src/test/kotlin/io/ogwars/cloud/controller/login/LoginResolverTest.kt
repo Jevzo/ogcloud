@@ -33,7 +33,8 @@ class LoginResolverTest {
         )
     private val sessions = ValkeySessionStore(TestValkey.connection)
     private val readModels = ValkeyReadModelStore(TestValkey.connection)
-    private val resolver = LoginResolver(players, permissionGroups, f.network, sessions, readModels, f.events, f.clock)
+    private val resolver = LoginResolver(players, permissionGroups, f.network, sessions, readModels, f.clock)
+    private val activity = PlayerActivityHandler(sessions, f.events)
     private val player = UUID.randomUUID()
     private val proxyA = UUID.randomUUID()
 
@@ -88,7 +89,6 @@ class LoginResolverTest {
     @Test
     fun `a late disconnect from the old proxy keeps the session of a reconnect`() {
         val proxyB = UUID.randomUUID()
-        val activity = PlayerActivityHandler(sessions)
         val disconnectFromA: PlayerActivity = Events(f.clock).disconnected(player, proxyA)
 
         resolver.resolve(player, "Steve", proxyA)
@@ -99,15 +99,21 @@ class LoginResolverTest {
     }
 
     @Test
-    fun `a login on another proxy ends the one before`() {
+    fun `a login on another proxy ends the ones before, once the player is in`() {
         val proxyB = UUID.randomUUID()
+        val proxyC = UUID.randomUUID()
+        val events = Events(f.clock)
+        resolver.resolve(player, "Steve", proxyA)
+        resolver.resolve(player, "Steve", proxyA)
+        activity.handle(events.connected(player, proxyA))
 
-        resolver.resolve(player, "Steve", proxyA)
-        resolver.resolve(player, "Steve", proxyA)
-        f.events.replacedLogins shouldBe emptyList()
+        // B may still refuse the player, who then stays on A.
         resolver.resolve(player, "Steve", proxyB)
+        resolver.resolve(player, "Steve", proxyC)
+        f.events.replacedLogins shouldBe emptyList()
+        activity.handle(events.connected(player, proxyC))
 
-        f.events.replacedLogins shouldBe listOf(player to proxyA)
+        f.events.replacedLogins shouldBe listOf(player to proxyA, player to proxyB)
     }
 
     private fun maintenance(

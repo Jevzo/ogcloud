@@ -6,11 +6,13 @@ import io.ogwars.cloud.contracts.events.v1.PlayerActivity
 import io.ogwars.cloud.contracts.events.v1.PlayerActivity.ActivityCase
 import io.ogwars.cloud.contracts.toInstant
 import io.ogwars.cloud.controller.lifecycle.LifecycleService
+import io.ogwars.cloud.controller.lifecycle.ServerEvents
 import io.ogwars.cloud.domain.store.SessionStore
 import io.ogwars.cloud.livestate.toDomain
 import io.ogwars.cloud.messaging.NonRetryableEventException
 import io.ogwars.cloud.messaging.toUuid
 import org.springframework.stereotype.Component
+import java.time.Duration
 
 /** `ogcloud.node.heartbeat`: player counts and liveness; the first heartbeat makes a server RUNNING. */
 @Component
@@ -49,6 +51,7 @@ class GameStateHandler(
 @Component
 class PlayerActivityHandler(
     private val sessions: SessionStore,
+    private val events: ServerEvents,
 ) {
     fun handle(activity: PlayerActivity) {
         val player = activity.playerUuid.toUuid("player_uuid")
@@ -72,11 +75,19 @@ class PlayerActivityHandler(
 
             ActivityCase.DISCONNECTED -> {
                 val proxy = activity.disconnected.proxyId.toUuid("proxy_id")
+                val leftAt = activity.metadata.occurredAt.toInstant()
                 val session = sessions.get(player) ?: return
-                if (session.value.proxyId == proxy) sessions.remove(session)
+                // A login writes its session at once, so an older connection through the same proxy may end after it.
+                val newer = session.value.connectedAt.isAfter(leftAt.plus(CLOCK_SKEW))
+                if (session.value.proxyId == proxy && !newer) sessions.remove(session)
             }
 
-            ActivityCase.CONNECTED -> {}
+            ActivityCase.CONNECTED -> {
+                val session = sessions.get(player)?.value ?: return
+                if (session.proxyId == activity.connected.proxyId.toUuid("proxy_id")) {
+                    session.replacedProxyIds.forEach { events.loginReplaced(player, it) }
+                }
+            }
 
             ActivityCase.ACTIVITY_NOT_SET, null -> {
                 throw NonRetryableEventException("Activity of $player carries no activity")
@@ -86,5 +97,8 @@ class PlayerActivityHandler(
 
     private companion object {
         const val MAX_ATTEMPTS = 10
+
+        // The controller stamps the login, the gateway the end; nobody is back within a second.
+        val CLOCK_SKEW: Duration = Duration.ofSeconds(1)
     }
 }

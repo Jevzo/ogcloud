@@ -46,6 +46,8 @@ message PlayerSession {
   google.protobuf.Timestamp connected_at = 7;
   // When server_id last changed; unset while it dates from connected_at.
   google.protobuf.Timestamp server_since = 8;
+  // Other proxies that may still hold an earlier login of the player, which ends once this one is in (D-0325).
+  repeated string replaced_proxy_ids = 9;
 }
 
 // One sample of the network's load (key "history:load", a sorted set scored by time), kept 24
