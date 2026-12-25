@@ -117,21 +117,25 @@ run = "docker buildx bake -f images/docker-bake.json -f images/docker-bake.hcl -
 # Not part of `check`: it builds every image, boots the server images with OgCloud's plugins, starts the platform
 # images, runs the gateway contract test (T-0510) and scans them, which needs Docker and the network (D-0139).
 [tasks."check:images"]
-description = "Build every image, smoke- and contract-test them, and fail on critical CVEs"
+description = "Build every image, smoke- and contract-test them, and fail on known holes OgCloud can close"
 shell = "bash -c"
 env = { REGISTRY = "ogcloud-local", VERSION = "dev" }
 run = """
 set -euo pipefail
 mise run images:build
 ./gradlew :images:smoke-test:test -Pogcloud.smoke
-for image in api controller gateway loadbalancer template-loader bootstrap backup web geyser; do
-  trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 --quiet "$REGISTRY/$image:$VERSION"
+scan() { trivy image --ignore-unfixed --exit-code 1 --quiet "$@"; }
+for image in api controller gateway loadbalancer template-loader bootstrap backup; do
+  scan --severity HIGH,CRITICAL "$REGISTRY/$image:$VERSION"
 done
-# The server images' tags start with the platform's version. Only their system packages: holes in the jars are Mojang's,
-# PaperMC's or the loaders' to close (D-0307).
-servers=$(docker images --format '{% raw %}{{.Repository}}:{{.Tag}}{% endraw %}' | grep -E "^$REGISTRY/[^:]+:[^:]+-$VERSION$")
+# Caddy and Geyser come built, so only their next release closes a hole in them; the critical ones still fail (D-0339).
+for image in web geyser; do
+  scan --severity CRITICAL "$REGISTRY/$image:$VERSION"
+done
+# Of the server images and Geyser's only the system packages: holes in the jars are for those who make them (D-0307).
+servers=$(docker buildx bake -f images/docker-bake.json --print default 2>/dev/null | jq -er '.target[].tags[]')
 for image in $servers; do
-  trivy image --pkg-types os --severity CRITICAL --ignore-unfixed --exit-code 1 --quiet "$image"
+  scan --pkg-types os --severity HIGH,CRITICAL "$image"
 done
 """
 
