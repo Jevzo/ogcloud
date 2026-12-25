@@ -434,22 +434,34 @@ func TestTheServicesOwnSettingsMergeIntoTheCharts(t *testing.T) {
 	}
 }
 
-// Age alone does not bound a topic: a plugin may publish 12 MB a second (D-0116), and k3s's local volumes enforce no
-// size, so Kafka would fill the node's disk (D-0287).
 // A PostgreSQL machine that dies ends no connection, and the driver waits for an answer without limit by default: the
 // controller's loop that asked would stand still for good while the process keeps its Lease.
 func TestTheServicesGiveUpOnADeadDatabase(t *testing.T) {
 	objects := render(t, minikubeValues)
+	configOf := func(service string) map[string]any {
+		var config map[string]any
+		if err := yaml.Unmarshal([]byte(str(objects.find(t, "ConfigMap", service), "data", "application.yaml")), &config); err != nil {
+			t.Fatal(err)
+		}
+		return config
+	}
 	for _, service := range []string{"ogcloud-api", "ogcloud-controller"} {
-		config := str(objects.find(t, "ConfigMap", service), "data", "application.yaml")
+		url, _ := get(configOf(service), "spring", "datasource", "url").(string)
 		for _, option := range []string{"socketTimeout=60", "tcpKeepAlive=true"} {
-			if !strings.Contains(config, option) {
+			if !strings.Contains(url, option) {
 				t.Errorf("%s's JDBC URL lacks %s", service, option)
 			}
 		}
 	}
+	// A migration cut off after a minute would start over with every restart, for ever.
+	migrations, _ := get(configOf("ogcloud-api"), "spring", "flyway", "url").(string)
+	if !strings.Contains(migrations, "sslmode=verify-full") || strings.Contains(migrations, "socketTimeout") {
+		t.Errorf("migrations connect through %q", migrations)
+	}
 }
 
+// Age alone does not bound a topic: a plugin may publish 12 MB a second (D-0116), and k3s's local volumes enforce no
+// size, so Kafka would fill the node's disk (D-0287).
 func TestKafkaNeverOutgrowsItsVolume(t *testing.T) {
 	for _, values := range []string{hetznerValues, minikubeValues} {
 		t.Run(values, func(t *testing.T) {

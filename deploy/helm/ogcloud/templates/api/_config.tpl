@@ -3,6 +3,11 @@ spring:
   datasource:
     url: {{ include "ogcloud.jdbcUrl" . }}
     username: ogcloud_api
+  # Migrations have a connection of their own, without a query's time limit.
+  flyway:
+    url: {{ include "ogcloud.jdbcAddress" . }}
+    user: ogcloud_api
+    password: ${spring.datasource.password}
 ogcloud:
   web:
     trusted-proxies: {{ .Values.api.trustedProxies | squote }}
