@@ -53,7 +53,6 @@ class NpcHub<C>(
     private val managed = ConcurrentHashMap<String, ManagedNpc>()
     private val viewers = ConcurrentHashMap<UUID, Viewing<C>>()
     private val counts = ConcurrentHashMap<String, Pair<Int, Int>>()
-    private val lastClick = ConcurrentHashMap<UUID, Instant>()
     private val entityIds = AtomicInteger(FIRST_ENTITY_ID)
     private val log = System.getLogger(NpcHub::class.java.name)
 
@@ -70,6 +69,7 @@ class NpcHub<C>(
         val npcs: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
         @Volatile var prepared = false
+        var clickedAt: Instant? = null
     }
 
     /** The group's managed NPCs, as the commands list them. */
@@ -148,21 +148,32 @@ class NpcHub<C>(
     }
 
     fun left(player: UUID) {
-        viewers.remove(player)
-        lastClick.remove(player)
+        synchronized(lock) { viewers.remove(player) }
     }
 
-    /** A click on an entity; NPCs answer, with a short cooldown against double clicks. */
+    /**
+     * A click on an entity; NPCs answer to players who see them and stand close, since a modified client can click any
+     * id from anywhere. A short cooldown makes one click of the two packets some clients send.
+     */
     fun clicked(
         player: UUID,
         entityId: Int,
         rightClick: Boolean,
     ) {
         val npc = shown.values.firstOrNull { it.bodyId == entityId || entityId in it.lineIds } ?: return
+        if (synchronized(lock) { takesClick(player, npc) }) npc.spec.onClick(player, rightClick)
+    }
+
+    private fun takesClick(
+        player: UUID,
+        npc: ShownNpc,
+    ): Boolean {
+        val viewing = viewers[player]?.takeIf { npc.spec.id in it.npcs } ?: return false
+        if (npc.spec.location.distanceSquared(viewing.viewer.location) > CLICK_REACH * CLICK_REACH) return false
         val now = clock.instant()
-        val previous = lastClick.put(player, now)
-        if (previous != null && Duration.between(previous, now) < CLICK_COOLDOWN) return
-        npc.spec.onClick(player, rightClick)
+        val previous = viewing.clickedAt
+        viewing.clickedAt = now
+        return previous == null || Duration.between(previous, now) >= CLICK_COOLDOWN
     }
 
     /** Shows or replaces an NPC; runtime NPCs come through here too. */
@@ -334,6 +345,9 @@ class NpcHub<C>(
         private const val VIEW_DISTANCE = 48.0
         private const val LOOK_RADIUS = 8.0
         private const val LOOK_REACH = 6.0
+
+        // From feet to feet: the 5 blocks a creative player reaches, the eyes' height, and some lag.
+        private const val CLICK_REACH = 8.0
         private const val EYE_HEIGHT = 1.62
         private const val BODY_CENTER = 0.9
         private const val AIM_PRECISION = 0.97

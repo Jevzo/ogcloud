@@ -3,7 +3,6 @@ package io.ogwars.cloud.bukkit
 import io.ogwars.cloud.npc.NpcHub
 import com.github.retrooper.packetevents.event.PacketListener
 import com.github.retrooper.packetevents.event.PacketReceiveEvent
-import com.github.retrooper.packetevents.manager.server.ServerVersion
 import com.github.retrooper.packetevents.protocol.packettype.PacketType
 import com.github.retrooper.packetevents.protocol.player.InteractionHand
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientAttack
@@ -11,8 +10,9 @@ import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientIn
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientInteractEntity.InteractAction
 
 /**
- * Hands clicks on fake entities to the hub, each once: attacks are left clicks, the main hand's interactions right
- * clicks.
+ * Hands clicks on fake entities to the hub: attacks are left clicks, the main hand's interactions right clicks. Until
+ * 26.1 a right click is two packets, "at" a point and a plain one, of which the hub counts one; an armor stand, as the
+ * text lines are, gets only the first.
  */
 class NpcClicks(
     private val hub: NpcHub<*>,
@@ -27,20 +27,11 @@ class NpcClicks(
 
             PacketType.Play.Client.INTERACT_ENTITY -> {
                 val packet = WrapperPlayClientInteractEntity(event)
-                when {
-                    packet.action == InteractAction.ATTACK -> {
-                        hub.clicked(player, packet.entityId, rightClick = false)
-                    }
-
-                    packet.action == rightClickOn(event.serverVersion) && packet.hand == InteractionHand.MAIN_HAND -> {
-                        hub.clicked(player, packet.entityId, rightClick = true)
-                    }
+                val attack = packet.action == InteractAction.ATTACK
+                if (attack || packet.hand == InteractionHand.MAIN_HAND) {
+                    hub.clicked(player, packet.entityId, rightClick = !attack)
                 }
             }
         }
     }
-
-    /** Until 26.1 a right click is two packets, "at" a point and a plain one; since then it is the one "at" a point. */
-    private fun rightClickOn(server: ServerVersion) =
-        if (server.isNewerThanOrEquals(ServerVersion.V_26_1)) InteractAction.INTERACT_AT else InteractAction.INTERACT
 }
