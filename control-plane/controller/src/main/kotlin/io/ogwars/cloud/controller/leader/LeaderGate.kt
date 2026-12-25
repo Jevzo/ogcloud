@@ -1,6 +1,7 @@
 package io.ogwars.cloud.controller.leader
 
 import io.ogwars.cloud.controller.config.ControllerProperties
+import io.ogwars.cloud.controller.health.SchemaGate
 import io.fabric8.kubernetes.client.ConfigBuilder
 import io.fabric8.kubernetes.client.KubernetesClient
 import io.fabric8.kubernetes.client.KubernetesClientBuilder
@@ -23,7 +24,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Campaigns for the controller Lease and runs the [LeaderLoop]s and [LeaderService]s only while this replica leads. A replica that
- * loses the Lease stops its loops and campaigns again; stale writes are fenced by versions (D-0069).
+ * loses the Lease stops its loops and campaigns again; stale writes are fenced by versions (D-0069). It first campaigns
+ * once the schema is migrated.
  */
 @Component
 class LeaderGate(
@@ -32,12 +34,14 @@ class LeaderGate(
     private val loops: List<LeaderLoop>,
     private val services: List<LeaderService>,
     private val meters: MeterRegistry,
+    private val schema: SchemaGate,
 ) : SmartLifecycle {
     private val log = LoggerFactory.getLogger(javaClass)
     private val running = AtomicBoolean(false)
     private val leading = AtomicBoolean(false)
     private val lock = Any()
     private val stopping = Any()
+    private var waiting: AutoCloseable? = null
     private var election: CompletableFuture<*>? = null
     private var scheduler: ScheduledExecutorService? = null
 
@@ -73,11 +77,12 @@ class LeaderGate(
 
     override fun start() {
         running.set(true)
-        campaign()
+        waiting = schema.whenMigrated(::campaign)
     }
 
     override fun stop() {
         running.set(false)
+        waiting?.close()
         // The loops end first, since cancelling releases the Lease and a standby then takes over at once.
         stopLeading()
         // Outside of the lock: the elector calls back into the gate while it holds a lock of its own.

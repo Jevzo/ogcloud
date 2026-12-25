@@ -2,6 +2,8 @@ package io.ogwars.cloud.controller
 
 import io.ogwars.cloud.controller.config.ControllerProperties
 import io.ogwars.cloud.controller.config.LeaderElectionProperties
+import io.ogwars.cloud.controller.health.OPEN_SCHEMA_GATE
+import io.ogwars.cloud.controller.health.SchemaGate
 import io.ogwars.cloud.controller.leader.LeaderGate
 import io.ogwars.cloud.controller.leader.LeaderLoop
 import io.ogwars.cloud.controller.leader.LeaderService
@@ -9,6 +11,7 @@ import io.fabric8.kubernetes.client.KubernetesClient
 import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import kotlinx.coroutines.runBlocking
@@ -39,6 +42,23 @@ class LeaderGateTest {
         runBlocking { eventually(ELECTION_TIMEOUT) { leader.loop.runs.get() shouldBeGreaterThan 0 } }
 
         standby.loop.runs.get() shouldBe 0
+    }
+
+    @Test
+    fun `nobody campaigns before the schema is migrated`() {
+        var campaign: (() -> Unit)? = null
+        val schema =
+            SchemaGate {
+                campaign = it
+                AutoCloseable {}
+            }
+        val replica = Replica("old-schema", "a", schema = schema).also { gates += it }
+
+        replica.gate.start()
+        replica.gate.isLeader shouldBe false
+        campaign.shouldNotBeNull().invoke()
+
+        runBlocking { eventually(ELECTION_TIMEOUT) { replica.gate.isLeader shouldBe true } }
     }
 
     @Test
@@ -194,6 +214,7 @@ class LeaderGateTest {
         val loop: CountingLoop = CountingLoop(),
         services: List<LeaderService> = emptyList(),
         private val client: KubernetesClient = TestCluster.client(),
+        schema: SchemaGate = OPEN_SCHEMA_GATE,
     ) : AutoCloseable {
         val meters = SimpleMeterRegistry()
         val gate =
@@ -203,6 +224,7 @@ class LeaderGateTest {
                 listOf(loop),
                 services,
                 meters,
+                schema,
             )
 
         override fun close() {

@@ -1,6 +1,7 @@
 package io.ogwars.cloud.controller.consume
 
 import io.ogwars.cloud.controller.TestValkey
+import io.ogwars.cloud.controller.health.OPEN_SCHEMA_GATE
 import io.ogwars.cloud.controller.lifecycle.LifecycleFixture
 import io.ogwars.cloud.controller.login.LoginResolver
 import io.ogwars.cloud.controller.readmodel.InMemoryNpcStore
@@ -50,6 +51,7 @@ class ControllerConsumersTest {
         ControllerConsumers(
             components,
             template,
+            OPEN_SCHEMA_GATE,
             ServerCommandHandler(f.lifecycle, f.groupStore, f.servers),
             HeartbeatHandler(f.lifecycle),
             GameStateHandler(f.lifecycle, f.network),

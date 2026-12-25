@@ -78,8 +78,8 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
 
 ## OgCloud
 
-- The API runs the Flyway migrations when it starts (D-0009). The controller stays unready until the schema has the
-  version it was built for, so it never runs against an old schema.
+- The API runs the Flyway migrations when it starts (D-0009). A new controller stays unready, reads no events
+  and does not campaign to lead until the schema has the version it was built for, so it never runs against an old schema.
 - Every release brings new plugins, whose version is the release's, so the controller replaces each profile's servers
   through a rollout job (D-0079); the replacements also run the release's server images.
 - Upgrading from 2.0.0-alpha.1 or older moves every in-game text from `&` colour codes to the tag format (D-0200,
