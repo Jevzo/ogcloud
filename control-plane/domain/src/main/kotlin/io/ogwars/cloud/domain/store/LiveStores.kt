@@ -111,6 +111,9 @@ interface CrashFailureStore {
 
     fun failures(groupId: GroupId): List<Instant>
 
+    /** Forgets the failures; a latched pause stays. */
+    fun forget(groupId: GroupId)
+
     /** Latches the pause; it outlives the failure window. */
     fun pause(groupId: GroupId)
 

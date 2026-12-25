@@ -207,7 +207,10 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
 
         failures.pause(lobby)
         valkey.sync().pttl(ValkeyKeys.crashLoopPaused(lobby)) shouldBe -1L
+        failures.forget(lobby)
+        failures.failures(lobby) shouldBe emptyList()
         failures.isPaused(lobby) shouldBe true
+        failures.record(lobby, UUID(4, 4), NOW, Duration.ofMinutes(10))
         failures.clear(lobby)
         failures.isPaused(lobby) shouldBe false
         failures.failures(lobby) shouldBe emptyList()

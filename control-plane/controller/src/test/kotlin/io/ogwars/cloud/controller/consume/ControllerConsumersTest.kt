@@ -54,7 +54,7 @@ class ControllerConsumersTest {
             OPEN_SCHEMA_GATE,
             ServerCommandHandler(f.lifecycle, f.groupStore, f.servers),
             HeartbeatHandler(f.lifecycle),
-            GameStateHandler(f.lifecycle, f.network),
+            GameStateHandler(f.lifecycle),
             PlayerActivityHandler(ValkeySessionStore(TestValkey.connection)),
             snapshotHandler(),
             configHandler(),

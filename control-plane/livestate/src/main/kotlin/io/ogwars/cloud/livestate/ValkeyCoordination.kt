@@ -101,6 +101,10 @@ class ValkeyCrashFailureStore(
             .zrangeWithScores(ValkeyKeys.crashLoop(groupId), 0, -1)
             .map { Instant.ofEpochMilli(it.score.toLong()) }
 
+    override fun forget(groupId: GroupId) {
+        valkey.sync().del(ValkeyKeys.crashLoop(groupId))
+    }
+
     override fun pause(groupId: GroupId) {
         valkey.sync().set(ValkeyKeys.crashLoopPaused(groupId), PAUSED)
     }

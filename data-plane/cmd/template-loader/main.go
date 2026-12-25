@@ -30,8 +30,9 @@ import (
 )
 
 const (
-	component   = "template-loader"
-	loadTimeout = 10 * time.Minute
+	component = "template-loader"
+	// The controller ends a server that prepares for too long much earlier, and that is no crash of the server's (D-0324).
+	loadTimeout = time.Hour
 	// Only for an agent whose controller does not say yet: below the grace period all of them had then.
 	pushTimeout     = 80 * time.Second
 	maxExtractBytes = 64 << 30

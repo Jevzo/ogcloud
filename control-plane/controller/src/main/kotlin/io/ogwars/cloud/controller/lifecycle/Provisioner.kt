@@ -64,6 +64,10 @@ class Provisioner(
                 budget--
             } catch (e: PodRefusedException) {
                 refused += group.id
+                if (e.forGood) {
+                    cannotBuild(server, e)
+                    continue
+                }
                 if (refusals.refused(group.id, e.message.orEmpty())) {
                     log.warn("Kubernetes refuses servers of group {}; trying again: {}", group.id, e.message)
                 }
@@ -127,11 +131,15 @@ class Provisioner(
                 pods.delete(pod.metadata.name)
             }
         } catch (e: IllegalArgumentException) {
-            // A configuration the pod can never be built from: retrying would not help.
-            log.error("Cannot build a pod for server {}: {}", server.id, e.message)
-            lifecycle.stopNow(server.id, SYSTEM, "invalid configuration: ${e.message}")
+            cannotBuild(server, e)
         }
     }
+
+    /** Its group's configuration makes no pod, now or later. That counts as a crash, or it would go on for ever. */
+    private fun cannotBuild(
+        server: Server,
+        cause: RuntimeException,
+    ) = lifecycle.podEnded(server.id, PodEnd.FAILED, "cannot be built: ${cause.message}")
 
     private fun stopped(server: Server): Boolean {
         val state = servers.get(server.id)?.value?.state

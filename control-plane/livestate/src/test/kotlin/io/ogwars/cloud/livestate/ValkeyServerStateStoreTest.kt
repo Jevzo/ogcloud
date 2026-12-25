@@ -29,6 +29,8 @@ class ValkeyServerStateStoreTest : ValkeyTest() {
         players = 3,
         maxPlayers = 50,
         gameState = GameState.LOBBY,
+        gameStateAt = NOW.plusSeconds(1),
+        scaledDown = true,
         startedAt = NOW,
         lastHeartbeatAt = NOW.plusSeconds(5),
         host = "10.42.0.7",

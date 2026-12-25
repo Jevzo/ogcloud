@@ -13,10 +13,12 @@ import org.springframework.stereotype.Component
 import java.time.Duration
 import java.util.UUID
 
-/** Kubernetes answered and refused a pod or its volume, say because a quota is used up; [message] is its reason. */
+/** Kubernetes answered and refused a pod or its volume; [message] is its reason. */
 class PodRefusedException(
     message: String,
     cause: Throwable,
+    /** What was asked for is invalid, so asking again cannot help, unlike with a quota that is used up. */
+    val forGood: Boolean = false,
 ) : RuntimeException(message, cause)
 
 /** The pod operations the lifecycle needs. */
@@ -49,6 +51,9 @@ interface PodGateway {
 
     /** The group's pods, terminating ones included, read fresh like [list]. */
     fun listOf(groupId: GroupId): List<Pod>
+
+    /** The names of the nodes that take no new pods, because somebody is about to empty them. */
+    fun cordonedNodes(): Set<String>
 
     /** The controller's volume claims in the game namespace (STATIC groups). */
     fun listVolumeClaims(): List<PersistentVolumeClaim>
@@ -120,6 +125,14 @@ class FabricPodGateway(
             .list()
             .items
 
+    override fun cordonedNodes(): Set<String> =
+        client
+            .nodes()
+            .withField("spec.unschedulable", "true")
+            .list()
+            .items
+            .mapTo(HashSet()) { it.metadata.name }
+
     override fun listVolumeClaims(): List<PersistentVolumeClaim> =
         client
             .persistentVolumeClaims()
@@ -147,10 +160,11 @@ class FabricPodGateway(
 
     // Without a status the API server never answered, which says nothing about this pod.
     private fun KubernetesClientException.asRefusal(): RuntimeException =
-        status?.message?.let { PodRefusedException(it, this) } ?: this
+        status?.message?.let { PodRefusedException(it, this, forGood = status.reason == INVALID) } ?: this
 
     private companion object {
         const val ALREADY_EXISTS = "AlreadyExists"
+        const val INVALID = "Invalid"
         const val NOT_FOUND = 404
     }
 }

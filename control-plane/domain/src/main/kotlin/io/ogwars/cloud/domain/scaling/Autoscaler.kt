@@ -114,8 +114,8 @@ class Autoscaler {
     ): List<ScalingDecision> {
         val scaling = group.scaling
         val running = servers.filter { it.state == ServerState.RUNNING }
-        // A roll stops the ones it drains again at once, so they neither come back nor take a slot (D-0300).
-        val draining = if (rolling) emptyList() else servers.filter { it.state == ServerState.DRAINING }
+        // Only the autoscaler's own scale-downs come back; the others leave for good and take no slot (D-0300, D-0324).
+        val draining = if (rolling) emptyList() else servers.filter { it.scaledDown }
         val pending = servers.count { it.state.isPending }
         val totalActive = running.size + pending + draining.size
 
@@ -134,8 +134,7 @@ class Autoscaler {
             return undrained + started
         }
 
-        val ratio = loadRatio(running, group) ?: return emptyList()
-        if (ratio > scaling.scaleUpThreshold) {
+        if (needsMore(running, pending, group)) {
             val candidate = draining.firstOrNull()
             return when {
                 candidate != null -> listOf(ScalingDecision.Undrain(candidate.id, ScalingReason.LOAD))
@@ -143,11 +142,8 @@ class Autoscaler {
                 else -> emptyList()
             }
         }
-        if (ratio < scaling.scaleDownThreshold && running.size > scaling.minOnline) {
-            val quietest = running.minBy { it.players }
-            return listOf(ScalingDecision.Drain(quietest.id, ScalingReason.SCALE_DOWN))
-        }
-        return emptyList()
+        if (surplus(running, group) == 0) return emptyList()
+        return listOf(ScalingDecision.Drain(running.minBy { it.players }.id, ScalingReason.SCALE_DOWN))
     }
 
     private fun decideDynamic(
@@ -166,35 +162,51 @@ class Autoscaler {
             return List(toStart) { ScalingDecision.Start(ScalingReason.MIN_ONLINE) }
         }
 
-        val ratio = loadRatio(lobbies, group) ?: return emptyList()
-        if (ratio > scaling.scaleUpThreshold) {
-            return if (totalActive <
-                scaling.maxInstances
-            ) {
+        if (needsMore(lobbies, pending, group)) {
+            return if (totalActive < scaling.maxInstances) {
                 listOf(ScalingDecision.Start(ScalingReason.LOAD))
             } else {
                 emptyList()
             }
         }
-        if (ratio < scaling.scaleDownThreshold) {
-            val surplus = lobbies.size - scaling.minOnline
-            // The youngest empty lobbies go first.
-            return lobbies
-                .filter { it.players == 0 }
-                .sortedByDescending { it.startedAt }
-                .take(maxOf(surplus, 0))
-                .map { ScalingDecision.Drain(it.id, ScalingReason.SCALE_DOWN) }
-        }
-        return emptyList()
+        // The youngest empty lobbies go first.
+        return lobbies
+            .filter { it.players == 0 }
+            .sortedByDescending { it.startedAt }
+            .take(surplus(lobbies, group))
+            .map { ScalingDecision.Drain(it.id, ScalingReason.SCALE_DOWN) }
     }
 
-    /** Players per available slot, or null when there is no running capacity to measure. */
-    private fun loadRatio(
-        servers: List<Server>,
+    /** Servers on their way count as room, or a slow start would bring another one with every cooldown. */
+    private fun needsMore(
+        running: List<Server>,
+        pending: Int,
         group: Group,
-    ): Double? {
-        if (servers.isEmpty()) return null
-        val capacity = servers.size * group.scaling.playersPerServer
-        return servers.sumOf { it.players }.toDouble() / capacity
+    ): Boolean = load(running, running.size + pending, group) > group.scaling.scaleUpThreshold
+
+    /**
+     * How many of [running] the group can do without. The others' load stays below the middle of both thresholds, so
+     * that no new server starts right after (D-0324).
+     */
+    private fun surplus(
+        running: List<Server>,
+        group: Group,
+    ): Int {
+        val scaling = group.scaling
+        if (load(running, running.size, group) >= scaling.scaleDownThreshold) return 0
+        val middle = (scaling.scaleDownThreshold + scaling.scaleUpThreshold) / 2
+        val most = maxOf(running.size - scaling.minOnline, 0)
+        return (most downTo 1).firstOrNull { load(running, running.size - it, group) <= middle } ?: 0
+    }
+
+    /** The players of [running] per slot if [servers] took them; without servers there is nothing to measure. */
+    private fun load(
+        running: List<Server>,
+        servers: Int,
+        group: Group,
+    ): Double {
+        val players = running.sumOf { it.players }
+        if (servers == 0) return if (players == 0) 0.0 else Double.POSITIVE_INFINITY
+        return players.toDouble() / (servers * group.scaling.playersPerServer)
     }
 }

@@ -6,6 +6,7 @@ import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.group.scaling
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
@@ -41,7 +42,9 @@ class AutoscalerLoopTest {
 
     @Test
     fun `the cooldown holds back the next start until it expires`() {
-        val group = group(id = unique("load"), scaling = scaling(min = 1, cooldown = Duration.ofSeconds(60)))
+        // More players than two servers hold, so the first start is not enough.
+        val scaling = scaling(min = 1, players = 10, cooldown = Duration.ofSeconds(60))
+        val group = group(id = unique("load"), scaling = scaling)
         val f = LifecycleFixture(listOf(group))
         running(f, group, players = 45)
 
@@ -53,6 +56,29 @@ class AutoscalerLoopTest {
 
         afterCooldown shouldBe 2
         f.servers.listByGroup(group.id).size shouldBe 3
+    }
+
+    @Test
+    fun `drains and undrains are carried out, and an admin's stop is not taken back (D-0324)`() {
+        val scaling = scaling(min = 1, max = 3, players = 10, cooldown = Duration.ofSeconds(60))
+        val group = group(GroupType.PROXY, id = unique("proxy"), scaling = scaling)
+        val f = LifecycleFixture(listOf(group))
+        val busy = running(f, group, players = 2)
+        val quiet = running(f, group, players = 1)
+
+        loop(f).runOnce()
+        f.state(quiet) shouldBe ServerState.DRAINING
+
+        f.lifecycle.heartbeat(busy, players = 9, maxPlayers = 10, at = f.clock.instant())
+        f.clock.advance(Duration.ofSeconds(61))
+        loop(f).runOnce()
+        f.state(quiet) shouldBe ServerState.RUNNING
+
+        f.lifecycle.stop(quiet, ACTOR, "admin")
+        f.clock.advance(Duration.ofSeconds(61))
+        loop(f).runOnce()
+        f.state(quiet) shouldBe ServerState.DRAINING
+        f.servers.listByGroup(group.id).count { it.value.state == ServerState.REQUESTED } shouldBe 1
     }
 
     @Test

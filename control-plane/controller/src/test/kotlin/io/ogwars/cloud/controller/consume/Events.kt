@@ -45,6 +45,7 @@ class Events(
     fun heartbeat(
         serverId: UUID,
         players: Int,
+        gameState: GameState = GameState.GAME_STATE_UNSPECIFIED,
     ): NodeHeartbeat =
         NodeHeartbeat
             .newBuilder()
@@ -52,6 +53,7 @@ class Events(
             .setServerId(serverId.toString())
             .setPlayers(players)
             .setMaxPlayers(MAX_PLAYERS)
+            .setGameState(gameState)
             .build()
 
     fun gameState(

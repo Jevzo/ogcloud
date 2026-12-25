@@ -6,7 +6,6 @@ import io.ogwars.cloud.contracts.events.v1.PlayerActivity
 import io.ogwars.cloud.contracts.events.v1.PlayerActivity.ActivityCase
 import io.ogwars.cloud.contracts.toInstant
 import io.ogwars.cloud.controller.lifecycle.LifecycleService
-import io.ogwars.cloud.domain.store.NetworkSettingsStore
 import io.ogwars.cloud.domain.store.SessionStore
 import io.ogwars.cloud.livestate.toDomain
 import io.ogwars.cloud.messaging.NonRetryableEventException
@@ -24,6 +23,7 @@ class HeartbeatHandler(
             heartbeat.players,
             heartbeat.maxPlayers,
             heartbeat.metadata.occurredAt.toInstant(),
+            heartbeat.gameState.toDomain(),
         )
     }
 }
@@ -32,13 +32,12 @@ class HeartbeatHandler(
 @Component
 class GameStateHandler(
     private val lifecycle: LifecycleService,
-    private val network: NetworkSettingsStore,
 ) {
     fun handle(event: GameStateChanged) {
         val state =
             event.gameState.toDomain()
                 ?: throw NonRetryableEventException("Game state of ${event.serverId} is unspecified")
-        lifecycle.gameStateChanged(event.serverId.toUuid("server_id"), state, network.load().value.defaultGroupId)
+        lifecycle.gameStateChanged(event.serverId.toUuid("server_id"), state, event.metadata.occurredAt.toInstant())
     }
 }
 

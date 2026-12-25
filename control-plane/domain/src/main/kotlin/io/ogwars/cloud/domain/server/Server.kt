@@ -40,6 +40,10 @@ data class Server(
     val players: Int = 0,
     val maxPlayers: Int = 0,
     val gameState: GameState? = if (groupType == GroupType.DYNAMIC) GameState.LOBBY else null,
+    /** When the server reported [gameState]; reports from before it are outdated. */
+    val gameStateAt: Instant? = null,
+    /** It drains because the autoscaler has too many, which alone may bring it back (D-0324). */
+    val scaledDown: Boolean = false,
     val startedAt: Instant? = null,
     val lastHeartbeatAt: Instant? = null,
     /** Pod address, known once the pod is scheduled. */
@@ -65,6 +69,7 @@ data class Server(
             state = target,
             stateSince = at,
             startedAt = if (target == ServerState.STARTING) at else startedAt,
+            scaledDown = false,
         )
     }
 

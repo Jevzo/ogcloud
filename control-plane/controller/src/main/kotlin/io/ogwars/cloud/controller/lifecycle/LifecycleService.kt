@@ -14,6 +14,7 @@ import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.server.ServerTransitions
 import io.ogwars.cloud.domain.store.GroupStore
+import io.ogwars.cloud.domain.store.NetworkSettingsStore
 import io.ogwars.cloud.domain.store.ServerStateStore
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -22,12 +23,12 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
-/** How a server's pod ended. */
+/** How a server ended. */
 enum class PodEnd {
-    /** The container exited cleanly or the pod was deleted. */
+    /** The container exited cleanly, or its pod was deleted, evicted or never got its node and files. */
     STOPPED,
 
-    /** The container failed; before RUNNING this counts towards the crash-loop breaker. */
+    /** The server failed by itself; before RUNNING this counts towards the crash-loop breaker (D-0324). */
     FAILED,
 }
 
@@ -39,6 +40,7 @@ enum class PodEnd {
 class LifecycleService(
     private val servers: ServerStateStore,
     private val groups: GroupStore,
+    private val network: NetworkSettingsStore,
     private val pods: PodGateway,
     private val events: ServerEvents,
     private val breaker: CrashLoopBreaker,
@@ -84,72 +86,74 @@ class LifecycleService(
         it.moveTo(ServerState.STARTING)?.copy(host = host, port = PodSpecBuilder.MINECRAFT_PORT)
     }
 
+    /** [gameState] is null when the node does not say; a DYNAMIC server's heals what a lost report left (D-0326). */
     fun heartbeat(
         id: UUID,
         players: Int,
         maxPlayers: Int,
         at: Instant,
+        gameState: GameState? = null,
     ) {
         val change =
             updater.update(id) { server ->
                 // Heartbeats on a partition stay ordered, but a redelivered old one must not roll the counts back.
                 if (server.lastHeartbeatAt?.isAfter(at) == true) return@update null
                 val alive =
-                    if (server.state ==
-                        ServerState.STARTING
-                    ) {
-                        server.transitionTo(ServerState.RUNNING, at)
-                    } else {
-                        server
-                    }
+                    if (server.state == ServerState.STARTING) server.transitionTo(ServerState.RUNNING, at) else server
                 alive
                     .takeIf { it.state == ServerState.RUNNING || it.state == ServerState.DRAINING }
                     ?.copy(players = players, maxPlayers = maxPlayers, lastHeartbeatAt = at)
             } ?: return
-        if (change.before.state != change.after.state) events.stateChanged(change, SYSTEM, "first heartbeat")
+        val (before, server) = change
+        if (before.state != server.state) {
+            events.stateChanged(change, SYSTEM, "first heartbeat")
+            if (!before.isRestored) breaker.started(server.groupId)
+        }
+        if (gameState != null && policy.isNews(server, gameState)) gameStateChanged(id, gameState, at)
     }
 
-    /** A DYNAMIC game reports its state; ENDING sends the players away and drains the server. */
+    /** A DYNAMIC game reported its state [at]; ENDING sends the players away and drains the server. */
     fun gameStateChanged(
         id: UUID,
         newState: GameState,
-        defaultGroupId: GroupId,
+        at: Instant,
     ) {
         val server = servers.get(id)?.value ?: return
         when (policy.gameStateAction(server, newState)) {
             GameStateAction.IGNORE -> {}
 
             GameStateAction.UPDATE -> {
-                updater.update(id) {
-                    it
-                        .takeIf { s ->
-                            s.gameState != newState
-                        }?.copy(gameState = newState)
-                }
+                record(id, newState, at)
             }
 
             GameStateAction.END_GAME -> {
-                endGame(server, defaultGroupId)
+                endGame(server, at)
             }
         }
     }
 
+    // Heartbeats and reports travel on topics of their own, so an older one may come last.
+    private fun record(
+        id: UUID,
+        gameState: GameState,
+        at: Instant,
+    ): ServerChange? =
+        updater.update(id) { server ->
+            server
+                .takeIf { it.gameState != gameState && it.gameStateAt?.isAfter(at) != true }
+                ?.copy(gameState = gameState, gameStateAt = at)
+        }
+
     // A retried ENDING still drains; only the transfer is not repeated.
     private fun endGame(
         server: Server,
-        defaultGroupId: GroupId,
+        at: Instant,
     ) {
-        val ended =
-            updater.update(server.id) {
-                it
-                    .takeIf { s ->
-                        s.gameState != GameState.ENDING
-                    }?.copy(gameState = GameState.ENDING)
-            }
-        if (ended !=
-            null
-        ) {
-            events.transferPlayers(server.id, policy.transferTarget(server, defaultGroupId), "game ended")
+        if (record(server.id, GameState.ENDING, at) != null) {
+            val target = policy.transferTarget(server, network.load().value.defaultGroupId)
+            events.transferPlayers(server.id, target, "game ended")
+        } else if (servers.get(server.id)?.value?.gameState != GameState.ENDING) {
+            return
         }
         drain(server.id, SYSTEM, "game ended")
     }
@@ -168,31 +172,48 @@ class LifecycleService(
         }
     }
 
+    /**
+     * [scaledDown] drains are the autoscaler's, which may take them back. Anybody else's stays, also when it comes on
+     * top of one of the autoscaler's (D-0324).
+     */
     fun drain(
         id: UUID,
         actor: Actor,
         reason: String,
+        scaledDown: Boolean = false,
     ) {
         val server = servers.get(id)?.value ?: return
         // A server whose group was deleted has nowhere to drain to.
         val group = groups.find(server.groupId)?.value
         when (if (group == null) DrainAction.STOP_NOW else policy.drainAction(server, group)) {
             DrainAction.STOP_NOW -> stopNow(id, actor, reason)
-            DrainAction.START_DRAINING -> transition(id, actor, reason) { it.moveTo(ServerState.DRAINING) }
+            DrainAction.DRAIN -> startDraining(id, actor, reason, scaledDown)
             DrainAction.IGNORE -> Unit
         }
+    }
+
+    private fun startDraining(
+        id: UUID,
+        actor: Actor,
+        reason: String,
+        scaledDown: Boolean,
+    ) {
+        val change =
+            updater.update(id) { server ->
+                if (server.state == ServerState.DRAINING) {
+                    server.takeIf { it.scaledDown && !scaledDown }?.copy(scaledDown = false)
+                } else {
+                    server.moveTo(ServerState.DRAINING)?.copy(scaledDown = scaledDown)
+                }
+            } ?: return
+        if (change.before.state != change.after.state) events.stateChanged(change, actor, reason)
     }
 
     fun undrain(
         id: UUID,
         actor: Actor,
         reason: String,
-    ) = transition(id, actor, reason) {
-        it
-            .takeIf { s ->
-                s.state == ServerState.DRAINING
-            }?.moveTo(ServerState.RUNNING)
-    }
+    ) = transition(id, actor, reason) { it.takeIf(Server::scaledDown)?.moveTo(ServerState.RUNNING) }
 
     /** Deletes the pod with its grace period, so a STATIC server can push its template (D-0042). */
     fun stopNow(

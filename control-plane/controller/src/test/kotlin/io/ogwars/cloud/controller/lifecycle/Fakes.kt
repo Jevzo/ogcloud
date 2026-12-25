@@ -56,6 +56,8 @@ class RecordingPodGateway : PodGateway {
     override fun listOf(groupId: GroupId): List<Pod> =
         list().filter { it.metadata.labels[PodLabels.GROUP] == groupId.value }
 
+    override fun cordonedNodes(): Set<String> = emptySet()
+
     override fun listVolumeClaims(): List<PersistentVolumeClaim> = claims.toList()
 
     override fun deleteVolumeClaim(name: String) {

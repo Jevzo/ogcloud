@@ -106,7 +106,7 @@ class PodWatcher(
         log.info("Node {} was cordoned; draining {} servers", node, onNode.size)
         onNode.forEach { pod ->
             val serverId = PodObservation.serverId(pod) ?: return@forEach
-            guarded(pod.metadata.name) { lifecycle.drain(serverId, SYSTEM, "node $node cordoned") }
+            guarded(pod.metadata.name) { lifecycle.drain(serverId, SYSTEM, "node $node is cordoned") }
         }
     }
 
@@ -118,7 +118,7 @@ class PodWatcher(
         try {
             action()
         } catch (e: Exception) {
-            log.error("Handling {} failed; the next resync retries", subject, e)
+            log.error("Handling {} failed; the next resync or reconciliation tries again", subject, e)
         }
     }
 

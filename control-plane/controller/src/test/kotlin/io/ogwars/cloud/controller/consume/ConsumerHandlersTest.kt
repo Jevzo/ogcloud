@@ -29,7 +29,7 @@ class ConsumerHandlersTest {
     private val sessions = ValkeySessionStore(TestValkey.connection)
     private val commands = ServerCommandHandler(f.lifecycle, f.groupStore, f.servers)
     private val heartbeats = HeartbeatHandler(f.lifecycle)
-    private val gameStates = GameStateHandler(f.lifecycle, f.network)
+    private val gameStates = GameStateHandler(f.lifecycle)
     private val activity = PlayerActivityHandler(sessions)
 
     @Test
@@ -131,6 +131,56 @@ class ConsumerHandlersTest {
             .get(id)
             ?.value
             ?.gameState shouldBe DomainGameState.INGAME
+        gameStates.handle(events.gameState(id, GameState.GAME_STATE_ENDING))
+
+        f.events.transfers shouldContainExactly listOf(id to TransferTarget.ToGroup(GroupId("lobby")))
+        f.state(id) shouldBe ServerState.DRAINING
+    }
+
+    @Test
+    fun `a game that began before the first heartbeat is no lobby`() {
+        val id = starting(bedwars)
+
+        gameStates.handle(events.gameState(id, GameState.GAME_STATE_INGAME))
+        heartbeats.handle(events.heartbeat(id, players = 8))
+
+        f.server(id).gameState shouldBe DomainGameState.INGAME
+        f.state(id) shouldBe ServerState.RUNNING
+    }
+
+    @Test
+    fun `heartbeats repair a lost game state, ENDING included (D-0326)`() {
+        val id = running(bedwars, players = 6)
+
+        heartbeats.handle(events.heartbeat(id, players = 6, GameState.GAME_STATE_INGAME))
+        f.server(id).gameState shouldBe DomainGameState.INGAME
+
+        repeat(2) { heartbeats.handle(events.heartbeat(id, players = 6, GameState.GAME_STATE_ENDING)) }
+        f.events.transfers shouldContainExactly listOf(id to TransferTarget.ToGroup(GroupId("lobby")))
+        f.state(id) shouldBe ServerState.DRAINING
+    }
+
+    @Test
+    fun `a report from before the known game state changes nothing`() {
+        val id = running(bedwars, players = 6)
+        val early = events.heartbeat(id, players = 6, GameState.GAME_STATE_LOBBY)
+        val ending = events.gameState(id, GameState.GAME_STATE_ENDING)
+        f.clock.advance(Duration.ofSeconds(1))
+        gameStates.handle(events.gameState(id, GameState.GAME_STATE_INGAME))
+
+        heartbeats.handle(early)
+        gameStates.handle(ending)
+
+        f.server(id).gameState shouldBe DomainGameState.INGAME
+        f.state(id) shouldBe ServerState.RUNNING
+        f.events.transfers shouldBe emptyList()
+    }
+
+    @Test
+    fun `a game that ends on a draining server sends its players away`() {
+        val id = running(bedwars, players = 6)
+        commands.handle(events.stop(id))
+
         gameStates.handle(events.gameState(id, GameState.GAME_STATE_ENDING))
 
         f.events.transfers shouldContainExactly listOf(id to TransferTarget.ToGroup(GroupId("lobby")))

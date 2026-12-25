@@ -34,8 +34,8 @@ class LifecycleFixture(
     val groupStore = InMemoryGroupStore(groups)
     val network = InMemoryNetworkSettingsStore(settings(eulaAccepted, maintenance))
     val policy = LifecyclePolicy(properties.timeouts)
-    val breaker = CrashLoopBreaker(failures, CrashLoopPolicy(properties.crashLoop), properties, events, clock)
-    val lifecycle = LifecycleService(servers, groupStore, pods, events, breaker, policy, clock)
+    val breaker = CrashLoopBreaker(failures, CrashLoopPolicy(properties.crashLoop), events, clock)
+    val lifecycle = LifecycleService(servers, groupStore, network, pods, events, breaker, policy, clock)
     val builder =
         PodSpecBuilder(
             PodProperties("ghcr.io/jevzo/ogcloud", "2.0.0", "ogcloud-gateway.ogcloud.svc:9443"),

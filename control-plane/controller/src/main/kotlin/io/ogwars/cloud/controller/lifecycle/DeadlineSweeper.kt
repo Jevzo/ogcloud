@@ -2,6 +2,7 @@ package io.ogwars.cloud.controller.lifecycle
 
 import io.ogwars.cloud.controller.config.LifecycleProperties
 import io.ogwars.cloud.controller.kube.PodGateway
+import io.ogwars.cloud.controller.kube.PodObservation
 import io.ogwars.cloud.controller.leader.LeaderLoop
 import io.ogwars.cloud.controller.leader.LeaderService
 import io.ogwars.cloud.controller.leader.forEachGuarded
@@ -16,6 +17,7 @@ import io.ogwars.cloud.domain.server.TransferTarget
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.NetworkSettingsStore
 import io.ogwars.cloud.domain.store.ServerStateStore
+import io.fabric8.kubernetes.api.model.Pod
 import io.micrometer.core.instrument.Counter
 import io.micrometer.core.instrument.MeterRegistry
 import org.slf4j.LoggerFactory
@@ -172,7 +174,8 @@ class DeadlineSweeper(
 
     /**
      * A server that never became healthy, or whose pod will not terminate, is forgotten. Only the latter's pod is forced
-     * away: Kubernetes would forget the former's while its containers still use a STATIC group's volume.
+     * away: Kubernetes would forget the former's while its containers still use a STATIC group's volume. Only a server
+     * that hung while starting failed by itself: before, it waits for a node, images and its files (D-0324).
      */
     private fun cleanUp(
         server: Server,
@@ -180,19 +183,25 @@ class DeadlineSweeper(
     ) {
         val stopping = server.state == ServerState.STOPPING
         if (stopping && stillStopping(server)) return
+        val cause =
+            when (server.state) {
+                ServerState.REQUESTED -> refusals.of(server.groupId)
+                ServerState.PREPARING -> podOf(server)?.let(PodObservation::waitingFor)
+                else -> null
+            }
         pods.delete(server.podName, if (stopping) Duration.ZERO else null)
-        val failedStart = server.state == ServerState.PREPARING || server.state == ServerState.STARTING
-        val refused = if (server.state == ServerState.REQUESTED) refusals.of(server.groupId) else null
-        val why = refused?.let { "$reason: $it" } ?: reason
-        lifecycle.podEnded(server.id, if (failedStart) PodEnd.FAILED else PodEnd.STOPPED, why)
+        val end = if (server.state == ServerState.STARTING) PodEnd.FAILED else PodEnd.STOPPED
+        lifecycle.podEnded(server.id, end, cause?.let { "$reason: $it" } ?: reason)
     }
+
+    private fun podOf(server: Server): Pod? = pods.listOf(server.groupId).find { it.metadata.name == server.podName }
 
     /**
      * Force would cut off the push of a STATIC server (D-0320), so a pod keeps the grace Kubernetes gave it, and one
      * whose delete never arrived gets it now.
      */
     private fun stillStopping(server: Server): Boolean {
-        val pod = pods.listOf(server.groupId).find { it.metadata.name == server.podName } ?: return false
+        val pod = podOf(server) ?: return false
         val until = pod.metadata.deletionTimestamp?.let(Instant::parse)
         if (until == null) pods.delete(server.podName)
         return until == null || until.isAfter(clock.instant())

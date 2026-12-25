@@ -30,6 +30,8 @@ internal object RecordCodec {
             .setPlayers(server.players)
             .setMaxPlayers(server.maxPlayers)
             .setDisplayName(server.displayName)
+            .setScaledDown(server.scaledDown)
+            .apply { server.gameStateAt?.let { setGameStateAt(it.toTimestamp()) } }
             .apply { server.startedAt?.let { setStartedAt(it.toTimestamp()) } }
             .apply { server.lastHeartbeatAt?.let { setLastHeartbeatAt(it.toTimestamp()) } }
             .build()
@@ -51,6 +53,8 @@ internal object RecordCodec {
                 players = record.players,
                 maxPlayers = record.maxPlayers,
                 gameState = record.gameState.toDomain(),
+                gameStateAt = if (record.hasGameStateAt()) record.gameStateAt.toInstant() else null,
+                scaledDown = record.scaledDown,
                 startedAt = if (record.hasStartedAt()) record.startedAt.toInstant() else null,
                 lastHeartbeatAt = if (record.hasLastHeartbeatAt()) record.lastHeartbeatAt.toInstant() else null,
                 host = record.host.ifEmpty { null },

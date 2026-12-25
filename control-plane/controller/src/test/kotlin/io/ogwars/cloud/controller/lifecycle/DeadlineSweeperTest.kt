@@ -4,10 +4,12 @@ import io.ogwars.cloud.controller.kube.PodGateway
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.group
+import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.server.TransferTarget
 import io.fabric8.kubernetes.api.model.PodBuilder
+import io.fabric8.kubernetes.api.model.PodStatusBuilder
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -26,9 +28,21 @@ class DeadlineSweeperTest {
     private val sweeper = sweeper()
 
     @Test
-    fun `a server stuck in PREPARING is removed and counts as a failed start`() {
+    fun `a server that got no node or files is removed, says why and is no crash (D-0324)`() {
         val id = f.request(bedwars)
         f.lifecycle.podCreated(id)
+        val server = f.server(id)
+        val pod = f.builder.pod(server, bedwars, checkNotNull(RuntimeProfile.find(bedwars.profileId)), bedwars.id)
+        pod.status =
+            PodStatusBuilder()
+                .addNewCondition()
+                .withType("PodScheduled")
+                .withStatus("False")
+                .withReason("Unschedulable")
+                .withMessage("0/3 nodes are available")
+                .endCondition()
+                .build()
+        f.pods.create(pod)
         f.clock.advance(Duration.ofMinutes(4))
 
         sweeper.runOnce()
@@ -38,6 +52,23 @@ class DeadlineSweeperTest {
         f.pods.deleted
             .single()
             .second shouldBe null
+        f.events.transitions
+            .last()
+            .third shouldBe "stuck in PREPARING: Unschedulable: 0/3 nodes are available"
+        f.failures.failures(bedwars.id).size shouldBe 0
+    }
+
+    @Test
+    fun `a server that hangs while it starts counts as a failed start`() {
+        val id = f.request(bedwars)
+        f.lifecycle.podCreated(id)
+        f.lifecycle.podStarted(id, "10.42.0.7")
+        sweepWhile(
+            f.properties.timeouts.starting
+                .plusSeconds(2 * SWEEP_SECONDS),
+        ) {}
+
+        f.state(id) shouldBe null
         f.failures.failures(bedwars.id).size shouldBe 1
     }
 
