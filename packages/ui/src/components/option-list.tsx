@@ -207,7 +207,7 @@ export function MultiSelect<T extends string>({
             <span
               key={value}
               className={cn(
-                "inline-flex h-6 items-center gap-0.5 rounded-[calc(var(--radius-control)-3px)] bg-accent-soft pr-0.5 pl-2 font-label text-accent text-meta",
+                "inline-flex h-6 items-center gap-0.5 rounded-[calc(var(--radius-control)-3px)] bg-accent-soft pl-2 font-label text-accent text-meta",
                 mono && "font-mono",
               )}
             >
@@ -216,7 +216,7 @@ export function MultiSelect<T extends string>({
                 type="button"
                 aria-label={t("list.remove", { label: labelOf(value) })}
                 onClick={() => toggle(value)}
-                className="grid size-5 cursor-pointer place-items-center rounded-small hover:bg-accent/15"
+                className="grid size-6 cursor-pointer place-items-center rounded-small hover:bg-accent/15"
               >
                 <X aria-hidden="true" size={12} strokeWidth={2.25} />
               </button>

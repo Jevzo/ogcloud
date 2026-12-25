@@ -717,11 +717,7 @@ function Feedback() {
               Maintenance
             </Badge>
           </div>
-          <SaveBar
-            changes={changes}
-            onDiscard={() => setChanges(0)}
-            onSave={() => setChanges(0)}
-          />
+          <SaveBar changes={changes} onDiscard={() => setChanges(0)} />
         </div>
       </Card>
       <EmptyState

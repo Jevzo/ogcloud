@@ -12,16 +12,20 @@ export interface FieldControl {
 interface FieldProps {
   label: ReactNode;
   hint?: ReactNode;
-  error?: ReactNode;
+  error?: ReactNode | undefined;
   className?: string;
   children: (control: FieldControl) => ReactNode;
 }
 
-/** A label, the control, then either its error or its help text, wired for screen readers. */
+/** A label, the control, then its error and its help text, which says how to put it right; wired for screen readers. */
 export function Field({ label, hint, error, className, children }: FieldProps) {
   const id = useId();
-  const messageId = `${id}-message`;
-  const message = error ?? hint;
+  const errorId = `${id}-error`;
+  const hintId = `${id}-hint`;
+  const describedBy = [
+    error === undefined ? [] : errorId,
+    hint === undefined ? [] : hintId,
+  ].flat();
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       <label htmlFor={id} className="font-label text-body">
@@ -29,22 +33,25 @@ export function Field({ label, hint, error, className, children }: FieldProps) {
       </label>
       {children({
         id,
-        "aria-describedby": message === undefined ? undefined : messageId,
+        "aria-describedby":
+          describedBy.length === 0 ? undefined : describedBy.join(" "),
         "aria-invalid": error === undefined ? undefined : true,
       })}
-      {error !== undefined ? (
+      {error === undefined ? null : (
         <span
-          id={messageId}
+          id={errorId}
+          role="alert"
           className="flex items-center gap-1.5 text-danger text-small"
         >
           <CircleAlert aria-hidden="true" size={14} className="shrink-0" />
           {error}
         </span>
-      ) : hint !== undefined ? (
-        <span id={messageId} className="text-small text-text-3">
+      )}
+      {hint === undefined ? null : (
+        <span id={hintId} className="text-small text-text-3">
           {hint}
         </span>
-      ) : null}
+      )}
     </div>
   );
 }

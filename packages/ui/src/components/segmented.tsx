@@ -4,11 +4,15 @@ import { cn } from "../lib/cn.ts";
 interface SegmentedProps<T extends string> {
   label: string;
   options: readonly { value: T; label: string }[];
-  value: T;
+  /** None while nothing is chosen yet. */
+  value: T | undefined;
   onValueChange: (value: T) => void;
   /** md stands as tall as the inputs beside it; sm fits a card's header, like a small button. */
   size?: "sm" | "md";
   className?: string;
+  id?: string;
+  "aria-describedby"?: string | undefined;
+  "aria-invalid"?: true | undefined;
 }
 
 const HEIGHTS = { sm: "h-button-sm", md: "h-control" } as const;
@@ -21,18 +25,20 @@ export function Segmented<T extends string>({
   onValueChange,
   size = "md",
   className,
+  ...control
 }: SegmentedProps<T>) {
   return (
     <ToggleGroup.Root
+      {...control}
       type="single"
       aria-label={label}
-      value={value}
+      value={value ?? ""}
       onValueChange={(next) =>
         next === "" ? undefined : onValueChange(next as T)
       }
       // The border keeps the track visible on the page background, which surface 3 nearly matches in light mode.
       className={cn(
-        "inline-flex w-fit shrink-0 items-stretch gap-0.5 rounded-control border border-border bg-surface-3 p-0.5",
+        "inline-flex w-fit shrink-0 items-stretch gap-0.5 rounded-control border border-border bg-surface-3 p-0.5 aria-invalid:border-danger",
         HEIGHTS[size],
         className,
       )}

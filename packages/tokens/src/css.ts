@@ -121,6 +121,7 @@ function staticTheme(): Declaration[] {
         `cubic-bezier(${x1}, ${y1}, ${x2}, ${y2})`,
       ],
     ),
+    ["--spacing", px(layout.spacingUnit)],
     ["--spacing-button-sm", px(buttonHeights.sm)],
     ["--spacing-button-lg", px(buttonHeights.lg)],
     ["--spacing-sidebar", px(layout.sidebarWidth)],

@@ -36,7 +36,7 @@ export function Tabs<T extends string>({
           <Primitive.Trigger
             key={tab.value}
             value={tab.value}
-            className="-mb-px cursor-pointer border-transparent border-b-2 px-3 pb-2 font-label text-text-2 outline-none hover:text-text focus-visible:text-text data-[state=active]:border-accent data-[state=active]:text-text"
+            className="-mb-px cursor-pointer border-transparent border-b-2 px-3 pb-2 rounded-control font-label text-text-2 hover:text-text data-[state=active]:border-accent data-[state=active]:text-text"
           >
             {tab.label}
           </Primitive.Trigger>
@@ -47,7 +47,9 @@ export function Tabs<T extends string>({
           key={tab.value}
           value={tab.value}
           {...(tab.keepMounted === true ? { forceMount: true } : {})}
-          className="outline-none data-[state=inactive]:hidden"
+          // No stop of its own: Radix makes one of it, and what it holds has its own.
+          tabIndex={undefined}
+          className="data-[state=inactive]:hidden"
         >
           {tab.content}
         </Primitive.Content>
