@@ -1,17 +1,14 @@
 package io.ogwars.cloud.livestate
 
-import io.ogwars.cloud.service.TestTls
+import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.assertions.throwables.shouldThrowAny
 import io.kotest.matchers.shouldBe
 import io.lettuce.core.resource.ClientResources
-import io.lettuce.core.resource.DnsResolvers
-import io.lettuce.core.resource.MappingSocketAddressResolver
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.testcontainers.containers.GenericContainer
-import org.testcontainers.containers.Network
-import org.testcontainers.containers.wait.strategy.Wait
-import org.testcontainers.utility.MountableFile
-import io.lettuce.core.internal.HostAndPort as LettuceHostAndPort
+import java.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 class ValkeyConnectionTest {
     @Test
@@ -50,91 +47,22 @@ class ValkeyConnectionTest {
     }
 
     @Test
-    fun `discovers the primary through a TLS Sentinel that requires the client's user`() {
-        Network.newNetwork().use { network ->
-            primary(network).use { primary ->
-                primary.start()
-                sentinel(network).use { sentinel ->
-                    sentinel.start()
-                    // Sentinel announces the primary by its network alias; map it to the port Docker exposes to the test.
-                    val resources =
-                        ClientResources
-                            .builder()
-                            .socketAddressResolver(
-                                MappingSocketAddressResolver.create(DnsResolvers.UNRESOLVED) { address ->
-                                    if (address.hostText == PRIMARY) {
-                                        LettuceHostAndPort.of(primary.host, primary.getMappedPort(VALKEY_PORT))
-                                    } else {
-                                        address
-                                    }
-                                },
-                            ).build()
-                    val settings =
-                        ValkeySettings(
-                            ValkeyTopology.Sentinel(
-                                MASTER,
-                                listOf(HostAndPort(sentinel.host, sentinel.getMappedPort(SENTINEL_PORT))),
-                            ),
-                            username = USER,
-                            password = PASSWORD,
-                            tls = ValkeyTls(TestTls.certificate.toString()),
-                        )
+    fun `follows Sentinel to the new primary when the old one's machine goes silent`() {
+        ValkeySentinelCluster().use { cluster ->
+            withConnection(cluster.properties.toSettings(), cluster.resources) { connection ->
+                connection.sync().set("probe", "ok".utf8())
+                connection.sync().get("probe")?.utf8() shouldBe "ok"
+                connection.sync().waitForReplication(1, REPLICATION_LIMIT.toMillis()) shouldBe 1
 
-                    withConnection(settings, resources) { connection ->
-                        connection.sync().set("probe", "ok".utf8())
-                        connection.sync().get("probe")?.utf8() shouldBe "ok"
-                    }
-                    resources.shutdown()
+                cluster.silencePrimary()
+
+                runBlocking {
+                    eventually(60.seconds) { connection.sync().set("after", "ok".utf8()) shouldBe "OK" }
                 }
+                connection.sync().get("probe")?.utf8() shouldBe "ok"
             }
         }
     }
-
-    /** TLS only, with the default user off, as the chart runs it (D-0041, D-0048). */
-    private fun primary(network: Network): GenericContainer<*> =
-        tlsContainer(network)
-            .withNetworkAliases(PRIMARY)
-            .withExposedPorts(VALKEY_PORT)
-            .withCommand(
-                "valkey-server",
-                *TLS_ARGS,
-                "--tls-port",
-                "$VALKEY_PORT",
-                "--user",
-                "default",
-                "off",
-                "--user",
-                USER,
-                "on",
-                ">$PASSWORD",
-                "~*",
-                "&*",
-                "+@all",
-            )
-
-    /** Clients log in to it with their own user, which may only discover the primary. */
-    private fun sentinel(network: Network): GenericContainer<*> =
-        tlsContainer(network)
-            .withExposedPorts(SENTINEL_PORT)
-            .withCommand(
-                "sh",
-                "-c",
-                "printf '" +
-                    "sentinel resolve-hostnames yes\\nsentinel announce-hostnames yes\\n" +
-                    "sentinel monitor $MASTER $PRIMARY $VALKEY_PORT 1\\n" +
-                    "sentinel auth-user $MASTER $USER\\nsentinel auth-pass $MASTER $PASSWORD\\n" +
-                    "user default off\\nuser $USER on >$PASSWORD allchannels -@all +@connection -@admin -@dangerous " +
-                    "+sentinel|get-master-addr-by-name\\n' > /tmp/sentinel.conf && " +
-                    "valkey-server /tmp/sentinel.conf --sentinel ${TLS_ARGS.joinToString(
-                        " ",
-                    )} --tls-port $SENTINEL_PORT",
-            ).waitingFor(Wait.forLogMessage(".*\\+monitor master.*", 1))
-
-    private fun tlsContainer(network: Network): GenericContainer<*> =
-        GenericContainer(VALKEY_IMAGE)
-            .withNetwork(network)
-            .withCopyToContainer(MountableFile.forHostPath(TestTls.certificate, READABLE), "/tls/tls.crt")
-            .withCopyToContainer(MountableFile.forHostPath(TestTls.privateKey, READABLE), "/tls/tls.key")
 
     private fun withConnection(
         settings: ValkeySettings,
@@ -151,26 +79,6 @@ class ValkeyConnectionTest {
     }
 
     private companion object {
-        const val PRIMARY = "valkey-primary"
-        const val MASTER = "ogcloud"
-        const val SENTINEL_PORT = 26379
-        const val USER = "ogcloud"
-        const val PASSWORD = "s3cret"
-        const val READABLE = 0b110_100_100
-        val TLS_ARGS =
-            arrayOf(
-                "--port",
-                "0",
-                "--tls-cert-file",
-                "/tls/tls.crt",
-                "--tls-key-file",
-                "/tls/tls.key",
-                "--tls-ca-cert-file",
-                "/tls/tls.crt",
-                "--tls-auth-clients",
-                "no",
-                "--tls-replication",
-                "yes",
-            )
+        val REPLICATION_LIMIT: Duration = Duration.ofSeconds(1)
     }
 }

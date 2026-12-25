@@ -10,6 +10,9 @@ import java.util.concurrent.TimeUnit
 /** A throwaway server certificate for localhost, made with the JDK's keytool; the cluster uses cert-manager (D-0041). */
 object TestTls {
     const val PASSWORD = "test-only"
+
+    /** Servers named `<alias>.DOMAIN` may present the certificate too. */
+    const val DOMAIN = "ogcloud.test"
     private const val ALIAS = "server"
     private const val KEYTOOL_TIMEOUT_SECONDS = 30L
     private const val PEM_LINE_LENGTH = 64
@@ -33,7 +36,7 @@ object TestTls {
             "-dname",
             "CN=localhost",
             "-ext",
-            "SAN=dns:localhost,ip:127.0.0.1",
+            "SAN=dns:localhost,ip:127.0.0.1,dns:*.$DOMAIN",
             "-validity",
             "1",
             "-storetype",

@@ -9,6 +9,7 @@ import io.lettuce.core.api.StatefulRedisConnection
 import io.lettuce.core.codec.ByteArrayCodec
 import io.lettuce.core.codec.RedisCodec
 import io.lettuce.core.codec.StringCodec
+import io.lettuce.core.masterreplica.MasterReplica
 import io.lettuce.core.resource.ClientResources
 import java.io.File
 import java.time.Duration
@@ -62,11 +63,22 @@ object ValkeyConnections {
     /** Opens one thread-safe connection; the caller closes it and shuts the client down, which frees its resources. */
     fun connect(settings: ValkeySettings): Pair<RedisClient, ValkeyConnection> {
         val client = client(settings)
-        return client to open(client)
+        return client to open(client, settings)
     }
 
-    /** One thread-safe connection with OgCloud's codec; closing it leaves [client] running. */
-    fun open(client: RedisClient): ValkeyConnection = client.connect(codec)
+    /**
+     * One thread-safe connection with OgCloud's codec; closing it leaves [client] running. With Sentinel it follows the
+     * announcements of a new primary: a machine that lost its power closes no connection, and Linux gives up on one only
+     * after about 15 minutes.
+     */
+    fun open(
+        client: RedisClient,
+        settings: ValkeySettings,
+    ): ValkeyConnection =
+        when (settings.topology) {
+            is ValkeyTopology.Standalone -> client.connect(codec)
+            is ValkeyTopology.Sentinel -> MasterReplica.connect(client, codec, uri(settings))
+        }
 
     /** As [connect], with shared [resources] that the caller owns and shuts down itself. */
     fun connect(
@@ -74,7 +86,7 @@ object ValkeyConnections {
         resources: ClientResources,
     ): Pair<RedisClient, ValkeyConnection> {
         val client = client(settings, resources)
-        return client to open(client)
+        return client to open(client, settings)
     }
 
     /** A client for [settings]; the caller shuts it down, and shuts down [resources] if it passed them. */

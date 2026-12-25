@@ -25,7 +25,10 @@ class LiveStateAutoConfiguration {
     fun valkeyClient(properties: ValkeyProperties): RedisClient = ValkeyConnections.client(properties.toSettings())
 
     @Bean(destroyMethod = "close")
-    fun valkeyConnection(client: RedisClient): ValkeyConnection = ValkeyConnections.open(client)
+    fun valkeyConnection(
+        client: RedisClient,
+        properties: ValkeyProperties,
+    ): ValkeyConnection = ValkeyConnections.open(client, properties.toSettings())
 
     @Bean
     fun serverStateStore(valkey: ValkeyConnection): ServerStateStore = ValkeyServerStateStore(valkey)

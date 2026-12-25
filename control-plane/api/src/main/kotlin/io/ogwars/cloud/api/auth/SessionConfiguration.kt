@@ -3,6 +3,8 @@ package io.ogwars.cloud.api.auth
 import io.ogwars.cloud.livestate.ValkeyConnections
 import io.ogwars.cloud.livestate.ValkeyKeys
 import io.ogwars.cloud.livestate.ValkeyProperties
+import io.ogwars.cloud.livestate.ValkeyTopology
+import io.lettuce.core.ReadFrom
 import org.springframework.beans.factory.config.BeanPostProcessor
 import org.springframework.boot.web.servlet.DelegatingFilterProxyRegistrationBean
 import org.springframework.context.annotation.Bean
@@ -29,6 +31,8 @@ class SessionConfiguration {
                 .builder()
                 .commandTimeout(settings.timeout)
                 .clientOptions(ValkeyConnections.clientOptions(settings))
+                // Naming where to read from makes Spring follow Sentinel's announcements (ValkeyConnections.open).
+                .apply { if (settings.topology is ValkeyTopology.Sentinel) readFrom(ReadFrom.UPSTREAM) }
                 .apply { if (settings.tls != null) useSsl() }
                 .build()
         val configuration = LettuceConnectionFactory.createRedisConfiguration(ValkeyConnections.uri(settings))
