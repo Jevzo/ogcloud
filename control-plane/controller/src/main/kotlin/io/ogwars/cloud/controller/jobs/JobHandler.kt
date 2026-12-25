@@ -14,6 +14,9 @@ interface JobHandler {
 
     /** The groups whose servers the running [job] is replacing now; the autoscaler does not drain them (D-0242). */
     fun rolledGroups(job: Job): Set<GroupId> = emptySet()
+
+    /** Whether the running [job], one of a kind that runs alone, still keeps the others of these kinds waiting. */
+    fun holdsUpOthers(job: Job): Boolean = true
 }
 
 sealed interface JobStep {
