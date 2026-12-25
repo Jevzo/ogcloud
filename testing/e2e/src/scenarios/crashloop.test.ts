@@ -43,8 +43,9 @@ test("a group whose servers keep crashing is paused until an admin resumes it", 
           drainTimeoutSeconds: 0,
           maintenance: false,
           resources: {
-            // Paper's minimum (D-0177), though these servers crash anyway.
-            memoryRequest: "1536Mi",
+            // The limit is Paper's minimum (D-0177). These servers crash before they use any of it, and one that finds
+            // no room on a full node waits for its deadline instead of crashing, too slowly to be paused in time.
+            memoryRequest: "256Mi",
             memoryLimit: "1536Mi",
             cpuRequest: "100m",
           },

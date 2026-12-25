@@ -35,6 +35,10 @@ export const GROUPS = {
 // no longer be scheduled once the lobby had scaled up, so it never failed and was never paused.
 const CPU_REQUEST = "100m";
 
+// GitHub's runners have 15,983 or 15,700 MiB. Next to the platform, a second lobby and a crashing group's server fit on
+// the smaller ones only while the servers on Minecraft's newer versions reserve less than they may use.
+const RESERVED_MEMORY = "1Gi";
+
 const SCALING = {
   scaleUpThreshold: 0.8,
   scaleDownThreshold: 0.2,
@@ -45,7 +49,8 @@ const SCALING = {
 function singleServer(
   id: string,
   profileId: string,
-  memory: string,
+  memoryLimit: string,
+  memoryRequest = RESERVED_MEMORY,
 ): CreateGroupRequest {
   return {
     id,
@@ -61,8 +66,8 @@ function singleServer(
       drainTimeoutSeconds: 30,
       maintenance: false,
       resources: {
-        memoryRequest: memory,
-        memoryLimit: memory,
+        memoryRequest,
+        memoryLimit,
         cpuRequest: CPU_REQUEST,
       },
       jvmFlags: "",
@@ -116,7 +121,7 @@ const GROUP_REQUESTS: readonly CreateGroupRequest[] = [
     },
   },
   // A 1.8.8 backend behind the same proxies (D-0006).
-  singleServer(GROUPS.legacy, "pandaspigot-1.8.8", "768Mi"),
+  singleServer(GROUPS.legacy, "pandaspigot-1.8.8", "768Mi", "768Mi"),
   // Paper's region-threaded fork, on OgCloud's Paper plugin (D-0135).
   singleServer(GROUPS.folia, "folia-26.3", "1536Mi"),
   // OgCloud's Fabric and NeoForge mods on Minecraft's own classes (D-0262).
