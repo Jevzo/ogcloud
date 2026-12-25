@@ -7,6 +7,7 @@ import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.server.TransferTarget
+import io.fabric8.kubernetes.api.model.PodBuilder
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 
 class DeadlineSweeperTest {
@@ -227,6 +229,49 @@ class DeadlineSweeperTest {
     }
 
     @Test
+    fun `a stop that never reached Kubernetes is made up for with grace instead of force`() {
+        val id = running(players = 0)
+        f.lifecycle.stopNow(id, ACTOR, "admin")
+        f.pods.deleted.clear()
+        f.clock.advance(Duration.ofMinutes(4))
+
+        sweeper(pods = withPod(id, deletedUntil = null)).runOnce()
+
+        f.state(id) shouldBe ServerState.STOPPING
+        f.pods.deleted shouldBe listOf(f.server(id).podName to null)
+    }
+
+    @Test
+    fun `a pod that still has time to save its files is not forced away`() {
+        val id = running(players = 0)
+        val podName = f.server(id).podName
+        f.lifecycle.stopNow(id, ACTOR, "admin")
+        f.pods.deleted.clear()
+        val saving = sweeper(pods = withPod(id, deletedUntil = f.clock.instant().plus(Duration.ofMinutes(10))))
+
+        f.clock.advance(Duration.ofMinutes(9))
+        saving.runOnce()
+        f.pods.deleted shouldBe emptyList()
+
+        f.clock.advance(Duration.ofMinutes(2))
+        saving.runOnce()
+        f.pods.deleted shouldBe listOf(podName to Duration.ZERO)
+        f.state(id) shouldBe null
+    }
+
+    @Test
+    fun `a server whose end was interrupted is forgotten and its pod left to finish`() {
+        val id = running(players = 0)
+        val record = checkNotNull(f.servers.get(id))
+        f.servers.compareAndSet(record.revision, record.value.copy(state = ServerState.STOPPED))
+
+        sweeper.runOnce()
+
+        f.state(id) shouldBe null
+        f.pods.deleted shouldBe emptyList()
+    }
+
+    @Test
     fun `a transfer that failed to publish is sent again`() {
         val id = running(players = 5)
         f.lifecycle.drain(id, ACTOR, "scale down")
@@ -260,6 +305,23 @@ class DeadlineSweeperTest {
         sweeper.runOnce()
 
         f.state(id) shouldBe ServerState.STOPPING
+    }
+
+    /** Kubernetes still has the server's pod, which it was told to delete by [deletedUntil], if at all. */
+    private fun withPod(
+        id: UUID,
+        deletedUntil: Instant?,
+    ): PodGateway {
+        val pod =
+            PodBuilder()
+                .withNewMetadata()
+                .withName(f.server(id).podName)
+                .withDeletionTimestamp(deletedUntil?.toString())
+                .endMetadata()
+                .build()
+        return object : PodGateway by f.pods {
+            override fun listOf(groupId: GroupId) = listOf(pod)
+        }
     }
 
     private fun sweeper(

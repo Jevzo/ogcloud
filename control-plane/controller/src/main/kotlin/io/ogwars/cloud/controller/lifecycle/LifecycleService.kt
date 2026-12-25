@@ -201,11 +201,15 @@ class LifecycleService(
         reason: String,
     ) = terminate(id, actor, reason, grace = null)
 
+    /**
+     * Ends the server at once. Kubernetes forgets a pod deleted without any grace while its containers still run, and a
+     * STATIC group's next server would then start on the volume the old one is writing to.
+     */
     fun kill(
         id: UUID,
         actor: Actor,
         reason: String,
-    ) = terminate(id, actor, reason, grace = Duration.ZERO)
+    ) = terminate(id, actor, reason, grace = KILL_GRACE)
 
     /**
      * The pod is gone or finished: the server becomes STOPPED and leaves live state. Only a pod that failed on its own
@@ -221,7 +225,7 @@ class LifecycleService(
             updater.update(id) { server ->
                 val stopping = if (server.state == ServerState.STOPPING) server else server.moveTo(ServerState.STOPPING)
                 stopping?.transitionTo(ServerState.STOPPED, clock.instant())
-            } ?: return
+            } ?: return forgetStopped(id)
         servers.delete(change.after)
         events.stateChanged(change, SYSTEM, reason)
         val before = change.before
@@ -238,6 +242,15 @@ class LifecycleService(
         if (end == PodEnd.FAILED && before.state in FAILED_START_STATES && !before.isRestored) {
             breaker.recordFailure(before.groupId, before.id)
         }
+    }
+
+    // Ending a server is two writes; one that got only the first would keep its STATIC group from starting another.
+    private fun forgetStopped(id: UUID) {
+        servers
+            .get(id)
+            ?.value
+            ?.takeIf { it.state == ServerState.STOPPED }
+            ?.let(servers::delete)
     }
 
     private fun terminate(
@@ -277,6 +290,7 @@ class LifecycleService(
 
     private companion object {
         val SYSTEM = Actor.system("controller")
+        val KILL_GRACE: Duration = Duration.ofSeconds(1)
 
         /** States a server is in until its first heartbeat: an exit from any of them is a failed start. */
         val FAILED_START_STATES = setOf(ServerState.REQUESTED, ServerState.PREPARING, ServerState.STARTING)

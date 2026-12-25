@@ -100,7 +100,7 @@ class ConsumerHandlersTest {
         commands.handle(events.kill(killed))
 
         f.state(stopped) shouldBe ServerState.STOPPING
-        f.pods.deleted.map { it.second } shouldContainExactly listOf(null, Duration.ZERO)
+        f.pods.deleted.map { it.second } shouldContainExactly listOf(null, Duration.ofSeconds(1))
     }
 
     @Test

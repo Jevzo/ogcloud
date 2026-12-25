@@ -69,18 +69,31 @@ class Reconciler(
             live -= server.id
         }
         dropStaleSessions(live)
-        keepEvictionInStep(records, existingPods)
+        val alive = existingPods.filter { it.metadata.deletionTimestamp == null }.associateBy { it.metadata.name }
+        repeatLostStops(records, alive)
+        keepEvictionInStep(records, alive)
     }
+
+    /** A server is STOPPING before its pod is deleted; if that delete got lost, it would play on unlisted. */
+    private fun repeatLostStops(
+        records: List<Server>,
+        alive: Map<String, Pod>,
+    ) = records
+        .filter { it.state == ServerState.STOPPING && it.podName in alive }
+        .forEachGuarded({ server, e -> failed("pod ${server.podName}", e) }) { server ->
+            log.info("Deleting pod {} again: its server is stopping", server.podName)
+            pods.delete(server.podName)
+            repaired(STOP_REPEATED)
+        }
 
     private fun keepEvictionInStep(
         records: List<Server>,
-        existingPods: List<Pod>,
+        alive: Map<String, Pod>,
     ) {
-        val byName = existingPods.filter { it.metadata.deletionTimestamp == null }.associateBy { it.metadata.name }
         records
             .filter { it.state == ServerState.RUNNING || it.state == ServerState.DRAINING }
             .forEachGuarded({ server, e -> failed("pod ${server.podName}", e) }) { server ->
-                val pod = byName[server.podName] ?: return@forEachGuarded
+                val pod = alive[server.podName] ?: return@forEachGuarded
                 val safe = server.players == 0
                 if (pod.metadata.annotations?.get(PodLabels.SAFE_TO_EVICT) != safe.toString()) {
                     pods.setSafeToEvict(server.podName, safe)
@@ -99,8 +112,9 @@ class Reconciler(
     }
 
     private fun deleteOrphan(pod: Pod): Set<UUID> {
-        log.warn("Deleting orphan pod {}: it cannot be matched to a group and profile", pod.metadata.name)
-        pods.delete(pod.metadata.name, Duration.ZERO)
+        log.warn("Deleting pod {}: it has ended, or fits no group and profile", pod.metadata.name)
+        // With its grace: the agent of a STATIC server may still be saving its files (D-0320).
+        pods.delete(pod.metadata.name)
         repaired(ORPHAN_DELETED)
         return setOfNotNull(PodObservation.serverId(pod))
     }
@@ -146,5 +160,6 @@ class Reconciler(
         const val ORPHAN_DELETED = "orphan-deleted"
         const val MISSING_POD = "missing-pod"
         const val STALE_SESSION = "stale-session"
+        const val STOP_REPEATED = "stop-repeated"
     }
 }

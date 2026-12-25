@@ -117,12 +117,12 @@ class LifecycleServiceTest {
     }
 
     @Test
-    fun `a kill deletes the pod without grace`() {
+    fun `a kill ends the pod at once, but not before its containers have ended`() {
         val id = running()
 
         lifecycle.kill(id, ACTOR, "admin")
 
-        pods.deleted shouldContainExactly listOf(podName(id) to Duration.ZERO)
+        pods.deleted shouldContainExactly listOf(podName(id) to Duration.ofSeconds(1))
     }
 
     @Test
@@ -193,6 +193,17 @@ class LifecycleServiceTest {
         lifecycle.podEnded(id, PodEnd.STOPPED, "pod deleted")
 
         events.transitions.count { it.second == ServerState.STOPPED } shouldBe 1
+    }
+
+    @Test
+    fun `a record whose deletion was interrupted goes with the next report`() {
+        val id = running()
+        val record = checkNotNull(servers.get(id))
+        servers.compareAndSet(record.revision, record.value.copy(state = ServerState.STOPPED))
+
+        lifecycle.podEnded(id, PodEnd.STOPPED, "pod deleted")
+
+        servers.get(id) shouldBe null
     }
 
     @Test

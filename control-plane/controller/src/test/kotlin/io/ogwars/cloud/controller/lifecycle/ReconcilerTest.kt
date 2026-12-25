@@ -4,7 +4,9 @@ import io.ogwars.cloud.controller.TestCluster
 import io.ogwars.cloud.controller.TestValkey
 import io.ogwars.cloud.controller.config.PodProperties
 import io.ogwars.cloud.controller.kube.FabricPodGateway
+import io.ogwars.cloud.controller.kube.PodGateway
 import io.ogwars.cloud.controller.kube.PodLabels
+import io.ogwars.cloud.controller.kube.PodSpecBuilder
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupType
@@ -13,6 +15,8 @@ import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.livestate.ValkeyKeys
 import io.ogwars.cloud.livestate.ValkeySessionStore
+import io.fabric8.kubernetes.api.model.Pod
+import io.fabric8.kubernetes.api.model.PodStatusBuilder
 import io.fabric8.kubernetes.client.dsl.base.PatchContext
 import io.fabric8.kubernetes.client.dsl.base.PatchType
 import io.kotest.assertions.nondeterministic.eventually
@@ -119,6 +123,42 @@ class ReconcilerTest {
     }
 
     @Test
+    fun `a stop whose delete never arrived is repeated with the pod's own grace`() {
+        val id = running(lobby)
+        f.pods.created += pod(lobby, id)
+        f.lifecycle.stopNow(id, ACTOR, "stop")
+        f.pods.deleted.clear()
+
+        reconciler(f.lifecycle, f.pods).runOnce()
+
+        f.pods.deleted shouldContainExactly listOf(f.server(id).podName to null)
+        f.state(id) shouldBe ServerState.STOPPING
+    }
+
+    // The agent of a STATIC server pushes after the server's container ended (D-0123).
+    @Test
+    fun `a pod whose server ended by itself keeps its time to save`() {
+        val ended = pod(lobby, UUID.randomUUID())
+        ended.status =
+            PodStatusBuilder()
+                .withPhase("Running")
+                .addNewContainerStatus()
+                .withName(PodSpecBuilder.SERVER_CONTAINER)
+                .withNewState()
+                .withNewTerminated()
+                .withExitCode(0)
+                .endTerminated()
+                .endState()
+                .endContainerStatus()
+                .build()
+        f.pods.created += ended
+
+        reconciler(f.lifecycle, f.pods).runOnce()
+
+        f.pods.deleted shouldContainExactly listOf(ended.metadata.name to null)
+    }
+
+    @Test
     fun `sessions on a vanished proxy are dropped`() {
         val liveProxy = running(proxy).also { createPod(proxy, it) }
         val onLiveProxy = session(liveProxy)
@@ -196,17 +236,19 @@ class ReconcilerTest {
         f.events.transitions shouldContainExactly before
     }
 
-    private fun reconciler(lifecycle: LifecycleService) =
-        Reconciler(
-            f.servers,
-            sessions,
-            f.groupStore,
-            gateway,
-            lifecycle,
-            f.properties,
-            f.clock,
-            SimpleMeterRegistry(),
-        )
+    private fun reconciler(
+        lifecycle: LifecycleService,
+        pods: PodGateway = gateway,
+    ) = Reconciler(
+        f.servers,
+        sessions,
+        f.groupStore,
+        pods,
+        lifecycle,
+        f.properties,
+        f.clock,
+        SimpleMeterRegistry(),
+    )
 
     private fun running(group: Group): UUID {
         val id = f.request(group)
@@ -222,6 +264,19 @@ class ReconcilerTest {
         id: UUID,
         finalizer: Boolean = false,
     ): String {
+        val pod = pod(group, id).apply { if (finalizer) metadata.finalizers = listOf(HOLD_FINALIZER) }
+        return client
+            .pods()
+            .inNamespace(NAMESPACE)
+            .resource(pod)
+            .create()
+            .metadata.name
+    }
+
+    private fun pod(
+        group: Group,
+        id: UUID,
+    ): Pod {
         val name = "${group.id}-${id.toString().replace("-", "")}"
         val labels =
             mapOf(
@@ -229,19 +284,7 @@ class ReconcilerTest {
                 PodLabels.GROUP_TYPE to group.type.name.lowercase(),
                 PodLabels.PROFILE to group.profileId,
             )
-        val pod =
-            TestCluster.serverPod(NAMESPACE, name, id, labels).apply {
-                if (finalizer) {
-                    metadata.finalizers =
-                        listOf(HOLD_FINALIZER)
-                }
-            }
-        return client
-            .pods()
-            .inNamespace(NAMESPACE)
-            .resource(pod)
-            .create()
-            .metadata.name
+        return TestCluster.serverPod(NAMESPACE, name, id, labels)
     }
 
     private fun session(proxyId: UUID): UUID {

@@ -69,6 +69,10 @@ class DeadlineSweeper(
         val groupCache = mutableMapOf<GroupId, Group?>()
         val overstayed = mutableListOf<Pair<Server, TransferTarget>>()
         current.forEachGuarded(::sweepFailed) { server ->
+            if (server.state == ServerState.STOPPED) {
+                lifecycle.podEnded(server.id, PodEnd.STOPPED, "its end was interrupted")
+                return@forEachGuarded
+            }
             val group = groupCache.getOrPut(server.groupId) { groups.find(server.groupId)?.value }
             if (group == null) {
                 withoutGroup(server, now)
@@ -165,11 +169,23 @@ class DeadlineSweeper(
         server: Server,
         reason: String,
     ) {
+        if (server.state == ServerState.STOPPING && stillStopping(server)) return
         pods.delete(server.podName, Duration.ZERO)
         val failedStart = server.state == ServerState.PREPARING || server.state == ServerState.STARTING
         val refused = if (server.state == ServerState.REQUESTED) refusals.of(server.groupId) else null
         val why = refused?.let { "$reason: $it" } ?: reason
         lifecycle.podEnded(server.id, if (failedStart) PodEnd.FAILED else PodEnd.STOPPED, why)
+    }
+
+    /**
+     * Force would cut off the push of a STATIC server (D-0320), so a pod keeps the grace Kubernetes gave it, and one
+     * whose delete never arrived gets it now.
+     */
+    private fun stillStopping(server: Server): Boolean {
+        val pod = pods.listOf(server.groupId).find { it.metadata.name == server.podName } ?: return false
+        val until = pod.metadata.deletionTimestamp?.let(Instant::parse)
+        if (until == null) pods.delete(server.podName)
+        return until == null || until.isAfter(clock.instant())
     }
 
     private companion object {
