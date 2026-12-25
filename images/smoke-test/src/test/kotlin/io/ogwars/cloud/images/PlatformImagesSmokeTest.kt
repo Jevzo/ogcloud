@@ -11,13 +11,14 @@ import io.kotest.matchers.string.shouldContain
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.testcontainers.DockerClientFactory
 import java.util.concurrent.TimeUnit
 
 /**
  * The platform images start their service (T-0509). Without configuration each one stops with its own error, which
- * proves the binary, or the Spring context up to its database, runs on the image; the full start is the chart's job.
+ * proves the binary, or the Spring context up to its first missing setting, runs on the image; the full start is the chart's job.
  */
 class PlatformImagesSmokeTest {
     private val docker: DockerClient = DockerClientFactory.instance().client()
@@ -32,13 +33,16 @@ class PlatformImagesSmokeTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["api", "controller"])
-    fun `a Spring service wires its context up to the missing database`(service: String) {
+    @CsvSource("api,Failed to configure a DataSource", "controller,ogcloud.controller.grpc-tls")
+    fun `a Spring service wires its context up to its first missing setting`(
+        service: String,
+        missing: String,
+    ) {
         val (exitCode, logs) = run(service)
 
         exitCode shouldBe SPRING_START_FAILED
         logs shouldContain "Starting ${service.replaceFirstChar(Char::uppercase)}Application"
-        logs shouldContain "Failed to configure a DataSource"
+        logs shouldContain missing
     }
 
     @ParameterizedTest
