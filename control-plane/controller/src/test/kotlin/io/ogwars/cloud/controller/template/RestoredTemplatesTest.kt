@@ -29,7 +29,17 @@ class RestoredTemplatesTest {
     private val objects = InMemoryObjectStore()
     private val readModels = ValkeyReadModelStore(TestValkey.connection)
     private val versions =
-        TemplateVersions(f.servers, f.groupStore, store, readModels, f.unsaved, f.pods, { UUID.randomUUID() }, f.clock)
+        TemplateVersions(
+            f.servers,
+            f.groupStore,
+            store,
+            readModels,
+            f.unsaved,
+            objects,
+            f.pods,
+            { UUID.randomUUID() },
+            f.clock,
+        )
     private val restored = RestoredTemplates(f.groupStore, store, versions, objects, f.problems, f.clock)
 
     @Test

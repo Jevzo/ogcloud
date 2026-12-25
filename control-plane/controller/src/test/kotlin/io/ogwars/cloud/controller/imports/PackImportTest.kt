@@ -109,6 +109,7 @@ class PackImportTest {
                 store,
                 readModels,
                 f.unsaved,
+                objects,
                 f.pods,
                 { UUID.randomUUID() },
                 f.clock,
@@ -423,12 +424,15 @@ class PackImportTest {
                 store,
                 readModels,
                 f.unsaved,
+                objects,
                 f.pods,
                 { UUID.randomUUID() },
                 f.clock,
             )
         val server = f.request(smp)
-        val pushed = versions.register(server, TemplateKeys.of(smp.id, UUID.randomUUID()), "a".repeat(64), 1)
+        val push = TemplateKeys.of(smp.id, UUID.randomUUID())
+        objects.upload(push, byteArrayOf(1).inputStream())
+        val pushed = versions.register(server, push, "a".repeat(64), 1)
 
         Leader().end(job).state shouldBe JobState.SUCCEEDED
 
