@@ -11,11 +11,13 @@ import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.session.PlayerSession
+import io.ogwars.cloud.livestate.ValkeyKeys
 import io.ogwars.cloud.livestate.ValkeySessionStore
 import io.fabric8.kubernetes.client.dsl.base.PatchContext
 import io.fabric8.kubernetes.client.dsl.base.PatchType
 import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import kotlinx.coroutines.runBlocking
@@ -33,17 +35,7 @@ class ReconcilerTest {
     private val gateway =
         FabricPodGateway(client, PodProperties("ghcr.io/jevzo/ogcloud", "2.0.0", "gateway:9443", namespace = NAMESPACE))
     private val sessions = ValkeySessionStore(TestValkey.connection)
-    private val reconciler =
-        Reconciler(
-            f.servers,
-            sessions,
-            f.groupStore,
-            gateway,
-            f.lifecycle,
-            f.properties,
-            f.clock,
-            SimpleMeterRegistry(),
-        )
+    private val reconciler = reconciler(f.lifecycle)
 
     init {
         TestCluster.createServerNamespace(NAMESPACE)
@@ -138,8 +130,45 @@ class ReconcilerTest {
         sessions.get(onGoneProxy) shouldBe null
     }
 
-    // A heartbeat retried after its patch failed finds its counts stored and patches nothing (D-0047). Here the
-    // fixture's heartbeats never reach the pod at all.
+    // Without heartbeats, as while Kafka is away, nothing else writes a running server's record.
+    @Test
+    fun `the record of a server whose pod is there never expires`() {
+        val id = running(lobby).also { createPod(lobby, it) }
+        val record = ValkeyKeys.server(id)
+        TestValkey.connection.sync().expire(record, 60)
+
+        reconciler.runOnce()
+
+        TestValkey.connection.sync().ttl(record) shouldBeGreaterThan 60
+    }
+
+    @Test
+    fun `one pod that cannot be restored does not keep the others from it`() {
+        val ids = List(3) { UUID.randomUUID() }.onEach { createPod(lobby, it) }
+        val events =
+            object : ServerEvents by f.events {
+                var failed = false
+
+                override fun stateChanged(
+                    change: ServerChange,
+                    actor: Actor,
+                    reason: String,
+                ) {
+                    if (!failed) {
+                        failed = true
+                        throw IllegalStateException("simulated")
+                    }
+                    f.events.stateChanged(change, actor, reason)
+                }
+            }
+        val lifecycle = LifecycleService(f.servers, f.groupStore, f.pods, events, f.breaker, f.policy, f.clock)
+
+        reconciler(lifecycle).runOnce()
+
+        ids.map(f::state).distinct() shouldBe listOf(ServerState.PREPARING)
+        f.events.transitions.size shouldBe 2
+    }
+
     @Test
     fun `a pod's safe-to-evict annotation follows its server's players`() {
         val id = running(lobby)
@@ -166,6 +195,18 @@ class ReconcilerTest {
         f.state(id) shouldBe ServerState.RUNNING
         f.events.transitions shouldContainExactly before
     }
+
+    private fun reconciler(lifecycle: LifecycleService) =
+        Reconciler(
+            f.servers,
+            sessions,
+            f.groupStore,
+            gateway,
+            lifecycle,
+            f.properties,
+            f.clock,
+            SimpleMeterRegistry(),
+        )
 
     private fun running(group: Group): UUID {
         val id = f.request(group)

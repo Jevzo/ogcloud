@@ -50,6 +50,7 @@ class JobsFixture(
             ValkeyScalingCooldownStore(TestValkey.connection),
             f.failures,
             RollingGroups(jobs, handlers.toList()),
+            f.pods::list,
             Autoscaler(),
             f.lifecycle,
             JdbcScalingLogStore(TestDatabase.jdbc),

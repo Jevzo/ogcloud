@@ -88,6 +88,18 @@ class ValkeyServerStateStoreTest : ValkeyTest() {
     }
 
     @Test
+    fun `keeping servers alive renews their ttl and nothing else`() {
+        store.create(server(1))
+        valkey.sync().pexpire(ValkeyKeys.server(UUID(0, 1)), 1000)
+
+        store.keepAlive(listOf(server(1), server(2)))
+
+        valkey.sync().pttl(ValkeyKeys.server(UUID(0, 1))) shouldBeGreaterThan 1000
+        store.get(UUID(0, 1))?.revision shouldBe 1
+        store.get(UUID(0, 2)) shouldBe null
+    }
+
+    @Test
     fun `expired records drop out of the indexes`() {
         store.create(server(1))
         valkey.sync().del(ValkeyKeys.server(UUID(0, 1)))

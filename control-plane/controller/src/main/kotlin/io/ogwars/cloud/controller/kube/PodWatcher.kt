@@ -13,6 +13,11 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import java.time.Duration
 
+/** The game servers' pods as the leader last saw them: cheap to ask, a moment behind [PodGateway.list]. */
+fun interface ObservedPods {
+    fun current(): List<Pod>
+}
+
 /**
  * Drives the lifecycle from Kubernetes on the leader: pod status changes become transitions, finished bare pods are
  * deleted, and servers on a node that gets cordoned start draining.
@@ -23,9 +28,13 @@ class PodWatcher(
     private val settings: PodProperties,
     private val lifecycle: LifecycleService,
     private val pods: PodGateway,
-) : LeaderService {
+) : LeaderService,
+    ObservedPods {
     private val log = LoggerFactory.getLogger(javaClass)
+
+    @Volatile
     private var podInformer: SharedIndexInformer<Pod>? = null
+
     private var nodeInformer: SharedIndexInformer<Node>? = null
 
     @Synchronized
@@ -37,7 +46,13 @@ class PodWatcher(
                     settings.namespace,
                 ).withLabel(PodLabels.MANAGED_BY, PodLabels.CONTROLLER_NAME)
         podInformer = podsOfServers.inform(PodHandler(), RESYNC.toMillis())
-        nodeInformer = client.nodes().inform(NodeHandler(), RESYNC.toMillis())
+        try {
+            nodeInformer = client.nodes().inform(NodeHandler(), RESYNC.toMillis())
+        } catch (e: Exception) {
+            // The gate starts this service again; an informer left behind would go on beside the next one.
+            stopLeading()
+            throw e
+        }
     }
 
     @Synchronized
@@ -47,6 +62,12 @@ class PodWatcher(
         podInformer = null
         nodeInformer = null
     }
+
+    override fun current(): List<Pod> =
+        podInformer
+            ?.store
+            ?.list()
+            .orEmpty()
 
     private fun apply(
         observation: PodObservation?,
@@ -69,12 +90,7 @@ class PodWatcher(
     }
 
     private fun drainServersOn(node: String) {
-        val onNode =
-            podInformer
-                ?.store
-                ?.list()
-                .orEmpty()
-                .filter { it.spec?.nodeName == node }
+        val onNode = current().filter { it.spec?.nodeName == node }
         log.info("Node {} was cordoned; draining {} servers", node, onNode.size)
         onNode.forEach { pod ->
             val serverId = PodObservation.serverId(pod) ?: return@forEach

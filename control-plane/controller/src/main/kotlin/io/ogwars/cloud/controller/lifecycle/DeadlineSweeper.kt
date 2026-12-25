@@ -3,6 +3,8 @@ package io.ogwars.cloud.controller.lifecycle
 import io.ogwars.cloud.controller.config.LifecycleProperties
 import io.ogwars.cloud.controller.kube.PodGateway
 import io.ogwars.cloud.controller.leader.LeaderLoop
+import io.ogwars.cloud.controller.leader.LeaderService
+import io.ogwars.cloud.controller.leader.forEachGuarded
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
@@ -10,6 +12,7 @@ import io.ogwars.cloud.domain.server.LifecyclePolicy
 import io.ogwars.cloud.domain.server.OverdueAction
 import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
+import io.ogwars.cloud.domain.server.TransferTarget
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.NetworkSettingsStore
 import io.ogwars.cloud.domain.store.ServerStateStore
@@ -37,72 +40,91 @@ class DeadlineSweeper(
     private val properties: LifecycleProperties,
     private val clock: Clock,
     private val meters: MeterRegistry,
-) : LeaderLoop {
+) : LeaderLoop,
+    LeaderService {
     private val log = LoggerFactory.getLogger(javaClass)
 
     /** Servers whose players were already sent away, so the transfer is requested once per drain. */
     private val transferred: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
 
+    /** Since when heartbeats arrive, as far as this leader has seen; null while they do not. */
+    private var heartbeatsSince: Instant? = null
+
     override val name = "deadline-sweeper"
     override val interval: Duration get() = properties.sweepInterval
+
+    // What an earlier leadership saw is out of date by now, so every server gets its full time again.
+    override fun startLeading() {
+        heartbeatsSince = null
+    }
+
+    override fun stopLeading() = Unit
 
     override fun runOnce() {
         val defaultGroupId = network.load().value.defaultGroupId
         val now = clock.instant()
         val current = servers.listAll().map { it.value }
         transferred.retainAll(current.mapTo(HashSet()) { it.id })
-        val heartbeatsFlowing = heartbeatsFlowing(current, now)
+        heartbeatsSince = if (heartbeatsFlowing(current, now)) heartbeatsSince ?: now else null
         val groupCache = mutableMapOf<GroupId, Group?>()
-        current.forEach { server ->
+        val overstayed = mutableListOf<Pair<Server, TransferTarget>>()
+        current.forEachGuarded(::sweepFailed) { server ->
             val group = groupCache.getOrPut(server.groupId) { groups.find(server.groupId)?.value }
             if (group == null) {
                 withoutGroup(server, now)
-                return@forEach
+                return@forEachGuarded
             }
-            when (val action = policy.overdueAction(server, group, defaultGroupId, now)) {
+            when (val action = policy.overdueAction(server, group, defaultGroupId, now, heartbeatsSince)) {
                 is OverdueAction.CleanUp -> {
                     cleanUp(server, action.reason)
                 }
 
                 is OverdueAction.Stop -> {
-                    if (heartbeatsFlowing ||
-                        !action.missedHeartbeats
-                    ) {
-                        lifecycle.stopNow(server.id, SYSTEM, action.reason)
-                    }
+                    lifecycle.stopNow(server.id, SYSTEM, action.reason)
                 }
 
                 is OverdueAction.TransferPlayers -> {
-                    transferOnce(server, action)
+                    overstayed += server to action.target
                 }
 
                 OverdueAction.None -> {}
             }
         }
+        // Last, and ended by the first failure: with Kafka away each one waits until its publish gives up.
+        overstayed.forEach { (server, target) -> transferOnce(server, target) }
     }
 
     /**
-     * When none of several running servers heartbeated within the deadline, the heartbeat pipeline (Kafka, the
-     * consumers) is stalled rather than every server dead, and stopping them all would take the network down.
-     * A single silent server is stopped: crashed pods are caught by the pod watcher anyway.
+     * When none of several servers that ran before heartbeated for a while, the heartbeat pipeline (Kafka, the consumers)
+     * is stalled rather than every server dead, and stopping them all would take the network down. A single silent
+     * server is stopped: crashed pods are caught by the pod watcher anyway.
      */
     private fun heartbeatsFlowing(
         current: List<Server>,
         now: Instant,
     ): Boolean {
-        val running = current.filter { it.state == ServerState.RUNNING || it.state == ServerState.DRAINING }
-        if (running.size < MIN_FLEET_FOR_STALL_CHECK) return true
-        val freshest = running.mapNotNull { it.lastHeartbeatAt }.maxOrNull()
-        val flowing = freshest != null && Duration.between(freshest, now) <= properties.timeouts.heartbeat
+        val reporting = current.filter { it.state in REPORTING_STATES || it.isRestored }
+        if (reporting.size < MIN_FLEET_FOR_STALL_CHECK) return true
+        val limit = properties.timeouts.heartbeat.dividedBy(STALLS_PER_TIMEOUT)
+        val freshest = reporting.mapNotNull { it.lastHeartbeatAt }.maxOrNull()
+        val flowing = freshest != null && Duration.between(freshest, now) <= limit
         if (!flowing) {
             log.warn(
                 "None of {} running servers heartbeated within {}; holding back heartbeat stops",
-                running.size,
-                properties.timeouts.heartbeat,
+                reporting.size,
+                limit,
             )
             Counter.builder(STALLED_METRIC).register(meters).increment()
         }
         return flowing
+    }
+
+    private fun sweepFailed(
+        server: Server,
+        error: Exception,
+    ) {
+        log.error("Sweeping server {} failed; the next sweep tries again", server.id, error)
+        Counter.builder(FAILURES_METRIC).register(meters).increment()
     }
 
     /** A deleted group's servers stop; one whose pod will not go is forced away after the STOPPING deadline. */
@@ -131,10 +153,10 @@ class DeadlineSweeper(
     // Marked only after the publish succeeded, so a failed one is retried next sweep.
     private fun transferOnce(
         server: Server,
-        action: OverdueAction.TransferPlayers,
+        target: TransferTarget,
     ) {
         if (server.id in transferred) return
-        events.transferPlayers(server.id, action.target, "drain timeout")
+        events.transferPlayers(server.id, target, "drain timeout")
         transferred.add(server.id)
     }
 
@@ -152,7 +174,12 @@ class DeadlineSweeper(
 
     private companion object {
         val SYSTEM = Actor.system("controller")
+        val REPORTING_STATES = setOf(ServerState.RUNNING, ServerState.DRAINING)
         const val STALLED_METRIC = "ogcloud.controller.heartbeats.stalled"
+        const val FAILURES_METRIC = "ogcloud.controller.sweep.failures"
         const val MIN_FLEET_FOR_STALL_CHECK = 2
+
+        /** A stall shows long before the timeout, so a server heard last just before it is never taken for dead. */
+        const val STALLS_PER_TIMEOUT = 3L
     }
 }

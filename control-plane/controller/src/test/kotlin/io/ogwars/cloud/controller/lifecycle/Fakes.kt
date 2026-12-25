@@ -1,6 +1,7 @@
 package io.ogwars.cloud.controller.lifecycle
 
 import io.ogwars.cloud.controller.kube.PodGateway
+import io.ogwars.cloud.controller.kube.PodLabels
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
@@ -51,6 +52,9 @@ class RecordingPodGateway : PodGateway {
     }
 
     override fun list(): List<Pod> = created.filter { pod -> deleted.none { it.first == pod.metadata.name } }
+
+    override fun listOf(groupId: GroupId): List<Pod> =
+        list().filter { it.metadata.labels[PodLabels.GROUP] == groupId.value }
 
     override fun listVolumeClaims(): List<PersistentVolumeClaim> = claims.toList()
 

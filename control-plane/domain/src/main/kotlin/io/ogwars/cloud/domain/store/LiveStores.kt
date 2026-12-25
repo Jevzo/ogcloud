@@ -36,6 +36,9 @@ interface ServerStateStore {
         updated: Server,
     ): Boolean
 
+    /** Renews the records' time to live without changing them; one that is gone stays gone. */
+    fun keepAlive(servers: Collection<Server>)
+
     fun delete(server: Server)
 }
 

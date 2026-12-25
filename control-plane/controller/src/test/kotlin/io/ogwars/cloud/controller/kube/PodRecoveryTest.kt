@@ -10,6 +10,7 @@ import io.fabric8.kubernetes.api.model.Pod
 import io.fabric8.kubernetes.api.model.PodBuilder
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import java.time.Instant
 import java.util.UUID
 
 class PodRecoveryTest {
@@ -28,7 +29,9 @@ class PodRecoveryTest {
 
         server?.state shouldBe ServerState.STARTING
         server?.host shouldBe "10.42.0.3"
-        server?.startedAt shouldBe T0
+        // Older than the record, which tells it from a server that starts for the first time.
+        server?.startedAt shouldBe STARTED
+        server?.isRestored shouldBe true
     }
 
     @Test
@@ -69,6 +72,7 @@ class PodRecoveryTest {
                             .withName(PodSpecBuilder.SERVER_CONTAINER)
                             .withNewState()
                             .withNewRunning()
+                            .withStartedAt(STARTED.toString())
                             .endRunning()
                             .endState()
                             .build(),
@@ -76,4 +80,8 @@ class PodRecoveryTest {
                 }
             }.endStatus()
             .build()
+
+    private companion object {
+        val STARTED: Instant = T0.minusSeconds(3600)
+    }
 }

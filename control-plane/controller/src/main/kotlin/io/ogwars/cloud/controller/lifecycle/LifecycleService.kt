@@ -107,9 +107,6 @@ class LifecycleService(
                     ?.copy(players = players, maxPlayers = maxPlayers, lastHeartbeatAt = at)
             } ?: return
         if (change.before.state != change.after.state) events.stateChanged(change, SYSTEM, "first heartbeat")
-        val wasEmpty = change.before.players == 0
-        val isEmpty = change.after.players == 0
-        if (wasEmpty != isEmpty) pods.setSafeToEvict(change.after.podName, isEmpty)
     }
 
     /** A DYNAMIC game reports its state; ENDING sends the players away and drains the server. */
@@ -213,7 +210,7 @@ class LifecycleService(
     /**
      * The pod is gone or finished: the server becomes STOPPED and leaves live state. Only a pod that failed on its own
      * before running counts as a crash, even if its container got as far as starting; one we stopped (STOPPING) does
-     * not.
+     * not, nor one that ran before its record was lost.
      */
     fun podEnded(
         id: UUID,
@@ -238,7 +235,7 @@ class LifecycleService(
                 reason,
             )
         }
-        if (end == PodEnd.FAILED && before.state in FAILED_START_STATES) {
+        if (end == PodEnd.FAILED && before.state in FAILED_START_STATES && !before.isRestored) {
             breaker.recordFailure(before.groupId, before.id)
         }
     }

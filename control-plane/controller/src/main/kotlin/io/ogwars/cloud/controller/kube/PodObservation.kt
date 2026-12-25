@@ -1,7 +1,9 @@
 package io.ogwars.cloud.controller.kube
 
 import io.ogwars.cloud.controller.lifecycle.PodEnd
+import io.ogwars.cloud.domain.group.GroupId
 import io.fabric8.kubernetes.api.model.Pod
+import java.time.Instant
 import java.util.UUID
 
 /** What a pod's status means for its server; pure, so every case is unit-tested. */
@@ -59,6 +61,24 @@ sealed interface PodObservation {
             pod.metadata?.labels?.get(PodLabels.SERVER_ID)?.let {
                 runCatching { UUID.fromString(it) }.getOrNull()
             }
+
+        fun groupId(pod: Pod): GroupId? =
+            pod.metadata
+                ?.labels
+                ?.get(PodLabels.GROUP)
+                ?.let { runCatching { GroupId(it) }.getOrNull() }
+
+        /** When the server's container started; the pod's own age stands in while Kubernetes does not say. */
+        fun startedAt(pod: Pod): Instant? =
+            pod.status
+                ?.containerStatuses
+                .orEmpty()
+                .find { it.name == PodSpecBuilder.SERVER_CONTAINER }
+                ?.state
+                ?.running
+                ?.startedAt
+                .let { it ?: pod.metadata?.creationTimestamp }
+                ?.let(Instant::parse)
 
         private const val PHASE_FAILED = "Failed"
         private const val PHASE_SUCCEEDED = "Succeeded"

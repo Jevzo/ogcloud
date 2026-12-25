@@ -1,5 +1,6 @@
 package io.ogwars.cloud.domain.server
 
+import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import java.time.Duration
+import java.time.Instant
 
 class LifecyclePolicyTest {
     // A zero deadline would clean up every server the moment it is requested (D-0179's chart values).
@@ -42,29 +44,43 @@ class LifecyclePolicyTest {
     ) {
         val stuck = server(state = state)
 
-        policy
-            .overdueAction(
-                stuck,
-                dynamicGroup,
-                lobby,
-                T0.plusSeconds(seconds),
-            ).shouldBeInstanceOf<OverdueAction.CleanUp>()
-        policy.overdueAction(stuck, dynamicGroup, lobby, T0.plusSeconds(seconds - 2)) shouldBe OverdueAction.None
+        overdueAction(stuck, dynamicGroup, lobby, T0.plusSeconds(seconds)).shouldBeInstanceOf<OverdueAction.CleanUp>()
+        overdueAction(stuck, dynamicGroup, lobby, T0.plusSeconds(seconds - 2)) shouldBe OverdueAction.None
     }
 
     @Test
-    fun `a running server without heartbeat for 30s is stopped`() {
+    fun `a running server without heartbeat for 90s is stopped`() {
         val running = server(lastHeartbeatAt = T0)
 
-        policy.overdueAction(running, dynamicGroup, lobby, T0.plusSeconds(30)) shouldBe OverdueAction.None
-        policy.overdueAction(running, dynamicGroup, lobby, T0.plusSeconds(31)).shouldBeInstanceOf<OverdueAction.Stop>()
+        overdueAction(running, dynamicGroup, lobby, T0.plusSeconds(90)) shouldBe OverdueAction.None
+        overdueAction(running, dynamicGroup, lobby, T0.plusSeconds(91)).shouldBeInstanceOf<OverdueAction.Stop>()
+    }
+
+    @Test
+    fun `silence counts from when heartbeats arrive, and not at all while they do not`() {
+        val running = server(lastHeartbeatAt = T0)
+        val later = T0.plusSeconds(600)
+
+        overdueAction(running, dynamicGroup, lobby, later, heartbeatsSince = null) shouldBe OverdueAction.None
+        overdueAction(running, dynamicGroup, lobby, later, later.minusSeconds(90)) shouldBe OverdueAction.None
+        overdueAction(running, dynamicGroup, lobby, later, later.minusSeconds(91))
+            .shouldBeInstanceOf<OverdueAction.Stop>()
+        overdueAction(server(state = ServerState.STARTING), dynamicGroup, lobby, later, heartbeatsSince = null) shouldBe
+            OverdueAction.None
+    }
+
+    @Test
+    fun `a restored server that never reports is stopped, not cleaned up`() {
+        val restored = server(state = ServerState.STARTING).copy(startedAt = T0.minusSeconds(3600))
+
+        overdueAction(restored, dynamicGroup, lobby, T0.plusSeconds(301)).shouldBeInstanceOf<OverdueAction.Stop>()
     }
 
     @Test
     fun `an empty draining server stops right away`() {
         val draining = server(state = ServerState.DRAINING, players = 0)
 
-        policy.overdueAction(draining, dynamicGroup, lobby, T0).shouldBeInstanceOf<OverdueAction.Stop>()
+        overdueAction(draining, dynamicGroup, lobby, T0).shouldBeInstanceOf<OverdueAction.Stop>()
     }
 
     @Test
@@ -72,10 +88,10 @@ class LifecyclePolicyTest {
         val draining = server(state = ServerState.DRAINING, players = 3, lastHeartbeatAt = T0.plusSeconds(85))
         val minecraft = group(id = "bedwars")
 
-        policy.overdueAction(draining, minecraft, lobby, T0.plusSeconds(59)) shouldBe OverdueAction.None
-        policy.overdueAction(draining, minecraft, lobby, T0.plusSeconds(60)) shouldBe
+        overdueAction(draining, minecraft, lobby, T0.plusSeconds(59)) shouldBe OverdueAction.None
+        overdueAction(draining, minecraft, lobby, T0.plusSeconds(60)) shouldBe
             OverdueAction.TransferPlayers(TransferTarget.ToGroup(lobby))
-        policy.overdueAction(draining, minecraft, lobby, T0.plusSeconds(90)).shouldBeInstanceOf<OverdueAction.Stop>()
+        overdueAction(draining, minecraft, lobby, T0.plusSeconds(90)).shouldBeInstanceOf<OverdueAction.Stop>()
     }
 
     @Test
@@ -85,15 +101,14 @@ class LifecyclePolicyTest {
             server(state = ServerState.DRAINING, groupType = GroupType.PROXY, players = 10, lastHeartbeatAt = later)
         val proxies = group(type = GroupType.PROXY, id = "proxy")
 
-        policy.overdueAction(proxy, proxies, lobby, later) shouldBe OverdueAction.None
+        overdueAction(proxy, proxies, lobby, later) shouldBe OverdueAction.None
     }
 
     @Test
     fun `a draining server that stops heartbeating is stopped`() {
         val hung = server(state = ServerState.DRAINING, groupType = GroupType.PROXY, players = 40, lastHeartbeatAt = T0)
 
-        policy
-            .overdueAction(hung, group(type = GroupType.PROXY, id = "proxy"), lobby, T0.plusSeconds(31))
+        overdueAction(hung, group(type = GroupType.PROXY, id = "proxy"), lobby, T0.plusSeconds(91))
             .shouldBeInstanceOf<OverdueAction.Stop>()
     }
 
@@ -126,4 +141,12 @@ class LifecyclePolicyTest {
         policy.transferTarget(server(groupType = GroupType.STATIC), lobby) shouldBe TransferTarget.ToGroup(lobby)
         policy.transferTarget(server(), lobby) shouldBe TransferTarget.ToGroup(lobby)
     }
+
+    private fun overdueAction(
+        server: Server,
+        group: Group,
+        defaultGroupId: GroupId,
+        now: Instant,
+        heartbeatsSince: Instant? = T0,
+    ) = policy.overdueAction(server, group, defaultGroupId, now, heartbeatsSince)
 }

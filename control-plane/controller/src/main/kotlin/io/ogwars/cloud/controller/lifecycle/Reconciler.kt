@@ -6,6 +6,7 @@ import io.ogwars.cloud.controller.kube.PodLabels
 import io.ogwars.cloud.controller.kube.PodObservation
 import io.ogwars.cloud.controller.kube.PodRecovery
 import io.ogwars.cloud.controller.leader.LeaderLoop
+import io.ogwars.cloud.controller.leader.forEachGuarded
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
@@ -23,8 +24,9 @@ import java.util.UUID
 
 /**
  * Repairs drift between live state and Kubernetes. It runs as soon as a replica becomes leader and then
- * periodically: orphan pods are adopted or deleted, servers whose pod vanished are ended, sessions on
- * a vanished proxy are dropped, and each pod's safe-to-evict annotation follows its server's players.
+ * periodically: orphan pods are adopted or deleted, servers whose pod vanished are ended, records of servers with a pod
+ * are kept from expiring, sessions on a vanished proxy are dropped, and each pod's safe-to-evict annotation follows its
+ * server's players (D-0047).
  */
 @Component
 class Reconciler(
@@ -48,18 +50,28 @@ class Reconciler(
         // A terminating pod still runs its server (grace period, STATIC push), so it counts as present; only pods
         // that are not terminating are adopted.
         val existingPods = pods.list()
-        val recordIds = records.mapTo(HashSet()) { it.id }
-        val adopted =
-            existingPods
-                .filter { it.metadata.deletionTimestamp == null && PodObservation.serverId(it) !in recordIds }
-                .mapNotNull(::adoptOrDelete)
         val podNames = existingPods.mapTo(HashSet()) { it.metadata.name }
-        val ended = records.filter { it.expectsPod() && it.podName !in podNames }.onEach(::endWithoutPod).map { it.id }
-        dropStaleSessions(recordIds - ended.toSet() + adopted)
+        val (present, missing) = records.partition { it.podName in podNames }
+        // Heartbeats renew a record too, but not while Kafka or the gateways are away for longer than it lives.
+        servers.keepAlive(present)
+
+        val recorded = records.mapTo(HashSet()) { it.id }
+        val orphans =
+            existingPods.filter {
+                it.metadata.deletionTimestamp == null && PodObservation.serverId(it) !in recorded
+            }
+        val live = orphans.mapNotNullTo(recorded, PodObservation::serverId)
+        orphans.forEachGuarded({ pod, e -> failed("pod ${pod.metadata.name}", e) }) { pod ->
+            if (!adopt(pod)) live -= deleteOrphan(pod)
+        }
+        missing.filter { it.expectsPod() }.forEachGuarded({ server, e -> failed("server ${server.id}", e) }) { server ->
+            endWithoutPod(server)
+            live -= server.id
+        }
+        dropStaleSessions(live)
         keepEvictionInStep(records, existingPods)
     }
 
-    // The heartbeat that sees a server empty or fill patches its pod (D-0047); a failed patch is not retried there.
     private fun keepEvictionInStep(
         records: List<Server>,
         existingPods: List<Pod>,
@@ -67,28 +79,30 @@ class Reconciler(
         val byName = existingPods.filter { it.metadata.deletionTimestamp == null }.associateBy { it.metadata.name }
         records
             .filter { it.state == ServerState.RUNNING || it.state == ServerState.DRAINING }
-            .forEach { server ->
-                val pod = byName[server.podName] ?: return@forEach
+            .forEachGuarded({ server, e -> failed("pod ${server.podName}", e) }) { server ->
+                val pod = byName[server.podName] ?: return@forEachGuarded
                 val safe = server.players == 0
                 if (pod.metadata.annotations?.get(PodLabels.SAFE_TO_EVICT) != safe.toString()) {
                     pods.setSafeToEvict(server.podName, safe)
-                    repaired(EVICTION_ANNOTATION)
                 }
             }
     }
 
-    private fun adoptOrDelete(pod: Pod): UUID? {
-        val server = PodRecovery.serverFrom(pod, clock.instant())?.takeIf(::restorable)
-        if (server == null) {
-            log.warn("Deleting orphan pod {}: it cannot be matched to a group and profile", pod.metadata.name)
-            pods.delete(pod.metadata.name, Duration.ZERO)
-            repaired(ORPHAN_DELETED)
-            return null
+    /** False for a pod that fits no group and profile. */
+    private fun adopt(pod: Pod): Boolean {
+        val server = PodRecovery.serverFrom(pod, clock.instant())?.takeIf(::restorable) ?: return false
+        if (lifecycle.restore(server)) {
+            log.info("Restored server {} from pod {}", server.id, pod.metadata.name)
+            repaired(RESTORED)
         }
-        if (!lifecycle.restore(server)) return null
-        log.info("Restored server {} from pod {}", server.id, pod.metadata.name)
-        repaired(RESTORED)
-        return server.id
+        return true
+    }
+
+    private fun deleteOrphan(pod: Pod): Set<UUID> {
+        log.warn("Deleting orphan pod {}: it cannot be matched to a group and profile", pod.metadata.name)
+        pods.delete(pod.metadata.name, Duration.ZERO)
+        repaired(ORPHAN_DELETED)
+        return setOfNotNull(PodObservation.serverId(pod))
     }
 
     private fun restorable(server: Server) =
@@ -107,6 +121,14 @@ class Reconciler(
         }
     }
 
+    private fun failed(
+        subject: String,
+        error: Exception,
+    ) {
+        log.error("Reconciling {} failed; the next run tries again", subject, error)
+        Counter.builder(FAILURES_METRIC).register(meters).increment()
+    }
+
     private fun Server.expectsPod() = state != ServerState.REQUESTED && state != ServerState.STOPPED
 
     private fun repaired(kind: String) {
@@ -119,10 +141,10 @@ class Reconciler(
 
     private companion object {
         const val REPAIRS_METRIC = "ogcloud.controller.reconciler.repairs"
+        const val FAILURES_METRIC = "ogcloud.controller.reconciler.failures"
         const val RESTORED = "restored"
         const val ORPHAN_DELETED = "orphan-deleted"
         const val MISSING_POD = "missing-pod"
         const val STALE_SESSION = "stale-session"
-        const val EVICTION_ANNOTATION = "eviction-annotation"
     }
 }

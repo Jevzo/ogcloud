@@ -52,6 +52,8 @@ class LifecycleFixture(
         return id
     }
 
+    fun server(id: UUID) = checkNotNull(servers.get(id)) { "Server $id has no record" }.value
+
     fun state(id: UUID) = servers.get(id)?.value?.state
 
     private fun settings(
