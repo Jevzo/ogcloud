@@ -23,7 +23,7 @@ import (
 const (
 	stateOrganization = "organizationId"
 	stateIdentity     = "bootstrapIdentityId"
-	// Set while the instance admin identity outlived the first run; only an instance admin can delete it.
+	// Set until the first run deleted the instance admin identity; only an instance admin can do that.
 	statePendingRevocation = "unrevokedAdminIdentityId"
 	// Holds the seed's hash, so an unchanged seed never overwrites edits made since (D-0044).
 	seedHashName = "OGCLOUD_SEED_SHA256"
@@ -31,6 +31,9 @@ const (
 	breakGlassClientID     = "clientId"
 	breakGlassClientSecret = "clientSecret"
 	breakGlassTokenTTL     = 15 * time.Minute
+	// firstRunTime bounds what follows the one-time bootstrap, which goes on when the pod is told to stop: the kubelet's
+	// grace ends it otherwise.
+	firstRunTime = 5 * time.Minute
 	// Identities get project roles; in the organization they hold nothing.
 	organizationNoAccess = "no-access"
 	organizationAdmin    = "admin"
@@ -71,8 +74,9 @@ func (s *Setup) Run(ctx context.Context) error {
 		return err
 	}
 	if current.pendingRevocation != "" {
-		s.Logger.Error("the instance admin identity was never revoked (D-0112); delete it in Infisical's admin console "+
-			"and remove the key from the state ConfigMap", "identityId", current.pendingRevocation, "key", statePendingRevocation)
+		s.Logger.Error("the first run ended before it had revoked the instance admin identity (D-0112); delete it in Infisical's "+
+			"admin console if it is still there and remove the key from the state ConfigMap",
+			"identityId", current.pendingRevocation, "key", statePendingRevocation)
 	}
 	if current.identityID == "" {
 		if current, err = s.bootstrapInstance(ctx); err != nil {
@@ -141,7 +145,10 @@ func (s *Setup) bootstrapInstance(ctx context.Context) (state, error) {
 	if err != nil {
 		return state{}, err
 	}
-	email, password := string(seed[setup.Seed.AdminEmailKey]), string(seed[setup.Seed.AdminPasswordKey])
+	var email, password string
+	if seed != nil {
+		email, password = string(seed.Data[setup.Seed.AdminEmailKey]), string(seed.Data[setup.Seed.AdminPasswordKey])
+	}
 	if email == "" || password == "" {
 		return state{}, fmt.Errorf("the first run needs %s and %s in the seed Secret %s",
 			setup.Seed.AdminEmailKey, setup.Seed.AdminPasswordKey, setup.Seed.Secret)
@@ -157,8 +164,11 @@ func (s *Setup) bootstrapInstance(ctx context.Context) (state, error) {
 	if err != nil {
 		return state{}, fmt.Errorf("bootstrap infisical: %w", err)
 	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), firstRunTime)
+	defer cancel()
 	admin := s.API.WithToken(booted.AdminToken)
-	created := state{organizationID: booted.OrganizationID}
+	// Saved before the identity goes: a run killed in between leaves its id behind instead of an admin nobody knows of.
+	created := state{organizationID: booted.OrganizationID, pendingRevocation: booted.AdminIdentityID}
 	err = s.retry(ctx, "create the bootstrap identity", func() error {
 		id, stepErr := s.identity(ctx, admin, booted.OrganizationID, setup.BootstrapIdentity.Name, organizationAdmin)
 		created.identityID = id
@@ -186,8 +196,11 @@ func (s *Setup) bootstrapInstance(ctx context.Context) (state, error) {
 	// Only an instance admin may delete the instance admin identity: its own token does it.
 	err = s.retry(ctx, "revoke the instance admin identity", func() error { return admin.DeleteIdentity(ctx, booted.AdminIdentityID) })
 	if err != nil {
-		created.pendingRevocation = booted.AdminIdentityID
-		return state{}, errors.Join(err, s.saveState(ctx, created))
+		return state{}, err
+	}
+	created.pendingRevocation = ""
+	if err := s.retry(ctx, "note the revocation", func() error { return s.saveState(ctx, created) }); err != nil {
+		return state{}, err
 	}
 	s.Logger.Info("bootstrapped infisical", "organizationId", booted.OrganizationID, "identityId", created.identityID)
 	return created, nil
@@ -447,14 +460,32 @@ func (s *Setup) ensureSecret(ctx context.Context, api *infisical.Client, project
 	return api.PutSecret(ctx, ref, value, false)
 }
 
-// importSeed copies the seed into Infisical when its content changed since the last import, then deletes
-// the Secret; the admin credentials it carried for the first run are never imported (D-0114).
+// importSeed imports the seed and deletes its Secret. One that an installer applied again meanwhile is imported too.
 func (s *Setup) importSeed(ctx context.Context, api *infisical.Client, projectID string) error {
-	setup := s.Config.Infisical
-	data, err := s.seed(ctx)
-	if err != nil || data == nil {
-		return err
+	for {
+		seed, err := s.seed(ctx)
+		if err != nil || seed == nil {
+			return err
+		}
+		if err := s.importValues(ctx, api, projectID, seed.Data); err != nil {
+			return err
+		}
+		err = s.Kube.CoreV1().Secrets(s.Config.Namespace).Delete(ctx, seed.Name, metav1.DeleteOptions{
+			Preconditions: &metav1.Preconditions{UID: &seed.UID, ResourceVersion: &seed.ResourceVersion},
+		})
+		if err == nil || apierrors.IsNotFound(err) {
+			return nil
+		}
+		if !apierrors.IsConflict(err) {
+			return fmt.Errorf("delete the seed Secret: %w", err)
+		}
 	}
+}
+
+// importValues copies a seed's data into Infisical when it changed since the last import; the admin credentials it
+// carries for the first run are never imported (D-0114).
+func (s *Setup) importValues(ctx context.Context, api *infisical.Client, projectID string, data map[string][]byte) error {
+	setup := s.Config.Infisical
 	delete(data, setup.Seed.AdminEmailKey)
 	delete(data, setup.Seed.AdminPasswordKey)
 	hash := seedHash(data)
@@ -463,29 +494,26 @@ func (s *Setup) importSeed(ctx context.Context, api *infisical.Client, projectID
 	if err != nil {
 		return fmt.Errorf("read the seed hash: %w", err)
 	}
-	if stored != hash {
-		if err := api.EnsureFolder(ctx, projectID, setup.Environment, setup.Seed.Path); err != nil {
-			return err
-		}
-		for _, key := range sortedKeys(data) {
-			ref := infisical.SecretRef{ProjectID: projectID, Environment: setup.Environment, Path: setup.Seed.Path, Name: key}
-			_, found, err := api.Secret(ctx, ref)
-			if err != nil {
-				return fmt.Errorf("seed %s: %w", key, err)
-			}
-			if err := api.PutSecret(ctx, ref, string(data[key]), found); err != nil {
-				return fmt.Errorf("seed %s: %w", key, err)
-			}
-		}
-		if err := api.PutSecret(ctx, hashRef, hash, hashFound); err != nil {
-			return fmt.Errorf("store the seed hash: %w", err)
-		}
-		s.Logger.Info("imported the seed", "keys", len(data))
+	if stored == hash {
+		return nil
 	}
-	err = s.Kube.CoreV1().Secrets(s.Config.Namespace).Delete(ctx, setup.Seed.Secret, metav1.DeleteOptions{})
-	if err != nil && !apierrors.IsNotFound(err) {
-		return fmt.Errorf("delete the seed Secret: %w", err)
+	if err := api.EnsureFolder(ctx, projectID, setup.Environment, setup.Seed.Path); err != nil {
+		return err
 	}
+	for _, key := range sortedKeys(data) {
+		ref := infisical.SecretRef{ProjectID: projectID, Environment: setup.Environment, Path: setup.Seed.Path, Name: key}
+		_, found, err := api.Secret(ctx, ref)
+		if err != nil {
+			return fmt.Errorf("seed %s: %w", key, err)
+		}
+		if err := api.PutSecret(ctx, ref, string(data[key]), found); err != nil {
+			return fmt.Errorf("seed %s: %w", key, err)
+		}
+	}
+	if err := api.PutSecret(ctx, hashRef, hash, hashFound); err != nil {
+		return fmt.Errorf("store the seed hash: %w", err)
+	}
+	s.Logger.Info("imported the seed", "keys", len(data))
 	return nil
 }
 
@@ -511,8 +539,8 @@ func (s *Setup) requireSeededKeys(ctx context.Context, api *infisical.Client, pr
 	return nil
 }
 
-// seed returns the seed Secret's data, or nil when there is none.
-func (s *Setup) seed(ctx context.Context) (map[string][]byte, error) {
+// seed returns the seed Secret, or nil when there is none.
+func (s *Setup) seed(ctx context.Context) (*corev1.Secret, error) {
 	secret, err := s.Kube.CoreV1().Secrets(s.Config.Namespace).Get(ctx, s.Config.Infisical.Seed.Secret, metav1.GetOptions{})
 	if apierrors.IsNotFound(err) {
 		return nil, nil
@@ -520,7 +548,7 @@ func (s *Setup) seed(ctx context.Context) (map[string][]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read the seed Secret: %w", err)
 	}
-	return secret.Data, nil
+	return secret, nil
 }
 
 func (s *Setup) loadState(ctx context.Context) (state, error) {

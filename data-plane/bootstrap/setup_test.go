@@ -49,6 +49,8 @@ type fixture struct {
 	failStatus atomic.Int32
 	// Set when a secret is written to Infisical while the identities Secret already exists.
 	writtenAfterPublish atomic.Bool
+	// Runs once, before the seed's hash is written to Infisical.
+	onSeedWrite func()
 }
 
 func TestSetupBootstrapsOnceRevokesTheAdminAndNeverOverwrites(t *testing.T) {
@@ -253,6 +255,47 @@ func TestSetupPublishesTheIdentitiesOnlyOnceTheProjectHoldsEverySecret(t *testin
 	}
 }
 
+// A node may be drained during the very first run; its admin token exists nowhere else (D-0112).
+func TestAFirstRunToldToStopStillRevokesTheAdminAndImportsASeedAppliedMeanwhile(t *testing.T) {
+	f := newFixture(t)
+	f.putSeed(t, map[string]string{
+		"INFISICAL_ADMIN_EMAIL": "owner@example.com", "INFISICAL_ADMIN_PASSWORD": "a-very-long-admin-passw0rd!",
+		"CLOUDFLARE_API_TOKEN": "cf-1",
+	})
+	ctx, stop := context.WithCancel(context.Background())
+	setup := f.setup()
+	reads := 0
+	setup.ReadFile = func(name string) ([]byte, error) {
+		// Its own token is read once to check that it is there, and again for the first login as the new identity.
+		if name == f.config.Infisical.ServiceAccountTokenFile {
+			if reads++; reads == 2 {
+				stop()
+			}
+		}
+		return os.ReadFile(name)
+	}
+	if err := setup.Run(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("a run told to stop: %v", err)
+	}
+	if left, ok := f.state(t)[statePendingRevocation]; ok {
+		t.Errorf("the instance admin identity %s was not revoked", left)
+	}
+
+	// The next run finds its way without an admin token, and imports a seed applied while it imports the first one.
+	f.onSeedWrite = func() {
+		must(t, f.kube.CoreV1().Secrets(namespace).Delete(context.Background(), seedName, metav1.DeleteOptions{}))
+		f.putSeed(t, map[string]string{"CLOUDFLARE_API_TOKEN": "cf-2"})
+	}
+	f.run(t)
+	api := f.loginAs(t, f.state(t)[stateIdentity], "ogcloud-bootstrap")
+	project, err := api.ProjectBySlug(context.Background(), "ogcloud")
+	must(t, err)
+	if got := f.value(t, api, project.ID, "/seed", "CLOUDFLARE_API_TOKEN"); got != "cf-2" {
+		t.Errorf("seeded token = %q, want the one applied last", got)
+	}
+	f.assertSeedGone(t)
+}
+
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	ctx := context.Background()
@@ -286,6 +329,10 @@ func newFixture(t *testing.T) *fixture {
 			}
 			http.Error(w, `{"message":"login failed"}`, status)
 			return
+		}
+		if act := f.onSeedWrite; act != nil && r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/"+seedHashName) {
+			f.onSeedWrite = nil
+			act()
 		}
 		if r.Method != http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v4/secrets/") {
 			if _, err := kube.CoreV1().Secrets(namespace).Get(r.Context(), identitiesName, metav1.GetOptions{}); err == nil {

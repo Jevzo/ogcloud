@@ -35,6 +35,10 @@ spec:
       missing class is refused; once they exist, it outranks the game servers that may fill the node (D-0056). */}}
       {{- $classExists := lookup "scheduling.k8s.io/v1" "PriorityClass" "" $.Values.priorityClasses.platform.name }}
       {{- include "ogcloud.platformPod" (dict "root" $ "serviceAccount" "ogcloud-bootstrap" "restartPolicy" "OnFailure" "withoutPriority" (and (eq $stage "root") (not $classExists))) | nindent 6 }}
+      {{- if eq $stage "infisical" }}
+      # The first run holds the only admin token there will ever be, so it gets the time to finish.
+      terminationGracePeriodSeconds: 300
+      {{- end }}
       containers:
         - name: bootstrap
           image: {{ include "ogcloud.image" (dict "root" $ "name" "bootstrap") }}
