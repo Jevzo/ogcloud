@@ -123,6 +123,7 @@ func TestNetworkPoliciesAllowOnlyWhatEachWorkloadUses(t *testing.T) {
 		tcp(controller, appValkey, 6379, true, "the controller writes the read models"),
 		tcp(api, seaweed, 8333, true, "template uploads stream into S3 (D-0087)"),
 		tcp(controller, seaweed, 8333, true, "the controller stores the runtime bundles"),
+		tcp(gateway, seaweed, 8333, true, "the gateway tells agents which parts are stored (D-0323)"),
 		tcp(intruder, seaweed, 8333, false, "nothing else reaches S3"),
 		tcp(backend, seaweed, 9333, false, "SeaweedFS's master port has no authentication"),
 		tcp(controller, privateHost, 443, true, "the controller manages pods through the API server"),
@@ -156,6 +157,7 @@ func TestNetworkPoliciesAllowOnlyWhatEachWorkloadUses(t *testing.T) {
 		tcp(postgresPod, backupStorage, 443, true, "PostgreSQL archives into the backup target (D-0166)"),
 		tcp(api, objectStorage, 443, true, "template uploads stream into Object Storage (D-0087)"),
 		tcp(controller, objectStorage, 443, true, "the controller stores the runtime bundles"),
+		tcp(gateway, objectStorage, 443, true, "the gateway tells agents which parts are stored (D-0323)"),
 		tcp(backupJob, objectStorage, 443, true, "the template copy reads the data bucket"),
 		tcp(backupJob, backupStorage, 443, true, "the template copy writes the backup target"),
 		tcp(api, privateHost, 443, false, "S3's public egress excludes private ranges (D-0254)"),
@@ -265,7 +267,7 @@ func TestPodsReachAnExternalS3OnItsOwnPort(t *testing.T) {
 	objects := render(t, chartDir+"/ci/external-s3.yaml",
 		valuesFile(t, "s3: {endpoint: \"http://10.9.0.5:9000\"}\nnetworkPolicies: {externalS3Cidrs: [10.9.0.5/32]}\n"))
 	minio := endpoint{ip: "10.9.0.5"}
-	for _, from := range []endpoint{api, controller, backend, proxy} {
+	for _, from := range []endpoint{api, controller, gateway, backend, proxy} {
 		if !objects.allows(t, from, minio, 9000, "TCP") {
 			t.Errorf("%s cannot reach the S3 endpoint's port", describe(from))
 		}
@@ -440,6 +442,7 @@ func TestAnExternalS3WithCidrsIsReachedOnlyThere(t *testing.T) {
 	for _, f := range []flow{
 		tcp(api, s3, 443, true, "the API reaches the S3 its CIDRs name"),
 		tcp(controller, s3, 443, true, "the controller reaches the S3 its CIDRs name"),
+		tcp(gateway, s3, 443, true, "the gateway reaches the S3 its CIDRs name"),
 		tcp(api, internet, 443, false, "with CIDRs named, no other public address"),
 	} {
 		if got := objects.allows(t, f.from, f.to, f.port, f.protocol); got != f.allowed {
