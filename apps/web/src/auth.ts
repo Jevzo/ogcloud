@@ -91,19 +91,19 @@ export async function repeatSignIn(
 }
 
 export function connectionFor(session: AuthSession): ApiConnection {
-  return { accessToken: () => session.accessToken(), fetch: send };
+  return {
+    accessToken: () => session.accessToken(),
+    refused: (token) => session.forgetAccessToken(token),
+    fetch: send,
+  };
 }
 
 /**
- * Queries retry only what can recover: a token the API turned down is dropped and fetched again once, client errors
- * are not repeated, and a read that finds the login gone sends the browser to sign in; an action says so instead
- * (useFailureToast). Offline, everything fails at once: a held-back action would run by itself later, and a held-back
- * read would stay a skeleton.
+ * Queries retry only what can recover: client errors are not repeated, and a read that finds the login gone sends the
+ * browser to sign in; an action says so instead (useFailureToast). Offline, everything fails at once: a held-back
+ * action would run by itself later, and a held-back read would stay a skeleton.
  */
-export function createQueryClient(
-  session: AuthSession | null,
-  onSignInRequired: () => void,
-): QueryClient {
+export function createQueryClient(onSignInRequired: () => void): QueryClient {
   return new QueryClient({
     queryCache: new QueryCache({
       onError: (error) => {
@@ -120,10 +120,6 @@ export function createQueryClient(
           if (error instanceof SignInRequired || !onlineManager.isOnline())
             return false;
           const status = statusOf(error);
-          if (status === HttpStatus.UNAUTHORIZED) {
-            session?.forgetAccessToken();
-            return failures < 1;
-          }
           if (status !== undefined && status < HttpStatus.SERVER_ERROR)
             return false;
           return failures < RETRIES;

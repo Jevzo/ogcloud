@@ -2,5 +2,5 @@ export * from "../generated/query.ts";
 export {
   type ApiConnection,
   ApiConnectionContext,
-  callOptions,
+  withToken,
 } from "./connection.ts";

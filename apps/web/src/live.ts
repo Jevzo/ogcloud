@@ -2,10 +2,16 @@ import { type AlertEvent, eventTicket } from "@ogcloud/api-client";
 import {
   type ApiConnection,
   ApiConnectionContext,
-  callOptions,
+  withToken,
 } from "@ogcloud/api-client/react";
 import { onlineManager, useQueryClient } from "@tanstack/react-query";
-import { useContext, useEffect, useState, useSyncExternalStore } from "react";
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { gatherStale } from "./queries.ts";
 
 export type LiveState = "connecting" | "connected" | "reconnecting" | "offline";
@@ -52,10 +58,9 @@ function isAlert(value: unknown): value is Alert {
 }
 
 async function openStream(connection: ApiConnection): Promise<EventSource> {
-  const call = await callOptions(connection);
-  const ticket = await eventTicket(call);
+  const { data } = await withToken(connection, eventTicket);
   return new EventSource(
-    `${call.origin ?? ""}/api/v1/events?ticket=${encodeURIComponent(ticket.data.ticket)}`,
+    `${connection.origin ?? ""}/api/v1/events?ticket=${encodeURIComponent(data.ticket)}`,
   );
 }
 
@@ -78,6 +83,9 @@ export function useLiveEvents(
   const online = useSyncExternalStore(onlineManager.subscribe, () =>
     onlineManager.isOnline(),
   );
+
+  // The pages read their data as they open; only what a stream missed has to be read again.
+  const missed = useRef(false);
 
   useEffect(() => {
     if (connection === null || !enabled || !online) return;
@@ -111,9 +119,11 @@ export function useLiveEvents(
             openedAt = performance.now();
             setState("connected");
             pause = FIRST_RETRY_MS;
-            stale.add(Object.values(STALE_AFTER).flat());
+            if (missed.current) stale.add(Object.values(STALE_AFTER).flat());
+            missed.current = false;
           };
           opened.onerror = () => {
+            missed.current = true;
             if (performance.now() - openedAt < ENDS_NORMALLY_AFTER_MS) retry();
             else reopen();
           };
@@ -128,6 +138,7 @@ export function useLiveEvents(
         },
         (error: unknown) => {
           console.warn("Could not open the event stream", error);
+          missed.current = true;
           retry();
         },
       );
@@ -135,6 +146,7 @@ export function useLiveEvents(
     connect();
     return () => {
       stopped = true;
+      missed.current = true;
       clearTimeout(timer);
       stale.stop();
       source?.close();

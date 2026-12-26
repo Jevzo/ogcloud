@@ -1,5 +1,5 @@
 import { ApiError, problemIn } from "@ogcloud/api-client";
-import { type ApiConnection, callOptions } from "@ogcloud/api-client/react";
+import { type ApiConnection, withToken } from "@ogcloud/api-client/react";
 import { Unreachable } from "./http.ts";
 
 /**
@@ -7,7 +7,7 @@ import { Unreachable } from "./http.ts";
  * XMLHttpRequest. Answers outside 2xx throw an ApiError like every other call (D-0189); aborting the signal ends the
  * upload.
  */
-export async function uploadWithProgress<T>(
+export function uploadWithProgress<T>(
   connection: ApiConnection,
   path: string,
   file: Blob,
@@ -15,13 +15,25 @@ export async function uploadWithProgress<T>(
   onProgress: (sent: number, total: number) => void,
   signal?: AbortSignal,
 ): Promise<T> {
-  const call = await callOptions(connection);
+  return withToken(connection, (options) =>
+    upload(options, path, file, contentType, onProgress, signal),
+  );
+}
+
+function upload<T>(
+  { origin = "", token }: { origin?: string; token?: string },
+  path: string,
+  file: Blob,
+  contentType: string,
+  onProgress: (sent: number, total: number) => void,
+  signal: AbortSignal | undefined,
+): Promise<T> {
   signal?.throwIfAborted();
   return new Promise<T>((resolve, reject) => {
     const request = new XMLHttpRequest();
-    request.open("POST", `${call.origin ?? ""}${path}`);
-    if (call.token !== undefined)
-      request.setRequestHeader("Authorization", `Bearer ${call.token}`);
+    request.open("POST", `${origin}${path}`);
+    if (token !== undefined)
+      request.setRequestHeader("Authorization", `Bearer ${token}`);
     request.setRequestHeader("Content-Type", contentType);
     request.upload.onprogress = (event) =>
       onProgress(event.loaded, event.total);

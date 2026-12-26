@@ -38,7 +38,7 @@ async function start(container: HTMLElement) {
   router.subscribe("onBeforeLoad", ({ pathChanged }) => {
     if (pathChanged) asked = false;
   });
-  const queryClient = createQueryClient(session, () => {
+  const queryClient = createQueryClient(() => {
     if (session === null || asked) return;
     asked = true;
     signInOrSetUp(session, () => {
