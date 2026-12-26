@@ -5,8 +5,11 @@ With `backup.enabled`, OgCloud backs up into an S3 bucket of its own, which shou
 
 - **PostgreSQL** sends its log there all the time and a full base backup every night. A restore can stop at any moment in
   between.
-- **Templates**, STATIC servers' worlds included, are copied every hour (D-0336).
-- Both are kept for `retention.backups`, 14 days by default.
+- **Templates**, STATIC servers' worlds included, are copied every hour (D-0336). A running STATIC server saves its files
+  every 30 minutes (D-0323), so a lost world is at most about an hour and a half old.
+- Both are kept for `retention.backups`, 14 days by default. Of the saves a server makes while it runs only the newest is
+  kept; the ones it makes when it stops are kept like uploads.
+- The copy may use 256 MiB of memory. A world of terabytes needs more: raise `backup.templates.resources.limits.memory`.
 
 Export Infisical's root key once after the first install, and again after an upgrade that changes it, and keep the file
 where you keep passwords. No restore works without it:
@@ -58,8 +61,11 @@ Into a fresh cluster, whose bucket for the data is empty or still there:
 PostgreSQL comes back as it was at that moment. Choose one before the last change that reached the backup, or it does not
 start.
 
-The templates come back as they were at their last copy. A template made after it is in the database but nowhere else, so
-each group that used one goes back to its newest template that is there. Activity names those groups as `TEMPLATES_LOST`
+The templates come back as they were at their last copy. That can be newer than the moment you restore the database to: a
+STATIC group then starts from its newest saved world, also one saved after `targetTime`. To go back further, activate an
+older version in the group's templates before you start its server.
+
+A template made after the last copy is in the database but nowhere else, so each group that used one goes back to its newest template that is there. Activity names those groups as `TEMPLATES_LOST`
 for 3 days. A group with none left keeps its entry and starts no server until you upload a template.
 
 `mise run test:restore` plays all of this through on k3d.
