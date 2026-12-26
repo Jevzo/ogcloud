@@ -4,8 +4,9 @@ bootstrap root stage: OgCloud's own roles need Infisical first (D-0044), so they
 once their synced Secrets exist, with the ogcloud database owned by the API's role (D-0009).
 */}}
 {{- $pg := .Values.postgres }}
+{{- /* Without the label, the operator takes a renewed certificate hours later. */}}
 {{ include "ogcloud.internalCertificate" (dict "root" . "name" "ogcloud-postgres-tls"
-  "labels" (dict "root" . "component" "postgres")
+  "labels" (dict "root" . "component" "postgres") "secretLabels" (dict "cnpg.io/reload" "true")
   "services" (list "ogcloud-postgres-rw" "ogcloud-postgres-ro" "ogcloud-postgres-r")) }}
 ---
 apiVersion: postgresql.cnpg.io/v1
