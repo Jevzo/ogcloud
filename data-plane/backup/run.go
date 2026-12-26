@@ -58,10 +58,13 @@ func (t Templates) BackUp(ctx context.Context, now time.Time, retention time.Dur
 	if err != nil {
 		return result, errors.Join(copyErr, err)
 	}
-	return result, errors.Join(copyErr, t.prune(ctx, PlanPrune(source, copies, marks, background, now, retention), &result))
+	plan := PlanPrune(source, copies, marks, background, now, retention)
+	return result, errors.Join(copyErr, t.prune(ctx, unfinishedGroups(source, copies), plan, &result))
 }
 
-func (t Templates) prune(ctx context.Context, plan Plan, result *Result) error {
+func (t Templates) prune(ctx context.Context, unfinished map[string]bool, plan Plan, result *Result) error {
+	// Their parts have to stay, and only a run that prunes a list looks for its parts.
+	plan.Prune = slices.DeleteFunc(plan.Prune, func(key string) bool { return isList(key) && unfinished[groupOf(key)] })
 	if err := t.Target.putEmpty(ctx, markKeys(plan.Mark)); err != nil {
 		return err
 	}
@@ -74,38 +77,50 @@ func (t Templates) prune(ctx context.Context, plan Plan, result *Result) error {
 	if err := t.Target.delete(ctx, markKeys(slices.Concat(plan.Prune, plan.Unmark))); err != nil {
 		return err
 	}
-	return t.pruneParts(ctx, plan.Prune)
+	return t.pruneParts(ctx, unfinished, plan.Prune)
 }
 
-// Restore copies back what the data bucket lacks of the copied versions. Its mark there tells the controller to look for
-// versions that no backup had (D-0336), the one in the target ends AwaitRestore for the cluster restored as restoredAs.
+// Restore fills the bucket of the cluster restored as restoredAs, once: its values may stay in the install, and an
+// upgrade must not bring back what was deleted since. The mark it leaves in the target ends AwaitRestore too.
 func (t Templates) Restore(ctx context.Context, restoredAs string) (Result, error) {
-	copies, present, err := listBoth(ctx, t.Target, t.Data)
-	if err != nil {
+	if restored, err := isRestored(ctx, t.Target, restoredAs); err != nil || restored {
 		return Result{}, err
 	}
-	copied, err := copier{from: t.Target, to: t.Data, logger: t.Logger}.copyAll(ctx, copies, present)
-	result := Result{Copied: copied}
+	result, err := t.BringBack(ctx)
 	if err != nil {
-		return result, err
-	}
-	if err := t.Data.putEmpty(ctx, []string{templateobjects.RestoredMark}); err != nil || restoredAs == "" {
 		return result, err
 	}
 	return result, t.Target.putEmpty(ctx, []string{restoredPrefix + restoredAs})
 }
 
+// BringBack copies back what the data bucket lacks of the copied versions. Its mark there tells the controller to look
+// for versions that no backup had (D-0336).
+func (t Templates) BringBack(ctx context.Context) (Result, error) {
+	copies, present, err := listBoth(ctx, t.Target, t.Data)
+	if err != nil {
+		return Result{}, err
+	}
+	copied, err := copier{from: t.Target, to: t.Data, logger: t.Logger, bringsBack: true}.copyAll(ctx, copies, present)
+	result := Result{Copied: copied}
+	if err != nil {
+		return result, err
+	}
+	return result, t.Data.putEmpty(ctx, []string{templateobjects.RestoredMark})
+}
+
+func isRestored(ctx context.Context, target *Bucket, restoredAs string) (bool, error) {
+	key := restoredPrefix + restoredAs
+	marks, err := target.List(ctx, key)
+	_, restored := byKey(marks)[key]
+	return restored, err
+}
+
 // AwaitRestore returns once the cluster restored as restoredAs has its templates back. A copy that ran before would take
 // the bucket it is restored into for an emptied one.
 func AwaitRestore(ctx context.Context, target *Bucket, restoredAs string, interval time.Duration) error {
-	key := restoredPrefix + restoredAs
 	for {
-		marks, err := target.List(ctx, key)
-		if err != nil {
+		if restored, err := isRestored(ctx, target, restoredAs); err != nil || restored {
 			return err
-		}
-		if _, restored := byKey(marks)[key]; restored {
-			return nil
 		}
 		select {
 		case <-ctx.Done():

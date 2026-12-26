@@ -8,7 +8,6 @@ import com.google.protobuf.ByteString
 import com.google.protobuf.CodedInputStream
 import com.google.protobuf.WireFormat
 import java.io.IOException
-import java.util.zip.GZIPInputStream
 
 /** What a list of parts says, one after the other. */
 sealed interface SavedEntry
@@ -56,13 +55,16 @@ class SavedTemplate(
      */
     fun entries(): Sequence<SavedEntry> =
         sequence {
-            val list = opened()
+            val packed = reading { PackedList(stored) }
+            val list = CodedInputStream.newInstance(packed.content)
+            list.setSizeLimit(TemplateObjects.MAX_UNPACKED_MANIFEST_BYTES)
             val checks = Checks()
             while (true) {
                 val entry = reading { list.next() } ?: break
                 checks.pass(entry)
                 yield(entry)
             }
+            reading { packed.finish() }
             checks.finish()
         }
 
@@ -86,10 +88,6 @@ class SavedTemplate(
         }
         return SavedSummary(parts, sizeBytes, background)
     }
-
-    private fun opened(): CodedInputStream =
-        reading { CodedInputStream.newInstance(GZIPInputStream(stored.inputStream())) }
-            .apply { setSizeLimit(TemplateObjects.MAX_UNPACKED_MANIFEST_BYTES) }
 
     private fun CodedInputStream.next(): SavedEntry? =
         when (val tag = readTag()) {

@@ -79,8 +79,17 @@ class SavedTemplateTest {
         refused.forEach { (why, list) ->
             withClue(why) { shouldThrow<IllegalArgumentException> { SavedTemplate(gzip(list)).summary() } }
         }
-        withClue("not even packed") {
-            shouldThrow<IllegalArgumentException> { SavedTemplate("not a list".toByteArray()).summary() }
+        val packed = gzip(written)
+        mapOf(
+            "not even packed" to "not a list".toByteArray(),
+            "nothing" to ByteArray(0),
+            "a damaged end" to packed.copyOf().also { it[it.size - 1]++ },
+            "a lost end" to packed.copyOf(packed.size - 1),
+            "something behind the list" to packed + "garbage".toByteArray(),
+            "nothing but zeros behind the list" to packed + ByteArray(30),
+            "another list behind the list" to packed + packed,
+        ).forEach { (why, stored) ->
+            withClue(why) { shouldThrow<IllegalArgumentException> { SavedTemplate(stored).summary() } }
         }
     }
 
@@ -89,11 +98,10 @@ class SavedTemplateTest {
     fun `a list made to fill the memory ends early`() {
         val part = TemplatePart.newBuilder().setSha256(ByteString.copyFrom(ByteArray(32))).setSizeBytes(1)
         val tooMany = manyTimes(TemplateManifest.newBuilder().addParts(part).build(), TemplateObjects.MAX_PARTS + 1)
+        // 4,096 bytes each, so that the limit lies between two of them.
+        val directory = TemplateManifest.newBuilder().addEmptyDirectories("a".repeat(4093)).build()
         val tooLarge =
-            manyTimes(
-                TemplateManifest.newBuilder().addEmptyDirectories("a".repeat(TemplateObjects.MAX_PATH_BYTES)).build(),
-                TemplateObjects.MAX_UNPACKED_MANIFEST_BYTES / TemplateObjects.MAX_PATH_BYTES + 1,
-            )
+            manyTimes(directory, TemplateObjects.MAX_UNPACKED_MANIFEST_BYTES / directory.serializedSize + 1)
 
         listOf(tooMany, tooLarge).forEach { list ->
             shouldThrow<IllegalArgumentException> { SavedTemplate(list).entries().forEach { _ -> } }

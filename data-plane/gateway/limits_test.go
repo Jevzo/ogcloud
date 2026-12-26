@@ -8,7 +8,10 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -24,6 +27,7 @@ import (
 	eventsv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/events/v1"
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
 	"github.com/jevzo/ogcloud/data-plane/pkg/kube"
+	"github.com/jevzo/ogcloud/data-plane/pkg/tokenbucket"
 )
 
 func TestAServerThatAsksTooOftenIsRefusedAloneAndForThatQueryOnly(t *testing.T) {
@@ -141,6 +145,50 @@ func TestMessagesPastTheLimitWaitTheirTurn(t *testing.T) {
 	if !service.awaitTurn(ended, &Session{Peer: Peer{ServerID: "s-other"}}) {
 		t.Error("another server's message waited")
 	}
+}
+
+func TestASessionsMessagesPastTheLimitWait(t *testing.T) {
+	h := start(t, patience)
+	rate := tokenbucket.Limits{Burst: 3, PerSecond: 5}
+	h.service.limits.messages = tokenbucket.NewBuckets[string](rate)
+	started := time.Now()
+	backend := h.welcomed(t, lobbyToken, eventsv1.NodeType_NODE_TYPE_BACKEND)
+
+	for range int(rate.Burst) {
+		h.settle(t, backend)
+	}
+	h.settle(t, backend)
+
+	if took, wait := time.Since(started), time.Second/time.Duration(rate.PerSecond); took < wait {
+		t.Errorf("the message past the limit was handled after %v, before its turn at %v", took, wait)
+	}
+}
+
+func TestOneConnectionHasOnlySoManyCallsUnderWay(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := start(t, patience)
+		var underWay atomic.Int32
+		answered := make(chan struct{})
+		h.state.reading = func() {
+			underWay.Add(1)
+			<-answered
+		}
+		var calls sync.WaitGroup
+		for range maxStreams + 20 {
+			calls.Go(func() {
+				if _, err := h.client.GetServer(as(t, lobbyToken), &nodev1.GetServerRequest{ServerId: "s-lobby"}); err != nil {
+					t.Errorf("a call that had to wait: %v", err)
+				}
+			})
+		}
+		synctest.Wait()
+
+		if got := underWay.Load(); got != maxStreams {
+			t.Errorf("%d calls under way, want %d", got, maxStreams)
+		}
+		close(answered)
+		calls.Wait()
+	})
 }
 
 // from is a call from address that carries token.

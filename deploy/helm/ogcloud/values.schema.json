@@ -366,6 +366,7 @@
             "handshakeTimeout": { "$ref": "#/definitions/goDuration" },
             "maxPacketBytes": { "type": "integer", "minimum": 1 },
             "dialTimeout": { "$ref": "#/definitions/goDuration" },
+            "clientTimeout": { "$ref": "#/definitions/goDuration" },
             "refreshInterval": { "$ref": "#/definitions/goDuration" }
           }
         }

@@ -31,6 +31,7 @@ function groupKey(group: MenuGroup): string {
   return group.map((item) => item.label).join("|");
 }
 
+/** A menu that would hold nothing is not drawn, its trigger included. */
 export function Menu({
   trigger,
   groups,
@@ -38,6 +39,7 @@ export function Menu({
   side = "bottom",
   header,
 }: MenuProps) {
+  if (groups.every((group) => group.length === 0)) return null;
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>

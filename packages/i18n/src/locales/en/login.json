@@ -45,6 +45,7 @@
     "cancelled": "the browser's passkey prompt was closed or timed out",
     "exists": "this device already holds a passkey for this account",
     "expired": "this page was open for too long; try again",
+    "limited": "too many tries from your connection; wait a minute, then try again",
     "refused": "the server did not accept it",
     "unreachable": "OgCloud could not be reached; try again"
   },

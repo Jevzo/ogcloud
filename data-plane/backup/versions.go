@@ -20,7 +20,7 @@ const (
 	// partsAtOnce are copied side by side, each held in memory.
 	partsAtOnce = 8
 	// passes is how often a group's parts are looked through: once more after every one that copied something, since
-	// a cleanup may take what no version named until then.
+	// a cleanup may take what no version named until then, or that failed.
 	passes = 3
 )
 
@@ -28,6 +28,8 @@ const (
 type copier struct {
 	from, to *Bucket
 	logger   *slog.Logger
+	// bringsBack is set where from is the backup: what it lacks of a version nobody has, so waiting brings nothing.
+	bringsBack bool
 }
 
 // copyAll copies what `to` lacks of the versions in `from` and returns how many versions that were. It goes on past one
@@ -81,6 +83,8 @@ func (c copier) copyLists(ctx context.Context, group string, lists []string, mis
 			changed, err := c.copyList(ctx, list, held, lacking)
 			if err != nil {
 				failures = append(failures, err)
+				// What it stored stays, so another pass has less to do.
+				again = true
 				continue
 			}
 			if changed && lacking {
@@ -119,6 +123,10 @@ func (c copier) copyList(ctx context.Context, list string, held map[templatepart
 	})
 	if errors.Is(err, errNotStored) {
 		if _, listErr := c.from.read(ctx, list, templateobjects.MaxManifestBytes); errors.Is(listErr, errNotStored) {
+			return false, nil
+		}
+		if c.bringsBack {
+			c.logger.Warn("left out a version that the backup has only in part", slog.String("list", list), slog.Any("error", err))
 			return false, nil
 		}
 	}
@@ -172,9 +180,21 @@ func (t Templates) backgroundSaves(ctx context.Context, source, copies []Object)
 	return background, nil
 }
 
+// unfinishedGroups are those of which a list in source has no copy yet. Nothing names the parts copied for that one so
+// far, so while it lacks, no part of the group is pruned, or the first copy of a large world would never be done.
+func unfinishedGroups(source, copies []Object) map[string]bool {
+	unfinished := map[string]bool{}
+	for _, key := range Missing(source, copies) {
+		if isList(key) {
+			unfinished[groupOf(key)] = true
+		}
+	}
+	return unfinished
+}
+
 // pruneParts deletes the parts that no list of theirs names any more, in the groups that just lost a version and in
-// those that have none left.
-func (t Templates) pruneParts(ctx context.Context, pruned []string) error {
+// those that have none left, but for the unfinished ones.
+func (t Templates) pruneParts(ctx context.Context, unfinished map[string]bool, pruned []string) error {
 	left, err := t.Target.List(ctx, templateobjects.Prefix)
 	if err != nil {
 		return err
@@ -191,7 +211,7 @@ func (t Templates) pruneParts(ctx context.Context, pruned []string) error {
 	}
 	for _, group := range groups {
 		lost := slices.ContainsFunc(pruned, func(key string) bool { return groupOf(key) == group })
-		if !lost && len(lists[group]) > 0 {
+		if unfinished[group] || !lost && len(lists[group]) > 0 {
 			continue
 		}
 		if err := t.prunePartsOf(ctx, group, lists[group]); err != nil {

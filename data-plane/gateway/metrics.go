@@ -43,6 +43,7 @@ type Metrics struct {
 	unsent     *prometheus.CounterVec
 	// Connections closed because their address had too many.
 	unconnected prometheus.Counter
+	liveDropped prometheus.Counter
 	logins      *prometheus.HistogramVec
 }
 
@@ -69,6 +70,10 @@ func NewMetrics(registerer prometheus.Registerer) *Metrics {
 		Name: "ogcloud_gateway_refused_connections_total", Help: "Connections closed because their address has or opens too many (D-0333).",
 	})
 	registerer.MustRegister(unconnected)
+	liveDropped := prometheus.NewCounter(prometheus.CounterOpts{
+		Name: "ogcloud_gateway_dropped_live_messages_total", Help: "Live-channel messages lost because their subscriber reads too slowly.",
+	})
+	registerer.MustRegister(liveDropped)
 	return &Metrics{
 		players:    gauge("ogcloud_node_players", "Players on a node, from its heartbeats.", gameLabels...),
 		maxPlayers: gauge("ogcloud_node_max_players", "A node's player limit.", gameLabels...),
@@ -87,6 +92,7 @@ func NewMetrics(registerer prometheus.Registerer) *Metrics {
 		unsent:      counter("ogcloud_gateway_unpublished_events_total", "Node events that did not reach Kafka.", "message"),
 		logins:      logins,
 		unconnected: unconnected,
+		liveDropped: liveDropped,
 	}
 }
 

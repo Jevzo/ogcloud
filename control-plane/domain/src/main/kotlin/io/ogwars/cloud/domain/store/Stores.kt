@@ -46,8 +46,9 @@ interface GroupStore {
     )
 
     /**
-     * Makes [versionId] the group's active template (D-0042); throws [NoSuchElementException] if there is no such group. Its
-     * version stays, since the next save of a running world must not refuse what somebody changes on the group's page.
+     * Makes [versionId] the group's active template (D-0042), also a deleted group's, whose server saves once more as it
+     * stops; throws [NoSuchElementException] if there is no such group. Its version stays, since the next save of a running
+     * world must not refuse what somebody changes on the group's page.
      */
     fun promoteTemplate(
         id: GroupId,
@@ -63,7 +64,7 @@ interface GroupStore {
     /** False if no deleted group has [id]. */
     fun restore(id: GroupId): Boolean
 
-    /** As [promoteTemplate], also for a deleted group, if it starts from [from]; false if it does not. */
+    /** As [promoteTemplate] if the group starts from [from]; false if it does not. */
     fun replaceTemplate(
         id: GroupId,
         from: UUID,

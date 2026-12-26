@@ -30,7 +30,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useConfirmFailure, useFailureToast } from "../../errors.ts";
 import { usePendingAction } from "../../pending-action.ts";
-import { useCan } from "../../permissions.ts";
+import { useCan, useCanOpen } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
 import { RollDialog } from "../../roll-dialog.tsx";
 import { useMaintenanceEffect } from "./maintenance-effect.ts";
@@ -117,6 +117,7 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
   const keepOpen = useConfirmFailure();
   const navigate = useNavigate();
   const canWrite = useCan("groups:write");
+  const canOpen = useCanOpen("/groups");
   const mutations = useGroupMutations({
     onSuccess: (_, id) =>
       toast({ message: t("groups.actions.restored", { id }) }),
@@ -188,17 +189,21 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
           }
         : {}),
       menu: [
-        [
-          {
-            label: t("groups.actions.open"),
-            icon: ArrowUpRight,
-            onSelect: () =>
-              navigate({
-                to: "/groups/$groupId",
-                params: { groupId: group.id },
-              }),
-          },
-        ],
+        ...(canOpen
+          ? [
+              [
+                {
+                  label: t("groups.actions.open"),
+                  icon: ArrowUpRight,
+                  onSelect: () =>
+                    navigate({
+                      to: "/groups/$groupId",
+                      params: { groupId: group.id },
+                    }),
+                },
+              ],
+            ]
+          : []),
         ...(canWrite
           ? [
               [

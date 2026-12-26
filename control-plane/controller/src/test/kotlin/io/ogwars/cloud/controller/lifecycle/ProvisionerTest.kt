@@ -66,6 +66,27 @@ class ProvisionerTest {
     }
 
     @Test
+    fun `STATIC servers that fetch a large world keep no other group waiting`() {
+        val f =
+            fixture(
+                LifecycleProperties(provisioning = LifecycleProperties.Provisioning(podsPerRun = 5, maxPreparing = 1)),
+            )
+        val fetching = f.request(smp)
+        f.provisioner().runOnce()
+        val waiting = f.request(lobby)
+
+        f.provisioner().runOnce()
+        f.state(waiting) shouldBe ServerState.REQUESTED
+        f.clock.advance(
+            f.properties.timeouts.preparing
+                .plusSeconds(1),
+        )
+        f.provisioner().runOnce()
+
+        listOf(fetching, waiting).map(f::state) shouldContainExactly List(2) { ServerState.PREPARING }
+    }
+
+    @Test
     fun `waits for the EULA`() {
         val f = LifecycleFixture(listOf(lobby), eulaAccepted = false)
         f.request(lobby)
@@ -234,5 +255,5 @@ class ProvisionerTest {
         LifecycleFixture(listOf(lobby, smp, arena, group(id = "gone")), properties = properties)
 
     private fun LifecycleFixture.provisioner(gateway: PodGateway = pods) =
-        Provisioner(servers, groupStore, network, breaker, builder, gateway, lifecycle, refusals, properties)
+        Provisioner(servers, groupStore, network, breaker, builder, gateway, lifecycle, refusals, properties, clock)
 }

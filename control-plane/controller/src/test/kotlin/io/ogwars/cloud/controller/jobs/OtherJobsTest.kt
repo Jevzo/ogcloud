@@ -32,6 +32,22 @@ class OtherJobsTest {
     }
 
     @Test
+    fun `a group delete waits for a server whose record was lost`() {
+        val bedwars = group(id = "bedwars")
+        val j = JobsFixture(listOf(group(id = "lobby"), bedwars))
+        val pod = j.running(bedwars).let { id -> j.podOf(id).also { j.forget(id) } }
+        j.f.removeGroup(bedwars.id)
+        val job = j.create(JobKinds.GROUP_DELETE, mapOf(JobKinds.GROUP_ID to "bedwars"))
+        val runner = j.runner(j.groupDelete())
+
+        repeat(3) { runner.runOnce() }
+        j.jobs.find(job)?.message shouldBe "waiting for 1 pod to end"
+        j.f.pods.delete(pod.metadata.name)
+
+        j.runToEnd(runner, job).state shouldBe JobState.SUCCEEDED
+    }
+
+    @Test
     fun `a group that is restored keeps the servers it gets from then on`() {
         val bedwars = group(id = "bedwars")
         val j = JobsFixture(listOf(group(id = "lobby"), bedwars))
@@ -138,12 +154,14 @@ class OtherJobsTest {
         val old = j.running(proxy, players = 1)
         val infisical = FakeTokenSource(mutableListOf("old-token"))
         val job = j.create(JobKinds.FORWARDING_ROTATE)
-        val runner = j.runner(j.rotation(infisical), BundleRolloutJob(j.f.groupStore, j.roll))
+        val rotation = j.rotation(infisical)
+        val runner = j.runner(rotation, BundleRolloutJob(j.f.groupStore, j.roll))
         repeat(50) {
             runner.runOnce()
             j.settle()
             j.f.clock.advance(Duration.ofMinutes(5))
         }
+        RollingGroups(j.jobs, listOf(rotation)).current() shouldBe emptySet()
 
         j.jobs.find(job)?.state shouldBe JobState.RUNNING
         j.jobs.find(job)?.message shouldBe "waiting for the last players to leave ${j.f.server(old).displayName}"
@@ -154,6 +172,36 @@ class OtherJobsTest {
         j.f.lifecycle.stopNow(old, JobsFixture.ADMIN, "empty")
         j.runToEnd(runner, job).state shouldBe JobState.SUCCEEDED
 
+        infisical.tokens() shouldContainExactly listOf("new-token")
+    }
+
+    @Test
+    fun `the old token stays while an old proxy runs on without its record`() {
+        val proxy = group(GroupType.PROXY, id = "proxy")
+        val j = JobsFixture(listOf(group(id = "lobby"), proxy))
+        val pod = j.podOf(j.running(proxy, players = 1))
+        val infisical = FakeTokenSource(mutableListOf("old-token"))
+        val job = j.create(JobKinds.FORWARDING_ROTATE)
+        val runner = j.runner(j.rotation(infisical))
+        repeat(50) {
+            runner.runOnce()
+            j.settle()
+            j.f.clock.advance(Duration.ofSeconds(30))
+        }
+        j.jobs
+            .find(job)
+            ?.message
+            .orEmpty() shouldContain "waiting for the last players"
+
+        j.f.servers
+            .listAll()
+            .forEach { j.f.servers.delete(it.value) }
+        repeat(3) { runner.runOnce() }
+        j.jobs.find(job)?.message shouldBe "waiting for old proxies whose records were lost"
+        infisical.tokens() shouldContainExactly listOf("old-token", "new-token")
+
+        j.f.pods.delete(pod.metadata.name)
+        j.runToEnd(runner, job).state shouldBe JobState.SUCCEEDED
         infisical.tokens() shouldContainExactly listOf("new-token")
     }
 
@@ -253,7 +301,7 @@ class OtherJobsTest {
         val rotation =
             ForwardingRotationJob(StaticListableBeanFactory().getBeanProvider(ForwardingTokenSource::class.java), {
                 emptyList()
-            }, { "x" }, j.f.groupStore, j.f.servers, j.roll, j.f.clock)
+            }, { "x" }, j.f.groupStore, j.f.servers, j.f.pods, j.roll, j.f.clock)
 
         val done = j.runToEnd(j.runner(rotation), job)
 
@@ -403,7 +451,7 @@ class OtherJobsTest {
         source: ForwardingTokenSource,
         mounted: ForwardingSecretReader = ForwardingSecretReader { source.tokens() },
         secrets: SecretGenerator = SecretGenerator { "new-token" },
-    ) = ForwardingRotationJob(provider(source), mounted, secrets, f.groupStore, f.servers, roll, f.clock)
+    ) = ForwardingRotationJob(provider(source), mounted, secrets, f.groupStore, f.servers, f.pods, roll, f.clock)
 
     private fun provider(source: ForwardingTokenSource) =
         StaticListableBeanFactory(mapOf("source" to source)).getBeanProvider(ForwardingTokenSource::class.java)

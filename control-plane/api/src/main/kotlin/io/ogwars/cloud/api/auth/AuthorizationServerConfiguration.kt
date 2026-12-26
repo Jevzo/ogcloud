@@ -117,7 +117,7 @@ class AuthorizationServerConfiguration {
                     .queryForList("select id from oauth2_authorization where id = ? for update", String::class.java, id)
                     .isNotEmpty()
             }
-        return NoticedSignIns(rotation) { login ->
+        return NoticedSignIns(rotation, transactions) { login ->
             val client = checkNotNull(clients.findById(login.registeredClientId)) { "Login ${login.id} has no client" }
             accounts.signedIn(UUID.fromString(login.principalName), client.clientId)
         }

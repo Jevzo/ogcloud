@@ -40,6 +40,8 @@ type Options struct {
 	HandshakeTimeout time.Duration
 	MaxPacketBytes   int
 	DialTimeout      time.Duration
+	// How long a logged-in client may take nothing of what it was sent before it counts as gone.
+	ClientTimeout time.Duration
 	// Per client, see clientOf.
 	Limits connlimit.Limits
 }
@@ -63,7 +65,7 @@ type Server struct {
 // NewServer routes logins to proxies in pool.
 func NewServer(pool *Pool, options Options, metrics *Metrics, logger *slog.Logger, now func() time.Time) (*Server, error) {
 	limits := options.Limits
-	if options.HandshakeTimeout <= 0 || options.DialTimeout <= 0 || options.MaxPacketBytes <= 0 ||
+	if options.HandshakeTimeout <= 0 || options.DialTimeout <= 0 || options.ClientTimeout <= 0 || options.MaxPacketBytes <= 0 ||
 		limits.Open < 1 || limits.New.PerSecond <= 0 || limits.New.Burst < 1 {
 		return nil, fmt.Errorf("load balancer options must be positive, with a burst of at least 1: %+v", options)
 	}
@@ -237,6 +239,9 @@ func (s *Server) login(
 	defer func() { _ = upstream.Close() }()
 	if err := conn.SetDeadline(time.Time{}); err != nil {
 		return
+	}
+	if err := dropWhenSilent(rawOf(conn), s.options.ClientTimeout); err != nil {
+		s.quiet.Warn("silence", "a player who is gone will hold their place for minutes", "error", err)
 	}
 	s.metrics.outcome(outcomeLogin)
 	s.metrics.active.Inc()

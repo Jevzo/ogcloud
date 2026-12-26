@@ -11,7 +11,10 @@ enum class TemplateSource {
     /** Pushed back from a running server (D-0042). */
     PUSH,
 
-    /** Saved from a running STATIC server without anybody asking (D-0323); only a group's newest one is kept. */
+    /**
+     * A STATIC server's save nobody asked for: while it ran (D-0323), or after it had ended by itself (D-0342). Only a
+     * group's newest one is kept.
+     */
     BACKGROUND,
 
     /** Built from an imported modpack. */

@@ -65,6 +65,19 @@ interface PodGateway {
             null
         }
 
+    /**
+     * The group's pods that still run without being [recorded]. Valkey may have lost their records, and until the
+     * reconciler has brought them back, a missing record does not mean that the server is gone.
+     */
+    fun unrecorded(
+        groupId: GroupId,
+        recorded: Set<UUID>,
+    ): List<Pod> =
+        listOf(groupId).filter { pod ->
+            PodObservation.serverId(pod)?.let { it !in recorded } == true &&
+                PodObservation.of(pod) !is PodObservation.Ended
+        }
+
     /** The names of the nodes that take no new pods, because somebody is about to empty them. */
     fun cordonedNodes(): Set<String>
 
@@ -73,8 +86,8 @@ interface PodGateway {
 
     fun deleteVolumeClaim(name: String)
 
-    /** The group label of the server's pod while the pod exists, also after its live record ended. */
-    fun groupOfServerPod(serverId: UUID): GroupId?
+    /** The server's pod while it exists, also after the server's live record ended. */
+    fun ofServer(serverId: UUID): Pod?
 }
 
 @Component
@@ -162,12 +175,12 @@ class FabricPodGateway(
             .delete()
     }
 
-    override fun groupOfServerPod(serverId: UUID): GroupId? =
+    override fun ofServer(serverId: UUID): Pod? =
         pods()
             .withLabel(PodLabels.SERVER_ID, serverId.toString())
             .list()
             .items
-            .firstNotNullOfOrNull(PodObservation::groupId)
+            .firstOrNull()
 
     private fun pods() = client.pods().inNamespace(settings.namespace)
 

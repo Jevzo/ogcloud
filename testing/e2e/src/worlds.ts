@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import {
   type Call,
+  commandRun,
   getTemplateDownloadUrl,
   groupCreate,
   serverList,
@@ -79,6 +80,30 @@ export async function stopWorld(
   await worldGone(api, groupId, serverId);
 }
 
+/** Ends the group's server from its own console, which OgCloud did not ask for, and waits until its files are saved. */
+export async function endWorldFromInside(
+  { api, target }: { api: Call; target: Target },
+  groupId: string,
+  serverId: string,
+): Promise<void> {
+  expectStatus(
+    await commandRun({ target: "SERVER", id: serverId, command: "stop" }, api),
+    202,
+    `Running stop on ${groupId}`,
+  );
+  // Its record goes as soon as it has ended, its pod only after the save.
+  await kubectl(
+    target,
+    [
+      "wait",
+      "--for=delete",
+      `pod/${podName(groupId, serverId)}`,
+      `--timeout=${STOP_TIMEOUT_MS / 1000}s`,
+    ],
+    SERVERS_NAMESPACE,
+  );
+}
+
 export async function worldGone(
   api: Call,
   groupId: string,
@@ -113,6 +138,9 @@ export async function versionsOf(
   );
 }
 
+const podName = (groupId: string, serverId: string) =>
+  `${groupId}-${serverId.replaceAll("-", "")}`;
+
 /** What [command] prints in the server's own directory. */
 export async function onServer(
   target: Target,
@@ -124,7 +152,7 @@ export async function onServer(
     target,
     [
       "exec",
-      `${groupId}-${serverId.replaceAll("-", "")}`,
+      podName(groupId, serverId),
       "--container",
       "server",
       "--",

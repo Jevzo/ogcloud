@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { RECORD_LINK } from "../../columns.tsx";
+import { useCanOpen } from "../../permissions.ts";
 
 /** A group's states, most urgent first. */
 export const GROUP_STATUSES = [
@@ -43,7 +44,9 @@ export function GroupStatusBadge({ group }: { group: GroupOverview }) {
   return <Badge {...STATUS_LOOK[status]}>{t(`groups.status.${status}`)}</Badge>;
 }
 
+/** A group's name, which leads to its page for those who may open it. */
 export function GroupLink({ id }: { id: string }) {
+  if (!useCanOpen("/groups")) return <span className="font-label">{id}</span>;
   return (
     <Link
       to="/groups/$groupId"

@@ -2,8 +2,8 @@ package io.ogwars.cloud.controller.template
 
 import io.ogwars.cloud.contracts.internal.v1.ActiveTemplate
 import io.ogwars.cloud.controller.kube.PodGateway
-import io.ogwars.cloud.controller.readmodel.ReadModelWrite
-import io.ogwars.cloud.controller.readmodel.write
+import io.ogwars.cloud.controller.kube.PodObservation
+import io.ogwars.cloud.controller.readmodel.keepCurrent
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.group.Group
@@ -20,6 +20,8 @@ import io.ogwars.cloud.domain.template.TemplateKeys
 import io.ogwars.cloud.domain.template.TemplateSource
 import io.ogwars.cloud.domain.template.TemplateVersion
 import io.ogwars.cloud.storage.SavedTemplates
+import io.fabric8.kubernetes.client.KubernetesClientException
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import java.time.Clock
 import java.util.UUID
@@ -57,6 +59,7 @@ class TemplateVersions(
     private val ids: IdGenerator,
     private val clock: Clock,
 ) {
+    private val log = LoggerFactory.getLogger(javaClass)
     private val saved = SavedTemplates(objects)
 
     /** The largest list and its parts take about 200 MB of memory while they are compared. */
@@ -77,22 +80,35 @@ class TemplateVersions(
         sizeBytes: Long,
     ): RegisteredVersion {
         val groupId =
-            servers.get(serverId)?.value?.groupId ?: pods.groupOfServerPod(serverId)
+            servers.get(serverId)?.value?.groupId ?: pods.ofServer(serverId)?.let(PodObservation::groupId)
                 ?: throw NoSuchElementException("Server $serverId has neither a record nor a pod")
         require(TemplateKeys.belongsTo(groupId, objectKey)) {
             "Uploads of $groupId must be named ${TemplateKeys.describe(groupId)}"
         }
         require(sizeBytes > 0) { "An upload must not be empty" }
-        val group = groups.find(groupId)?.value ?: throw NoSuchElementException("Group $groupId no longer exists")
+        val group = groupOf(groupId) ?: throw NoSuchElementException("Group $groupId no longer exists")
         val known = templates.findByGroup(groupId).find { it.objectKey == objectKey }
-        val version = known ?: pushed(groupId, objectKey, sha256, sizeBytes)
-        val registered = if (known != null) resume(group, known) else add(group, version)
+        val version = known ?: pushed(serverId, groupId, objectKey, sha256, sizeBytes)
+        val registered =
+            when (known?.createdBy) {
+                null -> add(group, version)
+
+                // It was found in storage between its upload and this, which makes nothing active.
+                RestoredTemplates.FOUND -> settle(group, version) {}
+
+                else -> resume(group, version)
+            }
         // What the group's volume held is stored now (D-0320), unless this save came late.
         if (isNewestSave(version)) unsaved.clear(groupId)
         return registered
     }
 
+    /** Deleting a STATIC group stops its server, whose last save the group needs if somebody restores it. */
+    private fun groupOf(id: GroupId): Group? =
+        groups.find(id)?.value ?: groups.findDeleted().map { it.group.value }.find { it.id == id }
+
     private fun pushed(
+        serverId: UUID,
         groupId: GroupId,
         objectKey: String,
         sha256: String,
@@ -115,7 +131,7 @@ class TemplateVersions(
         try {
             comparing.acquire()
             try {
-                return inParts(push)
+                return inParts(push, serverId)
             } finally {
                 comparing.release()
             }
@@ -124,18 +140,32 @@ class TemplateVersions(
         }
     }
 
-    /** What the list says of [version], once every part it names is there. */
-    private fun inParts(version: TemplateVersion): TemplateVersion {
+    /** What the list says of [version], a save of [serverId], once every part it names is there. */
+    private fun inParts(
+        version: TemplateVersion,
+        serverId: UUID,
+    ): TemplateVersion {
         val list = saved.read(version.objectKey, version.sha256).summary()
         // A cleanup that looked before this list was stored ends first; any later one sees it and spares its parts.
         templates.exclusively(version.groupId) {}
         val missing = saved.missingParts(version.groupId, list.parts)
         if (missing > 0) throw PartsMissingException("$missing parts of ${version.objectKey} are not stored")
+        val unasked = list.background || endedOnItsOwn(serverId)
         return version.copy(
             sizeBytes = list.sizeBytes,
-            source = if (list.background) TemplateSource.BACKGROUND else TemplateSource.PUSH,
+            source = if (unasked) TemplateSource.BACKGROUND else TemplateSource.PUSH,
         )
     }
+
+    /** A crashing server's saves would push every version out that somebody could go back to (D-0342). */
+    private fun endedOnItsOwn(serverId: UUID): Boolean =
+        try {
+            pods.ofServer(serverId)?.let(PodObservation::endedOnItsOwn) ?: false
+        } catch (e: KubernetesClientException) {
+            // Losing the save would be worse than keeping one version too many.
+            log.warn("Cannot tell how server {} ended; its save counts as a version of its own", serverId, e)
+            false
+        }
 
     /**
      * Ids sort by when they were made (D-0064), and the gateway gives a save its own before the list is sent. So a regular
@@ -167,7 +197,7 @@ class TemplateVersions(
         version: TemplateVersion,
     ): RegisteredVersion {
         val promoted = group.activeTemplateVersionId == version.id
-        if (promoted) publishActive(group)
+        if (promoted) publishActive(group.id)
         return RegisteredVersion(version.id, promoted)
     }
 
@@ -175,10 +205,16 @@ class TemplateVersions(
     fun add(
         group: Group,
         version: TemplateVersion,
+    ): RegisteredVersion = settle(group, version) { templates.add(version) }
+
+    private fun settle(
+        group: Group,
+        version: TemplateVersion,
+        store: () -> Unit,
     ): RegisteredVersion {
         val promoted =
             templates.exclusively(group.id) {
-                templates.add(version)
+                store()
                 val starts = group.type == GroupType.STATIC && (!version.isSave || isNewestSave(version))
                 if (starts) groups.promoteTemplate(group.id, version.id)
                 starts
@@ -187,19 +223,14 @@ class TemplateVersions(
         return RegisteredVersion(version.id, promoted)
     }
 
-    /** Publishes what [groupId] starts from now, unless the group is gone. */
-    fun publishActive(groupId: GroupId) {
-        groups.find(groupId)?.let { publishActive(it.value) }
-    }
+    /** Writes the read model from which the gateway tells pods what [groupId] starts from now; none once it is gone. */
+    fun publishActive(groupId: GroupId) =
+        readModels.keepCurrent(ReadModelKind.ACTIVE_TEMPLATE, groupId.value) {
+            groups.find(groupId)?.let { activeOf(it.value).toByteArray() }
+        }
 
-    /**
-     * Writes the read model the gateway serves pods from. A group without a template gets one without an object
-     * key, so a missing read model means an outage rather than an empty world (D-0122).
-     */
-    fun publishActive(
-        group: Group,
-        how: ReadModelWrite = ReadModelWrite.Overwrite,
-    ) {
+    /** Without a template it names no object, so a missing read model means an outage, not an empty world (D-0122). */
+    private fun activeOf(group: Group): ActiveTemplate {
         val active = ActiveTemplate.newBuilder().setGroupId(group.id.value)
         group.activeTemplateVersionId?.let(templates::find)?.let { version ->
             active
@@ -207,7 +238,7 @@ class TemplateVersions(
                 .setSha256(version.sha256)
             if (!version.isInParts) active.setSizeBytes(version.sizeBytes)
         }
-        readModels.write(ReadModelKind.ACTIVE_TEMPLATE, group.id.value, active.build().toByteArray(), how)
+        return active.build()
     }
 
     private companion object {

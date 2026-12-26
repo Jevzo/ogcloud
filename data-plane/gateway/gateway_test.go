@@ -83,6 +83,8 @@ type fakeState struct {
 	models   map[string][]byte
 	// Returned by Session, e.g. to fake a Valkey outage during an admin check.
 	sessionErr error
+	// Called by every Server, e.g. to hold it up.
+	reading func()
 	// Players whose switch to a server is still on its way through Kafka: it shows from their third read on.
 	arriving map[string]*arrival
 }
@@ -113,6 +115,9 @@ func (f *fakeState) OnlineSessions(context.Context) ([]*internalv1.PlayerSession
 }
 
 func (f *fakeState) Server(_ context.Context, id string) (*internalv1.ServerRecord, error) {
+	if f.reading != nil {
+		f.reading()
+	}
 	for _, server := range f.servers {
 		if server.GetServerId() == id {
 			return server, nil
@@ -244,6 +249,8 @@ func (f *fakeObjects) Page(_ context.Context, prefix, after string) ([]string, s
 
 type harness struct {
 	server     *grpc.Server
+	service    *Service
+	link       *link
 	client     nodev1.GatewayServiceClient
 	agents     nodev1.TemplateAgentServiceClient
 	controller *fakeController
@@ -296,22 +303,51 @@ func start(t *testing.T, helloTimeout time.Duration) *harness {
 	}
 	auth := NewAuthenticator(reviewer, pods, NewClients(pods, dependencies.Metrics, dependencies.Logger, clock), namespace)
 	server := NewServer(auth, service, NewAgentService(dependencies))
-	listener := bufconn.Listen(1 << 20)
+	listener, wire := bufconn.Listen(1<<20), &link{}
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(server.Stop)
 	conn, err := grpc.NewClient("passthrough:///bufnet",
-		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return listener.DialContext(ctx) }),
+		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) {
+			conn, err := listener.DialContext(ctx)
+			return wire.carrying(conn), err
+		}),
 		grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		t.Fatalf("client: %v", err)
 	}
 	t.Cleanup(func() { _ = conn.Close() })
 	return &harness{
-		server: server,
+		server: server, service: service, link: wire,
 		client: nodev1.NewGatewayServiceClient(conn), agents: nodev1.NewTemplateAgentServiceClient(conn), controller: controller, objects: objects,
 		published: publisher, sessions: dependencies.Sessions, state: state,
 		metrics: dependencies.Metrics, router: router, now: &now,
 	}
+}
+
+// link is the network between the nodes and the gateway; once it is dead, nothing gets through and nobody is told.
+type link struct{ dead atomic.Bool }
+
+func (l *link) carrying(conn net.Conn) net.Conn { return &linkedConn{Conn: conn, link: l} }
+
+type linkedConn struct {
+	net.Conn
+	link *link
+}
+
+func (c *linkedConn) Read(into []byte) (int, error) {
+	for {
+		n, err := c.Conn.Read(into)
+		if err != nil || !c.link.dead.Load() {
+			return n, err //nolint:wrapcheck // stands in for the connection.
+		}
+	}
+}
+
+func (c *linkedConn) Write(data []byte) (int, error) {
+	if c.link.dead.Load() {
+		return len(data), nil
+	}
+	return c.Conn.Write(data) //nolint:wrapcheck // stands in for the connection.
 }
 
 // testOptions are the gateway's options with test timeouts and a small queue.

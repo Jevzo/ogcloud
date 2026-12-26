@@ -1,5 +1,6 @@
 import type { MeView } from "@ogcloud/api-client";
 import { createContext, useContext } from "react";
+import { ALL_NAV, allowed, type NavPath } from "./navigation.ts";
 
 const OWNER_ROLE = "owner";
 
@@ -16,6 +17,13 @@ export function useMe(): MeView {
 /** Whether the signed-in user holds this API permission (D-0092). */
 export function useCan(permission: string): boolean {
   return useMe().permissions.includes(permission);
+}
+
+/** Whether the signed-in user may open the page at [path], so nothing links them to one that refuses them. */
+export function useCanOpen(path: NavPath): boolean {
+  return allowed(ALL_NAV, useMe().permissions).some(
+    (item) => item.path === path,
+  );
 }
 
 /** Only owners change roles, users' roles and OAuth clients (D-0094, D-0108). */

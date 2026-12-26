@@ -9,6 +9,7 @@ import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.job.Job
 import io.ogwars.cloud.domain.job.JobState
 import io.ogwars.cloud.domain.network.RestartPlanner
+import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.scaling.Autoscaler
 import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.livestate.ValkeyScalingCooldownStore
@@ -16,6 +17,7 @@ import io.ogwars.cloud.persistence.JdbcJobStore
 import io.ogwars.cloud.persistence.JdbcScalingLogStore
 import io.ogwars.cloud.persistence.JsonCodec
 import io.ogwars.cloud.persistence.TestDatabase
+import io.fabric8.kubernetes.api.model.Pod
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import java.time.Duration
 import java.util.UUID
@@ -36,6 +38,7 @@ class JobsFixture(
             f.lifecycle,
             { UUID.randomUUID() },
             f.properties,
+            f.pods,
             f.podSettings,
             f.clock,
         )
@@ -70,7 +73,7 @@ class JobsFixture(
             SimpleMeterRegistry(),
         )
 
-    fun groupDelete() = GroupDeleteJob(f.groupStore, f.servers, f.lifecycle)
+    fun groupDelete() = GroupDeleteJob(f.groupStore, f.servers, f.pods, f.lifecycle)
 
     fun restartHandlers() =
         arrayOf(
@@ -140,6 +143,19 @@ class JobsFixture(
         f.lifecycle.podStarted(id, "10.42.0.7")
         f.lifecycle.heartbeat(id, players, maxPlayers = 50, at = f.clock.instant())
     }
+
+    /** The pod of a running server, which goes on whatever Valkey holds of it. */
+    fun podOf(id: UUID): Pod {
+        val server = f.server(id)
+        val group = checkNotNull(f.groupStore.find(server.groupId)).value
+        val profile = checkNotNull(RuntimeProfile.find(group.profileId))
+        val pod = f.builder.pod(server, group, profile, group.id)
+        pod.metadata.creationTimestamp = server.startedAt.toString()
+        f.pods.create(pod)
+        return pod
+    }
+
+    fun forget(id: UUID) = f.servers.delete(f.server(id))
 
     companion object {
         val ADMIN = Actor.system("test-admin")

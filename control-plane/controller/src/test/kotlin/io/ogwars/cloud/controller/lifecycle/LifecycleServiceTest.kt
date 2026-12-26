@@ -208,6 +208,29 @@ class LifecycleServiceTest {
     }
 
     @Test
+    fun `a server that ran before its record was lost says nothing about the group's starts`() {
+        failedStart()
+        val id = UUID.randomUUID()
+        val now = clock.instant()
+        lifecycle.restore(
+            Server(
+                id,
+                lobby.id,
+                lobby.type,
+                lobby.profileId,
+                ServerState.STARTING,
+                now,
+                startedAt = now.minusSeconds(9),
+            ),
+        )
+
+        lifecycle.heartbeat(id, players = 0, maxPlayers = 50, at = now)
+
+        servers.get(id)?.value?.state shouldBe ServerState.RUNNING
+        failures.failures(lobby.id).size shouldBe 1
+    }
+
+    @Test
     fun `starts that Kubernetes ended do not count as crashes (D-0324)`() {
         repeat(properties.crashLoop.pauseAfter) {
             val id = request()

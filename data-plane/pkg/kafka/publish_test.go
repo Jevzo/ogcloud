@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/twmb/franz-go/pkg/kgo"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestPublishesGiveUpWhenNoBrokerAnswers(t *testing.T) {
@@ -49,6 +50,35 @@ func TestSendingDoesNotWaitForKafka(t *testing.T) {
 	case <-time.After(2 * publishTimeout):
 		t.Error("nobody heard that the event was lost")
 	}
+}
+
+// During an outage every service's events would pile up in its memory until the kernel ends it.
+func TestSendersWaitOnceTooMuchIsOnItsWay(t *testing.T) {
+	producer, err := NewProducer(Settings{Brokers: []string{"127.0.0.1:1"}, ClientID: "gateway"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer producer.Close()
+	big := command(strings.Repeat("x", 900<<10))
+	sentAll := make(chan struct{})
+
+	go func() {
+		defer close(sentAll)
+		for range 2 * maxBufferedBytes / proto.Size(big) {
+			producer.Send(context.Background(), "ogcloud.test", "k", big, func(error) {})
+		}
+	}()
+
+	select {
+	case <-sentAll:
+		t.Error("twice the limit was taken at once")
+	case <-time.After(publishTimeout / 2):
+	}
+	// The event whose sender waits counts too.
+	if waiting := producer.client.BufferedProduceBytes(); waiting > maxBufferedBytes+int64(proto.Size(big)) {
+		t.Errorf("%d bytes are waiting, the limit is %d", waiting, maxBufferedBytes)
+	}
+	<-sentAll
 }
 
 func TestClientLogsReachSlogAtTheirSeverity(t *testing.T) {

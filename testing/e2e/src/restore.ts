@@ -289,7 +289,9 @@ async function expectWorld(
   // An upgrade's rollout may be replacing the server already.
   await awaitFinishedJobs(api);
   const servers = await serversOf(api, DRILL_WORLD);
-  if (servers.some(({ id }) => id === before)) {
+  const older = (await versionsOf(api, DRILL_WORLD)).map(({ id }) => id);
+  const stops = servers.some(({ id }) => id === before);
+  if (stops) {
     await stopWorld(api, DRILL_WORLD, before);
   }
   const server = servers.some(({ id }) => id !== before)
@@ -304,6 +306,11 @@ async function expectWorld(
   if (found !== PLAYED) {
     throw new Error(`${DRILL_WORLD}'s file says "${found}", not "${PLAYED}"`);
   }
+  // The file above comes from the volume, which would hide that nobody took the stopped server's save.
+  const now = await versionsOf(api, DRILL_WORLD);
+  if (stops && now.every(({ id }) => older.includes(id))) {
+    throw new Error(`${DRILL_WORLD}'s server stopped without a new version`);
+  }
   // Its server would take room from the scenarios'.
   expectStatus(
     await groupDelete(DRILL_WORLD, api),
@@ -312,16 +319,20 @@ async function expectWorld(
   );
 }
 
+async function versionsOf(
+  api: Call,
+  group: string,
+): Promise<readonly TemplateVersionView[]> {
+  const listed = await templateList(group, api);
+  return expectStatus(listed, 200, `Listing the templates of ${group}`);
+}
+
 async function read(api: Call): Promise<Omit<Snapshot, "worldServer">> {
   const groups = expectStatus(await groupList(api), 200, "Listing the groups");
   const templates: Record<string, readonly TemplateVersionView[]> = {};
   // A STATIC group's versions change while its server runs; `expectWorld` looks at what they hold.
   for (const { id } of groups.filter(({ type }) => type !== "STATIC")) {
-    templates[id] = expectStatus(
-      await templateList(id, api),
-      200,
-      `Listing the templates of ${id}`,
-    );
+    templates[id] = await versionsOf(api, id);
   }
   return {
     templates,
@@ -358,7 +369,11 @@ async function read(api: Call): Promise<Omit<Snapshot, "worldServer">> {
 function profileRenamed(group: GroupView): GroupView {
   const { settings } = group;
   return settings.profileId === "velocity-4.3.0"
-    ? { ...group, settings: { ...settings, profileId: "velocity" } }
+    ? {
+        ...group,
+        version: group.version + 1,
+        settings: { ...settings, profileId: "velocity" },
+      }
     : group;
 }
 

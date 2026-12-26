@@ -13,4 +13,6 @@ data class BackupProperties(
     val templateCopy: String = "ogcloud-backup-templates",
     val databaseMaxAge: Duration = Duration.ofDays(2),
     val templatesMaxAge: Duration = Duration.ofHours(3),
+    /** The name a restored cluster's PostgreSQL has; empty where nothing was restored. */
+    val restoredAs: String = "",
 )

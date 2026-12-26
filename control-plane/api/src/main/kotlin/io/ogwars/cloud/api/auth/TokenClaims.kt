@@ -40,7 +40,7 @@ class TokenClaims(
                 Actor(ActorType.CLIENT, context.registeredClient.clientId) to
                     context.authorizedScopes.mapNotNull { ApiPermission.fromScope(it) }.toSet()
             } else {
-                val user = activeUser(context.getPrincipal<Authentication>()?.name)
+                val user = activeUser(context.getPrincipal())
                 Actor(ActorType.USER, user.id.toString()) to
                     if (forGrafana(context)) emptySet() else permissions.of(user)
             }
@@ -50,7 +50,7 @@ class TokenClaims(
     }
 
     private fun identify(context: JwtEncodingContext) {
-        val user = activeUser(context.getPrincipal<Authentication>()?.name)
+        val user = activeUser(context.getPrincipal())
         val scopes = context.authorizedScopes
         if (OidcScopes.PROFILE in scopes) context.claims.claim(USERNAME_CLAIM, user.username)
         if (OidcScopes.EMAIL in scopes) context.claims.claim(EMAIL_CLAIM, user.email)
@@ -61,15 +61,20 @@ class TokenClaims(
 
     private fun forGrafana(context: JwtEncodingContext) = context.registeredClient.clientId == FirstPartyClients.GRAFANA
 
-    // Users sign in with their id as the principal name (WebUserDetails); a disabled user cannot refresh.
-    private fun activeUser(principalName: String?): WebUser =
-        principalName
-            ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+    // Users sign in with their id as the principal name (WebUserDetails); a disabled user cannot refresh, nor one whose
+    // password was replaced since.
+    private fun activeUser(login: Authentication?): WebUser =
+        login
+            ?.let { runCatching { UUID.fromString(it.name) }.getOrNull() }
             ?.let(users::find)
             ?.value
-            ?.takeIf(WebUser::enabled)
+            ?.takeIf { it.enabled && !PasswordMark.isOutdated(login, it) }
             ?: throw OAuth2AuthenticationException(
-                OAuth2Error(OAuth2ErrorCodes.INVALID_GRANT, "The user is disabled or gone", null),
+                OAuth2Error(
+                    OAuth2ErrorCodes.INVALID_GRANT,
+                    "The user is disabled or gone, or has a new password",
+                    null,
+                ),
             )
 
     companion object {

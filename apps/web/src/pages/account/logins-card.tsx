@@ -65,18 +65,27 @@ export function LoginsCard() {
       : login.clientId;
 
   const signOut = (login: LoginView) =>
-    revoke.mutateAsync({ id: login.id }).then(() => {
-      toast({ message: t("account.logins.signedOut", { app: appOf(login) }) });
-      queries.setQueryData<{ data: LoginView[] }>(
-        getMeListLoginsQueryKey(),
-        (read) =>
-          read && {
-            ...read,
-            data: read.data.filter(({ id }) => id !== login.id),
-          },
-      );
-      void refresh();
-    }, failed);
+    revoke.mutateAsync({ id: login.id }).then(
+      () => {
+        toast({
+          message: t("account.logins.signedOut", { app: appOf(login) }),
+        });
+        queries.setQueryData<{ data: LoginView[] }>(
+          getMeListLoginsQueryKey(),
+          (read) =>
+            read && {
+              ...read,
+              data: read.data.filter(({ id }) => id !== login.id),
+            },
+        );
+        void refresh();
+      },
+      (error: unknown) => {
+        failed(error);
+        // It may be gone already, such as signed out there.
+        void refresh();
+      },
+    );
 
   return (
     <Card

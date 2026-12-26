@@ -148,6 +148,18 @@ class ReconcilerTest {
     }
 
     @Test
+    fun `a server that is stopping keeps the time its pod was given`() {
+        val id = running(lobby)
+        f.pods.created += pod(lobby, id).also { it.metadata.deletionTimestamp = f.clock.instant().toString() }
+        f.lifecycle.kill(id, ACTOR, "kill")
+        f.pods.deleted.clear()
+
+        reconciler(f.lifecycle, f.pods).runOnce()
+
+        f.pods.deleted shouldBe emptyList()
+    }
+
+    @Test
     fun `a forgotten server's pod that nobody ends is forced away`() {
         val forgotten = pod(lobby, UUID.randomUUID())
         forgotten.metadata.deletionTimestamp = f.clock.instant().toString()

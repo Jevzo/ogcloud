@@ -153,6 +153,21 @@ class AutoscalerLoopTest {
     }
 
     @Test
+    fun `a pod that only ends without its record keeps nobody waiting`() {
+        val group = group(id = unique("leaving"), scaling = scaling(min = 1))
+        val f = LifecycleFixture(listOf(group))
+        val server = f.server(f.request(group))
+        val pod = f.builder.pod(server, group, checkNotNull(RuntimeProfile.find(group.profileId)), group.id)
+        pod.metadata.deletionTimestamp = f.clock.instant().toString()
+        f.pods.create(pod)
+        f.servers.delete(server)
+
+        loop(f).runOnce()
+
+        f.servers.listByGroup(group.id).size shouldBe 1
+    }
+
+    @Test
     fun `one failing group does not stop the others`() {
         val broken = group(id = unique("broken"), scaling = scaling(min = 1))
         val healthy = group(id = unique("healthy"), scaling = scaling(min = 1))

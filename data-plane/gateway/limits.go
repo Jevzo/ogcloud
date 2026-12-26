@@ -43,8 +43,12 @@ var (
 	saveRate = tokenbucket.Limits{Burst: 10, PerSecond: 0.1}
 )
 
-// maxStreams is how many calls one connection has under way; a client holds the next ones back by itself.
-const maxStreams = 100
+const (
+	// maxStreams is how many calls one connection has under way; a client holds the next ones back by itself.
+	maxStreams = 100
+	// maxMessageBytes is as much as Kafka takes in one record. A snapshot of 5,000 players has half of it.
+	maxMessageBytes = 1 << 20
+)
 
 // nodeLimits count by server id, so a new connection refills nothing.
 type nodeLimits struct {

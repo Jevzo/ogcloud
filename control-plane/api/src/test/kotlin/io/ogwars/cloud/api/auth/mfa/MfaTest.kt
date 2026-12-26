@@ -113,6 +113,14 @@ class MfaTest(
     }
 
     @Test
+    fun `nobody with an authenticator is offered another one during a sign-in`() {
+        val user = testUsers.create()
+        val secret = authenticators.enroll(user)
+
+        oauth.setupAfterCode(user.username, TestUsers.PASSWORD, authenticators.code(secret)) shouldBe CONFLICT
+    }
+
+    @Test
     fun `a wrong code sends the user back`() {
         val user = testUsers.create()
         authenticators.enroll(user)

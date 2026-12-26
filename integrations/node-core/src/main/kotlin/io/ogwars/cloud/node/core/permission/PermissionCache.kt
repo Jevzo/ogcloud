@@ -105,11 +105,14 @@ class PermissionCache(
     ): Boolean {
         var replaced = false
         ranks.computeIfPresent(player) { _, rank ->
-            replaced = rank.group.permissionGroupId == group.permissionGroupId && group.version >= rank.group.version
+            replaced = rank.group.permissionGroupId == group.permissionGroupId && !rank.group.isNewerThan(group)
             if (replaced) rank.copy(group = group) else rank
         }
         return replaced
     }
+
+    private fun PermissionGroup.isNewerThan(other: PermissionGroup): Boolean =
+        permissionGroupId == other.permissionGroupId && version > other.version
 
     private fun reload(players: Set<UUID>): CompletableFuture<Set<UUID>> {
         // Many players share few groups, and every node of a restarted gateway asks at once.
@@ -146,7 +149,7 @@ class PermissionCache(
             }
     }
 
-    /** Keeps the newer of two concurrently loaded ranks, and nothing for a player who left. */
+    /** Keeps the newer of two concurrently loaded ranks, group and all, and nothing for a player who left. */
     private fun store(
         player: UUID,
         rank: Rank,
@@ -155,6 +158,7 @@ class PermissionCache(
             when {
                 player !in present -> null
                 held != null && held.profile.version > rank.profile.version -> held
+                held != null && held.group.isNewerThan(rank.group) -> rank.copy(group = held.group)
                 else -> rank
             }
         }

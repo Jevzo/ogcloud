@@ -97,6 +97,10 @@ type Dependencies struct {
 	Objects   ObjectStore
 }
 
+// DefaultQueueSize lets the half of the queue that live messages may take hold two full bursts of them, since a router
+// is faster than any stream.
+const DefaultQueueSize = 1024
+
 // Options tune sessions.
 type Options struct {
 	// How long a new stream may take to say Hello.
@@ -160,6 +164,7 @@ func NewServer(auth *Authenticator, service *Service, agents *AgentService, opts
 			Timeout: sessionkeepalive.PongTimeoutSeconds * time.Second,
 		}),
 		grpc.MaxConcurrentStreams(maxStreams),
+		grpc.MaxRecvMsgSize(maxMessageBytes),
 		grpc.ChainUnaryInterceptor(auth.UnaryInterceptor(), service.limitQueries),
 		grpc.ChainStreamInterceptor(auth.StreamInterceptor(), service.limitSessions), //nolint:contextcheck // a stream's handler uses the stream's own context.
 	)...)

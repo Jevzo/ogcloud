@@ -42,7 +42,12 @@ rm -f "$work"/ogcloud-*.tgz
 helm package deploy/helm/ogcloud --destination "$work" >/dev/null
 chart_archive=$(ls "$work"/ogcloud-*.tgz)
 
-api_server=$(api_server_cidrs | paste -sd , -)
+api_server=$(api_server_cidrs)
+if [ "${OGCLOUD_MONITORING:-false}" = true ]; then
+  # Prometheus reads every node's kubelet and node exporter.
+  api_server=$(printf '%s\n' "$api_server" "$(node_cidrs)" | sort -u)
+fi
+api_server=$(paste -sd , - <<< "$api_server")
 
 # OGCLOUD_PUBLIC_ORIGIN is the dashboard's origin. OGCLOUD_PROXY_ONLINE_MODE=false lets bots join, on private test
 # clusters only (D-0162). OGCLOUD_MONITORING=true installs the monitoring stack (D-0025), whose Grafana

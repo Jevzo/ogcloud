@@ -14,6 +14,7 @@ import {
   Download,
   Eraser,
   FileJson,
+  Globe,
   Hourglass,
   Lock,
   type LucideIcon,
@@ -278,13 +279,14 @@ function RecentItem({ entry }: { entry: AuditEntryView }) {
 }
 
 const EFFECTS: readonly {
-  key: "export" | "deleted" | "pseudonym" | "expires";
+  key: "export" | "deleted" | "pseudonym" | "expires" | "worlds";
   icon: LucideIcon;
 }[] = [
   { key: "export", icon: FileJson },
   { key: "deleted", icon: Trash2 },
   { key: "pseudonym", icon: VenetianMask },
   { key: "expires", icon: Hourglass },
+  { key: "worlds", icon: Globe },
 ];
 
 /** What an export gives and what an erasure deletes, keeps under a pseudonym and leaves to expire. */

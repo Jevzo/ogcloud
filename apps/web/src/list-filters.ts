@@ -26,12 +26,19 @@ export function filtersIn<T extends Filters>(
   return Object.fromEntries(held) as Partial<T>;
 }
 
-/** The filters that narrow the list, trimmed. */
-function narrowing<T extends Filters>(rest: T, filters: T): Partial<T> {
+/** The filters that narrow the list, trimmed; one still being typed that it does not take yet is left out. */
+function narrowing<T extends Filters>(
+  { rest, takes }: ListFilters<T>,
+  filters: T,
+): Partial<T> {
   return Object.fromEntries(
     Object.keys(rest).flatMap((key) => {
       const value = filters[key]?.trim();
-      return value === undefined || value === rest[key] ? [] : [[key, value]];
+      return value === undefined ||
+        value === rest[key] ||
+        takes?.[key]?.(value) === false
+        ? []
+        : [[key, value]];
     }),
   ) as Partial<T>;
 }
@@ -50,7 +57,7 @@ export function useListFilters<T extends Filters>(list: ListFilters<T>) {
     ...JSON.parse(address),
   }));
   const paused = useDebounced(filters, TYPING_PAUSE_MS);
-  const settled = useMemo(() => narrowing(rest, paused), [rest, paused]);
+  const settled = useMemo(() => narrowing(list, paused), [list, paused]);
   const written = useRef(address);
 
   useEffect(() => {
@@ -79,7 +86,7 @@ export function useListFilters<T extends Filters>(list: ListFilters<T>) {
     filters,
     /** Those that narrow the list, once typing has paused: what the API is asked with. */
     settled,
-    active: Object.keys(narrowing(rest, filters)).length > 0,
+    active: Object.keys(rest).some((key) => filters[key] !== rest[key]),
     set: useCallback(
       <K extends keyof T>(key: K, value: T[K]) =>
         setFilters((current) => ({ ...current, [key]: value })),

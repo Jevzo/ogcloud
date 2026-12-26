@@ -13,6 +13,7 @@ import (
 	internalv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1"
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
 	"github.com/jevzo/ogcloud/data-plane/pkg/kafkatopics"
+	"github.com/jevzo/ogcloud/data-plane/pkg/livechannels"
 )
 
 const playerUUID = "0190f3c4-6b2a-7c3e-9f00-000000000001"
@@ -158,6 +159,42 @@ func TestLiveMessagesReachSubscribersOnly(t *testing.T) {
 	}
 	if message := got["proxy-2"][0].GetLiveMessage(); message.GetSenderServerId() != "lobby-1" || string(message.GetPayload()) != "x" {
 		t.Errorf("message = %v", message)
+	}
+}
+
+// Live messages may get lost, a session may not: servers whose session ends again and again are stopped.
+func TestAFloodedLiveChannelLeavesRoomForEverythingElse(t *testing.T) {
+	n := newNetwork(t)
+	lobby := n.sessions["lobby-1"]
+	if err := lobby.live.subscribe("party:invites", true); err != nil {
+		t.Fatal(err)
+	}
+	ended := false
+	lobby.cancel = func(error) { ended = true }
+
+	for range 2 * cap(lobby.out) {
+		n.handle(t, kafkatopics.LiveChannel, &eventsv1.LiveChannelMessage{Channel: "party:invites", SenderServerId: "bedwars-1", TypeId: "Invite"})
+	}
+	n.handle(t, kafkatopics.ServerLifecycle, &eventsv1.ServerLifecycleChanged{ServerId: "bedwars-1"})
+
+	if ended {
+		t.Error("a flooded live channel ended its subscriber's session")
+	}
+	got := n.received()["lobby-1"]
+	if last := got[len(got)-1]; last.GetServerLifecycle() == nil || len(got) != cap(lobby.out)/2+1 {
+		t.Errorf("%d messages, the last one %v; want half a queue of live ones and the lifecycle change", len(got), last)
+	}
+	if lost := testutil.ToFloat64(n.router.Metrics.liveDropped); lost != float64(2*cap(lobby.out)-cap(lobby.out)/2) {
+		t.Errorf("%v live messages counted as dropped", lost)
+	}
+}
+
+func TestTwoServersMayPublishTheirBurstsAtOnce(t *testing.T) {
+	session := newSession(Peer{}, &nodev1.Hello{}, DefaultQueueSize, func(error) {})
+	for i := range 2 * livechannels.PublishesPerSecond {
+		if !session.offer(&nodev1.SessionResponse{}) {
+			t.Fatalf("message %d of a burst was dropped before the stream could send one", i+1)
+		}
 	}
 }
 

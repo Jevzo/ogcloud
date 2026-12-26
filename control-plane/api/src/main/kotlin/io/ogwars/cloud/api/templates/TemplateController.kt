@@ -17,6 +17,7 @@ import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import org.apache.catalina.connector.ClientAbortException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.security.access.AccessDeniedException
@@ -40,7 +41,7 @@ data class TemplateVersionView(
     val sha256: String,
     /** The archive's size, or that of the files a server saved. */
     val sizeBytes: Long,
-    /** `BACKGROUND` is a running STATIC server's save that nobody asked for; only the newest is kept. */
+    /** `BACKGROUND` is a STATIC server's save nobody asked for, while it ran or after a crash; only the newest is kept. */
     val source: TemplateSource,
     /** e.g. `user:0192…` or `system:template-agent` */
     val createdBy: String,
@@ -161,6 +162,8 @@ private fun Templates.send(
     )
     try {
         download(version, response.outputStream)
+    } catch (_: ClientAbortException) {
+        // Whoever downloaded it went away, so there is nobody to tell.
     } catch (e: Exception) {
         // What is announced as a file, a browser would save, the error in it too.
         if (!response.isCommitted) response.reset()

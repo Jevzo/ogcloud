@@ -28,7 +28,7 @@ output "bedrock" {
 }
 
 output "vpn" {
-  description = "The VPN box, to onboard devices (docs/runbooks/vpn.md); null without it."
+  description = "The VPN box, to onboard devices with its ogcloud-vpn-peer; null without it."
   value = var.vpn.enabled ? {
     ipv4           = module.vpn_box[0].ipv4
     endpoint       = module.vpn_box[0].endpoint

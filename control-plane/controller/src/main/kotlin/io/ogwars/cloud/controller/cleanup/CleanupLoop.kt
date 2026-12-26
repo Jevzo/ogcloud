@@ -1,6 +1,7 @@
 package io.ogwars.cloud.controller.cleanup
 
 import io.ogwars.cloud.contracts.internal.v1.RuntimeBundle
+import io.ogwars.cloud.controller.config.BackupProperties
 import io.ogwars.cloud.controller.config.CleanupProperties
 import io.ogwars.cloud.controller.kube.PodGateway
 import io.ogwars.cloud.controller.kube.PodLabels
@@ -57,6 +58,7 @@ class CleanupLoop(
     private val failures: CrashFailureStore,
     private val pods: PodGateway,
     private val properties: CleanupProperties,
+    private val backups: BackupProperties,
     private val clock: Clock,
     private val meters: MeterRegistry,
 ) : LeaderLoop {
@@ -73,14 +75,20 @@ class CleanupLoop(
         category("template-versions") { templateVersions() }
         category("deleted-groups") { deletedGroups(now) }
         category("runtime-objects") { runtimeObjects(now) }
-        category("template-objects") { templateObjects(now) }
-        category("template-parts") { templateParts(now) }
+        if (isCompared()) {
+            category("template-objects") { templateObjects(now) }
+            category("template-parts") { templateParts(now) }
+        }
         category("staged-packs") { stagedPacks(now) }
         category("volume-claims") { orphanVolumeClaims() }
         category("multipart-uploads") {
             if (properties.dryRun) 0 else objects.abortStaleUploads(now.minus(properties.orphanGrace))
         }
     }
+
+    /** A restored database does not know the newest saves, so nothing counts as nobody's before they were looked for. */
+    private fun isCompared(): Boolean =
+        backups.restoredAs.isEmpty() || objects.head(TemplateKeys.comparedMark(backups.restoredAs)) != null
 
     private fun records(now: Instant): Int =
         RetentionKind.entries.sumOf { kind ->

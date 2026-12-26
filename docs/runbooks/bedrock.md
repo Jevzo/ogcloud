@@ -95,7 +95,7 @@ Both live in Infisical's `ogcloud` project.
 | The server is not in the list | TCP 19132 is closed, or no Geyser is ready (`kubectl -n ogcloud get pods -l app.kubernetes.io/component=geyser`) |
 | "Outdated server" or "outdated client" | The client's version and Geyser's do not match: see above |
 | A key to confirm on every new device | Joins go over plain HTTP: `kubectl -n ogcloud describe certificate ogcloud-bedrock` says why there is no certificate |
-| Java players cannot join either, and no proxy starts | Floodgate's download failed: the controller logs "Runtime bundle of velocity-… is not updated" with the reason. Turn Bedrock off, or fix the `bedrock.floodgate` override |
+| Java players cannot join either, and no proxy starts | Floodgate's download failed: the controller logs "Runtime bundle of velocity is not updated" with the reason. Turn Bedrock off, or fix the `bedrock.floodgate` override |
 | "Already logged in" after a crash | The network drops a client that vanished after about 25 seconds |
 | The join takes several seconds | Clients also try port 443 of the hostname. A firewall that drops it instead of refusing it makes them wait |
 

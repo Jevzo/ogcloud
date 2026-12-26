@@ -5,6 +5,9 @@ import io.ogwars.cloud.api.auth.mfa.EnrollmentGate
 import io.ogwars.cloud.api.auth.mfa.MfaEndpoints
 import io.ogwars.cloud.api.auth.mfa.MfaGate
 import io.ogwars.cloud.api.auth.mfa.MfaRequirements
+import io.ogwars.cloud.api.auth.mfa.PasskeyRefusal
+import io.ogwars.cloud.domain.common.OutageDetector
+import io.ogwars.cloud.domain.store.WebUserStore
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.cache.support.NoOpCache
@@ -96,6 +99,7 @@ class SecurityConfiguration {
         tokens: OAuth2TokenGenerator<OAuth2Token>,
         mfa: MfaRequirements,
         resumed: RequestCache,
+        users: WebUserStore,
     ): SecurityFilterChain {
         val authorizationServer = OAuth2AuthorizationServerConfigurer()
         val post = PathPatternRequestMatcher.withDefaults()
@@ -132,6 +136,7 @@ class SecurityConfiguration {
                     authentication.authenticationProvider(PublicClientTokenRequests.Authenticator(clients))
                 }
             }.authorizeHttpRequests { it.anyRequest().authenticated() }
+            .addFilterAfter(OutdatedLoginGate(users), SecurityContextHolderFilter::class.java)
             // Before the authorization endpoint issues a code (D-0097).
             .addFilterAfter(MfaGate(authorizationEndpoint, mfa, resumed), SecurityContextHolderFilter::class.java)
             // The OIDC user info endpoint takes the caller's access token.
@@ -173,6 +178,8 @@ class SecurityConfiguration {
         http: HttpSecurity,
         mfa: MfaRequirements,
         resumed: RequestCache,
+        users: WebUserStore,
+        dependencies: List<OutageDetector>,
     ): SecurityFilterChain {
         val paths = PathPatternRequestMatcher.withDefaults()
         return http
@@ -186,7 +193,8 @@ class SecurityConfiguration {
                 // passkeys are removed through /api/v1/me/passkeys only.
                 it.requestMatchers(HttpMethod.DELETE, "/webauthn/register/**").denyAll()
                 it.anyRequest().authenticated()
-            }.addFilterAfter(
+            }.addFilterAfter(OutdatedLoginGate(users), SecurityContextHolderFilter::class.java)
+            .addFilterAfter(
                 EnrollmentGate(
                     OrRequestMatcher(
                         paths.matcher("/webauthn/register/**"),
@@ -210,7 +218,7 @@ class SecurityConfiguration {
             // The login pages register passkeys (D-0212).
             .webAuthn { it.disableDefaultRegistrationPage(true) }
             .build()
-            .also { chain -> resumeAfterPasskeys(chain, resumed) }
+            .also { chain -> finishPasskeySignIns(chain, resumed, dependencies) }
     }
 
     private fun withoutUnusedEndpoints(claims: MutableMap<String, Any>) {
@@ -218,12 +226,16 @@ class SecurityConfiguration {
     }
 
     /** Spring's passkey sign-in looks for the resumed request in the session, whatever the chain uses. */
-    private fun resumeAfterPasskeys(
+    private fun finishPasskeySignIns(
         chain: SecurityFilterChain,
         resumed: RequestCache,
-    ) = chain.filters.filterIsInstance<WebAuthnAuthenticationFilter>().single().setAuthenticationSuccessHandler(
-        HttpMessageConverterAuthenticationSuccessHandler().apply { setRequestCache(resumed) },
-    )
+        dependencies: List<OutageDetector>,
+    ) = chain.filters.filterIsInstance<WebAuthnAuthenticationFilter>().single().run {
+        setAuthenticationSuccessHandler(
+            HttpMessageConverterAuthenticationSuccessHandler().apply { setRequestCache(resumed) },
+        )
+        setAuthenticationFailureHandler(PasskeyRefusal(dependencies))
+    }
 
     private fun backToTheLoginPage() =
         ExceptionMappingAuthenticationFailureHandler().apply {

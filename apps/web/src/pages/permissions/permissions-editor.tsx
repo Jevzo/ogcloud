@@ -1,43 +1,93 @@
-import { Button, Input } from "@ogcloud/ui";
+import { Button, FieldProblem, Input } from "@ogcloud/ui";
 import { Plus, X } from "lucide-react";
-import { useState } from "react";
+import { type KeyboardEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 // A `*` counts alone or as a node's last part only, as the API checks (D-0326).
 const NODE = /^(\*|[^\s*]+(\.\*)?)$/;
 
+type Nodes = Readonly<Record<string, string>>;
+
+/** The first of [nodes] that the API would refuse. */
+export function invalidNode(nodes: Nodes): string | undefined {
+  return Object.keys(nodes).find((node) => !NODE.test(node));
+}
+
+/**
+ * [granted] with what the add row holds. Capitals make no other node (D-0326), and a node that is there keeps its note
+ * unless a new one was typed.
+ */
+function withTyped(granted: Nodes, node: string, note: string): Nodes {
+  const typed = node.trim();
+  if (typed === "") return granted;
+  const [key, noted] = Object.entries(granted).find(
+    ([candidate]) => candidate.toLowerCase() === typed.toLowerCase(),
+  ) ?? [typed, ""];
+  return { ...granted, [key]: note.trim() || noted };
+}
+
+interface AddRow {
+  node: string;
+  note: string;
+  granted: Nodes;
+  /** The value made of the three above. */
+  written: Nodes;
+}
+
 interface PermissionsEditorProps {
-  value: Readonly<Record<string, string>>;
-  onChange: (value: Record<string, string>) => void;
+  value: Nodes;
+  onChange: (value: Nodes) => void;
   disabled: boolean;
 }
 
-/** The nodes a permission group grants, each with a note on why; added and removed in place. */
+/**
+ * The nodes a permission group grants, each with a note on why; added and removed in place. What stands in the add row
+ * is part of the value at once, so whoever saves without pressing Add has added it too.
+ */
 export function PermissionsEditor({
   value,
   onChange,
   disabled,
 }: PermissionsEditorProps) {
   const { t } = useTranslation("web");
-  const [node, setNode] = useState("");
-  const [note, setNote] = useState("");
-  const entries = Object.entries(value).sort(([a], [b]) => a.localeCompare(b));
-  const valid = NODE.test(node.trim());
+  const [row, setRow] = useState<AddRow>();
+  // Whatever else sets the value, such as a save or Discard, takes the typed node in or away.
+  const typing = row?.written === value ? row : undefined;
+  const { node, note, granted } = typing ?? {
+    node: "",
+    note: "",
+    granted: value,
+  };
+  const entries = Object.entries(granted).sort(([a], [b]) =>
+    a.localeCompare(b),
+  );
+  const typed = node.trim();
+  const valid = NODE.test(typed);
+  const invalid = invalidNode(value);
 
+  const change = (next: Partial<Omit<AddRow, "written">>) => {
+    const changed = { node, note, granted, ...next };
+    const written = withTyped(changed.granted, changed.node, changed.note);
+    setRow({ ...changed, written });
+    onChange(written);
+  };
+  const add = () => {
+    if (valid) setRow(undefined);
+  };
   // Enter adds too; the editor sits inside the page's form, so it must not submit it.
-  const add = (event: { preventDefault: () => void }) => {
+  const onEnter = (event: KeyboardEvent) => {
+    if (event.key !== "Enter") return;
     event.preventDefault();
-    if (!valid) return;
-    onChange({ ...value, [node.trim()]: note.trim() });
-    setNode("");
-    setNote("");
+    add();
   };
   const remove = (key: string) =>
-    onChange(
-      Object.fromEntries(entries.filter(([candidate]) => candidate !== key)),
-    );
+    change({
+      granted: Object.fromEntries(
+        entries.filter(([candidate]) => candidate !== key),
+      ),
+    });
   const describe = (key: string, text: string) =>
-    onChange({ ...value, [key]: text });
+    change({ granted: { ...granted, [key]: text } });
 
   // One grid for the granted rows and the add row, so their columns line up whatever the Add button's width.
   return (
@@ -90,23 +140,27 @@ export function PermissionsEditor({
             aria-label={t("permissions.nodes.node")}
             placeholder="lobby.fly"
             value={node}
-            onChange={(event) => setNode(event.target.value)}
-            onKeyDown={(event) =>
-              event.key === "Enter" ? add(event) : undefined
-            }
+            aria-invalid={typed === "" || valid ? undefined : true}
+            onChange={(event) => change({ node: event.target.value })}
+            onKeyDown={onEnter}
           />
           <Input
             aria-label={t("permissions.nodes.note")}
             placeholder={t("permissions.nodes.note")}
             value={note}
-            onChange={(event) => setNote(event.target.value)}
-            onKeyDown={(event) =>
-              event.key === "Enter" ? add(event) : undefined
-            }
+            onChange={(event) => change({ note: event.target.value })}
+            onKeyDown={onEnter}
           />
           <Button icon={Plus} onClick={add} disabled={!valid}>
             {t("permissions.nodes.add")}
           </Button>
+          {invalid === undefined ? null : (
+            <div className="col-span-full">
+              <FieldProblem>
+                {t("permissions.nodes.invalid", { node: invalid })}
+              </FieldProblem>
+            </div>
+          )}
           <p className="col-span-full text-small text-text-3">
             {t("permissions.nodes.hint")}
           </p>

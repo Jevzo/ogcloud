@@ -19,6 +19,7 @@ import io.ogwars.cloud.domain.store.NetworkSettingsStore
 import io.ogwars.cloud.domain.store.ServerStateStore
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
+import java.time.Clock
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -37,6 +38,7 @@ class Provisioner(
     private val lifecycle: LifecycleService,
     private val refusals: PodRefusals,
     private val properties: LifecycleProperties,
+    private val clock: Clock,
 ) : LeaderLoop {
     private val log = LoggerFactory.getLogger(javaClass)
     private val waitingForEula = AtomicBoolean(false)
@@ -49,7 +51,11 @@ class Provisioner(
         if (!eulaAccepted(settings)) return
         val all = servers.listAll().map { it.value }
         val limits = properties.provisioning
-        val preparing = all.filter { it.state == ServerState.PREPARING }.groupingBy { it.groupId }.eachCount()
+        val preparing =
+            all
+                .filter { it.state == ServerState.PREPARING && !fetchesItsWorld(it) }
+                .groupingBy { it.groupId }
+                .eachCount()
         val started = preparing.toMutableMap()
         var budget = minOf(limits.podsPerRun, limits.maxPreparing - preparing.values.sum())
         val groupCache = mutableMapOf<GroupId, Group?>()
@@ -78,6 +84,14 @@ class Provisioner(
             }
         }
     }
+
+    /**
+     * After this long the deadline sweeper leaves only STATIC servers whose loader is at work, for hours with a large
+     * world (D-0323). The limits are for what starts, so after a restore those must not keep every other group waiting.
+     */
+    private fun fetchesItsWorld(server: Server): Boolean =
+        server.groupType == GroupType.STATIC &&
+            Duration.between(server.stateSince, clock.instant()) > properties.timeouts.preparing
 
     private fun eulaAccepted(settings: NetworkSettings): Boolean {
         if (settings.eulaAccepted) {

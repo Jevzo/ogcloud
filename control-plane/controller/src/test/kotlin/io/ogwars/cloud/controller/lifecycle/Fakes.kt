@@ -65,10 +65,10 @@ class RecordingPodGateway : PodGateway {
         claims.removeIf { it.metadata.name == name }
     }
 
-    /** Pods the test says exist although their records ended. */
-    val podGroups = mutableMapOf<UUID, GroupId>()
+    /** Pods the test says exist, also once their records ended. */
+    val ofServers = mutableMapOf<UUID, Pod>()
 
-    override fun groupOfServerPod(serverId: UUID): GroupId? = podGroups[serverId]
+    override fun ofServer(serverId: UUID): Pod? = ofServers[serverId]
 }
 
 // Informer threads record while the test thread reads.
@@ -173,8 +173,12 @@ class InMemoryGroupStore(
         id: GroupId,
         versionId: UUID,
     ) {
-        val group = groups[id] ?: throw NoSuchElementException("Group $id does not exist")
-        groups[id] = group.startingFrom(versionId)
+        groups[id]?.let {
+            groups[id] = it.startingFrom(versionId)
+            return
+        }
+        val (group, at) = deleted[id] ?: throw NoSuchElementException("Group $id does not exist")
+        deleted[id] = group.startingFrom(versionId) to at
     }
 
     private fun Revisioned<Group>.startingFrom(versionId: UUID) =

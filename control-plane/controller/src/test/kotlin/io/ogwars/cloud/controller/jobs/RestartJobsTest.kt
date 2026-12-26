@@ -191,6 +191,112 @@ class RestartJobsTest {
     }
 
     @Test
+    fun `a rollout waits as long as a group gives its players to leave`() {
+        val arena = group(id = "arena").copy(drainTimeout = Duration.ofHours(3))
+        val j = JobsFixture(listOf(group(id = "lobby"), arena))
+        val old = j.running(arena, players = 5)
+        val job = j.create(JobKinds.BUNDLE_ROLLOUT, mapOf(JobKinds.PROFILE_ID to arena.profileId))
+        val runner = j.runner(BundleRolloutJob(j.f.groupStore, j.roll))
+        while (j.f.state(old) != ServerState.DRAINING) {
+            runner.runOnce()
+            j.settle()
+        }
+
+        j.f.clock.advance(Duration.ofHours(3))
+        runner.runOnce()
+        j.jobs.find(job)?.state shouldBe JobState.RUNNING
+        j.f.lifecycle.stopNow(old, JobsFixture.ADMIN, "drained")
+
+        j.runToEnd(runner, job).state shouldBe JobState.SUCCEEDED
+    }
+
+    @Test
+    fun `a restart waits for an old server whose record was lost, and stops it again once it is back`() {
+        val j = JobsFixture(listOf(group(id = "lobby"), bedwars))
+        val old = j.running(bedwars)
+        val pod = j.podOf(old)
+        val record = j.f.server(old)
+        val job = j.create(JobKinds.GROUP_RESTART, mapOf(JobKinds.GROUP_ID to "bedwars"))
+        val runner = j.runner(*j.restartHandlers())
+        while (j.f.state(old) != ServerState.STOPPING) {
+            runner.runOnce()
+            if (j.f.state(old) == ServerState.RUNNING) j.settle()
+        }
+
+        // Kubernetes never heard of the stop either.
+        j.forget(old)
+        j.f.pods.deleted
+            .clear()
+        repeat(3) { runner.runOnce() }
+        j.jobs
+            .find(job)
+            ?.message
+            .orEmpty() shouldContain "waiting for 1 old server to stop"
+        j.f.servers.create(record)
+        runner.runOnce()
+        j.f.state(old) shouldBe ServerState.STOPPING
+        j.f.pods.deleted
+            .map { it.first } shouldContainExactly listOf(pod.metadata.name)
+
+        j.runToEnd(runner, job).state shouldBe JobState.SUCCEEDED
+    }
+
+    // A Valkey failover loses records, and the reconciler brings them back a little later.
+    @Test
+    fun `a server whose record is lost when its turn comes is replaced all the same`() {
+        val j = JobsFixture(listOf(group(id = "lobby"), bedwars))
+        val old = List(2) { j.running(bedwars) }
+        old.forEach(j::podOf)
+        val payload = mapOf(JobKinds.GROUP_ID to "bedwars", JobKinds.BATCH_SIZE to "1")
+        val job = j.create(JobKinds.GROUP_RESTART, payload)
+        val lost = old.map(j.f::server)
+        // One before the restart lists the servers, the other while it waits in the queue.
+        j.forget(old.first())
+        val runner = j.runner(*j.restartHandlers())
+        runner.runOnce()
+        j.forget(old.last())
+        runner.runOnce()
+        lost.forEach(j.f.servers::create)
+
+        j.runToEnd(runner, job).state shouldBe JobState.SUCCEEDED
+
+        val left =
+            j.f.servers
+                .listByGroup(bedwars.id)
+                .map { it.value.id }
+        left.size shouldBe 2
+        left shouldNotContainAnyOf old
+    }
+
+    @Test
+    fun `a replacement whose record is lost while it starts is waited for`() {
+        val j = JobsFixture(listOf(group(id = "lobby"), bedwars))
+        val old = j.running(bedwars)
+        val job = j.create(JobKinds.GROUP_RESTART, mapOf(JobKinds.GROUP_ID to "bedwars"))
+        val runner = j.runner(*j.restartHandlers())
+
+        fun replacement() =
+            j.f.servers
+                .listByGroup(bedwars.id)
+                .map { it.value }
+                .find { it.id != old }
+        while (replacement() == null) runner.runOnce()
+        val record = checkNotNull(replacement())
+        j.f.lifecycle.podCreated(record.id)
+        j.podOf(record.id)
+        val prepared = j.f.server(record.id)
+        j.forget(record.id)
+
+        repeat(3) { runner.runOnce() }
+
+        j.jobs.find(job)?.state shouldBe JobState.RUNNING
+        j.f.servers.create(prepared)
+        j.f.lifecycle.podStarted(record.id, "10.42.0.7")
+        j.f.lifecycle.heartbeat(record.id, 0, maxPlayers = 50, at = j.f.clock.instant())
+        j.runToEnd(runner, job).state shouldBe JobState.SUCCEEDED
+    }
+
+    @Test
     fun `a replacement that crashes fails the job`() {
         val j = JobsFixture(listOf(group(id = "lobby"), bedwars))
         val old = j.running(bedwars)
@@ -211,6 +317,31 @@ class RestartJobsTest {
             .get(old)
             ?.value
             ?.state shouldBe ServerState.RUNNING
+    }
+
+    @Test
+    fun `a restart gives up as soon as the group is paused`() {
+        val j = JobsFixture(listOf(group(id = "lobby"), bedwars))
+        val old = j.running(bedwars)
+        val job = j.create(JobKinds.GROUP_RESTART, mapOf(JobKinds.GROUP_ID to "bedwars"))
+        val runner = j.runner(*j.restartHandlers())
+        while (j.jobs
+                .find(job)
+                ?.message
+                .orEmpty()
+                .contains("replacement")
+                .not()
+        ) {
+            runner.runOnce()
+        }
+
+        j.f.failures.pause(bedwars.id)
+        runner.runOnce()
+
+        val done = j.jobs.find(job)
+        done?.state shouldBe JobState.FAILED
+        done?.message.orEmpty() shouldContain "the group is paused"
+        j.f.state(old) shouldBe ServerState.RUNNING
     }
 
     /** On Hetzner a replacement may have to wait for a new node first (D-0302). */

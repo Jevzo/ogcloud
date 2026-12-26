@@ -77,7 +77,7 @@ interface GroupRecordRepository : CrudRepository<GroupRecord, String> {
     fun restore(id: String): Int
 
     @Modifying
-    @Query("update groups set active_template_version_id = :to where id = :id and deleted_at is null")
+    @Query("update groups set active_template_version_id = :to where id = :id")
     fun promoteTemplate(
         id: String,
         to: UUID,

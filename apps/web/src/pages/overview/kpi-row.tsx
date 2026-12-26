@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useFormat } from "../../format.ts";
 import { useHourlyChange } from "../../history.ts";
+import { useCanOpen } from "../../permissions.ts";
 import {
   GROUP_STATUSES,
   STATUS_LOOK,
@@ -102,7 +103,7 @@ export function KpiRow({ data, history }: KpiRowProps) {
   );
 }
 
-/** A tile is the way into its page, so it rises under the pointer. */
+/** A tile is the way into its page, so it rises under the pointer, for those who may open it. */
 function TileLink({
   to,
   children,
@@ -110,6 +111,8 @@ function TileLink({
   to: "/players" | "/servers" | "/groups";
   children: ReactNode;
 }) {
+  if (!useCanOpen(to))
+    return <div className="[&>section]:h-full">{children}</div>;
   return (
     <Link to={to} className="lift block rounded-card [&>section]:h-full">
       {children}

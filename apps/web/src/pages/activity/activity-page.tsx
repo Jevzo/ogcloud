@@ -30,18 +30,15 @@ export function ActivityPage() {
   const { t } = useTranslation("web");
   const waiting = useAlerts().unseen + useProblems().length;
   const navigate = route.useNavigate();
-  const opened = route.useSearch().section;
-  const [section, setSection] = useState<ActivitySection>(
-    opened ?? (waiting > 0 ? "alerts" : "audit"),
-  );
-  // The URL follows the tab, so a reload stays on it; replaced, so tabs add no history entries.
-  const show = (next: ActivitySection) => {
-    setSection(next);
+  // What a visit without a tab in its address opens on; alerts that come later move nobody off what they read.
+  const [first] = useState<ActivitySection>(waiting > 0 ? "alerts" : "audit");
+  const section = route.useSearch().section ?? first;
+  // The address holds the tab, so a reload stays on it; replaced, so tabs add no history entries.
+  const show = (next: ActivitySection) =>
     void navigate({
       search: (current) => ({ ...current, section: next }),
       replace: true,
     });
-  };
   return (
     <ListPage fills={section !== "alerts"}>
       <PageHeader title={t("nav.activity")} />

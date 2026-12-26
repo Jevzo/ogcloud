@@ -111,3 +111,16 @@ esac
 		t.Errorf("api_server_cidrs printed %q (%v), want %q", out, err, want)
 	}
 }
+
+// Prometheus reads every node, and only the first may run the API server.
+func TestTheInstallerNamesTheNodesAddresses(t *testing.T) {
+	dir, env := fakes(t, map[string]string{"kubectl": `case "$*" in
+  "get nodes "*InternalIP*) printf '203.0.113.7\n203.0.113.8\n2001:db8::8\n' ;;
+  *) echo "unexpected kubectl $*" >&2; exit 1 ;;
+esac
+`}, nil)
+	out, err := converged(t, dir, env, "node_cidrs")
+	if want := "203.0.113.7/32\n203.0.113.8/32\n2001:db8::8/128\n"; err != nil || out != want {
+		t.Errorf("node_cidrs printed %q (%v), want %q", out, err, want)
+	}
+}

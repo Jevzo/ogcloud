@@ -128,8 +128,18 @@ class GroupStoreTest(
 
         groups.find(lobby.id)?.value shouldBe lobby.copy(maintenance = true, activeTemplateVersionId = version.id)
         shouldThrow<NoSuchElementException> { groups.promoteTemplate(GroupId("ghost"), version.id) }
+    }
+
+    @Test
+    fun `what a deleted group's server saved as it stopped is there once the group is restored`() {
+        groups.create(lobby)
         groups.softDelete(lobby.id, NOW)
-        shouldThrow<NoSuchElementException> { groups.promoteTemplate(lobby.id, version.id) }
+        val last = template(1).also(templates::add)
+
+        groups.promoteTemplate(lobby.id, last.id)
+        groups.restore(lobby.id)
+
+        groups.find(lobby.id)?.value?.activeTemplateVersionId shouldBe last.id
     }
 
     @Test

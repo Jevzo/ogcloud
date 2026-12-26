@@ -1,11 +1,15 @@
 package io.ogwars.cloud.controller.template
 
+import io.ogwars.cloud.controller.config.BackupProperties
+import io.ogwars.cloud.controller.kube.PodGateway
+import io.ogwars.cloud.controller.kube.PodSpecBuilder
 import io.ogwars.cloud.controller.leader.LeaderLoop
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.common.madeAt
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.problem.PlatformProblem
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.ObjectStore
@@ -19,6 +23,7 @@ import io.ogwars.cloud.storage.SavedSummary
 import io.ogwars.cloud.storage.SavedTemplates
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
+import java.io.InputStream
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -35,6 +40,8 @@ class RestoredTemplates(
     private val versions: TemplateVersions,
     private val objects: ObjectStore,
     private val problems: ProblemStore,
+    private val pods: PodGateway,
+    private val backups: BackupProperties,
     private val ids: IdGenerator,
     private val clock: Clock,
 ) : LeaderLoop {
@@ -45,10 +52,11 @@ class RestoredTemplates(
     override val interval: Duration = Duration.ofMinutes(1)
 
     override fun runOnce() {
+        forgetReplaced()
         if (objects.head(TemplateKeys.RESTORED_MARK) == null) return
         // The rows first: a version is stored before its row, so whatever is registered meanwhile is never missing here.
         // Somebody may still bring a deleted group back.
-        val all = (groups.findAll() + groups.findDeleted().map { it.group }).map { it.value }
+        val all = allGroups()
         val named = all.associateWith { templates.findByGroup(it.id) }
         val stored = objects.list(TemplateKeys.PREFIX).map { it.key }.groupBy { it.substringBeforeLast('/') + "/" }
         val done =
@@ -62,7 +70,27 @@ class RestoredTemplates(
                     false
                 }
             }
-        if (done.all { it }) objects.delete(TemplateKeys.RESTORED_MARK)
+        if (!done.all { it }) return
+        if (backups.restoredAs.isNotEmpty()) {
+            objects.upload(TemplateKeys.comparedMark(backups.restoredAs), InputStream.nullInputStream())
+        }
+        objects.delete(TemplateKeys.RESTORED_MARK)
+    }
+
+    private fun allGroups() = (groups.findAll() + groups.findDeleted().map { it.group }).map { it.value }
+
+    /** Lost versions go once their groups have another template: the cleanup leaves a group that lacks one alone. */
+    private fun forgetReplaced() {
+        val marks = objects.list(TemplateKeys.LOST_PREFIX).map { it.key }
+        if (marks.isEmpty()) return
+        val active = allGroups().mapNotNull { it.activeTemplateVersionId }.toSet()
+        for (mark in marks) {
+            val lost = TemplateKeys.idIn(mark)
+            if (lost in active) continue
+            // Somebody may have brought it back since.
+            if (templates.find(lost)?.let { objects.head(it.objectKey) == null } == true) templates.delete(lost)
+            objects.delete(mark)
+        }
     }
 
     private fun compare(
@@ -111,7 +139,7 @@ class RestoredTemplates(
             .firstNotNullOfOrNull { (key, madeAt) ->
                 summaryOf(group.id, key)?.let { (sha256, list) ->
                     val source = if (list.background) TemplateSource.BACKGROUND else TemplateSource.PUSH
-                    TemplateVersion(ids.next(), group.id, key, sha256, list.sizeBytes, source, RESTORE, madeAt)
+                    TemplateVersion(ids.next(), group.id, key, sha256, list.sizeBytes, source, FOUND, madeAt)
                 }
             }?.also(templates::add)
     }
@@ -122,9 +150,17 @@ class RestoredTemplates(
         lost: List<TemplateVersion>,
     ) {
         val lostActive = lost.find { it.id == group.activeTemplateVersionId }
+        val newest = kept.maxByOrNull { it.createdAt }
+        // A newer one in storage means that the database went back further than the volume did.
+        val isNewest = lostActive != null && (newest == null || newest.createdAt <= lostActive.createdAt)
+        if (lostActive != null && isNewest && isOnVolume(group, lostActive)) {
+            log.warn("No backup has the template of group {}, but the group's volume does, so it stays", group.id)
+            objects.upload(TemplateKeys.lostMark(lostActive.id), InputStream.nullInputStream())
+            (lost - lostActive).forEach { templates.delete(it.id) }
+            return
+        }
         // Before its row goes, which says that there was one.
         if (lostActive != null) report(group.id)
-        val newest = kept.maxByOrNull { it.createdAt }
         if (newest == null) {
             // Its rows stay, so that it does not start with an empty world unnoticed.
             if (lostActive != null) log.error("The restore has no template of group {}; upload one", group.id)
@@ -137,6 +173,19 @@ class RestoredTemplates(
         lost.forEach { templates.delete(it.id) }
     }
 
+    /**
+     * Whether the volume of [group] still holds the lost [save] its server made: any older version would replace a world
+     * that is there. A cluster restored from nothing has made its volumes since.
+     */
+    private fun isOnVolume(
+        group: Group,
+        save: TemplateVersion,
+    ): Boolean {
+        if (group.type != GroupType.STATIC || !save.isSave) return false
+        val volume = pods.listVolumeClaims().find { it.metadata.name == PodSpecBuilder.staticClaimName(group.id) }
+        return volume != null && Instant.parse(volume.metadata.creationTimestamp) < save.createdAt
+    }
+
     /** Adds [groupId] to those that lost the version they started from. */
     private fun report(groupId: GroupId) {
         val named = problems.standing().find { it.problem == PlatformProblem.TEMPLATES_LOST }?.detail
@@ -144,9 +193,10 @@ class RestoredTemplates(
         problems.report(PlatformProblem.TEMPLATES_LOST, all.joinToString(SEPARATOR), clock.instant(), SHOWN)
     }
 
-    private companion object {
-        val SHOWN: Duration = Duration.ofDays(3)
-        val RESTORE = Actor.system("restore")
-        const val SEPARATOR = ", "
+    companion object {
+        /** Who adds the saves that are stored and have no row. */
+        val FOUND = Actor.system("restore")
+        private val SHOWN: Duration = Duration.ofDays(3)
+        private const val SEPARATOR = ", "
     }
 }

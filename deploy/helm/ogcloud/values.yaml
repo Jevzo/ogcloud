@@ -326,7 +326,7 @@ gateway:
     limits:
       memory: 512Mi
   # Unset ones keep the gateway's defaults: logLevel (info), helloTimeout (10s), deliveryTimeout (30s), pushTimeout (15m),
-  # arrivalPoll (200ms), queueSize (256 messages per session), presignExpiry (15m).
+  # arrivalPoll (200ms), queueSize (1024 messages per session), presignExpiry (15m).
   settings: {}
 
 loadbalancer:
@@ -358,7 +358,8 @@ loadbalancer:
   # for them too.
   drainSeconds: 3600
   # Unset ones keep the load balancer's defaults: logLevel (info), handshakeTimeout (5s) and maxPacketBytes (4096) for what
-  # a client sends before it is routed (D-0118), dialTimeout (3s), refreshInterval (2s).
+  # a client sends before it is routed (D-0118), dialTimeout (3s), clientTimeout (30s) for a player who takes nothing any
+  # more, refreshInterval (2s).
   settings: {}
 
 # Bedrock players (D-0283, D-0286). They join over TCP 19132 at the load balancer and play over UDP straight at a Geyser's

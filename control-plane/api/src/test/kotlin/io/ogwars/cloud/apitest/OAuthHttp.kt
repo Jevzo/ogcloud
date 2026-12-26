@@ -79,6 +79,18 @@ class OAuthHttp(
         return List(2) { browser.offeredSecret() }
     }
 
+    /** What a login that has entered its [code] is told when it asks for an authenticator to add. */
+    fun setupAfterCode(
+        login: String,
+        password: String,
+        code: String,
+    ): Int {
+        val browser = Browser()
+        browser.post("/login", form(listOf("username" to login, "password" to password, "_csrf" to browser.csrf())))
+        browser.secondFactor(code)
+        return browser.getJson("$MFA_PAGE/totp-setup").statusCode()
+    }
+
     /**
      * Signs in with the password alone and, while a second factor is still due, tries to add one: the statuses of
      * the TOTP setup page, its form, and passkey registration. The last two show that the CSRF token was accepted.

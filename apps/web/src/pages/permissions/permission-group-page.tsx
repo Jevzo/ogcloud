@@ -24,7 +24,7 @@ import { MoreMenu } from "../../more-menu.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderPermissionGroup } from "../../placeholders.ts";
 import { useTextValidator } from "../../texts.ts";
-import { PermissionsEditor } from "./permissions-editor.tsx";
+import { invalidNode, PermissionsEditor } from "./permissions-editor.tsx";
 import { RankLook } from "./rank-look.tsx";
 
 const SettingsForm = contractSchema<{ settings: PermissionGroupSettings }>(
@@ -196,7 +196,15 @@ function PermissionGroupEditor({ view }: { view: PermissionGroupView }) {
           </div>
         </Card>
         <Card title={t("permissions.form.nodes")}>
-          <form.Field name="settings.permissions">
+          <form.Field
+            name="settings.permissions"
+            validators={{
+              onChange: ({ value }) => {
+                const node = invalidNode(value);
+                return node && t("permissions.nodes.invalid", { node });
+              },
+            }}
+          >
             {(field) => (
               <PermissionsEditor
                 value={field.state.value}

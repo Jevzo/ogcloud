@@ -76,7 +76,7 @@ class Templates(
         groupId: GroupId,
         versionId: UUID,
     ): TemplateVersion {
-        val version = version(groupId, versionId)
+        val version = version(group(groupId).id, versionId)
         groups.promoteTemplate(groupId, versionId)
         announcements.group(actor, groupId)
         return version

@@ -32,6 +32,7 @@ const (
 	newPerSecond     = 10
 	newBurst         = 20
 	dialTimeout      = 3 * time.Second
+	clientTimeout    = 30 * time.Second // as long as Velocity waits for a silent player
 	refreshInterval  = 2 * time.Second
 	// How long players keep their connection through a load balancer that was told to stop (D-0321).
 	drainTimeout = time.Hour
@@ -79,6 +80,7 @@ func load(env *config.Source) (settings, error) {
 			HandshakeTimeout: env.Duration("OGCLOUD_LB_HANDSHAKE_TIMEOUT", handshakeTimeout),
 			MaxPacketBytes:   env.Int("OGCLOUD_LB_MAX_PACKET_BYTES", maxPacketBytes),
 			DialTimeout:      env.Duration("OGCLOUD_LB_DIAL_TIMEOUT", dialTimeout),
+			ClientTimeout:    env.Duration("OGCLOUD_LB_CLIENT_TIMEOUT", clientTimeout),
 			Limits: connlimit.Limits{
 				Open: env.Int("OGCLOUD_LB_MAX_OPEN_PER_IP", maxOpenPerIP),
 				New: tokenbucket.Limits{

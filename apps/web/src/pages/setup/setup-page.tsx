@@ -54,7 +54,8 @@ function Setup() {
   const [tokenRefused, setTokenRefused] = useState(false);
 
   if (status.isPending) return <SetupFrame step="token">{null}</SetupFrame>;
-  if (status.isError) {
+  // Only without an answer: a later read that fails must not throw the wizard back.
+  if (status.data === undefined) {
     return (
       <SetupFrame step="token">
         <StepHeading
@@ -74,7 +75,7 @@ function Setup() {
       </SetupFrame>
     );
   }
-  if (status.data?.data.pending !== true && step !== "signIn") {
+  if (!status.data.data.pending && step !== "signIn") {
     return (
       <SetupFrame step="signIn">
         <StepHeading

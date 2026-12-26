@@ -1,5 +1,7 @@
 package io.ogwars.cloud.controller.jobs
 
+import io.ogwars.cloud.controller.kube.PodGateway
+import io.ogwars.cloud.controller.kube.PodObservation
 import io.ogwars.cloud.domain.common.sha256Hex
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.GroupType
@@ -43,6 +45,7 @@ class ForwardingRotationJob(
     private val secrets: SecretGenerator,
     private val groups: GroupStore,
     private val servers: ServerStateStore,
+    private val pods: PodGateway,
     private val roll: RollingRestart,
     private val clock: Clock,
 ) : JobHandler {
@@ -167,12 +170,16 @@ class ForwardingRotationJob(
     /** Proxies that started before the roll present the old token, so it stays until the last of them is gone (D-0322). */
     private fun waitForOldProxies(p: Map<String, String>): JobStep {
         val rolledSince = since(p)
-        val old =
-            proxyGroups()
-                .flatMap(servers::listByGroup)
-                .map { it.value }
-                .filter { it.startedAt?.isBefore(rolledSince) == true }
-        if (old.isEmpty()) return continueWith(p + (STAGE to REMOVE), 2, "the old proxies are gone")
+        val proxies = proxyGroups().flatMap(servers::listByGroup).map { it.value }
+        val old = proxies.filter { it.startedAt?.isBefore(rolledSince) == true }
+        if (old.isEmpty()) {
+            val recorded = proxies.mapTo(mutableSetOf()) { it.id }
+            val unrecorded = proxyGroups().flatMap { pods.unrecorded(it, recorded) }
+            if (unrecorded.any { PodObservation.startedAt(it)?.isBefore(rolledSince) == true }) {
+                return continueWith(p, 2, "waiting for old proxies whose records were lost")
+            }
+            return continueWith(p + (STAGE to REMOVE), 2, "the old proxies are gone")
+        }
         val occupied = old.filter { it.players > 0 }.map { it.displayName }.sorted()
         val message =
             if (occupied.isEmpty()) {

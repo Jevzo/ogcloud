@@ -13,11 +13,14 @@ import {
 } from "./http.ts";
 import { useSession } from "./session-context.ts";
 
-/** The API's own words for a failure, when it sent a ProblemDetail. */
+/** The API's own words for a failure, when it sent a ProblemDetail; a fault of its own has a bare title at most. */
 export function problemOf(error: unknown): string | undefined {
-  return error instanceof ApiError
-    ? (error.problem?.detail ?? error.problem?.title)
-    : undefined;
+  if (!(error instanceof ApiError)) return undefined;
+  const { status, problem } = error;
+  return (
+    problem?.detail ??
+    (status < HttpStatus.SERVER_ERROR ? problem?.title : undefined)
+  );
 }
 
 /** What kept an answer from coming, for failures the API could not put into words itself. */

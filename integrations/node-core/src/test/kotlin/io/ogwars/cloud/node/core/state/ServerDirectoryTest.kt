@@ -72,15 +72,16 @@ class ServerDirectoryTest {
     }
 
     @Test
-    fun `lifecycle events add, drain and remove backends, a new welcome drops what it no longer lists`() {
+    fun `lifecycle events add, drain and remove backends, two lists that miss one drop it`() {
         directory.reset(listOf(info("a")))
         directory.apply(event("b", ServerState.SERVER_STATE_RUNNING))
         directory.apply(event("b", ServerState.SERVER_STATE_DRAINING))
         directory.apply(event("a", ServerState.SERVER_STATE_STOPPING))
         directory.apply(event("b", ServerState.SERVER_STATE_RUNNING, host = "10.0.0.2"))
         directory.reset(listOf(info("c")))
+        directory.reconcile(listOf(info("c")), directory.changes())
 
-        events shouldContainExactly listOf("+a", "+b", "-a", "+b", "-b", "+c")
+        events shouldContainExactly listOf("+a", "+b", "-a", "+b", "+c", "-b")
         directory.all().map { it.id } shouldContainExactly listOf("c")
     }
 
@@ -132,5 +133,16 @@ class ServerDirectoryTest {
         directory.reconcile(emptyList(), directory.changes())
 
         directory.all().map { it.id } shouldContainExactly listOf("a")
+    }
+
+    // The gateway says so in the Welcome too, when a proxy reconnects just then.
+    @Test
+    fun `a welcome amid lost records keeps the backends as well`() {
+        directory.reset(listOf(info("a"), info("b")))
+
+        directory.reset(emptyList())
+        directory.reset(listOf(info("a")))
+
+        directory.all().map { it.id }.sorted() shouldContainExactly listOf("a", "b")
     }
 }

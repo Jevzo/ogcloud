@@ -5,16 +5,19 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
 	eventsv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/events/v1"
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
 	"github.com/jevzo/ogcloud/data-plane/pkg/kafkatopics"
+	"github.com/jevzo/ogcloud/data-plane/pkg/sessionkeepalive"
 )
 
 func TestEveryCallNeedsAPodToken(t *testing.T) {
@@ -124,6 +127,35 @@ func TestANodeThatStopsReadingIsDisconnected(t *testing.T) {
 	}
 
 	h.sessions.WhileCurrent(session, func() { t.Error("the ended session is still routed to") })
+}
+
+// Without its own pings the gateway would keep the session of a node that is gone for as long as TCP does.
+func TestASessionWhoseNodeIsGoneEnds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := start(t, patience)
+		stream, err := h.client.Session(metadata.AppendToOutgoingContext(t.Context(), "authorization", "Bearer "+lobbyToken))
+		if err != nil {
+			t.Fatal(err)
+		}
+		send(t, stream, &nodev1.SessionRequest{Message: &nodev1.SessionRequest_Hello{Hello: hello(eventsv1.NodeType_NODE_TYPE_BACKEND)}})
+		if _, err := stream.Recv(); err != nil {
+			t.Fatal(err)
+		}
+		noticed := (serverPingFactor*sessionkeepalive.PingSeconds + sessionkeepalive.PongTimeoutSeconds) * time.Second
+
+		time.Sleep(2 * noticed)
+		synctest.Wait()
+		if len(h.sessions.All()) != 1 {
+			t.Fatal("a quiet node that answers pings lost its session")
+		}
+		h.link.dead.Store(true)
+		time.Sleep(2 * noticed)
+		synctest.Wait()
+
+		if len(h.sessions.All()) != 0 {
+			t.Errorf("the session is still open %v after its node was gone", 2*noticed)
+		}
+	})
 }
 
 func TestDeliveriesOfASessionThatEndsCountAsDropped(t *testing.T) {

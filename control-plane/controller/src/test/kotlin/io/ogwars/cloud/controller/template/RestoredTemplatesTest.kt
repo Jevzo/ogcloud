@@ -2,6 +2,10 @@ package io.ogwars.cloud.controller.template
 
 import io.ogwars.cloud.contracts.internal.v1.ActiveTemplate
 import io.ogwars.cloud.controller.TestValkey
+import io.ogwars.cloud.controller.config.BackupProperties
+import io.ogwars.cloud.controller.config.BedrockProperties
+import io.ogwars.cloud.controller.config.PodProperties
+import io.ogwars.cloud.controller.kube.PodSpecBuilder
 import io.ogwars.cloud.controller.lifecycle.LifecycleFixture
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.UuidV7Generator
@@ -24,6 +28,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.Test
 import java.time.Duration
+import java.time.Instant
 import java.util.Random
 import java.util.UUID
 
@@ -47,7 +52,7 @@ class RestoredTemplatesTest {
             f.clock,
         )
     private val ids = UuidV7Generator(f.clock, Random(1))
-    private val restored = RestoredTemplates(f.groupStore, store, versions, objects, f.problems, ids, f.clock)
+    private val restored = restoredWith(store)
 
     @Test
     fun `a group whose template no backup had goes back to its newest one that is there`() {
@@ -65,7 +70,99 @@ class RestoredTemplatesTest {
         val problem = f.problems.standing().single()
         problem.problem shouldBe PlatformProblem.TEMPLATES_LOST
         problem.detail shouldBe "smp"
-        objects.objects.keys shouldBe setOf(oldest.objectKey, kept.objectKey)
+        objects.objects.keys shouldBe
+            setOf(oldest.objectKey, kept.objectKey, TemplateKeys.comparedMark(RESTORED_AS))
+    }
+
+    // Somebody emptied the bucket while the server was stopped; what its volume holds is newer than any copy.
+    @Test
+    fun `a world stays the template of its group while the volume that holds it is there`() {
+        val older = version(smp, stored = true)
+        volume(createdAt = f.clock.instant())
+        val lost = List(2) { version(smp, stored = false) }
+        f.groupStore.promoteTemplate(smp.id, lost.last().id)
+        mark()
+
+        restored.runOnce()
+
+        active(smp.id) shouldBe lost.last().id
+        store.findByGroup(smp.id).map { it.id } shouldContainExactlyInAnyOrder listOf(older.id, lost.last().id)
+    }
+
+    // The database went back to an earlier moment, while the volume and the bucket hold what was saved since.
+    @Test
+    fun `a world does not stay on a lost save while a newer one is stored`() {
+        volume(createdAt = f.clock.instant())
+        f.groupStore.promoteTemplate(smp.id, version(smp, stored = false).id)
+        val newer = backgroundSave("newer")
+        mark()
+
+        restored.runOnce()
+
+        val version = store.findByGroup(smp.id).single()
+        version.objectKey shouldBe newer.objectKey
+        active(smp.id) shouldBe version.id
+        f.problems.standing().map { it.detail } shouldBe listOf("smp")
+    }
+
+    // Until then its row says that the group's template is lost, which keeps the cleanup away from the group.
+    @Test
+    fun `a lost save that a world stayed on is forgotten once the group has another template`() {
+        volume(createdAt = f.clock.instant())
+        val lost = version(smp, stored = false)
+        f.groupStore.promoteTemplate(smp.id, lost.id)
+        mark()
+        repeat(2) { restored.runOnce() }
+        store.findByGroup(smp.id).map { it.id } shouldBe listOf(lost.id)
+
+        val next = version(smp, stored = true)
+        f.groupStore.promoteTemplate(smp.id, next.id)
+        restored.runOnce()
+
+        store.findByGroup(smp.id).map { it.id } shouldBe listOf(next.id)
+        objects.objects.keys shouldBe setOf(next.objectKey, TemplateKeys.comparedMark(RESTORED_AS))
+    }
+
+    @Test
+    fun `a lost save that somebody brought back meanwhile is kept`() {
+        volume(createdAt = f.clock.instant())
+        val lost = version(smp, stored = false)
+        f.groupStore.promoteTemplate(smp.id, lost.id)
+        mark()
+        restored.runOnce()
+        objects.upload(lost.objectKey, byteArrayOf(1).inputStream())
+        val next = version(smp, stored = true)
+        f.groupStore.promoteTemplate(smp.id, next.id)
+
+        restored.runOnce()
+
+        store.findByGroup(smp.id).map { it.id } shouldContainExactlyInAnyOrder listOf(lost.id, next.id)
+    }
+
+    // On a new cluster the group may have asked for a server, and so for a volume, before its templates were back.
+    @Test
+    fun `a volume made after the save does not hold it`() {
+        val older = version(smp, stored = true)
+        f.groupStore.promoteTemplate(smp.id, version(smp, stored = false).id)
+        volume(createdAt = f.clock.instant().plusSeconds(1))
+        mark()
+
+        restored.runOnce()
+
+        active(smp.id) shouldBe older.id
+    }
+
+    @Test
+    fun `the cleanup hears that the versions were compared, once they all were`() {
+        val compared = TemplateKeys.comparedMark(RESTORED_AS)
+        restored.runOnce()
+        objects.head(compared) shouldBe null
+        mark()
+
+        restored.runOnce()
+
+        objects.head(compared) shouldNotBe null
+        objects.head(TemplateKeys.RESTORED_MARK) shouldBe null
     }
 
     @Test
@@ -187,7 +284,7 @@ class RestoredTemplatesTest {
                     if (id == lost.getValue(smp).id) error("database unavailable") else store.delete(id)
             }
 
-        RestoredTemplates(f.groupStore, failing, versions, objects, f.problems, ids, f.clock).runOnce()
+        restoredWith(failing).runOnce()
 
         active(bedwars.id) shouldBe kept.getValue(bedwars).id
         objects.head(TemplateKeys.RESTORED_MARK) shouldNotBe null
@@ -228,6 +325,26 @@ class RestoredTemplatesTest {
         return objects.saveInParts(smp.id, mapOf("world" to content), background = true, id = ids.next())
     }
 
+    private fun restoredWith(templates: TemplateVersionStore) =
+        RestoredTemplates(
+            f.groupStore,
+            templates,
+            versions,
+            objects,
+            f.problems,
+            f.pods,
+            BackupProperties(restoredAs = RESTORED_AS),
+            ids,
+            f.clock,
+        )
+
+    private fun volume(createdAt: Instant) {
+        val claim = PodSpecBuilder(PodProperties("registry", "2.0.0", "gateway:9443"), BedrockProperties())
+        f.pods.ensureVolumeClaim(
+            claim.staticVolumeClaim(smp).apply { metadata.creationTimestamp = createdAt.toString() },
+        )
+    }
+
     private fun mark() = objects.upload(TemplateKeys.RESTORED_MARK, byteArrayOf().inputStream())
 
     private fun active(id: GroupId) =
@@ -254,5 +371,9 @@ class RestoredTemplatesTest {
             Actor.system("test"),
             f.clock.instant(),
         ).also(store::add)
+    }
+
+    private companion object {
+        const val RESTORED_AS = "ogcloud-postgres-2"
     }
 }

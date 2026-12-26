@@ -3,8 +3,9 @@ package io.ogwars.cloud.sdk
 import java.util.function.Consumer
 
 /**
- * Network-wide publish and subscribe for plugins: at most once, up to 64 KiB, no history. A message reaches every
- * subscriber, the sender's server included. [LiveMessage.typeId] tells the payload's format apart.
+ * Network-wide publish and subscribe for plugins: at most once, up to 64 KiB, no history. A message goes to every
+ * subscriber, the sender's server included; one whose connection cannot keep up misses some. [LiveMessage.typeId] tells
+ * the payload's format apart.
  */
 interface LiveChannels {
     /**

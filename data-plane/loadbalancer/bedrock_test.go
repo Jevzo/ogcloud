@@ -282,17 +282,21 @@ func TestJoinsCountTowardsTheirAddressesLimits(t *testing.T) {
 	options := testOptions
 	options.Limits = connlimit.Limits{Open: 1, New: tokenbucket.Limits{Burst: 2, PerSecond: 0.001}}
 	l := startBedrock(t, options, Bedrock{Geysers: fixed(geyser)})
-	url := "http://" + l.address + "/v1/join"
-
-	// Each connection ends with its answer, so a second one finds the only slot free again.
-	for range 2 {
-		if got := call(t, plainClient(), http.MethodGet, url, "", nil); got.status != http.StatusCreated {
-			t.Errorf("the client got %d", got.status)
-		}
-	}
-	request, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
+	request, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+l.address+"/v1/join", nil)
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	for range 2 {
+		conn := dial(t, l.address)
+		if err := request.Write(conn); err != nil {
+			t.Fatal(err)
+		}
+		// Reads on to the connection's end, before which the only slot is free again; the answer alone comes too early.
+		answer, err := io.ReadAll(conn)
+		if err != nil || !strings.HasPrefix(string(answer), "HTTP/1.1 201 ") {
+			t.Fatalf("the client got %q, %v", answer, err)
+		}
 	}
 	if response, err := plainClient().Do(request); err == nil {
 		_ = response.Body.Close()
