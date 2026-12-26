@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# The k3s ordering test (T-0605, D-0159): a fresh k3d cluster at the k3s line kube-hetzner installs gets every
-# HelmChart at once, rendered by the same Terraform module as Hetzner (D-0156), and must converge with no ordering.
-# OGCLOUD_K3S_KEEP=true keeps the cluster afterwards; OGCLOUD_K3S_SKIP_IMAGES=true imports the images built before;
-# OGCLOUD_K3S_E2E=true then runs the end-to-end suite on it (T-0606).
+# A fresh k3d cluster gets every HelmChart at once, rendered as for Hetzner (D-0156), and must converge without any
+# ordering (T-0605, D-0159). OGCLOUD_K3S_KEEP=true keeps the cluster, OGCLOUD_K3S_SKIP_IMAGES=true imports the images
+# built before, and OGCLOUD_K3S_E2E=true runs the end-to-end suite on it (T-0606).
 set -euo pipefail
 # shellcheck source=deploy/k3s/lib.sh
 source deploy/k3s/lib.sh

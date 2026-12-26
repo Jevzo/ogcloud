@@ -46,10 +46,9 @@ data class RollOptions(
 }
 
 /**
- * Replaces the servers of groups phase by phase and batch by batch, one stage per step. Replacements start before
- * the old servers stop, except in phases with a STATIC group, whose single volume forces stop-first. All state is
- * in the returned map, and every stage can be repeated safely, so a new leader resumes the roll where it was. A roll
- * that passes broken groups fails only once every other group is through.
+ * Replaces the servers of groups phase by phase and batch by batch. Replacements start before the old servers stop,
+ * except for STATIC groups with their single volume. All state is in the returned map and every stage can be repeated,
+ * so a new leader resumes the roll. One that passes broken groups fails only once every other group is through.
  */
 @Component
 class RollingRestart(

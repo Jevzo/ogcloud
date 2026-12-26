@@ -26,10 +26,9 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * Repairs drift between live state and Kubernetes. It runs as soon as a replica becomes leader and then
- * periodically: orphan pods are adopted or deleted, servers whose pod vanished or goes away are ended, records of servers
- * with a pod are kept from expiring, sessions on a vanished proxy are dropped, and each pod's safe-to-evict annotation
- * follows its server's players (D-0047).
+ * Repairs drift between live state and Kubernetes, as soon as a replica becomes leader and then periodically: orphan
+ * pods, servers without a pod, records about to expire, sessions on vanished proxies, and the safe-to-evict annotation,
+ * which follows a server's players (D-0047).
  */
 @Component
 class Reconciler(

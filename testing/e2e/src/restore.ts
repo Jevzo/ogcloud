@@ -36,10 +36,9 @@ import { onlinePlayer, type Suite, suite } from "./suite.ts";
 import { tarGz } from "./tar.ts";
 import { eventually } from "./wait.ts";
 
-// The restore drill (T-0607): `snapshot` records what a backup must bring back and `verify` checks a restored cluster, as
-// after an upgrade. In between, `outrun` gives the lobby a template too late for the templates' copy, but not for the
-// database's, `regret` changes what a restore to an earlier time leaves out, and `settle` waits until the restored lobby
-// is back on the older template (D-0336).
+// The restore drill: `snapshot` records what a backup must bring back, `verify` checks it, as after an upgrade.
+// `outrun` gives the lobby a template too late for the templates' copy but not for the database's, `regret` changes
+// what a restore to an earlier time leaves out, `settle` waits until the lobby is back on the older template (D-0336).
 
 type Templates = Readonly<Record<string, readonly TemplateVersionView[]>>;
 

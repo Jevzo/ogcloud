@@ -39,12 +39,9 @@ sealed interface TeamChange {
 }
 
 /**
- * Tablist teams as packets, without the server's scoreboards: each viewer's teams live only in their client, and the
- * platform turns each change into its packet. Any thread may call it.
- *
- * Clients disconnect when told to take a player out of a team they are not in by then, so nobody is ever taken out:
- * joining a team leaves the last one. For the same reason a player in a team of the game's own, asked of [inGameTeam], is
- * left there, or the game's removal would do it; its colour and order win (D-0326).
+ * Tablist teams as packets, each viewer's only in their client; any thread may call it. Clients disconnect when told to
+ * take a player out of a team they are not in by then, so nobody is taken out: joining a team leaves the last one, and
+ * a player in a team of the game's own, asked of [inGameTeam], is left there, whose colour and order win (D-0326).
  */
 class PacketTeams<P>(
     private val idOf: (P) -> UUID,

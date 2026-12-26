@@ -486,9 +486,7 @@ bootstrap:
     limits:
       memory: 128Mi
   logLevel: info
-  # The seed (D-0114) is no value, so Helm's release history never holds it (D-0188): the installer applies the
-  # Secret ogcloud-seed in the release namespace, with INFISICAL_ADMIN_EMAIL and INFISICAL_ADMIN_PASSWORD for
-  # Infisical's super-admin and whatever else to import into Infisical's /seed folder; bootstrap deletes it after
-  # the import. The installer sets a hash of it and of all it applies with it here, so the release upgrades and
-  # bootstrap runs whenever the seed is applied again.
+  # A hash of the Secret ogcloud-seed and of all the installer applies with it, so the release upgrades and bootstrap
+  # runs whenever the seed comes again. The seed itself, Infisical's first admin and what to import, is no value, so
+  # Helm's history never holds it; bootstrap deletes it after the import (D-0114, D-0188).
   seedChecksum: ""

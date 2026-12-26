@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# The failover checks on the test server (T-0609, D-0175), started there as root from /opt/ogcloud with KUBECONFIG set
-# and the images tagged OGCLOUD_TAG in k3s. It reinstalls with two controllers and Valkey behind Sentinel (as on
-# Hetzner, D-0048), seeds, kills the controller leader and then the Valkey primary, and afterwards reinstalls the usual
-# install. OGCLOUD_PUBLIC_ORIGIN is required, OGCLOUD_VALUES names the usual install's own values files; the Cloudflare
-# token comes on stdin, as install.sh gets it.
+# Kills the controller leader, then the Valkey primary, on the test server (T-0609, D-0175), reinstalled for it with two
+# controllers and Sentinel (D-0048), and puts the usual install back. Runs there as root from /opt/ogcloud.
+# OGCLOUD_VALUES names the usual install's values files; the Cloudflare token comes on stdin.
 set -euo pipefail
 
 : "${OGCLOUD_TAG:?OGCLOUD_TAG names the images to install}"

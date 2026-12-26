@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# The restore drill (T-0607, D-0166 to D-0168): OgCloud on a fresh k3d cluster backs up into a SeaweedFS outside it,
-# the cluster is deleted, and a new one restores PostgreSQL, the templates and Infisical from the backup and the
-# exported root key. Then the owner signs in, the groups and templates are back, and bots join.
-# OGCLOUD_K3S_KEEP=true keeps the restored cluster and the backup target; OGCLOUD_K3S_SKIP_IMAGES=true imports the
-# images built before.
+# The restore drill (T-0607, D-0166 to D-0168): OgCloud backs up into a SeaweedFS outside its k3d cluster, which is
+# deleted, and a new one restores from the backup and the exported root key. OGCLOUD_K3S_KEEP=true keeps the restored
+# cluster and the backup target, OGCLOUD_K3S_SKIP_IMAGES=true imports the images built before.
 set -euo pipefail
 
 # shellcheck source=deploy/k3s/lib.sh

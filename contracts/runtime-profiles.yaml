@@ -12,10 +12,9 @@ clientProtocols:
 # The port every server and proxy listens on inside its pod.
 serverPort: 25565
 
-# JVM flags every server of a platform starts with, baked into its image; a group's own come after and win (D-0139).
-# Backends get Aikar's G1 flags without AlwaysPreTouch (fast autoscaled starts), proxies Velocity's recommended ones.
-# Backends name no heap size: images/server/start.sh gives the heap what the memory limit leaves beside a reserve
-# (D-0281). Proxies need about as much beside their heap as in it (D-0289).
+# JVM flags baked into a platform's image; a group's own come after and win (D-0139). Backends get Aikar's G1 flags
+# without AlwaysPreTouch (fast autoscaled starts) and their heap from images/server/start.sh (D-0281). Proxies get
+# Velocity's recommended ones and half their memory as heap, since they need about as much beside it (D-0289).
 jvmFlags:
   paper: &backend
     - -XX:+UseG1GC
@@ -48,20 +47,17 @@ jvmFlags:
     - -XX:+ParallelRefProcEnabled
     - -XX:+PerfDisableSharedMem
 
-# The smallest memory limit a group of a platform may set (D-0177): below it a loaded server runs out of memory.
-# Paper 26.3 at 1 GiB was OOMKilled once players joined, even with a 60% heap; 1.5 GiB held (T-0609). Folia, Paper's
-# fork, starts from the same limit (D-0177). Velocity at 512 MiB was OOMKilled with 80 players on 1.20.4, whose packets
-# the Via plugins translate; 768 MiB held 140 of them (D-0282).
+# The smallest memory limit a group of a platform may set (D-0177). Below it a loaded server was OOMKilled: Paper at 1
+# GiB once players joined, Velocity at 512 MiB with 80 players on 1.20.4, whose packets Via translates; 768 MiB held 140
+# of them (D-0282). Folia, Paper's fork, starts from Paper's limit.
 minimumMemory:
   paper: 1536Mi
   folia: 1536Mi
   velocity: 768Mi
 
-# Every platform OgCloud knows, with what differs between them; codegen turns them into the Go constants and the
-# Kotlin Platform enum. `servers` prefixes the platform's server jar downloads, `stage` is its stage in
-# images/server/Dockerfile, `bundle` the server directory its runtime bundle's jars go to (D-0079), `integration`
-# names OgCloud's own jar for it, ogcloud-<integration>.jar, and `license` the server's own license, which the image's
-# source note names (D-0046). An `installer` platform downloads an installer and pins a loader version, not a build.
+# What differs between platforms: `servers` prefixes the jar downloads, `stage` is the Dockerfile's stage, `bundle`
+# where the runtime bundle's jars go (D-0079), `integration` OgCloud's own ogcloud-<integration>.jar, `license` the
+# server's (D-0046). An `installer` platform downloads an installer and pins a loader version, not a build.
 platforms:
   - id: paper
     name: Paper
@@ -246,11 +242,9 @@ bedrock:
     sha256: 6f07bb5e0c7ba31c91cc24e7bbf83b1b6b48105fd23ac54f7b5190edd7720113
     source: https://github.com/GeyserMC/Floodgate/commit/d7c92f13c36817e6d742cee7b06e48ff8d1fd0db
 
-# Settings the template loader writes into server files on every start (D-0119), so BungeeGuard forwarding
-# (D-0065) works whatever the template holds; the proxies decide who may join, so backends keep no whitelist (Minecraft
-# 26 turns it on in a fresh server.properties). A paused Paper server runs no console commands and seems to hang, so it
-# never pauses (D-0326). YAML keys are dotted paths; ${serverPort} is the port above.
-# Velocity needs none: its configs come in the runtime bundle.
+# What the template loader sets on every start, whatever the template holds (D-0119): forwarding works (D-0065), the
+# proxies alone decide who joins, so no whitelist, and Paper never pauses, as it runs no console commands then (D-0326).
+# Keys in YAML are dotted paths; Velocity gets its configs in the runtime bundle.
 overlays:
   - platform: paper
     file: server.properties

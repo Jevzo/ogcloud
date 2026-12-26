@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
-# Installs or upgrades OgCloud from this checkout on a single-node k3s cluster that Terraform does not provision
-# (D-0156, D-0157): every HelmChart applied at once, then it waits until everything converges. KUBECONFIG names the
-# cluster, which already has the images tagged OGCLOUD_TAG; OGCLOUD_PUBLIC_ORIGIN sets the dashboard's origin, OGCLOUD_CLOUDFLARE_API_TOKEN gets its
-# certificate from Let's Encrypt (D-0160), OGCLOUD_PROXY_ONLINE_MODE=false lets bots join private test clusters
-# (D-0162), OGCLOUD_MONITORING=true installs the monitoring stack (D-0025) and OGCLOUD_GRAFANA_HOST serves its Grafana
-# there on the public Gateway (D-0236), OGCLOUD_VALUES adds values files and OGCLOUD_SEED_FILES seed files (YAML maps of
-# seed keys, D-0188), each separated by spaces.
+# Installs or upgrades OgCloud from this checkout on a k3s cluster that Terraform does not provision (D-0156, D-0157)
+# and waits until everything converges. KUBECONFIG names the cluster, which already has the images. OGCLOUD_VALUES and
+# OGCLOUD_SEED_FILES (YAML maps of seed keys, D-0188) add files, separated by spaces.
 set -euo pipefail
 
 tag=${OGCLOUD_TAG:?OGCLOUD_TAG names the images to install}
@@ -101,10 +97,9 @@ deadline=$((start + timeout_seconds))
 elapsed() { echo "$(($(date +%s) - start))s"; }
 remaining() { echo "$((deadline - $(date +%s)))s"; }
 
-# On an upgrade a chart reruns only when its documents change, and its finished job would pass the wait: so the
-# charts that change (their HelmChart, or OgCloud's values Secret) wait for the job that replaces theirs.
-# A fixed differ, so its headers parse below whatever KUBECTL_EXTERNAL_DIFF the caller set. A first install has no
-# finished jobs to tell apart, and the seed's namespace does not exist yet, which a dry run cannot get past.
+# A chart reruns only when its documents change, and its finished job would pass the wait, so the ones that change wait
+# for the job that replaces theirs. A fixed differ keeps the headers parseable, whatever KUBECTL_EXTERNAL_DIFF says. A
+# first install has no finished jobs, nor the namespace a dry run needs.
 set +e
 if kubectl get namespace ogcloud >/dev/null 2>&1; then
   KUBECTL_EXTERNAL_DIFF="diff -u -N" kubectl diff --server-side -f "$work/manifest.yaml" > "$work/diff.txt" 2>&1

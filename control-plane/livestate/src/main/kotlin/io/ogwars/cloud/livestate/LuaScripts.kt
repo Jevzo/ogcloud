@@ -3,10 +3,9 @@ package io.ogwars.cloud.livestate
 /** Atomic multi-key operations; every script runs as one Valkey command. */
 internal object LuaScripts {
     /**
-     * KEYS: record, all-set, group-set. ARGV: data, ttl ms, member, record key prefix, alone ("1" or "0").
-     * Returns 1 if created. With alone, refuses while the group has a live server (a STATIC volume mounts once);
-     * group members are read by id, which is fine on standalone and Sentinel Valkey (no cluster). Members whose
-     * record expired are pruned on the way.
+     * KEYS: record, all-set, group-set. ARGV: data, ttl ms, member, record key prefix, alone ("1" or "0"). Returns 1 if
+     * created. With alone, refuses while the group has a live server (a STATIC volume mounts once), reading members by
+     * id, which only a cluster would refuse, and pruning those whose record expired.
      */
     const val CREATE = """
         if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end

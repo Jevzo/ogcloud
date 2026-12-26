@@ -203,9 +203,8 @@ class ProxyRuntime(
 
     /**
      * Another default-group backend for a player whose connection to [backendId] broke, as when it stops. The proxy
-     * hears of a lost server only later, and until then an empty one is the first pick, so every backend that failed
-     * this player is left out while they keep failing, or two dead ones would bounce the player between them. For this
-     * player only: one player's broken connection must not close a backend to the others.
+     * hears of a lost server only later, so every backend that failed this player is left out for them alone while they
+     * keep failing, or two dead ones would bounce them between each other.
      */
     fun failed(
         player: UUID,
@@ -583,10 +582,8 @@ class ProxyRuntime(
     }
 
     /**
-     * Decides where player goes with the current counts, and remembers where they are headed. One decision at a time:
-     * Velocity routes logins on several threads, and each must count the routes decided before it.
-     *
-     * A [stranded] player has no server to stay on. A heartbeat still counts players who just left, so when every
+     * Decides where player goes and remembers it, one at a time, since each login must count the routes decided before
+     * it. A [stranded] player has no server to stay on: heartbeats still count players who just left, so when every
      * backend looks full, one with room for this proxy's own players is tried, whose own limit decides (D-0311).
      */
     private fun sending(

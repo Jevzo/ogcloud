@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# What the images others make bring along (D-0339), for the weekly run: known holes with a fix in the images that
-# OgCloud's chart and the platform's charts run and in the bases of our own, which only their makers can close.
-#
-# It fails only when the Java in our images is behind Adoptium's newest for over a week: Trivy finds no Java there, so no
-# scan would say so.
+# The weekly report on the images others make (D-0339): known holes that only their makers can close. It fails only when
+# our images' Java is over a week behind Adoptium's newest, since Trivy finds no Java there.
 set -euo pipefail
 
 chart=deploy/helm/ogcloud

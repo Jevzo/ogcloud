@@ -1,7 +1,6 @@
-// Fabric's Loom and NeoForge's ModDevGradle add repositories of their own, which FAIL_ON_PROJECT_REPOS refuses in
-// projects, so their settings plugins declare them here; each serves only its own groups (D-0124, D-0269).
-// Applied here, not in a plugins block: the accessor generation would run them on a settings object that refuses
-// new repositories.
+// Loom's and ModDevGradle's own repositories, which FAIL_ON_PROJECT_REPOS refuses in projects, come from their settings
+// plugins; each serves only its own groups (D-0124, D-0269). Applied here, since the accessor generation would run a
+// plugins block on a settings object that refuses new repositories.
 pluginManager.apply("net.fabricmc.fabric-loom-repositories")
 pluginManager.apply("net.neoforged.moddev.repositories")
 

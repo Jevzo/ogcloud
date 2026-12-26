@@ -1,7 +1,6 @@
 # shellcheck shell=bash
-# Sourced by install.sh: where the API server answers, when a k3s HelmChart counts as installed, and which of OgCloud's
-# pods are not Ready yet. work names the directory with changed.txt (the charts whose documents changed) and
-# jobs-before.txt (each chart job's uid before the apply).
+# Sourced by install.sh: when a k3s HelmChart counts as installed and which of OgCloud's pods are not Ready yet. $work
+# holds changed.txt (the charts whose documents changed) and jobs-before.txt (each chart job's uid before the apply).
 
 # The addresses of the API server, one CIDR per line: the kubernetes Service's and, behind it, the server's own.
 api_server_cidrs() {

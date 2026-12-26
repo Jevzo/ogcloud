@@ -57,11 +57,9 @@ fun <T : Message> ConsumerRecord<String, ByteArray>.decode(parser: Parser<T>): T
     }
 
 /**
- * Replaces the shared producer after a send fails in a way it does not recover from by itself: a producer whose first
- * sends ran before its SCRAM user existed keeps expiring every batch, while a fresh one works at once. An
- * authentication failure replaces it at once; timeouts only once nothing has gone through for [wedgedAfter], since a
- * busy broker times out single batches and a replacement would abort the others in flight. The reset runs off Kafka's
- * sender thread, which must not close its own producer, and only one is queued at a time.
+ * Replaces a shared producer that cannot recover: one whose first sends ran before its SCRAM user existed expires every
+ * batch for ever. An authentication failure replaces it at once, timeouts once nothing went through for [wedgedAfter],
+ * as a busy broker times out single batches. It runs off Kafka's sender thread, which must not close itself.
  */
 internal class ProducerRecovery(
     private val reset: () -> Unit,

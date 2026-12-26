@@ -10,11 +10,9 @@ interface NewOwner {
 }
 
 /**
- * Sets up a fresh install as its owner would, in Chromium (T-0710): the dashboard sends a signed-out visitor to the
- * setup, which takes the setup token and the owner, signs in with an authenticator enrolled on the way (D-0097) and
- * finishes on the EULA and the starter groups, which the seed skips since it makes its own. `onOwnerCreated` keeps the
- * login as soon as the account exists, so a later failure leaves an install the seed can sign in to. Returns the
- * owner's login with the authenticator's secret.
+ * Sets up a fresh install as its owner would, in Chromium (T-0710), up to the starter groups, which the seed makes
+ * itself. `onOwnerCreated` keeps the login as soon as the account exists, so a later failure leaves an install the seed
+ * can sign in to. Returns the owner's login with the authenticator's secret.
  */
 export async function setUpThroughWizard(
   target: Target,
