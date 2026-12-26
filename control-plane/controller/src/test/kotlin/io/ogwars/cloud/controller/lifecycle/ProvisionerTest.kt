@@ -11,6 +11,7 @@ import io.ogwars.cloud.domain.server.ServerState
 import io.fabric8.kubernetes.api.model.Pod
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -109,9 +110,51 @@ class ProvisionerTest {
 
         f.provisioner(stopMidway).runOnce()
 
-        f.pods.deleted
-            .last()
-            .second shouldBe Duration.ZERO
+        f.pods.deleted shouldHaveSize 2
+    }
+
+    // Two leaders for a moment: the other one may be further along by the time this one's pod call returns.
+    @Test
+    fun `a server that got further while its pod was created keeps it`() {
+        val f = fixture()
+        val id = f.request(lobby)
+        val otherLeader =
+            object : PodGateway by f.pods {
+                override fun create(pod: Pod) {
+                    f.pods.create(pod)
+                    f.lifecycle.podCreated(id)
+                    f.lifecycle.podStarted(id, "10.42.0.7")
+                }
+            }
+
+        f.provisioner(otherLeader).runOnce()
+
+        f.state(id) shouldBe ServerState.STARTING
+        f.pods.deleted.shouldBeEmpty()
+    }
+
+    @Test
+    fun `a STATIC server waits until no other pod uses the group's volume`() {
+        val f = fixture()
+        val earlier = f.request(smp)
+        f.provisioner().runOnce()
+        // Its record is lost, as in a Valkey failover, while the pod runs on.
+        f.servers.delete(f.server(earlier))
+        val next = f.request(smp)
+
+        f.provisioner().runOnce()
+
+        f.state(next) shouldBe ServerState.REQUESTED
+        f.pods.created.size shouldBe 1
+
+        f.pods.delete(
+            f.pods.created
+                .single()
+                .metadata.name,
+        )
+        f.provisioner().runOnce()
+
+        f.state(next) shouldBe ServerState.PREPARING
     }
 
     // A quota used up, say: only that group waits, however many servers it asks for.

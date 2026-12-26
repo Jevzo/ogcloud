@@ -3,6 +3,8 @@ package io.ogwars.cloud.paper
 import io.ogwars.cloud.bukkit.BukkitPlayers
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
+import io.ogwars.cloud.node.core.format.Tablist
+import io.ogwars.cloud.node.core.format.TeamChange
 import io.ogwars.cloud.node.core.format.TeamTablist
 import io.ogwars.cloud.node.core.permission.Rank
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
@@ -110,12 +112,36 @@ class PaperAdapterTest {
 
         TeamTablist(
             BukkitPlayers(server),
-            packetTeams { to, _ -> told += to },
+            packetTeams(folia = false) { to, _ -> told += to },
             StoredTexts(),
         ) { ranks[it] }.enable(true)
 
         told.toSet() shouldBe setOf(steve, alex)
         listOf(steve, alex).map { it.scoreboard } shouldBe listOf(main, main)
         main.teams shouldBe emptySet()
+    }
+
+    @Test
+    fun `a player whom the viewer's own board has in a team keeps it, and is given back a second after it ends`() {
+        ranks[steve.uniqueId] = Rank(PlayerProfile.getDefaultInstance(), admins)
+        val games = server.scoreboardManager.newScoreboard
+        val red = games.registerNewTeam("red").apply { addEntry("Steve") }
+        steve.scoreboard = games
+        val changes = mutableListOf<TeamChange>()
+        val tablist =
+            TeamTablist(
+                BukkitPlayers(server),
+                packetTeams(folia = false) { _, change -> changes += change },
+                StoredTexts(),
+            ) { ranks[it] }
+        PaperLine(MockBukkit.createMockPlugin(), folia = false).everySecond(tablist::settle)
+
+        tablist.enable(true)
+        server.scheduler.performTicks(20)
+        changes shouldBe emptyList()
+
+        red.removeEntry("Steve")
+        server.scheduler.performTicks(20)
+        changes.map { it.team } shouldBe listOf(Tablist.teamName(admins))
     }
 }

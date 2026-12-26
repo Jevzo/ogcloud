@@ -3,6 +3,7 @@ package io.ogwars.cloud.api.live
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.network.RoutingStrategy
 import io.ogwars.cloud.domain.player.Player
+import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.server.GameState
 import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
@@ -17,6 +18,8 @@ data class ServerView(
     val groupId: String,
     val groupType: GroupType,
     val profileId: String,
+    /** The profile's server software and version, e.g. Paper 26.3. */
+    val runtime: String,
     val state: ServerState,
     val stateSince: Instant,
     val players: Int,
@@ -33,6 +36,7 @@ fun Server.toView() =
         groupId.value,
         groupType,
         profileId,
+        RuntimeProfile.displayNameOf(profileId),
         state,
         stateSince,
         players,

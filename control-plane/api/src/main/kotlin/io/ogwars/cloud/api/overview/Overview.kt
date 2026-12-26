@@ -15,6 +15,7 @@ import io.ogwars.cloud.domain.store.NetworkSettingsStore
 import io.ogwars.cloud.domain.store.ScalingLogStore
 import io.ogwars.cloud.domain.store.ServerStateStore
 import io.ogwars.cloud.domain.store.SessionStore
+import io.ogwars.cloud.domain.store.UnsavedWorldStore
 import io.ogwars.cloud.domain.user.ApiPermission
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
@@ -29,6 +30,8 @@ data class GroupOverview(
     val maintenance: Boolean,
     /** Latched by the crash-loop breaker until resumed. */
     val crashLoopPaused: Boolean,
+    /** Its last STATIC server ended without saving its files, so its volume takes no other template yet (D-0320). */
+    val saveFailed: Boolean,
     val running: Int,
     /** Requested, preparing or starting. */
     val pending: Int,
@@ -69,6 +72,7 @@ class OverviewController(
     private val sessions: SessionStore,
     private val network: NetworkSettingsStore,
     private val failures: CrashFailureStore,
+    private val unsaved: UnsavedWorldStore,
     private val scaling: ScalingLogStore,
     private val history: LoadHistoryStore,
     private val clock: Clock,
@@ -94,6 +98,7 @@ class OverviewController(
                         type = group.type,
                         maintenance = group.maintenance,
                         crashLoopPaused = failures.isPaused(group.id),
+                        saveFailed = unsaved.isMarked(group.id),
                         running = load.running,
                         pending = load.pending,
                         players = load.players,

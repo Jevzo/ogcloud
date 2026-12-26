@@ -2,9 +2,8 @@
 # (T-0604) and Terraform (T-0802) install them in this order; on k3s every one is applied at once and converges
 # by retries (D-0159). Renovate keeps the versions current (D-0052).
 #
-# values apply everywhere; targets.<name> adds what one install target needs, named in targets below. Entries with
-# `when: monitoring`
-# install only with the monitoring toggle (D-0025): off on minikube by default, on for Hetzner. A manifest that
+# values apply everywhere; targets.<name> adds what one install target needs, named in targets below, and names.<name>
+# calls the chart's release something else there. Entries with `when: monitoring` install only with the monitoring toggle (D-0025): off on minikube by default, on for Hetzner. A manifest that
 # `follows` a chart holds the CRDs that chart keeps in crds/, which helm upgrade never changes (D-0171); bump the
 # manifest (url, sha256, follows.version) with the chart, which a test enforces.
 
@@ -59,6 +58,9 @@ charts:
     repository: https://traefik.github.io/charts
     chart: traefik
     version: 43.3.1
+    # kube-hetzner deletes the HelmCharts traefik, nginx and haproxy whenever it applies its add-ons.
+    names:
+      hetzner: ogcloud-traefik
     values:
       # OgCloud routes through Gateway API only, so Traefik's own CRDs, which its chart cannot upgrade, stay unused.
       providers:
@@ -76,12 +78,24 @@ charts:
         name: traefik
       ingressClass:
         enabled: false
+      # A connection may stay for hours without sending anything (readTimeout below), so many of them must hit Traefik's
+      # own limit before they fill its node.
+      resources:
+        requests:
+          cpu: 100m
+          memory: 128Mi
+        limits:
+          memory: 512Mi
       # The ports OgCloud's Gateway listeners name (edge.ports in its chart); the Service shows them as 80 and 443.
       ports:
         web:
           port: 8000
         websecure:
           port: 8443
+          # Worlds of many gigabytes come in through the dashboard (D-0336); by default a request has 1 minute to arrive.
+          transport:
+            respondingTimeouts:
+              readTimeout: 6h
         # The internal Gateway's admin UIs (D-0045), exposed only by the private "admin" Service.
         admin:
           port: 9443
@@ -193,9 +207,16 @@ charts:
         # over after every restart, so liveness waits ten minutes; readiness still keeps traffic away meanwhile.
         livenessProbe:
           failureThreshold: 60
+        # The chart's own role reads every Secret of the cluster, Infisical's root key included; extraManifests below
+        # brings one for ConfigMaps, which is all the sidecars look for.
+        rbac:
+          create: false
         sidecar:
           dashboards:
             searchNamespace: ALL
+            resource: configmap
+          datasources:
+            resource: configmap
         envFromSecrets:
           - name: ogcloud-grafana-oauth
             optional: true
@@ -209,6 +230,57 @@ charts:
             type: tempo
             uid: tempo
             url: http://tempo.monitoring.svc:3200
+      # The chart's defaults without Secrets, which no dashboard or alert counts.
+      kube-state-metrics:
+        collectors:
+          - certificatesigningrequests
+          - configmaps
+          - cronjobs
+          - daemonsets
+          - deployments
+          - endpointslices
+          - horizontalpodautoscalers
+          - ingresses
+          - jobs
+          - leases
+          - limitranges
+          - mutatingwebhookconfigurations
+          - namespaces
+          - networkpolicies
+          - nodes
+          - persistentvolumeclaims
+          - persistentvolumes
+          - poddisruptionbudgets
+          - pods
+          - replicasets
+          - replicationcontrollers
+          - resourcequotas
+          - services
+          - statefulsets
+          - storageclasses
+          - validatingwebhookconfigurations
+          - volumeattachments
+      extraManifests:
+        - apiVersion: rbac.authorization.k8s.io/v1
+          kind: ClusterRole
+          metadata:
+            name: ogcloud-grafana-configmaps
+          rules:
+            - apiGroups: [""]
+              resources: [configmaps]
+              verbs: [get, list, watch]
+        - apiVersion: rbac.authorization.k8s.io/v1
+          kind: ClusterRoleBinding
+          metadata:
+            name: ogcloud-grafana-configmaps
+          roleRef:
+            apiGroup: rbac.authorization.k8s.io
+            kind: ClusterRole
+            name: ogcloud-grafana-configmaps
+          subjects:
+            - kind: ServiceAccount
+              name: kube-prometheus-stack-grafana
+              namespace: monitoring
 
   - name: loki
     when: monitoring
@@ -257,6 +329,10 @@ charts:
         enabled: false
       lokiCanary:
         enabled: false
+      # Its search for alert rules, of which there are none, would read every Secret of the cluster.
+      sidecar:
+        rules:
+          enabled: false
       test:
         enabled: false
 
@@ -271,6 +347,16 @@ charts:
       # Its PodLogs CRD stays unused; the file tailing below needs none.
       crds:
         create: false
+      # What finding this node's pods needs, instead of every Secret and more; the chart wants both lists filled.
+      rbac:
+        rules:
+          - apiGroups: [""]
+            resources: [pods]
+            verbs: [get, list, watch]
+        clusterRules:
+          - apiGroups: [""]
+            resources: [nodes]
+            verbs: [get, list, watch]
       controller:
         type: daemonset
         # The game pool is tainted (D-0047), and its servers' logs matter most.

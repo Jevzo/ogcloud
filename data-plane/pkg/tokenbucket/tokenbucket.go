@@ -20,12 +20,7 @@ type Bucket struct {
 
 // Take refills the bucket and spends a token; false when none is left.
 func (b *Bucket) Take(limits Limits, now time.Time) bool {
-	if b.refilled.IsZero() {
-		b.tokens = limits.Burst
-	} else {
-		b.tokens = min(limits.Burst, b.tokens+now.Sub(b.refilled).Seconds()*limits.PerSecond)
-	}
-	b.refilled = now
+	b.refill(limits, now)
 	if b.tokens < 1 {
 		return false
 	}
@@ -33,9 +28,29 @@ func (b *Bucket) Take(limits Limits, now time.Time) bool {
 	return true
 }
 
-// Idle is true once the bucket has had the time to fill up since the last Take, so forgetting it changes nothing.
+// Reserve spends a token whether or not one is left, and returns how long the caller has to wait for it.
+func (b *Bucket) Reserve(limits Limits, now time.Time) time.Duration {
+	b.refill(limits, now)
+	b.tokens--
+	return time.Duration(max(0, -b.tokens) / limits.PerSecond * float64(time.Second))
+}
+
+func (b *Bucket) refill(limits Limits, now time.Time) {
+	if b.refilled.IsZero() {
+		b.tokens = limits.Burst
+	} else {
+		b.tokens = b.at(limits, now)
+	}
+	b.refilled = now
+}
+
+func (b *Bucket) at(limits Limits, now time.Time) float64 {
+	return min(limits.Burst, b.tokens+now.Sub(b.refilled).Seconds()*limits.PerSecond)
+}
+
+// Idle is true once the bucket has filled up again, so forgetting it changes nothing.
 func (b *Bucket) Idle(limits Limits, now time.Time) bool {
-	return now.Sub(b.refilled).Seconds()*limits.PerSecond >= limits.Burst
+	return b.at(limits, now) >= limits.Burst
 }
 
 const sweepInterval = 10 * time.Second
@@ -57,6 +72,17 @@ func NewBuckets[K comparable](limits Limits) *Buckets[K] {
 func (b *Buckets[K]) Take(key K, now time.Time) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	return b.of(key, now).Take(b.limits, now)
+}
+
+// Reserve spends a token of key's bucket and returns how long the caller has to wait for it.
+func (b *Buckets[K]) Reserve(key K, now time.Time) time.Duration {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.of(key, now).Reserve(b.limits, now)
+}
+
+func (b *Buckets[K]) of(key K, now time.Time) *Bucket {
 	if now.Sub(b.swept) >= sweepInterval {
 		b.sweep(now)
 	}
@@ -65,7 +91,7 @@ func (b *Buckets[K]) Take(key K, now time.Time) bool {
 		bucket = &Bucket{}
 		b.byKey[key] = bucket
 	}
-	return bucket.Take(b.limits, now)
+	return bucket
 }
 
 func (b *Buckets[K]) sweep(now time.Time) {

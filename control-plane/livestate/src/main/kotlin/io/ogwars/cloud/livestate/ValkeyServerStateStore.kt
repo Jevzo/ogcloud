@@ -49,6 +49,11 @@ class ValkeyServerStateStore(
             ValkeyKeys.SERVER_TTL.millisArg(),
         ) == 1L
 
+    override fun keepAlive(servers: Collection<Server>) {
+        val pending = servers.map { valkey.async().pexpire(ValkeyKeys.server(it.id), ValkeyKeys.SERVER_TTL) }
+        pending.forEach { it.get() }
+    }
+
     override fun delete(server: Server) {
         val member = server.id.toString().utf8()
         valkey.sync().del(ValkeyKeys.server(server.id))

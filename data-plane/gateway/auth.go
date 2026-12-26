@@ -5,7 +5,6 @@ package gateway
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"strings"
 
 	"google.golang.org/grpc"
@@ -40,7 +39,7 @@ func PeerFrom(ctx context.Context) (Peer, bool) {
 }
 
 type reviewer interface {
-	Review(ctx context.Context, token string) (kube.Identity, error)
+	Review(ctx context.Context, token string, admit func() bool) (kube.Identity, error)
 }
 
 type pods interface {
@@ -51,14 +50,17 @@ type pods interface {
 type Authenticator struct {
 	reviewer  reviewer
 	pods      pods
+	clients   *Clients
 	namespace string
 	metrics   *Metrics
-	logger    *slog.Logger
+	quiet     *quietLog
 }
 
 // NewAuthenticator accepts pod tokens from game pods in namespace (D-0056); refusals are logged and counted.
-func NewAuthenticator(reviewer reviewer, pods pods, namespace string, metrics *Metrics, logger *slog.Logger) *Authenticator {
-	return &Authenticator{reviewer: reviewer, pods: pods, namespace: namespace, metrics: metrics, logger: logger}
+func NewAuthenticator(reviewer reviewer, pods pods, clients *Clients, namespace string) *Authenticator {
+	return &Authenticator{
+		reviewer: reviewer, pods: pods, clients: clients, namespace: namespace, metrics: clients.metrics, quiet: clients.quiet,
+	}
 }
 
 // Authenticate checks the token with TokenReview and binds it to a live game pod: the pod must exist with
@@ -68,9 +70,12 @@ func (a *Authenticator) Authenticate(ctx context.Context) (Peer, error) {
 	if err != nil {
 		return Peer{}, err
 	}
-	identity, err := a.reviewer.Review(ctx, token)
+	identity, err := a.reviewer.Review(ctx, token, func() bool { return a.clients.admitsReview(ctx) })
 	if errors.Is(err, kube.ErrUnauthenticated) {
 		return Peer{}, status.Error(codes.Unauthenticated, "token not accepted")
+	}
+	if errors.Is(err, kube.ErrTooManyReviews) {
+		return Peer{}, status.Error(codes.ResourceExhausted, "too many tokens to check from this address")
 	}
 	if err != nil {
 		return Peer{}, status.Errorf(codes.Unavailable, "token review: %v", err)
@@ -115,7 +120,8 @@ func (a *Authenticator) authenticate(ctx context.Context) (Peer, error) {
 	if err != nil {
 		code := status.Code(err)
 		a.metrics.authFailed.WithLabelValues(code.String()).Inc()
-		a.logger.Warn("call refused", "code", code.String(), "error", err)
+		address := callerOf(ctx).String()
+		a.quiet.Warn(address+code.String(), "call refused", "address", address, "code", code.String(), "error", err)
 	}
 	return peer, err
 }

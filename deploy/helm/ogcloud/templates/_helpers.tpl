@@ -67,8 +67,13 @@ projected:
 {{- end -}}
 
 {{/* JDBC URL of the database, verified against the internal CA (D-0041). */}}
+{{- define "ogcloud.jdbcAddress" -}}
+{{- printf "jdbc:postgresql://%s:%v/%s?sslmode=verify-full&sslrootcert=/etc/ogcloud/ca/ca.crt&tcpKeepAlive=true" .Values.postgres.host .Values.postgres.port .Values.postgres.database -}}
+{{- end -}}
+
+{{/* The same for queries, which may take 60 s: without a limit the driver waits for ever on a machine that died. */}}
 {{- define "ogcloud.jdbcUrl" -}}
-{{- printf "jdbc:postgresql://%s:%v/%s?sslmode=verify-full&sslrootcert=/etc/ogcloud/ca/ca.crt" .Values.postgres.host .Values.postgres.port .Values.postgres.database -}}
+{{- include "ogcloud.jdbcAddress" . }}&socketTimeout=60
 {{- end -}}
 
 {{/* host:port of the in-cluster Valkey or its Sentinels, or the external ones (D-0048). */}}
@@ -365,8 +370,9 @@ merged on top, so a key both name appears once, as Spring requires, and the inst
 What every OgCloud pod's spec starts with: its service account if it has one, no automounted token, the platform's
 priority (but with "withoutPriority", as bootstrap's root stage until the PriorityClasses exist) and the
 restricted pod security. Service links stay off: they put a variable per Service into each container, such as
-OGCLOUD_VALKEY_PORT=tcp://…, which OgCloud's own settings would read. (dict "root" $ ["serviceAccount" name]
-["restartPolicy" policy] ["withoutPriority" bool])
+OGCLOUD_VALKEY_PORT=tcp://…, which OgCloud's own settings would read. A "service", named by its component, also spreads
+its pods over the nodes and leaves a dead one. (dict "root" $ ["serviceAccount" name] ["restartPolicy" policy]
+["withoutPriority" bool] ["service" component])
 */}}
 {{- define "ogcloud.platformPod" -}}
 {{ with .serviceAccount }}serviceAccountName: {{ . }}
@@ -381,6 +387,48 @@ priorityClassName: {{ .root.Values.priorityClasses.platform.name }}
 {{- end }}
 securityContext:
   {{- include "ogcloud.podSecurity" .root | nindent 2 }}
+{{- with .service }}
+# Room for ogcloud.preStop and Spring's 30 seconds to finish its requests.
+terminationGracePeriodSeconds: 45
+{{- $labels := include "ogcloud.selector" (dict "root" $.root "component" .) | fromYaml }}
+{{ include "ogcloud.spread" (dict "labels" $labels "rollout" true) }}
+{{- if ge (int $.root.Values.platformNodes) 3 }}
+# Kubernetes waits 5 minutes by default.
+tolerations:
+  {{- range list "not-ready" "unreachable" }}
+  - key: node.kubernetes.io/{{ . }}
+    operator: Exists
+    effect: NoExecute
+    tolerationSeconds: 60
+  {{- end }}
+{{- end }}
+{{- end }}
+{{- end -}}
+
+{{/*
+Spreads the pods with "labels" over the nodes. "strict", with at least three platform nodes, never puts two on one: a
+majority then survives losing any node, and a pod waits for its node to return from a reboot. "rollout" compares only
+pods of one Deployment revision. (dict "labels" dict ["strict" bool] ["rollout" bool])
+*/}}
+{{- define "ogcloud.spread" -}}
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: {{ ternary "DoNotSchedule" "ScheduleAnyway" (default false .strict) }}
+    labelSelector:
+      matchLabels:
+        {{- toYaml .labels | nindent 8 }}
+    {{- if .rollout }}
+    matchLabelKeys: [pod-template-hash]
+    {{- end }}
+{{- end -}}
+
+{{/* Keeps a container behind a Service listening until nobody sends to it any more; the kubelet sleeps, not the image. */}}
+{{- define "ogcloud.preStop" -}}
+lifecycle:
+  preStop:
+    sleep:
+      seconds: 5
 {{- end -}}
 
 {{/*
@@ -424,7 +472,15 @@ spec:
 {{- end -}}
 
 
-{{/* A volume size such as 20Gi in bytes. */}}
+{{/*
+Three quarters of Valkey's memory limit in bytes: a full Valkey then refuses writes, while one that is killed loads the
+same data again and dies again. The rest is for connections and for rewriting its log.
+*/}}
+{{- define "ogcloud.valkeyMaxMemory" -}}
+{{- div (mul (include "ogcloud.bytes" . | int64) 3) 4 }}
+{{- end -}}
+
+{{/* A size such as 20Gi in bytes. */}}
 {{- define "ogcloud.bytes" -}}
 {{- $units := dict "Mi" 1048576 "Gi" 1073741824 "Ti" 1099511627776 }}
 {{- if not (regexMatch "^[0-9]+(Mi|Gi|Ti)$" .) }}

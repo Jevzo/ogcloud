@@ -636,6 +636,21 @@ class ProxyRuntimeTest {
     }
 
     @Test
+    fun `a proxy that missed lifecycle events learns of them with the next refreshes`() {
+        // Meanwhile l-1 stopped and l-2 started, and neither event arrived.
+        queries.servers += server("l-2", "lobby")
+        queries.servers += server("b-1", "bedwars")
+        // A server missing once may only have lost its record for a moment.
+        repeat(2) { scheduler.runAll() }
+
+        platform.registered shouldContainExactlyInAnyOrder listOf("b-1", "l-2")
+        runtime
+            .initialServer(steve)
+            .shouldBeInstanceOf<Route.To>()
+            .backend.id shouldBe "l-2"
+    }
+
+    @Test
     fun `lifecycle events update the directory and tell admins`() {
         session.listener.lifecycle(
             ServerLifecycleChanged

@@ -4,6 +4,7 @@ import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
+import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -48,13 +49,27 @@ class LifecycleServiceTest {
     }
 
     @Test
-    fun `occupied servers are not safe to evict`() {
+    fun `a heartbeat never waits for Kubernetes`() {
         val id = running()
 
         lifecycle.heartbeat(id, players = 3, maxPlayers = 50, at = clock.instant())
-        pods.safeToEvict[podName(id)] shouldBe false
-        lifecycle.heartbeat(id, players = 0, maxPlayers = 50, at = clock.instant())
-        pods.safeToEvict[podName(id)] shouldBe true
+
+        // The reconciler marks occupied pods; a slow API server would hold up every other server's heartbeats here.
+        pods.safeToEvict shouldBe emptyMap()
+    }
+
+    @Test
+    fun `a server that ran before its record was lost is no failed start when it crashes`() {
+        val id = UUID.randomUUID()
+        val now = clock.instant()
+        val startedAt = now.minusSeconds(60)
+        lifecycle.restore(
+            Server(id, lobby.id, lobby.type, lobby.profileId, ServerState.STARTING, now, startedAt = startedAt),
+        )
+
+        lifecycle.podEnded(id, PodEnd.FAILED, "server exited with 137")
+
+        f.failures.failures(lobby.id).size shouldBe 0
     }
 
     @Test
@@ -102,12 +117,12 @@ class LifecycleServiceTest {
     }
 
     @Test
-    fun `a kill deletes the pod without grace`() {
+    fun `a kill ends the pod at once, but not before its containers have ended`() {
         val id = running()
 
         lifecycle.kill(id, ACTOR, "admin")
 
-        pods.deleted shouldContainExactly listOf(podName(id) to Duration.ZERO)
+        pods.deleted shouldContainExactly listOf(podName(id) to Duration.ofSeconds(1))
     }
 
     @Test
@@ -178,6 +193,17 @@ class LifecycleServiceTest {
         lifecycle.podEnded(id, PodEnd.STOPPED, "pod deleted")
 
         events.transitions.count { it.second == ServerState.STOPPED } shouldBe 1
+    }
+
+    @Test
+    fun `a record whose deletion was interrupted goes with the next report`() {
+        val id = running()
+        val record = checkNotNull(servers.get(id))
+        servers.compareAndSet(record.revision, record.value.copy(state = ServerState.STOPPED))
+
+        lifecycle.podEnded(id, PodEnd.STOPPED, "pod deleted")
+
+        servers.get(id) shouldBe null
     }
 
     @Test

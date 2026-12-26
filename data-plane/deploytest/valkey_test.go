@@ -114,6 +114,11 @@ func TestValkeyStartsWithTLSUsersAndKeyspaceEvents(t *testing.T) {
 		t.Errorf("keyspace events for the indexed sessions (D-0095): %q", out)
 	}
 
+	// Three quarters of its 512Mi: a full Valkey refuses writes instead of dying and loading the same data again.
+	if out := cli(t, node, "ogcloud-admin", adminPassword, "CONFIG", "GET", "maxmemory*"); !hasAll(out, "402653184", "noeviction") {
+		t.Errorf("Valkey's memory is not bounded below its limit: %q", out)
+	}
+
 	// A rotated password reaches Valkey without a restart.
 	node.files.update("/secrets/users/users.acl", strings.Replace(chart.usersACL, ">api-password ", ">rotated ", 1))
 	runIn(t, node, "/scripts/apply-acl.sh")

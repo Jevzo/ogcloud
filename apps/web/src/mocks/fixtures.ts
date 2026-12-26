@@ -83,6 +83,7 @@ export const overview: OverviewView = {
       type: "PROXY",
       maintenance: false,
       crashLoopPaused: false,
+      saveFailed: false,
       running: 2,
       pending: 0,
       players: 1284,
@@ -93,6 +94,7 @@ export const overview: OverviewView = {
       type: "DYNAMIC",
       maintenance: false,
       crashLoopPaused: false,
+      saveFailed: false,
       running: 5,
       pending: 0,
       players: 412,
@@ -103,6 +105,7 @@ export const overview: OverviewView = {
       type: "DYNAMIC",
       maintenance: false,
       crashLoopPaused: false,
+      saveFailed: false,
       running: 14,
       pending: 1,
       players: 828,
@@ -113,6 +116,7 @@ export const overview: OverviewView = {
       type: "DYNAMIC",
       maintenance: false,
       crashLoopPaused: true,
+      saveFailed: false,
       running: 0,
       pending: 0,
       players: 0,
@@ -123,6 +127,7 @@ export const overview: OverviewView = {
       type: "STATIC",
       maintenance: false,
       crashLoopPaused: false,
+      saveFailed: true,
       running: 1,
       pending: 0,
       players: 41,
@@ -133,6 +138,7 @@ export const overview: OverviewView = {
       type: "STATIC",
       maintenance: true,
       crashLoopPaused: false,
+      saveFailed: false,
       running: 1,
       pending: 0,
       players: 3,
@@ -197,11 +203,23 @@ interface Fleet {
   games?: readonly ServerView["gameState"][];
 }
 
+/** The names the API gives the profiles. */
+const RUNTIME_NAMES: Readonly<Record<string, string>> = {
+  "paper-26.3": "Paper 26.3",
+  "pandaspigot-1.8.8": "PandaSpigot 1.8.8",
+  "folia-26.3": "Folia 26.3",
+  "fabric-26.3": "Fabric 26.3",
+  velocity: "Velocity 4.4.1",
+};
+
+const runtimeName = (profileId: string) =>
+  RUNTIME_NAMES[profileId] ?? profileId;
+
 const FLEETS: readonly Fleet[] = [
   {
     group: "proxy",
     type: "PROXY",
-    profile: "velocity-4.3.0",
+    profile: "velocity",
     maxPlayers: 1000,
     players: [650, 634],
   },
@@ -253,6 +271,7 @@ export const servers: readonly ServerView[] = FLEETS.flatMap((fleet, f) =>
       groupId: fleet.group,
       groupType: fleet.type,
       profileId: fleet.profile,
+      runtime: runtimeName(fleet.profile),
       state,
       stateSince: minutesAgo(state === "RUNNING" ? 25 + index * 47 : 1),
       players,
@@ -289,6 +308,7 @@ const VELOCITY_MINIMUM_BYTES = 805_306_368;
 export const runtimeProfiles: RuntimeProfileView[] = [
   {
     id: "paper-26.3",
+    name: runtimeName("paper-26.3"),
     platform: "PAPER",
     role: "BACKEND",
     version: "26.3",
@@ -302,6 +322,7 @@ export const runtimeProfiles: RuntimeProfileView[] = [
   },
   {
     id: "pandaspigot-1.8.8",
+    name: runtimeName("pandaspigot-1.8.8"),
     platform: "PANDASPIGOT",
     role: "BACKEND",
     version: "1.8.8",
@@ -312,6 +333,7 @@ export const runtimeProfiles: RuntimeProfileView[] = [
   },
   {
     id: "folia-26.3",
+    name: runtimeName("folia-26.3"),
     platform: "FOLIA",
     role: "BACKEND",
     version: "26.3",
@@ -325,6 +347,7 @@ export const runtimeProfiles: RuntimeProfileView[] = [
   },
   {
     id: "fabric-26.3",
+    name: runtimeName("fabric-26.3"),
     platform: "FABRIC",
     role: "BACKEND",
     version: "26.3",
@@ -338,10 +361,11 @@ export const runtimeProfiles: RuntimeProfileView[] = [
     ],
   },
   {
-    id: "velocity-4.3.0",
+    id: "velocity",
+    name: runtimeName("velocity"),
     platform: "VELOCITY",
     role: "PROXY",
-    version: "4.3.0",
+    version: "4.4.1",
     protocol: 0,
     javaVersion: 25,
     minimumMemoryBytes: VELOCITY_MINIMUM_BYTES,
@@ -358,6 +382,7 @@ export const runtimeProfiles: RuntimeProfileView[] = [
 export const groups: GroupView[] = FLEETS.map((fleet, index) => ({
   id: fleet.group,
   type: fleet.type,
+  runtime: runtimeName(fleet.profile),
   version: 3 + index,
   settings: {
     profileId: fleet.profile,
@@ -386,6 +411,7 @@ export const groups: GroupView[] = FLEETS.map((fleet, index) => ({
   {
     id: "skywars",
     type: "DYNAMIC",
+    runtime: runtimeName("paper-26.3"),
     version: 9,
     settings: {
       profileId: "paper-26.3",
@@ -413,6 +439,7 @@ export const groups: GroupView[] = FLEETS.map((fleet, index) => ({
   {
     id: "modded",
     type: "DYNAMIC",
+    runtime: runtimeName("fabric-26.3"),
     version: 2,
     settings: {
       profileId: "fabric-26.3",

@@ -173,3 +173,38 @@ func TestTheTemplateCopyNeedsItsTarget(t *testing.T) {
 		}
 	}
 }
+
+// Without a target, PostgreSQL replays the whole archive, the failed migration or the deletion included (D-0336).
+func TestARestoreStopsAtItsTargetTime(t *testing.T) {
+	restore := func(args ...string) (rendered, error) {
+		output, err := helmTemplate(t, []string{hetznerValues}, append(args, "--set", "backup.serverName=restored")...)
+		if err != nil {
+			return nil, err
+		}
+		return decodeRendered(t, output), nil
+	}
+	target := func(objects rendered) any {
+		return get(objects.find(t, "Cluster", "ogcloud-postgres"), "spec", "bootstrap", "recovery", "recoveryTarget")
+	}
+	const before = "2026-12-25T10:00:00Z"
+	objects, err := restore("--set", "restore.fromServer=ogcloud", "--set", "restore.targetTime="+before)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := str(target(objects), "targetTime"); got != before {
+		t.Errorf("the restore stops at %q, want %s", got, before)
+	}
+	if objects, err = restore("--set", "restore.fromServer=ogcloud"); err != nil {
+		t.Fatal(err)
+	} else if got := target(objects); got != nil {
+		t.Errorf("a restore without a time stops at %v, want the newest state", got)
+	}
+	for _, args := range [][]string{
+		{"--set", "restore.targetTime=" + before},
+		{"--set", "restore.fromServer=ogcloud", "--set", "restore.targetTime=yesterday"},
+	} {
+		if _, err := restore(args...); err == nil {
+			t.Errorf("%v renders, want it refused", args)
+		}
+	}
+}

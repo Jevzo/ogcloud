@@ -22,5 +22,7 @@ const (
 	JvmFlags      = "OGCLOUD_JVM_FLAGS"
 	// PushOnShutdown true for STATIC servers, whose agent pushes when the pod stops (D-0123).
 	PushOnShutdown = "OGCLOUD_PUSH_ON_SHUTDOWN"
-	ProfileId      = "OGCLOUD_PROFILE_ID"
+	// PushTimeout How long the push on shutdown may take, as a Go duration; a little less than the pod's grace period (D-0320).
+	PushTimeout = "OGCLOUD_PUSH_TIMEOUT"
+	ProfileId   = "OGCLOUD_PROFILE_ID"
 )

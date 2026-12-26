@@ -73,6 +73,7 @@ class BackendNode(
             .forEach { server.pluginManager.registerEvents(it, plugin) }
         ticks.start(plugin)
         tracker.start()
+        line.everySecond(tablist::settle)
         val npcCommands =
             NpcCommands(npcs, pod.messages, pod.texts, identity.groupId, tracker, runtime::requestNpcChange)
         val command = checkNotNull(server.getPluginCommand(COMMAND)) { "plugin.yml lacks /$COMMAND" }

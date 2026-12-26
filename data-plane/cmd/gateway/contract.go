@@ -16,6 +16,7 @@ import (
 	"log/slog"
 	"math/big"
 	"net"
+	"net/netip"
 	"os"
 	"time"
 
@@ -85,13 +86,16 @@ func (p filePods) Pod(name string) (*corev1.Pod, bool) {
 	return pod, ok
 }
 
+// HasAddress is false: the test's pods run on the host.
+func (p filePods) HasAddress(netip.Addr) bool { return false }
+
 // tokenIsPodName accepts a token naming a known pod, as if TokenReview had bound it to that pod.
 type tokenIsPodName struct {
 	namespace string
 	pods      filePods
 }
 
-func (r tokenIsPodName) Review(_ context.Context, token string) (kube.Identity, error) {
+func (r tokenIsPodName) Review(_ context.Context, token string, _ func() bool) (kube.Identity, error) {
 	pod, ok := r.pods[token]
 	if !ok {
 		return kube.Identity{}, fmt.Errorf("unknown pod %q: %w", token, kube.ErrUnauthenticated)

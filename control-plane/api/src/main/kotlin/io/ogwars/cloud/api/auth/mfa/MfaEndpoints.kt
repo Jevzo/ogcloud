@@ -17,7 +17,7 @@ import org.springframework.security.core.Authentication
 import org.springframework.security.core.authority.FactorGrantedAuthority
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository
-import org.springframework.security.web.savedrequest.HttpSessionRequestCache
+import org.springframework.security.web.savedrequest.RequestCache
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
@@ -38,8 +38,8 @@ class MfaEndpoints(
     private val totp: TotpService,
     private val users: WebUserStore,
     private val clock: Clock,
+    private val resumed: RequestCache,
 ) {
-    private val requestCache = HttpSessionRequestCache()
     private val contexts = HttpSessionSecurityContextRepository()
 
     @Hidden
@@ -132,8 +132,8 @@ class MfaEndpoints(
         request: HttpServletRequest,
         response: HttpServletResponse,
     ) {
-        val saved = requestCache.getRequest(request, response)
-        requestCache.removeRequest(request, response)
+        val saved = resumed.getRequest(request, response)
+        resumed.removeRequest(request, response)
         response.sendRedirect(saved?.redirectUrl ?: "/")
     }
 

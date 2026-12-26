@@ -9,7 +9,7 @@ import io.ogwars.cloud.domain.runtime.RuntimeProfiles
  */
 object GeneratedConfigs {
     /**
-     * Velocity 4.3.0's config format. The server image's entrypoint writes the last mounted forwarding token to
+     * Velocity 4.4.1's config format. The server image's entrypoint writes the last mounted forwarding token to
      * [FORWARDING_SECRET_FILE], named in the proxy's `OGCLOUD_FORWARDING_SECRET_FILE` (D-0065, D-0078). Offline
      * players carry no Mojang profile keys, so key authentication follows [onlineMode] (D-0162).
      */
@@ -79,7 +79,7 @@ object GeneratedConfigs {
         |
         """.trimMargin()
 
-    /** Matches Velocity 4.3.0 (profile velocity-4.3.0); a newer config version means a new generated file. */
+    /** Matches Velocity 4.4.1; a newer config version means a new generated file. */
     private const val VELOCITY_CONFIG_VERSION = "2.9"
     const val FORWARDING_SECRET_FILE = "/tmp/ogcloud/forwarding.secret"
 }

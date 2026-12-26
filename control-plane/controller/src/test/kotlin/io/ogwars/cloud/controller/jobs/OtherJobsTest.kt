@@ -93,7 +93,7 @@ class OtherJobsTest {
         val proxy = group(GroupType.PROXY, id = "proxy")
         val j = JobsFixture(listOf(group(id = "lobby"), proxy))
         val old = j.running(proxy, players = 4)
-        val job = j.create(JobKinds.BUNDLE_ROLLOUT, mapOf(JobKinds.PROFILE_ID to "velocity-4.3.0"))
+        val job = j.create(JobKinds.BUNDLE_ROLLOUT, mapOf(JobKinds.PROFILE_ID to "velocity"))
         val runner = j.runner(BundleRolloutJob(j.f.groupStore, j.roll))
         repeat(6) {
             runner.runOnce()
@@ -208,7 +208,7 @@ class OtherJobsTest {
         val j = JobsFixture(listOf(lobby, proxy))
         val oldProxy = j.running(proxy)
         val backend = j.running(lobby)
-        val job = j.create(JobKinds.BUNDLE_ROLLOUT, mapOf(JobKinds.PROFILE_ID to "velocity-4.3.0"))
+        val job = j.create(JobKinds.BUNDLE_ROLLOUT, mapOf(JobKinds.PROFILE_ID to "velocity"))
 
         j.runToEnd(j.runner(BundleRolloutJob(j.f.groupStore, j.roll)), job).state shouldBe JobState.SUCCEEDED
 

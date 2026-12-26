@@ -11,13 +11,16 @@ locals {
   charts    = [for chart in local.deps.charts : chart if try(chart.when, null) == null || var.monitoring]
   manifests = [for manifest in local.deps.manifests : manifest if try(manifest.when, null) == null || var.monitoring]
 
+  # A chart's HelmChart, and so its release, may need another name on a target.
+  release_names = { for chart in local.charts : chart.name => try(chart.names[var.target], chart.name) }
+
   # Each chart's values go in valuesContent and its target's in values, which Helm reads as a second values file and
   # deep-merges on top, as Tilt does for minikube.
   platform_charts = {
     for chart in local.charts : chart.name => {
       apiVersion = "helm.cattle.io/v1"
       kind       = "HelmChart"
-      metadata   = { name = chart.name, namespace = local.helm_namespace }
+      metadata   = { name = local.release_names[chart.name], namespace = local.helm_namespace }
       spec = merge(
         {
           repo            = chart.repository
@@ -39,7 +42,7 @@ locals {
     for name, values in var.chart_values : name => {
       apiVersion = "helm.cattle.io/v1"
       kind       = "HelmChartConfig"
-      metadata   = { name = name, namespace = local.helm_namespace }
+      metadata   = { name = lookup(local.release_names, name, name), namespace = local.helm_namespace }
       spec       = { valuesContent = values }
     }
   }

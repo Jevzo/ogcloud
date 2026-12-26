@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -71,8 +72,14 @@ type ServerSource interface {
 	Latest(ctx context.Context, version string) (ServerJar, error)
 }
 
-// UpdateServers moves every profile's server pin to the newest stable build of its version. As UpdatePlugins,
-// only the values change in place.
+// VersionedSource also finds the version a profile whose id names none moves to (D-0338).
+type VersionedSource interface {
+	ServerSource
+	NewestVersion(ctx context.Context, current string) (string, error)
+}
+
+// UpdateServers moves every profile's server pin to the newest stable build of its version, and a profile whose id is
+// just its platform's to the newest version first. As UpdatePlugins, only the values change in place.
 func UpdateServers(ctx context.Context, data []byte, sources map[string]ServerSource) ([]byte, []Bump, error) {
 	return updateEntries(data, "profiles", func(entry *yaml.Node, lines []string) (*Bump, error) {
 		return updateServer(ctx, entry, lines, sources)
@@ -81,12 +88,21 @@ func UpdateServers(ctx context.Context, data []byte, sources map[string]ServerSo
 
 func updateServer(ctx context.Context, entry *yaml.Node, lines []string, sources map[string]ServerSource) (*Bump, error) {
 	id := scalarValue(entry, "id")
-	source, known := sources[scalarValue(entry, "platform")]
-	server := mappingValue(entry, "server")
-	if !known || server == nil {
-		return nil, fmt.Errorf("profile %s: no server pin or no build source for its platform", id)
+	platform := scalarValue(entry, "platform")
+	source, known := sources[platform]
+	server, versionNode := mappingValue(entry, "server"), mappingValue(entry, "version")
+	if !known || server == nil || versionNode == nil {
+		return nil, fmt.Errorf("profile %s: no server pin, no version or no build source for its platform", id)
 	}
-	latest, err := source.Latest(ctx, scalarValue(entry, "version"))
+	version := versionNode.Value
+	if id == platform {
+		newest, err := newestVersionOf(ctx, source, version)
+		if err != nil {
+			return nil, fmt.Errorf("profile %s: %w", id, err)
+		}
+		version = newest
+	}
+	latest, err := source.Latest(ctx, version)
 	if err != nil {
 		return nil, fmt.Errorf("profile %s: %w", id, err)
 	}
@@ -99,8 +115,9 @@ func updateServer(ctx context.Context, entry *yaml.Node, lines []string, sources
 	if pinned == nil {
 		return nil, fmt.Errorf("profile %s: no server.%s pin", id, key)
 	}
+	moved := version != versionNode.Value
 	unchanged := pinned.Value == to && (latest.Loader == "" || scalarValue(server, "url") == latest.URL)
-	if unchanged {
+	if unchanged && !moved {
 		return nil, nil
 	}
 	if !sha256Pattern.MatchString(latest.SHA256) {
@@ -108,12 +125,24 @@ func updateServer(ctx context.Context, entry *yaml.Node, lines []string, sources
 	}
 	from := pinned.Value
 	replaceOnLine(lines, pinned, to)
+	if moved {
+		replaceOnLine(lines, versionNode, version)
+		from, to = versionNode.Value+" build "+from, version+" build "+to
+	}
 	for field, value := range map[string]string{"url": latest.URL, "sha256": latest.SHA256, "source": latest.Source} {
 		if node := mappingValue(server, field); node != nil {
 			replaceOnLine(lines, node, value)
 		}
 	}
 	return &Bump{ID: id, From: from, To: to}, nil
+}
+
+func newestVersionOf(ctx context.Context, source ServerSource, current string) (string, error) {
+	versioned, ok := source.(VersionedSource)
+	if !ok {
+		return "", errors.New("its id names no version, and its build source cannot tell the newest one")
+	}
+	return versioned.NewestVersion(ctx, current)
 }
 
 // FillBuilds reads PaperMC's Fill API (v3), which serves Paper, Velocity and Folia.
@@ -160,6 +189,41 @@ func (f FillBuilds) Latest(ctx context.Context, version string) (ServerJar, erro
 		}, nil
 	}
 	return ServerJar{}, fmt.Errorf("%s %s has no STABLE build", f.Project, version)
+}
+
+type fillVersions struct {
+	Versions []struct {
+		Version struct {
+			ID      string `json:"id"`
+			Support struct {
+				Status string `json:"status"`
+			} `json:"support"`
+		} `json:"version"`
+	} `json:"versions"`
+}
+
+// fillSupported marks the versions PaperMC still fixes.
+const fillSupported = "SUPPORTED"
+
+// NewestVersion returns the newest supported release of the current version's major; a new major is moved by hand.
+func (f FillBuilds) NewestVersion(ctx context.Context, current string) (string, error) {
+	var listing fillVersions
+	endpoint := fmt.Sprintf("%s/v3/projects/%s/versions", f.BaseURL, url.PathEscape(f.Project))
+	if err := getJSON(ctx, f.Client, endpoint, &listing); err != nil {
+		return "", err
+	}
+	major, _, _ := strings.Cut(current, ".")
+	var candidates []string
+	for _, entry := range listing.Versions {
+		if entry.Version.Support.Status == fillSupported && strings.HasPrefix(entry.Version.ID, major+".") {
+			candidates = append(candidates, entry.Version.ID)
+		}
+	}
+	newest := newestVersion(candidates)
+	if newest == "" {
+		return "", fmt.Errorf("%s %s has no supported release", f.Project, major)
+	}
+	return newest, nil
 }
 
 // BibliothekBuilds reads a downloads API of PaperMC's bibliothek (v2): hpfxd's serves PandaSpigot, GeyserMC's Geyser and

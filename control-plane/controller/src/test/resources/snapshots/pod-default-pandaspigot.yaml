@@ -137,6 +137,8 @@ spec:
       value: "/var/run/secrets/ogcloud/gateway/ca.crt"
     - name: "OGCLOUD_PUSH_ON_SHUTDOWN"
       value: "false"
+    - name: "OGCLOUD_PUSH_TIMEOUT"
+      value: "80s"
     image: "ghcr.io/jevzo/ogcloud/template-loader:2.0.0"
     name: "template-agent"
     resources:

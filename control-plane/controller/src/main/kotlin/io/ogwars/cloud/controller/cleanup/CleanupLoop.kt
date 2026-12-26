@@ -19,6 +19,7 @@ import io.ogwars.cloud.domain.store.RetentionStore
 import io.ogwars.cloud.domain.store.RuntimeArtifactStore
 import io.ogwars.cloud.domain.store.ServerStateStore
 import io.ogwars.cloud.domain.store.TemplateVersionStore
+import io.ogwars.cloud.domain.store.UnsavedWorldStore
 import io.ogwars.cloud.domain.template.PackKeys
 import io.ogwars.cloud.domain.template.TemplateKeys
 import io.micrometer.core.instrument.Counter
@@ -44,6 +45,7 @@ class CleanupLoop(
     private val servers: ServerStateStore,
     private val jobs: JobStore,
     private val readModels: ReadModelStore,
+    private val unsaved: UnsavedWorldStore,
     private val pods: PodGateway,
     private val properties: CleanupProperties,
     private val clock: Clock,
@@ -119,6 +121,7 @@ class CleanupLoop(
         if (!groups.purge(id, cutoff)) return false
         objectKeys.forEach(objects::delete)
         pods.deleteVolumeClaim(PodSpecBuilder.staticClaimName(id))
+        unsaved.clear(id)
         listOf(ReadModelKind.GROUP, ReadModelKind.ACTIVE_TEMPLATE, ReadModelKind.NPCS_BY_GROUP).forEach {
             readModels.delete(it, id.value)
         }

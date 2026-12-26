@@ -1,11 +1,17 @@
 package io.ogwars.cloud.api.auth
 
 import io.ogwars.cloud.livestate.ValkeyProperties
+import io.ogwars.cloud.livestate.ValkeySentinelCluster
 import io.ogwars.cloud.livestate.ValkeyTls
 import io.ogwars.cloud.service.TestTls
+import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.matchers.shouldBe
+import io.mockk.mockk
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.springframework.data.redis.connection.RedisPassword
+import org.springframework.data.redis.core.StringRedisTemplate
+import kotlin.time.Duration.Companion.seconds
 
 class SessionConfigurationTest {
     @Test
@@ -18,11 +24,31 @@ class SessionConfigurationTest {
                     password = "s3cret",
                     tls = ValkeyTls(TestTls.certificate.toString()),
                 ),
+                mockk(),
             )
 
         val sentinels = factory.sentinelConfiguration
         sentinels?.sentinelUsername shouldBe "ogcloud-api"
         sentinels?.sentinelPassword shouldBe RedisPassword.of("s3cret")
         factory.isUseSsl shouldBe true
+    }
+
+    @Test
+    fun `follows Sentinel to the new primary when the old one's machine goes silent`() {
+        ValkeySentinelCluster().use { cluster ->
+            val factory = SessionConfiguration().redisConnectionFactory(cluster.properties, cluster.resources)
+            factory.afterPropertiesSet()
+            factory.start()
+            try {
+                val sessions = StringRedisTemplate(factory)
+                sessions.opsForValue().set("probe", "ok")
+
+                cluster.silencePrimary()
+
+                runBlocking { eventually(60.seconds) { sessions.opsForValue().set("after", "ok") } }
+            } finally {
+                factory.destroy()
+            }
+        }
     }
 }

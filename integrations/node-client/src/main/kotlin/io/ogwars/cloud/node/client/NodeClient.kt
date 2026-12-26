@@ -22,11 +22,24 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 
-/** How long to wait before reconnecting: [first], doubling up to [max]. */
-data class Backoff(
-    val first: Duration = Duration.ofSeconds(1),
-    val max: Duration = Duration.ofSeconds(30),
-)
+/**
+ * How long to wait before reconnecting: [first], doubling up to [max], each lengthened by [jitter] (0 to 1) of itself, so
+ * the nodes of a lost gateway do not all come back in the same moment.
+ */
+class Backoff(
+    private val first: Duration = Duration.ofSeconds(1),
+    private val max: Duration = Duration.ofSeconds(30),
+    private val jitter: () -> Double = Math::random,
+) {
+    fun after(failures: Int): Duration {
+        val base = first.multipliedBy(1L shl minOf(failures, MAX_DOUBLINGS))
+        return base.plusMillis((base.toMillis() * jitter()).toLong()).coerceAtMost(max)
+    }
+
+    private companion object {
+        const val MAX_DOUBLINGS = 10
+    }
+}
 
 /**
  * A node's gateway session (D-0008): Hello and Welcome, acknowledged deliveries, correlated server commands (D-0068)
@@ -168,7 +181,7 @@ class NodeClient(
                 stream = null
                 welcomed = false
                 if (closed) return
-                backoff.first.multipliedBy(1L shl minOf(failures++, MAX_DOUBLINGS)).coerceAtMost(backoff.max)
+                backoff.after(failures++)
             }
         failPending(NotConnectedException(cause))
         listener.disconnected(cause)
@@ -230,10 +243,6 @@ class NodeClient(
         override fun onError(error: Throwable) = lost(synchronized(lock) { requests }, error)
 
         override fun onCompleted() = lost(synchronized(lock) { requests }, null)
-    }
-
-    private companion object {
-        const val MAX_DOUBLINGS = 10
     }
 }
 

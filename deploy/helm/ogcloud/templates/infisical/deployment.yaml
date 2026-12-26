@@ -40,7 +40,7 @@ spec:
       labels:
         {{- include "ogcloud.selector" $labels | nindent 8 }}
     spec:
-      {{- include "ogcloud.platformPod" (dict "root" .) | nindent 6 }}
+      {{- include "ogcloud.platformPod" (dict "root" . "service" "infisical") | nindent 6 }}
       containers:
         - name: infisical
           image: {{ $i.image }}
@@ -122,6 +122,7 @@ spec:
               scheme: HTTPS
             periodSeconds: 30
             failureThreshold: 5
+          {{- include "ogcloud.preStop" . | nindent 10 }}
           securityContext:
             {{- include "ogcloud.containerSecurity" . | nindent 12 }}
           resources:
@@ -160,6 +161,7 @@ spec:
               port: status
               scheme: HTTPS
             periodSeconds: 60
+          {{- include "ogcloud.preStop" . | nindent 10 }}
           securityContext:
             {{- include "ogcloud.containerSecurity" . | nindent 12 }}
           resources:

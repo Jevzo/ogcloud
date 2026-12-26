@@ -38,6 +38,7 @@ import {
   Plus,
   RotateCw,
   Trash2,
+  TriangleAlert,
 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -222,6 +223,11 @@ function GroupEditor({ view }: { view: GroupView }) {
           }
         >
           {t("groups.detail.maintenance")}
+        </Note>
+      ) : null}
+      {live?.saveFailed === true ? (
+        <Note tone="warning" icon={TriangleAlert}>
+          {t("groups.detail.saveFailed")}
         </Note>
       ) : null}
       <Tabs

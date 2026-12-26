@@ -29,14 +29,27 @@ var (
 	ErrUnsafe = errors.New("unsafe archive entry")
 	// ErrPermanent marks failures a retry cannot fix, e.g. a refused token or a tampered download.
 	ErrPermanent = errors.New("permanent failure")
+	// errUnreadable marks archives that stopped making sense: damaged ones, or a download that broke off.
+	errUnreadable = errors.New("unreadable archive")
 )
+
+// archiveContent marks what goes wrong while reading an archive, to tell it from what goes wrong while writing its files.
+type archiveContent struct{ io.Reader }
+
+func (a archiveContent) Read(p []byte) (int, error) {
+	n, err := a.Reader.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		err = fmt.Errorf("%w: %w", errUnreadable, err)
+	}
+	return n, err
+}
 
 // extract unpacks a tar.gz archive into root. Links and device files are refused, and at most maxBytes
 // of file content are written.
 func extract(root *os.Root, archive io.Reader, maxBytes int64) error {
 	unzipped, err := gzip.NewReader(archive)
 	if err != nil {
-		return fmt.Errorf("open gzip: %w", err)
+		return fmt.Errorf("%w: open gzip: %w", errUnreadable, err)
 	}
 	defer func() { _ = unzipped.Close() }()
 	entries := tar.NewReader(unzipped)
@@ -47,7 +60,7 @@ func extract(root *os.Root, archive io.Reader, maxBytes int64) error {
 			return nil
 		}
 		if err != nil {
-			return fmt.Errorf("read archive: %w", err)
+			return fmt.Errorf("%w: %w", errUnreadable, err)
 		}
 		if header.Typeflag == tar.TypeXGlobalHeader {
 			// No file: git archive writes the commit here, and GitHub's downloads with it.
@@ -67,7 +80,7 @@ func extract(root *os.Root, archive io.Reader, maxBytes int64) error {
 			if written > maxBytes {
 				return fmt.Errorf("%w: more than %d bytes", ErrUnsafe, maxBytes)
 			}
-			if err := writeFile(root, name, io.LimitReader(entries, header.Size)); err != nil {
+			if err := writeFile(root, name, archiveContent{entries}); err != nil {
 				return err
 			}
 		default:
@@ -109,8 +122,11 @@ func replaceFile(root *os.Root, name string, content io.Reader) error {
 	return nil
 }
 
-// wipe removes everything in root.
+// wipe removes everything in root, OgCloud's own state first: what an interrupted wipe leaves is nobody's data.
 func wipe(root *os.Root) error {
+	if err := root.RemoveAll(stateDir); err != nil {
+		return fmt.Errorf("remove %s: %w", stateDir, err)
+	}
 	entries, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
 		return fmt.Errorf("list data: %w", err)

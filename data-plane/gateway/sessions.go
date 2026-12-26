@@ -14,6 +14,8 @@ var (
 	ErrSlowNode = errors.New("the node fell too far behind")
 	// ErrReplaced ends a session when the same node connects again.
 	ErrReplaced = errors.New("replaced by a newer session")
+	// ErrStopping ends every session of a gateway that stops, so its nodes move to another replica at once.
+	ErrStopping = errors.New("the gateway is stopping")
 )
 
 // Session is one node's open stream. Messages for it are queued and sent by the stream's own goroutine.
@@ -70,6 +72,7 @@ type sessionKey struct {
 type Registry struct {
 	mu       sync.RWMutex
 	sessions map[sessionKey]*Session
+	closed   bool
 }
 
 // NewRegistry returns an empty registry.
@@ -83,9 +86,23 @@ func (r *Registry) Add(session *Session) {
 	r.mu.Lock()
 	previous := r.sessions[key]
 	r.sessions[key] = session
+	closed := r.closed
 	r.mu.Unlock()
 	if previous != nil {
 		previous.cancel(ErrReplaced)
+	}
+	if closed {
+		session.cancel(ErrStopping)
+	}
+}
+
+// Close ends every session, and each one added later, with ErrStopping.
+func (r *Registry) Close() {
+	r.mu.Lock()
+	r.closed = true
+	r.mu.Unlock()
+	for _, session := range r.All() {
+		session.cancel(ErrStopping)
 	}
 }
 

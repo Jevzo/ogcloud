@@ -8,6 +8,7 @@ import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.group.scaling
+import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.scaling.Autoscaler
 import io.ogwars.cloud.domain.scaling.ScalingLogEntry
 import io.ogwars.cloud.domain.server.ServerState
@@ -94,6 +95,23 @@ class AutoscalerLoopTest {
     }
 
     @Test
+    fun `a group whose servers lost their records gets no second set`() {
+        val group = group(id = unique("lost"), scaling = scaling(min = 1))
+        val f = LifecycleFixture(listOf(group))
+        val id = f.request(group)
+        val server = f.server(id)
+        f.pods.create(f.builder.pod(server, group, checkNotNull(RuntimeProfile.find(group.profileId)), group.id))
+        f.servers.delete(server)
+
+        loop(f).runOnce()
+        f.servers.listByGroup(group.id).shouldBeEmpty()
+
+        f.lifecycle.restore(server)
+        loop(f).runOnce()
+        f.servers.listByGroup(group.id).map { it.value.id } shouldBe listOf(id)
+    }
+
+    @Test
     fun `one failing group does not stop the others`() {
         val broken = group(id = unique("broken"), scaling = scaling(min = 1))
         val healthy = group(id = unique("healthy"), scaling = scaling(min = 1))
@@ -116,6 +134,7 @@ class AutoscalerLoopTest {
         ValkeyScalingCooldownStore(TestValkey.connection),
         f.failures,
         RollingGroups(JdbcJobStore(TestDatabase.jdbc, JsonCodec()), emptyList()),
+        f.pods::list,
         Autoscaler(),
         f.lifecycle,
         JdbcScalingLogStore(TestDatabase.jdbc),

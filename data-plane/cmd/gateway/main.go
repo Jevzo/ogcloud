@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"time"
 
@@ -44,10 +45,11 @@ const (
 // tokenReviewer and podLookup are what the authenticator needs to bind a token to a pod (D-0013).
 type (
 	tokenReviewer interface {
-		Review(ctx context.Context, token string) (kube.Identity, error)
+		Review(ctx context.Context, token string, admit func() bool) (kube.Identity, error)
 	}
 	podLookup interface {
 		Pod(name string) (*corev1.Pod, bool)
+		HasAddress(address netip.Addr) bool
 	}
 )
 
@@ -115,11 +117,7 @@ func serve(ctx context.Context, s settings, env service.Env) error {
 		return err
 	}
 	idGenerator := ids.New(time.Now, rand.Reader)
-	replica, err := idGenerator.Next()
-	if err != nil {
-		return err
-	}
-	broadcast, err := kafka.NewBroadcast(s.kafka, logger, "ogcloud-gateway-"+replica, gateway.Topics...)
+	broadcast, err := kafka.NewBroadcast(s.kafka, logger, time.Now, gateway.Topics...)
 	if err != nil {
 		return err
 	}
@@ -150,7 +148,8 @@ func serve(ctx context.Context, s settings, env service.Env) error {
 	if err != nil {
 		return err
 	}
-	auth := gateway.NewAuthenticator(reviewer, pods, s.namespace, dependencies.Metrics, logger)
+	clients := gateway.NewClients(pods, dependencies.Metrics, logger, time.Now)
+	auth := gateway.NewAuthenticator(reviewer, pods, clients, s.namespace)
 	//nolint:contextcheck // stream handlers use the stream's own context.
 	server := gateway.NewServer(auth, service, gateway.NewAgentService(dependencies), grpc.Creds(credentials.NewTLS(serverTLS)))
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", s.listen)
@@ -158,43 +157,29 @@ func serve(ctx context.Context, s settings, env service.Env) error {
 		return fmt.Errorf("gateway listener: %w", err)
 	}
 
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	// Outlives ctx: whoever still has a session keeps hearing everything while the gateway stops.
+	consuming, stopConsuming := context.WithCancel(context.WithoutCancel(ctx))
+	defer stopConsuming()
 	consumed := make(chan error, 1)
 	go func() {
-		consumed <- broadcast.Run(ctx, func(ctx context.Context, record *kgo.Record) { router.Handle(ctx, record.Topic, record.Value) })
+		consumed <- broadcast.Run(consuming, func(ctx context.Context, record *kgo.Record) { router.Handle(ctx, record.Topic, record.Value) })
 	}()
-	go router.RunExpiry(ctx, expiryInterval)
+	go router.RunExpiry(consuming, expiryInterval)
 	served := make(chan error, 1)
-	go func() { served <- server.Serve(listener) }()
+	go func() { served <- server.Serve(clients.Limit(listener)) }()
 	env.Readiness.Set(true)
-	logger.Info("serving", "address", s.listen, "replica", replica)
+	logger.Info("serving", "address", s.listen)
 
 	select {
 	case err := <-served:
 		return fmt.Errorf("gateway server: %w", err)
 	case err := <-consumed:
-		stop(server)
-		if ctx.Err() != nil {
-			return nil
-		}
+		gateway.Stop(server, dependencies.Sessions, stopTimeout)
 		return fmt.Errorf("kafka broadcast: %w", err)
 	case <-ctx.Done():
-		stop(server)
-		return nil
-	}
-}
-
-// stop lets sessions end on their own for a while, then cuts them; nodes reconnect to another replica.
-func stop(server *grpc.Server) {
-	stopped := make(chan struct{})
-	go func() {
-		server.GracefulStop()
-		close(stopped)
-	}()
-	select {
-	case <-stopped:
-	case <-time.After(stopTimeout):
-		server.Stop()
+		env.Readiness.Set(false)
+		gateway.Stop(server, dependencies.Sessions, stopTimeout)
+		stopConsuming()
+		return <-consumed
 	}
 }

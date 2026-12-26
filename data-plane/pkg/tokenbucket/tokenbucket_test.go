@@ -31,11 +31,30 @@ func TestABucketIsIdleOnceFullAgain(t *testing.T) {
 	var bucket Bucket
 	bucket.Take(limits, start)
 
-	if bucket.Idle(limits, start.Add(3*time.Second)) {
-		t.Error("idle before it could be full")
+	if bucket.Idle(limits, start.Add(time.Second)) {
+		t.Error("idle before it was full")
 	}
-	if !bucket.Idle(limits, start.Add(4*time.Second)) {
+	if !bucket.Idle(limits, start.Add(2*time.Second)) {
 		t.Error("not idle after the time it takes to fill")
+	}
+}
+
+func TestReservingPastTheBurstWaitsForTheRate(t *testing.T) {
+	limits := Limits{Burst: 2, PerSecond: 0.5}
+	start := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+	var bucket Bucket
+
+	for _, step := range []struct{ after, want time.Duration }{
+		{0, 0}, {0, 0}, {0, 2 * time.Second}, {0, 4 * time.Second},
+		{4 * time.Second, 2 * time.Second},
+	} {
+		if got := bucket.Reserve(limits, start.Add(step.after)); got != step.want {
+			t.Errorf("Reserve after %s = %s, want %s", step.after, got, step.want)
+		}
+	}
+	// Three tokens are owed and two fill it up.
+	if bucket.Idle(limits, start.Add(9*time.Second)) || !bucket.Idle(limits, start.Add(10*time.Second)) {
+		t.Error("what is owed does not count when it fills up")
 	}
 }
 

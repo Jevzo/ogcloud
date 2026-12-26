@@ -16,6 +16,8 @@ class SchemaVersionProbe(
             .map { versionOf(it.filename ?: error("Migration resource without a file name")) }
             .maxOrNull() ?: error("No migrations found at $MIGRATIONS")
 
+    fun isReached(applied: Int?): Boolean = (applied ?: 0) >= requiredVersion
+
     /** The highest successfully applied version, or null before the first migration. */
     fun appliedVersion(): Int? {
         val historyExists =

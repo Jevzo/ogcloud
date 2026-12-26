@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"maps"
 	"net"
+	"net/netip"
 	"slices"
 	"strings"
 	"sync"
@@ -52,7 +53,7 @@ const (
 
 type fakeReviewer map[string]kube.Identity
 
-func (f fakeReviewer) Review(_ context.Context, token string) (kube.Identity, error) {
+func (f fakeReviewer) Review(_ context.Context, token string, _ func() bool) (kube.Identity, error) {
 	identity, ok := f[token]
 	if !ok {
 		return kube.Identity{}, kube.ErrUnauthenticated
@@ -65,6 +66,15 @@ type fakePods map[string]*corev1.Pod
 func (f fakePods) Pod(name string) (*corev1.Pod, bool) {
 	pod, ok := f[name]
 	return pod, ok
+}
+
+func (f fakePods) HasAddress(address netip.Addr) bool {
+	for _, pod := range f {
+		if pod.Status.PodIP == address.String() {
+			return true
+		}
+	}
+	return false
 }
 
 type fakeState struct {
@@ -151,7 +161,7 @@ func (r *recorder) Publish(_ context.Context, topic, key string, event proto.Mes
 func gamePod(name, serverID, role, groupType string) *corev1.Pod {
 	profile := "paper-26.3"
 	if role == "proxy" {
-		profile = "velocity-4.3.0"
+		profile = "velocity"
 	}
 	return &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace, UID: types.UID(name + "-uid"), Labels: map[string]string{
 		podlabels.ManagedBy: podlabels.ControllerName, podlabels.ServerId: serverID, podlabels.Group: "lobby",
@@ -201,6 +211,7 @@ func (fakePresigner) Put(_ context.Context, key string, size int64) (string, err
 }
 
 type harness struct {
+	server     *grpc.Server
 	client     nodev1.GatewayServiceClient
 	agents     nodev1.TemplateAgentServiceClient
 	controller *fakeController
@@ -249,7 +260,7 @@ func start(t *testing.T, helloTimeout time.Duration) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	auth := NewAuthenticator(reviewer, pods, namespace, dependencies.Metrics, dependencies.Logger)
+	auth := NewAuthenticator(reviewer, pods, NewClients(pods, dependencies.Metrics, dependencies.Logger, clock), namespace)
 	server := NewServer(auth, service, NewAgentService(dependencies))
 	listener := bufconn.Listen(1 << 20)
 	go func() { _ = server.Serve(listener) }()
@@ -262,6 +273,7 @@ func start(t *testing.T, helloTimeout time.Duration) *harness {
 	}
 	t.Cleanup(func() { _ = conn.Close() })
 	return &harness{
+		server: server,
 		client: nodev1.NewGatewayServiceClient(conn), agents: nodev1.NewTemplateAgentServiceClient(conn), controller: controller,
 		published: publisher, sessions: dependencies.Sessions, state: state,
 		metrics: dependencies.Metrics, router: router, now: &now,
@@ -445,14 +457,15 @@ func TestTokensOfDeletedOrForeignPodsAreRefused(t *testing.T) {
 		"unknown-role":    func(l map[string]string) { l[podlabels.Role] = "admin" },
 		"unknown-type":    func(l map[string]string) { l[podlabels.GroupType] = "weird" },
 		"unknown-profile": func(l map[string]string) { l[podlabels.Profile] = "spigot-1.0" },
-		"role-vs-profile": func(l map[string]string) { l[podlabels.Profile] = "velocity-4.3.0" },
+		"role-vs-profile": func(l map[string]string) { l[podlabels.Profile] = "velocity" },
 	} {
 		pod := gamePod(name, "s-"+name, "backend", "dynamic")
 		change(pod.Labels)
 		pods[name] = pod
 		reviewer[name] = kube.Identity{Namespace: namespace, PodName: name, PodUID: name + "-uid"}
 	}
-	auth := NewAuthenticator(reviewer, pods, namespace, NewMetrics(prometheus.NewRegistry()), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	clients := NewClients(pods, NewMetrics(prometheus.NewRegistry()), slog.New(slog.NewTextHandler(io.Discard, nil)), time.Now)
+	auth := NewAuthenticator(reviewer, pods, clients, namespace)
 	for token := range reviewer {
 		ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+token))
 		want := codes.PermissionDenied

@@ -15,8 +15,8 @@ import (
 	"github.com/jevzo/ogcloud/data-plane/pkg/valkeykeys"
 )
 
-// Topics are read with a consumer group per replica: a proxy leaving RUNNING is dropped at once, everything
-// else nudges a refresh.
+// Topics are read in full by every replica: a proxy leaving RUNNING is dropped at once, everything else nudges a
+// refresh.
 var Topics = []string{kafkatopics.ServerLifecycle, kafkatopics.NodeBroadcast}
 
 // Source is the controller's live state in Valkey.

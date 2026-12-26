@@ -30,14 +30,22 @@ func fetch(ctx context.Context, client *http.Client, download *nodev1.Download, 
 	}
 	seen := newDigest()
 	body := io.TeeReader(response.Body, seen)
-	if err := consume(body); err != nil {
+	unreadable := consume(body)
+	if unreadable != nil && !errors.Is(unreadable, errUnreadable) {
+		return unreadable
+	}
+	// The consumer may stop early, e.g. at the archive's end; the rest still counts, and tells an archive that was stored
+	// unreadable from a download that broke off.
+	if _, err := io.Copy(io.Discard, body); err != nil {
+		return errors.Join(unreadable, fmt.Errorf("download: %w", err))
+	}
+	if err := seen.check(download.GetSha256(), download.GetSizeBytes()); err != nil {
 		return err
 	}
-	// The consumer may stop early, e.g. at the archive's end; the rest still counts.
-	if _, err := io.Copy(io.Discard, body); err != nil {
-		return fmt.Errorf("download: %w", err)
+	if unreadable != nil {
+		return fmt.Errorf("%w: %w", ErrPermanent, unreadable)
 	}
-	return seen.check(download.GetSha256(), download.GetSizeBytes())
+	return nil
 }
 
 // install downloads a bundle file next to its target and moves it into place only once it checks out.
@@ -59,7 +67,7 @@ func install(ctx context.Context, client *http.Client, root *os.Root, name strin
 // Fetch puts the file at url into root as name, checked against its hash: a build of Geyser a network names itself
 // (D-0284). It retries like Loader.Run.
 func Fetch(ctx context.Context, client *http.Client, root *os.Root, name, url, sha256 string, logger *slog.Logger) error {
-	return retry(ctx, logger, func(ctx context.Context) error {
+	return retry(ctx, logger, Sleep, func(ctx context.Context) error {
 		return install(ctx, client, root, name, &nodev1.Download{Url: url, Sha256: sha256})
 	})
 }

@@ -7,6 +7,7 @@ import io.ogwars.cloud.contracts.events.v1.NodeHeartbeat
 import io.ogwars.cloud.contracts.events.v1.PlayerActivity
 import io.ogwars.cloud.contracts.events.v1.ProxyPlayersSnapshot
 import io.ogwars.cloud.contracts.events.v1.ServerCommand
+import io.ogwars.cloud.controller.health.SchemaGate
 import io.ogwars.cloud.messaging.KafkaComponents
 import io.ogwars.cloud.messaging.KafkaTopics
 import io.ogwars.cloud.messaging.ListenerContainers
@@ -17,13 +18,15 @@ import org.springframework.kafka.core.KafkaTemplate
 import org.springframework.stereotype.Component
 
 /**
- * The controller's Kafka consumers. They run on every replica (D-0007), one consumer group per topic,
- * so partitions spread across replicas and each topic's lag is visible on its own.
+ * The controller's Kafka consumers. They run on every replica (D-0007), one consumer group per topic, so partitions
+ * spread across replicas and each topic's lag is visible on its own. On a schema without what they read, every record
+ * would fail and end as a dead letter, so they wait for the migration.
  */
 @Component
 class ControllerConsumers(
     private val components: KafkaComponents,
     private val template: KafkaTemplate<String, ByteArray>,
+    private val schema: SchemaGate,
     commands: ServerCommandHandler,
     heartbeats: HeartbeatHandler,
     gameStates: GameStateHandler,
@@ -78,6 +81,20 @@ class ControllerConsumers(
             ),
             container(KafkaTopics.JOB_REQUESTED, "jobs", JobRequested.parser(), concurrency = 1, jobRequests::handle),
         )
+    private var started: AutoCloseable? = null
+
+    override fun start() {
+        started = schema.whenMigrated { super.start() }
+    }
+
+    override fun stop() {
+        started?.close()
+        started = null
+        super.stop()
+    }
+
+    // Also while they wait, or Spring would not stop them.
+    override fun isRunning() = started != null
 
     private fun <T : Message> container(
         topic: String,

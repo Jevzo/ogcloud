@@ -2,10 +2,14 @@ package io.ogwars.cloud.controller.lifecycle
 
 import io.ogwars.cloud.controller.config.LifecycleProperties
 import io.ogwars.cloud.controller.jobs.RollingGroups
+import io.ogwars.cloud.controller.kube.ObservedPods
+import io.ogwars.cloud.controller.kube.PodObservation
 import io.ogwars.cloud.controller.leader.LeaderLoop
+import io.ogwars.cloud.controller.leader.forEachGuarded
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.group.Group
+import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.scaling.Autoscaler
 import io.ogwars.cloud.domain.scaling.GroupSnapshot
 import io.ogwars.cloud.domain.scaling.ScalingAction
@@ -39,6 +43,7 @@ class AutoscalerLoop(
     private val cooldowns: ScalingCooldownStore,
     private val failures: CrashFailureStore,
     private val rolling: RollingGroups,
+    private val pods: ObservedPods,
     private val autoscaler: Autoscaler,
     private val lifecycle: LifecycleService,
     private val scalingLog: ScalingLogStore,
@@ -55,22 +60,38 @@ class AutoscalerLoop(
 
     override fun runOnce() {
         val maintenance = network.load().value.maintenance
-        val byGroup = servers.listAll().map { it.value }.groupBy { it.groupId }
+        val current = servers.listAll().map { it.value }
+        val unrecorded = groupsWithUnrecordedServers(current.mapTo(HashSet()) { it.id })
+        val byGroup = current.groupBy { it.groupId }
         val rolled = rolling.current()
         val now = clock.instant()
-        groups.findAll().map { it.value }.forEach { group ->
-            // One group's failure must not stop scaling for the others.
-            try {
-                scale(group, byGroup[group.id].orEmpty(), maintenance, group.id in rolled, now)
-            } catch (e: Exception) {
-                log.error("Scaling group {} failed", group.id, e)
-                Counter
-                    .builder(FAILURES_METRIC)
-                    .tag("group", group.id.value)
-                    .register(meters)
-                    .increment()
+        groups.findAll().map { it.value }.forEachGuarded(::scalingFailed) { group ->
+            if (group.id in unrecorded) {
+                log.info("Group {} has servers whose records are lost; scaling waits for the reconciler", group.id)
+                return@forEachGuarded
             }
+            scale(group, byGroup[group.id].orEmpty(), maintenance, group.id in rolled, now)
         }
+    }
+
+    /** Groups whose records do not tell what runs, as after Valkey lost them: scaling them would start everything twice. */
+    private fun groupsWithUnrecordedServers(recorded: Set<UUID>): Set<GroupId> =
+        pods
+            .current()
+            .filter { it.metadata.deletionTimestamp == null && PodObservation.of(it) !is PodObservation.Ended }
+            .filter { PodObservation.serverId(it) !in recorded }
+            .mapNotNullTo(HashSet(), PodObservation::groupId)
+
+    private fun scalingFailed(
+        group: Group,
+        error: Exception,
+    ) {
+        log.error("Scaling group {} failed", group.id, error)
+        Counter
+            .builder(FAILURES_METRIC)
+            .tag("group", group.id.value)
+            .register(meters)
+            .increment()
     }
 
     private fun scale(

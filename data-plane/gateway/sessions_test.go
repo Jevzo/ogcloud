@@ -3,6 +3,7 @@ package gateway
 import (
 	"bytes"
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -124,5 +125,38 @@ func TestANodeThatStopsReadingIsDisconnected(t *testing.T) {
 
 	if h.sessions.Holds(session) {
 		t.Error("the ended session is still routed to")
+	}
+}
+
+func TestAStoppingGatewayLetsItsNodesGoAtOnce(t *testing.T) {
+	h := start(t, patience)
+	proxy := h.welcomed(t, proxyToken, eventsv1.NodeType_NODE_TYPE_PROXY)
+	lobby := h.welcomed(t, lobbyToken, eventsv1.NodeType_NODE_TYPE_BACKEND)
+	started := time.Now()
+
+	Stop(h.server, h.sessions, patience)
+
+	if took := time.Since(started); took > patience/2 {
+		t.Errorf("the gateway held its sessions for %v", took)
+	}
+	for _, stream := range []nodev1.GatewayService_SessionClient{proxy, lobby} {
+		if got := code(t, stream); got != codes.Unavailable {
+			t.Errorf("a session ended with %v, want Unavailable", got)
+		}
+	}
+	if left := len(h.sessions.All()); left != 0 {
+		t.Errorf("%d sessions are left", left)
+	}
+}
+
+func TestASessionThatOpensWhileTheGatewayStopsEndsToo(t *testing.T) {
+	sessions := NewRegistry()
+	sessions.Close()
+	var ended error
+
+	sessions.Add(newSession(Peer{ServerID: "s-lobby"}, hello(eventsv1.NodeType_NODE_TYPE_BACKEND), 1, func(cause error) { ended = cause }))
+
+	if !errors.Is(ended, ErrStopping) {
+		t.Errorf("the session ended with %v", ended)
 	}
 }

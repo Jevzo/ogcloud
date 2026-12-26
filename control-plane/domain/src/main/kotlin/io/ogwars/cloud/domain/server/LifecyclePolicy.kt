@@ -13,7 +13,8 @@ data class LifecycleTimeouts(
     val preparing: Duration = Duration.ofMinutes(3),
     /** Many servers booting on one node take minutes; crashes are seen at once through the pod (D-0179). */
     val starting: Duration = Duration.ofMinutes(5),
-    val heartbeat: Duration = Duration.ofSeconds(30),
+    /** Well above what a node takes to notice a dead gateway and reconnect, about 35 seconds (D-0324). */
+    val heartbeat: Duration = Duration.ofSeconds(90),
     val stopping: Duration = Duration.ofMinutes(3),
     /** After a drain timeout, players get this long to be transferred before a forced stop. */
     val transferGrace: Duration = Duration.ofSeconds(30),
@@ -44,8 +45,6 @@ sealed interface OverdueAction {
 
     data class Stop(
         val reason: String,
-        /** The server went silent; the caller may hold back when heartbeats are not arriving at all. */
-        val missedHeartbeats: Boolean = false,
     ) : OverdueAction
 
     data class TransferPlayers(
@@ -65,12 +64,16 @@ sealed interface TransferTarget {
 class LifecyclePolicy(
     private val timeouts: LifecycleTimeouts = LifecycleTimeouts(),
 ) {
-    /** Checked on every sweep; every state except STOPPED has a deadline. */
+    /**
+     * Checked on every sweep; every state except STOPPED has a deadline. [heartbeatsSince] is since when heartbeats
+     * arrive, null while none do: a server's silence counts from there at the earliest, and not at all without it.
+     */
     fun overdueAction(
         server: Server,
         group: Group,
         defaultGroupId: GroupId,
         now: Instant,
+        heartbeatsSince: Instant?,
     ): OverdueAction {
         val inState = Duration.between(server.stateSince, now)
         return when (server.state) {
@@ -83,16 +86,16 @@ class LifecyclePolicy(
             }
 
             ServerState.STARTING -> {
-                cleanUpAfter(inState, timeouts.starting, "no heartbeat after start")
+                startCheck(server, now, heartbeatsSince)
             }
 
             ServerState.RUNNING -> {
-                heartbeatCheck(server, now)
+                heartbeatCheck(server, now, heartbeatsSince)
             }
 
             // A draining server that stops heartbeating would otherwise never report an empty count.
             ServerState.DRAINING -> {
-                heartbeatCheck(server, now).takeUnless { it == OverdueAction.None }
+                heartbeatCheck(server, now, heartbeatsSince).takeUnless { it == OverdueAction.None }
                     ?: drainCheck(server, group, defaultGroupId, inState)
             }
 
@@ -150,17 +153,39 @@ class LifecyclePolicy(
         reason: String,
     ): OverdueAction = if (inState > limit) OverdueAction.CleanUp(reason) else OverdueAction.None
 
+    private fun startCheck(
+        server: Server,
+        now: Instant,
+        heartbeatsSince: Instant?,
+    ): OverdueAction =
+        when {
+            !silentFor(timeouts.starting, server.stateSince, now, heartbeatsSince) -> OverdueAction.None
+
+            // It ran before and may hold a world, so it gets its grace period.
+            server.isRestored -> OverdueAction.Stop("no heartbeat since its record was restored")
+
+            else -> OverdueAction.CleanUp("no heartbeat after start")
+        }
+
     private fun heartbeatCheck(
         server: Server,
         now: Instant,
+        heartbeatsSince: Instant?,
     ): OverdueAction {
         val lastSign = server.lastHeartbeatAt ?: server.stateSince
-        return if (Duration.between(lastSign, now) > timeouts.heartbeat) {
-            OverdueAction.Stop("no heartbeat for ${timeouts.heartbeat.seconds}s", missedHeartbeats = true)
+        return if (silentFor(timeouts.heartbeat, lastSign, now, heartbeatsSince)) {
+            OverdueAction.Stop("no heartbeat for ${timeouts.heartbeat.seconds}s")
         } else {
             OverdueAction.None
         }
     }
+
+    private fun silentFor(
+        limit: Duration,
+        lastSign: Instant,
+        now: Instant,
+        heartbeatsSince: Instant?,
+    ): Boolean = heartbeatsSince != null && Duration.between(maxOf(lastSign, heartbeatsSince), now) > limit
 
     private fun drainCheck(
         server: Server,

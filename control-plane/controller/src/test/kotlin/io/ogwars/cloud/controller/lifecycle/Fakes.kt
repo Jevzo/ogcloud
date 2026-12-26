@@ -1,6 +1,7 @@
 package io.ogwars.cloud.controller.lifecycle
 
 import io.ogwars.cloud.controller.kube.PodGateway
+import io.ogwars.cloud.controller.kube.PodLabels
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
@@ -52,6 +53,9 @@ class RecordingPodGateway : PodGateway {
 
     override fun list(): List<Pod> = created.filter { pod -> deleted.none { it.first == pod.metadata.name } }
 
+    override fun listOf(groupId: GroupId): List<Pod> =
+        list().filter { it.metadata.labels[PodLabels.GROUP] == groupId.value }
+
     override fun listVolumeClaims(): List<PersistentVolumeClaim> = claims.toList()
 
     override fun deleteVolumeClaim(name: String) {
@@ -72,6 +76,7 @@ class RecordingServerEvents : ServerEvents {
     val requestedGroups = CopyOnWriteArrayList<GroupId>()
     val transfers = CopyOnWriteArrayList<Pair<UUID, TransferTarget>>()
     val pausedGroups = CopyOnWriteArrayList<GroupId>()
+    val failedSaves = CopyOnWriteArrayList<Triple<GroupId, UUID, String>>()
     val scalings = CopyOnWriteArrayList<ScalingLogEntry>()
 
     override fun stateChanged(
@@ -100,6 +105,14 @@ class RecordingServerEvents : ServerEvents {
         failures: Int,
     ) {
         pausedGroups += groupId
+    }
+
+    override fun saveFailed(
+        groupId: GroupId,
+        serverId: UUID,
+        reason: String,
+    ) {
+        failedSaves += Triple(groupId, serverId, reason)
     }
 
     override fun scalingDecided(entry: ScalingLogEntry) {

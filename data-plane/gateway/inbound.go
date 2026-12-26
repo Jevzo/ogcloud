@@ -132,7 +132,7 @@ func (s *Service) permits(session *Session, message string, nodeTypes []eventsv1
 
 func (s *Service) reject(session *Session, message, reason string) {
 	s.Metrics.rejected.WithLabelValues(message, reason).Inc()
-	s.Logger.Warn("node message dropped", "serverId", session.Peer.ServerID, "nodeType", session.NodeType.String(),
+	s.quiet.Warn(session.Peer.ServerID+message+reason, "node message dropped", "serverId", session.Peer.ServerID, "nodeType", session.NodeType.String(),
 		"message", message, "reason", reason)
 }
 
@@ -146,7 +146,7 @@ func (s *Service) emit(ctx context.Context, session *Session, message, topic, ke
 	}
 	if err != nil {
 		s.Metrics.unsent.WithLabelValues(message).Inc()
-		s.Logger.Warn("node event not published", "serverId", session.Peer.ServerID, "message", message, "error", err)
+		s.quiet.Warn(session.Peer.ServerID+message, "node event not published", "serverId", session.Peer.ServerID, "message", message, "error", err)
 	}
 }
 
@@ -251,7 +251,7 @@ func (s *Service) checkOwnPlayer(ctx context.Context, session *Session, playerUU
 	player, err := s.State.Session(ctx, playerUUID)
 	switch {
 	case err != nil:
-		s.Logger.Warn("could not check a backend's transfer", "serverId", session.Peer.ServerID, "error", err)
+		s.quiet.Warn(session.Peer.ServerID, "could not check a backend's transfer", "serverId", session.Peer.ServerID, "error", err)
 		return rejectUnavailable
 	case !holds(session, player):
 		return rejectNotOwnServer
@@ -416,5 +416,5 @@ func (s *Service) deliveryResult(session *Session, result *nodev1.DeliveryResult
 		return
 	}
 	s.Metrics.delivery(delivery.kind, outcomeFailure)
-	s.Logger.Warn("delivery failed", "serverId", session.Peer.ServerID, "kind", delivery.kind, "message", result.GetMessage())
+	s.quiet.Warn(session.Peer.ServerID+string(delivery.kind), "delivery failed", "serverId", session.Peer.ServerID, "kind", delivery.kind, "message", result.GetMessage())
 }

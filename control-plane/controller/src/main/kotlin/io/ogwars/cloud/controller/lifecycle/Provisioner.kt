@@ -57,7 +57,7 @@ class Provisioner(
             // One refusal a run tells enough: the group's other servers must not use up what the others wait for.
             if (server.groupId in refused) continue
             val group = groupCache.getOrPut(server.groupId) { groups.find(server.groupId)?.value }
-            if (!startable(server, group) || group == null) continue
+            if (!startable(server, group) || group == null || waitsForVolume(server, group)) continue
             try {
                 provision(server, group, settings)
                 refusals.taken(group.id)
@@ -97,6 +97,19 @@ class Provisioner(
         return breaker.status(group.id) == CrashLoopStatus.Healthy
     }
 
+    /** The volume of a STATIC group is for one pod; an earlier one may still save its world, or lack its record. */
+    private fun waitsForVolume(
+        server: Server,
+        group: Group,
+    ): Boolean {
+        if (group.type != GroupType.STATIC) return false
+        val holder = pods.listOf(group.id).find { it.metadata.name != server.podName } ?: return false
+        if (refusals.refused(group.id, "pod ${holder.metadata.name} still uses its volume")) {
+            log.info("Server {} waits until pod {} has left its volume", server.id, holder.metadata.name)
+        }
+        return true
+    }
+
     private fun provision(
         server: Server,
         group: Group,
@@ -110,16 +123,19 @@ class Provisioner(
             val pod = builder.pod(server, group, profile, settings.defaultGroupId)
             pods.create(pod)
             // A stop that landed between reading the request and creating the pod already ran; remove the pod it missed.
-            if (lifecycle.podCreated(server.id) == null &&
-                servers.get(server.id)?.value?.state != ServerState.PREPARING
-            ) {
-                pods.delete(pod.metadata.name, Duration.ZERO)
+            if (lifecycle.podCreated(server.id) == null && stopped(server)) {
+                pods.delete(pod.metadata.name)
             }
         } catch (e: IllegalArgumentException) {
             // A configuration the pod can never be built from: retrying would not help.
             log.error("Cannot build a pod for server {}: {}", server.id, e.message)
             lifecycle.stopNow(server.id, SYSTEM, "invalid configuration: ${e.message}")
         }
+    }
+
+    private fun stopped(server: Server): Boolean {
+        val state = servers.get(server.id)?.value?.state
+        return state == null || state == ServerState.STOPPING || state == ServerState.STOPPED
     }
 
     private companion object {

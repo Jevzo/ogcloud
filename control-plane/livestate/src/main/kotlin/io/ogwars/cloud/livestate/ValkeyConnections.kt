@@ -4,12 +4,15 @@ import io.ogwars.cloud.domain.common.redacted
 import io.lettuce.core.ClientOptions
 import io.lettuce.core.RedisClient
 import io.lettuce.core.RedisURI
+import io.lettuce.core.SocketOptions
 import io.lettuce.core.SslOptions
 import io.lettuce.core.api.StatefulRedisConnection
 import io.lettuce.core.codec.ByteArrayCodec
 import io.lettuce.core.codec.RedisCodec
 import io.lettuce.core.codec.StringCodec
 import io.lettuce.core.resource.ClientResources
+import io.lettuce.core.resource.NettyCustomizer
+import io.netty.channel.Channel
 import java.io.File
 import java.time.Duration
 
@@ -58,17 +61,34 @@ typealias ValkeyConnection = StatefulRedisConnection<String, ByteArray>
 
 object ValkeyConnections {
     private val codec: RedisCodec<String, ByteArray> = RedisCodec.of(StringCodec.UTF8, ByteArrayCodec.INSTANCE)
+    private val KEEP_ALIVE: Duration = Duration.ofSeconds(10)
 
-    /** Opens one thread-safe connection; the caller closes it and shuts the client down, which frees its resources. */
-    fun connect(settings: ValkeySettings): Pair<RedisClient, ValkeyConnection> {
-        val client = client(settings)
-        return client to open(client)
-    }
+    /**
+     * What the clients of a service share, for the caller to complete, build and shut down. Its connections give up on a
+     * Valkey that does not answer.
+     */
+    fun resources(settings: ValkeySettings): ClientResources.Builder =
+        ClientResources.builder().nettyCustomizer(
+            object : NettyCustomizer {
+                override fun afterChannelInitialized(channel: Channel) {
+                    channel.pipeline().addFirst(SilenceTimeout(settings.timeout))
+                }
+            },
+        )
 
-    /** One thread-safe connection with OgCloud's codec; closing it leaves [client] running. */
+    /** A client for [settings] on [resources]; the caller shuts it down. */
+    fun client(
+        settings: ValkeySettings,
+        resources: ClientResources,
+    ): RedisClient = RedisClient.create(resources, uri(settings)).apply { options = clientOptions(settings) }
+
+    /**
+     * One thread-safe connection with OgCloud's codec; closing it leaves [client] running. With Sentinel, every connect
+     * asks for the primary first, so it needs no announcement of a new one, which a client can miss.
+     */
     fun open(client: RedisClient): ValkeyConnection = client.connect(codec)
 
-    /** As [connect], with shared [resources] that the caller owns and shuts down itself. */
+    /** Opens one connection with a client of its own; the caller closes both and shuts [resources] down. */
     fun connect(
         settings: ValkeySettings,
         resources: ClientResources,
@@ -77,20 +97,22 @@ object ValkeyConnections {
         return client to open(client)
     }
 
-    /** A client for [settings]; the caller shuts it down, and shuts down [resources] if it passed them. */
-    fun client(
-        settings: ValkeySettings,
-        resources: ClientResources? = null,
-    ): RedisClient {
-        val uri = uri(settings)
-        val client = resources?.let { RedisClient.create(it, uri) } ?: RedisClient.create(uri)
-        client.options = clientOptions(settings)
-        return client
-    }
-
     /** With TLS, trusts the private CA instead of the JVM's defaults. */
     fun clientOptions(settings: ValkeySettings): ClientOptions {
-        val options = ClientOptions.builder()
+        val socket =
+            SocketOptions
+                .builder()
+                .connectTimeout(settings.timeout)
+                // For connections that only listen: a silent Valkey shows on them through nothing else.
+                .keepAlive(
+                    SocketOptions.KeepAliveOptions
+                        .builder()
+                        .enable()
+                        .idle(KEEP_ALIVE)
+                        .interval(KEEP_ALIVE)
+                        .build(),
+                ).build()
+        val options = ClientOptions.builder().socketOptions(socket)
         settings.tls?.let { options.sslOptions(SslOptions.builder().trustManager(File(it.caCertificatePath)).build()) }
         return options.build()
     }

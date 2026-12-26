@@ -67,10 +67,13 @@ spec:
         checksum/scripts: {{ ($root.Files.Glob "files/valkey/*.sh").AsConfig | sha256sum }}
     spec:
       {{- include "ogcloud.platformPod" (dict "root" $root) | nindent 6 }}
+      {{- $selector := include "ogcloud.selector" $labels | fromYaml }}
+      {{- include "ogcloud.spread" (dict "labels" $selector "strict" (ge (int $root.Values.platformNodes) 3)) | nindent 6 }}
       {{- $env := list
         (dict "name" "HEADLESS_SERVICE" "value" $headless)
         (dict "name" "STATEFULSET" "value" $name)
         (dict "name" "REPLICAS" "value" (toString $replicas))
+        (dict "name" "MAX_MEMORY" "value" (include "ogcloud.valkeyMaxMemory" .resources.limits.memory))
         (dict "name" "SENTINEL_MASTER" "value" (ternary (include "ogcloud.valkeySentinelMaster" $root) "" .sentinel))
         (dict "name" "APP_RULES" "value" (include "ogcloud.valkeyRules" "api")) }}
       containers:

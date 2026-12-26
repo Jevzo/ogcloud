@@ -1,6 +1,7 @@
 package io.ogwars.cloud.controller.kube
 
 import io.ogwars.cloud.controller.lifecycle.PodEnd
+import io.fabric8.kubernetes.api.model.ContainerState
 import io.fabric8.kubernetes.api.model.ContainerStateBuilder
 import io.fabric8.kubernetes.api.model.ContainerStatusBuilder
 import io.fabric8.kubernetes.api.model.Pod
@@ -52,12 +53,67 @@ class PodObservationTest {
         PodObservation.of(pod("Failed").apply { metadata.labels[PodLabels.SERVER_ID] = "not-a-uuid" }) shouldBe null
     }
 
+    @Test
+    fun `a failed start names what the loader could not do`() {
+        val pod = pod("Failed", loader = terminated(1, "template: unreadable archive"))
+
+        PodObservation.of(pod) shouldBe
+            PodObservation.Ended(id, PodEnd.FAILED, "template: unreadable archive")
+    }
+
+    @Test
+    fun `a STATIC server's files are unsaved once its agent ended without a finished push`() {
+        val failed = pod("Running", exitCode = 0, agent = terminated(1, "upload: status 507"), type = "static")
+        val cutOff = pod("Failed", exitCode = 137, agent = terminated(137, null), type = "static")
+
+        PodObservation.unsavedReason(failed, gone = false) shouldBe "upload: status 507"
+        PodObservation.unsavedReason(cutOff, gone = false) shouldBe "its push was cut off (exit 137)"
+        PodObservation.unsavedReason(failed.typed("dynamic"), gone = true) shouldBe null
+    }
+
+    @Test
+    fun `while the agent pushes nothing is known yet, unless its pod is gone`() {
+        val pushing = pod("Running", exitCode = 1, agent = running(), type = "static")
+        val killed = pod("Running", running = true, agent = running(), type = "static")
+
+        PodObservation.unsavedReason(pushing, gone = false) shouldBe null
+        PodObservation.unsavedReason(pushing, gone = true) shouldBe "its pod was gone before a push finished"
+        PodObservation.unsavedReason(killed, gone = false) shouldBe null
+        PodObservation.unsavedReason(killed, gone = true) shouldBe "its pod was gone before a push finished"
+    }
+
+    @Test
+    fun `a finished push and a server that never ran leave nothing unsaved`() {
+        val saved = pod("Succeeded", exitCode = 0, agent = terminated(0, null), type = "static")
+        val neverRan = pod("Pending", agent = running(), type = "static")
+
+        PodObservation.unsavedReason(saved, gone = true) shouldBe null
+        PodObservation.unsavedReason(neverRan, gone = true) shouldBe null
+    }
+
+    private fun Pod.typed(type: String) = apply { metadata.labels[PodLabels.GROUP_TYPE] = type }
+
+    private fun running() = ContainerStateBuilder().withNewRunning().endRunning().build()
+
+    private fun terminated(
+        exitCode: Int,
+        message: String?,
+    ) = ContainerStateBuilder()
+        .withNewTerminated()
+        .withExitCode(exitCode)
+        .withMessage(message)
+        .endTerminated()
+        .build()
+
     private fun pod(
         phase: String,
         running: Boolean = false,
         ip: String? = null,
         exitCode: Int? = null,
         reason: String? = null,
+        loader: ContainerState = ContainerState(),
+        agent: ContainerState = ContainerState(),
+        type: String = "dynamic",
     ): Pod {
         val state =
             ContainerStateBuilder()
@@ -68,13 +124,17 @@ class PodObservationTest {
         return PodBuilder()
             .withNewMetadata()
             .withName("lobby-pod")
-            .withLabels<String, String>(mutableMapOf(PodLabels.SERVER_ID to id.toString()))
-            .endMetadata()
+            .withLabels<String, String>(
+                mutableMapOf(PodLabels.SERVER_ID to id.toString(), PodLabels.GROUP_TYPE to type),
+            ).endMetadata()
             .withNewStatus()
             .withPhase(phase)
             .withPodIP(ip)
             .withContainerStatuses(
                 ContainerStatusBuilder().withName(PodSpecBuilder.SERVER_CONTAINER).withState(state).build(),
+            ).withInitContainerStatuses(
+                ContainerStatusBuilder().withName(PodSpecBuilder.LOADER_CONTAINER).withState(loader).build(),
+                ContainerStatusBuilder().withName(PodSpecBuilder.AGENT_CONTAINER).withState(agent).build(),
             ).endStatus()
             .build()
     }

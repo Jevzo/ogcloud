@@ -27,10 +27,16 @@ const (
 	serviceAccountID = "system:serviceaccount:"
 	// A verdict is reused for at most this long, so a revoked token stops working soon after.
 	maxCacheAge = 2 * time.Minute
+	// Long enough for a busy API server; the caller's own deadline ends its wait earlier.
+	reviewTimeout = 10 * time.Second
+	unlimitedQPS  = -1
 )
 
 // ErrUnauthenticated means the token is invalid, expired, or for another audience.
 var ErrUnauthenticated = errors.New("token not authenticated")
+
+// ErrTooManyReviews means the caller asked for more reviews than it may.
+var ErrTooManyReviews = errors.New("too many tokens to review")
 
 // Identity is who a token belongs to; the pod fields are set for pod-bound tokens only.
 type Identity struct {
@@ -52,6 +58,9 @@ func NewClient(kubeconfig string) (kubernetes.Interface, error) {
 	if err != nil {
 		return nil, fmt.Errorf("kubernetes config: %w", err)
 	}
+	// client-go allows 5 requests a second by default, so after a lost gateway replica the last of its 300 nodes would
+	// wait a minute for its TokenReview. The API server shares its capacity out by itself.
+	config.QPS = unlimitedQPS
 	client, err := kubernetes.NewForConfig(config)
 	if err != nil {
 		return nil, fmt.Errorf("kubernetes client: %w", err)
@@ -66,8 +75,16 @@ type Reviewer struct {
 	audience string
 	now      func() time.Time
 
-	mu    sync.Mutex
-	cache map[[sha256.Size]byte]verdict
+	mu      sync.Mutex
+	cache   map[[sha256.Size]byte]verdict
+	running map[[sha256.Size]byte]*review
+}
+
+// review is one TokenReview under way; done closes once identity and err are set.
+type review struct {
+	done     chan struct{}
+	identity Identity
+	err      error
 }
 
 type verdict struct {
@@ -77,20 +94,55 @@ type verdict struct {
 
 // NewReviewer checks tokens for audience; now is the clock.
 func NewReviewer(client kubernetes.Interface, audience string, now func() time.Time) *Reviewer {
-	return &Reviewer{client: client, audience: audience, now: now, cache: map[[sha256.Size]byte]verdict{}}
+	return &Reviewer{
+		client: client, audience: audience, now: now,
+		cache: map[[sha256.Size]byte]verdict{}, running: map[[sha256.Size]byte]*review{},
+	}
 }
 
-// Review returns the token's identity, or an error wrapping ErrUnauthenticated.
-func (r *Reviewer) Review(ctx context.Context, token string) (Identity, error) {
+// Review returns the token's identity, or an error wrapping ErrUnauthenticated. Callers that ask for the same token at
+// the same time, as a pod's server and template agent do, share one request. admit is asked before a request goes to the
+// API server; when it says no, the error is ErrTooManyReviews.
+func (r *Reviewer) Review(ctx context.Context, token string, admit func() bool) (Identity, error) {
 	key := sha256.Sum256([]byte(token))
-	now := r.now()
 	r.mu.Lock()
-	cached, ok := r.cache[key]
-	r.mu.Unlock()
-	if ok && now.Before(cached.until) {
+	if cached, ok := r.cache[key]; ok && r.now().Before(cached.until) {
+		r.mu.Unlock()
 		return cached.identity, nil
 	}
+	current, ok := r.running[key]
+	if !ok {
+		if !admit() {
+			r.mu.Unlock()
+			return Identity{}, ErrTooManyReviews
+		}
+		current = &review{done: make(chan struct{})}
+		r.running[key] = current
+		// Detached, so a caller that gives up does not fail the others.
+		go r.run(context.WithoutCancel(ctx), key, token, current)
+	}
+	r.mu.Unlock()
 
+	select {
+	case <-current.done:
+		return current.identity, current.err
+	case <-ctx.Done():
+		return Identity{}, fmt.Errorf("token review: %w", ctx.Err())
+	}
+}
+
+func (r *Reviewer) run(ctx context.Context, key [sha256.Size]byte, token string, result *review) {
+	ctx, cancel := context.WithTimeout(ctx, reviewTimeout)
+	defer cancel()
+	result.identity, result.err = r.ask(ctx, key, token)
+	r.mu.Lock()
+	delete(r.running, key)
+	r.mu.Unlock()
+	close(result.done)
+}
+
+func (r *Reviewer) ask(ctx context.Context, key [sha256.Size]byte, token string) (Identity, error) {
+	now := r.now()
 	review, err := r.client.AuthenticationV1().TokenReviews().Create(ctx, &authenticationv1.TokenReview{
 		Spec: authenticationv1.TokenReviewSpec{Token: token, Audiences: []string{r.audience}},
 	}, metav1.CreateOptions{})

@@ -20,12 +20,12 @@ const pinnedServers = `profiles:
       url: https://fill-data.papermc.io/v1/objects/old/paper-26.3-238.jar
       sha256: ` + "1111111111111111111111111111111111111111111111111111111111111111" + `
       source: https://github.com/PaperMC/Paper/commit/old
-  - id: velocity-4.3.0
+  - id: velocity
     platform: velocity
-    version: "4.3.0"
+    version: "4.4.1"
     server:
-      build: 44
-      url: https://fill-data.papermc.io/v1/objects/same/velocity-4.3.0-44.jar
+      build: 1
+      url: https://fill-data.papermc.io/v1/objects/same/velocity-4.4.1-1.jar
       sha256: 2222222222222222222222222222222222222222222222222222222222222222
       source: https://github.com/PaperMC/Velocity/commit/same
 `
@@ -38,6 +38,16 @@ func (f fakeBuilds) Latest(_ context.Context, version string) (ServerJar, error)
 		return ServerJar{}, errors.New("unknown version")
 	}
 	return build, nil
+}
+
+// fakeVersions is a build source that also names the version to move to.
+type fakeVersions struct {
+	fakeBuilds
+	newest string
+}
+
+func (f fakeVersions) NewestVersion(context.Context, string) (string, error) {
+	return f.newest, nil
 }
 
 func TestUpdateServers(t *testing.T) {
@@ -53,10 +63,27 @@ func TestUpdateServers(t *testing.T) {
 			name: "only a profile with a newer build moves, and only its server values change",
 			sources: map[string]ServerSource{
 				"paper":    fakeBuilds{"26.3": {Build: 240, URL: "https://fill-data.papermc.io/v1/objects/new/paper-26.3-240.jar", SHA256: newHash, Source: "https://github.com/PaperMC/Paper/commit/new"}},
-				"velocity": fakeBuilds{"4.3.0": {Build: 44}},
+				"velocity": fakeVersions{fakeBuilds{"4.4.1": {Build: 1}}, "4.4.1"},
 			},
 			wantBumps: []Bump{{ID: "paper-26.3", From: "238", To: "240"}},
-			wantLines: []string{"      build: 240", "      sha256: " + newHash, "      source: https://github.com/PaperMC/Paper/commit/new", "    # The jar baked into the image.", "      build: 44"},
+			wantLines: []string{"      build: 240", "      sha256: " + newHash, "      source: https://github.com/PaperMC/Paper/commit/new", "    # The jar baked into the image.", "      build: 1"},
+		},
+		{
+			name: "a profile whose id names no version moves to the newest one, also at the same build number",
+			sources: map[string]ServerSource{
+				"paper": fakeBuilds{"26.3": {Build: 238}},
+				"velocity": fakeVersions{
+					fakeBuilds{"4.5.0": {Build: 1, URL: "https://fill-data.papermc.io/v1/objects/new/velocity-4.5.0-1.jar", SHA256: newHash, Source: "https://github.com/PaperMC/Velocity/commit/new"}},
+					"4.5.0",
+				},
+			},
+			wantBumps: []Bump{{ID: "velocity", From: "4.4.1 build 1", To: "4.5.0 build 1"}},
+			wantLines: []string{"    version: \"4.5.0\"", "      build: 1", "      url: https://fill-data.papermc.io/v1/objects/new/velocity-4.5.0-1.jar", "      sha256: " + newHash},
+		},
+		{
+			name:    "a profile whose id names no version needs a source that knows the newest",
+			sources: map[string]ServerSource{"paper": fakeBuilds{"26.3": {Build: 238}}, "velocity": fakeBuilds{"4.4.1": {Build: 1}}},
+			wantErr: "cannot tell the newest",
 		},
 		{
 			name:    "a platform without a build source is an error",
@@ -67,7 +94,7 @@ func TestUpdateServers(t *testing.T) {
 			name: "a build without a valid hash is refused",
 			sources: map[string]ServerSource{
 				"paper":    fakeBuilds{"26.3": {Build: 240, SHA256: "abc"}},
-				"velocity": fakeBuilds{"4.3.0": {Build: 44}},
+				"velocity": fakeVersions{fakeBuilds{"4.4.1": {Build: 1}}, "4.4.1"},
 			},
 			wantErr: "no valid sha256",
 		},
@@ -116,6 +143,31 @@ func TestFillBuildsTakesTheNewestStableBuild(t *testing.T) {
 	want := ServerJar{Build: 240, URL: "https://x/240.jar", SHA256: "s", Source: "https://github.com/PaperMC/Paper/commit/abc"}
 	if got != want {
 		t.Errorf("Latest() = %+v, want %+v", got, want)
+	}
+}
+
+func TestFillBuildsNamesTheNewestSupportedReleaseOfTheMajor(t *testing.T) {
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v3/projects/velocity/versions" {
+			http.NotFound(w, r)
+			return
+		}
+		version := func(id, support string) string {
+			return `{"version": {"id": "` + id + `", "support": {"status": "` + support + `"}}}`
+		}
+		_, _ = w.Write([]byte(`{"versions": [` + strings.Join([]string{
+			version("5.0.0", "SUPPORTED"), version("4.10.1-SNAPSHOT", "SUPPORTED"), version("4.9.0", "SUPPORTED"),
+			version("4.10.0", "SUPPORTED"), version("4.11.0", "UNSUPPORTED"), version("3.5.1", "SUPPORTED"),
+		}, ",") + `]}`))
+	}))
+	defer api.Close()
+	velocity := FillBuilds{Client: api.Client(), BaseURL: api.URL, Project: "velocity"}
+
+	if got, err := velocity.NewestVersion(context.Background(), "4.4.1"); err != nil || got != "4.10.0" {
+		t.Errorf("NewestVersion() = %q, %v; want 4.10.0", got, err)
+	}
+	if _, err := velocity.NewestVersion(context.Background(), "2.0.0"); err == nil || !strings.Contains(err.Error(), "no supported release") {
+		t.Errorf("a major without a supported release: error = %v", err)
 	}
 }
 

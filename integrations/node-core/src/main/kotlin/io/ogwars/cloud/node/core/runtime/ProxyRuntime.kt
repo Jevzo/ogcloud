@@ -86,7 +86,7 @@ class ProxyRuntime(
     // The backends that broke off on a player, one after another, until they get through.
     private val failures = ConcurrentHashMap<UUID, Failures>()
     private val routing = ReentrantLock()
-    private val countsFailing = AtomicBoolean()
+    private val refreshFailing = AtomicBoolean()
 
     private data class EnRoute(
         val backendId: String,
@@ -210,7 +210,7 @@ class ProxyRuntime(
 
     override fun startTasks() {
         every(SNAPSHOT, "player snapshot", ::snapshot)
-        every(PLAYER_COUNTS, "player count refresh", ::refreshPlayerCounts)
+        every(SERVERS, "server refresh", ::refreshServers)
     }
 
     override fun welcomed(welcome: Welcome) {
@@ -427,15 +427,18 @@ class ProxyRuntime(
 
     private fun bypass(player: UUID) = platform.hasPermission(player, PermissionNodes.MAINTENANCE_BYPASS)
 
-    private fun refreshPlayerCounts() {
+    /** The player counts (D-0142), and the servers themselves: a lifecycle event that got lost is never repeated. */
+    private fun refreshServers() {
+        val asked = directory.changes()
         queries.servers().whenComplete { servers, error ->
             if (error != null) {
                 // Routing goes on with the last counts, so a full backend may take players until a refresh works.
-                if (!countsFailing.getAndSet(true)) {
-                    log.log(System.Logger.Level.WARNING, "Could not refresh the player counts; retrying quietly", error)
+                if (!refreshFailing.getAndSet(true)) {
+                    log.log(System.Logger.Level.WARNING, "Could not refresh the servers; retrying quietly", error)
                 }
             } else {
-                if (countsFailing.getAndSet(false)) log.log(System.Logger.Level.INFO, "The player counts refresh again")
+                if (refreshFailing.getAndSet(false)) log.log(System.Logger.Level.INFO, "The servers refresh again")
+                directory.reconcile(servers, asked)
                 networkCounts(servers.associate { it.serverId to it.players })
             }
         }
@@ -491,7 +494,7 @@ class ProxyRuntime(
 
     private companion object {
         val SNAPSHOT: Duration = Duration.ofSeconds(60)
-        val PLAYER_COUNTS: Duration = Duration.ofSeconds(5)
+        val SERVERS: Duration = Duration.ofSeconds(5)
 
         // Longer than a backend takes to accept a player.
         val EN_ROUTE: Duration = Duration.ofSeconds(15)

@@ -8,12 +8,14 @@ import (
 	"net"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/network"
 	"github.com/testcontainers/testcontainers-go/wait"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/jevzo/ogcloud/data-plane/internal/testdocker"
 	"github.com/jevzo/ogcloud/data-plane/internal/testvalkey"
 	eventsv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/events/v1"
 	internalv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1"
@@ -74,6 +76,36 @@ func TestRecordsSessionsAndReadModelsAreReadAsTheControllerWroteThem(t *testing.
 	must(t, err)
 	if absent != nil {
 		t.Errorf("absent read model = %q", absent)
+	}
+}
+
+func TestReadsGiveUpOnAValkeyThatStoppedAnswering(t *testing.T) {
+	ctx := context.Background()
+	container := testvalkey.Run(t)
+	address := testvalkey.Address(t, container)
+	testvalkey.NewWriter(t, address).Add(t, valkeykeys.Servers, "s-1")
+	store := connect(t, Settings{Addresses: []string{address}})
+	testdocker.Freeze(t, container)
+
+	for name, read := range map[string]func() error{
+		"Ping":           func() error { return store.Ping(ctx) },
+		"Server":         func() error { _, err := store.Server(ctx, "s-1"); return err },
+		"Servers":        func() error { _, err := store.Servers(ctx); return err },
+		"ServersOfGroup": func() error { _, err := store.ServersOfGroup(ctx, "lobby"); return err },
+		"OnlineSessions": func() error { _, err := store.OnlineSessions(ctx); return err },
+		"Session":        func() error { _, err := store.Session(ctx, "p-1"); return err },
+		"SessionByName":  func() error { _, err := store.SessionByName(ctx, "Jevzo"); return err },
+		"ReadModel":      func() error { _, err := store.ReadModel(ctx, valkeykeys.ReadModelGroup, "lobby"); return err },
+	} {
+		t.Run(name, func(t *testing.T) {
+			started := time.Now()
+
+			err := read()
+
+			if took := time.Since(started); err == nil || took > 2*readTimeout {
+				t.Errorf("%s = %v after %v", name, err, took)
+			}
+		})
 	}
 }
 

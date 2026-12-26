@@ -1,7 +1,11 @@
 package io.ogwars.cloud.controller.kube
 
 import io.ogwars.cloud.controller.lifecycle.PodEnd
+import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.group.GroupType
+import io.fabric8.kubernetes.api.model.ContainerState
 import io.fabric8.kubernetes.api.model.Pod
+import java.time.Instant
 import java.util.UUID
 
 /** What a pod's status means for its server; pure, so every case is unit-tested. */
@@ -28,7 +32,9 @@ sealed interface PodObservation {
             val terminated = server?.state?.terminated
             return when {
                 status.phase == PHASE_FAILED -> {
-                    Ended(serverId, PodEnd.FAILED, status.reason ?: terminated?.reason ?: "pod failed")
+                    // The loader leaves why it gave up, without which a bad template would only show in the pod's log.
+                    val loader = sidecar(pod, PodSpecBuilder.LOADER_CONTAINER)?.terminated?.message
+                    Ended(serverId, PodEnd.FAILED, status.reason ?: terminated?.reason ?: loader ?: "pod failed")
                 }
 
                 status.phase == PHASE_SUCCEEDED -> {
@@ -55,11 +61,65 @@ sealed interface PodObservation {
 
         fun deleted(pod: Pod): PodObservation? = serverId(pod)?.let { Ended(it, PodEnd.STOPPED, "pod deleted") }
 
+        /**
+         * Why a STATIC server's files are on its volume alone (D-0320): it is over, or its pod is [gone], and its agent
+         * finished no push. Null while the agent may still push, once it has, and when no server ran.
+         */
+        fun unsavedReason(
+            pod: Pod,
+            gone: Boolean,
+        ): String? {
+            if (pod.metadata?.labels?.get(PodLabels.GROUP_TYPE) != STATIC) return null
+            val server =
+                pod.status
+                    ?.containerStatuses
+                    .orEmpty()
+                    .find { it.name == PodSpecBuilder.SERVER_CONTAINER }
+                    ?.state
+            val over = server?.terminated != null || (gone && server?.running != null)
+            if (!over) return null
+            val agent = sidecar(pod, PodSpecBuilder.AGENT_CONTAINER)?.terminated
+            return when {
+                agent == null -> "its pod was gone before a push finished".takeIf { gone }
+                agent.exitCode == 0 -> null
+                else -> agent.message?.trim() ?: "its push was cut off (exit ${agent.exitCode})"
+            }
+        }
+
+        private fun sidecar(
+            pod: Pod,
+            name: String,
+        ): ContainerState? =
+            pod.status
+                ?.initContainerStatuses
+                .orEmpty()
+                .find { it.name == name }
+                ?.state
+
         fun serverId(pod: Pod): UUID? =
             pod.metadata?.labels?.get(PodLabels.SERVER_ID)?.let {
                 runCatching { UUID.fromString(it) }.getOrNull()
             }
 
+        fun groupId(pod: Pod): GroupId? =
+            pod.metadata
+                ?.labels
+                ?.get(PodLabels.GROUP)
+                ?.let { runCatching { GroupId(it) }.getOrNull() }
+
+        /** When the server's container started; the pod's own age stands in while Kubernetes does not say. */
+        fun startedAt(pod: Pod): Instant? =
+            pod.status
+                ?.containerStatuses
+                .orEmpty()
+                .find { it.name == PodSpecBuilder.SERVER_CONTAINER }
+                ?.state
+                ?.running
+                ?.startedAt
+                .let { it ?: pod.metadata?.creationTimestamp }
+                ?.let(Instant::parse)
+
+        private val STATIC = GroupType.STATIC.name.lowercase()
         private const val PHASE_FAILED = "Failed"
         private const val PHASE_SUCCEEDED = "Succeeded"
     }

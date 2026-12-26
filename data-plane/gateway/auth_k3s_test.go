@@ -37,8 +37,8 @@ func TestPodTokensAreBoundToTheirLiveGamePod(t *testing.T) {
 	if err != nil {
 		t.Fatalf("StartPodCache: %v", err)
 	}
-	auth := NewAuthenticator(kube.NewReviewer(client, audience, time.Now), cache, namespace,
-		NewMetrics(prometheus.NewRegistry()), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	clients := NewClients(cache, NewMetrics(prometheus.NewRegistry()), slog.New(slog.NewTextHandler(io.Discard, nil)), time.Now)
+	auth := NewAuthenticator(kube.NewReviewer(client, audience, time.Now), cache, clients, namespace)
 	token := testk3s.Token(t, client, namespace, "game", audience, lobby)
 
 	peer, err := auth.Authenticate(withBearer(token))

@@ -43,6 +43,8 @@ spec:
   template:
     pod:
       priorityClassName: {{ .Values.priorityClasses.platform.name }}
+      {{- $pods := dict "strimzi.io/cluster" $kafka.clusterName "strimzi.io/name" (printf "%s-kafka" $kafka.clusterName) }}
+      {{- include "ogcloud.spread" (dict "labels" $pods "strict" (ge (int .Values.platformNodes) 3)) | nindent 6 }}
 ---
 apiVersion: kafka.strimzi.io/v1
 kind: Kafka

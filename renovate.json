@@ -103,9 +103,18 @@
       "allowedVersions": "<=2.8.0"
     },
     {
-      "description": "The Velocity plugin compiles against the API of the Velocity its profile runs (contracts/runtime-profiles.yaml), or it could call what is not there; raise it with that",
-      "matchPackageNames": ["com.velocitypowered:velocity-api"],
-      "allowedVersions": "<=4.3.0"
+      "description": "Renovate spells a Java security release (25.0.5.1+2) as 25.0.5+100000002, which mise cannot install; raise Java by hand with its base image",
+      "matchManagers": ["mise"],
+      "matchDepNames": ["java"],
+      "allowedVersions": "!/\\+\\d{6,}/"
+    },
+    {
+      "description": "No alert names a hole in Java itself, so its base images do not wait for their age (D-0339)",
+      "matchPackageNames": [
+        "eclipse-temurin",
+        "gcr.io/distroless/java25-debian13"
+      ],
+      "minimumReleaseAge": null
     },
     {
       "description": "Hetzner's k3s, its cluster autoscaler and the k3s the tests run stay on one Kubernetes minor (D-0255, D-0302); raise it by hand for all three",

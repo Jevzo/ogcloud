@@ -17,8 +17,8 @@ const TAKEOVER_LIMIT_MS = 15_000;
 const LEASE = "ogcloud-controller";
 const VALKEY_PODS = "app.kubernetes.io/component=valkey";
 const CONTROLLER_PODS = "app.kubernetes.io/component=controller";
-// Two reconciler intervals (30 s) and a heartbeat deadline (30 s), so a lost server would have been acted on.
-const SETTLE_MS = 90_000;
+// Two reconciler intervals (30 s) and a heartbeat deadline (90 s), so a lost server would have been acted on.
+const SETTLE_MS = 150_000;
 const FAILOVER_TIMEOUT_MS = 120_000;
 const REPORT_DIR = fileURLToPath(
   new URL("../../../../build/load", import.meta.url),

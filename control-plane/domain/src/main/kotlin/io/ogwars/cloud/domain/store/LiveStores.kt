@@ -36,6 +36,9 @@ interface ServerStateStore {
         updated: Server,
     ): Boolean
 
+    /** Renews the records' time to live without changing them; one that is gone stays gone. */
+    fun keepAlive(servers: Collection<Server>)
+
     fun delete(server: Server)
 }
 
@@ -114,6 +117,20 @@ interface CrashFailureStore {
     fun isPaused(groupId: GroupId): Boolean
 
     /** Called when an admin resumes a paused group: clears the latch and the failures. */
+    fun clear(groupId: GroupId)
+}
+
+/** STATIC groups whose volume holds files that no push saved, so another template does not replace them (D-0320). */
+interface UnsavedWorldStore {
+    /** Remembers that [serverId] ended without a save; false when that is known already. */
+    fun mark(
+        groupId: GroupId,
+        serverId: UUID,
+    ): Boolean
+
+    fun isMarked(groupId: GroupId): Boolean
+
+    /** A push saved the group's files, or its volume is gone. */
     fun clear(groupId: GroupId)
 }
 

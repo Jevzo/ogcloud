@@ -80,7 +80,7 @@ const GROUP_REQUESTS: readonly CreateGroupRequest[] = [
     id: GROUPS.proxy,
     type: "PROXY",
     settings: {
-      profileId: "velocity-4.3.0",
+      profileId: "velocity",
       scaling: {
         ...SCALING,
         minOnline: 1,

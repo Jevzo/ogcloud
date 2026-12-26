@@ -5,7 +5,12 @@ import {
   browserDependencies,
   SignInRequired,
 } from "@ogcloud/auth";
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import {
+  MutationCache,
+  onlineManager,
+  QueryCache,
+  QueryClient,
+} from "@tanstack/react-query";
 import { HttpStatus, statusOf } from "./http.ts";
 
 /** The dashboard's OAuth client (D-0012). */
@@ -87,7 +92,8 @@ export function connectionFor(session: AuthSession): ApiConnection {
 
 /**
  * Queries retry only what can recover: a token the API turned down is dropped and fetched again once, client errors
- * are not repeated, and a missing login sends the browser to sign in.
+ * are not repeated, and a missing login sends the browser to sign in. Offline, everything fails at once: a held-back
+ * action would run by itself later, and a held-back read would stay a skeleton.
  */
 export function createQueryClient(
   session: AuthSession | null,
@@ -100,10 +106,14 @@ export function createQueryClient(
     queryCache: new QueryCache({ onError }),
     mutationCache: new MutationCache({ onError }),
     defaultOptions: {
+      mutations: { networkMode: "always" },
       queries: {
+        networkMode: "always",
+        refetchOnReconnect: true,
         staleTime: STALE_MS,
         retry: (failures, error) => {
-          if (error instanceof SignInRequired) return false;
+          if (error instanceof SignInRequired || !onlineManager.isOnline())
+            return false;
           const status = statusOf(error);
           if (status === HttpStatus.UNAUTHORIZED) {
             session?.forgetAccessToken();

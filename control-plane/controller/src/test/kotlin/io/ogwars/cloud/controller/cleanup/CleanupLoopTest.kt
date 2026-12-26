@@ -77,6 +77,7 @@ class CleanupLoopTest {
         template(smp.id, age = Duration.ofDays(1))
         f.pods.ensureVolumeClaim(claims.staticVolumeClaim(smp))
         readModels.put(ReadModelKind.GROUP, "smp", byteArrayOf(1))
+        f.unsaved.mark(smp.id, UUID.randomUUID())
         f.groupStore.softDelete(smp.id, f.clock.instant())
         f.clock.advance(Duration.ofDays(8))
 
@@ -86,6 +87,7 @@ class CleanupLoopTest {
         objects.objects shouldBe emptyMap()
         f.pods.claims shouldBe emptyList()
         readModels.get(ReadModelKind.GROUP, "smp") shouldBe null
+        f.unsaved.isMarked(smp.id) shouldBe false
     }
 
     @Test
@@ -106,7 +108,7 @@ class CleanupLoopTest {
     fun `replaced runtime files go once they are old and no rollout uses them`() {
         objects.upload("runtime/paper-26.3/aaa/ogcloud-paper.jar", "old".byteInputStream())
         objects.upload("runtime/paper-26.3/bbb/ogcloud-paper.jar", "current".byteInputStream())
-        objects.upload("runtime/velocity-4.3.0/ccc/ViaVersion.jar", "rolling out".byteInputStream())
+        objects.upload("runtime/velocity/ccc/ViaVersion.jar", "rolling out".byteInputStream())
         artifacts.save(
             RuntimeArtifact(
                 "paper-26.3",
@@ -123,7 +125,7 @@ class CleanupLoopTest {
                 UUID.randomUUID(),
                 JobKinds.BUNDLE_ROLLOUT,
                 JobState.RUNNING,
-                mapOf(JobKinds.PROFILE_ID to "velocity-4.3.0"),
+                mapOf(JobKinds.PROFILE_ID to "velocity"),
                 emptyMap(),
                 0,
                 1,
@@ -140,7 +142,7 @@ class CleanupLoopTest {
         objects.objects.keys shouldContainExactlyInAnyOrder
             listOf(
                 "runtime/paper-26.3/bbb/ogcloud-paper.jar",
-                "runtime/velocity-4.3.0/ccc/ViaVersion.jar",
+                "runtime/velocity/ccc/ViaVersion.jar",
                 "runtime/paper-26.3/ddd/ogcloud-paper.jar",
             )
     }
@@ -209,6 +211,7 @@ class CleanupLoopTest {
             f.servers,
             jobs,
             readModels,
+            f.unsaved,
             f.pods,
             CleanupProperties(dryRun = dryRun),
             f.clock,

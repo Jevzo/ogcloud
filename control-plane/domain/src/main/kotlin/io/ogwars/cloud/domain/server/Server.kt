@@ -52,6 +52,9 @@ data class Server(
     /** Short name shown to players and in the dashboard; the id's random tail, as UUIDv7s start with the time. */
     val displayName: String get() = "$groupId-${id.compactHex().takeLast(DISPLAY_ID_LENGTH)}"
 
+    /** Its record was lost and rebuilt from its pod, which had started before, and it has not reported since. */
+    val isRestored: Boolean get() = state == ServerState.STARTING && startedAt?.isBefore(stateSince) == true
+
     /** Moves to [target], or fails when the transition table does not allow it. */
     fun transitionTo(
         target: ServerState,

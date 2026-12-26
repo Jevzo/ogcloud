@@ -14,7 +14,7 @@ import (
 	"github.com/jevzo/ogcloud/data-plane/pkg/kafkatopics"
 )
 
-// Topics lists what every gateway replica reads, in one consumer group of its own per replica (D-0081, D-0116).
+// Topics lists what every gateway replica reads in full (D-0081, D-0116).
 var Topics = []string{
 	kafkatopics.ServerLifecycle, kafkatopics.NodeBroadcast, kafkatopics.NodeCommand, kafkatopics.PlayerTransfer,
 	kafkatopics.AccountLink, kafkatopics.LiveChannel, kafkatopics.ServerCommand,

@@ -17,7 +17,7 @@ spec:
       labels:
         {{- include "ogcloud.selector" (dict "root" . "component" "gateway") | nindent 8 }}
     spec:
-      {{- include "ogcloud.platformPod" (dict "root" . "serviceAccount" "ogcloud-gateway") | nindent 6 }}
+      {{- include "ogcloud.platformPod" (dict "root" . "service" "gateway" "serviceAccount" "ogcloud-gateway") | nindent 6 }}
       containers:
         - name: gateway
           image: {{ include "ogcloud.image" (dict "root" . "name" "gateway") }}
@@ -42,6 +42,7 @@ spec:
             - name: admin
               containerPort: 8081
           {{- include "ogcloud.goProbes" . | nindent 10 }}
+          {{- include "ogcloud.preStop" . | nindent 10 }}
           securityContext:
             {{- include "ogcloud.containerSecurity" . | nindent 12 }}
           resources:

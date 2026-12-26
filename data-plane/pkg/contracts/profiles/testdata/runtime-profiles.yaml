@@ -36,13 +36,13 @@ profiles:
       url: https://fill-data.papermc.io/v1/objects/c6c4db65d72cad13f3c6b3ebb994298c787db4b71e849ce44153876b349a086e/folia-26.3-31.jar
       sha256: c6c4db65d72cad13f3c6b3ebb994298c787db4b71e849ce44153876b349a086e
       source: https://github.com/PaperMC/Folia/commit/78a3f6279967dbc6dc26f7683e29ab7c35106861
-  - id: velocity-4.3.0
+  - id: velocity
     platform: velocity
-    version: "4.3.0"
+    version: "4.4.1"
     java: 25
     server:
       build: 44
-      url: https://fill-data.papermc.io/v1/objects/85be73b90f295acd8d5d45a00ad10bac791d4b72b7554172612a89565ebaaa8f/velocity-4.3.0-44.jar
+      url: https://fill-data.papermc.io/v1/objects/85be73b90f295acd8d5d45a00ad10bac791d4b72b7554172612a89565ebaaa8f/velocity-4.4.1-1.jar
       sha256: 85be73b90f295acd8d5d45a00ad10bac791d4b72b7554172612a89565ebaaa8f
       source: https://github.com/PaperMC/Velocity/commit/4d93ece85bb38b80d82aaf5b03bb33c1355bd6b4
 plugins:

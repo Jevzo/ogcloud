@@ -24,10 +24,17 @@ interface TeamBoards<P> {
         nameColor: Color?,
     )
 
+    /** [entry] left the server or has no rank any more. */
     fun leave(
         viewer: P,
         entry: String,
     )
+
+    /** True once after the game let go of [entry], whom [viewer] sees in no team since. */
+    fun released(
+        viewer: P,
+        entry: String,
+    ): Boolean = false
 
     /** [viewer] sees the server's own board again. */
     fun close(viewer: P)
@@ -81,6 +88,17 @@ class TeamTablist<P>(
     fun refresh(player: P) {
         if (!enabled) return
         (others(player) + player).forEach { place(it, player) }
+    }
+
+    /** Gives players back their rank's team once a game took them out of its own; no event tells of it. */
+    @Synchronized
+    fun settle() {
+        if (!enabled) return
+        val online = players.online()
+        online.forEach { player ->
+            val name = players.name(player)
+            online.filter { boards.released(it, name) }.forEach { place(it, player) }
+        }
     }
 
     @Synchronized

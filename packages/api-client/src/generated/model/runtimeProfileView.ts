@@ -10,6 +10,7 @@ import type { RuntimeProfileViewRole } from './runtimeProfileViewRole.ts';
 
 export interface RuntimeProfileView {
   id: string;
+  name: string;
   platform: RuntimeProfileViewPlatform;
   role: RuntimeProfileViewRole;
   version: string;

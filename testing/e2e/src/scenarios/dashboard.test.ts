@@ -14,7 +14,7 @@ import { zip } from "../zip.ts";
 
 // A small server pack on Modrinth with a release for the profiles' Minecraft version; it moves with them.
 const PACK = "Server Optimization";
-const PROFILE = "fabric-26.3";
+const PROFILE = "Fabric 26.3";
 const IMPORT_TIMEOUT_MS = 180_000;
 const { context } = scenario();
 // Its own name for every run, since a deleted group keeps its name while it can be restored (D-0043).

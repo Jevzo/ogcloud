@@ -182,7 +182,7 @@ class JobsLogsArtifactsTest(
     fun `runtime artifacts are replaced per profile and path`() {
         val via =
             RuntimeArtifact(
-                "velocity-4.3.0",
+                "velocity",
                 "plugins/ViaVersion.jar",
                 "runtime/a",
                 "https://example.invalid/a",
@@ -193,10 +193,10 @@ class JobsLogsArtifactsTest(
         artifacts.save(via)
         artifacts.save(via.copy(objectKey = "runtime/b", sizeBytes = 20))
 
-        artifacts.findByProfile("velocity-4.3.0") shouldContainExactly
+        artifacts.findByProfile("velocity") shouldContainExactly
             listOf(via.copy(objectKey = "runtime/b", sizeBytes = 20))
-        artifacts.delete("velocity-4.3.0", "plugins/ViaVersion.jar")
-        artifacts.findByProfile("velocity-4.3.0") shouldBe emptyList()
+        artifacts.delete("velocity", "plugins/ViaVersion.jar")
+        artifacts.findByProfile("velocity") shouldBe emptyList()
     }
 
     private fun job(state: JobState) =

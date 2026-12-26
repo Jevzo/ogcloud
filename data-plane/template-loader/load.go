@@ -26,6 +26,9 @@ import (
 var (
 	templateMarker = path.Join(stateDir, "template.sha256")
 	bundleList     = path.Join(stateDir, "bundle.txt")
+	// There from a stopped server's successful push until the next server starts; without it, the volume holds play
+	// that only it has (D-0320).
+	savedMarker = path.Join(stateDir, "saved")
 )
 
 const (
@@ -47,26 +50,39 @@ type Loader struct {
 	// Template content written at most, against archives that unpack without end.
 	MaxExtractBytes int64
 	Logger          *slog.Logger
+	Pause           Pause
+}
+
+// Pause waits before the next try, or returns why there is none.
+type Pause func(ctx context.Context, wait time.Duration) error
+
+// Sleep is the Pause of a real run.
+func Sleep(ctx context.Context, wait time.Duration) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err() //nolint:wrapcheck // the caller adds what it was trying.
+	case <-time.After(wait):
+		return nil
+	}
 }
 
 // Run loads until it succeeds, fails for good, or ctx ends; the pod does not restart a failed init
 // container, so transient failures are retried here.
 func (l *Loader) Run(ctx context.Context) error {
-	return retry(ctx, l.Logger, l.load)
+	return retry(ctx, l.Logger, l.Pause, l.load)
 }
 
-func retry(ctx context.Context, logger *slog.Logger, load func(context.Context) error) error {
+// retry runs step until it succeeds, fails for good, or pause ends it.
+func retry(ctx context.Context, logger *slog.Logger, pause Pause, step func(context.Context) error) error {
 	wait := firstRetry
 	for {
-		err := load(ctx)
+		err := step(ctx)
 		if err == nil || permanent(err) {
 			return err
 		}
-		logger.Warn("loading failed, retrying", "error", err, "in", wait)
-		select {
-		case <-ctx.Done():
-			return errors.Join(err, ctx.Err())
-		case <-time.After(wait):
+		logger.Warn("failed, trying again", "error", err, "in", wait)
+		if ended := pause(ctx, wait); ended != nil {
+			return errors.Join(err, ended)
 		}
 		wait = min(2*wait, lastRetry)
 	}
@@ -82,8 +98,13 @@ func (l *Loader) load(ctx context.Context) error {
 		return err
 	}
 	if template := assets.GetTemplate(); template != nil {
-		if err := l.template(ctx, template); err != nil {
+		replaced, err := l.template(ctx, template)
+		if err != nil {
 			return err
+		}
+		if replaced {
+			// The old bundle's files went with the rest; one at such a path now is the template's.
+			previous = nil
 		}
 	}
 	paths := make([]string, 0, len(assets.GetArtifacts()))
@@ -105,18 +126,27 @@ func (l *Loader) load(ctx context.Context) error {
 			}
 		}
 	}
-	// The agent leaves bundle files out of pushes (D-0119).
+	// A new template with a broken file fails until it is repaired; a server's own files start with a fresh one, since
+	// no template may replace them (D-0320).
+	broken, err := applyOverlays(l.Data, runtimeprofiles.OverlaysOf(l.Profile.Platform), previous != nil)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrPermanent, err)
+	}
+	for _, file := range broken {
+		l.Logger.Warn("a settings file could not be read and was set aside", "file", file, "kept", file+brokenSuffix)
+	}
+	// The agent leaves bundle files out of pushes (D-0119). From here on the volume counts as played on.
 	if err := writeState(l.Data, bundleList, strings.Join(paths, "\n")); err != nil {
 		return err
 	}
-	if err := applyOverlays(l.Data, runtimeprofiles.OverlaysOf(l.Profile.Platform)); err != nil {
-		// The template's file cannot be patched; it stays broken until the template changes.
-		return fmt.Errorf("%w: %w", ErrPermanent, err)
+	// The server starts now and changes what the last push saved.
+	if err := l.Data.Remove(savedMarker); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("mark the volume as in use: %w", err)
 	}
 	return nil
 }
 
-// bundle returns the bundle files installed last time.
+// bundle returns the bundle files installed last time, nil if no load got that far.
 func (l *Loader) bundle() ([]string, error) {
 	list, err := l.Data.ReadFile(bundleList)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -141,25 +171,56 @@ func permanent(err error) bool {
 	}
 }
 
-// template extracts the group's template unless the data directory already holds it, as a STATIC volume
-// does after a restart; a different template replaces everything (D-0119).
-func (l *Loader) template(ctx context.Context, template *nodev1.Download) error {
+// template extracts the group's template and reports whether it did. A data directory that already holds it stays, as a
+// STATIC volume does after a restart; another template replaces everything (D-0119), but never unsaved play (D-0320).
+func (l *Loader) template(ctx context.Context, template *nodev1.Download) (bool, error) {
 	if current, err := l.Data.ReadFile(templateMarker); err == nil && strings.TrimSpace(string(current)) == template.GetSha256() {
 		l.Logger.Info("the data directory already holds the template", "sha256", template.GetSha256())
-		return nil
+		return false, nil
 	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("read marker: %w", err)
+		return false, fmt.Errorf("read marker: %w", err)
+	}
+	unsaved, err := holdsUnsavedPlay(l.Data)
+	if err != nil {
+		return false, err
+	}
+	if unsaved {
+		l.Logger.Warn("the last server's files were never pushed, so they stay in place of the group's template",
+			"sha256", template.GetSha256())
+		return false, nil
 	}
 	if err := wipe(l.Data); err != nil {
-		return err
+		return false, err
 	}
-	err := fetch(ctx, l.HTTP, template, func(body io.Reader) error { return extract(l.Data, body, l.MaxExtractBytes) })
+	err = fetch(ctx, l.HTTP, template, func(body io.Reader) error { return extract(l.Data, body, l.MaxExtractBytes) })
 	if err != nil {
 		// A half-written or tampered template must not be mistaken for data on the next try.
-		return errors.Join(fmt.Errorf("template: %w", err), wipe(l.Data))
+		return false, errors.Join(fmt.Errorf("template: %w", err), wipe(l.Data))
 	}
 	l.Logger.Info("template extracted", "sha256", template.GetSha256(), "bytes", template.GetSizeBytes())
-	return writeState(l.Data, templateMarker, template.GetSha256())
+	return true, writeState(l.Data, templateMarker, template.GetSha256())
+}
+
+// holdsUnsavedPlay reports whether a server ran on this volume since its last push. The bundle list is the last thing a
+// load leaves, so without it no server started from what is there.
+func holdsUnsavedPlay(root *os.Root) (bool, error) {
+	loaded, err := exists(root, bundleList)
+	if err != nil || !loaded {
+		return false, err
+	}
+	saved, err := exists(root, savedMarker)
+	return !saved, err
+}
+
+func exists(root *os.Root, name string) (bool, error) {
+	_, err := root.Stat(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("look for %s: %w", name, err)
+	}
+	return true, nil
 }
 
 func writeState(root *os.Root, name, content string) error {

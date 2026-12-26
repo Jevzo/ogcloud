@@ -1,6 +1,7 @@
 package io.ogwars.cloud.livestate
 
 import io.lettuce.core.RedisClient
+import io.lettuce.core.resource.ClientResources
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInstance
@@ -14,6 +15,7 @@ val NOW: Instant = Instant.parse("2026-10-26T12:00:00Z")
 abstract class ValkeyTest {
     private val container: GenericContainer<*> =
         valkeyContainer().also { it.start() }
+    private val resources = ClientResources.create()
     private val client: RedisClient
     protected val valkey: ValkeyConnection
 
@@ -23,6 +25,7 @@ abstract class ValkeyTest {
                 ValkeySettings(
                     ValkeyTopology.Standalone(HostAndPort(container.host, container.getMappedPort(VALKEY_PORT))),
                 ),
+                resources,
             )
         this.client = client
         valkey = connection
@@ -37,6 +40,7 @@ abstract class ValkeyTest {
     fun stop() {
         valkey.close()
         client.shutdown()
+        resources.shutdown()
         container.stop()
     }
 }

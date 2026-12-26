@@ -55,6 +55,7 @@ class NodeClientTest {
             DeliveryOutcome(true, "done"),
         )
     private val ids = AtomicInteger()
+    private var jitter = 0.0
     private val tokenFile: Path = Files.createTempFile("token", "").also { Files.writeString(it, "pod-token\n") }
 
     private val listener =
@@ -82,7 +83,7 @@ class NodeClientTest {
             listener,
             scheduler,
             { "r-${ids.incrementAndGet()}" },
-            Backoff(Duration.ofMillis(10), Duration.ofMillis(50)),
+            Backoff(Duration.ofMillis(10), Duration.ofMillis(50)) { jitter },
         )
 
     @AfterEach
@@ -205,6 +206,16 @@ class NodeClientTest {
         welcomed()
 
         List(7) { scheduler.delays.take() } shouldBe listOf(10L, 20L, 40L, 50L, 50L, 50L, 10L)
+    }
+
+    @Test
+    fun `reconnects are spread, but never past the cap`() {
+        jitter = 0.5
+        gateway.welcomes = false
+        client.start()
+        repeat(3) { gateway.nextSession().responses.onError(Status.UNAVAILABLE.asRuntimeException()) }
+
+        List(3) { scheduler.delays.take() } shouldBe listOf(15L, 30L, 50L)
     }
 
     @Test

@@ -35,6 +35,11 @@ internal class PaperLine(
         plugin.server.globalRegionScheduler.runAtFixedRate(plugin, { everyone() }, WATCH_TICKS, WATCH_TICKS)
     }
 
+    override fun everySecond(task: Runnable) {
+        if (folia) return
+        plugin.server.globalRegionScheduler.runAtFixedRate(plugin, { task.run() }, SECOND_TICKS, SECOND_TICKS)
+    }
+
     override fun refreshCommands(player: Player) = player.updateCommands()
 
     override fun send(
@@ -45,5 +50,6 @@ internal class PaperLine(
     private companion object {
         // A quarter of a second: soon enough for NPCs to be there after a teleport.
         const val WATCH_TICKS = 5L
+        const val SECOND_TICKS = 20L
     }
 }

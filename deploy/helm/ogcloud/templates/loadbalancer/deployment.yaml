@@ -26,7 +26,7 @@ spec:
       labels:
         {{- include "ogcloud.selector" (dict "root" . "component" "loadbalancer") | nindent 8 }}
     spec:
-      {{- include "ogcloud.platformPod" (dict "root" . "serviceAccount" "ogcloud-loadbalancer") | nindent 6 }}
+      {{- include "ogcloud.platformPod" (dict "root" . "service" "loadbalancer" "serviceAccount" "ogcloud-loadbalancer") | nindent 6 }}
       containers:
         - name: loadbalancer
           image: {{ include "ogcloud.image" (dict "root" . "name" "loadbalancer") }}
@@ -69,6 +69,7 @@ spec:
             - name: admin
               containerPort: 8081
           {{- include "ogcloud.goProbes" . | nindent 10 }}
+          {{- include "ogcloud.preStop" . | nindent 10 }}
           securityContext:
             {{- include "ogcloud.containerSecurity" . | nindent 12 }}
           resources:

@@ -15,7 +15,11 @@ class PacketTeamsTest {
 
     private val viewer = Viewer(UUID.randomUUID(), "Steve")
     private val sent = mutableListOf<Pair<String, TeamChange>>()
-    private val teams = PacketTeams<Viewer>(Viewer::id) { player, change -> sent += player.name to change }
+    private val inGame = mutableSetOf<String>()
+    private val teams =
+        PacketTeams<Viewer>(Viewer::id, { _, entry -> entry in inGame }) { player, change ->
+            sent += player.name to change
+        }
     private val red = Color.Hex(0xff5555)
 
     @Test
@@ -29,7 +33,6 @@ class PacketTeamsTest {
             listOf(
                 "Steve" to TeamChange.Create("0100admin", TeamLook(RichText.plain("[A] "), red), "Steve"),
                 "Steve" to TeamChange.Join("0100admin", "Alex"),
-                "Steve" to TeamChange.Leave("0100admin", "Alex"),
                 "Steve" to TeamChange.Create("0200default", TeamLook(RichText.plain(""), null), "Alex"),
             )
     }
@@ -42,6 +45,25 @@ class PacketTeamsTest {
 
         sent.map { it.second::class } shouldContainExactly
             listOf(TeamChange.Create::class, TeamChange.Update::class, TeamChange.Join::class)
+    }
+
+    @Test
+    fun `a player in a team of the game's own stays there, and is released once`() {
+        teams.open(viewer)
+        inGame += "Alex"
+        teams.place(viewer, "Alex", "0100admin", RichText.plain("[A] "), red)
+        sent shouldBe emptyList()
+        teams.released(viewer, "Alex") shouldBe false
+
+        inGame -= "Alex"
+        teams.released(viewer, "Alex") shouldBe true
+        teams.released(viewer, "Alex") shouldBe false
+
+        // Taken after the rank's team was sent, as a game does when it starts.
+        inGame += "Steve"
+        teams.released(viewer, "Steve") shouldBe false
+        inGame -= "Steve"
+        teams.released(viewer, "Steve") shouldBe true
     }
 
     @Test

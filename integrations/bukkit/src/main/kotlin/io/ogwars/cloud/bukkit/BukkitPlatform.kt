@@ -27,6 +27,8 @@ class BukkitPlatform(
             OnlinePlayer(it.uniqueId, it.name, serverId)
         }
 
+    override fun takesPlayers() = ticks.started
+
     override fun sample(): HeartbeatSample {
         val memory = Runtime.getRuntime()
         return HeartbeatSample(

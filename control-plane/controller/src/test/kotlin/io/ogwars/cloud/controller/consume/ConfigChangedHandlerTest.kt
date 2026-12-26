@@ -66,6 +66,7 @@ class ConfigChangedHandlerTest {
             f.groupStore,
             InMemoryTemplateVersionStore(),
             readModels,
+            f.unsaved,
             f.pods,
             { UUID.randomUUID() },
             f.clock,

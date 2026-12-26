@@ -7,10 +7,6 @@ spring:
   ssl:
     bundle:
       pem:
-        grpc:
-          keystore:
-            certificate: /var/run/secrets/ogcloud-tls/tls.crt
-            private-key: /var/run/secrets/ogcloud-tls/tls.key
         internal-ca:
           truststore:
             certificate: /etc/ogcloud/ca/ca.crt
@@ -66,6 +62,9 @@ ogcloud:
       project: {{ .Values.infisical.forwardingProject }}
       environment: {{ .Values.infisical.environment }}
       ssl-bundle: internal-ca
+    grpc-tls:
+      certificate: /var/run/secrets/ogcloud-tls/tls.crt
+      private-key: /var/run/secrets/ogcloud-tls/tls.key
     grpc-auth:
       allowed-callers:
         - system:serviceaccount:{{ .Release.Namespace }}:ogcloud-gateway

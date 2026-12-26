@@ -18,6 +18,7 @@ import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.LoadHistoryStore
 import io.ogwars.cloud.domain.store.ScalingLogStore
 import io.ogwars.cloud.domain.store.ServerStateStore
+import io.ogwars.cloud.domain.store.UnsavedWorldStore
 import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.BuiltInRole
 import io.ogwars.cloud.messaging.KafkaTopics
@@ -45,6 +46,7 @@ class OperationsTest(
     @Autowired private val servers: ServerStateStore,
     @Autowired private val scaling: ScalingLogStore,
     @Autowired private val history: LoadHistoryStore,
+    @Autowired private val unsaved: UnsavedWorldStore,
     @Value("\${ogcloud.kafka.bootstrap-servers}") kafka: String,
 ) {
     private val oauth = OAuthHttp(port)
@@ -153,6 +155,18 @@ class OperationsTest(
         earlier.map { it["targetId"] } shouldNotContain id
         oauth.call("GET", "$LOGS/audit?actor=nobody", admin).statusCode() shouldBe BAD_REQUEST
         oauth.call("GET", "$LOGS/audit?from=$since&until=$since", admin).statusCode() shouldBe BAD_REQUEST
+    }
+
+    @Test
+    fun `the overview names groups whose last server did not save its files`() {
+        val saved = newGroup()
+        val lost = newGroup()
+        unsaved.mark(GroupId(lost), UUID.randomUUID())
+
+        val rows = (oauth.json(oauth.call("GET", OVERVIEW, admin))["groups"] as List<*>).map { it as Map<*, *> }
+
+        rows.single { it["id"] == lost }["saveFailed"] shouldBe true
+        rows.single { it["id"] == saved }["saveFailed"] shouldBe false
     }
 
     @Test

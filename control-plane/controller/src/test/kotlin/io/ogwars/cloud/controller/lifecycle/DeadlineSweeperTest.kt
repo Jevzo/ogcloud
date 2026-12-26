@@ -1,35 +1,29 @@
 package io.ogwars.cloud.controller.lifecycle
 
+import io.ogwars.cloud.controller.kube.PodGateway
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.group
+import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.server.TransferTarget
+import io.fabric8.kubernetes.api.model.PodBuilder
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 
 class DeadlineSweeperTest {
     private val bedwars = group(id = "bedwars", drainTimeout = Duration.ofSeconds(60))
     private val f = LifecycleFixture(listOf(group(id = "lobby"), bedwars))
-    private val sweeper =
-        DeadlineSweeper(
-            f.servers,
-            f.groupStore,
-            f.network,
-            f.policy,
-            f.lifecycle,
-            f.pods,
-            f.refusals,
-            f.events,
-            f.properties,
-            f.clock,
-            SimpleMeterRegistry(),
-        )
+    private val heartbeat = f.properties.timeouts.heartbeat
+    private val sweeper = sweeper()
 
     @Test
     fun `a server stuck in PREPARING is removed and counts as a failed start`() {
@@ -40,9 +34,10 @@ class DeadlineSweeperTest {
         sweeper.runOnce()
 
         f.state(id) shouldBe null
+        // With its grace: forced away, its containers would go on beside a STATIC group's next server.
         f.pods.deleted
             .single()
-            .second shouldBe Duration.ZERO
+            .second shouldBe null
         f.failures.failures(bedwars.id).size shouldBe 1
     }
 
@@ -63,9 +58,9 @@ class DeadlineSweeperTest {
     @Test
     fun `a running server without heartbeats is stopped`() {
         val id = running(players = 0)
-        f.clock.advance(Duration.ofSeconds(31))
-
         sweeper.runOnce()
+
+        sweepWhile(heartbeat.plusSeconds(SWEEP_SECONDS)) {}
 
         f.state(id) shouldBe ServerState.STOPPING
     }
@@ -87,7 +82,8 @@ class DeadlineSweeperTest {
     fun `when every running server is silent the pipeline is stalled and nobody is stopped`() {
         val a = running(players = 0)
         val b = running(players = 0)
-        f.clock.advance(Duration.ofSeconds(31))
+        sweeper.runOnce()
+        f.clock.advance(heartbeat.multipliedBy(10))
 
         sweeper.runOnce()
 
@@ -97,13 +93,134 @@ class DeadlineSweeperTest {
     @Test
     fun `a silent server among heartbeating ones is stopped`() {
         val silent = running(players = 0)
-        f.clock.advance(Duration.ofSeconds(31))
         val alive = running(players = 0)
-
         sweeper.runOnce()
+
+        sweepWhile(heartbeat.plusSeconds(SWEEP_SECONDS)) { beat(alive) }
 
         f.state(silent) shouldBe ServerState.STOPPING
         f.state(alive) shouldBe ServerState.RUNNING
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = [25, 60, 88, 95, 600])
+    fun `heartbeats that return one by one after a stall stop nobody`(stallSeconds: Long) {
+        val fleet = List(10) { running(players = 20) }
+        sweeper.runOnce()
+        sweepWhile(Duration.ofSeconds(stallSeconds)) {}
+
+        fleet.forEach { id ->
+            f.clock.advance(Duration.ofMillis(500))
+            beat(id)
+            sweeper.runOnce()
+        }
+
+        fleet.map(f::state).distinct() shouldBe listOf(ServerState.RUNNING)
+    }
+
+    @Test
+    fun `an outage no sweep got through is a stall as well`() {
+        val fleet = List(6) { running(players = 20) }
+        sweepWhile(Duration.ofSeconds(100)) { fleet.forEach(::beat) }
+
+        // Valkey is away: every sweep fails. The first heartbeat gets through before the next sweep does.
+        f.clock.advance(Duration.ofMinutes(2))
+        beat(fleet.first())
+        sweeper.runOnce()
+
+        fleet.map(f::state).distinct() shouldBe listOf(ServerState.RUNNING)
+    }
+
+    @Test
+    fun `a server that stays silent after a stall is stopped in the end`() {
+        val dead = running(players = 0)
+        val alive = running(players = 0)
+        sweeper.runOnce()
+        sweepWhile(heartbeat.multipliedBy(2)) {}
+
+        sweepWhile(heartbeat.minusSeconds(SWEEP_SECONDS)) { beat(alive) }
+        f.state(dead) shouldBe ServerState.RUNNING
+        sweepWhile(Duration.ofSeconds(SWEEP_SECONDS * 3)) { beat(alive) }
+
+        f.state(dead) shouldBe ServerState.STOPPING
+    }
+
+    @Test
+    fun `a new leader gives every server its full time`() {
+        val quiet = running(players = 0)
+        val alive = running(players = 0)
+        sweeper.runOnce()
+        f.clock.advance(heartbeat.plusSeconds(1))
+        beat(alive)
+        val takingOver = sweeper()
+        takingOver.startLeading()
+
+        takingOver.runOnce()
+
+        f.state(quiet) shouldBe ServerState.RUNNING
+    }
+
+    @Test
+    fun `a server that starts during a stall gets its time once heartbeats return`() {
+        val fleet = List(2) { running(players = 0) }
+        val starting = f.request(bedwars).also(f.lifecycle::podCreated)
+        f.lifecycle.podStarted(starting, "10.42.0.8")
+        sweeper.runOnce()
+
+        sweepWhile(
+            f.properties.timeouts.starting
+                .multipliedBy(2),
+        ) {}
+        f.state(starting) shouldBe ServerState.STARTING
+        sweepWhile(
+            f.properties.timeouts.starting
+                .plusSeconds(SWEEP_SECONDS * 2),
+        ) { fleet.forEach(::beat) }
+
+        f.state(starting) shouldBe null
+        f.failures.failures(bedwars.id).size shouldBe 1
+    }
+
+    @Test
+    fun `servers whose records were lost in a stall are neither killed nor counted as failed starts`() {
+        val fleet = List(5) { restored() }
+        sweeper.runOnce()
+
+        sweepWhile(Duration.ofMinutes(30)) {}
+        fleet.map(f::state).distinct() shouldBe listOf(ServerState.STARTING)
+        val (hung, back) = fleet.first() to fleet.drop(1)
+        sweepWhile(
+            f.properties.timeouts.starting
+                .plusSeconds(SWEEP_SECONDS * 2),
+        ) { back.forEach(::beat) }
+
+        f.state(hung) shouldBe ServerState.STOPPING
+        // Its own grace period, so a STATIC server still saves its world.
+        f.pods.deleted.map { it.second } shouldBe listOf(null)
+        f.failures.failures(bedwars.id).size shouldBe 0
+    }
+
+    @Test
+    fun `one server that cannot be ended does not keep the sweep from the others`() {
+        val stuck = List(3) { f.request(bedwars).also(f.lifecycle::podCreated) }
+        val refusing =
+            object : PodGateway by f.pods {
+                override fun delete(
+                    podName: String,
+                    grace: Duration?,
+                ) {
+                    if (f.pods.deleted.isEmpty()) {
+                        f.pods.deleted += podName to grace
+                        throw IllegalStateException("the API server refuses")
+                    }
+                    f.pods.delete(podName, grace)
+                }
+            }
+        f.clock.advance(Duration.ofMinutes(4))
+
+        sweeper(pods = refusing).runOnce()
+
+        stuck.map(f::state).count { it == null } shouldBe 2
     }
 
     @Test
@@ -125,6 +242,49 @@ class DeadlineSweeperTest {
     }
 
     @Test
+    fun `a stop that never reached Kubernetes is made up for with grace instead of force`() {
+        val id = running(players = 0)
+        f.lifecycle.stopNow(id, ACTOR, "admin")
+        f.pods.deleted.clear()
+        f.clock.advance(Duration.ofMinutes(4))
+
+        sweeper(pods = withPod(id, deletedUntil = null)).runOnce()
+
+        f.state(id) shouldBe ServerState.STOPPING
+        f.pods.deleted shouldBe listOf(f.server(id).podName to null)
+    }
+
+    @Test
+    fun `a pod that still has time to save its files is not forced away`() {
+        val id = running(players = 0)
+        val podName = f.server(id).podName
+        f.lifecycle.stopNow(id, ACTOR, "admin")
+        f.pods.deleted.clear()
+        val saving = sweeper(pods = withPod(id, deletedUntil = f.clock.instant().plus(Duration.ofMinutes(10))))
+
+        f.clock.advance(Duration.ofMinutes(9))
+        saving.runOnce()
+        f.pods.deleted shouldBe emptyList()
+
+        f.clock.advance(Duration.ofMinutes(2))
+        saving.runOnce()
+        f.pods.deleted shouldBe listOf(podName to Duration.ZERO)
+        f.state(id) shouldBe null
+    }
+
+    @Test
+    fun `a server whose end was interrupted is forgotten and its pod left to finish`() {
+        val id = running(players = 0)
+        val record = checkNotNull(f.servers.get(id))
+        f.servers.compareAndSet(record.revision, record.value.copy(state = ServerState.STOPPED))
+
+        sweeper.runOnce()
+
+        f.state(id) shouldBe null
+        f.pods.deleted shouldBe emptyList()
+    }
+
+    @Test
     fun `a transfer that failed to publish is sent again`() {
         val id = running(players = 5)
         f.lifecycle.drain(id, ACTOR, "scale down")
@@ -142,20 +302,7 @@ class DeadlineSweeperTest {
                     f.events.transferPlayers(fromServer, target, reason)
                 }
             }
-        val sweeper =
-            DeadlineSweeper(
-                f.servers,
-                f.groupStore,
-                f.network,
-                f.policy,
-                f.lifecycle,
-                f.pods,
-                f.refusals,
-                flaky,
-                f.properties,
-                f.clock,
-                SimpleMeterRegistry(),
-            )
+        val sweeper = sweeper(events = flaky)
 
         shouldThrow<IllegalStateException> { sweeper.runOnce() }
         sweeper.runOnce()
@@ -173,6 +320,63 @@ class DeadlineSweeperTest {
         f.state(id) shouldBe ServerState.STOPPING
     }
 
+    /** Kubernetes still has the server's pod, which it was told to delete by [deletedUntil], if at all. */
+    private fun withPod(
+        id: UUID,
+        deletedUntil: Instant?,
+    ): PodGateway {
+        val pod =
+            PodBuilder()
+                .withNewMetadata()
+                .withName(f.server(id).podName)
+                .withDeletionTimestamp(deletedUntil?.toString())
+                .endMetadata()
+                .build()
+        return object : PodGateway by f.pods {
+            override fun listOf(groupId: GroupId) = listOf(pod)
+        }
+    }
+
+    private fun sweeper(
+        pods: PodGateway = f.pods,
+        events: ServerEvents = f.events,
+    ) = DeadlineSweeper(
+        f.servers,
+        f.groupStore,
+        f.network,
+        f.policy,
+        f.lifecycle,
+        pods,
+        f.refusals,
+        events,
+        f.properties,
+        f.clock,
+        SimpleMeterRegistry(),
+    )
+
+    private fun beat(id: UUID) = f.lifecycle.heartbeat(id, players = 20, maxPlayers = 50, at = f.clock.instant())
+
+    /** Sweeps every few seconds for [duration], with [beats] arriving before each one. */
+    private fun sweepWhile(
+        duration: Duration,
+        beats: () -> Unit,
+    ) = repeat((duration.toSeconds() / SWEEP_SECONDS).toInt()) {
+        f.clock.advance(Duration.ofSeconds(SWEEP_SECONDS))
+        beats()
+        sweeper.runOnce()
+    }
+
+    /** A server the reconciler brought back from its running pod. */
+    private fun restored(): UUID {
+        val id = UUID.randomUUID()
+        val now = f.clock.instant()
+        val startedAt = now.minus(Duration.ofHours(2))
+        f.lifecycle.restore(
+            Server(id, bedwars.id, bedwars.type, bedwars.profileId, ServerState.STARTING, now, startedAt = startedAt),
+        )
+        return id
+    }
+
     private fun running(players: Int): UUID {
         val id = f.request(bedwars)
         f.lifecycle.podCreated(id)
@@ -183,5 +387,6 @@ class DeadlineSweeperTest {
 
     private companion object {
         val ACTOR = Actor.system("test")
+        const val SWEEP_SECONDS = 5L
     }
 }

@@ -1,6 +1,5 @@
 package io.ogwars.cloud.controller.kube
 
-import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
@@ -16,7 +15,7 @@ object PodRecovery {
     ): Server? {
         val labels = pod.metadata?.labels ?: return null
         val id = PodObservation.serverId(pod) ?: return null
-        val groupId = labels[PodLabels.GROUP]?.let { runCatching { GroupId(it) }.getOrNull() } ?: return null
+        val groupId = PodObservation.groupId(pod) ?: return null
         val type =
             labels[PodLabels.GROUP_TYPE]?.let { label -> GroupType.entries.find { it.name.lowercase() == label } }
                 ?: return null
@@ -29,7 +28,8 @@ object PodRecovery {
 
                 // The first heartbeat moves it to RUNNING again and restores the player counts.
                 is PodObservation.Started -> {
-                    Server(id, groupId, type, profileId, ServerState.STARTING, now, startedAt = now)
+                    val startedAt = PodObservation.startedAt(pod) ?: now
+                    Server(id, groupId, type, profileId, ServerState.STARTING, now, startedAt = startedAt)
                         .copy(host = observation.host, port = PodSpecBuilder.MINECRAFT_PORT)
                 }
 

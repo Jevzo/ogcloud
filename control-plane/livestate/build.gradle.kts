@@ -19,11 +19,13 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-autoconfigure")
     implementation("org.slf4j:slf4j-api")
 
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-core")
     testImplementation("org.springframework.boot:spring-boot-test")
     testImplementation(testFixtures(project(":control-plane:service-support")))
 
     testFixturesImplementation(platform(SpringBootPlugin.BOM_COORDINATES))
     testFixturesApi("org.springframework.boot:spring-boot-test")
     testFixturesApi("org.testcontainers:testcontainers")
+    testFixturesImplementation(testFixtures(project(":control-plane:service-support")))
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
 }

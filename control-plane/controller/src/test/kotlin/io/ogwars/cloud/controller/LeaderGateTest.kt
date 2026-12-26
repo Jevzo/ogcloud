@@ -2,18 +2,26 @@ package io.ogwars.cloud.controller
 
 import io.ogwars.cloud.controller.config.ControllerProperties
 import io.ogwars.cloud.controller.config.LeaderElectionProperties
+import io.ogwars.cloud.controller.health.OPEN_SCHEMA_GATE
+import io.ogwars.cloud.controller.health.SchemaGate
 import io.ogwars.cloud.controller.leader.LeaderGate
 import io.ogwars.cloud.controller.leader.LeaderLoop
 import io.ogwars.cloud.controller.leader.LeaderService
+import io.fabric8.kubernetes.client.KubernetesClient
 import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
 
@@ -34,6 +42,23 @@ class LeaderGateTest {
         runBlocking { eventually(ELECTION_TIMEOUT) { leader.loop.runs.get() shouldBeGreaterThan 0 } }
 
         standby.loop.runs.get() shouldBe 0
+    }
+
+    @Test
+    fun `nobody campaigns before the schema is migrated`() {
+        var campaign: (() -> Unit)? = null
+        val schema =
+            SchemaGate {
+                campaign = it
+                AutoCloseable {}
+            }
+        val replica = Replica("old-schema", "a", schema = schema).also { gates += it }
+
+        replica.gate.start()
+        replica.gate.isLeader shouldBe false
+        campaign.shouldNotBeNull().invoke()
+
+        runBlocking { eventually(ELECTION_TIMEOUT) { replica.gate.isLeader shouldBe true } }
     }
 
     @Test
@@ -104,6 +129,57 @@ class LeaderGateTest {
             ?.count() shouldBe 1.0
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `a leader that cannot reach the API server stops before another one leads`(hangs: Boolean) {
+        val api = LeaseApi()
+        val fronts = listOf(api.Front(), api.Front())
+        val (cut, other) =
+            fronts.mapIndexed { i, front -> Replica("cut", "$i", client = front.client()).also(gates::add) }
+        cut.gate.start()
+        runBlocking { eventually(ELECTION_TIMEOUT) { cut.gate.isLeader shouldBe true } }
+        other.gate.start()
+
+        if (hangs) fronts[0].hang() else fronts[0].refuse()
+
+        runBlocking { eventually(ELECTION_TIMEOUT) { cut.gate.isLeader shouldBe false } }
+        other.gate.isLeader shouldBe false
+        val stoppedAt = cut.loop.runs.get()
+        runBlocking { eventually(ELECTION_TIMEOUT) { other.gate.isLeader shouldBe true } }
+        cut.loop.runs.get() shouldBe stoppedAt
+
+        fronts[0].answer()
+        other.gate.stop()
+        runBlocking { eventually(ELECTION_TIMEOUT) { cut.loop.runs.get() shouldBeGreaterThan stoppedAt } }
+        fronts.forEach(LeaseApi.Front::close)
+    }
+
+    @Test
+    fun `a service that is still starting when the leadership ends does not stay on`() {
+        val starting = CountDownLatch(1)
+        val on = AtomicInteger()
+        val slow =
+            object : LeaderService {
+                override fun startLeading() {
+                    starting.countDown()
+                    // Deaf to interruption, as a service in the middle of a request may be.
+                    val until = System.nanoTime() + SLOW_START.toNanos()
+                    while (System.nanoTime() < until) Thread.onSpinWait()
+                    on.incrementAndGet()
+                }
+
+                override fun stopLeading() = on.set(0)
+            }
+        val replica = Replica("slow-service", "solo", services = listOf(slow)).also(gates::add)
+        replica.gate.start()
+        starting.await(ELECTION_TIMEOUT.inWholeSeconds, TimeUnit.SECONDS) shouldBe true
+
+        replica.gate.stop()
+
+        on.get() shouldBe 0
+        replica.loop.runs.get() shouldBe 0
+    }
+
     private fun replicas(
         lease: String,
         loop: () -> CountingLoop = { CountingLoop() },
@@ -137,9 +213,10 @@ class LeaderGateTest {
         identity: String,
         val loop: CountingLoop = CountingLoop(),
         services: List<LeaderService> = emptyList(),
+        private val client: KubernetesClient = TestCluster.client(),
+        schema: SchemaGate = OPEN_SCHEMA_GATE,
     ) : AutoCloseable {
         val meters = SimpleMeterRegistry()
-        private val client = TestCluster.client()
         val gate =
             LeaderGate(
                 client,
@@ -147,6 +224,7 @@ class LeaderGateTest {
                 listOf(loop),
                 services,
                 meters,
+                schema,
             )
 
         override fun close() {
@@ -167,6 +245,7 @@ class LeaderGateTest {
                 serviceRetry = Duration.ofMillis(200),
             )
         val ELECTION_TIMEOUT = 20.seconds
+        val SLOW_START: Duration = Duration.ofMillis(300)
 
         init {
             TestCluster.createNamespace(NAMESPACE)

@@ -10,8 +10,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -68,7 +70,7 @@ func TestLoadingExtractsInstallsAndPatches(t *testing.T) {
 			Template:  download(server, "/template", template),
 			Artifacts: []*nodev1.BundleArtifact{{Path: "plugins/ogcloud.jar", Download: download(server, "/jar", jar)}},
 		}},
-		HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(),
+		HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(), Pause: noPause,
 	}
 
 	if err := loader.Run(context.Background()); err != nil {
@@ -94,7 +96,7 @@ func TestAVolumeHoldingTheTemplateIsKeptAndAnotherTemplateReplacesIt(t *testing.
 	server := storage(t, map[string][]byte{"/first": first, "/second": second})
 	root, dir := dataRoot(t)
 	assets := &fakeAssets{&nodev1.GetPodAssetsResponse{Template: download(server, "/first", first)}}
-	loader := &Loader{Assets: assets, HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet()}
+	loader := &Loader{Assets: assets, HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(), Pause: noPause}
 	level := filepath.Join(dir, "world", "level.dat")
 
 	if err := loader.Run(context.Background()); err != nil {
@@ -114,6 +116,7 @@ func TestAVolumeHoldingTheTemplateIsKeptAndAnotherTemplateReplacesIt(t *testing.
 		t.Errorf("a restart replaced the volume: %q", content)
 	}
 
+	markSaved(t, root)
 	assets.response = &nodev1.GetPodAssetsResponse{Template: download(server, "/second", second)}
 	if err := loader.Run(context.Background()); err != nil {
 		t.Fatal(err)
@@ -126,6 +129,120 @@ func TestAVolumeHoldingTheTemplateIsKeptAndAnotherTemplateReplacesIt(t *testing.
 	}
 }
 
+// markSaved leaves the volume as the agent does after a stop push that came through.
+func markSaved(t *testing.T, root *os.Root) {
+	t.Helper()
+	if err := writeState(root, savedMarker, "v-1"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// D-0320: whatever template is active meanwhile, play that no push saved stays.
+func TestAVolumeWithUnsavedPlayIsNeverWiped(t *testing.T) {
+	first := archive(t, entry{name: "world/level.dat", typeflag: tar.TypeReg, content: "v1"})
+	admins := archive(t, entry{name: "world/level.dat", typeflag: tar.TypeReg, content: "an admin's upload"})
+	server := storage(t, map[string][]byte{"/first": first, "/admins": admins})
+	for name, tt := range map[string]struct{ initial *nodev1.Download }{
+		"started from a template":  {download(server, "/first", first)},
+		"started without template": {nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root, dir := dataRoot(t)
+			assets := &fakeAssets{&nodev1.GetPodAssetsResponse{Template: tt.initial}}
+			loader := &Loader{Assets: assets, HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(), Pause: noPause}
+			level := filepath.Join(dir, "world", "level.dat")
+			if err := loader.Run(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if err := writeFile(root, "world/level.dat", strings.NewReader("day 40")); err != nil {
+				t.Fatal(err)
+			}
+
+			assets.response = &nodev1.GetPodAssetsResponse{Template: download(server, "/admins", admins)}
+			for range 2 {
+				if err := loader.Run(context.Background()); err != nil {
+					t.Fatal(err)
+				}
+				if content, _ := os.ReadFile(level); string(content) != "day 40" { //nolint:gosec // G304: the test's own directory.
+					t.Fatalf("the unsaved world became %q", content)
+				}
+			}
+
+			markSaved(t, root)
+			if err := loader.Run(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if content, _ := os.ReadFile(level); string(content) != "an admin's upload" { //nolint:gosec // G304: as above.
+				t.Errorf("after a save the active template must come in, got %q", content)
+			}
+			if saved(dir) {
+				t.Error("the volume still counts as saved although its server starts now")
+			}
+		})
+	}
+}
+
+// A pod can go away while the loader works; what it leaves is neither a world nor the template it was unpacking.
+func TestAHalfReplacedVolumeIsFilledAgain(t *testing.T) {
+	first := archive(t, entry{name: "world/level.dat", typeflag: tar.TypeReg, content: "v1"})
+	second := archive(t, entry{name: "world/level.dat", typeflag: tar.TypeReg, content: "v2"})
+	server := storage(t, map[string][]byte{"/first": first})
+	root, dir := dataRoot(t)
+	assets := &fakeAssets{&nodev1.GetPodAssetsResponse{Template: download(server, "/first", first)}}
+	loader := &Loader{Assets: assets, HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(), Pause: noPause}
+	if err := loader.load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	markSaved(t, root)
+
+	assets.response = &nodev1.GetPodAssetsResponse{Template: download(server, "/second", second)}
+	if err := loader.load(context.Background()); err == nil {
+		t.Fatal("a template that storage does not have was loaded")
+	}
+	assets.response = &nodev1.GetPodAssetsResponse{Template: download(server, "/first", first)}
+	if err := loader.load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	if content, _ := os.ReadFile(filepath.Join(dir, "world", "level.dat")); string(content) != "v1" {
+		t.Errorf("level.dat = %q", content)
+	}
+}
+
+// What a push stores is what the next volume starts from.
+func TestAPushedServerLoadsIntoAnEmptyVolumeAsItWas(t *testing.T) {
+	agent, _, received, _ := startAgent(t, true, true)
+	region := strings.Repeat("0123456789abcdef", 1<<16)
+	for name, content := range map[string]string{"world/region/r.0.0.mca": region, "world/empty.dat": ""} {
+		if err := writeFile(agent.Data, name, strings.NewReader(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := agent.Data.MkdirAll("world/datapacks", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := shutDown(t, agent); err != nil {
+		t.Fatal(err)
+	}
+	server := storage(t, map[string][]byte{"/pushed": received.last()})
+	root, dir := dataRoot(t)
+	loader := &Loader{Assets: &fakeAssets{&nodev1.GetPodAssetsResponse{Template: download(server, "/pushed", received.last())}},
+		HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 30, Logger: quiet(), Pause: noPause}
+
+	if err := loader.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	for name, want := range map[string]string{"world/region/r.0.0.mca": region, "world/empty.dat": "", "world/level.dat": "level", "plugins/Essentials.jar": "group"} {
+		if got, err := root.ReadFile(name); err != nil || string(got) != want {
+			t.Errorf("%s: %d bytes, %v; want %d bytes", name, len(got), err, len(want))
+		}
+	}
+	if info, err := os.Stat(filepath.Join(dir, "world", "datapacks")); err != nil || !info.IsDir() {
+		t.Errorf("the empty directory did not come back: %v", err)
+	}
+}
+
 func TestATamperedTemplateLeavesNothingBehind(t *testing.T) {
 	template := archive(t, entry{name: "world/level.dat", typeflag: tar.TypeReg, content: "v1"})
 	server := storage(t, map[string][]byte{"/t": template})
@@ -133,7 +250,7 @@ func TestATamperedTemplateLeavesNothingBehind(t *testing.T) {
 	tampered := download(server, "/t", template)
 	tampered.Sha256 = sum([]byte("something else"))
 	loader := &Loader{Assets: &fakeAssets{&nodev1.GetPodAssetsResponse{Template: tampered}}, HTTP: server.Client(), Data: root,
-		Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet()}
+		Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(), Pause: noPause}
 	// One attempt; Run would retry until its context ends.
 	err := loader.load(context.Background())
 
@@ -148,7 +265,7 @@ func TestATamperedTemplateLeavesNothingBehind(t *testing.T) {
 func TestBundlePathsMustStayInside(t *testing.T) {
 	root, _ := dataRoot(t)
 	loader := &Loader{Assets: &fakeAssets{&nodev1.GetPodAssetsResponse{Artifacts: []*nodev1.BundleArtifact{{Path: "../escape.jar"}}}},
-		Data: root, Profile: paper(t), Logger: quiet()}
+		Data: root, Profile: paper(t), Logger: quiet(), Pause: noPause}
 
 	if err := loader.Run(context.Background()); !errors.Is(err, ErrUnsafe) {
 		t.Errorf("Run = %v", err)
@@ -168,13 +285,22 @@ func TestPermanentFailuresAreNotRetried(t *testing.T) {
 	tampered := download(server, "/t", template)
 	tampered.Sha256 = sum([]byte("other"))
 	refusing := &refusingAssets{}
+	// A stored template that nothing can unpack stays that way: the hash proves it arrived as it was uploaded.
+	notGzip, notTar, cut := []byte("no archive at all"), gzipped(t, []byte("no tar")), template[:len(template)/2]
+	broken := storage(t, map[string][]byte{"/not-gzip": notGzip, "/not-tar": notTar, "/cut": cut})
+	unpackable := func(objectPath string, content []byte) AssetSource {
+		return &fakeAssets{&nodev1.GetPodAssetsResponse{Template: download(broken, objectPath, content)}}
+	}
 	for name, assets := range map[string]AssetSource{
 		"refused token":     refusing,
 		"tampered template": &fakeAssets{&nodev1.GetPodAssetsResponse{Template: tampered}},
+		"not gzipped":       unpackable("/not-gzip", notGzip),
+		"no tar inside":     unpackable("/not-tar", notTar),
+		"uploaded cut off":  unpackable("/cut", cut),
 	} {
 		t.Run(name, func(t *testing.T) {
 			root, _ := dataRoot(t)
-			loader := &Loader{Assets: assets, HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet()}
+			loader := &Loader{Assets: assets, HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(), Pause: noPause}
 			ctx, cancel := context.WithTimeout(context.Background(), patience)
 			defer cancel()
 
@@ -187,6 +313,123 @@ func TestPermanentFailuresAreNotRetried(t *testing.T) {
 	}
 	if refusing.calls != 1 {
 		t.Errorf("a refused token was asked again %d times", refusing.calls-1)
+	}
+}
+
+// flakyAssets is away for a while, as a gateway that restarts or a read model that is missing (D-0122).
+type flakyAssets struct {
+	fakeAssets
+	away int
+}
+
+func (f *flakyAssets) GetPodAssets(ctx context.Context, in *nodev1.GetPodAssetsRequest, opts ...grpc.CallOption) (*nodev1.GetPodAssetsResponse, error) {
+	if f.away > 0 {
+		f.away--
+		return nil, status.Error(codes.Unavailable, "template of smp: not there yet")
+	}
+	return f.fakeAssets.GetPodAssets(ctx, in, opts...)
+}
+
+// brokenOnce cuts the first download off in the middle.
+type brokenOnce struct {
+	http.RoundTripper
+	cut bool
+}
+
+func (b *brokenOnce) RoundTrip(request *http.Request) (*http.Response, error) {
+	response, err := b.RoundTripper.RoundTrip(request)
+	if err == nil && !b.cut {
+		b.cut = true
+		response.Body = io.NopCloser(io.MultiReader(io.LimitReader(response.Body, 20), failingReader{}))
+	}
+	return response, err
+}
+
+type failingReader struct{}
+
+func (failingReader) Read([]byte) (int, error) { return 0, io.ErrUnexpectedEOF }
+
+func TestOutagesAreWaitedOut(t *testing.T) {
+	template := archive(t, entry{name: "world/level.dat", typeflag: tar.TypeReg, content: "v1"})
+	server := storage(t, map[string][]byte{"/t": template})
+	root, dir := dataRoot(t)
+	assets := &flakyAssets{fakeAssets{&nodev1.GetPodAssetsResponse{Template: download(server, "/t", template)}}, 2}
+	var pauses []time.Duration
+	loader := &Loader{
+		Assets: assets, HTTP: &http.Client{Transport: &brokenOnce{RoundTripper: http.DefaultTransport}}, Data: root,
+		Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(),
+		Pause: func(_ context.Context, d time.Duration) error {
+			pauses = append(pauses, d)
+			return nil
+		},
+	}
+
+	if err := loader.Run(context.Background()); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if content, _ := os.ReadFile(filepath.Join(dir, "world", "level.dat")); string(content) != "v1" {
+		t.Errorf("level.dat = %q", content)
+	}
+	if want := []time.Duration{time.Second, 2 * time.Second, 4 * time.Second}; !slices.Equal(pauses, want) {
+		t.Errorf("paused %v, want %v", pauses, want)
+	}
+}
+
+func TestLoadingEndsWithItsTime(t *testing.T) {
+	root, _ := dataRoot(t)
+	loader := &Loader{Assets: &flakyAssets{away: 100}, Data: root, Profile: paper(t), Logger: quiet(),
+		Pause: func(context.Context, time.Duration) error { return context.DeadlineExceeded }}
+
+	err := loader.Run(context.Background())
+
+	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "not there yet") {
+		t.Errorf("Run = %v; it must say what it waited for", err)
+	}
+}
+
+// Without its overlays a backend would run without online-mode=false and the forwarding check.
+func TestATemplateThatCannotBePatchedFailsTheStartUntilAnotherOneComes(t *testing.T) {
+	unreadable := archive(t, entry{name: "spigot.yml", typeflag: tar.TypeReg, content: "settings: [not, a, mapping]\n"})
+	repaired := archive(t, entry{name: "spigot.yml", typeflag: tar.TypeReg, content: "settings:\n  bungeecord: false\n"})
+	server := storage(t, map[string][]byte{"/t": unreadable, "/repaired": repaired})
+	root, _ := dataRoot(t)
+	assets := &fakeAssets{&nodev1.GetPodAssetsResponse{Template: download(server, "/t", unreadable)}}
+	loader := &Loader{Assets: assets, HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(), Pause: noPause}
+
+	for range 2 {
+		if err := loader.Run(context.Background()); !errors.Is(err, ErrPermanent) {
+			t.Errorf("Run = %v", err)
+		}
+	}
+
+	assets.response = &nodev1.GetPodAssetsResponse{Template: download(server, "/repaired", repaired)}
+	if err := loader.Run(context.Background()); err != nil {
+		t.Errorf("no server ever ran, yet the repaired template did not come in: %v", err)
+	}
+}
+
+// No template may replace unsaved play (D-0320), so one broken file must not keep it from ever starting again.
+func TestASettingsFileAServerLeftBrokenIsSetAside(t *testing.T) {
+	root, _ := dataRoot(t)
+	loader := &Loader{Assets: &fakeAssets{&nodev1.GetPodAssetsResponse{}}, Data: root, Profile: paper(t), Logger: quiet(), Pause: noPause}
+	if err := loader.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	const broken = "settings:\n\tcut off"
+	if err := writeFile(root, "spigot.yml", strings.NewReader(broken)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := loader.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	if patched, err := root.ReadFile("spigot.yml"); err != nil || !strings.Contains(string(patched), "bungeecord: true") {
+		t.Errorf("spigot.yml = %q, %v", patched, err)
+	}
+	if kept, err := root.ReadFile("spigot.yml.broken"); err != nil || string(kept) != broken {
+		t.Errorf("the broken file was not kept: %q, %v", kept, err)
 	}
 }
 
@@ -225,7 +468,7 @@ func TestBundleFilesTheCatalogDroppedAreRemoved(t *testing.T) {
 		{Path: "plugins/ViaVersion.jar", Download: download(server, "/jar", jar)},
 		{Path: "plugins/OldPlugin.jar", Download: download(server, "/jar", jar)},
 	}}}
-	loader := &Loader{Assets: assets, HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet()}
+	loader := &Loader{Assets: assets, HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(), Pause: noPause}
 	if err := loader.load(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -243,6 +486,31 @@ func TestBundleFilesTheCatalogDroppedAreRemoved(t *testing.T) {
 	}
 }
 
+// A plugin that left OgCloud's bundle may come back as one the owner chose.
+func TestAFileTheNewTemplateBringsIsNotTakenForAnOldBundleFile(t *testing.T) {
+	jar := []byte("via")
+	template := archive(t, entry{name: "plugins/ViaVersion.jar", typeflag: tar.TypeReg, content: "the owner's"})
+	server := storage(t, map[string][]byte{"/jar": jar, "/t": template})
+	root, dir := dataRoot(t)
+	assets := &fakeAssets{&nodev1.GetPodAssetsResponse{Artifacts: []*nodev1.BundleArtifact{
+		{Path: "plugins/ViaVersion.jar", Download: download(server, "/jar", jar)},
+	}}}
+	loader := &Loader{Assets: assets, HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(), Pause: noPause}
+	if err := loader.load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	markSaved(t, root)
+
+	assets.response = &nodev1.GetPodAssetsResponse{Template: download(server, "/t", template)}
+	if err := loader.load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	if content, _ := os.ReadFile(filepath.Join(dir, "plugins", "ViaVersion.jar")); string(content) != "the owner's" {
+		t.Errorf("the template's plugin became %q", content)
+	}
+}
+
 func TestLinksOnAVolumeCannotRedirectWrites(t *testing.T) {
 	jar := []byte("ogcloud")
 	server := storage(t, map[string][]byte{"/jar": jar})
@@ -253,7 +521,7 @@ func TestLinksOnAVolumeCannotRedirectWrites(t *testing.T) {
 	}
 	loader := &Loader{Assets: &fakeAssets{&nodev1.GetPodAssetsResponse{Artifacts: []*nodev1.BundleArtifact{
 		{Path: "plugins/ogcloud.jar", Download: download(server, "/jar", jar)},
-	}}}, HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet()}
+	}}}, HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(), Pause: noPause}
 
 	if err := loader.load(context.Background()); err == nil {
 		t.Error("a link out of the volume was followed")

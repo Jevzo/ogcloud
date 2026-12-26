@@ -5,6 +5,9 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -45,7 +48,7 @@ func TestPodTokensAreReviewedOnceUntilTheyExpire(t *testing.T) {
 	}, &calls), "ogcloud-gateway", func() time.Time { return now })
 	token := podToken(start.Add(time.Minute))
 
-	identity, err := reviewer.Review(context.Background(), token)
+	identity, err := reviewer.Review(context.Background(), token, always)
 	if err != nil {
 		t.Fatalf("Review: %v", err)
 	}
@@ -53,12 +56,105 @@ func TestPodTokensAreReviewedOnceUntilTheyExpire(t *testing.T) {
 	if identity != want {
 		t.Errorf("identity = %+v", identity)
 	}
-	if _, err := reviewer.Review(context.Background(), token); err != nil || calls != 1 {
+	if _, err := reviewer.Review(context.Background(), token, always); err != nil || calls != 1 {
 		t.Errorf("cached review: calls %d, err %v", calls, err)
 	}
 	now = start.Add(time.Minute)
-	if _, err := reviewer.Review(context.Background(), token); err != nil || calls != 2 {
+	if _, err := reviewer.Review(context.Background(), token, always); err != nil || calls != 2 {
 		t.Errorf("after expiry: calls %d, err %v", calls, err)
+	}
+}
+
+// A pod's server and its template agent present the same token at the same moment.
+func TestConcurrentReviewsOfOneTokenShareARequest(t *testing.T) {
+	const callers = 8
+	var calls atomic.Int32
+	answer := make(chan struct{})
+	client := fake.NewClientset()
+	client.PrependReactor("create", "tokenreviews", func(k8stesting.Action) (bool, runtime.Object, error) {
+		calls.Add(1)
+		<-answer
+		return true, &authenticationv1.TokenReview{Status: authenticationv1.TokenReviewStatus{
+			Authenticated: true, Audiences: []string{"ogcloud-gateway"},
+			User: authenticationv1.UserInfo{Username: "system:serviceaccount:ogcloud-servers:game"},
+		}}, nil
+	})
+	reviewer := NewReviewer(client, "ogcloud-gateway", func() time.Time { return start })
+
+	impatient, cancel := context.WithCancel(context.Background())
+	gaveUp := make(chan error)
+	go func() {
+		_, err := reviewer.Review(impatient, "token", always)
+		gaveUp <- err
+	}()
+	cancel()
+	if err := <-gaveUp; !errors.Is(err, context.Canceled) {
+		t.Errorf("the impatient caller got %v", err)
+	}
+	results := make(chan error)
+	for range callers {
+		go func() {
+			_, err := reviewer.Review(context.Background(), "token", always)
+			results <- err
+		}()
+	}
+	close(answer)
+
+	for range callers {
+		if err := <-results; err != nil {
+			t.Errorf("Review: %v", err)
+		}
+	}
+	if calls.Load() != 1 {
+		t.Errorf("calls = %d, want 1", calls.Load())
+	}
+}
+
+// With client-go's own limit of 5 a second, 300 nodes that lost their gateway wait a minute to come back.
+func TestTheClientDoesNotLimitItself(t *testing.T) {
+	kubeconfig := filepath.Join(t.TempDir(), "kubeconfig")
+	content := `{"apiVersion":"v1","kind":"Config","current-context":"c","clusters":[{"name":"c","cluster":` +
+		`{"server":"http://127.0.0.1:1"}}],"contexts":[{"name":"c","context":{"cluster":"c","user":"u"}}],"users":[{"name":"u"}]}`
+	if err := os.WriteFile(kubeconfig, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	client, err := NewClient(kubeconfig)
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+	if limiter := client.AuthenticationV1().RESTClient().GetRateLimiter(); limiter != nil {
+		t.Errorf("the client allows %v requests a second", limiter.QPS())
+	}
+}
+
+func always() bool { return true }
+
+func TestOnlyReviewsThatReachTheAPIServerAreAdmittedFirst(t *testing.T) {
+	calls, asked, admitted := 0, 0, true
+	reviewer := NewReviewer(reviewing(authenticationv1.TokenReviewStatus{
+		Authenticated: true, Audiences: []string{"ogcloud-gateway"},
+		User: authenticationv1.UserInfo{Username: "system:serviceaccount:ogcloud-servers:game"},
+	}, &calls), "ogcloud-gateway", func() time.Time { return start })
+	admit := func() bool {
+		asked++
+		return admitted
+	}
+
+	for range 3 {
+		if _, err := reviewer.Review(context.Background(), "known", admit); err != nil {
+			t.Fatalf("Review: %v", err)
+		}
+	}
+	admitted = false
+	if _, err := reviewer.Review(context.Background(), "invented", admit); !errors.Is(err, ErrTooManyReviews) {
+		t.Errorf("a review that was not admitted: %v", err)
+	}
+	if _, err := reviewer.Review(context.Background(), "known", admit); err != nil {
+		t.Errorf("the known token: %v", err)
+	}
+	if calls != 1 || asked != 2 {
+		t.Errorf("%d requests after asking %d times, want 1 and 2", calls, asked)
 	}
 }
 
@@ -73,7 +169,7 @@ func TestVerdictsAreCachedForAtMostTwoMinutes(t *testing.T) {
 
 	for _, at := range []time.Duration{0, time.Minute, 2 * time.Minute} {
 		now = start.Add(at)
-		if _, err := reviewer.Review(context.Background(), token); err != nil {
+		if _, err := reviewer.Review(context.Background(), token, always); err != nil {
 			t.Fatalf("Review: %v", err)
 		}
 	}
@@ -95,7 +191,7 @@ func TestRefusedTokensAndNonServiceAccountsAreUnauthenticated(t *testing.T) {
 			calls := 0
 			reviewer := NewReviewer(reviewing(status, &calls), "ogcloud-gateway", func() time.Time { return start })
 			for range 2 {
-				if _, err := reviewer.Review(context.Background(), "token"); !errors.Is(err, ErrUnauthenticated) {
+				if _, err := reviewer.Review(context.Background(), "token", always); !errors.Is(err, ErrUnauthenticated) {
 					t.Errorf("got %v", err)
 				}
 			}

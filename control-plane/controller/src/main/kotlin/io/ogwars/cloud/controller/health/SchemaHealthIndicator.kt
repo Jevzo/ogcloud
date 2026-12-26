@@ -12,7 +12,7 @@ class SchemaHealthIndicator(
 ) : HealthIndicator {
     override fun health(): Health {
         val applied = probe.appliedVersion()
-        val builder = if ((applied ?: 0) >= probe.requiredVersion) Health.up() else Health.outOfService()
+        val builder = if (probe.isReached(applied)) Health.up() else Health.outOfService()
         return builder.withDetail("required", probe.requiredVersion).withDetail("applied", applied ?: "none").build()
     }
 }

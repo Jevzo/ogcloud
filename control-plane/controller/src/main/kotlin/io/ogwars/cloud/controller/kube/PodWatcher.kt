@@ -3,6 +3,7 @@ package io.ogwars.cloud.controller.kube
 import io.ogwars.cloud.controller.config.PodProperties
 import io.ogwars.cloud.controller.leader.LeaderService
 import io.ogwars.cloud.controller.lifecycle.LifecycleService
+import io.ogwars.cloud.controller.lifecycle.UnsavedWorlds
 import io.ogwars.cloud.domain.audit.Actor
 import io.fabric8.kubernetes.api.model.Node
 import io.fabric8.kubernetes.api.model.Pod
@@ -13,6 +14,11 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import java.time.Duration
 
+/** The game servers' pods as the leader last saw them: cheap to ask, a moment behind [PodGateway.list]. */
+fun interface ObservedPods {
+    fun current(): List<Pod>
+}
+
 /**
  * Drives the lifecycle from Kubernetes on the leader: pod status changes become transitions, finished bare pods are
  * deleted, and servers on a node that gets cordoned start draining.
@@ -22,10 +28,15 @@ class PodWatcher(
     private val client: KubernetesClient,
     private val settings: PodProperties,
     private val lifecycle: LifecycleService,
+    private val unsaved: UnsavedWorlds,
     private val pods: PodGateway,
-) : LeaderService {
+) : LeaderService,
+    ObservedPods {
     private val log = LoggerFactory.getLogger(javaClass)
+
+    @Volatile
     private var podInformer: SharedIndexInformer<Pod>? = null
+
     private var nodeInformer: SharedIndexInformer<Node>? = null
 
     @Synchronized
@@ -37,7 +48,13 @@ class PodWatcher(
                     settings.namespace,
                 ).withLabel(PodLabels.MANAGED_BY, PodLabels.CONTROLLER_NAME)
         podInformer = podsOfServers.inform(PodHandler(), RESYNC.toMillis())
-        nodeInformer = client.nodes().inform(NodeHandler(), RESYNC.toMillis())
+        try {
+            nodeInformer = client.nodes().inform(NodeHandler(), RESYNC.toMillis())
+        } catch (e: Exception) {
+            // The gate starts this service again; an informer left behind would go on beside the next one.
+            stopLeading()
+            throw e
+        }
     }
 
     @Synchronized
@@ -47,6 +64,12 @@ class PodWatcher(
         podInformer = null
         nodeInformer = null
     }
+
+    override fun current(): List<Pod> =
+        podInformer
+            ?.store
+            ?.list()
+            .orEmpty()
 
     private fun apply(
         observation: PodObservation?,
@@ -68,13 +91,18 @@ class PodWatcher(
         }
     }
 
+    private fun noteUnsaved(
+        pod: Pod,
+        gone: Boolean,
+    ) {
+        val reason = PodObservation.unsavedReason(pod, gone) ?: return
+        val groupId = PodObservation.groupId(pod) ?: return
+        val serverId = PodObservation.serverId(pod) ?: return
+        guarded(pod.metadata.name) { unsaved.ended(groupId, serverId, reason) }
+    }
+
     private fun drainServersOn(node: String) {
-        val onNode =
-            podInformer
-                ?.store
-                ?.list()
-                .orEmpty()
-                .filter { it.spec?.nodeName == node }
+        val onNode = current().filter { it.spec?.nodeName == node }
         log.info("Node {} was cordoned; draining {} servers", node, onNode.size)
         onNode.forEach { pod ->
             val serverId = PodObservation.serverId(pod) ?: return@forEach
@@ -95,17 +123,26 @@ class PodWatcher(
     }
 
     private inner class PodHandler : ResourceEventHandler<Pod> {
-        override fun onAdd(pod: Pod) = apply(PodObservation.of(pod), pod)
+        override fun onAdd(pod: Pod) = seen(pod)
 
         override fun onUpdate(
             old: Pod,
             pod: Pod,
-        ) = apply(PodObservation.of(pod), pod)
+        ) = seen(pod)
+
+        private fun seen(pod: Pod) {
+            noteUnsaved(pod, gone = false)
+            apply(PodObservation.of(pod), pod)
+        }
 
         override fun onDelete(
             pod: Pod,
             deletedFinalStateUnknown: Boolean,
-        ) = apply(PodObservation.deleted(pod), pod)
+        ) {
+            // An old state says nothing about a push that may have finished since.
+            if (!deletedFinalStateUnknown) noteUnsaved(pod, gone = true)
+            apply(PodObservation.deleted(pod), pod)
+        }
     }
 
     private inner class NodeHandler : ResourceEventHandler<Node> {

@@ -22,10 +22,16 @@ import org.bukkit.entity.Player
  * locator bar of a whole team on each change to it: with 80 players, one join held the server thread for seconds.
  */
 internal fun packetTeams(
+    folia: Boolean,
     send: (Player, TeamChange) -> Unit = { player, change ->
         PacketEvents.getAPI().playerManager.sendPacket(player, change.packet())
     },
-) = PacketTeams(Player::getUniqueId, send)
+) = PacketTeams(
+    Player::getUniqueId,
+    // The viewer's own scoreboard, as plugins give players boards of their own; no game has teams on Folia.
+    inGameTeam = { viewer, entry -> !folia && viewer.scoreboard.getEntryTeam(entry) != null },
+    send,
+)
 
 // Packets that only change members carry no team look.
 private val NO_INFO: ScoreBoardTeamInfo? = null
@@ -36,7 +42,6 @@ private fun TeamChange.packet(): WrapperPlayServerTeams =
         is TeamChange.Create -> WrapperPlayServerTeams(team, TeamMode.CREATE, info(team, look), entry)
         is TeamChange.Update -> WrapperPlayServerTeams(team, TeamMode.UPDATE, info(team, look))
         is TeamChange.Join -> WrapperPlayServerTeams(team, TeamMode.ADD_ENTITIES, NO_INFO, entry)
-        is TeamChange.Leave -> WrapperPlayServerTeams(team, TeamMode.REMOVE_ENTITIES, NO_INFO, entry)
         is TeamChange.Remove -> WrapperPlayServerTeams(team, TeamMode.REMOVE, NO_INFO)
     }
 

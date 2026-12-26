@@ -57,7 +57,8 @@ class VanillaNode(
 
     // Only the server thread starts and ends ticks.
     private var tickStart = 0L
-    private val tablist = TeamTablist(players, vanillaTeams(), pod.texts) { runtime.permissions.rank(it) }
+    private var tickCount = 0L
+    private val tablist = TeamTablist(players, vanillaTeams(server), pod.texts) { runtime.permissions.rank(it) }
     private val npcs = pod.npcHub(VanillaNpcPackets()) { runtime }
     private val npcTracker = VanillaNpcTracker(server, players, npcs)
     val runtime: ServerRuntime =
@@ -129,6 +130,7 @@ class VanillaNode(
     override fun tickEnded() {
         ticks.record((System.nanoTime() - tickStart) / NANOS_PER_MILLI)
         guard.run("the NPC tracker", npcTracker::tick)
+        if (++tickCount % SETTLE_TICKS == 0L) guard.run("the rank tablist", tablist::settle)
     }
 
     override fun joined(player: ServerPlayer) =
@@ -227,6 +229,9 @@ class VanillaNode(
 
     companion object {
         private const val NANOS_PER_MILLI = 1_000_000.0
+
+        // A second.
+        private const val SETTLE_TICKS = 20L
 
         // Both loaders log through the SLF4J Minecraft ships.
         private val log = LoggerFactory.getLogger("OgCloud")

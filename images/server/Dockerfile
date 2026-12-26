@@ -3,7 +3,7 @@
 # JVM flags.
 
 # Temurin's JRE on Ubuntu; its shell runs the entrypoint (D-0128).
-FROM eclipse-temurin:25.0.5_8-jre-noble@sha256:a98128a57de944a72bd31fbc79b898edd5a5864d3652071d5bbd2160ab7d7dce AS base
+FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:e1f573688f5faf6da5726c0edc3a52bfd8b160f512532ba3aa5a37a79d5c9ffb AS base
 ARG SERVER_URL
 ARG SERVER_SHA256
 ARG SERVER_SOURCE

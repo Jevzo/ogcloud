@@ -108,6 +108,11 @@ func CrashLoopPaused(groupId string) string {
 	return "crashloop:paused:" + groupId
 }
 
+// UnsavedWorld returns the key unsaved-world:{groupId:group}. The STATIC server that ended without saving its files; no ttl, the group's next push or its purge clears it (D-0320).
+func UnsavedWorld(groupId string) string {
+	return "unsaved-world:" + groupId
+}
+
 // RotatedRefreshToken returns the key oauth:rotated:{tokenHash:string}. A rotated refresh token, by SHA-256 hex, with its authorization and when it was swapped; it expires with the token (D-0090, D-0312).
 func RotatedRefreshToken(tokenHash string) string {
 	return "oauth:rotated:" + tokenHash

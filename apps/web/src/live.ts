@@ -4,11 +4,11 @@ import {
   ApiConnectionContext,
   callOptions,
 } from "@ogcloud/api-client/react";
-import { useQueryClient } from "@tanstack/react-query";
-import { useContext, useEffect, useState } from "react";
+import { onlineManager, useQueryClient } from "@tanstack/react-query";
+import { useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { invalidatePaths } from "./queries.ts";
 
-export type LiveState = "connecting" | "connected" | "reconnecting";
+export type LiveState = "connecting" | "connected" | "reconnecting" | "offline";
 
 /** An alert as the event stream sends it; its type comes from the contract (D-0011). */
 export type Alert = AlertEvent;
@@ -58,6 +58,7 @@ async function openStream(connection: ApiConnection): Promise<EventSource> {
 /**
  * Keeps one event stream open while the app runs: each stream needs a fresh single-use ticket, ends after 30 minutes
  * and is reopened with a growing pause after failures; delivery is at most once, so reconnects refetch (D-0105).
+ * A browser that goes offline closes it and opens a new one as soon as it is back.
  */
 export function useLiveEvents(
   enabled: boolean,
@@ -69,8 +70,12 @@ export function useLiveEvents(
     enabled ? "connecting" : "connected",
   );
 
+  const online = useSyncExternalStore(onlineManager.subscribe, () =>
+    onlineManager.isOnline(),
+  );
+
   useEffect(() => {
-    if (connection === null || !enabled) return;
+    if (connection === null || !enabled || !online) return;
     let stopped = false;
     let source: EventSource | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -119,8 +124,9 @@ export function useLiveEvents(
       stopped = true;
       clearTimeout(timer);
       source?.close();
+      setState("reconnecting");
     };
-  }, [connection, client, enabled, onAlert]);
+  }, [connection, client, enabled, online, onAlert]);
 
-  return state;
+  return online ? state : "offline";
 }

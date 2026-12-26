@@ -32,7 +32,7 @@ func All() []Profile {
 		{ID: "folia-26.3", Platform: PlatformFolia, Role: RoleBackend, Version: "26.3", Protocol: 777, JavaVersion: 25},
 		{ID: "fabric-26.3", Platform: PlatformFabric, Role: RoleBackend, Version: "26.3", Protocol: 777, JavaVersion: 25},
 		{ID: "neoforge-26.3", Platform: PlatformNeoForge, Role: RoleBackend, Version: "26.3", Protocol: 777, JavaVersion: 25},
-		{ID: "velocity-4.3.0", Platform: PlatformVelocity, Role: RoleProxy, Version: "4.3.0", Protocol: 0, JavaVersion: 25},
+		{ID: "velocity", Platform: PlatformVelocity, Role: RoleProxy, Version: "4.4.1", Protocol: 0, JavaVersion: 25},
 	}
 }
 

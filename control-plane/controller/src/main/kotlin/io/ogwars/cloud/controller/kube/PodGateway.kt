@@ -47,6 +47,9 @@ interface PodGateway {
     /** Every server pod, read fresh from the API server rather than an informer cache. */
     fun list(): List<Pod>
 
+    /** The group's pods, terminating ones included, read fresh like [list]. */
+    fun listOf(groupId: GroupId): List<Pod>
+
     /** The controller's volume claims in the game namespace (STATIC groups). */
     fun listVolumeClaims(): List<PersistentVolumeClaim>
 
@@ -111,6 +114,12 @@ class FabricPodGateway(
 
     override fun list(): List<Pod> = pods().withLabel(PodLabels.MANAGED_BY, PodLabels.CONTROLLER_NAME).list().items
 
+    override fun listOf(groupId: GroupId): List<Pod> =
+        pods()
+            .withLabels(mapOf(PodLabels.MANAGED_BY to PodLabels.CONTROLLER_NAME, PodLabels.GROUP to groupId.value))
+            .list()
+            .items
+
     override fun listVolumeClaims(): List<PersistentVolumeClaim> =
         client
             .persistentVolumeClaims()
@@ -132,8 +141,7 @@ class FabricPodGateway(
             .withLabel(PodLabels.SERVER_ID, serverId.toString())
             .list()
             .items
-            .firstNotNullOfOrNull { it.metadata.labels?.get(PodLabels.GROUP) }
-            ?.let { runCatching { GroupId(it) }.getOrNull() }
+            .firstNotNullOfOrNull(PodObservation::groupId)
 
     private fun pods() = client.pods().inNamespace(settings.namespace)
 

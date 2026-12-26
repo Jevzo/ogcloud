@@ -6,14 +6,16 @@ previous version on k3d, upgrades it to the checkout and runs the end-to-end sui
 
 ## Before you start
 
-1. Take a PostgreSQL backup, because migrations cannot be undone:
+1. Take a PostgreSQL backup, because migrations cannot be undone. It needs `backup.enabled`; without it there is no way
+   back. Note the time: it is what a restore goes back to.
 
    ```sh
-   kubectl -n ogcloud apply -f - <<EOF
+   backup=before-upgrade-$(date -u +%Y%m%d%H%M)
+   kubectl -n ogcloud create -f - <<EOF
    apiVersion: postgresql.cnpg.io/v1
    kind: Backup
    metadata:
-     name: before-upgrade
+     name: $backup
    spec:
      cluster:
        name: ogcloud-postgres
@@ -21,7 +23,8 @@ previous version on k3d, upgrades it to the checkout and runs the end-to-end sui
      pluginConfiguration:
        name: barman-cloud.cloudnative-pg.io
    EOF
-   kubectl -n ogcloud wait --for=jsonpath='{.status.phase}'=completed backup/before-upgrade --timeout=15m
+   kubectl -n ogcloud wait --for=jsonpath='{.status.phase}'=completed "backup/$backup" --timeout=15m
+   date -u +%Y-%m-%dT%H:%M:%SZ
    ```
 
 2. Make sure your copy of `mise run backup:root-key` is current. It changes only when bootstrap adds root keys or
@@ -78,8 +81,8 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
 
 ## OgCloud
 
-- The API runs the Flyway migrations when it starts (D-0009). The controller stays unready until the schema has the
-  version it was built for, so it never runs against an old schema.
+- The API runs the Flyway migrations when it starts (D-0009). A new controller stays unready, reads no events
+  and does not campaign to lead until the schema has the version it was built for, so it never runs against an old schema.
 - Every release brings new plugins, whose version is the release's, so the controller replaces each profile's servers
   through a rollout job (D-0079); the replacements also run the release's server images.
 - Upgrading from 2.0.0-alpha.1 or older moves every in-game text from `&` colour codes to the tag format (D-0200,
@@ -113,6 +116,13 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
   - `GET /api/v1/jobs/{id}` and `GET /api/v1/groups/{id}/crash-loop` are gone; the job list and the overview say the
     same. A group's active template is in its template list alone, runtime artifacts lose their download address, and
     resuming a crash-looping group or asking for a link code answers without a body.
+- Upgrading from 2.0.0-alpha.12 or older renames the proxies' runtime profile from `velocity-4.3.0` to `velocity` (D-0338).
+  Migration V8 moves the groups. The new gateway no longer knows the proxies that already run, so they lose their
+  connection to it and are replaced; their players are disconnected, and nobody can join for two or three minutes. Scripts
+  that create proxy groups name the new profile.
+- Upgrading from 2.0.0-alpha.12 or older: a STATIC group's volume carries no note yet that its files were saved, so its
+  next server keeps the files even if another template was chosen meanwhile (D-0320), and what it saves when it stops
+  becomes the active version. Choose the other template again after that.
 - Upgrading a k3s install (`deploy/k3s/install.sh`) from 2.0.0-alpha.10 or older: Traefik's and the load balancer's
   Services no longer open node ports, which answered from the internet past `ufw` (D-0290). Kubernetes keeps the ports
   a Service already has, so close them once, after the upgrade:
@@ -127,8 +137,10 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
   Players also come under their own addresses there (D-0310), so one address may again hold 8 connections and open 10 a
   second. Where many players or bots share one, raise `loadbalancer.limits`.
 
-- Rolling the chart back with Helm is safe only if no migration ran. Otherwise, restore the backup from above as in
-  the restore drill (`mise run test:restore`).
+- Rolling the chart back with Helm is safe only if no migration ran. Otherwise, restore the backup from above into a fresh
+  install, as the restore drill does (`mise run test:restore`), with `restore.targetTime` set to the time you noted (D-0336).
+  Without it PostgreSQL replays everything up to the last moment, the migration included. The templates come back from
+  their own copies, as they were last.
 - The seed (Infisical's first admin, the Cloudflare token, the backup target's keys) is the Secret `ogcloud-seed`
   that the installer applies, never a chart value (D-0188). A release installed before that kept the seed in its
   values, so Helm's release history (`sh.helm.release.v1.ogcloud.*` in the release namespace) still holds it until

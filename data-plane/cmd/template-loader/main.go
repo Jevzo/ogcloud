@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/backoff"
 	"google.golang.org/grpc/credentials"
 
 	"github.com/jevzo/ogcloud/data-plane/pkg/command"
@@ -31,9 +32,11 @@ import (
 const (
 	component   = "template-loader"
 	loadTimeout = 10 * time.Minute
-	// Below the default 90 s grace period, which the server's own shutdown also uses.
+	// Only for an agent whose controller does not say yet: below the grace period all of them had then.
 	pushTimeout     = 80 * time.Second
 	maxExtractBytes = 64 << 30
+	// A stopping server has little time left, so a gateway that is back must be found soon.
+	reconnectDelay = 5 * time.Second
 )
 
 // version is set at build time, e.g. -ldflags "-X main.version=2.0.0".
@@ -63,7 +66,7 @@ func run(args []string) error {
 	profileID := env.String(podenv.ProfileId, "")
 	pushOnShutdown := env.Bool(podenv.PushOnShutdown, false)
 	timeouts := struct{ load, push time.Duration }{
-		env.Duration("OGCLOUD_LOAD_TIMEOUT", loadTimeout), env.Duration("OGCLOUD_PUSH_TIMEOUT", pushTimeout),
+		env.Duration("OGCLOUD_LOAD_TIMEOUT", loadTimeout), env.Duration(podenv.PushTimeout, pushTimeout),
 	}
 	if err := env.Err(); err != nil {
 		return err
@@ -90,7 +93,7 @@ func run(args []string) error {
 		defer cancel()
 		loader := &templateloader.Loader{
 			Assets: nodev1.NewTemplateAgentServiceClient(gateway), HTTP: http.DefaultClient, Data: data, Profile: profile,
-			MaxExtractBytes: maxExtractBytes, Logger: logger,
+			MaxExtractBytes: maxExtractBytes, Logger: logger, Pause: templateloader.Sleep,
 		}
 		return loader.Run(ctx)
 	}
@@ -98,6 +101,7 @@ func run(args []string) error {
 		Gateway: nodev1.NewGatewayServiceClient(gateway), Uploads: nodev1.NewTemplateAgentServiceClient(gateway),
 		HTTP: http.DefaultClient, Data: data, TmpDir: os.TempDir(), PushOnShutdown: pushOnShutdown,
 		ShutdownTimeout: timeouts.push, Version: version, Logger: logger.With(slog.Bool("pushOnShutdown", pushOnShutdown)),
+		Pause: templateloader.Sleep,
 	}
 	return agent.Run(ctx)
 }
@@ -124,6 +128,8 @@ func fetch(env *config.Source, logger *slog.Logger) error {
 
 // dial reaches the gateway over TLS from the internal CA with the pod's projected token (D-0013, D-0041).
 func dial(address, caFile, tokenFile string) (*grpc.ClientConn, error) {
+	reconnects := backoff.DefaultConfig
+	reconnects.MaxDelay = reconnectDelay
 	clientTLS, err := tlsfiles.Client(caFile, "")
 	if err != nil {
 		return nil, err
@@ -132,6 +138,7 @@ func dial(address, caFile, tokenFile string) (*grpc.ClientConn, error) {
 		grpc.WithTransportCredentials(credentials.NewTLS(clientTLS)),
 		grpc.WithPerRPCCredentials(kube.NewTokenFile(tokenFile, os.ReadFile, time.Now)),
 		sessionkeepalive.Pinging(),
+		grpc.WithConnectParams(grpc.ConnectParams{Backoff: reconnects, MinConnectTimeout: reconnectDelay}),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("gateway client: %w", err)

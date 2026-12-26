@@ -224,7 +224,8 @@
   },
   "alerts": {
     "crashLoopPaused": "{{subject}} is paused after repeated failed starts",
-    "other": "{{kind}} on {{subject}}"
+    "other": "{{kind}} on {{subject}}",
+    "saveFailed": "{{subject}} stopped without saving its files: {{reason}}"
   },
   "clients": {
     "columns": {
@@ -366,6 +367,7 @@
       "goneDescription": "It may have been deleted; recently deleted groups are listed under Groups.",
       "liveHidden": "Live servers and players show to roles that can read the overview.",
       "maintenance": "Only players with the bypass permission stay here; everyone else goes to the default group. The autoscaler leaves the group alone until maintenance ends.",
+      "saveFailed": "The last server stopped without saving its files. They are still on the group's volume, and the next server starts from them. To use another template, choose it after a server has stopped and saved.",
       "sections": "Sections",
       "settings": "Settings",
       "templates": "Templates"
@@ -559,7 +561,7 @@
     "runtime": {
       "bundle": "Bundle",
       "confirmDescription": "Its servers are replaced onto the current bundle, a batch at a time. It runs as a job under Activity.",
-      "confirmTitle": "Roll out {{id}}?",
+      "confirmTitle": "Roll out {{name}}?",
       "description": "What groups can run. A rollout replaces a runtime's servers after its bundle changed.",
       "empty": "No runtimes yet",
       "emptyDescription": "The controller fills the bundles when it starts.",
@@ -568,10 +570,9 @@
       "java": "Java",
       "profile": "Runtime",
       "rollout": "Roll out",
-      "started": "Rolling out {{id}}; follow it under Activity",
+      "started": "Rolling out {{name}}; follow it under Activity",
       "stored": "Updated",
-      "title": "Runtimes",
-      "version": "Version"
+      "title": "Runtimes"
     },
     "typed": "network"
   },
@@ -1147,6 +1148,7 @@
     "live": {
       "connected": "Live",
       "connecting": "Connecting",
+      "offline": "Offline",
       "reconnecting": "Reconnecting"
     },
     "search": "Search",

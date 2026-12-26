@@ -236,7 +236,8 @@ class PodSpecBuilder(
             .withRestartPolicy("Always")
             .withEnv(
                 identityEnv(server) +
-                    EnvVar(PodEnv.PUSH_ON_SHUTDOWN, (server.groupType == GroupType.STATIC).toString(), null),
+                    EnvVar(PodEnv.PUSH_ON_SHUTDOWN, (server.groupType == GroupType.STATIC).toString(), null) +
+                    EnvVar(PodEnv.PUSH_TIMEOUT, "${settings.pushTimeout.toSeconds()}s", null),
             ).withResources(SIDECAR_RESOURCES)
             .withSecurityContext(restricted())
             .withVolumeMounts(

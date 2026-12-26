@@ -86,6 +86,9 @@ keys:
   - name: crashLoopPaused
     pattern: crashloop:paused:{groupId:group}
     doc: Latched pause; no ttl, only an admin resume clears it.
+  - name: unsavedWorld
+    pattern: unsaved-world:{groupId:group}
+    doc: The STATIC server that ended without saving its files; no ttl, the group's next push or its purge clears it (D-0320).
   - name: rotatedRefreshToken
     pattern: oauth:rotated:{tokenHash:string}
     doc: A rotated refresh token, by SHA-256 hex, with its authorization and when it was swapped; it expires with the token (D-0090, D-0312).

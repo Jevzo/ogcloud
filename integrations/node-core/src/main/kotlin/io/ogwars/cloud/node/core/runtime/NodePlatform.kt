@@ -31,6 +31,9 @@ data class HeartbeatSample(
 interface NodePlatform {
     fun onlinePlayers(): List<OnlinePlayer>
 
+    /** Whether players can join yet. The first heartbeat waits for it, since the network sends them from then on. */
+    fun takesPlayers(): Boolean = true
+
     fun sample(): HeartbeatSample
 
     /** Whether the player holds [node], through whichever permission system is active. */

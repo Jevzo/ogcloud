@@ -6,6 +6,7 @@ import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.ImageOverride
 import io.ogwars.cloud.domain.group.ResourceSpec
 import io.ogwars.cloud.domain.group.ScalingPolicy
+import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.store.DeletedGroup
 import io.ogwars.cloud.domain.store.Revisioned
 import io.swagger.v3.oas.annotations.media.Schema
@@ -77,6 +78,8 @@ data class GroupView(
     val id: String,
     val type: GroupType,
     val settings: GroupSettings,
+    /** The profile's server software and version, e.g. Paper 26.3. */
+    val runtime: String,
     val version: Long,
 )
 
@@ -141,5 +144,6 @@ private fun Group.toView(version: Long) =
                 image = imageOverride?.let { ImageView(it.image, it.pullSecretRef) },
                 storageSize = storageSize,
             ),
+        runtime = RuntimeProfile.displayNameOf(profileId),
         version = version,
     )

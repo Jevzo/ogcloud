@@ -4,6 +4,7 @@ import io.ogwars.cloud.contracts.KafkaKeys
 import io.ogwars.cloud.contracts.events.v1.GroupUpdated
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
+import io.ogwars.cloud.contracts.events.v1.NodeBroadcast.UpdateCase
 import io.ogwars.cloud.contracts.events.v1.NpcUpdated
 import io.ogwars.cloud.contracts.events.v1.PermissionGroupUpdated
 import io.ogwars.cloud.contracts.events.v1.PlayerPermissionsUpdated
@@ -11,7 +12,13 @@ import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.messaging.EventMetadataFactory
 import io.ogwars.cloud.messaging.EventPublisher
 import io.ogwars.cloud.messaging.KafkaTopics
+import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Component
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
 
 /** `ogcloud.node.broadcast`: what the gateway fans out to nodes. Keyed by subject, so one subject's updates stay ordered. */
 interface NodeBroadcasts {
@@ -21,11 +28,26 @@ interface NodeBroadcasts {
     )
 }
 
+/**
+ * Sends each update until Kafka takes it, unless a newer one of the same subject and kind replaced it: the read models
+ * already hold the change, so no resync would tell the nodes of one that got lost.
+ */
 @Component
-class KafkaNodeBroadcasts(
+class KafkaNodeBroadcasts internal constructor(
     private val publisher: EventPublisher,
     private val metadata: EventMetadataFactory,
+    private val later: Executor,
 ) : NodeBroadcasts {
+    private val log = LoggerFactory.getLogger(javaClass)
+    private val sending = ConcurrentHashMap<Pair<String, UpdateCase>, NodeBroadcast>()
+
+    @Autowired
+    constructor(publisher: EventPublisher, metadata: EventMetadataFactory) : this(
+        publisher,
+        metadata,
+        CompletableFuture.delayedExecutor(RETRY_SECONDS, TimeUnit.SECONDS, Thread::startVirtualThread),
+    )
+
     override fun send(
         subjectId: String,
         update: NodeBroadcast.Builder.() -> Unit,
@@ -37,11 +59,26 @@ class KafkaNodeBroadcasts(
                 .setSubjectId(subjectId)
                 .apply(update)
                 .build()
-        publisher.publish(KafkaTopics.NODE_BROADCAST, subjectId, broadcast)
+        sending[broadcast.key()] = broadcast
+        publish(broadcast)
     }
+
+    private fun publish(broadcast: NodeBroadcast) {
+        publisher.publish(KafkaTopics.NODE_BROADCAST, broadcast.subjectId, broadcast).whenComplete { _, error ->
+            if (error == null) {
+                sending.remove(broadcast.key(), broadcast)
+            } else {
+                log.warn("The {} update of {} is sent again", broadcast.updateCase, broadcast.subjectId)
+                later.execute { if (sending[broadcast.key()] == broadcast) publish(broadcast) }
+            }
+        }
+    }
+
+    private fun NodeBroadcast.key() = subjectId to updateCase
 
     private companion object {
         val SYSTEM = Actor.system("controller")
+        const val RETRY_SECONDS = 5L
     }
 }
 

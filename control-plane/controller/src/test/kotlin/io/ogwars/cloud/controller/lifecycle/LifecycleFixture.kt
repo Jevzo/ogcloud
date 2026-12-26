@@ -14,6 +14,7 @@ import io.ogwars.cloud.domain.server.LifecyclePolicy
 import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.livestate.ValkeyCrashFailureStore
 import io.ogwars.cloud.livestate.ValkeyServerStateStore
+import io.ogwars.cloud.livestate.ValkeyUnsavedWorldStore
 import java.util.UUID
 
 /** The lifecycle wired on a real Valkey with recording fakes for Kubernetes and Kafka. */
@@ -26,6 +27,7 @@ class LifecycleFixture(
     val clock = MutableClock(T0)
     val servers = ValkeyServerStateStore(TestValkey.connection)
     val failures = ValkeyCrashFailureStore(TestValkey.connection)
+    val unsaved = ValkeyUnsavedWorldStore(TestValkey.connection)
     val pods = RecordingPodGateway()
     val refusals = PodRefusals()
     val events = RecordingServerEvents()
@@ -51,6 +53,8 @@ class LifecycleFixture(
         lifecycle.request(id, group.id, group.type, group.profileId, Actor.system("test"))
         return id
     }
+
+    fun server(id: UUID) = checkNotNull(servers.get(id)) { "Server $id has no record" }.value
 
     fun state(id: UUID) = servers.get(id)?.value?.state
 

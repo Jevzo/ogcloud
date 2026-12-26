@@ -48,6 +48,7 @@ export function placeholderRows<T extends { id: string }>(
 }
 const USER = `user:${ID}`;
 const PROFILE = "paper-26.3";
+const RUNTIME = "Paper 26.3";
 
 export const placeholderServer: ServerView = {
   id: ID,
@@ -55,6 +56,7 @@ export const placeholderServer: ServerView = {
   groupId: "lobby",
   groupType: "DYNAMIC",
   profileId: PROFILE,
+  runtime: RUNTIME,
   state: "RUNNING",
   stateSince: AT,
   players: 12,
@@ -69,6 +71,7 @@ export const placeholderGroupOverview: GroupOverview = {
   type: "DYNAMIC",
   maintenance: false,
   crashLoopPaused: false,
+  saveFailed: false,
   running: 2,
   pending: 0,
   players: 12,
@@ -79,6 +82,7 @@ export const placeholderGroup: GroupView = {
   id: "lobby",
   type: "DYNAMIC",
   settings: { ...newGroupSettings("DYNAMIC", []), profileId: PROFILE },
+  runtime: RUNTIME,
   version: 0,
 };
 
@@ -214,6 +218,7 @@ export const placeholderTemplate: TemplateVersionView = {
 
 export const placeholderRuntime: RuntimeProfileView = {
   id: PROFILE,
+  name: RUNTIME,
   platform: "PAPER",
   role: "BACKEND",
   version: "26.3",

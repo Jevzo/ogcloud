@@ -74,7 +74,7 @@ export function ServerDrawer({
         <GroupLink id={server.groupId} />
       </DetailRow>
       <DetailRow label={t("servers.detail.profile")}>
-        <span className="font-mono text-mono">{server.profileId}</span>
+        {server.runtime}
       </DetailRow>
       <DetailRow label={t("servers.columns.heartbeat")}>
         <Ago at={server.lastHeartbeatAt} className="" />

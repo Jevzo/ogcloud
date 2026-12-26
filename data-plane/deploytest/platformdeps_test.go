@@ -35,6 +35,8 @@ type platformDeps struct {
 		Version    string         `yaml:"version"`
 		Values     map[string]any `yaml:"values"`
 		Targets    map[string]any `yaml:"targets"`
+		// The release's name where a target needs another than Name.
+		Names map[string]string `yaml:"names"`
 	} `yaml:"charts"`
 }
 
@@ -146,6 +148,33 @@ func TestTraefikKeepsClientAddressesAndOpensNoNodePortsOnK3s(t *testing.T) {
 	}
 }
 
+// kube-hetzner (3.4.0, init.tf) deletes these HelmCharts whenever one of its add-ons changes, and k3s then uninstalls
+// the release; nothing would bring it back.
+func TestNoChartOnHetznerHasANameKubeHetznerDeletes(t *testing.T) {
+	for _, chart := range loadPlatformDeps(t).Charts {
+		name := chart.Name
+		if other := chart.Names["hetzner"]; other != "" {
+			name = other
+		}
+		if slices.Contains([]string{"traefik", "nginx", "haproxy"}, name) {
+			t.Errorf("chart %s is installed as %s on Hetzner, which kube-hetzner deletes", chart.Name, name)
+		}
+	}
+}
+
+// Traefik ends a request whose body takes longer than a minute unless told otherwise, and worlds of many gigabytes
+// come in through the dashboard (D-0336).
+func TestTraefikWaitsHoursForAnUpload(t *testing.T) {
+	for _, chart := range loadPlatformDeps(t).Charts {
+		if chart.Name != "traefik" {
+			continue
+		}
+		if got := str(chart.Values, "ports", "websecure", "transport", "respondingTimeouts", "readTimeout"); got != "6h" {
+			t.Errorf("Traefik gives a request %q to arrive, want 6h", got)
+		}
+	}
+}
+
 // Traefik binds a Gateway listener only to an entrypoint on the same port, the one in its ports section, not
 // the Service's 80 or 443; a mismatch leaves the Gateway unattached and the site unreachable.
 func TestGatewaysListenOnTraefiksEntrypoints(t *testing.T) {
@@ -221,6 +250,11 @@ func TestEveryPlatformChartRendersWithItsValues(t *testing.T) {
 				if claim, ok := monitoringVolumes[chart.Name]; ok && get(objects.find(t, claim.kind, claim.name), claim.path...) == nil {
 					t.Errorf("%s %s keeps its data on no volume", claim.kind, claim.name)
 				}
+				for _, role := range objects.readersOfEverySecret() {
+					if !slices.Contains(readEverySecret[chart.Name], role) {
+						t.Errorf("ClusterRole %s may read every Secret, Infisical's root key and the signing keys included", role)
+					}
+				}
 			}
 		})
 	}
@@ -234,6 +268,44 @@ var monitoringVolumes = map[string]struct {
 	"kube-prometheus-stack": {"Prometheus", "kube-prometheus-stack-prometheus", []string{"spec", "storage", "volumeClaimTemplate"}},
 	"loki":                  {"StatefulSet", "loki", []string{"spec", "volumeClaimTemplates"}},
 	"tempo":                 {"StatefulSet", "tempo", []string{"spec", "volumeClaimTemplates"}},
+}
+
+// readEverySecret names the ClusterRoles, by chart, that need the cluster's Secrets: the operators write them. Traefik
+// lists those of every namespace it routes to, and OgCloud's holds them all, so a narrower role would gain nothing.
+var readEverySecret = map[string][]string{
+	"cert-manager": {
+		"cert-manager-cainjector", "cert-manager-controller-certificates", "cert-manager-controller-challenges",
+		"cert-manager-controller-clusterissuers", "cert-manager-controller-issuers", "cert-manager-controller-orders",
+	},
+	"traefik":                    {"traefik-traefik"},
+	"cloudnative-pg":             {"cloudnative-pg"},
+	"barman-cloud":               {"barman-cloud-plugin-barman-cloud"},
+	"infisical-secrets-operator": {"infisical-secre-manager-role"},
+	"kube-prometheus-stack":      {"kube-prometheus-stack-operator"},
+}
+
+// readersOfEverySecret returns the ClusterRoles bound across the cluster that may read Secrets.
+func (r rendered) readersOfEverySecret() []string {
+	bound := map[string]bool{}
+	for _, o := range r {
+		if o.kind() == "ClusterRoleBinding" {
+			bound[str(o, "roleRef", "name")] = true
+		}
+	}
+	var readers []string
+	for _, o := range r {
+		rules, _ := get(o, "rules").([]any)
+		if o.kind() != "ClusterRole" || !bound[o.name()] {
+			continue
+		}
+		if slices.ContainsFunc(rules, func(rule any) bool {
+			resources := stringList(get(rule, "resources"))
+			return slices.Contains(resources, "secrets") || slices.Contains(resources, "*")
+		}) {
+			readers = append(readers, o.name())
+		}
+	}
+	return readers
 }
 
 func writeYAML(t *testing.T, value any) string {

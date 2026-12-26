@@ -21,7 +21,7 @@ class OgCloudPaper : JavaPlugin() {
                     this,
                     PaperLine(this, runningFolia()),
                     ModernNpcPackets(),
-                    packetTeams(),
+                    packetTeams(runningFolia()),
                     pluginMeta.version,
                     ticks = if (runningFolia()) RegionTicks() else TickSampler(),
                 ).also { node = it }

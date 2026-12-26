@@ -24,7 +24,7 @@ func TestOverlaysPatchTemplateFilesAndKeepTheRest(t *testing.T) {
 		}
 	}
 
-	if err := applyOverlays(root, runtimeprofiles.OverlaysOf(runtimeprofiles.PlatformPaper)); err != nil {
+	if _, err := applyOverlays(root, runtimeprofiles.OverlaysOf(runtimeprofiles.PlatformPaper), false); err != nil {
 		t.Fatalf("applyOverlays: %v", err)
 	}
 
@@ -36,7 +36,7 @@ func TestOverlaysPatchTemplateFilesAndKeepTheRest(t *testing.T) {
 func TestOverlaysCreateMissingFiles(t *testing.T) {
 	root, dir := dataRoot(t)
 
-	if err := applyOverlays(root, runtimeprofiles.OverlaysOf(runtimeprofiles.PlatformPandaSpigot)); err != nil {
+	if _, err := applyOverlays(root, runtimeprofiles.OverlaysOf(runtimeprofiles.PlatformPandaSpigot), false); err != nil {
 		t.Fatalf("applyOverlays: %v", err)
 	}
 
@@ -47,12 +47,12 @@ func TestOverlaysCreateMissingFiles(t *testing.T) {
 func TestApplyingOverlaysTwiceChangesNothing(t *testing.T) {
 	root, dir := dataRoot(t)
 	overlays := runtimeprofiles.OverlaysOf(runtimeprofiles.PlatformPaper)
-	if err := applyOverlays(root, overlays); err != nil {
+	if _, err := applyOverlays(root, overlays, false); err != nil {
 		t.Fatal(err)
 	}
 	first, _ := os.ReadFile(filepath.Join(dir, "spigot.yml"))
 
-	if err := applyOverlays(root, overlays); err != nil {
+	if _, err := applyOverlays(root, overlays, false); err != nil {
 		t.Fatal(err)
 	}
 

@@ -16,7 +16,7 @@ spec:
       labels:
         {{- include "ogcloud.selector" (dict "root" . "component" "web") | nindent 8 }}
     spec:
-      {{- include "ogcloud.platformPod" (dict "root" .) | nindent 6 }}
+      {{- include "ogcloud.platformPod" (dict "root" . "service" "web") | nindent 6 }}
       containers:
         - name: web
           image: {{ include "ogcloud.image" (dict "root" . "name" "web") }}
@@ -34,6 +34,7 @@ spec:
               path: /healthz
               port: http
             periodSeconds: 20
+          {{- include "ogcloud.preStop" . | nindent 10 }}
           securityContext:
             {{- include "ogcloud.containerSecurity" . | nindent 12 }}
           resources:
