@@ -7,6 +7,7 @@ import {
 import {
   Badge,
   Button,
+  cn,
   columnsFor,
   DataTable,
   EmptyState,
@@ -72,7 +73,7 @@ export function UsersPage() {
               <Link
                 to="/users/$userId"
                 params={{ userId: cell.row.original.id }}
-                className={RECORD_LINK}
+                className={cn(RECORD_LINK, "min-w-0 truncate")}
               >
                 {cell.getValue()}
               </Link>

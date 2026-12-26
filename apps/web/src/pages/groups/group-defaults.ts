@@ -70,8 +70,14 @@ export function settingsForType(
     // Proxies and game servers run different software, and only a STATIC group is one server with a volume.
     profileId:
       from === "PROXY" || to === "PROXY" ? defaults.profileId : kept.profileId,
+    // A STATIC group's form shows only the players of these, so nothing else may stay in it unseen.
     scaling:
-      to === "STATIC" ? { ...kept.scaling, ...ONE_SERVER } : kept.scaling,
+      to === "STATIC"
+        ? {
+            ...defaults.scaling,
+            playersPerServer: kept.scaling.playersPerServer,
+          }
+        : kept.scaling,
     storageSize: to === "STATIC" ? (kept.storageSize ?? null) : null,
   };
 }

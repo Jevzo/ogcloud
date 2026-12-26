@@ -6,6 +6,9 @@ import { contractSchema } from "../../form.tsx";
 import { memoryQuantity, quantityOf } from "../../quantity.ts";
 
 const PERCENT = 100;
+// Thresholds have at most three decimals, one as a percentage (GroupLimits.kt).
+const THRESHOLD_STEPS = 1_000;
+const ROUNDING_ERROR = 1e-6;
 const PLAIN_FLAG = /^-[^'"$`\\]*$/;
 
 /**
@@ -32,6 +35,15 @@ export function withGroupRules<T extends { settings: GroupSettings }>(
           "scaling.maxInstances",
           t("groups.rules.mostServers", { fewest: scaling.minOnline }),
         );
+      }
+      for (const threshold of [
+        "scaleUpThreshold",
+        "scaleDownThreshold",
+      ] as const) {
+        const thousandths = scaling[threshold] * THRESHOLD_STEPS;
+        if (Math.abs(thousandths - Math.round(thousandths)) > ROUNDING_ERROR) {
+          refuse(`scaling.${threshold}`, t("groups.rules.threshold"));
+        }
       }
       if (scaling.scaleDownThreshold >= scaling.scaleUpThreshold) {
         refuse(

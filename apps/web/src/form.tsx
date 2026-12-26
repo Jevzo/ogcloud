@@ -99,6 +99,7 @@ interface NumberFieldProps {
 
 // Keeps a scaled fraction such as 0.8 → 80 free of floating-point tails.
 const SCALED_DIGITS = 1_000;
+const KEPT_DIGITS = 1_000_000;
 // What a number field takes while typing; anything else never gets into it.
 const TYPED = /^-?[\d.,]*$/;
 // A comma is a decimal point to whoever typed "0,5", but before three digits it may as well group thousands (D-0332).
@@ -108,6 +109,11 @@ const GROUPED = /,\d{3}(?!\d)/;
 function parsed(text: string): number {
   if (GROUPED.test(text) || !/\d/.test(text)) return Number.NaN;
   return Number(text.replace(",", "."));
+}
+
+/** What the form keeps of a typed text; dividing leaves tails, as in 80.1 / 100, which the API would refuse. */
+function kept(text: string, scale: number): number {
+  return Math.round((parsed(text) / scale) * KEPT_DIGITS) / KEPT_DIGITS;
 }
 
 /** A number written the way the field shows it, in the interface's English digits (D-0231). */
@@ -129,7 +135,7 @@ function NumberField({ label, hint, suffix, scale = 1 }: NumberFieldProps) {
   const value = field.state.value;
   // Whatever else sets the value, such as Discard, also replaces what was typed.
   const draft =
-    typed !== null && Object.is(parsed(typed) / scale, value) ? typed : null;
+    typed !== null && Object.is(kept(typed, scale), value) ? typed : null;
   return (
     <Field
       label={label}
@@ -155,7 +161,7 @@ function NumberField({ label, hint, suffix, scale = 1 }: NumberFieldProps) {
             const text = event.target.value;
             if (!TYPED.test(text)) return;
             setTyped(text);
-            field.handleChange(parsed(text) / scale);
+            field.handleChange(kept(text, scale));
           }}
         />
       )}

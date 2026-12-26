@@ -20,10 +20,7 @@ export function ListPage({
 /** The card around a [ListPage]'s table (`fills`) and what follows it; as tall as its rows, up to what the page has left. */
 export function ListCard({ children }: { children: ReactNode }) {
   return (
-    <Card
-      flush
-      className="flex min-h-0 flex-col pb-0 [&_tbody>tr:last-child>td]:border-b-0"
-    >
+    <Card flush className="flex min-h-0 flex-col">
       {children}
     </Card>
   );

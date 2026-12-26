@@ -13,11 +13,14 @@ interface PageHeaderProps {
   actions?: ReactNode;
 }
 
-/**
- * A page's title, state and actions; no subtitle, since the page itself says what it holds (D-0228). The browser's tab
- * takes the title too, so several of them and the history can be told apart.
- */
-export function PageHeader({ title, badges, actions }: PageHeaderProps) {
+/** The page's title, which the browser's tab takes too, so several of them and the history can be told apart. */
+function PageHeading({
+  className,
+  children,
+}: {
+  className: string;
+  children: ReactNode;
+}) {
   const heading = useRef<HTMLHeadingElement>(null);
   const loading = useLoading();
   // After every render, since a title is more than text and may change with what it names.
@@ -26,15 +29,20 @@ export function PageHeader({ title, badges, actions }: PageHeaderProps) {
     if (!loading && name) document.title = documentTitle(name);
   });
   return (
+    <h1 ref={heading} id={PAGE_TITLE_ID} className={className}>
+      {children}
+    </h1>
+  );
+}
+
+/** A page's title, state and actions; no subtitle, since the page itself says what it holds (D-0228). */
+export function PageHeader({ title, badges, actions }: PageHeaderProps) {
+  return (
     <div className="flex min-h-button-lg flex-wrap items-center gap-3">
       <div className="flex min-w-60 flex-1 items-center gap-3">
-        <h1
-          ref={heading}
-          id={PAGE_TITLE_ID}
-          className="min-w-0 text-title wrap-anywhere"
-        >
+        <PageHeading className="min-w-0 text-title wrap-anywhere">
           {title}
-        </h1>
+        </PageHeading>
         {badges}
       </div>
       {actions === undefined ? null : (
@@ -78,8 +86,14 @@ export function Card({
       id={id}
       className={cn(
         "min-w-0 rounded-card border border-border-subtle bg-surface shadow-card",
-        // A flush card's title starts as far down as any other card's, so titles side by side line up.
-        flush ? cn("overflow-hidden pb-3", header ? "pt-4" : "pt-0") : "p-4",
+        // A flush card's title starts as far down as any other card's, so titles side by side line up; without one the
+        // card is its table, and ends with the last row.
+        flush
+          ? cn(
+              "overflow-hidden",
+              header ? "pt-4 pb-3" : "[&_tbody>tr:last-child>td]:border-b-0",
+            )
+          : "p-4",
         className,
       )}
     >
@@ -102,6 +116,8 @@ interface EmptyStateProps {
   title: ReactNode;
   description: ReactNode;
   action?: ReactNode;
+  /** It stands in for the whole page, so its title is the page's. */
+  wholePage?: boolean;
 }
 
 /** An empty list says what belongs there and offers the first step. */
@@ -110,6 +126,7 @@ export function EmptyState({
   title,
   description,
   action,
+  wholePage = false,
 }: EmptyStateProps) {
   return (
     <div className="grain flex flex-col items-center gap-2 rounded-card border border-border-strong border-dashed px-5 py-7 text-center">
@@ -119,7 +136,11 @@ export function EmptyState({
       >
         <Icon size={22} strokeWidth={1.75} />
       </span>
-      <span className="text-heading">{title}</span>
+      {wholePage ? (
+        <PageHeading className="text-heading">{title}</PageHeading>
+      ) : (
+        <span className="text-heading">{title}</span>
+      )}
       <span className="max-w-sm text-text-2">{description}</span>
       {action === undefined ? null : <div className="mt-1.5">{action}</div>}
     </div>

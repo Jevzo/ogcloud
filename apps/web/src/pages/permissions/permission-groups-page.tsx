@@ -9,6 +9,7 @@ import {
   Badge,
   Button,
   Card,
+  cn,
   columnsFor,
   DataTable,
   EmptyState,
@@ -60,7 +61,7 @@ export function PermissionGroupsPage() {
               <Link
                 to="/permissions/$permissionGroupId"
                 params={{ permissionGroupId: cell.row.original.id }}
-                className={RECORD_LINK}
+                className={cn(RECORD_LINK, "min-w-0 truncate")}
               >
                 {cell.getValue()}
               </Link>

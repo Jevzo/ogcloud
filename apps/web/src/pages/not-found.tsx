@@ -8,6 +8,7 @@ export function NotFound() {
   return (
     <div className="grid min-h-[60vh] place-items-center">
       <EmptyState
+        wholePage
         icon={Compass}
         title={t("errors.notFound")}
         description=""

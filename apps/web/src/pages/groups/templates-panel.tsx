@@ -152,14 +152,14 @@ export function TemplatesPanel({
       });
   };
   const download = (version: TemplateVersionView) => {
-    ticket.mutate(
-      { groupId, versionId: version.id },
-      {
-        onSuccess: ({ data }) =>
+    // Not through callbacks of mutate, which only the last of several downloads would get.
+    ticket
+      .mutateAsync({ groupId, versionId: version.id })
+      .then(
+        ({ data }) =>
           openDownload(getTemplateDownloadGetUrl({ ticket: data.ticket })),
-        onError: failed,
-      },
-    );
+        failed,
+      );
   };
 
   const versionColumns = useMemo(
