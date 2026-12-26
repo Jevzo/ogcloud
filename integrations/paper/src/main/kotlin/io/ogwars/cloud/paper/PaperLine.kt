@@ -30,9 +30,10 @@ internal class PaperLine(
     }
 
     override fun watchPlayers(task: (Player) -> Unit) {
-        if (!folia) return
         val everyone = { plugin.server.onlinePlayers.forEach { player(it) { task(it) } } }
-        plugin.server.globalRegionScheduler.runAtFixedRate(plugin, { everyone() }, WATCH_TICKS, WATCH_TICKS)
+        plugin.server.globalRegionScheduler.runAtFixedRate(plugin, {
+            everyone()
+        }, BukkitLine.WATCH_TICKS, BukkitLine.WATCH_TICKS)
     }
 
     override fun everySecond(task: Runnable) {
@@ -48,8 +49,6 @@ internal class PaperLine(
     ) = to.sendMessage(text.toComponent())
 
     private companion object {
-        // A quarter of a second: soon enough for NPCs to be there after a teleport.
-        const val WATCH_TICKS = 5L
         const val SECOND_TICKS = 20L
     }
 }
