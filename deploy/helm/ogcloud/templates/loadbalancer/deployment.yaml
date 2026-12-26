@@ -46,6 +46,7 @@ spec:
               "handshakeTimeout" "OGCLOUD_LB_HANDSHAKE_TIMEOUT"
               "maxPacketBytes" "OGCLOUD_LB_MAX_PACKET_BYTES"
               "dialTimeout" "OGCLOUD_LB_DIAL_TIMEOUT"
+              "clientTimeout" "OGCLOUD_LB_CLIENT_TIMEOUT"
               "refreshInterval" "OGCLOUD_LB_REFRESH_INTERVAL" }}
             {{- with .Values.loadbalancer }}
             {{- with include "ogcloud.goSettings" (dict "settings" (merge dict .limits .settings) "variables" $variables) }}

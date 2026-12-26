@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -25,7 +26,7 @@ import (
 
 const patience = 10 * time.Second
 
-var testOptions = Options{HandshakeTimeout: patience, MaxPacketBytes: 4096, DialTimeout: patience, Limits: connlimit.Limits{Open: 8, New: tokenbucket.Limits{Burst: 20, PerSecond: 10}}}
+var testOptions = Options{HandshakeTimeout: patience, MaxPacketBytes: 4096, DialTimeout: patience, ClientTimeout: patience, Limits: connlimit.Limits{Open: 8, New: tokenbucket.Limits{Burst: 20, PerSecond: 10}}}
 
 type lb struct {
 	address string
@@ -374,6 +375,26 @@ func TestAClientThatHungUpWithoutReadingIsLetGo(t *testing.T) {
 	drained(t, l)
 }
 
+// A player whose line died takes nothing any more and says nothing either.
+func TestAClientThatIsGoneWithoutAWordIsLetGo(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("only Linux ends such a connection early")
+	}
+	options := testOptions
+	options.ClientTimeout = 500 * time.Millisecond
+	l := startLB(t, options)
+	upstream := fakeProxy(t, l)
+	logIn(t, l)
+	proxy := <-upstream
+
+	go func() {
+		// More than the buffers in between hold, so the load balancer is stuck with it.
+		_, _ = proxy.conn.Write(make([]byte, 64*1024*1024))
+	}()
+
+	drained(t, l)
+}
+
 // A connection that is closed with something unread is reset, which can cost the other side the last message.
 func TestTheLastWordsArriveWhileTheClientStillSends(t *testing.T) {
 	flood := make([]byte, 64*1024)
@@ -526,7 +547,9 @@ func TestAGeysersHandshakeReachesTheProxyAheadOfItsLogin(t *testing.T) {
 }
 
 func TestEachAddressMayHoldOnlySoManyConnections(t *testing.T) {
-	l := startLB(t, Options{HandshakeTimeout: patience, MaxPacketBytes: 4096, DialTimeout: patience, Limits: connlimit.Limits{Open: 1, New: tokenbucket.Limits{Burst: 100, PerSecond: 100}}})
+	options := testOptions
+	options.Limits = connlimit.Limits{Open: 1, New: tokenbucket.Limits{Burst: 100, PerSecond: 100}}
+	l := startLB(t, options)
 	upstream := fakeProxy(t, l)
 	held := dial(t, l.address)
 	if _, err := held.Write(append(handshakePacket(777, "x", 1, nextLogin), loginStart()...)); err != nil {
