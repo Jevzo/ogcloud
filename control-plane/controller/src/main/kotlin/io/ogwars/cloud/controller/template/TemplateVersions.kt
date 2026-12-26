@@ -2,6 +2,7 @@ package io.ogwars.cloud.controller.template
 
 import io.ogwars.cloud.contracts.internal.v1.ActiveTemplate
 import io.ogwars.cloud.controller.kube.PodGateway
+import io.ogwars.cloud.controller.kube.PodObservation
 import io.ogwars.cloud.controller.readmodel.keepCurrent
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
@@ -19,6 +20,8 @@ import io.ogwars.cloud.domain.template.TemplateKeys
 import io.ogwars.cloud.domain.template.TemplateSource
 import io.ogwars.cloud.domain.template.TemplateVersion
 import io.ogwars.cloud.storage.SavedTemplates
+import io.fabric8.kubernetes.client.KubernetesClientException
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import java.time.Clock
 import java.util.UUID
@@ -56,6 +59,7 @@ class TemplateVersions(
     private val ids: IdGenerator,
     private val clock: Clock,
 ) {
+    private val log = LoggerFactory.getLogger(javaClass)
     private val saved = SavedTemplates(objects)
 
     /** The largest list and its parts take about 200 MB of memory while they are compared. */
@@ -76,7 +80,7 @@ class TemplateVersions(
         sizeBytes: Long,
     ): RegisteredVersion {
         val groupId =
-            servers.get(serverId)?.value?.groupId ?: pods.groupOfServerPod(serverId)
+            servers.get(serverId)?.value?.groupId ?: pods.ofServer(serverId)?.let(PodObservation::groupId)
                 ?: throw NoSuchElementException("Server $serverId has neither a record nor a pod")
         require(TemplateKeys.belongsTo(groupId, objectKey)) {
             "Uploads of $groupId must be named ${TemplateKeys.describe(groupId)}"
@@ -84,7 +88,7 @@ class TemplateVersions(
         require(sizeBytes > 0) { "An upload must not be empty" }
         val group = groupOf(groupId) ?: throw NoSuchElementException("Group $groupId no longer exists")
         val known = templates.findByGroup(groupId).find { it.objectKey == objectKey }
-        val version = known ?: pushed(groupId, objectKey, sha256, sizeBytes)
+        val version = known ?: pushed(serverId, groupId, objectKey, sha256, sizeBytes)
         val registered =
             when (known?.createdBy) {
                 null -> add(group, version)
@@ -104,6 +108,7 @@ class TemplateVersions(
         groups.find(id)?.value ?: groups.findDeleted().map { it.group.value }.find { it.id == id }
 
     private fun pushed(
+        serverId: UUID,
         groupId: GroupId,
         objectKey: String,
         sha256: String,
@@ -126,7 +131,7 @@ class TemplateVersions(
         try {
             comparing.acquire()
             try {
-                return inParts(push)
+                return inParts(push, serverId)
             } finally {
                 comparing.release()
             }
@@ -135,18 +140,32 @@ class TemplateVersions(
         }
     }
 
-    /** What the list says of [version], once every part it names is there. */
-    private fun inParts(version: TemplateVersion): TemplateVersion {
+    /** What the list says of [version], a save of [serverId], once every part it names is there. */
+    private fun inParts(
+        version: TemplateVersion,
+        serverId: UUID,
+    ): TemplateVersion {
         val list = saved.read(version.objectKey, version.sha256).summary()
         // A cleanup that looked before this list was stored ends first; any later one sees it and spares its parts.
         templates.exclusively(version.groupId) {}
         val missing = saved.missingParts(version.groupId, list.parts)
         if (missing > 0) throw PartsMissingException("$missing parts of ${version.objectKey} are not stored")
+        val unasked = list.background || endedOnItsOwn(serverId)
         return version.copy(
             sizeBytes = list.sizeBytes,
-            source = if (list.background) TemplateSource.BACKGROUND else TemplateSource.PUSH,
+            source = if (unasked) TemplateSource.BACKGROUND else TemplateSource.PUSH,
         )
     }
+
+    /** A crashing server's saves would push every version out that somebody could go back to (D-0342). */
+    private fun endedOnItsOwn(serverId: UUID): Boolean =
+        try {
+            pods.ofServer(serverId)?.let(PodObservation::endedOnItsOwn) ?: false
+        } catch (e: KubernetesClientException) {
+            // Losing the save would be worse than keeping one version too many.
+            log.warn("Cannot tell how server {} ended; its save counts as a version of its own", serverId, e)
+            false
+        }
 
     /**
      * Ids sort by when they were made (D-0064), and the gateway gives a save its own before the list is sent. So a regular

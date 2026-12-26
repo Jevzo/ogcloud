@@ -41,7 +41,7 @@ data class TemplateVersionView(
     val sha256: String,
     /** The archive's size, or that of the files a server saved. */
     val sizeBytes: Long,
-    /** `BACKGROUND` is a running STATIC server's save that nobody asked for; only the newest is kept. */
+    /** `BACKGROUND` is a STATIC server's save nobody asked for, while it ran or after a crash; only the newest is kept. */
     val source: TemplateSource,
     /** e.g. `user:0192…` or `system:template-agent` */
     val createdBy: String,

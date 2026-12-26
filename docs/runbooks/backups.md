@@ -8,7 +8,8 @@ With `backup.enabled`, OgCloud backs up into an S3 bucket of its own, which shou
 - **Templates**, STATIC servers' worlds included, are copied every hour (D-0336). A running STATIC server saves its files
   every 30 minutes (D-0323), so a lost world is at most about an hour and a half old.
 - Both are kept for `retention.backups`, 14 days by default. Of the saves a server makes while it runs only the newest is
-  kept; the ones it makes when it stops are kept like uploads.
+  kept; the ones it makes when it stops or has crashed are kept like uploads. The group's own list of versions keeps only the
+  newest save after a crash, too (D-0342).
 - Every copy also checks that nothing of the saves already copied is missing, and copies again what is.
 - The copy may use 512 MiB of memory, enough for worlds of about 4 TB, the largest that can be saved.
 

@@ -9,10 +9,13 @@ import io.fabric8.kubernetes.api.model.PodBuilder
 import io.fabric8.kubernetes.api.model.PodConditionBuilder
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 
 class PodObservationTest {
     private val id = UUID.fromString("0192d2c1-1a2b-7c3d-8e4f-123456789abc")
+    private val grace = Duration.ofMinutes(10)
 
     @Test
     fun `a pending pod reports nothing`() {
@@ -136,7 +139,28 @@ class PodObservationTest {
         PodObservation.unsavedReason(neverRan, gone = true) shouldBe null
     }
 
+    // PodWatcher deletes a pod whose server ended, so by the time its agent has saved, both kinds are being deleted.
+    @Test
+    fun `a server ended on its own if it did before anybody asked for its pod's end`() {
+        val crashed = pod("Running", agent = running(), type = "static", endedAt = "2026-12-26T10:00:00Z")
+        val stopped = pod("Running", agent = running(), type = "static", endedAt = "2026-12-26T10:00:07Z")
+        val stillRuns = pod("Running", running = true, agent = running(), type = "static")
+
+        PodObservation.endedOnItsOwn(crashed) shouldBe true
+        PodObservation.endedOnItsOwn(crashed.deletedAt("2026-12-26T10:00:00Z")) shouldBe true
+        PodObservation.endedOnItsOwn(stopped.deletedAt("2026-12-26T10:00:01Z")) shouldBe false
+        PodObservation.endedOnItsOwn(stillRuns) shouldBe false
+        PodObservation.endedOnItsOwn(stillRuns.deletedAt("2026-12-26T10:00:01Z")) shouldBe false
+    }
+
     private fun Pod.typed(type: String) = apply { metadata.labels[PodLabels.GROUP_TYPE] = type }
+
+    /** Kubernetes names the end of the grace, not the moment somebody asked. */
+    private fun Pod.deletedAt(time: String) =
+        apply {
+            metadata.deletionGracePeriodSeconds = grace.toSeconds()
+            metadata.deletionTimestamp = Instant.parse(time).plus(grace).toString()
+        }
 
     private fun running() = ContainerStateBuilder().withNewRunning().endRunning().build()
 
@@ -169,12 +193,14 @@ class PodObservationTest {
         loader: ContainerState = ContainerState(),
         agent: ContainerState = ContainerState(),
         type: String = "dynamic",
+        endedAt: String? = null,
     ): Pod {
         val state =
             ContainerStateBuilder()
                 .apply {
                     if (running) withNewRunning().endRunning()
                     if (exitCode != null) withNewTerminated().withExitCode(exitCode).withReason(reason).endTerminated()
+                    if (endedAt != null) withNewTerminated().withExitCode(0).withFinishedAt(endedAt).endTerminated()
                 }.build()
         return PodBuilder()
             .withNewMetadata()

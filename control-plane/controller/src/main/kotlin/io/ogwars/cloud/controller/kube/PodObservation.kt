@@ -105,12 +105,7 @@ sealed interface PodObservation {
             gone: Boolean,
         ): String? {
             if (pod.metadata?.labels?.get(PodLabels.GROUP_TYPE) != STATIC) return null
-            val server =
-                pod.status
-                    ?.containerStatuses
-                    .orEmpty()
-                    .find { it.name == PodLayout.SERVER_CONTAINER }
-                    ?.state
+            val server = server(pod)
             val over = server?.terminated != null || (gone && server?.running != null)
             if (!over) return null
             val agent = sidecar(pod, PodLayout.AGENT_CONTAINER)?.terminated
@@ -121,12 +116,30 @@ sealed interface PodObservation {
             }
         }
 
+        /**
+         * Whether the pod's server ended although nobody had asked for it, as after a crash. Its exit code does not tell:
+         * Fabric, NeoForge and 1.8.8 leave with 0 then too. The pod is deleted either way, but only after such an end.
+         */
+        fun endedOnItsOwn(pod: Pod): Boolean {
+            val ended = server(pod)?.terminated?.finishedAt?.let(Instant::parse) ?: return false
+            val graceEnds = pod.metadata.deletionTimestamp?.let(Instant::parse) ?: return true
+            // Both times are cut to whole seconds, and a server that is asked to stop takes longer than that.
+            return !ended.isAfter(graceEnds.minusSeconds(pod.metadata.deletionGracePeriodSeconds ?: 0))
+        }
+
         /** Whether the template loader is at work, which gives up by itself. */
         fun isLoading(pod: Pod): Boolean = sidecar(pod, PodLayout.LOADER_CONTAINER)?.running != null
 
         /** When the template loader was done; null while it is not, or if it never ran. */
         fun loadedAt(pod: Pod): Instant? =
             sidecar(pod, PodLayout.LOADER_CONTAINER)?.terminated?.finishedAt?.let(Instant::parse)
+
+        private fun server(pod: Pod): ContainerState? =
+            pod.status
+                ?.containerStatuses
+                .orEmpty()
+                .find { it.name == PodLayout.SERVER_CONTAINER }
+                ?.state
 
         private fun sidecar(
             pod: Pod,
@@ -151,11 +164,7 @@ sealed interface PodObservation {
 
         /** When the server's container started; the pod's own age stands in while Kubernetes does not say. */
         fun startedAt(pod: Pod): Instant? =
-            pod.status
-                ?.containerStatuses
-                .orEmpty()
-                .find { it.name == PodLayout.SERVER_CONTAINER }
-                ?.state
+            server(pod)
                 ?.running
                 ?.startedAt
                 .let { it ?: pod.metadata?.creationTimestamp }

@@ -86,8 +86,8 @@ interface PodGateway {
 
     fun deleteVolumeClaim(name: String)
 
-    /** The group label of the server's pod while the pod exists, also after its live record ended. */
-    fun groupOfServerPod(serverId: UUID): GroupId?
+    /** The server's pod while it exists, also after the server's live record ended. */
+    fun ofServer(serverId: UUID): Pod?
 }
 
 @Component
@@ -175,12 +175,12 @@ class FabricPodGateway(
             .delete()
     }
 
-    override fun groupOfServerPod(serverId: UUID): GroupId? =
+    override fun ofServer(serverId: UUID): Pod? =
         pods()
             .withLabel(PodLabels.SERVER_ID, serverId.toString())
             .list()
             .items
-            .firstNotNullOfOrNull(PodObservation::groupId)
+            .firstOrNull()
 
     private fun pods() = client.pods().inNamespace(settings.namespace)
 

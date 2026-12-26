@@ -2,6 +2,9 @@ package io.ogwars.cloud.controller.template
 
 import io.ogwars.cloud.contracts.internal.v1.ActiveTemplate
 import io.ogwars.cloud.controller.TestValkey
+import io.ogwars.cloud.controller.kube.PodGateway
+import io.ogwars.cloud.controller.kube.PodLabels
+import io.ogwars.cloud.controller.kube.PodLayout
 import io.ogwars.cloud.controller.lifecycle.LifecycleFixture
 import io.ogwars.cloud.controller.lifecycle.PodEnd
 import io.ogwars.cloud.domain.audit.Actor
@@ -17,10 +20,14 @@ import io.ogwars.cloud.domain.template.TemplateSource
 import io.ogwars.cloud.domain.template.TemplateVersion
 import io.ogwars.cloud.livestate.ValkeyReadModelStore
 import io.ogwars.cloud.storage.saveInParts
+import io.fabric8.kubernetes.api.model.Pod
+import io.fabric8.kubernetes.api.model.PodBuilder
+import io.fabric8.kubernetes.client.KubernetesClientException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.Duration
+import java.time.Instant
 import java.util.Random
 import java.util.UUID
 
@@ -124,7 +131,7 @@ class TemplateVersionsTest {
     fun `a push on shutdown counts after the server's record ended, as long as its pod exists`() {
         val server = f.request(smp)
         f.lifecycle.podEnded(server, PodEnd.STOPPED, "server container exited")
-        f.pods.podGroups[server] = smp.id
+        f.pods.ofServers[server] = podOf(server)
 
         versions.register(server, uploaded("smp"), SHA, SIZE).promoted shouldBe true
     }
@@ -142,6 +149,41 @@ class TemplateVersionsTest {
             .find(smp.id)
             ?.value
             ?.activeTemplateVersionId shouldBe saved.id
+    }
+
+    // Four crashes in a row would otherwise push out every version somebody could go back to.
+    @Test
+    fun `a save after a crash counts like a regular one, the save of a requested stop does not (D-0342)`() {
+        val server = f.request(smp)
+        val stop = objects.saveInParts(smp.id, WORLD, id = nextId())
+        val crash = objects.saveInParts(smp.id, WORLD + ("ops.json" to "[]"), id = nextId())
+        f.pods.ofServers[server] =
+            podOf(server, endedAt = f.clock.instant(), deletedAt = f.clock.instant().minusSeconds(5))
+
+        val stopped = versions.register(server, stop.objectKey, stop.sha256, stop.listBytes)
+        f.pods.ofServers[server] =
+            podOf(server, endedAt = f.clock.instant(), deletedAt = f.clock.instant().plusSeconds(1))
+        val crashed = versions.register(server, crash.objectKey, crash.sha256, crash.listBytes)
+
+        store.find(stopped.id)?.source shouldBe TemplateSource.PUSH
+        store.find(crashed.id)?.source shouldBe TemplateSource.BACKGROUND
+        crashed.promoted shouldBe true
+        active() shouldBe crashed.id
+    }
+
+    @Test
+    fun `a save is taken while nobody can say how its server ended`() {
+        val server = f.request(smp)
+        val save = objects.saveInParts(smp.id, WORLD, id = nextId())
+        val silent =
+            object : PodGateway by f.pods {
+                override fun ofServer(serverId: UUID): Pod? = throw KubernetesClientException("connection refused")
+            }
+
+        val saved = versionsWith(f.groupStore, silent).register(server, save.objectKey, save.sha256, save.listBytes)
+
+        saved.promoted shouldBe true
+        store.find(saved.id)?.source shouldBe TemplateSource.PUSH
     }
 
     @Test
@@ -296,18 +338,45 @@ class TemplateVersionsTest {
         store.findByGroup(smp.id) shouldBe emptyList()
     }
 
-    private fun versionsWith(groups: GroupStore) =
-        TemplateVersions(
-            f.servers,
-            groups,
-            store,
-            readModels,
-            f.unsaved,
-            objects,
-            f.pods,
-            { UUID.randomUUID() },
-            f.clock,
-        )
+    private fun versionsWith(
+        groups: GroupStore,
+        pods: PodGateway = f.pods,
+    ) = TemplateVersions(
+        f.servers,
+        groups,
+        store,
+        readModels,
+        f.unsaved,
+        objects,
+        pods,
+        { UUID.randomUUID() },
+        f.clock,
+    )
+
+    /** The pod of the group's server, whose container ended at [endedAt] and whose deletion was asked for at [deletedAt]. */
+    private fun podOf(
+        server: UUID,
+        endedAt: Instant = f.clock.instant(),
+        deletedAt: Instant = endedAt,
+    ): Pod =
+        PodBuilder()
+            .withNewMetadata()
+            .withLabels<String, String>(
+                mapOf(PodLabels.SERVER_ID to server.toString(), PodLabels.GROUP to smp.id.value),
+            ).withDeletionGracePeriodSeconds(GRACE_SECONDS)
+            .withDeletionTimestamp(deletedAt.plusSeconds(GRACE_SECONDS).toString())
+            .endMetadata()
+            .withNewStatus()
+            .addNewContainerStatus()
+            .withName(PodLayout.SERVER_CONTAINER)
+            .withNewState()
+            .withNewTerminated()
+            .withFinishedAt(endedAt.toString())
+            .endTerminated()
+            .endState()
+            .endContainerStatus()
+            .endStatus()
+            .build()
 
     private fun version(groupId: GroupId): TemplateVersion {
         val id = nextId()
@@ -335,6 +404,7 @@ class TemplateVersionsTest {
     private companion object {
         val SHA = "a".repeat(64)
         const val SIZE = 16L
+        const val GRACE_SECONDS = 600L
         val WORLD = mapOf("server.properties" to "motd=Hi", "world/level.dat" to "a level of some length")
         val WORLD_SIZE = WORLD.values.sumOf { it.length }.toLong()
     }

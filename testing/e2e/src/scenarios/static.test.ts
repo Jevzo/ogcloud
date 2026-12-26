@@ -13,6 +13,7 @@ import { tarGz } from "../tar.ts";
 import {
   awaitRegularSave,
   createWorld,
+  endWorldFromInside,
   onServer,
   PLAYED_FILE,
   startWorld,
@@ -60,6 +61,23 @@ test("a STATIC server's files outlive a stop, and a template chosen after it com
   );
   const third = await startWorld(context.api, groupId);
   assert.equal(await played(groupId, third), "from the template");
+});
+
+// As after a crash, which would otherwise push out every version somebody could go back to (D-0342).
+test("what a STATIC server saves after it ended by itself counts as a regular save", async (t) => {
+  const groupId = await world(t);
+  const server = await startWorld(context.api, groupId);
+  await play(groupId, server);
+
+  await endWorldFromInside(context, groupId, server);
+
+  const saves = await versionsOf(context.api, groupId);
+  assert.deepEqual(
+    new Set(saves.map(({ source }) => source)),
+    new Set(["BACKGROUND"]),
+  );
+  const newest = await awaitRegularSave(context.api, groupId, "played on");
+  assert.ok(newest.active, "The group starts from the newest save");
 });
 
 test("a STATIC server that was killed and lost its volume comes back from its last regular save", async (t) => {

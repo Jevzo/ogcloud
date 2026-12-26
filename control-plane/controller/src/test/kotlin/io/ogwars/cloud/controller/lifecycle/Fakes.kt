@@ -65,10 +65,10 @@ class RecordingPodGateway : PodGateway {
         claims.removeIf { it.metadata.name == name }
     }
 
-    /** Pods the test says exist although their records ended. */
-    val podGroups = mutableMapOf<UUID, GroupId>()
+    /** Pods the test says exist, also once their records ended. */
+    val ofServers = mutableMapOf<UUID, Pod>()
 
-    override fun groupOfServerPod(serverId: UUID): GroupId? = podGroups[serverId]
+    override fun ofServer(serverId: UUID): Pod? = ofServers[serverId]
 }
 
 // Informer threads record while the test thread reads.
