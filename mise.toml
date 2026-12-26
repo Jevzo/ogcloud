@@ -193,7 +193,8 @@ terraform -chdir="$dir" init -input=false >/dev/null
 terraform -chdir="$dir" apply -auto-approve -input=false -state="$work/terraform.tfstate" >/dev/null
 terraform -chdir="$dir" output -state="$work/terraform.tfstate" -raw user_data > "$work/user-data.yaml"
 image=$(sed -n 's/^vpn-box=//p' testing/images.properties)
-docker run --rm --cap-add NET_ADMIN -v "$work:/work:ro" -v "$PWD/$dir/check.sh:/check.sh:ro" "$image" \
+# Privileged, since a network namespace plays the peer.
+docker run --rm --privileged -v "$work:/work:ro" -v "$PWD/$dir/check.sh:/check.sh:ro" "$image" \
   bash /check.sh /work/user-data.yaml
 """
 

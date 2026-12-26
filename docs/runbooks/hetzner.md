@@ -48,6 +48,12 @@ raise the cluster autoscaler and the tests' k3s with it; a test keeps the three 
    kubectl label node --all k3s_upgrade-
    ```
 
+## What delete protection covers
+
+`delete_protection` guards nodes, load balancers and the VPN box. It does not guard the volumes with PostgreSQL, Kafka and the
+STATIC worlds, which the cluster's CSI driver makes: whoever deletes one in Hetzner's console deletes what is on it, also
+while it looks unused because its server is off.
+
 ## Removing a cluster
 
 `terraform destroy` knows only what Terraform made. The game nodes come from the autoscaler and the volumes from the

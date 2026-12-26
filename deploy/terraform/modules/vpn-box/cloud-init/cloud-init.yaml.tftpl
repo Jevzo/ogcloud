@@ -68,6 +68,11 @@ write_files:
       delete table ip ogcloud_vpn_nat
 
       table inet ogcloud_vpn {
+        # The box itself is one of the things that have to be named: its SSH, and its way to the admin pages.
+        chain input {
+          type filter hook input priority filter; policy accept;
+          ip saddr $ogcloud_vpn_ci ip daddr != $ogcloud_vpn_ci_destinations drop
+        }
         chain forward {
           type filter hook forward priority filter; policy drop;
           ct state established,related accept

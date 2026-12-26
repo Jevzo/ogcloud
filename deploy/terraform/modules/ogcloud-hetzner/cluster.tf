@@ -83,7 +83,8 @@ module "kube_hetzner" {
   enable_delete_protection = {
     floating_ip   = false
     load_balancer = var.delete_protection
-    volume        = var.delete_protection
+    # Only for volumes kube-hetzner makes, of which there are none; the CSI driver protects nothing.
+    volume = false
   }
 
   control_plane_nodepools = [{
