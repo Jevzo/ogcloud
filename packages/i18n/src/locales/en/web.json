@@ -1330,6 +1330,7 @@
   "signIn": {
     "action": "Sign in",
     "desktop": {
+      "ended": "Your login has ended. Sign in again to go on; what you typed here stays.",
       "start": {
         "action": "Sign in",
         "text": "Signing in happens in your browser. This window goes on by itself afterwards.",

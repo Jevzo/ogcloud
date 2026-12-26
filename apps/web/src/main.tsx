@@ -2,10 +2,12 @@ import "./styles.css";
 import {
   type ApiConnection,
   ApiConnectionContext,
+  getMeGetQueryKey,
 } from "@ogcloud/api-client/react";
+import { DesktopLogin, SignInRequired } from "@ogcloud/auth";
 import { createI18n } from "@ogcloud/i18n";
 import { renderApp } from "@ogcloud/ui";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import {
   connectionFor,
@@ -24,6 +26,13 @@ const MOCK_CONNECTION: ApiConnection = { accessToken: async () => "mocks" };
 // Vite replaces MODE at build time, so production builds drop the mocks and their chunk.
 const mocksMode = import.meta.env.MODE === "mocks";
 
+/** The shell tells by the profile that the login has ended, so another read that finds out has the profile ask too. */
+function tellShell(queries: QueryClient) {
+  const queryKey = getMeGetQueryKey();
+  if (!(queries.getQueryState(queryKey)?.error instanceof SignInRequired))
+    void queries.invalidateQueries({ queryKey });
+}
+
 async function start() {
   applyPreferences(readPreferences());
   const session = mocksMode ? null : createLogin();
@@ -36,6 +45,7 @@ async function start() {
   // Its guards ask before unsaved edits are left, as with any other link.
   window.ogcloudDesktop?.onVisit((page) => router.history.push(page));
   const queryClient = createQueryClient(() => {
+    if (session instanceof DesktopLogin) tellShell(queryClient);
     if (session === null || asked) return;
     asked = true;
     signInOrSetUp(session, () => {

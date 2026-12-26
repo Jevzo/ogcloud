@@ -4,9 +4,8 @@ import { type TableFailure, useToast } from "@ogcloud/ui";
 import type { TFunction } from "i18next";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { signIn } from "./auth.ts";
 import { HttpStatus, ModrinthUnavailable, statusOf } from "./http.ts";
-import { useSession } from "./session-context.ts";
+import { useSession, useSignIn } from "./session-context.ts";
 
 /** The API's own words for a failure, when it sent a ProblemDetail; a fault of its own has a bare title at most. */
 export function problemOf(error: unknown): string | undefined {
@@ -77,12 +76,14 @@ export function loadFailure(
 }
 
 /**
- * Says why an action failed and logs the cause. One that finds the login gone offers to sign in rather than leave at once: the page may hold unsaved edits.
+ * Says why an action failed and logs the cause. One that finds the login gone offers to sign in rather than leave at
+ * once: the page may hold unsaved edits.
  */
 export function useFailureToast(): (error: unknown) => void {
   const { t } = useTranslation("web");
   const toast = useToast();
   const session = useSession();
+  const signIn = useSignIn();
   return useCallback(
     function failed(error: unknown) {
       console.error("An action failed", error);
@@ -93,13 +94,13 @@ export function useFailureToast(): (error: unknown) => void {
           ? {
               action: {
                 label: t("signIn.action"),
-                onPress: () => void signIn(session).catch(failed),
+                onPress: () => void signIn().catch(failed),
               },
             }
           : {}),
       });
     },
-    [t, toast, session],
+    [t, toast, session, signIn],
   );
 }
 

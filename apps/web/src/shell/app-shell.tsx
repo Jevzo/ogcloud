@@ -1,5 +1,5 @@
 import { useMeGet } from "@ogcloud/api-client/react";
-import { SignInRequired } from "@ogcloud/auth";
+import { DesktopLogin, SignInRequired } from "@ogcloud/auth";
 import {
   Loading,
   PAGE_TITLE_ID,
@@ -30,7 +30,7 @@ import { CommandPalette } from "./command-palette.tsx";
 import { Header } from "./header.tsx";
 import { LinkRequired } from "./link-required.tsx";
 import { focusPage, usePage } from "./page-focus.ts";
-import { ShellFailure, SignedOut } from "./shell-failure.tsx";
+import { LoginEnded, ShellFailure, SignedOut } from "./shell-failure.tsx";
 import { Sidebar } from "./sidebar.tsx";
 
 const ALERT_TONES: Record<Alert["severity"], ToastTone> = {
@@ -116,6 +116,10 @@ export function AppShell() {
             </Loading>
             <div className="page-ground flex min-w-0 flex-1 flex-col">
               <Header live={live} onSearch={() => setSearching(true)} />
+              {me.error instanceof SignInRequired &&
+              session instanceof DesktopLogin ? (
+                <LoginEnded />
+              ) : null}
               <motion.main
                 key={pathname}
                 {...page}

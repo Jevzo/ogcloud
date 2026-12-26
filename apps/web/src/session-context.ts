@@ -1,7 +1,9 @@
-import type { Login } from "@ogcloud/auth";
+import { DesktopLogin, type Login } from "@ogcloud/auth";
 import { useToast } from "@ogcloud/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext } from "react";
 import { useTranslation } from "react-i18next";
+import { signIn } from "./auth.ts";
 import { forgetRecent } from "./shell/recent.ts";
 
 /** The dashboard's login, or none in mocks mode, where nothing signs in. */
@@ -9,6 +11,24 @@ export const SessionContext = createContext<Login | null>(null);
 
 export function useSession(): Login | null {
   return useContext(SessionContext);
+}
+
+/**
+ * Signs in and comes back to this page. The desktop app signs in through another program, so its page stays, unsaved
+ * edits included, and only asks again for what it shows.
+ */
+export function useSignIn(): () => Promise<void> {
+  const session = useSession();
+  const queries = useQueryClient();
+  return useCallback(async () => {
+    if (session === null) return;
+    if (!(session instanceof DesktopLogin)) return signIn(session);
+    return signIn(session, () => {
+      // Somebody else may have signed in: what earlier pages left behind is not theirs.
+      queries.removeQueries({ type: "inactive" });
+      void queries.invalidateQueries();
+    });
+  }, [session, queries]);
 }
 
 /** Ends this device's login and the API's login session, then reloads the dashboard; says so when that fails. */

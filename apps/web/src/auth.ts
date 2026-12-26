@@ -67,9 +67,8 @@ const SETUP_PATH = "/setup";
 export { CALLBACK_PATH, SETUP_PATH };
 
 /**
- * Before the first owner exists nobody can sign in, so a fresh install's visitor sets it up instead (D-0094);
- * otherwise the browser signs in and comes back to where it was. The desktop app signs in through another program, which
- * nobody wants to pop up by itself, so there the page waits for a click.
+ * Before the first owner exists nobody can sign in, so a fresh install's visitor sets it up instead (D-0094); otherwise
+ * the browser signs in and comes back. The desktop app's page waits for a click, since another program would pop up.
  */
 export async function signInOrSetUp(
   login: Login,
@@ -88,17 +87,24 @@ export async function signInOrSetUp(
 }
 
 /** Signs in and comes back to where the page was; after a failed callback that is home, not the callback again. */
-export function signIn(login: Login): Promise<void> {
+export function signIn(login: Login, goOn?: GoOn): Promise<void> {
   const { pathname, search } = window.location;
   return signInFor(
     login,
     pathname === CALLBACK_PATH ? "/" : `${pathname}${search}`,
+    goOn,
   );
 }
 
-export async function signInFor(login: Login, returnTo: string): Promise<void> {
+type GoOn = (next: URL) => void;
+
+export async function signInFor(
+  login: Login,
+  returnTo: string,
+  goOn: GoOn = (next) => window.location.assign(next),
+): Promise<void> {
   try {
-    window.location.assign(await login.beginSignIn(returnTo));
+    goOn(await login.beginSignIn(returnTo));
   } catch (error) {
     // Somebody pressed the button again meanwhile: that newer sign-in ends this one's wait and takes the page on.
     if (!(error instanceof DesktopFailure && error.kind === "replaced"))
