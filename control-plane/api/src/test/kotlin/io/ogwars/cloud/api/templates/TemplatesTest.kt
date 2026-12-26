@@ -16,7 +16,9 @@ import io.ogwars.cloud.domain.template.TemplateSource
 import io.ogwars.cloud.domain.template.TemplateVersion
 import io.ogwars.cloud.domain.user.ApiPermission
 import io.ogwars.cloud.domain.user.BuiltInRole
+import io.ogwars.cloud.storage.SavedInParts
 import io.ogwars.cloud.storage.saveInParts
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.junit.jupiter.api.Test
@@ -24,6 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.security.crypto.password.PasswordEncoder
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.security.MessageDigest
 import java.time.Instant
 import java.util.HexFormat
@@ -148,21 +151,8 @@ class TemplatesTest(
         val groupId = GroupId(group(GroupType.STATIC))
         val files = mapOf("server.properties" to "motd=Hi", "world/level.dat" to "a level")
         val save = objects.saveInParts(groupId, files, emptyDirectories = listOf("plugins"), background = true)
-        val id = UUID.randomUUID()
         val size = files.values.sumOf { it.length }.toLong()
-        val agent = Actor.system("template-agent")
-        versions.add(
-            TemplateVersion(
-                id,
-                groupId,
-                save.objectKey,
-                save.sha256,
-                size,
-                TemplateSource.BACKGROUND,
-                agent,
-                Instant.now(),
-            ),
-        )
+        val id = version(groupId, save, size)
 
         val listed = oauth.jsonList(oauth.call("GET", templates(groupId.value), admin)).single() as Map<*, *>
         val download = oauth.download("${templates(groupId.value)}/$id/content", admin)
@@ -170,6 +160,49 @@ class TemplatesTest(
         listed["source"] shouldBe "BACKGROUND"
         listed["sizeBytes"] shouldBe size
         unpacked(download.body()) shouldBe files + ("plugins/" to "")
+    }
+
+    // The browser saves whatever comes to its end, so half an archive must not look like a whole one.
+    @Test
+    fun `a save whose part is gone breaks its download off`() {
+        val groupId = GroupId(group(GroupType.STATIC))
+        val world = Random(1).nextBytes(WORLD_BYTES).toHexString()
+        val save = objects.saveInParts(groupId, mapOf("world" to world), partBytes = PART_BYTES)
+        objects.delete(save.parts.last())
+        val id = version(groupId, save, world.length.toLong())
+
+        shouldThrow<IOException> { oauth.download("${templates(groupId.value)}/$id/content", admin) }
+    }
+
+    @Test
+    fun `a save that cannot even be started is an answer, not a file`() {
+        val groupId = GroupId(group(GroupType.STATIC))
+        val (withoutPart, unreadable) = List(2) { objects.saveInParts(groupId, mapOf("world" to "level $it")) }
+        withoutPart.parts.forEach(objects::delete)
+        objects.upload(unreadable.objectKey, "no list".byteInputStream())
+
+        listOf(withoutPart, unreadable).forEach {
+            val id = version(groupId, it, 1)
+            val answer = oauth.download("${templates(groupId.value)}/$id/content", admin)
+
+            answer.statusCode() shouldBe INTERNAL_SERVER_ERROR
+            answer.headers().firstValue("Content-Type").orElse("") shouldBe "application/problem+json"
+            answer.headers().firstValue("Content-Disposition").isPresent shouldBe false
+        }
+    }
+
+    private fun version(
+        groupId: GroupId,
+        save: SavedInParts,
+        sizeBytes: Long,
+    ): UUID {
+        val id = UUID.randomUUID()
+        val agent = Actor.system("template-agent")
+        val source = TemplateSource.BACKGROUND
+        versions.add(
+            TemplateVersion(id, groupId, save.objectKey, save.sha256, sizeBytes, source, agent, Instant.now()),
+        )
+        return id
     }
 
     private fun unpacked(archive: ByteArray): Map<String, String> =
@@ -224,5 +257,10 @@ class TemplatesTest(
         const val NOT_FOUND = 404
         const val CONFLICT = 409
         const val CONTENT_TOO_LARGE = 413
+        const val INTERNAL_SERVER_ERROR = 500
+
+        /** Well above what the server keeps back before it answers. */
+        const val WORLD_BYTES = 256 * 1024
+        const val PART_BYTES = 64 * 1024
     }
 }

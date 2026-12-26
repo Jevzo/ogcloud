@@ -4,6 +4,7 @@ import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.audit.NotAudited
 import io.ogwars.cloud.api.web.Anonymous
+import io.ogwars.cloud.api.web.DownloadFailedException
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.api.web.Ticket
 import io.ogwars.cloud.api.web.Tickets
@@ -158,7 +159,13 @@ private fun Templates.send(
         HttpHeaders.CONTENT_DISPOSITION,
         "attachment; filename=\"${version.groupId}-${version.id}.tar.gz\"",
     )
-    download(version, response.outputStream)
+    try {
+        download(version, response.outputStream)
+    } catch (e: Exception) {
+        // What is announced as a file, a browser would save, the error in it too.
+        if (!response.isCommitted) response.reset()
+        throw DownloadFailedException("Template version ${version.id} could not be sent", e)
+    }
 }
 
 /** A template version in an audit entry whose target is the group. */

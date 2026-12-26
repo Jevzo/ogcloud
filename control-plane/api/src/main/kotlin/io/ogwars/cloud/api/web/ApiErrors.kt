@@ -65,6 +65,13 @@ class ApiErrors {
     @ExceptionHandler(PublishException::class)
     fun unavailable(e: PublishException): ProblemDetail = problem(HttpStatus.SERVICE_UNAVAILABLE, e)
 
+    /**
+     * Stays unanswered, whatever caused it. So the server cuts the connection of a caller who has part of the file, and
+     * nobody takes that part for the whole one.
+     */
+    @ExceptionHandler(DownloadFailedException::class)
+    fun downloadFailed(e: DownloadFailedException): ProblemDetail = throw e
+
     /** Says why; Spring Security's own answer is empty. It still asks a caller without a token for one. */
     @ExceptionHandler(AccessDeniedException::class)
     fun forbidden(
