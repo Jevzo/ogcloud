@@ -409,7 +409,7 @@ backup:
     cidrs: []
     port: 443
     pathStyle: false
-  # The template archives' copy, every hour (D-0336), and how old the last one may be.
+  # The templates' copy, every hour (D-0336), and how old the last one may be.
   templates:
     schedule: "30 * * * *"
     maxAge: 3h
@@ -418,13 +418,13 @@ backup:
         cpu: 50m
         memory: 64Mi
       limits:
-        # Archives are copied in 16 MiB parts, one at a time.
-        memory: 128Mi
+        # Eight parts of a world are copied at once (D-0323); raise it for worlds of terabytes.
+        memory: 256Mi
     # Unset ones keep the command's defaults: logLevel (info), timeout (2h) for one run.
     settings: {}
 
 # Restores a backup into a fresh install (T-0607): PostgreSQL from the server name it was archived under, then the
-# template archives. Apply the exported bootstrap state (mise run backup:restore-root-key) before installing.
+# templates. Apply the exported bootstrap state (mise run backup:restore-root-key) before installing.
 restore:
   fromServer: ""
   # The database as it was at this time, e.g. 2026-12-25T10:00:00Z; empty, as it was last (D-0336). The base backup it

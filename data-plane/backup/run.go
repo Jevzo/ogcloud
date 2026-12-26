@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,9 +14,6 @@ import (
 // markPrefix holds, in the target, one empty object per copy whose source is gone; its time starts the copy's
 // retention (D-0186).
 const markPrefix = "templates-gone/"
-
-// namedFailures is how many archives that could not be copied an error names.
-const namedFailures = 5
 
 // restoredPrefix holds, in the target, one empty object per restored cluster, named like its PostgreSQL's archive.
 const restoredPrefix = "templates-restored/"
@@ -27,23 +25,34 @@ type Result struct {
 	Pruned int
 }
 
-// BackUp copies new template archives from data into target, marks copies whose source went and prunes those
-// marked longer than retention ago.
+// BackUp copies new template versions from data into target, marks copies whose source went, prunes those marked longer
+// than retention ago and background saves that a newer one replaced, and then the parts nothing names any more.
 func BackUp(ctx context.Context, data, target *Bucket, now time.Time, retention time.Duration) (Result, error) {
-	source, copies, err := listBoth(ctx, data, target)
+	source, before, err := listBoth(ctx, data, target)
 	if err != nil {
 		return Result{}, err
+	}
+	var result Result
+	result.Copied, err = copyAll(ctx, Missing(source, before), data, target)
+	copies, listErr := target.List(ctx, templateobjects.Prefix)
+	if listErr != nil {
+		return result, errors.Join(err, listErr)
+	}
+	background, readErr := backgroundSaves(ctx, target, source, copies)
+	if readErr != nil {
+		return result, errors.Join(err, readErr)
+	}
+	if sourceLost(source, before, background) {
+		err = errors.Join(ErrSourceLost, err)
+	}
+	if err != nil {
+		return result, err
 	}
 	marks, err := listMarks(ctx, target)
 	if err != nil {
-		return Result{}, err
-	}
-	plan, lost := PlanBackup(source, copies, marks, now, retention)
-	var result Result
-	result.Copied, err = copyAll(ctx, plan.Copy, data, target)
-	if err := errors.Join(lost, err); err != nil {
 		return result, err
 	}
+	plan := PlanPrune(source, copies, marks, background, now, retention)
 	if err := target.putEmpty(ctx, markKeys(plan.Mark)); err != nil {
 		return result, err
 	}
@@ -53,18 +62,20 @@ func BackUp(ctx context.Context, data, target *Bucket, now time.Time, retention 
 		return result, err
 	}
 	result.Pruned = len(plan.Prune)
-	return result, target.delete(ctx, markKeys(append(plan.Prune, plan.Unmark...)))
+	if err := target.delete(ctx, markKeys(slices.Concat(plan.Prune, plan.Unmark))); err != nil {
+		return result, err
+	}
+	return result, pruneParts(ctx, target, plan.Prune)
 }
 
-// Restore copies the archives data lacks back from target. Its mark in data tells the controller to look for versions
-// whose archive no backup had (D-0336), the one in target ends AwaitRestore for the cluster restored as restoredAs.
+// Restore copies the versions data lacks back from target. Its mark in data tells the controller to look for versions
+// that no backup had (D-0336), the one in target ends AwaitRestore for the cluster restored as restoredAs.
 func Restore(ctx context.Context, target, data *Bucket, restoredAs string) (Result, error) {
 	copies, present, err := listBoth(ctx, target, data)
 	if err != nil {
 		return Result{}, err
 	}
-	plan := PlanRestore(copies, present)
-	copied, err := copyAll(ctx, plan.Copy, target, data)
+	copied, err := copyAll(ctx, Missing(copies, present), target, data)
 	result := Result{Copied: copied}
 	if err != nil {
 		return result, err
@@ -125,27 +136,4 @@ func markKeys(keys []string) []string {
 		marks = append(marks, markPrefix+key)
 	}
 	return marks
-}
-
-// copyAll returns how many archives it copied. It goes on past one that cannot be copied, so that one never keeps the
-// others from being backed up.
-func copyAll(ctx context.Context, keys []string, from, to *Bucket) (int, error) {
-	copied := 0
-	var failures []error
-	for _, key := range keys {
-		if ctx.Err() != nil {
-			failures = append(failures, ctx.Err())
-			break
-		}
-		if err := from.copyTo(ctx, key, to); err != nil {
-			failures = append(failures, err)
-			continue
-		}
-		copied++
-	}
-	if len(failures) == 0 {
-		return copied, nil
-	}
-	reasons := errors.Join(failures[:min(len(failures), namedFailures)]...)
-	return copied, fmt.Errorf("%d of %d archives copied: %w", copied, len(keys), reasons)
 }

@@ -44,7 +44,8 @@ func Start(t *testing.T) string {
 		testcontainers.WithExposedPorts(port),
 		testcontainers.WithWaitStrategy(wait.ForListeningPort(port)),
 	)
-	testcontainers.CleanupContainer(t, container)
+	// It sits out the whole grace a stop gives it, and nothing in it is needed any more.
+	testcontainers.CleanupContainer(t, container, testcontainers.StopTimeout(0))
 	if err != nil {
 		t.Fatalf("start SeaweedFS: %v", err)
 	}

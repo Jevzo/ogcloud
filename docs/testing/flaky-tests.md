@@ -24,6 +24,7 @@ whose runs left no log.
 | `BrowserLoginTest` › initializationError | `control-plane/api`, jvm | 1 | 11-10 | `PortInUseException`: the test's port was taken | Open |
 | `TestSetupBootstrapsOnceRevokesTheAdminAndNeverOverwrites` | `data-plane/bootstrap`, go | 1 | 12-17 | Testcontainers' reaper: `unexpected container status "removing"` | Open |
 | every `@ApiTest` class (144 tests) | `control-plane/api`, a local run on macOS | 1 | 12-22 | The first context failed and Spring skipped the rest: Valkey's client read an HTTP answer (`Invalid first byte: 72 (H)`) on its container's mapped port. The same code passed in the next run | Open; probably a local program listening on that loopback port, not shown |
+| `ControllerConsumersTest` › a requested server starts running once its heartbeats arrive; a request for an unknown group is dead-lettered | `control-plane/controller`, a local run on macOS beside four other modules' containers | 1 | 12-26 | `Topic ogcloud.server.command not present in metadata after 5000 ms`, twice in a row; the same code passed in the runs before and after | Open; the machine was busy, the cause is not shown |
 
 ### End-to-end scenarios (k3d jobs: k3s, restore, upgrade)
 
