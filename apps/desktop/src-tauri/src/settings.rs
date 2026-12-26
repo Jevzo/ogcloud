@@ -8,11 +8,13 @@ pub struct Settings {
     pub keep_running: bool,
 }
 
+/// GNOME shows no tray without an extension, and an app nobody sees should not run unasked.
+const KEEPS_RUNNING_UNASKED: bool = cfg!(not(target_os = "linux"));
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            // GNOME shows no tray without an extension, and an app nobody sees should not run unasked.
-            keep_running: cfg!(not(target_os = "linux")),
+            keep_running: KEEPS_RUNNING_UNASKED,
         }
     }
 }
