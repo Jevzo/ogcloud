@@ -6,12 +6,21 @@ import io.fabric8.kubernetes.client.Config
 import io.fabric8.kubernetes.client.ConfigBuilder
 import io.fabric8.kubernetes.client.KubernetesClient
 import io.fabric8.kubernetes.client.KubernetesClientBuilder
+import java.net.HttpURLConnection.HTTP_CONFLICT
+import java.net.HttpURLConnection.HTTP_NOT_FOUND
+import java.net.HttpURLConnection.HTTP_OK
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 
-/** An HTTP front that [handle] answers behind, in JSON or with 404 for null; it can hang, or go away and come back. */
+/** Thrown by a handler whose caller wrote over a version it had not read. */
+class StaleWrite : Exception()
+
+/**
+ * An HTTP front that [handle] answers behind, in JSON, with 404 for null or 409 for a [StaleWrite]; it can hang, or go
+ * away and come back.
+ */
 class ApiFront(
     private val handle: (HttpExchange) -> String?,
 ) : AutoCloseable {
@@ -58,16 +67,24 @@ class ApiFront(
             exchange.close()
             return
         }
-        val answer = handle(exchange)
-        val bytes = (answer ?: NOT_FOUND).toByteArray()
+        val (code, answer) =
+            try {
+                handle(exchange)?.let { HTTP_OK to it } ?: (HTTP_NOT_FOUND to failure("NotFound", HTTP_NOT_FOUND))
+            } catch (_: StaleWrite) {
+                HTTP_CONFLICT to failure("Conflict", HTTP_CONFLICT)
+            }
+        val bytes = answer.toByteArray()
         exchange.responseHeaders.add("Content-Type", "application/json")
-        exchange.sendResponseHeaders(if (answer == null) 404 else 200, bytes.size.toLong())
+        exchange.sendResponseHeaders(code, bytes.size.toLong())
         exchange.responseBody.use { it.write(bytes) }
     }
 
+    private fun failure(
+        reason: String,
+        code: Int,
+    ) = """{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"$reason","code":$code}"""
+
     private companion object {
         const val ANY_PORT = 0
-        const val NOT_FOUND =
-            """{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"NotFound","code":404}"""
     }
 }

@@ -10,27 +10,34 @@ class LeaseApi {
     private val json = KubernetesSerialization()
     private var lease: Lease? = null
     private var version = 0
+    private var taker: String? = null
 
     @Synchronized
     private fun handle(exchange: HttpExchange): String? {
         val body = exchange.requestBody.readAllBytes()
-        if (exchange.requestMethod != "GET") {
-            lease =
-                json.unmarshal(body.inputStream(), Lease::class.java).apply {
-                    metadata.resourceVersion = (++version).toString()
-                }
+        val reads = exchange.requestMethod == "GET"
+        if (!reads) {
+            val written = json.unmarshal(body.inputStream(), Lease::class.java)
+            // As a real API server: whoever read an older version has to read again.
+            if (lease != null && written.metadata.resourceVersion != version.toString()) throw StaleWrite()
+            lease = written.apply { metadata.resourceVersion = (++version).toString() }
         }
-        return lease?.let(json::asJson)
+        return lease?.let(json::asJson).also { if (reads) taker?.let(::take) }
     }
 
-    /** Writes [holder] into the Lease, as a replica does that believes the leader is gone. */
+    /** Has [holder] write itself into the Lease right after its next read, as a replica that believes the leader is gone. */
     @Synchronized
     fun giveTo(holder: String) {
+        taker = holder
+    }
+
+    private fun take(holder: String) {
         checkNotNull(lease).apply {
             metadata.resourceVersion = (++version).toString()
             spec.holderIdentity = holder
             spec.renewTime = ZonedDateTime.now()
         }
+        taker = null
     }
 
     fun front() = ApiFront(::handle)
