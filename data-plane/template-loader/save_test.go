@@ -1,7 +1,9 @@
 package templateloader
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"math/rand/v2"
@@ -59,7 +61,11 @@ func TestASaveSendsOnlyWhatChanged(t *testing.T) {
 		t.Error("the second save does not hold the server's files")
 	}
 
-	// Files that nobody wrote to are not even read: this one keeps its size and its time.
+	if unknown := partsToRead(t, agent); unknown != 0 {
+		t.Errorf("the next save reads %d parts of files nobody wrote to", unknown)
+	}
+
+	// Programs that unpack or copy files give them whatever time they like.
 	info, err := os.Stat(filepath.Join(dir, "world", "level.dat"))
 	if err != nil {
 		t.Fatal(err)
@@ -67,24 +73,92 @@ func TestASaveSendsOnlyWhatChanged(t *testing.T) {
 	write(t, agent.Data, "world/level.dat", "LEVEL")
 	age(t, agent.Data, "world/level.dat", info.ModTime())
 	push(t, agent)
-	if got := gateway.store.contents(t, "s-3"); got["world/level.dat"] != "level" {
-		t.Error("a file without a newer time was read again")
+	if got := gateway.store.contents(t, "s-3"); got["world/level.dat"] != "LEVEL" {
+		t.Error("a file replaced by one of the same size and time was taken for the one before")
 	}
 }
 
-// File systems count time in steps, so a write right after a save may leave a file's time as it was.
+// partsToRead counts the parts whose content the index does not tell.
+func partsToRead(t *testing.T, agent *Agent) int {
+	t.Helper()
+	skip, err := newExcluder(agent.Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, err := scan(agent.Data, skip)
+	if err != nil {
+		t.Fatal(err)
+	}
+	index := readIndex(agent.Data)
+	files, sizes := templateparts.Cut(found.files)
+	unknown := 0
+	for _, segments := range templateparts.Segments(files, sizes) {
+		if _, known := index.find(compose(files, segments)); !known {
+			unknown++
+		}
+	}
+	return unknown
+}
+
+// File systems count time in steps, so a write right after a save may leave a file's stamp as it was.
 func TestAFileWrittenJustBeforeASaveIsReadAgainInTheNext(t *testing.T) {
+	agent, _, _ := startAgent(t, true, false)
+	agent.Now = time.Now
+
+	push(t, agent)
+
+	if partsToRead(t, agent) == 0 {
+		t.Error("files that were just written count as known")
+	}
+}
+
+// One file must not keep the others from being saved.
+func TestWhatNobodyMayReadIsLeftOut(t *testing.T) {
+	agent, gateway, dir := startAgent(t, true, false)
+	write(t, agent.Data, "plugins/locked.db", "locked")
+	write(t, agent.Data, "plugins/closed/x.dat", "closed")
+	closed := filepath.Join(dir, "plugins", "closed")
+	if err := errors.Join(os.Chmod(filepath.Join(dir, "plugins", "locked.db"), 0o200), os.Chmod(closed, 0)); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(closed, 0o700) }) //nolint:gosec // G302: so that the directory can be removed.
+
+	push(t, agent)
+
+	if got := gateway.store.contents(t, "s-1"); !maps.Equal(got, savedFiles) {
+		t.Errorf("saved %v", got)
+	}
+}
+
+// A world has hundreds of pages of parts, and the gateway limits how fast they are asked for.
+func TestARefusedPageDoesNotStartTheListingOver(t *testing.T) {
 	agent, gateway, _ := startAgent(t, true, false)
-	now := time.Now()
-	age(t, agent.Data, "world/level.dat", now)
-	push(t, agent)
-	write(t, agent.Data, "world/level.dat", "LEVEL")
-	age(t, agent.Data, "world/level.dat", now)
+	for i := range 7 {
+		gateway.store.objects[partsPath+templateparts.SumOf([]byte{byte(i)}).String()] = nil
+	}
+	gateway.pagesRefused = 3
 
 	push(t, agent)
 
-	if got := gateway.store.contents(t, "s-2"); got["world/level.dat"] != "LEVEL" {
-		t.Errorf("level.dat = %q", got["world/level.dat"])
+	// Four pages of two, and one more for each refusal.
+	if gateway.pagesAsked != 4+3 {
+		t.Errorf("asked for %d pages", gateway.pagesAsked)
+	}
+}
+
+// Another server of the group may store a part after this one was told that it is missing.
+func TestAPartStoredMeanwhileIsNoFailure(t *testing.T) {
+	agent, gateway, _ := startAgent(t, true, false)
+	content := []byte("already there")
+	gateway.store.onUpload = func() { t.Error("replaced what was stored") }
+	saving := &save{Agent: agent}
+	gateway.store.objects[partsPath+"x"] = content
+
+	if err := saving.put(context.Background(), gateway.store.address+partsPath+"x", []byte("another")); err != nil {
+		t.Errorf("put: %v", err)
+	}
+	if !bytes.Equal(gateway.store.objects[partsPath+"x"], content) {
+		t.Error("the stored part changed")
 	}
 }
 

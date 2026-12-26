@@ -66,7 +66,13 @@ type File struct {
 	// Relative to the server directory.
 	Path string
 	Size int64
+	// Tells this state of the file from any other; no list holds it.
+	Stamp Stamp
 }
+
+// Stamp is when a file was last written to and when it last changed in any way, in nanoseconds since 1970. A program can
+// set the first one, as those do that unpack or copy files.
+type Stamp struct{ Written, Changed int64 }
 
 // Segment is the piece of a file that a part holds.
 type Segment struct {

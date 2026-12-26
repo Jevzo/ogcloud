@@ -44,7 +44,7 @@ func TestPodsSeeAndFillOnlyTheirOwnGroupsParts(t *testing.T) {
 		t.Errorf("listed %x", listed)
 	}
 	upload, err := h.agents.CreateTemplatePartUpload(ctx, &nodev1.CreateTemplatePartUploadRequest{Sha256: missing[:], SizeBytes: 9})
-	if want := "put:" + templateparts.Key("lobby", missing) + ":9"; err != nil || upload.GetUrl() != want {
+	if want := "new:" + templateparts.Key("lobby", missing) + ":9"; err != nil || upload.GetUrl() != want {
 		t.Errorf("upload = %v, %v, want %s", upload, err, want)
 	}
 	if again, err := h.agents.CreateTemplatePartUpload(ctx, &nodev1.CreateTemplatePartUploadRequest{Sha256: stored[:], SizeBytes: 9}); err != nil || again.GetUrl() != "" {
@@ -70,7 +70,7 @@ func TestSavesAreRegisteredAndMissingPartsReachTheAgent(t *testing.T) {
 		t.Errorf("completed %v, %v", completed, err)
 	}
 	key := "templates/lobby/" + save.GetSaveId() + ".parts"
-	if save.GetUrl() != "put:"+key+":40" || h.controller.registrations[0].GetObjectKey() != key || h.controller.registrations[0].GetServerId() != "s-lobby" {
+	if save.GetUrl() != "new:"+key+":40" || h.controller.registrations[0].GetObjectKey() != key || h.controller.registrations[0].GetServerId() != "s-lobby" {
 		t.Errorf("save %v, registered %v", save, h.controller.registrations)
 	}
 
@@ -124,6 +124,23 @@ func TestPodsLearnThatTheirTemplateIsInParts(t *testing.T) {
 	}
 }
 
+func putPart(t *testing.T, url, content, ifNoneMatch string) int {
+	t.Helper()
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodPut, url, strings.NewReader(content))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ifNoneMatch != "" {
+		request.Header.Set("If-None-Match", ifNoneMatch)
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	return response.StatusCode
+}
+
 func TestPartsAreStoredOnceInSeaweedFS(t *testing.T) {
 	endpoint := tests3.Start(t)
 	dependencies := testDependencies(&fakeState{}, &recorder{events: make(chan published, 1)}, time.Now)
@@ -140,7 +157,23 @@ func TestPartsAreStoredOnceInSeaweedFS(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateTemplatePartUpload: %v", err)
 	}
-	fetch(t, http.MethodPut, upload.GetUrl(), []byte("packed"))
+	// Anything in the pod may ask, and use its address when it likes.
+	early, err := agent.CreateTemplatePartUpload(smp, request)
+	if err != nil {
+		t.Fatalf("CreateTemplatePartUpload: %v", err)
+	}
+	for _, put := range []struct {
+		url, content, only string
+		want               int
+	}{
+		{upload.GetUrl(), "packed", "*", http.StatusOK},
+		{early.GetUrl(), "broken", "*", http.StatusPreconditionFailed},
+		{early.GetUrl(), "broken", "", http.StatusForbidden},
+	} {
+		if got := putPart(t, put.url, put.content, put.only); got != put.want {
+			t.Errorf("%q with If-None-Match %q answered %d, want %d", put.content, put.only, got, put.want)
+		}
+	}
 	if again, err := agent.CreateTemplatePartUpload(smp, request); err != nil || again.GetUrl() != "" {
 		t.Errorf("a URL that replaces a stored part: %v, %v", again, err)
 	}

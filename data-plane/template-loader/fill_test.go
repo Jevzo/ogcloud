@@ -4,10 +4,12 @@ import (
 	"archive/tar"
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -154,6 +156,72 @@ func TestAVolumeWithUnsavedPlayStaysWhateverVersionIsActive(t *testing.T) {
 	load(t, loader)
 
 	assertFiles(t, loader.Data, map[string]string{"world/level.dat": "day 41"})
+}
+
+// A plugin may hide or close whatever it likes, and a rollback must still take all of it away.
+func TestAnotherVersionLeavesNothingAPluginHid(t *testing.T) {
+	agent, gateway, dir := startAgent(t, true, true)
+	write(t, agent.Data, "world/shut/a.dat", "a")
+	if err := shutDown(t, agent); err != nil {
+		t.Fatal(err)
+	}
+	gateway.activate(gateway.lastSave(t))
+	for _, name := range []string{"plugins/evil.jar", "world/evil.dat", "hidden/deep/evil.dat"} {
+		write(t, agent.Data, name, "evil")
+	}
+	inside := func(name string) string { return filepath.Join(dir, filepath.FromSlash(name)) }
+	if err := errors.Join(
+		os.Remove(filepath.Join(dir, templateMarker)), os.Rename(inside(".ogcloud"), inside(".x")), os.Symlink(".x", inside(".ogcloud")),
+		os.Chmod(inside("hidden/deep"), 0), os.Chmod(inside("world/shut"), 0), os.Chmod(inside("world/level.dat"), 0o200),
+	); err != nil {
+		t.Fatal(err)
+	}
+	loader, _ := startLoader(t, agent.Saves.(AssetSource)) //nolint:forcetypeassert // the same client serves both.
+	loader.Data = agent.Data
+
+	load(t, loader)
+
+	assertFiles(t, loader.Data, map[string]string{"world/shut/a.dat": "a", "world/level.dat": "level"})
+	for _, gone := range []string{"plugins/evil.jar", "world/evil.dat", "hidden", ".x"} {
+		if _, err := os.Lstat(inside(gone)); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s is still there: %v", gone, err)
+		}
+	}
+	if info, err := os.Lstat(inside(".ogcloud")); err != nil || !info.IsDir() {
+		t.Errorf(".ogcloud is no directory: %v", err)
+	}
+}
+
+func TestALoadThatBrokeOffGoesOnWhereItStopped(t *testing.T) {
+	agent, gateway, _ := startAgent(t, true, true)
+	// Each makes a part of its own, and together they need a second batch.
+	for i := range downloadBatch {
+		write(t, agent.Data, fmt.Sprintf("world/r.%02d.mca", i), string(rune('A'+i))+strings.Repeat("x", 1<<20))
+	}
+	if err := shutDown(t, agent); err != nil {
+		t.Fatal(err)
+	}
+	gateway.activate(gateway.lastSave(t))
+	parts := gateway.store.version(t, gateway.lastSave(t)).Parts
+	last := partsPath + parts[len(parts)-1].Sum.String()
+	content := gateway.store.objects[last]
+	gateway.store.remove(last)
+	loader, _ := startLoader(t, agent.Saves.(AssetSource)) //nolint:forcetypeassert // the same client serves both.
+	gateway.addressesAway = 2
+	if err := loader.load(context.Background()); err == nil {
+		t.Fatal("a part that is not there did not end the load")
+	}
+	if known := len(readIndex(loader.Data).parts); known < downloadBatch {
+		t.Errorf("another try reads all but %d of %d parts again", known, len(parts))
+	}
+	gateway.store.objects[last] = content
+	gateway.store.downloaded(partsPath)
+
+	load(t, loader)
+
+	if fetched := gateway.store.downloaded(partsPath); !slices.Contains(fetched, last) || len(fetched) > len(parts)-downloadBatch {
+		t.Errorf("fetched %d parts again", len(fetched))
+	}
 }
 
 func TestAnInterruptedLoadIsNotTakenForPlay(t *testing.T) {

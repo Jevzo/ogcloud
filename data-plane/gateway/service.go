@@ -77,6 +77,7 @@ type TemplateRegistry interface {
 type ObjectStore interface {
 	Get(ctx context.Context, key string) (string, error)
 	Put(ctx context.Context, key string, size int64) (string, error)
+	PutNew(ctx context.Context, key string, size int64) (string, error)
 	Exists(ctx context.Context, key string) (bool, error)
 	Page(ctx context.Context, prefix, after string) (names []string, next string, err error)
 }

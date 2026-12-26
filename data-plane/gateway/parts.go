@@ -46,7 +46,7 @@ func (a *AgentService) ListTemplateParts(ctx context.Context, request *nodev1.Li
 }
 
 // CreateTemplatePartUpload presigns the upload of one part of exactly that size, unless it is stored: other versions
-// may be made of it, so nothing replaces one.
+// may be made of it, so nothing replaces one, not even through an address from before it was there.
 func (a *AgentService) CreateTemplatePartUpload(ctx context.Context, request *nodev1.CreateTemplatePartUploadRequest) (*nodev1.CreateTemplatePartUploadResponse, error) {
 	peer, ok := PeerFrom(ctx)
 	if !ok {
@@ -66,7 +66,7 @@ func (a *AgentService) CreateTemplatePartUpload(ctx context.Context, request *no
 	if stored {
 		return &nodev1.CreateTemplatePartUploadResponse{}, nil
 	}
-	url, err := a.Objects.Put(ctx, key, int64(request.GetSizeBytes()))
+	url, err := a.Objects.PutNew(ctx, key, int64(request.GetSizeBytes()))
 	if err != nil {
 		return nil, status.Errorf(codes.Unavailable, "presign: %v", err)
 	}
@@ -110,7 +110,7 @@ func (a *AgentService) CreateTemplateSave(ctx context.Context, request *nodev1.C
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "save id: %v", err)
 	}
-	url, err := a.Objects.Put(ctx, templateparts.ManifestKey(peer.GroupID, id), int64(request.GetSizeBytes()))
+	url, err := a.Objects.PutNew(ctx, templateparts.ManifestKey(peer.GroupID, id), int64(request.GetSizeBytes()))
 	if err != nil {
 		return nil, status.Errorf(codes.Unavailable, "presign: %v", err)
 	}

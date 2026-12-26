@@ -6,7 +6,7 @@ package templateobjects
 const (
 	Prefix        = "templates/"
 	ArchiveSuffix = ".tar.gz"
-	// ManifestSuffix A version saved in parts, an ogcloud.internal.v1.TemplateManifest.
+	// ManifestSuffix A version saved in parts, a gzipped ogcloud.internal.v1.TemplateManifest.
 	ManifestSuffix = ".parts"
 	// PartsPrefix Apart from the versions, so that listing those stays quick however large the worlds are.
 	PartsPrefix = "template-parts/"
@@ -14,8 +14,16 @@ const (
 	PartBytes = 4194304
 	// MaxStoredPartBytes The most a stored part takes, gzip's own bytes included.
 	MaxStoredPartBytes = 4198400
-	// MaxManifestBytes Enough for a server of about 3 TB.
-	MaxManifestBytes = 33554432
+	// MaxFiles The most files and empty directories in one version.
+	MaxFiles = 1000000
+	// MaxParts The most parts in one version, enough for about 4 TB.
+	MaxParts = 1000000
+	// MaxPathBytes The longest path in a version, which is Linux's own limit.
+	MaxPathBytes = 4096
+	// MaxManifestBytes The most a stored list takes.
+	MaxManifestBytes = 67108864
+	// MaxUnpackedManifestBytes The most a list takes once it is unpacked.
+	MaxUnpackedManifestBytes = 268435456
 	// RestoredMark An empty object a restore leaves once every archive its backup holds is back, for the controller (D-0336).
 	RestoredMark = "restored/templates"
 	// StateDirectory What OgCloud keeps in a server's directory for itself.

@@ -26,7 +26,7 @@ type RegisterTemplateVersionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The saving server, taken from the agent's authenticated gateway session.
 	ServerId string `protobuf:"bytes,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
-	// The uploaded object, whose name tells its format: a TemplateManifest in templates/<group_id>/<uuid>.parts, or
+	// The uploaded object, whose name tells its format: a gzipped TemplateManifest in templates/<group_id>/<uuid>.parts, or
 	// an archive in <uuid>.tar.gz from an agent of the release before those.
 	ObjectKey     string `protobuf:"bytes,2,opt,name=object_key,json=objectKey,proto3" json:"object_key,omitempty"`
 	Sha256        string `protobuf:"bytes,3,opt,name=sha256,proto3" json:"sha256,omitempty"`
@@ -219,6 +219,7 @@ func (x *ActiveTemplate) GetSizeBytes() uint64 {
 
 // A version saved in parts (D-0323). Its files one after the other are one long content, which its parts, at most 4 MiB
 // each, cut into pieces. A part is stored gzipped as template-parts/<group_id>/<SHA-256 of its content>, once per group.
+// Who reads one goes through it entry by entry: that of a large world is too much for a small container at once.
 type TemplateManifest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Files []*TemplateFile        `protobuf:"bytes,1,rep,name=files,proto3" json:"files,omitempty"`

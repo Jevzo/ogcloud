@@ -198,7 +198,7 @@ func (l *Loader) template(ctx context.Context, template *nodev1.Download, inPart
 		if err := l.fillWithParts(ctx, template); err != nil {
 			return false, err
 		}
-		return true, writeState(l.Data, templateMarker, template.GetSha256())
+		return true, l.inPlace(ctx, template)
 	}
 	if err := wipe(l.Data); err != nil {
 		return false, err
@@ -209,7 +209,16 @@ func (l *Loader) template(ctx context.Context, template *nodev1.Download, inPart
 		return false, errors.Join(fmt.Errorf("template: %w", err), wipe(l.Data))
 	}
 	l.Logger.Info("template extracted", "sha256", template.GetSha256(), "bytes", template.GetSizeBytes())
-	return true, writeState(l.Data, templateMarker, template.GetSha256())
+	return true, l.inPlace(ctx, template)
+}
+
+// inPlace marks the volume as holding template, once its files are on the disk: after a power cut the mark could be there
+// without them.
+func (l *Loader) inPlace(ctx context.Context, template *nodev1.Download) error {
+	if err := syncFiles(ctx, l.Data); err != nil {
+		return err
+	}
+	return writeState(l.Data, templateMarker, template.GetSha256())
 }
 
 // holdsUnsavedPlay reports whether a server ran on this volume since its last push. The bundle list is the last thing a

@@ -73,6 +73,10 @@ func (p *partStore) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "full", http.StatusInsufficientStorage)
 		return
 	}
+	if _, stored := p.objects[r.URL.Path]; stored && r.Header.Get("If-None-Match") == "*" {
+		http.Error(w, "stored", http.StatusPreconditionFailed)
+		return
+	}
 	if p.onUpload != nil {
 		p.onUpload()
 	}
@@ -128,7 +132,7 @@ func (p *partStore) version(t *testing.T, id string) templateparts.Version {
 	t.Helper()
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	version, err := templateparts.Read(bytes.NewReader(p.objects[listsPath+id]))
+	version, err := templateparts.Read(p.objects[listsPath+id])
 	if err != nil {
 		t.Fatalf("save %s: %v", id, err)
 	}
@@ -172,6 +176,10 @@ type fakeGateway struct {
 	// How many uploads and registrations it is away for, and how many registrations it answers into the void.
 	createsAway, registersAway, answersLost int
 	refusal                                 error
+	// How many pages of stored parts it was asked for, and how many it refuses.
+	pagesAsked, pagesRefused int
+	// How many calls for the addresses of parts it is away for.
+	addressesAway int
 	// A part that goes missing while it is being registered, as one the cleanup had taken.
 	vanishing string
 	// What pods get to load.
@@ -227,6 +235,13 @@ func (g *fakeGateway) Session(stream nodev1.GatewayService_SessionServer) error 
 
 // ListTemplateParts answers with pages of two.
 func (g *fakeGateway) ListTemplateParts(_ context.Context, in *nodev1.ListTemplatePartsRequest) (*nodev1.ListTemplatePartsResponse, error) {
+	g.mu.Lock()
+	g.pagesAsked++
+	g.mu.Unlock()
+	// The first page works, so that a listing that starts over shows.
+	if in.GetAfter() != "" && !g.passes(&g.pagesRefused) {
+		return nil, status.Error(codes.ResourceExhausted, "too many calls")
+	}
 	page := &nodev1.ListTemplatePartsResponse{}
 	for _, name := range g.store.partNames() {
 		if name <= in.GetAfter() {
@@ -277,7 +292,7 @@ func (g *fakeGateway) CompleteTemplateSave(_ context.Context, in *nodev1.Complet
 		g.vanishing = ""
 	}
 	g.store.mu.Lock()
-	version, err := templateparts.Read(bytes.NewReader(g.store.objects[listsPath+in.GetSaveId()]))
+	version, err := templateparts.Read(g.store.objects[listsPath+in.GetSaveId()])
 	g.store.mu.Unlock()
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
@@ -304,6 +319,9 @@ func (g *fakeGateway) GetPodAssets(context.Context, *nodev1.GetPodAssetsRequest)
 }
 
 func (g *fakeGateway) GetTemplatePartDownloads(_ context.Context, in *nodev1.GetTemplatePartDownloadsRequest) (*nodev1.GetTemplatePartDownloadsResponse, error) {
+	if !g.passes(&g.addressesAway) {
+		return nil, status.Error(codes.Unavailable, "restarting")
+	}
 	response := &nodev1.GetTemplatePartDownloadsResponse{}
 	for _, part := range in.GetSha256() {
 		response.Urls = append(response.Urls, fmt.Sprintf("%s%s%x", g.store.address, partsPath, part))
@@ -379,6 +397,8 @@ func startAgent(t *testing.T, promoted, pushOnShutdown bool) (*Agent, *fakeGatew
 	agent := &Agent{
 		Gateway: nodev1.NewGatewayServiceClient(conn), Saves: nodev1.NewTemplateAgentServiceClient(conn), HTTP: http.DefaultClient,
 		Data: root, PushOnShutdown: pushOnShutdown, ShutdownTimeout: patience, Version: "2.0.0", Logger: quiet(), Pause: noPause,
+		// Later than any change a test makes, so that those count as settled.
+		Now: func() time.Time { return time.Now().Add(time.Minute) },
 	}
 	return agent, gateway, dir
 }

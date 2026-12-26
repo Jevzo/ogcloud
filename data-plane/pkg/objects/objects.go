@@ -100,13 +100,23 @@ func (s *Store) Get(ctx context.Context, key string) (string, error) {
 
 // Put returns a URL that uploads key and takes exactly size bytes, or any number when size is 0.
 func (s *Store) Put(ctx context.Context, key string, size int64) (string, error) {
-	input := &s3.PutObjectInput{Bucket: &s.bucket, Key: &key}
+	return s.presignPut(ctx, &s3.PutObjectInput{Key: &key}, size)
+}
+
+// PutNew is Put for what nothing may replace: the upload must carry the header If-None-Match: *, and storage answers 412
+// once key is there.
+func (s *Store) PutNew(ctx context.Context, key string, size int64) (string, error) {
+	return s.presignPut(ctx, &s3.PutObjectInput{Key: &key, IfNoneMatch: aws.String("*")}, size)
+}
+
+func (s *Store) presignPut(ctx context.Context, input *s3.PutObjectInput, size int64) (string, error) {
+	input.Bucket = &s.bucket
 	if size > 0 {
 		input.ContentLength = &size
 	}
 	request, err := s.presigner.PresignPutObject(ctx, input, s3.WithPresignExpires(s.expiry))
 	if err != nil {
-		return "", fmt.Errorf("presign upload of %s: %w", key, err)
+		return "", fmt.Errorf("presign upload of %s: %w", aws.ToString(input.Key), err)
 	}
 	return request.URL, nil
 }

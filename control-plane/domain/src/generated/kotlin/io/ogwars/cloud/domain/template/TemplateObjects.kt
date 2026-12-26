@@ -5,7 +5,7 @@ package io.ogwars.cloud.domain.template
 object TemplateObjects {
     const val PREFIX = "templates/"
     const val ARCHIVE_SUFFIX = ".tar.gz"
-    /** A version saved in parts, an ogcloud.internal.v1.TemplateManifest. */
+    /** A version saved in parts, a gzipped ogcloud.internal.v1.TemplateManifest. */
     const val MANIFEST_SUFFIX = ".parts"
     /** Apart from the versions, so that listing those stays quick however large the worlds are. */
     const val PARTS_PREFIX = "template-parts/"
@@ -13,8 +13,16 @@ object TemplateObjects {
     const val PART_BYTES = 4194304
     /** The most a stored part takes, gzip's own bytes included. */
     const val MAX_STORED_PART_BYTES = 4198400
-    /** Enough for a server of about 3 TB. */
-    const val MAX_MANIFEST_BYTES = 33554432
+    /** The most files and empty directories in one version. */
+    const val MAX_FILES = 1000000
+    /** The most parts in one version, enough for about 4 TB. */
+    const val MAX_PARTS = 1000000
+    /** The longest path in a version, which is Linux's own limit. */
+    const val MAX_PATH_BYTES = 4096
+    /** The most a stored list takes. */
+    const val MAX_MANIFEST_BYTES = 67108864
+    /** The most a list takes once it is unpacked. */
+    const val MAX_UNPACKED_MANIFEST_BYTES = 268435456
     /** An empty object a restore leaves once every archive its backup holds is back, for the controller (D-0336). */
     const val RESTORED_MARK = "restored/templates"
     /** What OgCloud keeps in a server's directory for itself. */

@@ -8,7 +8,7 @@ import (
 	"path"
 	"slices"
 	"strings"
-	"time"
+	"syscall"
 	"unicode/utf8"
 
 	"github.com/jevzo/ogcloud/data-plane/pkg/templateobjects"
@@ -40,19 +40,18 @@ func (e excluder) excludes(name string, dir bool) bool {
 // scanned is what a server's directory held at one moment.
 type scanned struct {
 	files []templateparts.File
-	// When each file was last written to.
-	modified map[string]time.Time
 	// Directories without a file in them.
 	empty []string
 	// The directories of worlds.
 	worlds []string
-	// What no save can carry: links and special files, which point elsewhere, and names that are not text.
+	// What no save can carry: links and special files, which point elsewhere, names that are not text or have no end, and
+	// what nobody may read.
 	left []string
 }
 
 // scan lists everything in root that skip does not leave out.
 func scan(root *os.Root, skip excluder) (scanned, error) {
-	found := scanned{modified: map[string]time.Time{}}
+	var found scanned
 	var directories []string
 	err := fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
 		// A running server deletes files at any time.
@@ -68,7 +67,19 @@ func scan(root *os.Root, skip excluder) (scanned, error) {
 		if skip.excludes(name, entry.IsDir()) {
 			return passOver(entry)
 		}
-		if !utf8.ValidString(name) || !entry.IsDir() && !entry.Type().IsRegular() {
+		if !utf8.ValidString(name) || len(name) > templateobjects.MaxPathBytes || !entry.IsDir() && !entry.Type().IsRegular() {
+			found.left = append(found.left, name)
+			return passOver(entry)
+		}
+		info, err := root.Lstat(name)
+		if errors.Is(err, fs.ErrNotExist) {
+			return passOver(entry)
+		}
+		if err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+		// One file that nobody may read must not keep the others from being saved.
+		if !readable(info) {
 			found.left = append(found.left, name)
 			return passOver(entry)
 		}
@@ -76,15 +87,7 @@ func scan(root *os.Root, skip excluder) (scanned, error) {
 			directories = append(directories, name)
 			return nil
 		}
-		info, err := root.Lstat(name)
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil
-		}
-		if err != nil {
-			return fmt.Errorf("%s: %w", name, err)
-		}
-		found.files = append(found.files, templateparts.File{Path: name, Size: info.Size()})
-		found.modified[name] = info.ModTime()
+		found.files = append(found.files, templateparts.File{Path: name, Size: info.Size(), Stamp: stampOf(info)})
 		return nil
 	})
 	if err != nil {
@@ -103,6 +106,22 @@ func scan(root *os.Root, skip excluder) (scanned, error) {
 		}
 	}
 	return found, nil
+}
+
+func readable(info fs.FileInfo) bool {
+	needed := fs.FileMode(ownerReads)
+	if info.IsDir() {
+		needed |= ownerEnters
+	}
+	return info.Mode().Perm()&needed == needed
+}
+
+func stampOf(info fs.FileInfo) templateparts.Stamp {
+	stamp := templateparts.Stamp{Written: info.ModTime().UnixNano()}
+	if inode, known := info.Sys().(*syscall.Stat_t); known {
+		stamp.Changed = changedAt(inode)
+	}
+	return stamp
 }
 
 // inWorlds returns those of files that belong to a world.

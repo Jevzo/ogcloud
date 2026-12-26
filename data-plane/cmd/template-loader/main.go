@@ -104,7 +104,7 @@ func run(args []string) error {
 		Gateway: nodev1.NewGatewayServiceClient(gateway), Saves: nodev1.NewTemplateAgentServiceClient(gateway),
 		HTTP: http.DefaultClient, Data: data, HoldServer: groupType != proxyGroup, PushOnShutdown: pushOnShutdown,
 		ShutdownTimeout: shutdownTimeout, SaveInterval: saveInterval, Version: version,
-		Logger: logger.With(slog.Bool("pushOnShutdown", pushOnShutdown)), Pause: templateloader.Sleep,
+		Logger: logger.With(slog.Bool("pushOnShutdown", pushOnShutdown)), Pause: templateloader.Sleep, Now: time.Now,
 	}
 	return agent.Run(ctx)
 }

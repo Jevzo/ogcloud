@@ -10,7 +10,7 @@ constants:
     value: .tar.gz
   - name: manifestSuffix
     value: .parts
-    doc: A version saved in parts, an ogcloud.internal.v1.TemplateManifest.
+    doc: A version saved in parts, a gzipped ogcloud.internal.v1.TemplateManifest.
   - name: partsPrefix
     value: template-parts/
     doc: Apart from the versions, so that listing those stays quick however large the worlds are.
@@ -22,10 +22,27 @@ constants:
     type: int
     value: "4198400"
     doc: The most a stored part takes, gzip's own bytes included.
+  # Any plugin can upload a list, so these bound what reading one takes.
+  - name: maxFiles
+    type: int
+    value: "1000000"
+    doc: The most files and empty directories in one version.
+  - name: maxParts
+    type: int
+    value: "1000000"
+    doc: The most parts in one version, enough for about 4 TB.
+  - name: maxPathBytes
+    type: int
+    value: "4096"
+    doc: The longest path in a version, which is Linux's own limit.
   - name: maxManifestBytes
     type: int
-    value: "33554432"
-    doc: Enough for a server of about 3 TB.
+    value: "67108864"
+    doc: The most a stored list takes.
+  - name: maxUnpackedManifestBytes
+    type: int
+    value: "268435456"
+    doc: The most a list takes once it is unpacked.
   - name: restoredMark
     value: restored/templates
     doc: An empty object a restore leaves once every archive its backup holds is back, for the controller (D-0336).

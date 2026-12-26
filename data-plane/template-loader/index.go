@@ -17,13 +17,13 @@ import (
 
 var indexFile = path.Join(stateDir, "parts.index")
 
-// settled is how old a change must be before a file's time tells it from the next one: file systems count in steps.
+// settled is how old a change must be before a file's stamp tells it from the next one: file systems count in steps.
 const settled = 2 * time.Second
 
 // indexMark starts the index file; another format gets another one, and the index of the old is then not used.
 const indexMark = "ogcloud parts 1\n"
 
-// composition names pieces of files as they were at one moment: any write to one of them gives it another time.
+// composition names pieces of files as they were at one moment: any change to one of them gives it another stamp.
 type composition [sha256.Size]byte
 
 // partIndex remembers what part pieces of files made, so that files nobody wrote to are not read again.
@@ -84,14 +84,14 @@ func (x *partIndex) add(made composition, part templateparts.Sum) {
 	x.parts[made] = part
 }
 
-// compose names the pieces of files; modified holds the time of each file they are of.
-func compose(files []templateparts.File, modified map[string]time.Time, segments []templateparts.Segment) composition {
+// compose names the pieces of files.
+func compose(files []templateparts.File, segments []templateparts.Segment) composition {
 	var text []byte
 	for _, segment := range segments {
 		file := files[segment.File]
 		text = binary.AppendUvarint(text, uint64(len(file.Path)))
 		text = append(text, file.Path...)
-		for _, number := range []int64{file.Size, modified[file.Path].UnixNano(), segment.Offset, segment.Size} {
+		for _, number := range []int64{file.Size, file.Stamp.Written, file.Stamp.Changed, segment.Offset, segment.Size} {
 			text = binary.AppendVarint(text, number)
 		}
 	}
@@ -100,8 +100,7 @@ func compose(files []templateparts.File, modified map[string]time.Time, segments
 
 // unchanged reports whether the files of those pieces are still as they were listed, and were for long enough before
 // reading them began that any later write shows.
-func unchanged(root *os.Root, files []templateparts.File, modified map[string]time.Time, segments []templateparts.Segment, began time.Time,
-) (bool, error) {
+func unchanged(root *os.Root, files []templateparts.File, segments []templateparts.Segment, began time.Time) (bool, error) {
 	for _, segment := range segments {
 		file := files[segment.File]
 		info, err := root.Lstat(file.Path)
@@ -111,7 +110,7 @@ func unchanged(root *os.Root, files []templateparts.File, modified map[string]ti
 		if err != nil {
 			return false, err //nolint:wrapcheck // names the file already.
 		}
-		if info.Size() != file.Size || !info.ModTime().Equal(modified[file.Path]) || began.Sub(info.ModTime()) < settled {
+		if info.Size() != file.Size || stampOf(info) != file.Stamp || began.Sub(time.Unix(0, file.Stamp.Changed)) < settled {
 			return false, nil
 		}
 	}

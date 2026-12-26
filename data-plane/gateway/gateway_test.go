@@ -219,6 +219,10 @@ func (*fakeObjects) Put(_ context.Context, key string, size int64) (string, erro
 	return fmt.Sprintf("put:%s:%d", key, size), nil
 }
 
+func (*fakeObjects) PutNew(_ context.Context, key string, size int64) (string, error) {
+	return fmt.Sprintf("new:%s:%d", key, size), nil
+}
+
 func (f *fakeObjects) Exists(_ context.Context, key string) (bool, error) {
 	return slices.Contains(f.stored, key), f.err
 }

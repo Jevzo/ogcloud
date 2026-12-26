@@ -10,9 +10,7 @@ import (
 	"os"
 	"path"
 	"slices"
-	"sync"
 	"syscall"
-	"time"
 
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
 	"github.com/jevzo/ogcloud/data-plane/pkg/parallel"
@@ -23,7 +21,16 @@ import (
 // downloadBatch is how many parts' addresses are asked for at once: few enough that none runs out before its turn.
 const downloadBatch = 64
 
-const ownerWrites = 0o200
+// rememberedAfter is how many batches of parts, some 4 GiB, a load that breaks off may have to read again.
+const rememberedAfter = 16
+
+// What the owner, as whom the server and the loader run, may do with a file or in a directory.
+const (
+	ownerReads  = 0o400
+	ownerWrites = 0o200
+	ownerEnters = 0o100
+	ownerAll    = ownerReads | ownerWrites | ownerEnters
+)
 
 // fillWithParts makes the data directory hold a version saved in parts (D-0323), and fetches only what differs. Files
 // are changed in place, so a world needs no second volume; until the load is done nothing says that a server started
@@ -44,19 +51,30 @@ func (l *Loader) fillWithParts(ctx context.Context, template *nodev1.Download) e
 		return err
 	}
 	segments := version.Segments()
-	index := readIndex(l.Data)
-	missing, err := l.missingParts(ctx, version, segments, had, index)
+	inPlace, err := l.partsInPlace(ctx, version, segments, had)
 	if err != nil {
 		return err
 	}
+	var missing []int
+	for i, there := range inPlace {
+		if !there {
+			missing = append(missing, i)
+		}
+	}
+	batches := 0
 	for batch := range slices.Chunk(missing, downloadBatch) {
-		if err := l.fetchParts(ctx, version, segments, batch); err != nil {
-			return err
+		if err := l.fetchParts(ctx, version, segments, batch, inPlace); err != nil {
+			return errors.Join(err, remember(l.Data, version, segments, inPlace))
+		}
+		if batches++; batches%rememberedAfter == 0 {
+			if err := remember(l.Data, version, segments, inPlace); err != nil {
+				return err
+			}
 		}
 	}
 	l.Logger.Info("template in place", "sha256", template.GetSha256(), "files", len(version.Files), "bytes", version.Size(),
 		"parts", len(version.Parts), "fetched", len(missing))
-	return remember(l.Data, version, segments, index)
+	return remember(l.Data, version, segments, inPlace)
 }
 
 func (l *Loader) manifest(ctx context.Context, template *nodev1.Download) (templateparts.Version, error) {
@@ -70,7 +88,7 @@ func (l *Loader) manifest(ctx context.Context, template *nodev1.Download) (templ
 	if err != nil {
 		return templateparts.Version{}, fmt.Errorf("template: %w", err)
 	}
-	version, err := templateparts.Read(&content)
+	version, err := templateparts.Read(content.Bytes())
 	if err != nil {
 		return templateparts.Version{}, fmt.Errorf("%w: template: %w", ErrPermanent, err)
 	}
@@ -80,6 +98,12 @@ func (l *Loader) manifest(ctx context.Context, template *nodev1.Download) (templ
 // forget removes what OgCloud knows about the data directory but for the index, which holds for whatever files are
 // there. The bundle list goes first: without it no server started from them.
 func forget(root *os.Root) error {
+	// A link in its place would lead the rest of this elsewhere, and keep it from the version.
+	if info, err := root.Lstat(stateDir); err == nil && !info.IsDir() {
+		if err := root.Remove(stateDir); err != nil {
+			return fmt.Errorf("remove %s: %w", stateDir, err)
+		}
+	}
 	entries, err := fs.ReadDir(root.FS(), stateDir)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("list %s: %w", stateDir, err)
@@ -91,8 +115,8 @@ func forget(root *os.Root) error {
 		}
 	}
 	for _, name := range names {
-		if err := root.RemoveAll(name); err != nil {
-			return fmt.Errorf("remove %s: %w", name, err)
+		if err := removeAll(root, name); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -113,13 +137,15 @@ func removeOthers(root *os.Root, version templateparts.Version) error {
 		switch {
 		case err != nil:
 			return err
-		case name == stateDir:
+		case name == stateDir && entry.IsDir():
 			return fs.SkipDir
-		case name == ".", entry.IsDir() && directories[name], entry.Type().IsRegular() && files[name]:
+		case entry.IsDir() && (name == "." || directories[name]):
+			return reopen(root, name)
+		case entry.Type().IsRegular() && files[name]:
 			return nil
 		}
-		if err := root.RemoveAll(name); err != nil {
-			return fmt.Errorf("remove %s: %w", name, err)
+		if err := removeAll(root, name); err != nil {
+			return err
 		}
 		if entry.IsDir() {
 			return fs.SkipDir
@@ -130,6 +156,15 @@ func removeOthers(root *os.Root, version templateparts.Version) error {
 		return fmt.Errorf("clear the data directory: %w", err)
 	}
 	return nil
+}
+
+// reopen makes a directory that a plugin closed usable again.
+func reopen(root *os.Root, name string) error {
+	info, err := root.Lstat(name)
+	if err == nil && info.Mode().Perm()&ownerAll != ownerAll {
+		err = root.Chmod(name, dirMode)
+	}
+	return err //nolint:wrapcheck // names the directory already.
 }
 
 // makeRoom gives every file of the version its size, and returns how much of each was there before.
@@ -162,11 +197,12 @@ func makeRoom(root *os.Root, version templateparts.Version) ([]int64, error) {
 	return had, nil
 }
 
-// changesAlone reports whether a file can be written in place: one that may not be written cannot, and one with a second
-// name, a hard link, would take the file of that name along.
+// changesAlone reports whether a file can be changed in place: one that may not be read or written cannot, and one with a
+// second name, a hard link, would take the file of that name along.
 func changesAlone(info fs.FileInfo) bool {
 	inode, known := info.Sys().(*syscall.Stat_t)
-	return info.Mode().Perm()&ownerWrites != 0 && known && inode.Nlink == 1
+	const both = ownerReads | ownerWrites
+	return info.Mode().Perm()&both == both && known && inode.Nlink == 1
 }
 
 func resize(root *os.Root, file templateparts.File) error {
@@ -180,54 +216,52 @@ func resize(root *os.Root, file templateparts.File) error {
 	return errors.Join(opened.Truncate(file.Size), opened.Close())
 }
 
-// missingParts returns which parts the files in place do not hold.
-func (l *Loader) missingParts(ctx context.Context, version templateparts.Version, segments [][]templateparts.Segment, had []int64,
-	index *partIndex,
-) ([]int, error) {
-	modified, err := timesOf(l.Data, version.Files)
+// partsInPlace reports for each part whether the files hold it already.
+func (l *Loader) partsInPlace(ctx context.Context, version templateparts.Version, segments [][]templateparts.Segment, had []int64,
+) ([]bool, error) {
+	files, err := stamped(l.Data, version.Files)
 	if err != nil {
 		return nil, err
 	}
-	var mu sync.Mutex
-	var missing []int
+	index := readIndex(l.Data)
+	inPlace := make([]bool, len(version.Parts))
 	err = parallel.Each(ctx, transfers, len(version.Parts), func(_ context.Context, i int) error {
-		held, err := l.holds(version, i, segments[i], had, modified, index)
-		if err != nil || held {
-			return err
-		}
-		mu.Lock()
-		defer mu.Unlock()
-		missing = append(missing, i)
-		return nil
+		var err error
+		inPlace[i], err = l.holds(files, version.Parts[i], segments[i], had, index)
+		return err
 	})
-	slices.Sort(missing)
-	return missing, err //nolint:wrapcheck // names its file already.
+	return inPlace, err //nolint:wrapcheck // names its file already.
 }
 
-func (l *Loader) holds(version templateparts.Version, i int, segments []templateparts.Segment, had []int64, modified map[string]time.Time,
-	index *partIndex,
+func (l *Loader) holds(files []templateparts.File, part templateparts.Part, segments []templateparts.Segment, had []int64, index *partIndex,
 ) (bool, error) {
 	for _, segment := range segments {
 		if had[segment.File] < segment.Offset+segment.Size {
 			return false, nil
 		}
 	}
-	if known, ok := index.find(compose(version.Files, modified, segments)); ok {
-		return known == version.Parts[i].Sum, nil
+	if known, ok := index.find(compose(files, segments)); ok {
+		return known == part.Sum, nil
 	}
 	buffer, _ := partBuffers.Get().(*[]byte)
 	defer partBuffers.Put(buffer)
-	content, _, err := readSegments(l.Data, version.Files, segments, *buffer)
-	return err == nil && templateparts.SumOf(content) == version.Parts[i].Sum, err
+	content, _, err := readSegments(l.Data, files, segments, *buffer)
+	return err == nil && templateparts.SumOf(content) == part.Sum, err
 }
 
-// fetchParts downloads some parts and writes them where they belong.
-func (l *Loader) fetchParts(ctx context.Context, version templateparts.Version, segments [][]templateparts.Segment, batch []int) error {
+// fetchParts downloads some parts, writes them where they belong and notes that in inPlace.
+func (l *Loader) fetchParts(ctx context.Context, version templateparts.Version, segments [][]templateparts.Segment, batch []int, inPlace []bool,
+) error {
 	request := &nodev1.GetTemplatePartDownloadsRequest{}
 	for _, i := range batch {
 		request.Sha256 = append(request.Sha256, version.Parts[i].Sum[:])
 	}
-	addresses, err := l.Assets.GetTemplatePartDownloads(ctx, request)
+	var addresses *nodev1.GetTemplatePartDownloadsResponse
+	err := retry(ctx, l.Logger, l.Pause, callTries, func(ctx context.Context) error {
+		var err error
+		addresses, err = l.Assets.GetTemplatePartDownloads(ctx, request)
+		return err //nolint:wrapcheck // named below.
+	})
 	if err != nil {
 		return fmt.Errorf("template parts: %w", err)
 	}
@@ -235,10 +269,12 @@ func (l *Loader) fetchParts(ctx context.Context, version templateparts.Version, 
 		return fmt.Errorf("template parts: %d addresses for %d parts", len(addresses.GetUrls()), len(batch))
 	}
 	return parallel.Each(ctx, transfers, len(batch), func(ctx context.Context, i int) error {
-		return retry(ctx, l.Logger, l.Pause, partTries, func(ctx context.Context) error {
-			part := batch[i]
+		part := batch[i]
+		err := retry(ctx, l.Logger, l.Pause, partTries, func(ctx context.Context) error {
 			return l.fetchPart(ctx, addresses.GetUrls()[i], version.Files, version.Parts[part], segments[part])
 		})
+		inPlace[part] = err == nil
+		return err
 	})
 }
 
@@ -280,21 +316,18 @@ func writeAt(root *os.Root, name string, offset int64, content []byte) error {
 	return nil
 }
 
-// remember writes the index of what is in place now, so that the first save reads only what the server changed.
-func remember(root *os.Root, version templateparts.Version, segments [][]templateparts.Segment, index *partIndex) error {
-	modified, err := timesOf(root, version.Files)
+// remember writes the index of the parts in place, so that neither the first save nor another try reads them again. The
+// loader has the volume to itself, so its files are as it left them.
+func remember(root *os.Root, version templateparts.Version, segments [][]templateparts.Segment, inPlace []bool) error {
+	files, err := stamped(root, version.Files)
 	if err != nil {
 		return err
 	}
-	now := time.Now()
+	index := newPartIndex()
 	compositions := make([]composition, 0, len(version.Parts))
 	for i, part := range version.Parts {
-		same, err := unchanged(root, version.Files, modified, segments[i], now)
-		if err != nil {
-			return err
-		}
-		if same {
-			made := compose(version.Files, modified, segments[i])
+		if inPlace[i] {
+			made := compose(files, segments[i])
 			index.add(made, part.Sum)
 			compositions = append(compositions, made)
 		}
@@ -302,14 +335,15 @@ func remember(root *os.Root, version templateparts.Version, segments [][]templat
 	return index.write(root, compositions)
 }
 
-func timesOf(root *os.Root, files []templateparts.File) (map[string]time.Time, error) {
-	modified := make(map[string]time.Time, len(files))
-	for _, file := range files {
+// stamped returns files with the stamps of those in root.
+func stamped(root *os.Root, files []templateparts.File) ([]templateparts.File, error) {
+	there := slices.Clone(files)
+	for i, file := range there {
 		info, err := root.Lstat(file.Path)
 		if err != nil {
 			return nil, fmt.Errorf("look at %s: %w", file.Path, err)
 		}
-		modified[file.Path] = info.ModTime()
+		there[i].Stamp = stampOf(info)
 	}
-	return modified, nil
+	return there, nil
 }

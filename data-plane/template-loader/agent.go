@@ -43,6 +43,7 @@ type Agent struct {
 	Version      string
 	Logger       *slog.Logger
 	Pause        Pause
+	Now          func() time.Time
 
 	mu sync.Mutex
 }

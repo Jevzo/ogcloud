@@ -27,6 +27,8 @@ const (
 	transfers = 8
 	// partTries is how often one part is tried before the whole save or load starts over, which finds the others done.
 	partTries = 3
+	// callTries is how often a call that thousands of others may follow is made: it waits for a minute in all.
+	callTries = 7
 	// partTimeout ends a transfer that hangs.
 	partTimeout = 5 * time.Minute
 	// passes is how often a save looks for files that changed while it read them, with a pause in between.
@@ -132,7 +134,13 @@ func (p *partSet) add(part templateparts.Sum) {
 func (s *save) storedParts(ctx context.Context) (*partSet, error) {
 	stored := &partSet{names: map[templateparts.Sum]struct{}{}}
 	for after := ""; ; {
-		page, err := s.Saves.ListTemplateParts(ctx, &nodev1.ListTemplatePartsRequest{After: after})
+		var page *nodev1.ListTemplatePartsResponse
+		// Page by page, since a large world has hundreds and one that is refused must not start it all over.
+		err := retry(ctx, s.Logger, s.Pause, callTries, func(ctx context.Context) error {
+			var err error
+			page, err = s.Saves.ListTemplateParts(ctx, &nodev1.ListTemplatePartsRequest{After: after})
+			return err //nolint:wrapcheck // named below.
+		})
 		if err != nil {
 			return nil, fmt.Errorf("list stored parts: %w", err)
 		}
@@ -208,7 +216,7 @@ func (s *save) pass(ctx context.Context, stored *partSet, counted *sent) (templa
 	}
 	if len(found.left) > 0 && !s.namedLeft {
 		s.namedLeft = true
-		s.Logger.Info("links, special files and names that are not text are not saved", "paths", firstOf(found.left))
+		s.Logger.Info("links, special files, names that are not text and what nobody may read are not saved", "paths", firstOf(found.left))
 	}
 	version, files, err := s.sendParts(ctx, found, stored, counted)
 	return version, changes{files, found.inWorlds(files)}, err
@@ -221,7 +229,7 @@ func (s *save) sendParts(ctx context.Context, found scanned, stored *partSet, co
 	segments := templateparts.Segments(files, sizes)
 	compositions := make([]composition, len(sizes))
 	for i := range sizes {
-		compositions[i] = compose(files, found.modified, segments[i])
+		compositions[i] = compose(files, segments[i])
 	}
 	pieces := make([]piece, len(sizes))
 	changed := &pathList{}
@@ -231,7 +239,7 @@ func (s *save) sendParts(ctx context.Context, found scanned, stored *partSet, co
 			pieces[i] = whole(known, segments[i])
 			return nil
 		}
-		read, err := s.sendPart(ctx, reading{files, found.modified, segments[i], compositions[i]}, stored, counted, changed)
+		read, err := s.sendPart(ctx, reading{files, segments[i], compositions[i]}, stored, counted, changed)
 		pieces[i] = read
 		return err
 	})
@@ -279,7 +287,6 @@ func assemble(files []templateparts.File, segments [][]templateparts.Segment, pi
 // reading is what a part is read from.
 type reading struct {
 	files    []templateparts.File
-	modified map[string]time.Time
 	segments []templateparts.Segment
 	made     composition
 }
@@ -296,12 +303,12 @@ var (
 func (s *save) sendPart(ctx context.Context, from reading, stored *partSet, counted *sent, changed *pathList) (piece, error) {
 	buffer, _ := partBuffers.Get().(*[]byte)
 	defer partBuffers.Put(buffer)
-	began := time.Now()
+	began := s.Now()
 	content, held, err := readSegments(s.Data, from.files, from.segments, *buffer)
 	if err != nil {
 		return piece{}, err
 	}
-	same, err := unchanged(s.Data, from.files, from.modified, from.segments, began)
+	same, err := unchanged(s.Data, from.files, from.segments, began)
 	if err != nil {
 		return piece{}, err
 	}
@@ -376,12 +383,15 @@ func (s *save) put(ctx context.Context, url string, content []byte) error {
 	if err != nil {
 		return fmt.Errorf("upload request: %w", withoutURL(err))
 	}
+	// The addresses are signed with it: nothing replaces what is stored.
+	request.Header.Set("If-None-Match", "*")
 	response, err := s.HTTP.Do(request)
 	if err != nil {
 		return fmt.Errorf("upload: %w", withoutURL(err))
 	}
 	defer func() { _ = response.Body.Close() }()
-	if response.StatusCode != http.StatusOK {
+	// Stored already, by a try whose answer was lost or by another server of the group.
+	if response.StatusCode != http.StatusOK && response.StatusCode != http.StatusPreconditionFailed {
 		return fmt.Errorf("upload: status %d", response.StatusCode)
 	}
 	return nil
@@ -400,7 +410,7 @@ func (l *pathList) addChanged(agent *Agent, from reading) {
 	for _, segment := range from.segments {
 		file := from.files[segment.File]
 		info, err := agent.Data.Lstat(file.Path)
-		if err == nil && info.Size() == file.Size && info.ModTime().Equal(from.modified[file.Path]) || slices.Contains(l.paths, file.Path) {
+		if err == nil && info.Size() == file.Size && stampOf(info) == file.Stamp || slices.Contains(l.paths, file.Path) {
 			continue
 		}
 		l.paths = append(l.paths, file.Path)

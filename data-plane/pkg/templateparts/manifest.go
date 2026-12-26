@@ -1,11 +1,12 @@
 package templateparts
 
 import (
+	"bytes"
+	"compress/gzip"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
-	"path"
+	"slices"
 	"strings"
 
 	"google.golang.org/protobuf/proto"
@@ -51,112 +52,126 @@ func (v Version) Segments() [][]Segment {
 	return Segments(v.Files, sizes)
 }
 
-// Marshal writes the manifest; the same version always gives the same bytes.
+// writtenAtOnce is how many entries become messages at once.
+const writtenAtOnce = 1000
+
+// Marshal writes the manifest as it is stored, gzipped; the same version always gives the same bytes.
 func (v Version) Marshal() ([]byte, error) {
-	manifest := &internalv1.TemplateManifest{EmptyDirectories: v.EmptyDirectories, Background: v.Background}
-	for _, file := range v.Files {
-		manifest.Files = append(manifest.Files, &internalv1.TemplateFile{
-			Path: file.Path, SizeBytes: uint64(file.Size), //nolint:gosec // G115: sizes are never negative.
-		})
+	if files := len(v.Files) + len(v.EmptyDirectories); files > templateobjects.MaxFiles || len(v.Parts) > templateobjects.MaxParts {
+		return nil, fmt.Errorf("%w: %d files and empty directories in %d parts, where %d and %d are the most", ErrManifest,
+			files, len(v.Parts), templateobjects.MaxFiles, templateobjects.MaxParts)
 	}
-	for _, part := range v.Parts {
-		manifest.Parts = append(manifest.Parts, &internalv1.TemplatePart{
-			Sha256: part.Sum[:], SizeBytes: uint32(part.Size), //nolint:gosec // G115: at most PartBytes.
-		})
+	var stored bytes.Buffer
+	packed := gzip.NewWriter(&stored)
+	// Messages one after the other read as one that holds what they all hold.
+	write := func(piece *internalv1.TemplateManifest) error {
+		content, err := proto.MarshalOptions{Deterministic: true}.Marshal(piece)
+		if err == nil {
+			_, err = packed.Write(content)
+		}
+		if err != nil {
+			return fmt.Errorf("write manifest: %w", err)
+		}
+		return nil
 	}
-	content, err := proto.MarshalOptions{Deterministic: true}.Marshal(manifest)
-	if err != nil {
+	for chunk := range slices.Chunk(v.Files, writtenAtOnce) {
+		files := make([]*internalv1.TemplateFile, len(chunk))
+		for i, file := range chunk {
+			files[i] = &internalv1.TemplateFile{Path: file.Path, SizeBytes: uint64(file.Size)} //nolint:gosec // G115: never negative.
+		}
+		if err := write(&internalv1.TemplateManifest{Files: files}); err != nil {
+			return nil, err
+		}
+	}
+	for chunk := range slices.Chunk(v.Parts, writtenAtOnce) {
+		parts := make([]*internalv1.TemplatePart, len(chunk))
+		for i, part := range chunk {
+			parts[i] = &internalv1.TemplatePart{Sha256: part.Sum[:], SizeBytes: uint32(part.Size)} //nolint:gosec // G115: at most PartBytes.
+		}
+		if err := write(&internalv1.TemplateManifest{Parts: parts}); err != nil {
+			return nil, err
+		}
+	}
+	if err := write(&internalv1.TemplateManifest{EmptyDirectories: v.EmptyDirectories, Background: v.Background}); err != nil {
+		return nil, err
+	}
+	if err := packed.Close(); err != nil {
 		return nil, fmt.Errorf("write manifest: %w", err)
 	}
-	if len(content) > templateobjects.MaxManifestBytes {
-		return nil, fmt.Errorf("%w: %d bytes for %d files and %d parts, more than %d", ErrManifest, len(content),
-			len(v.Files), len(v.Parts), templateobjects.MaxManifestBytes)
+	if stored.Len() > templateobjects.MaxManifestBytes {
+		return nil, fmt.Errorf("%w: it takes %d bytes, where %d are the most", ErrManifest, stored.Len(), templateobjects.MaxManifestBytes)
 	}
-	return content, nil
+	return stored.Bytes(), nil
 }
 
-// Read reads a manifest and checks that a server can be built from it.
-func Read(source io.Reader) (Version, error) {
-	content, err := io.ReadAll(io.LimitReader(source, templateobjects.MaxManifestBytes+1))
+// Read reads a stored manifest and checks that a server can be built from it.
+func Read(stored []byte) (Version, error) {
+	var version Version
+	background, err := readEntries(stored, entries{
+		file:      func(file File) { version.Files = append(version.Files, file) },
+		part:      func(part Part) { version.Parts = append(version.Parts, part) },
+		directory: func(path string) { version.EmptyDirectories = append(version.EmptyDirectories, path) },
+	})
 	if err != nil {
-		return Version{}, fmt.Errorf("read manifest: %w", err)
+		return Version{}, err
 	}
-	if len(content) > templateobjects.MaxManifestBytes {
-		return Version{}, fmt.Errorf("%w: over %d bytes", ErrManifest, templateobjects.MaxManifestBytes)
+	version.Background = background
+	if err := version.checkNames(); err != nil {
+		return Version{}, err
 	}
-	manifest := &internalv1.TemplateManifest{}
-	if err := proto.Unmarshal(content, manifest); err != nil {
-		return Version{}, fmt.Errorf("%w: %w", ErrManifest, err)
-	}
-	version := Version{EmptyDirectories: manifest.GetEmptyDirectories(), Background: manifest.GetBackground()}
-	for _, file := range manifest.GetFiles() {
-		size := int64(file.GetSizeBytes()) //nolint:gosec // G115: checked for a negative result with the rest.
-		version.Files = append(version.Files, File{Path: file.GetPath(), Size: size})
-	}
-	for _, part := range manifest.GetParts() {
-		sum, err := SumFrom(part.GetSha256())
-		if err != nil {
-			return Version{}, fmt.Errorf("%w: %w", ErrManifest, err)
-		}
-		version.Parts = append(version.Parts, Part{Sum: sum, Size: int64(part.GetSizeBytes())})
-	}
-	return version, version.check()
+	return version, nil
 }
 
-func (v Version) check() error {
-	held := int64(0)
-	for _, part := range v.Parts {
-		if part.Size < 1 || part.Size > templateobjects.PartBytes {
-			return fmt.Errorf("%w: a part of %d bytes", ErrManifest, part.Size)
-		}
-		held += part.Size
-	}
-	files := make(map[string]bool, len(v.Files))
+// PartsIn returns the parts a stored manifest names and whether it is a background save's. It keeps nothing else, so
+// that it fits where a large world's list does not.
+func PartsIn(stored []byte) (map[Sum]bool, bool, error) {
+	named := map[Sum]bool{}
+	background, err := readEntries(stored, entries{part: func(part Part) { named[part.Sum] = true }})
+	return named, background, err
+}
+
+// checkNames checks that no two files share a name and that none lies in another. With '/' before everything else,
+// what lies in a file comes right after it.
+func (v Version) checkNames() error {
+	names := make([]string, 0, len(v.Files)+len(v.EmptyDirectories))
 	for _, file := range v.Files {
-		if err := checkPath(file.Path); err != nil {
-			return err
-		}
-		if files[file.Path] {
-			return fmt.Errorf("%w: %q twice", ErrManifest, file.Path)
-		}
-		files[file.Path] = true
-		if file.Size < 0 || file.Size > held {
-			return fmt.Errorf("%w: %q is larger than its parts", ErrManifest, file.Path)
-		}
-		held -= file.Size
+		names = append(names, file.Path)
 	}
-	if held != 0 {
-		return fmt.Errorf("%w: its parts hold %d bytes more than its files", ErrManifest, held)
-	}
+	// A directory is told from a file of its name by the slash, which also puts it after the file.
 	for _, directory := range v.EmptyDirectories {
-		if err := checkPath(directory); err != nil {
-			return err
-		}
-		if files[directory] {
-			return fmt.Errorf("%w: %q is a file and a directory", ErrManifest, directory)
-		}
+		names = append(names, directory+"/")
 	}
-	for _, name := range v.names() {
-		for parent := path.Dir(name); parent != "."; parent = path.Dir(parent) {
-			if files[parent] {
-				return fmt.Errorf("%w: %q lies in the file %q", ErrManifest, name, parent)
-			}
+	slices.SortFunc(names, comparePaths)
+	for i := 1; i < len(names); i++ {
+		before, name := names[i-1], names[i]
+		if name == before || !strings.HasSuffix(before, "/") && strings.HasPrefix(name, before+"/") {
+			return fmt.Errorf("%w: %q beside %q", ErrManifest, name, before)
 		}
 	}
 	return nil
 }
 
-func (v Version) names() []string {
-	names := make([]string, 0, len(v.Files)+len(v.EmptyDirectories))
-	for _, file := range v.Files {
-		names = append(names, file.Path)
+func comparePaths(a, b string) int {
+	for i := range min(len(a), len(b)) {
+		switch {
+		case a[i] == b[i]:
+		case a[i] == '/':
+			return -1
+		case b[i] == '/':
+			return 1
+		default:
+			return int(a[i]) - int(b[i])
+		}
 	}
-	return append(names, v.EmptyDirectories...)
+	return len(a) - len(b)
 }
 
 // checkPath keeps to the server directory, and out of what OgCloud keeps there for itself.
 func checkPath(name string) error {
-	if !fs.ValidPath(name) || name == "." || strings.SplitN(name, "/", 2)[0] == templateobjects.StateDirectory {
+	if len(name) > templateobjects.MaxPathBytes {
+		return fmt.Errorf("%w: a path of %d bytes", ErrManifest, len(name))
+	}
+	if first, _, _ := strings.Cut(name, "/"); !fs.ValidPath(name) || name == "." || first == templateobjects.StateDirectory {
 		return fmt.Errorf("%w: path %q", ErrManifest, name)
 	}
 	return nil
