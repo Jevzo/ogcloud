@@ -44,14 +44,14 @@ class VanillaPlatform(
         text: RichText,
     ): Boolean {
         val online = players[player] ?: return false
-        server.execute { online.sendSystemMessage(text.toMinecraft()) }
+        server.onItsThread { online.sendSystemMessage(text.toMinecraft()) }
         return true
     }
 
     /** Completes with whether a command of that name exists, as Bukkit's dispatch tells. */
     override fun runConsoleCommand(command: String): CompletableFuture<Boolean> {
         val known = CompletableFuture<Boolean>()
-        server.execute {
+        server.onItsThread {
             runCatching {
                 val line = Commands.trimOptionalPrefix(command)
                 val parsed = server.commands.dispatcher.parse(line, server.createCommandSourceStack())
@@ -65,7 +65,7 @@ class VanillaPlatform(
 
     override fun ranksChanged(players: Set<UUID>) {
         players.mapNotNull { this.players[it] }.forEach { player ->
-            server.execute {
+            server.onItsThread {
                 tablist.refresh(player)
                 // The command tree a client sees follows its permissions.
                 server.commands.sendCommands(player)
@@ -73,7 +73,7 @@ class VanillaPlatform(
         }
     }
 
-    override fun onServerThread(task: () -> Unit) = server.execute(task)
+    override fun onServerThread(task: () -> Unit) = server.onItsThread(task)
 
     override fun worlds(): List<ServerWorld> = server.allLevels.map(::VanillaWorld)
 
@@ -86,7 +86,7 @@ class VanillaPlatform(
     override fun welcomed() = npcs.refresh()
 
     override fun settingsChanged(settings: NetworkSettingsUpdated) =
-        server.execute {
+        server.onItsThread {
             tablist.enable(settings.tablistEnabled)
         }
 }
@@ -99,6 +99,9 @@ private class VanillaWorld(
         set(value) {
             level.noSave = !value
             // An empty server pauses and saves only once as it does, which may have been just now.
-            if (value && level.server.playerCount == 0) level.server.execute { level.save(null, false, false) }
+            if (value && level.server.playerCount == 0) level.server.onItsThread { level.save(null, false, false) }
         }
 }
+
+/** Runs [task] in the server's loop. Minecraft runs what comes after that on the caller's thread, so it is dropped. */
+internal fun MinecraftServer.onItsThread(task: () -> Unit) = execute { if (isSameThread) task() }

@@ -380,7 +380,7 @@ class ProxyRuntime(
         groupId: String,
     ) = apply(
         player,
-        sending(player) { full, players ->
+        sending(player, stranded = true) { full, players ->
             router.route(Destination.Group(groupId), bypass = false, full, players)
         },
     )
@@ -583,7 +583,7 @@ class ProxyRuntime(
 
     /**
      * Decides where player goes and remembers it, one at a time, since each login must count the routes decided before
-     * it. A [stranded] player has no server to stay on: heartbeats still count players who just left, so when every
+     * it. A [stranded] player cannot stay where they are: heartbeats still count players who just left, so when every
      * backend looks full, one with room for this proxy's own players is tried, whose own limit decides (D-0311).
      */
     private fun sending(

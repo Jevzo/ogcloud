@@ -47,13 +47,11 @@ class ServerDirectory(
     /** Backends the last full list did not name. */
     private var missing = emptySet<String>()
 
-    /** Replaces everything with the Welcome's list; backends missing from it are gone. */
+    /** Applies the Welcome's list, which comes after every event of the session before it. */
     fun reset(servers: List<ServerInfo>) =
         lock.withLock {
             changedAt.clear()
-            missing = emptySet()
-            reconciledAt = ++changes
-            replace(servers) { false }
+            reconcile(servers, ++changes)
         }
 
     fun apply(event: ServerLifecycleChanged) {

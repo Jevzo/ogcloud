@@ -48,9 +48,11 @@ class ServerRuntime(
 
     override fun startTasks() = every(HOLD_CHECK, "world hold", files, worldHold::check)
 
-    /** On the server thread, before the server saves its worlds a last time. */
+    /** On the server thread, before the server saves its worlds a last time; [close] may come after that. */
+    fun stopping() = worldHold.close()
+
     override fun close() {
-        worldHold.close()
+        stopping()
         super.close()
         files.shutdown()
     }

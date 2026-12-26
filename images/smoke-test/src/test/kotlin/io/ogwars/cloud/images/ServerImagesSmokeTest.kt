@@ -122,6 +122,8 @@ class ServerImagesSmokeTest {
             .exec()
 
         written(server, LEVEL) shouldBeGreaterThanOrEqual answered
+        // Minecraft's word for a world that is written after it was closed.
+        server.logs shouldNotContain "is already closed"
     }
 
     /** When a file below /data was last written; also of a container that has stopped. */

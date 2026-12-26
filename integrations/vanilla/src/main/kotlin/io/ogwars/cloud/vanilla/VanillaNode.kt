@@ -70,7 +70,7 @@ class VanillaNode(
             pod.scheduler,
             pod.connection.callbacks,
             // Clicks arrive on the server thread already; handlers from other threads go there too.
-            HubRuntimeNpcs(npcs) { _, task -> server.execute(task) },
+            HubRuntimeNpcs(npcs) { _, task -> server.onItsThread(task::run) },
             sessionOf = pod.connection::session,
         )
     private val chatFormat = ChatFormat(pod.messages, pod.texts)
@@ -186,6 +186,9 @@ class VanillaNode(
             .forEach { it.sendSystemMessage(line) }
         return true
     }
+
+    /** On the server thread, before the server saves its worlds a last time. */
+    fun stopping() = runtime.stopping()
 
     @OptIn(OgCloudInternalApi::class)
     override fun close() {

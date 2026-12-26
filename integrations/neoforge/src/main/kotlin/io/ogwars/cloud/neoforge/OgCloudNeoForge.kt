@@ -12,6 +12,7 @@ import net.neoforged.neoforge.common.NeoForge
 import net.neoforged.neoforge.event.RegisterCommandsEvent
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent
 import net.neoforged.neoforge.event.server.ServerStoppedEvent
+import net.neoforged.neoforge.event.server.ServerStoppingEvent
 import net.neoforged.neoforge.server.permission.events.PermissionGatherEvent
 
 /** OgCloud's NeoForge mod: it starts the shared vanilla node and answers NeoForge's permission checks (D-0262). */
@@ -29,6 +30,7 @@ class OgCloudNeoForge(
         events.addListener(RegisterCommandsEvent::class.java) { VanillaCommand.register(it.dispatcher) { node } }
         // Before the worlds load, as Fabric's SERVER_STARTING: until then the handshake mixin refuses logins (D-0065).
         events.addListener(ServerAboutToStartEvent::class.java) { node = VanillaNode.startOrStop(it.server, this) }
+        events.addListener(ServerStoppingEvent::class.java) { node?.stopping() }
         events.addListener(ServerStoppedEvent::class.java) {
             node?.close()
             node = null

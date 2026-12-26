@@ -460,18 +460,7 @@ class ProxyRuntimeTest {
 
     @Test
     fun `a lobby this proxy's players just left takes a joining player, though its heartbeat still counts them`() {
-        val leaving = List(2) { OnlinePlayer(UUID.randomUUID(), "leaver$it", "l-7") }
-        platform.players += leaving
-        welcomeLobby(maxPlayers = 2, "l-7", players = 2)
-        platform.players -= leaving.toSet()
-        // The next refresh comes before the lobby's next heartbeat.
-        queries.servers +=
-            server("l-7", "lobby")
-                .toBuilder()
-                .setMaxPlayers(2)
-                .setPlayers(2)
-                .build()
-        scheduler.runAll()
+        lobbyThatOnlyLooksFull()
 
         val joining = UUID.randomUUID()
         val backend = { route: Route -> route.shouldBeInstanceOf<Route.To>().backend.id }
@@ -484,26 +473,55 @@ class ProxyRuntimeTest {
         runtime.initialServer(UUID.randomUUID()) shouldBe Route.NoRoom
     }
 
+    @Test
+    fun `a group that closes sends its players to a lobby that only looks full`() {
+        lobbyThatOnlyLooksFull()
+
+        session.listener.broadcast(maintenance("bedwars"))
+
+        platform.connects shouldContainExactly listOf(steve to "l-7")
+        platform.kicks shouldBe emptyList()
+    }
+
+    /** Two players of this proxy's just left l-7, which holds two. */
+    private fun lobbyThatOnlyLooksFull() {
+        val leaving = List(2) { OnlinePlayer(UUID.randomUUID(), "leaver$it", "l-7") }
+        platform.players += leaving
+        welcomeLobby(maxPlayers = 2, "l-7", players = 2)
+        platform.players -= leaving.toSet()
+        // The next refresh comes before the lobby's next heartbeat.
+        queries.servers +=
+            server("l-7", "lobby")
+                .toBuilder()
+                .setMaxPlayers(2)
+                .setPlayers(2)
+                .build()
+        scheduler.runAll()
+    }
+
     private fun welcomeLobby(
         maxPlayers: Int,
         vararg ids: String,
         players: Int = 0,
-    ) = session.listener.welcomed(
-        Welcome
-            .newBuilder()
-            .setNetworkSettings(NetworkSettingsUpdated.newBuilder().setVersion(1).setDefaultGroupId("lobby"))
-            .addServers(server("b-1", "bedwars"))
-            .addServers(server("s-1", "source"))
-            .addAllServers(
-                ids.map {
-                    server(it, "lobby")
-                        .toBuilder()
-                        .setMaxPlayers(maxPlayers)
-                        .setPlayers(players)
-                        .build()
-                },
-            ).build(),
-    )
+    ) {
+        val welcome =
+            Welcome
+                .newBuilder()
+                .setNetworkSettings(NetworkSettingsUpdated.newBuilder().setVersion(1).setDefaultGroupId("lobby"))
+                .addServers(server("b-1", "bedwars"))
+                .addServers(server("s-1", "source"))
+                .addAllServers(
+                    ids.map {
+                        server(it, "lobby")
+                            .toBuilder()
+                            .setMaxPlayers(maxPlayers)
+                            .setPlayers(players)
+                            .build()
+                    },
+                ).build()
+        // The first Welcome's lobby is gone once two lists in a row miss it.
+        repeat(2) { session.listener.welcomed(welcome) }
+    }
 
     @Test
     fun `a transfer to a named server goes there, unless its group is in maintenance`() {

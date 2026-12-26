@@ -144,6 +144,26 @@ class PermissionCacheTest {
         queries.askedGroups shouldContainExactlyInAnyOrder listOf("default", "admin")
     }
 
+    // A reload asks for a group once, for everybody, and may still wait for a player's profile when the group changes.
+    @Test
+    fun `a group that changes while every rank is loaded again keeps the change`() {
+        val alex = UUID.randomUUID()
+        listOf(steve, alex).forEach {
+            queries.profiles[it] = profile("default", 1)
+            cache.load(it).join()
+        }
+        val late = CompletableFuture<PlayerProfile?>()
+        queries.pendingProfiles[steve] = late
+        val reloading = cache.reloadAll()
+
+        queries.permissionGroups["default"] = group("default", 2)
+        cache.refresh(PermissionGroupUpdated.newBuilder().setPermissionGroupId("default").build()).join()
+        late.complete(profile("default", 1))
+        reloading.join()
+
+        cache.decide(steve, "lobby.join", permissionSystemEnabled = true) shouldBe Decision.DENY
+    }
+
     @Test
     fun `a rank change racing the player's quit does not bring the rank back`() {
         cache.load(steve, profile("default", 1)).join()

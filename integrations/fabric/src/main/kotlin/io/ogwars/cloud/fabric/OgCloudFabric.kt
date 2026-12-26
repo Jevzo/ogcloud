@@ -31,6 +31,7 @@ class OgCloudFabric :
         CommandRegistrationCallback.EVENT.register { dispatcher, _, _ -> VanillaCommand.register(dispatcher) { node } }
         // Before the server takes logins: until then the handshake mixin refuses them (D-0065).
         ServerLifecycleEvents.SERVER_STARTING.register { node = VanillaNode.startOrStop(it, this) }
+        ServerLifecycleEvents.SERVER_STOPPING.register { node?.stopping() }
         ServerLifecycleEvents.SERVER_STOPPED.register {
             node?.close()
             node = null
