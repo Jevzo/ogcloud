@@ -101,6 +101,8 @@ e2e run restore snapshot
 
 kubectl -n ogcloud wait --for=jsonpath='{.status.conditions[?(@.type=="ContinuousArchiving")].status}'=True \
   cluster.postgresql.cnpg.io/ogcloud-postgres --timeout=10m
+# The STATIC server's world is in its last regular save from here on.
+e2e run restore lose
 # The templates are copied first, and never again: what comes later is in the database's backup alone (D-0336).
 kubectl -n ogcloud patch cronjob ogcloud-backup-templates --patch '{"spec":{"suspend":true}}'
 kubectl -n ogcloud create job --from=cronjob/ogcloud-backup-templates restore-drill-templates

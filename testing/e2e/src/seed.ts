@@ -194,7 +194,7 @@ export async function seed(target: Target): Promise<SeedState> {
 }
 
 /** Waits until no job is queued or running, failing with the ones left otherwise. */
-async function awaitFinishedJobs(call: Call): Promise<void> {
+export async function awaitFinishedJobs(call: Call): Promise<void> {
   // Jobs are listed newest first, so the first page holds every job still at work.
   const unfinished = async () =>
     expectStatus(await jobList({}, call), 200, "Listing the jobs").items.filter(
