@@ -228,12 +228,13 @@ class LifecycleService(
         reason: String,
     ) = transition(id, actor, reason) { it.takeIf(Server::scaledDown)?.moveTo(ServerState.RUNNING) }
 
-    /** Deletes the pod with its grace period, so a STATIC server can push its template (D-0042). */
+    /** Deletes the pod with [grace], or its own, in which a STATIC server saves its files (D-0042). */
     fun stopNow(
         id: UUID,
         actor: Actor,
         reason: String,
-    ) = terminate(id, actor, reason, grace = null)
+        grace: Duration? = null,
+    ) = terminate(id, actor, reason, grace)
 
     /**
      * Ends the server at once. Kubernetes forgets a pod deleted without any grace while its containers still run, and a

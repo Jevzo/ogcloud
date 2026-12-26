@@ -63,6 +63,15 @@ class PodObservationTest {
     }
 
     @Test
+    fun `a pod deleted while its files were fetched is no crash either`() {
+        val deleted = pod("Failed", loader = waiting("PodInitializing", null))
+        deleted.metadata.deletionTimestamp = "2026-12-26T12:00:00Z"
+
+        PodObservation.of(deleted) shouldBe
+            PodObservation.Ended(id, PodEnd.STOPPED, "server never ran, its pod was being deleted")
+    }
+
+    @Test
     fun `a pod that waits says for what`() {
         val unscheduled = pod("Pending")
         unscheduled.status.conditions =

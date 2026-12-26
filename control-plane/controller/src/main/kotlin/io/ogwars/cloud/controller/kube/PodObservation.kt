@@ -30,6 +30,7 @@ sealed interface PodObservation {
             val status = pod.status ?: return null
             val server = status.containerStatuses.orEmpty().find { it.name == PodLayout.SERVER_CONTAINER }
             val terminated = server?.state?.terminated
+            val isDeleted = pod.metadata.deletionTimestamp != null
             return when {
                 // Kubernetes itself ended the pod, for example for want of memory on the node; that is no crash (D-0324).
                 status.phase == PHASE_FAILED && status.reason != null -> {
@@ -37,8 +38,8 @@ sealed interface PodObservation {
                 }
 
                 // Also while it is being deleted, as for a pod of a higher priority.
-                terminated != null && pod.metadata.deletionTimestamp != null -> {
-                    val exit = "server exited with ${terminated.exitCode}"
+                isDeleted && (terminated != null || status.phase == PHASE_FAILED) -> {
+                    val exit = terminated?.let { "server exited with ${it.exitCode}" } ?: "server never ran"
                     Ended(serverId, PodEnd.STOPPED, "$exit, its pod was being deleted")
                 }
 
@@ -69,6 +70,13 @@ sealed interface PodObservation {
                 }
             }
         }
+
+        /** Whether Kubernetes finds the pod's server answering on its port. */
+        fun isReady(pod: Pod): Boolean =
+            pod.status
+                ?.conditions
+                .orEmpty()
+                .any { it.type == READY && it.status == "True" }
 
         /** What keeps a pod from starting, as far as Kubernetes says: no node with room for it, or no image. */
         fun waitingFor(pod: Pod): String? {
@@ -156,6 +164,7 @@ sealed interface PodObservation {
         private val STATIC = GroupType.STATIC.name.lowercase()
         private const val PHASE_FAILED = "Failed"
         private const val POD_SCHEDULED = "PodScheduled"
+        private const val READY = "Ready"
 
         /** What every container waits for at first. */
         private val ON_ITS_WAY = setOf("PodInitializing", "ContainerCreating")

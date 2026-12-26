@@ -45,6 +45,8 @@ sealed interface OverdueAction {
 
     data class Stop(
         val reason: String,
+        /** Nothing is heard of it any more, so it will hardly use the time it has for saving its files. */
+        val isSilent: Boolean = false,
     ) : OverdueAction
 
     data class TransferPlayers(
@@ -175,7 +177,7 @@ class LifecyclePolicy(
             !silentFor(timeouts.starting, server.stateSince, now, heartbeatsSince) -> OverdueAction.None
 
             // It ran before and may hold a world, so it gets its grace period.
-            server.isRestored -> OverdueAction.Stop("no heartbeat since its record was restored")
+            server.isRestored -> OverdueAction.Stop("no heartbeat since its record was restored", isSilent = true)
 
             else -> OverdueAction.CleanUp("no heartbeat after start")
         }
@@ -187,7 +189,7 @@ class LifecyclePolicy(
     ): OverdueAction {
         val lastSign = server.lastHeartbeatAt ?: server.stateSince
         return if (silentFor(timeouts.heartbeat, lastSign, now, heartbeatsSince)) {
-            OverdueAction.Stop("no heartbeat for ${timeouts.heartbeat.seconds}s")
+            OverdueAction.Stop("no heartbeat for ${timeouts.heartbeat.seconds}s", isSilent = true)
         } else {
             OverdueAction.None
         }

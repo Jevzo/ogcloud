@@ -143,6 +143,51 @@ class DeadlineSweeperTest {
         f.state(alive) shouldBe ServerState.RUNNING
     }
 
+    @Test
+    fun `a STATIC server that hangs keeps its group waiting for the usual time only`() {
+        val hung = listOf(smp, bedwars).map { running(players = 0, group = it) }
+        val alive = running(players = 0)
+        sweeper.runOnce()
+
+        sweepWhile(heartbeat.plusSeconds(SWEEP_SECONDS)) { beat(alive) }
+
+        val graces = f.pods.deleted.toMap()
+        hung.map { graces.containsKey(f.server(it).podName) } shouldBe listOf(true, true)
+        hung.map { graces[f.server(it).podName] } shouldBe listOf(f.properties.timeouts.stopping, null)
+    }
+
+    @Test
+    fun `a good part of the network that falls silent at once but still answers is a stall`() {
+        val silent = List(2) { running(players = 20) } + running(players = 20, group = smp)
+        val alive = List(6) { running(players = 20) }
+        silent.forEach(::answers)
+        sweeper.runOnce()
+
+        sweepWhile(heartbeat.multipliedBy(4)) { alive.forEach(::beat) }
+
+        silent.map(f::state).distinct() shouldBe listOf(ServerState.RUNNING)
+        f.problems.standing().map { it.problem } shouldBe listOf(PlatformProblem.HEARTBEATS_STALLED)
+        silent.forEach { id ->
+            f.clock.advance(Duration.ofMillis(500))
+            beat(id)
+            sweeper.runOnce()
+        }
+        (silent + alive).map(f::state).distinct() shouldBe listOf(ServerState.RUNNING)
+    }
+
+    @Test
+    fun `servers that do not answer either, or only those of one group, are stopped for their silence`() {
+        val deadNode = List(2) { running(players = 20) } + running(players = 20, group = smp)
+        val hangingGame = List(3) { running(players = 20).also(::answers) }
+        val alive = List(4) { running(players = 20) }
+        sweeper.runOnce()
+
+        sweepWhile(heartbeat.plusSeconds(SWEEP_SECONDS)) { alive.forEach(::beat) }
+
+        (deadNode + hangingGame).map(f::state).distinct() shouldBe listOf(ServerState.STOPPING)
+        alive.map(f::state).distinct() shouldBe listOf(ServerState.RUNNING)
+    }
+
     @ParameterizedTest
     @ValueSource(longs = [25, 60, 88, 95, 600])
     fun `heartbeats that return one by one after a stall stop nobody`(stallSeconds: Long) {
@@ -510,8 +555,25 @@ class DeadlineSweeperTest {
         return id
     }
 
-    private fun running(players: Int): UUID {
-        val id = f.request(bedwars)
+    /** Kubernetes finds its port open. */
+    private fun answers(id: UUID) {
+        val group = f.server(id).groupId.let { checkNotNull(f.groupStore.find(it)).value }
+        val pod = f.builder.pod(f.server(id), group, profileOf(group), group.id)
+        pod.status =
+            PodStatusBuilder()
+                .addNewCondition()
+                .withType("Ready")
+                .withStatus("True")
+                .endCondition()
+                .build()
+        f.pods.create(pod)
+    }
+
+    private fun running(
+        players: Int,
+        group: Group = bedwars,
+    ): UUID {
+        val id = f.request(group)
         f.lifecycle.podCreated(id)
         f.lifecycle.podStarted(id, "10.42.0.7")
         f.lifecycle.heartbeat(id, players, maxPlayers = 50, at = f.clock.instant())

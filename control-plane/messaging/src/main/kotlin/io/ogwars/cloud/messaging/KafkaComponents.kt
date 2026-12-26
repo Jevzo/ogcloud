@@ -199,7 +199,7 @@ class KafkaComponents(
             settings.commonProperties() +
                 mapOf(
                     ConsumerConfig.GROUP_ID_CONFIG to groupId,
-                    // A dead replica's partitions move on well within the 30 s heartbeat deadline (D-0053).
+                    // A dead replica's partitions move on well within the 90 s heartbeat deadline (D-0324).
                     ConsumerConfig.SESSION_TIMEOUT_MS_CONFIG to SESSION_TIMEOUT.toMillis().toInt(),
                     ConsumerConfig.HEARTBEAT_INTERVAL_MS_CONFIG to HEARTBEAT_INTERVAL.toMillis().toInt(),
                     ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG to false,

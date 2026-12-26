@@ -107,7 +107,10 @@ class DeadlineSweeper(
                 }
 
                 is OverdueAction.Stop -> {
-                    lifecycle.stopNow(server.id, CONTROLLER, action.reason)
+                    // A server that hangs would use up all its time and keep its group's next one waiting. What it could not
+                    // save stays on its volume (D-0320).
+                    val grace = properties.timeouts.stopping.takeIf { action.isSilent && server.savesOnStop }
+                    lifecycle.stopNow(server.id, CONTROLLER, action.reason, grace)
                 }
 
                 is OverdueAction.TransferPlayers -> {
@@ -121,10 +124,12 @@ class DeadlineSweeper(
         overstayed.forEach { (server, target) -> transferOnce(server, target) }
     }
 
+    private val Server.savesOnStop get() = groupType == GroupType.STATIC
+
     /**
      * When none of several servers that ran before heartbeated for a while, the heartbeat pipeline (Kafka, the consumers)
-     * is stalled rather than every server dead, and stopping them all would take the network down. A single silent
-     * server is stopped: crashed pods are caught by the pod watcher anyway.
+     * is stalled rather than every server dead, and stopping them all would take the network down. The same goes for a
+     * good part of them. A single silent server is stopped: crashed pods are caught by the pod watcher anyway.
      */
     private fun heartbeatsFlowing(
         current: List<Server>,
@@ -132,11 +137,12 @@ class DeadlineSweeper(
     ): Boolean {
         val reporting = current.filter { it.state in REPORTING_STATES || it.isRestored }
         if (reporting.size < MIN_FLEET_FOR_STALL_CHECK) return true
-        val freshest = reporting.mapNotNull { it.lastHeartbeatAt }.maxOrNull()
-        val flowing = freshest != null && Duration.between(freshest, now) <= stallLimit
+        val silent = reporting.filterNot { isWithin(stallLimit, it.lastHeartbeatAt) }
+        val flowing = silent.size < reporting.size && !wentSilentTogether(silent, reporting)
         if (!flowing) {
             log.warn(
-                "None of {} running servers heartbeated within {}; holding back heartbeat stops",
+                "{} of {} running servers did not heartbeat within {}; holding back heartbeat stops",
+                silent.size,
                 reporting.size,
                 stallLimit,
             )
@@ -144,6 +150,29 @@ class DeadlineSweeper(
             problems.report(PlatformProblem.HEARTBEATS_STALLED, "", now, STALL_SHOWN)
         }
         return flowing
+    }
+
+    /**
+     * One of Kafka's partitions, of the controllers that read them or of the gateways may stall alone, which silences some
+     * servers of any group while they go on answering on their port. Servers of one group alone may well hang together,
+     * and those of a dead node do not answer.
+     */
+    private fun wentSilentTogether(
+        silent: List<Server>,
+        reporting: List<Server>,
+    ): Boolean {
+        fun isMany(servers: List<Server>) =
+            servers.size >= MIN_SILENT_TOGETHER &&
+                servers.size * SILENT_SHARE > reporting.size &&
+                servers.distinctBy { it.groupId }.size > 1
+        if (!isMany(silent)) return false
+        val answering =
+            pods
+                .list()
+                .filter(
+                    PodObservation::isReady,
+                ).mapNotNullTo(mutableSetOf(), PodObservation::serverId)
+        return isMany(silent.filter { it.id in answering })
     }
 
     private fun sweepFailed(
@@ -254,6 +283,10 @@ class DeadlineSweeper(
         const val STALLED_METRIC = "ogcloud.controller.heartbeats.stalled"
         const val FAILURES_METRIC = "ogcloud.controller.sweep.failures"
         const val MIN_FLEET_FOR_STALL_CHECK = 2
+
+        /** Fewer silent servers than this, or no more than one in [SILENT_SHARE], are the servers' own trouble. */
+        const val MIN_SILENT_TOGETHER = 3
+        const val SILENT_SHARE = 4
 
         /** A stall shows long before the timeout, so a server heard last just before it is never taken for dead. */
         const val STALLS_PER_TIMEOUT = 3L

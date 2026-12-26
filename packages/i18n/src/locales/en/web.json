@@ -1043,7 +1043,7 @@
     },
     "HEARTBEATS_STALLED": {
       "text": "The gateway, Kafka or Valkey holds the reports up. No server is stopped for its silence meanwhile.",
-      "title": "No server reports in any more"
+      "title": "No server reports in any more, or many do not"
     },
     "LOG_NOT_ARCHIVED": {
       "text": "A restore would lose them. PostgreSQL says: {{detail}}",
