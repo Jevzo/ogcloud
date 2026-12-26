@@ -386,7 +386,7 @@ fi
 
 [tasks.gen]
 description = "Regenerate every generated source from contracts/"
-depends = ["gen:proto", "gen:profiles", "gen:topics", "gen:livestate", "gen:pod-labels", "gen:permission-nodes", "gen:kafka-keys", "gen:template-objects", "gen:pod-env", "gen:live-channels", "gen:node-errors", "gen:player-names", "gen:session-keepalive", "gen:api-client", "gen:tokens"]
+depends = ["gen:proto", "gen:profiles", "gen:topics", "gen:livestate", "gen:pod-labels", "gen:permission-nodes", "gen:kafka-keys", "gen:template-objects", "gen:pod-env", "gen:live-channels", "gen:node-errors", "gen:player-names", "gen:session-keepalive", "gen:save-hold", "gen:api-client", "gen:tokens"]
 
 [tasks."gen:api-client"]
 description = "Generate the TypeScript API client from contracts/openapi/openapi.yaml (D-0163)"
@@ -436,6 +436,10 @@ run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/pod-env.yaml 
 description = "Generate the node session keepalive timing for Go and Kotlin from contracts/session-keepalive.yaml"
 run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/session-keepalive.yaml -go-package sessionkeepalive -go-out data-plane/pkg/sessionkeepalive/keepalive.gen.go -kotlin-package io.ogwars.cloud.contracts -kotlin-out contracts/src/generated/kotlin/io/ogwars/cloud/contracts/SessionKeepalive.kt"
 
+[tasks."gen:save-hold"]
+description = "Generate how an agent holds a server's saving back for Go and Kotlin from contracts/save-hold.yaml (D-0323)"
+run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/save-hold.yaml -go-package savehold -go-out data-plane/pkg/savehold/hold.gen.go -kotlin-package io.ogwars.cloud.contracts -kotlin-out contracts/src/generated/kotlin/io/ogwars/cloud/contracts/SaveHold.kt"
+
 [tasks."gen:live-channels"]
 description = "Generate the live-channel limits for Go and Kotlin from contracts/live-channels.yaml"
 run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/live-channels.yaml -go-package livechannels -go-out data-plane/pkg/livechannels/limits.gen.go -kotlin-package io.ogwars.cloud.contracts -kotlin-out contracts/src/generated/kotlin/io/ogwars/cloud/contracts/LiveChannelLimits.kt"
@@ -454,7 +458,7 @@ depends = ["gen"]
 shell = "bash -c"
 run = """
 set -euo pipefail
-generated=(data-plane/pkg/gen data-plane/pkg/runtimeprofiles/catalog.gen.go images/docker-bake.json deploy/helm/ogcloud/templates/kafka/topics.gen.yaml data-plane/pkg/kafkatopics data-plane/pkg/valkeykeys data-plane/pkg/podlabels data-plane/pkg/permissionnodes data-plane/pkg/playernames data-plane/pkg/kafkakeys data-plane/pkg/templateobjects data-plane/pkg/podenv data-plane/pkg/livechannels data-plane/pkg/nodeerrors data-plane/pkg/sessionkeepalive contracts/src/generated control-plane/domain/src/generated control-plane/messaging/src/generated control-plane/livestate/src/generated control-plane/controller/src/generated packages/api-client/src/generated packages/tokens/src/generated)
+generated=(data-plane/pkg/gen data-plane/pkg/runtimeprofiles/catalog.gen.go images/docker-bake.json deploy/helm/ogcloud/templates/kafka/topics.gen.yaml data-plane/pkg/kafkatopics data-plane/pkg/valkeykeys data-plane/pkg/podlabels data-plane/pkg/permissionnodes data-plane/pkg/playernames data-plane/pkg/kafkakeys data-plane/pkg/templateobjects data-plane/pkg/podenv data-plane/pkg/livechannels data-plane/pkg/nodeerrors data-plane/pkg/sessionkeepalive data-plane/pkg/savehold contracts/src/generated control-plane/domain/src/generated control-plane/messaging/src/generated control-plane/livestate/src/generated control-plane/controller/src/generated packages/api-client/src/generated packages/tokens/src/generated)
 if [ -n "$(git status --porcelain --untracked-files=all -- "${generated[@]}")" ]; then
   git status --short -- "${generated[@]}"
   echo "Generated sources are out of date: run 'mise run gen' and commit the result." >&2

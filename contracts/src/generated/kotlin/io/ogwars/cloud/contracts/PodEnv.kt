@@ -21,8 +21,10 @@ object PodEnv {
     const val JVM_FLAGS = "OGCLOUD_JVM_FLAGS"
     /** true for STATIC servers, whose agent pushes when the pod stops (D-0123). */
     const val PUSH_ON_SHUTDOWN = "OGCLOUD_PUSH_ON_SHUTDOWN"
-    /** How long the push on shutdown may take, as a Go duration; a little less than the pod's grace period (D-0320). */
+    /** How long the save on shutdown may take, as a Go duration; a little less than the pod's grace period (D-0320). */
     const val PUSH_TIMEOUT = "OGCLOUD_PUSH_TIMEOUT"
+    /** How often the agent saves a running STATIC server, as a Go duration; 0s for never (D-0323). */
+    const val SAVE_INTERVAL = "OGCLOUD_SAVE_INTERVAL"
     /** What the template loader and the agent log, debug, info, warn or error. */
     const val LOADER_LOG_LEVEL = "OGCLOUD_LOG_LEVEL"
     const val PROFILE_ID = "OGCLOUD_PROFILE_ID"

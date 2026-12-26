@@ -1,12 +1,31 @@
-# Where template archives live in object storage: <prefix><group>/<uuid><archiveSuffix>. API uploads and
-# agent pushes use the same layout (D-0081). Then what pushes leave out. Regenerate with `mise run gen` after editing.
+# Where template versions live in object storage: uploads and imports are archives, <prefix><group>/<uuid><archiveSuffix>;
+# servers save in parts (D-0323), <partsPrefix><group>/<SHA-256 of the content>, and a version is the list of its parts,
+# <prefix><group>/<uuid><manifestSuffix>. Then what saves leave out. Regenerate with `mise run gen` after editing.
 object: TemplateObjects
-doc: The object-storage layout of template archives, and what is left out of them.
+doc: The object-storage layout of template versions, and what is left out of them.
 constants:
   - name: prefix
     value: templates/
   - name: archiveSuffix
     value: .tar.gz
+  - name: manifestSuffix
+    value: .parts
+    doc: A version saved in parts, an ogcloud.internal.v1.TemplateManifest.
+  - name: partsPrefix
+    value: template-parts/
+    doc: Apart from the versions, so that listing those stays quick however large the worlds are.
+  - name: partBytes
+    type: int
+    value: "4194304"
+    doc: The most file content in one part. Large files are cut at multiples of it, so a change moves nothing after it.
+  - name: maxStoredPartBytes
+    type: int
+    value: "4198400"
+    doc: The most a stored part takes, gzip's own bytes included.
+  - name: maxManifestBytes
+    type: int
+    value: "33554432"
+    doc: Enough for a server of about 3 TB.
   - name: restoredMark
     value: restored/templates
     doc: An empty object a restore leaves once every archive its backup holds is back, for the controller (D-0336).

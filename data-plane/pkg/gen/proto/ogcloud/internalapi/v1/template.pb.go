@@ -21,11 +21,13 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// ABORTED means that parts the version names are not stored, or not any more; the agent saves again.
 type RegisterTemplateVersionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The pushing server, taken from the agent's authenticated gateway session.
+	// The saving server, taken from the agent's authenticated gateway session.
 	ServerId string `protobuf:"bytes,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
-	// The uploaded archive: templates/<group_id>/<uuid>.tar.gz, as CreateTemplateUpload names it.
+	// The uploaded object, whose name tells its format: a TemplateManifest in templates/<group_id>/<uuid>.parts, or
+	// an archive in <uuid>.tar.gz from an agent of the release before those.
 	ObjectKey     string `protobuf:"bytes,2,opt,name=object_key,json=objectKey,proto3" json:"object_key,omitempty"`
 	Sha256        string `protobuf:"bytes,3,opt,name=sha256,proto3" json:"sha256,omitempty"`
 	SizeBytes     uint64 `protobuf:"varint,4,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
@@ -144,13 +146,15 @@ func (x *RegisterTemplateVersionResponse) GetPromoted() bool {
 	return false
 }
 
-// Read model template:<group_id> (D-0081): the archive new servers of the group start from.
+// Read model template:<group_id> (D-0081): the version new servers of the group start from.
 type ActiveTemplate struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	GroupId       string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	ObjectKey     string                 `protobuf:"bytes,3,opt,name=object_key,json=objectKey,proto3" json:"object_key,omitempty"`
-	Sha256        string                 `protobuf:"bytes,4,opt,name=sha256,proto3" json:"sha256,omitempty"`
-	SizeBytes     uint64                 `protobuf:"varint,5,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	GroupId string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	// Its name tells the format, as in RegisterTemplateVersionRequest.
+	ObjectKey string `protobuf:"bytes,3,opt,name=object_key,json=objectKey,proto3" json:"object_key,omitempty"`
+	Sha256    string `protobuf:"bytes,4,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	// The archive's size; none for a version in parts, whose own size is that of its files.
+	SizeBytes     uint64 `protobuf:"varint,5,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -213,6 +217,183 @@ func (x *ActiveTemplate) GetSizeBytes() uint64 {
 	return 0
 }
 
+// A version saved in parts (D-0323). Its files one after the other are one long content, which its parts, at most 4 MiB
+// each, cut into pieces. A part is stored gzipped as template-parts/<group_id>/<SHA-256 of its content>, once per group.
+type TemplateManifest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Files []*TemplateFile        `protobuf:"bytes,1,rep,name=files,proto3" json:"files,omitempty"`
+	Parts []*TemplatePart        `protobuf:"bytes,2,rep,name=parts,proto3" json:"parts,omitempty"`
+	// Directories without a file in them.
+	EmptyDirectories []string `protobuf:"bytes,3,rep,name=empty_directories,json=emptyDirectories,proto3" json:"empty_directories,omitempty"`
+	// Saved while the server ran; only a group's newest of these is kept.
+	Background    bool `protobuf:"varint,4,opt,name=background,proto3" json:"background,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TemplateManifest) Reset() {
+	*x = TemplateManifest{}
+	mi := &file_ogcloud_internal_v1_template_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TemplateManifest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TemplateManifest) ProtoMessage() {}
+
+func (x *TemplateManifest) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_internal_v1_template_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TemplateManifest.ProtoReflect.Descriptor instead.
+func (*TemplateManifest) Descriptor() ([]byte, []int) {
+	return file_ogcloud_internal_v1_template_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *TemplateManifest) GetFiles() []*TemplateFile {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
+func (x *TemplateManifest) GetParts() []*TemplatePart {
+	if x != nil {
+		return x.Parts
+	}
+	return nil
+}
+
+func (x *TemplateManifest) GetEmptyDirectories() []string {
+	if x != nil {
+		return x.EmptyDirectories
+	}
+	return nil
+}
+
+func (x *TemplateManifest) GetBackground() bool {
+	if x != nil {
+		return x.Background
+	}
+	return false
+}
+
+type TemplateFile struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Relative to the server directory, e.g. "world/region/r.0.0.mca".
+	Path          string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	SizeBytes     uint64 `protobuf:"varint,2,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TemplateFile) Reset() {
+	*x = TemplateFile{}
+	mi := &file_ogcloud_internal_v1_template_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TemplateFile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TemplateFile) ProtoMessage() {}
+
+func (x *TemplateFile) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_internal_v1_template_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TemplateFile.ProtoReflect.Descriptor instead.
+func (*TemplateFile) Descriptor() ([]byte, []int) {
+	return file_ogcloud_internal_v1_template_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *TemplateFile) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *TemplateFile) GetSizeBytes() uint64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+type TemplatePart struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Sha256        []byte                 `protobuf:"bytes,1,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	SizeBytes     uint32                 `protobuf:"varint,2,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TemplatePart) Reset() {
+	*x = TemplatePart{}
+	mi := &file_ogcloud_internal_v1_template_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TemplatePart) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TemplatePart) ProtoMessage() {}
+
+func (x *TemplatePart) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_internal_v1_template_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TemplatePart.ProtoReflect.Descriptor instead.
+func (*TemplatePart) Descriptor() ([]byte, []int) {
+	return file_ogcloud_internal_v1_template_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *TemplatePart) GetSha256() []byte {
+	if x != nil {
+		return x.Sha256
+	}
+	return nil
+}
+
+func (x *TemplatePart) GetSizeBytes() uint32 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
 var File_ogcloud_internal_v1_template_proto protoreflect.FileDescriptor
 
 const file_ogcloud_internal_v1_template_proto_rawDesc = "" +
@@ -234,7 +415,22 @@ const file_ogcloud_internal_v1_template_proto_rawDesc = "" +
 	"object_key\x18\x03 \x01(\tR\tobjectKey\x12\x16\n" +
 	"\x06sha256\x18\x04 \x01(\tR\x06sha256\x12\x1d\n" +
 	"\n" +
-	"size_bytes\x18\x05 \x01(\x04R\tsizeBytesJ\x04\b\x02\x10\x03R\x13template_version_id2\x98\x01\n" +
+	"size_bytes\x18\x05 \x01(\x04R\tsizeBytesJ\x04\b\x02\x10\x03R\x13template_version_id\"\xd1\x01\n" +
+	"\x10TemplateManifest\x127\n" +
+	"\x05files\x18\x01 \x03(\v2!.ogcloud.internal.v1.TemplateFileR\x05files\x127\n" +
+	"\x05parts\x18\x02 \x03(\v2!.ogcloud.internal.v1.TemplatePartR\x05parts\x12+\n" +
+	"\x11empty_directories\x18\x03 \x03(\tR\x10emptyDirectories\x12\x1e\n" +
+	"\n" +
+	"background\x18\x04 \x01(\bR\n" +
+	"background\"A\n" +
+	"\fTemplateFile\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x02 \x01(\x04R\tsizeBytes\"E\n" +
+	"\fTemplatePart\x12\x16\n" +
+	"\x06sha256\x18\x01 \x01(\fR\x06sha256\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x02 \x01(\rR\tsizeBytes2\x98\x01\n" +
 	"\x0fTemplateService\x12\x84\x01\n" +
 	"\x17RegisterTemplateVersion\x123.ogcloud.internal.v1.RegisterTemplateVersionRequest\x1a4.ogcloud.internal.v1.RegisterTemplateVersionResponseB\xeb\x01\n" +
 	"\x17com.ogcloud.internal.v1B\rTemplateProtoP\x01ZSgithub.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1;internalv1\xa2\x02\x03OIX\xaa\x02\x13Ogcloud.Internal.V1\xca\x02\x13Ogcloud\\Internal\\V1\xe2\x02\x1fOgcloud\\Internal\\V1\\GPBMetadata\xea\x02\x15Ogcloud::Internal::V1b\x06proto3"
@@ -251,20 +447,25 @@ func file_ogcloud_internal_v1_template_proto_rawDescGZIP() []byte {
 	return file_ogcloud_internal_v1_template_proto_rawDescData
 }
 
-var file_ogcloud_internal_v1_template_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_ogcloud_internal_v1_template_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_ogcloud_internal_v1_template_proto_goTypes = []any{
 	(*RegisterTemplateVersionRequest)(nil),  // 0: ogcloud.internal.v1.RegisterTemplateVersionRequest
 	(*RegisterTemplateVersionResponse)(nil), // 1: ogcloud.internal.v1.RegisterTemplateVersionResponse
 	(*ActiveTemplate)(nil),                  // 2: ogcloud.internal.v1.ActiveTemplate
+	(*TemplateManifest)(nil),                // 3: ogcloud.internal.v1.TemplateManifest
+	(*TemplateFile)(nil),                    // 4: ogcloud.internal.v1.TemplateFile
+	(*TemplatePart)(nil),                    // 5: ogcloud.internal.v1.TemplatePart
 }
 var file_ogcloud_internal_v1_template_proto_depIdxs = []int32{
-	0, // 0: ogcloud.internal.v1.TemplateService.RegisterTemplateVersion:input_type -> ogcloud.internal.v1.RegisterTemplateVersionRequest
-	1, // 1: ogcloud.internal.v1.TemplateService.RegisterTemplateVersion:output_type -> ogcloud.internal.v1.RegisterTemplateVersionResponse
-	1, // [1:2] is the sub-list for method output_type
-	0, // [0:1] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	4, // 0: ogcloud.internal.v1.TemplateManifest.files:type_name -> ogcloud.internal.v1.TemplateFile
+	5, // 1: ogcloud.internal.v1.TemplateManifest.parts:type_name -> ogcloud.internal.v1.TemplatePart
+	0, // 2: ogcloud.internal.v1.TemplateService.RegisterTemplateVersion:input_type -> ogcloud.internal.v1.RegisterTemplateVersionRequest
+	1, // 3: ogcloud.internal.v1.TemplateService.RegisterTemplateVersion:output_type -> ogcloud.internal.v1.RegisterTemplateVersionResponse
+	3, // [3:4] is the sub-list for method output_type
+	2, // [2:3] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_internal_v1_template_proto_init() }
@@ -278,7 +479,7 @@ func file_ogcloud_internal_v1_template_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ogcloud_internal_v1_template_proto_rawDesc), len(file_ogcloud_internal_v1_template_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -22,8 +22,10 @@ const (
 	JvmFlags      = "OGCLOUD_JVM_FLAGS"
 	// PushOnShutdown true for STATIC servers, whose agent pushes when the pod stops (D-0123).
 	PushOnShutdown = "OGCLOUD_PUSH_ON_SHUTDOWN"
-	// PushTimeout How long the push on shutdown may take, as a Go duration; a little less than the pod's grace period (D-0320).
+	// PushTimeout How long the save on shutdown may take, as a Go duration; a little less than the pod's grace period (D-0320).
 	PushTimeout = "OGCLOUD_PUSH_TIMEOUT"
+	// SaveInterval How often the agent saves a running STATIC server, as a Go duration; 0s for never (D-0323).
+	SaveInterval = "OGCLOUD_SAVE_INTERVAL"
 	// LoaderLogLevel What the template loader and the agent log, debug, info, warn or error.
 	LoaderLogLevel = "OGCLOUD_LOG_LEVEL"
 	ProfileId      = "OGCLOUD_PROFILE_ID"

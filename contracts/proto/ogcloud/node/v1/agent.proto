@@ -5,14 +5,24 @@ package ogcloud.node.v1;
 option java_multiple_files = true;
 option java_package = "io.ogwars.cloud.contracts.node.v1";
 
-// Calls of the template loader (init container) and push agent (sidecar). Pods never hold
-// object-storage credentials, only presigned URLs (D-0010).
+// Calls of the template loader (init container) and its agent (sidecar), always about the pod's own group. Pods never
+// hold object-storage credentials, only presigned URLs (D-0010).
 service TemplateAgentService {
   // Everything the init container downloads before the server starts.
   rpc GetPodAssets(GetPodAssetsRequest) returns (GetPodAssetsResponse);
-  // Starts a template upload and returns a presigned URL for the archive.
+  // URLs of the parts of a template saved in parts (D-0323).
+  rpc GetTemplatePartDownloads(GetTemplatePartDownloadsRequest) returns (GetTemplatePartDownloadsResponse);
+
+  // A save (D-0323): list the parts that are stored, upload the missing ones, then the version's list.
+  rpc ListTemplateParts(ListTemplatePartsRequest) returns (ListTemplatePartsResponse);
+  rpc CreateTemplatePartUpload(CreateTemplatePartUploadRequest) returns (CreateTemplatePartUploadResponse);
+  rpc CreateTemplateSave(CreateTemplateSaveRequest) returns (CreateTemplateSaveResponse);
+  // Registers the uploaded list as a new template version (D-0042). ABORTED means that parts it names are not stored,
+  // or not any more: save again.
+  rpc CompleteTemplateSave(CompleteTemplateSaveRequest) returns (CompleteTemplateSaveResponse);
+
+  // Saves as one archive, for servers started by the release before the parts; both calls go with the next one.
   rpc CreateTemplateUpload(CreateTemplateUploadRequest) returns (CreateTemplateUploadResponse);
-  // Registers the uploaded archive as a new template version (D-0042).
   rpc CompleteTemplateUpload(CompleteTemplateUploadRequest) returns (CompleteTemplateUploadResponse);
 }
 
@@ -22,6 +32,64 @@ message GetPodAssetsResponse {
   // Absent for groups that start without a template.
   Download template = 1;
   repeated BundleArtifact artifacts = 2;
+  // The template is an ogcloud.internal.v1.TemplateManifest, not an archive.
+  bool template_in_parts = 3;
+}
+
+message GetTemplatePartDownloadsRequest {
+  // SHA-256 of each part's content; at most 100.
+  repeated bytes sha256 = 1;
+}
+
+message GetTemplatePartDownloadsResponse {
+  // In the order they were asked for.
+  repeated string urls = 1;
+}
+
+message ListTemplatePartsRequest {
+  // The previous answer's next; empty for the first page.
+  string after = 1;
+}
+
+message ListTemplatePartsResponse {
+  repeated bytes sha256 = 1;
+  // Empty after the last page.
+  string next = 2;
+}
+
+message CreateTemplatePartUploadRequest {
+  // SHA-256 of the part's content.
+  bytes sha256 = 1;
+  // Its exact size as uploaded, which the URL is signed for (D-0295).
+  uint32 size_bytes = 2;
+}
+
+message CreateTemplatePartUploadResponse {
+  // Empty when the part is stored already: nothing replaces a part.
+  string url = 1;
+}
+
+message CreateTemplateSaveRequest {
+  // The list's exact size.
+  uint32 size_bytes = 1;
+}
+
+message CreateTemplateSaveResponse {
+  string save_id = 1;
+  string url = 2;
+}
+
+message CompleteTemplateSaveRequest {
+  string save_id = 1;
+  // SHA-256 and size of the uploaded list.
+  string sha256 = 2;
+  uint32 size_bytes = 3;
+}
+
+message CompleteTemplateSaveResponse {
+  string template_version_id = 1;
+  // True when the version became the group's active template (STATIC groups, D-0042).
+  bool promoted = 2;
 }
 
 message Download {

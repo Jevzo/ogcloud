@@ -60,10 +60,12 @@ func (*GetPodAssetsRequest) Descriptor() ([]byte, []int) {
 type GetPodAssetsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Absent for groups that start without a template.
-	Template      *Download         `protobuf:"bytes,1,opt,name=template,proto3" json:"template,omitempty"`
-	Artifacts     []*BundleArtifact `protobuf:"bytes,2,rep,name=artifacts,proto3" json:"artifacts,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Template  *Download         `protobuf:"bytes,1,opt,name=template,proto3" json:"template,omitempty"`
+	Artifacts []*BundleArtifact `protobuf:"bytes,2,rep,name=artifacts,proto3" json:"artifacts,omitempty"`
+	// The template is an ogcloud.internal.v1.TemplateManifest, not an archive.
+	TemplateInParts bool `protobuf:"varint,3,opt,name=template_in_parts,json=templateInParts,proto3" json:"template_in_parts,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GetPodAssetsResponse) Reset() {
@@ -110,6 +112,511 @@ func (x *GetPodAssetsResponse) GetArtifacts() []*BundleArtifact {
 	return nil
 }
 
+func (x *GetPodAssetsResponse) GetTemplateInParts() bool {
+	if x != nil {
+		return x.TemplateInParts
+	}
+	return false
+}
+
+type GetTemplatePartDownloadsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// SHA-256 of each part's content; at most 100.
+	Sha256        [][]byte `protobuf:"bytes,1,rep,name=sha256,proto3" json:"sha256,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTemplatePartDownloadsRequest) Reset() {
+	*x = GetTemplatePartDownloadsRequest{}
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTemplatePartDownloadsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTemplatePartDownloadsRequest) ProtoMessage() {}
+
+func (x *GetTemplatePartDownloadsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTemplatePartDownloadsRequest.ProtoReflect.Descriptor instead.
+func (*GetTemplatePartDownloadsRequest) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *GetTemplatePartDownloadsRequest) GetSha256() [][]byte {
+	if x != nil {
+		return x.Sha256
+	}
+	return nil
+}
+
+type GetTemplatePartDownloadsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// In the order they were asked for.
+	Urls          []string `protobuf:"bytes,1,rep,name=urls,proto3" json:"urls,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTemplatePartDownloadsResponse) Reset() {
+	*x = GetTemplatePartDownloadsResponse{}
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTemplatePartDownloadsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTemplatePartDownloadsResponse) ProtoMessage() {}
+
+func (x *GetTemplatePartDownloadsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTemplatePartDownloadsResponse.ProtoReflect.Descriptor instead.
+func (*GetTemplatePartDownloadsResponse) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *GetTemplatePartDownloadsResponse) GetUrls() []string {
+	if x != nil {
+		return x.Urls
+	}
+	return nil
+}
+
+type ListTemplatePartsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The previous answer's next; empty for the first page.
+	After         string `protobuf:"bytes,1,opt,name=after,proto3" json:"after,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTemplatePartsRequest) Reset() {
+	*x = ListTemplatePartsRequest{}
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTemplatePartsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTemplatePartsRequest) ProtoMessage() {}
+
+func (x *ListTemplatePartsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTemplatePartsRequest.ProtoReflect.Descriptor instead.
+func (*ListTemplatePartsRequest) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ListTemplatePartsRequest) GetAfter() string {
+	if x != nil {
+		return x.After
+	}
+	return ""
+}
+
+type ListTemplatePartsResponse struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Sha256 [][]byte               `protobuf:"bytes,1,rep,name=sha256,proto3" json:"sha256,omitempty"`
+	// Empty after the last page.
+	Next          string `protobuf:"bytes,2,opt,name=next,proto3" json:"next,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTemplatePartsResponse) Reset() {
+	*x = ListTemplatePartsResponse{}
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTemplatePartsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTemplatePartsResponse) ProtoMessage() {}
+
+func (x *ListTemplatePartsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTemplatePartsResponse.ProtoReflect.Descriptor instead.
+func (*ListTemplatePartsResponse) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ListTemplatePartsResponse) GetSha256() [][]byte {
+	if x != nil {
+		return x.Sha256
+	}
+	return nil
+}
+
+func (x *ListTemplatePartsResponse) GetNext() string {
+	if x != nil {
+		return x.Next
+	}
+	return ""
+}
+
+type CreateTemplatePartUploadRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// SHA-256 of the part's content.
+	Sha256 []byte `protobuf:"bytes,1,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	// Its exact size as uploaded, which the URL is signed for (D-0295).
+	SizeBytes     uint32 `protobuf:"varint,2,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateTemplatePartUploadRequest) Reset() {
+	*x = CreateTemplatePartUploadRequest{}
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateTemplatePartUploadRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateTemplatePartUploadRequest) ProtoMessage() {}
+
+func (x *CreateTemplatePartUploadRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateTemplatePartUploadRequest.ProtoReflect.Descriptor instead.
+func (*CreateTemplatePartUploadRequest) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *CreateTemplatePartUploadRequest) GetSha256() []byte {
+	if x != nil {
+		return x.Sha256
+	}
+	return nil
+}
+
+func (x *CreateTemplatePartUploadRequest) GetSizeBytes() uint32 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+type CreateTemplatePartUploadResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty when the part is stored already: nothing replaces a part.
+	Url           string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateTemplatePartUploadResponse) Reset() {
+	*x = CreateTemplatePartUploadResponse{}
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateTemplatePartUploadResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateTemplatePartUploadResponse) ProtoMessage() {}
+
+func (x *CreateTemplatePartUploadResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateTemplatePartUploadResponse.ProtoReflect.Descriptor instead.
+func (*CreateTemplatePartUploadResponse) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *CreateTemplatePartUploadResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+type CreateTemplateSaveRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The list's exact size.
+	SizeBytes     uint32 `protobuf:"varint,1,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateTemplateSaveRequest) Reset() {
+	*x = CreateTemplateSaveRequest{}
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateTemplateSaveRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateTemplateSaveRequest) ProtoMessage() {}
+
+func (x *CreateTemplateSaveRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateTemplateSaveRequest.ProtoReflect.Descriptor instead.
+func (*CreateTemplateSaveRequest) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *CreateTemplateSaveRequest) GetSizeBytes() uint32 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+type CreateTemplateSaveResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SaveId        string                 `protobuf:"bytes,1,opt,name=save_id,json=saveId,proto3" json:"save_id,omitempty"`
+	Url           string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateTemplateSaveResponse) Reset() {
+	*x = CreateTemplateSaveResponse{}
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateTemplateSaveResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateTemplateSaveResponse) ProtoMessage() {}
+
+func (x *CreateTemplateSaveResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateTemplateSaveResponse.ProtoReflect.Descriptor instead.
+func (*CreateTemplateSaveResponse) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *CreateTemplateSaveResponse) GetSaveId() string {
+	if x != nil {
+		return x.SaveId
+	}
+	return ""
+}
+
+func (x *CreateTemplateSaveResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+type CompleteTemplateSaveRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	SaveId string                 `protobuf:"bytes,1,opt,name=save_id,json=saveId,proto3" json:"save_id,omitempty"`
+	// SHA-256 and size of the uploaded list.
+	Sha256        string `protobuf:"bytes,2,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	SizeBytes     uint32 `protobuf:"varint,3,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompleteTemplateSaveRequest) Reset() {
+	*x = CompleteTemplateSaveRequest{}
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompleteTemplateSaveRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompleteTemplateSaveRequest) ProtoMessage() {}
+
+func (x *CompleteTemplateSaveRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompleteTemplateSaveRequest.ProtoReflect.Descriptor instead.
+func (*CompleteTemplateSaveRequest) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *CompleteTemplateSaveRequest) GetSaveId() string {
+	if x != nil {
+		return x.SaveId
+	}
+	return ""
+}
+
+func (x *CompleteTemplateSaveRequest) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+func (x *CompleteTemplateSaveRequest) GetSizeBytes() uint32 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+type CompleteTemplateSaveResponse struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	TemplateVersionId string                 `protobuf:"bytes,1,opt,name=template_version_id,json=templateVersionId,proto3" json:"template_version_id,omitempty"`
+	// True when the version became the group's active template (STATIC groups, D-0042).
+	Promoted      bool `protobuf:"varint,2,opt,name=promoted,proto3" json:"promoted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompleteTemplateSaveResponse) Reset() {
+	*x = CompleteTemplateSaveResponse{}
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompleteTemplateSaveResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompleteTemplateSaveResponse) ProtoMessage() {}
+
+func (x *CompleteTemplateSaveResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompleteTemplateSaveResponse.ProtoReflect.Descriptor instead.
+func (*CompleteTemplateSaveResponse) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *CompleteTemplateSaveResponse) GetTemplateVersionId() string {
+	if x != nil {
+		return x.TemplateVersionId
+	}
+	return ""
+}
+
+func (x *CompleteTemplateSaveResponse) GetPromoted() bool {
+	if x != nil {
+		return x.Promoted
+	}
+	return false
+}
+
 type Download struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
@@ -121,7 +628,7 @@ type Download struct {
 
 func (x *Download) Reset() {
 	*x = Download{}
-	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[2]
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -133,7 +640,7 @@ func (x *Download) String() string {
 func (*Download) ProtoMessage() {}
 
 func (x *Download) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[2]
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -146,7 +653,7 @@ func (x *Download) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Download.ProtoReflect.Descriptor instead.
 func (*Download) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{2}
+	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Download) GetUrl() string {
@@ -181,7 +688,7 @@ type BundleArtifact struct {
 
 func (x *BundleArtifact) Reset() {
 	*x = BundleArtifact{}
-	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[3]
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -193,7 +700,7 @@ func (x *BundleArtifact) String() string {
 func (*BundleArtifact) ProtoMessage() {}
 
 func (x *BundleArtifact) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[3]
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -206,7 +713,7 @@ func (x *BundleArtifact) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BundleArtifact.ProtoReflect.Descriptor instead.
 func (*BundleArtifact) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{3}
+	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *BundleArtifact) GetPath() string {
@@ -233,7 +740,7 @@ type CreateTemplateUploadRequest struct {
 
 func (x *CreateTemplateUploadRequest) Reset() {
 	*x = CreateTemplateUploadRequest{}
-	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[4]
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -245,7 +752,7 @@ func (x *CreateTemplateUploadRequest) String() string {
 func (*CreateTemplateUploadRequest) ProtoMessage() {}
 
 func (x *CreateTemplateUploadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[4]
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -258,7 +765,7 @@ func (x *CreateTemplateUploadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTemplateUploadRequest.ProtoReflect.Descriptor instead.
 func (*CreateTemplateUploadRequest) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{4}
+	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CreateTemplateUploadRequest) GetSizeBytes() uint64 {
@@ -278,7 +785,7 @@ type CreateTemplateUploadResponse struct {
 
 func (x *CreateTemplateUploadResponse) Reset() {
 	*x = CreateTemplateUploadResponse{}
-	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[5]
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -290,7 +797,7 @@ func (x *CreateTemplateUploadResponse) String() string {
 func (*CreateTemplateUploadResponse) ProtoMessage() {}
 
 func (x *CreateTemplateUploadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[5]
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -303,7 +810,7 @@ func (x *CreateTemplateUploadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTemplateUploadResponse.ProtoReflect.Descriptor instead.
 func (*CreateTemplateUploadResponse) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{5}
+	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CreateTemplateUploadResponse) GetUploadId() string {
@@ -331,7 +838,7 @@ type CompleteTemplateUploadRequest struct {
 
 func (x *CompleteTemplateUploadRequest) Reset() {
 	*x = CompleteTemplateUploadRequest{}
-	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[6]
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -343,7 +850,7 @@ func (x *CompleteTemplateUploadRequest) String() string {
 func (*CompleteTemplateUploadRequest) ProtoMessage() {}
 
 func (x *CompleteTemplateUploadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[6]
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -356,7 +863,7 @@ func (x *CompleteTemplateUploadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteTemplateUploadRequest.ProtoReflect.Descriptor instead.
 func (*CompleteTemplateUploadRequest) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{6}
+	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CompleteTemplateUploadRequest) GetUploadId() string {
@@ -391,7 +898,7 @@ type CompleteTemplateUploadResponse struct {
 
 func (x *CompleteTemplateUploadResponse) Reset() {
 	*x = CompleteTemplateUploadResponse{}
-	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[7]
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -403,7 +910,7 @@ func (x *CompleteTemplateUploadResponse) String() string {
 func (*CompleteTemplateUploadResponse) ProtoMessage() {}
 
 func (x *CompleteTemplateUploadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[7]
+	mi := &file_ogcloud_node_v1_agent_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -416,7 +923,7 @@ func (x *CompleteTemplateUploadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteTemplateUploadResponse.ProtoReflect.Descriptor instead.
 func (*CompleteTemplateUploadResponse) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{7}
+	return file_ogcloud_node_v1_agent_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CompleteTemplateUploadResponse) GetTemplateVersionId() string {
@@ -438,10 +945,40 @@ var File_ogcloud_node_v1_agent_proto protoreflect.FileDescriptor
 const file_ogcloud_node_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"\x1bogcloud/node/v1/agent.proto\x12\x0fogcloud.node.v1\"\x15\n" +
-	"\x13GetPodAssetsRequest\"\x8c\x01\n" +
+	"\x13GetPodAssetsRequest\"\xb8\x01\n" +
 	"\x14GetPodAssetsResponse\x125\n" +
 	"\btemplate\x18\x01 \x01(\v2\x19.ogcloud.node.v1.DownloadR\btemplate\x12=\n" +
-	"\tartifacts\x18\x02 \x03(\v2\x1f.ogcloud.node.v1.BundleArtifactR\tartifacts\"S\n" +
+	"\tartifacts\x18\x02 \x03(\v2\x1f.ogcloud.node.v1.BundleArtifactR\tartifacts\x12*\n" +
+	"\x11template_in_parts\x18\x03 \x01(\bR\x0ftemplateInParts\"9\n" +
+	"\x1fGetTemplatePartDownloadsRequest\x12\x16\n" +
+	"\x06sha256\x18\x01 \x03(\fR\x06sha256\"6\n" +
+	" GetTemplatePartDownloadsResponse\x12\x12\n" +
+	"\x04urls\x18\x01 \x03(\tR\x04urls\"0\n" +
+	"\x18ListTemplatePartsRequest\x12\x14\n" +
+	"\x05after\x18\x01 \x01(\tR\x05after\"G\n" +
+	"\x19ListTemplatePartsResponse\x12\x16\n" +
+	"\x06sha256\x18\x01 \x03(\fR\x06sha256\x12\x12\n" +
+	"\x04next\x18\x02 \x01(\tR\x04next\"X\n" +
+	"\x1fCreateTemplatePartUploadRequest\x12\x16\n" +
+	"\x06sha256\x18\x01 \x01(\fR\x06sha256\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x02 \x01(\rR\tsizeBytes\"4\n" +
+	" CreateTemplatePartUploadResponse\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\":\n" +
+	"\x19CreateTemplateSaveRequest\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x01 \x01(\rR\tsizeBytes\"G\n" +
+	"\x1aCreateTemplateSaveResponse\x12\x17\n" +
+	"\asave_id\x18\x01 \x01(\tR\x06saveId\x12\x10\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url\"m\n" +
+	"\x1bCompleteTemplateSaveRequest\x12\x17\n" +
+	"\asave_id\x18\x01 \x01(\tR\x06saveId\x12\x16\n" +
+	"\x06sha256\x18\x02 \x01(\tR\x06sha256\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x03 \x01(\rR\tsizeBytes\"j\n" +
+	"\x1cCompleteTemplateSaveResponse\x12.\n" +
+	"\x13template_version_id\x18\x01 \x01(\tR\x11templateVersionId\x12\x1a\n" +
+	"\bpromoted\x18\x02 \x01(\bR\bpromoted\"S\n" +
 	"\bDownload\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x16\n" +
 	"\x06sha256\x18\x02 \x01(\tR\x06sha256\x12\x1d\n" +
@@ -463,9 +1000,14 @@ const file_ogcloud_node_v1_agent_proto_rawDesc = "" +
 	"size_bytes\x18\x03 \x01(\x04R\tsizeBytes\"l\n" +
 	"\x1eCompleteTemplateUploadResponse\x12.\n" +
 	"\x13template_version_id\x18\x01 \x01(\tR\x11templateVersionId\x12\x1a\n" +
-	"\bpromoted\x18\x02 \x01(\bR\bpromoted2\xe3\x02\n" +
+	"\bpromoted\x18\x02 \x01(\bR\bpromoted2\xb5\a\n" +
 	"\x14TemplateAgentService\x12[\n" +
-	"\fGetPodAssets\x12$.ogcloud.node.v1.GetPodAssetsRequest\x1a%.ogcloud.node.v1.GetPodAssetsResponse\x12s\n" +
+	"\fGetPodAssets\x12$.ogcloud.node.v1.GetPodAssetsRequest\x1a%.ogcloud.node.v1.GetPodAssetsResponse\x12\x7f\n" +
+	"\x18GetTemplatePartDownloads\x120.ogcloud.node.v1.GetTemplatePartDownloadsRequest\x1a1.ogcloud.node.v1.GetTemplatePartDownloadsResponse\x12j\n" +
+	"\x11ListTemplateParts\x12).ogcloud.node.v1.ListTemplatePartsRequest\x1a*.ogcloud.node.v1.ListTemplatePartsResponse\x12\x7f\n" +
+	"\x18CreateTemplatePartUpload\x120.ogcloud.node.v1.CreateTemplatePartUploadRequest\x1a1.ogcloud.node.v1.CreateTemplatePartUploadResponse\x12m\n" +
+	"\x12CreateTemplateSave\x12*.ogcloud.node.v1.CreateTemplateSaveRequest\x1a+.ogcloud.node.v1.CreateTemplateSaveResponse\x12s\n" +
+	"\x14CompleteTemplateSave\x12,.ogcloud.node.v1.CompleteTemplateSaveRequest\x1a-.ogcloud.node.v1.CompleteTemplateSaveResponse\x12s\n" +
 	"\x14CreateTemplateUpload\x12,.ogcloud.node.v1.CreateTemplateUploadRequest\x1a-.ogcloud.node.v1.CreateTemplateUploadResponse\x12y\n" +
 	"\x16CompleteTemplateUpload\x12..ogcloud.node.v1.CompleteTemplateUploadRequest\x1a/.ogcloud.node.v1.CompleteTemplateUploadResponseB\xc9\x01\n" +
 	"\x13com.ogcloud.node.v1B\n" +
@@ -483,32 +1025,52 @@ func file_ogcloud_node_v1_agent_proto_rawDescGZIP() []byte {
 	return file_ogcloud_node_v1_agent_proto_rawDescData
 }
 
-var file_ogcloud_node_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_ogcloud_node_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_ogcloud_node_v1_agent_proto_goTypes = []any{
-	(*GetPodAssetsRequest)(nil),            // 0: ogcloud.node.v1.GetPodAssetsRequest
-	(*GetPodAssetsResponse)(nil),           // 1: ogcloud.node.v1.GetPodAssetsResponse
-	(*Download)(nil),                       // 2: ogcloud.node.v1.Download
-	(*BundleArtifact)(nil),                 // 3: ogcloud.node.v1.BundleArtifact
-	(*CreateTemplateUploadRequest)(nil),    // 4: ogcloud.node.v1.CreateTemplateUploadRequest
-	(*CreateTemplateUploadResponse)(nil),   // 5: ogcloud.node.v1.CreateTemplateUploadResponse
-	(*CompleteTemplateUploadRequest)(nil),  // 6: ogcloud.node.v1.CompleteTemplateUploadRequest
-	(*CompleteTemplateUploadResponse)(nil), // 7: ogcloud.node.v1.CompleteTemplateUploadResponse
+	(*GetPodAssetsRequest)(nil),              // 0: ogcloud.node.v1.GetPodAssetsRequest
+	(*GetPodAssetsResponse)(nil),             // 1: ogcloud.node.v1.GetPodAssetsResponse
+	(*GetTemplatePartDownloadsRequest)(nil),  // 2: ogcloud.node.v1.GetTemplatePartDownloadsRequest
+	(*GetTemplatePartDownloadsResponse)(nil), // 3: ogcloud.node.v1.GetTemplatePartDownloadsResponse
+	(*ListTemplatePartsRequest)(nil),         // 4: ogcloud.node.v1.ListTemplatePartsRequest
+	(*ListTemplatePartsResponse)(nil),        // 5: ogcloud.node.v1.ListTemplatePartsResponse
+	(*CreateTemplatePartUploadRequest)(nil),  // 6: ogcloud.node.v1.CreateTemplatePartUploadRequest
+	(*CreateTemplatePartUploadResponse)(nil), // 7: ogcloud.node.v1.CreateTemplatePartUploadResponse
+	(*CreateTemplateSaveRequest)(nil),        // 8: ogcloud.node.v1.CreateTemplateSaveRequest
+	(*CreateTemplateSaveResponse)(nil),       // 9: ogcloud.node.v1.CreateTemplateSaveResponse
+	(*CompleteTemplateSaveRequest)(nil),      // 10: ogcloud.node.v1.CompleteTemplateSaveRequest
+	(*CompleteTemplateSaveResponse)(nil),     // 11: ogcloud.node.v1.CompleteTemplateSaveResponse
+	(*Download)(nil),                         // 12: ogcloud.node.v1.Download
+	(*BundleArtifact)(nil),                   // 13: ogcloud.node.v1.BundleArtifact
+	(*CreateTemplateUploadRequest)(nil),      // 14: ogcloud.node.v1.CreateTemplateUploadRequest
+	(*CreateTemplateUploadResponse)(nil),     // 15: ogcloud.node.v1.CreateTemplateUploadResponse
+	(*CompleteTemplateUploadRequest)(nil),    // 16: ogcloud.node.v1.CompleteTemplateUploadRequest
+	(*CompleteTemplateUploadResponse)(nil),   // 17: ogcloud.node.v1.CompleteTemplateUploadResponse
 }
 var file_ogcloud_node_v1_agent_proto_depIdxs = []int32{
-	2, // 0: ogcloud.node.v1.GetPodAssetsResponse.template:type_name -> ogcloud.node.v1.Download
-	3, // 1: ogcloud.node.v1.GetPodAssetsResponse.artifacts:type_name -> ogcloud.node.v1.BundleArtifact
-	2, // 2: ogcloud.node.v1.BundleArtifact.download:type_name -> ogcloud.node.v1.Download
-	0, // 3: ogcloud.node.v1.TemplateAgentService.GetPodAssets:input_type -> ogcloud.node.v1.GetPodAssetsRequest
-	4, // 4: ogcloud.node.v1.TemplateAgentService.CreateTemplateUpload:input_type -> ogcloud.node.v1.CreateTemplateUploadRequest
-	6, // 5: ogcloud.node.v1.TemplateAgentService.CompleteTemplateUpload:input_type -> ogcloud.node.v1.CompleteTemplateUploadRequest
-	1, // 6: ogcloud.node.v1.TemplateAgentService.GetPodAssets:output_type -> ogcloud.node.v1.GetPodAssetsResponse
-	5, // 7: ogcloud.node.v1.TemplateAgentService.CreateTemplateUpload:output_type -> ogcloud.node.v1.CreateTemplateUploadResponse
-	7, // 8: ogcloud.node.v1.TemplateAgentService.CompleteTemplateUpload:output_type -> ogcloud.node.v1.CompleteTemplateUploadResponse
-	6, // [6:9] is the sub-list for method output_type
-	3, // [3:6] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	12, // 0: ogcloud.node.v1.GetPodAssetsResponse.template:type_name -> ogcloud.node.v1.Download
+	13, // 1: ogcloud.node.v1.GetPodAssetsResponse.artifacts:type_name -> ogcloud.node.v1.BundleArtifact
+	12, // 2: ogcloud.node.v1.BundleArtifact.download:type_name -> ogcloud.node.v1.Download
+	0,  // 3: ogcloud.node.v1.TemplateAgentService.GetPodAssets:input_type -> ogcloud.node.v1.GetPodAssetsRequest
+	2,  // 4: ogcloud.node.v1.TemplateAgentService.GetTemplatePartDownloads:input_type -> ogcloud.node.v1.GetTemplatePartDownloadsRequest
+	4,  // 5: ogcloud.node.v1.TemplateAgentService.ListTemplateParts:input_type -> ogcloud.node.v1.ListTemplatePartsRequest
+	6,  // 6: ogcloud.node.v1.TemplateAgentService.CreateTemplatePartUpload:input_type -> ogcloud.node.v1.CreateTemplatePartUploadRequest
+	8,  // 7: ogcloud.node.v1.TemplateAgentService.CreateTemplateSave:input_type -> ogcloud.node.v1.CreateTemplateSaveRequest
+	10, // 8: ogcloud.node.v1.TemplateAgentService.CompleteTemplateSave:input_type -> ogcloud.node.v1.CompleteTemplateSaveRequest
+	14, // 9: ogcloud.node.v1.TemplateAgentService.CreateTemplateUpload:input_type -> ogcloud.node.v1.CreateTemplateUploadRequest
+	16, // 10: ogcloud.node.v1.TemplateAgentService.CompleteTemplateUpload:input_type -> ogcloud.node.v1.CompleteTemplateUploadRequest
+	1,  // 11: ogcloud.node.v1.TemplateAgentService.GetPodAssets:output_type -> ogcloud.node.v1.GetPodAssetsResponse
+	3,  // 12: ogcloud.node.v1.TemplateAgentService.GetTemplatePartDownloads:output_type -> ogcloud.node.v1.GetTemplatePartDownloadsResponse
+	5,  // 13: ogcloud.node.v1.TemplateAgentService.ListTemplateParts:output_type -> ogcloud.node.v1.ListTemplatePartsResponse
+	7,  // 14: ogcloud.node.v1.TemplateAgentService.CreateTemplatePartUpload:output_type -> ogcloud.node.v1.CreateTemplatePartUploadResponse
+	9,  // 15: ogcloud.node.v1.TemplateAgentService.CreateTemplateSave:output_type -> ogcloud.node.v1.CreateTemplateSaveResponse
+	11, // 16: ogcloud.node.v1.TemplateAgentService.CompleteTemplateSave:output_type -> ogcloud.node.v1.CompleteTemplateSaveResponse
+	15, // 17: ogcloud.node.v1.TemplateAgentService.CreateTemplateUpload:output_type -> ogcloud.node.v1.CreateTemplateUploadResponse
+	17, // 18: ogcloud.node.v1.TemplateAgentService.CompleteTemplateUpload:output_type -> ogcloud.node.v1.CompleteTemplateUploadResponse
+	11, // [11:19] is the sub-list for method output_type
+	3,  // [3:11] is the sub-list for method input_type
+	3,  // [3:3] is the sub-list for extension type_name
+	3,  // [3:3] is the sub-list for extension extendee
+	0,  // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_node_v1_agent_proto_init() }
@@ -522,7 +1084,7 @@ func file_ogcloud_node_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ogcloud_node_v1_agent_proto_rawDesc), len(file_ogcloud_node_v1_agent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
