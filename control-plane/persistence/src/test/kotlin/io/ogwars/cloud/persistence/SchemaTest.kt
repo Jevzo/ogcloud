@@ -78,4 +78,4 @@ class SchemaTest(
 }
 
 /** Bump with every new migration file. */
-private const val LATEST_MIGRATION = 14
+private const val LATEST_MIGRATION = 15
