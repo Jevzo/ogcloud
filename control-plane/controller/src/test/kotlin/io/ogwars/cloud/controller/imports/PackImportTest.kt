@@ -109,6 +109,7 @@ class PackImportTest {
                 store,
                 readModels,
                 f.unsaved,
+                objects,
                 f.pods,
                 { UUID.randomUUID() },
                 f.clock,
@@ -148,7 +149,7 @@ class PackImportTest {
         val done = Leader().end(job)
 
         done.state shouldBe JobState.SUCCEEDED
-        done.message shouldBe "Cobble Pack 1.4.0: 2 files imported, promote it to use it"
+        done.message shouldBe "Cobble Pack 1.4.0: 2 files imported, make it active to use it"
         val version = requireNotNull(store.find(job))
         version.source shouldBe TemplateSource.IMPORT
         version.createdBy shouldBe JobsFixture.ADMIN
@@ -191,8 +192,8 @@ class PackImportTest {
 
         done.state shouldBe JobState.SUCCEEDED
         done.message shouldBe
-            "Server pack: 3 files imported, promote it to use it. Note: the pack does not name its Minecraft version " +
-            "or mod loader, so the group's fabric-26.3 is assumed; left out the pack's operators, whitelist or bans"
+            "Server pack: 3 files imported, make it active to use it. Note: the pack does not name its Minecraft " +
+            "version or mod loader, so the group's fabric-26.3 is assumed; left out the pack's operators, whitelist or bans"
         unpacked(objects.objects.getValue(requireNotNull(store.find(job)).objectKey)) shouldBe
             mapOf("config/a.toml" to "a = 1", "mods/a.jar" to "jar", "world/level.dat" to "level")
     }
@@ -231,6 +232,9 @@ class PackImportTest {
         val leader = Leader()
 
         leader.end(upload("not a zip".toByteArray())).message shouldContain "not a readable zip"
+        // The directory's size stands 10 bytes before the zip's end.
+        val bloated = pack().also { it[it.size - 7] = 0x40 }
+        leader.end(upload(bloated)).message shouldContain "table of contents"
         leader.end(upload(pack(index = null))).message shouldContain "has no modrinth.index.json"
         leader.end(upload(pack(index(listOf(file("mods/gone.jar", url = "$origin/gone.jar")))))).message shouldContain
             "mods/gone.jar is no longer at"
@@ -423,12 +427,15 @@ class PackImportTest {
                 store,
                 readModels,
                 f.unsaved,
+                objects,
                 f.pods,
                 { UUID.randomUUID() },
                 f.clock,
             )
         val server = f.request(smp)
-        val pushed = versions.register(server, TemplateKeys.of(smp.id, UUID.randomUUID()), "a".repeat(64), 1)
+        val push = TemplateKeys.of(smp.id, UUID.randomUUID())
+        objects.upload(push, byteArrayOf(1).inputStream())
+        val pushed = versions.register(server, push, "a".repeat(64), 1)
 
         Leader().end(job).state shouldBe JobState.SUCCEEDED
 

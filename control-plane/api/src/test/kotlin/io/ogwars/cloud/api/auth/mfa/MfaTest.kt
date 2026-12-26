@@ -16,6 +16,7 @@ import io.ogwars.cloud.domain.user.Totp
 import io.ogwars.cloud.domain.user.WebUser
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldStartWith
 import org.junit.jupiter.api.Test
@@ -146,6 +147,18 @@ class MfaTest(
             .shouldNotBeNull()
         audit.about(owner.id.toString()).map { it.action } shouldBe
             listOf("account.signed-in", "account.authenticator-added")
+    }
+
+    // Whoever knew an owner's first password could note the secret and wait until the owner confirmed it.
+    @Test
+    fun `each login is offered an authenticator secret of its own`() {
+        val owner = testUsers.create(BuiltInRole.OWNER.id)
+
+        val first = oauth.offeredSecrets(owner.username, TestUsers.PASSWORD).distinct()
+        val second = oauth.offeredSecrets(owner.username, TestUsers.PASSWORD).distinct()
+
+        listOf(first.size, second.size) shouldBe listOf(1, 1)
+        second shouldNotBe first
     }
 
     @Test

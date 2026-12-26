@@ -31,6 +31,7 @@ import io.mockk.mockk
 import org.junit.jupiter.api.Test
 import java.util.UUID
 import java.util.concurrent.CompletionException
+import java.util.function.Consumer
 
 class ServerRuntimeTest {
     private val messages = Messages.load()
@@ -265,6 +266,26 @@ class ServerRuntimeTest {
     }
 
     @Test
+    fun `closing a subscription twice leaves another one of the same listener alone`() {
+        val received = mutableListOf<String>()
+        val listener = Consumer<LiveMessage> { received += it.typeId }
+        val first = api.liveChannels.subscribe("party", listener)
+        api.liveChannels.subscribe("party", listener)
+
+        repeat(2) { first.close() }
+        session.listener.liveMessage(
+            LiveChannelDelivery
+                .newBuilder()
+                .setChannel("party")
+                .setTypeId("invite")
+                .build(),
+        )
+
+        received shouldContainExactly listOf("invite")
+        session.subscriptions shouldContainExactly listOf("+party")
+    }
+
+    @Test
     fun `every listener gets its own copy of the payload`() {
         val seen = mutableListOf<String>()
         api.liveChannels.subscribe("party") { it.payload().fill(0) }
@@ -285,6 +306,7 @@ class ServerRuntimeTest {
     fun `live channel names and payloads are checked before they leave`() {
         shouldThrow<IllegalArgumentException> { api.liveChannels.publish("Party!", "t", ByteArray(1)) }
         shouldThrow<IllegalArgumentException> { api.liveChannels.publish("party", "t", ByteArray(65_537)) }
+        shouldThrow<IllegalArgumentException> { api.liveChannels.publish("party", "", ByteArray(1)) }
 
         api.liveChannels.publish("party", "t", ByteArray(1))
         session.sent.last().messageCase shouldBe SessionRequest.MessageCase.LIVE_PUBLISH

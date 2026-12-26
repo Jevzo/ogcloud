@@ -6,7 +6,9 @@ import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.KubernetesQuantity
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.group.GroupLimits
 import io.ogwars.cloud.domain.group.GroupType
+import io.ogwars.cloud.domain.group.ImageOverride
 import io.ogwars.cloud.domain.group.JvmFlags
 import io.ogwars.cloud.domain.job.Job
 import io.ogwars.cloud.domain.job.JobKinds
@@ -29,7 +31,11 @@ data class GroupProperties(
     val allowedImagePrefixes: List<String> = emptyList(),
     /** The Secrets such an image may be pulled with, enforced by the controller too. */
     val allowedPullSecrets: Set<String> = emptySet(),
-)
+) {
+    init {
+        ImageOverride.checkPrefixes(allowedImagePrefixes)
+    }
+}
 
 /** Groups: committed to PostgreSQL, then announced for the controller's read models (D-0100). */
 @Service
@@ -54,6 +60,7 @@ class GroupManagement(
         type: GroupType,
         settings: GroupSettings,
     ): Revisioned<Group> {
+        require(id.value !in RESERVED_IDS) { "'$id' is taken by a page of the dashboard; choose another id" }
         val group = validated(settings.toGroup(id, type, activeTemplateVersionId = null))
         groups.create(group)
         announcements.group(actor, id)
@@ -149,13 +156,14 @@ class GroupManagement(
             "A ${group.type} group cannot run the ${profile.role} profile ${profile.id}"
         }
         group.imageOverride?.let { override ->
-            require(properties.allowedImagePrefixes.any(override.image::startsWith)) {
+            require(override.isAllowed(properties.allowedImagePrefixes)) {
                 "Image ${override.image} is not allowed; allowed prefixes: ${properties.allowedImagePrefixes}"
             }
             require(override.pullSecretRef == null || override.pullSecretRef in properties.allowedPullSecrets) {
                 "Pull secret ${override.pullSecretRef} is not allowed; allowed secrets: ${properties.allowedPullSecrets}"
             }
         }
+        GroupLimits.check(group)
         JvmFlags.check(group.jvmFlags)
         val memoryLimit = checkResources(group)
         // Stored groups below a minimum still load; only new settings must meet it (D-0177).
@@ -204,6 +212,9 @@ class GroupManagement(
 
     private companion object {
         const val MAINTENANCE_ATTEMPTS = 3
+
+        /** `/groups/deleted` and `/groups/new` lead elsewhere, so nobody could open these groups. */
+        val RESERVED_IDS = setOf("deleted", "new")
     }
 }
 

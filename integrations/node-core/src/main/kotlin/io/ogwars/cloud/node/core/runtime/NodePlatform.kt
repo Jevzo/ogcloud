@@ -8,7 +8,7 @@ import io.ogwars.cloud.text.RichText
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 
-/** A player on this node; a proxy knows each player's backend, which is null until they reach one. */
+/** A player on this node; a proxy knows each player's backend, null until they reach one and during every switch. */
 data class OnlinePlayer(
     val uuid: UUID,
     val name: String,
@@ -61,10 +61,11 @@ interface NodePlatform {
 interface ProxyPlatform :
     NodePlatform,
     ServerDirectory.Listener {
+    /** Completes with whether the player got there; one who is changing servers already does not. */
     fun connect(
         player: UUID,
         backend: Backend,
-    )
+    ): CompletableFuture<Boolean>
 
     fun kick(
         player: UUID,
@@ -72,7 +73,7 @@ interface ProxyPlatform :
     )
 }
 
-/** A Paper or PandaSpigot server. */
+/** A game server behind the proxies, on any platform. */
 interface ServerPlatform : NodePlatform {
     /** A managed NPC of this server's group changed (T-0506). */
     fun npcChanged(update: NpcUpdated) = Unit

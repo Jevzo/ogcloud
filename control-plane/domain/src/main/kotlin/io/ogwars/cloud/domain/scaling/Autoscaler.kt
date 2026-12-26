@@ -87,7 +87,9 @@ class Autoscaler {
                 }
             }
         // During a roll the surplus is the replacement, the youngest and emptiest server; the roll stops the old one.
-        return if (snapshot.rolling) decisions.filterNot { it is ScalingDecision.Drain } else decisions
+        return (if (snapshot.rolling) decisions.filterNot { it is ScalingDecision.Drain } else decisions).take(
+            MAX_AT_ONCE,
+        )
     }
 
     private fun onCooldown(
@@ -208,5 +210,13 @@ class Autoscaler {
         val players = running.sumOf { it.players }
         if (servers == 0) return if (players == 0) 0.0 else Double.POSITIVE_INFINITY
         return players.toDouble() / (servers * group.scaling.playersPerServer)
+    }
+
+    companion object {
+        /**
+         * A group that asks for hundreds of servers gets them over several rounds, not in one burst; a full round starts
+         * no cooldown, so the next one goes on.
+         */
+        const val MAX_AT_ONCE = 50
     }
 }

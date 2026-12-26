@@ -215,6 +215,25 @@ class NpcHubTest {
     }
 
     @Test
+    fun `clicks from afar, on an NPC the player was never shown, or after they left do nothing`() {
+        npcs += shop
+        hub.reload().join()
+        val body = 1_500_000_000
+
+        hub.clicked(steve, body, rightClick = true)
+        hub.moved(viewer(20.0))
+        hub.clicked(steve, body, rightClick = true)
+        hub.moved(viewer(3.0, world = "nether"))
+        hub.clicked(steve, body, rightClick = true)
+        hub.moved(viewer(3.0))
+        hub.left(steve)
+        hub.reset(steve)
+        hub.clicked(steve, body, rightClick = true)
+
+        transfers shouldBe emptyList()
+    }
+
+    @Test
     fun `live counts of the click target fill the text`() {
         npcs += shop
         hub.reload().join()

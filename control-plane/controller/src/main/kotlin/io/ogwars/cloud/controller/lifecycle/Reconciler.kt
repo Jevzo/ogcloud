@@ -14,6 +14,7 @@ import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.ServerStateStore
 import io.ogwars.cloud.domain.store.SessionStore
+import io.ogwars.cloud.domain.store.allOnline
 import io.fabric8.kubernetes.api.model.Pod
 import io.micrometer.core.instrument.Counter
 import io.micrometer.core.instrument.MeterRegistry
@@ -182,8 +183,8 @@ class Reconciler(
     }
 
     private fun dropStaleSessions(liveServers: Set<UUID>) {
-        sessions.onlinePlayers().forEach { player ->
-            val session = sessions.get(player) ?: return@forEach
+        sessions.allOnline().filter { it.proxyId !in liveServers }.forEach { stale ->
+            val session = sessions.get(stale.playerUuid) ?: return@forEach
             if (session.value.proxyId !in liveServers && sessions.remove(session)) repaired(STALE_SESSION)
         }
     }

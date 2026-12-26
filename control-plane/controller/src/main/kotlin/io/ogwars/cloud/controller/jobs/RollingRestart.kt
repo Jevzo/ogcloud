@@ -150,11 +150,13 @@ class RollingRestart(
             val pending = state.list(NEW)
             val crashed = pending.filter { servers.get(idOf(it)) == null || failures.isPaused(GroupId(groupOf(it))) }
             if (crashed.isNotEmpty()) return giveUp(crashed, "did not start")
-            val starting = pending.filter { servers.get(idOf(it))?.value?.state != ServerState.RUNNING }
-            if (starting.isEmpty()) return advance(state, WAIT_NEW, "$label: replacements running")
+            val starting = pending.filterNot { servers.get(idOf(it))?.value?.let(::hasRun) == true }
+            // What ran once did start, however soon it ends again.
+            val left = state + (NEW to starting.joinedList())
+            if (starting.isEmpty()) return advance(left, WAIT_NEW, "$label: replacements running")
             val limit = properties.timeouts.untilRunning
             if (waited() > limit) return giveUp(starting, "did not start within $limit")
-            return running(state, "$label: waiting for replacements")
+            return running(left, "$label: waiting for ${starting.size} replacements")
         }
 
         fun stopOld(): RollResult {
@@ -178,6 +180,8 @@ class RollingRestart(
             }
             return running(state, "$label: waiting for ${remaining.size} old servers to stop")
         }
+
+        private fun hasRun(server: Server) = server.state == ServerState.RUNNING || server.lastHeartbeatAt != null
 
         /** A proxy that takes no new players is done with, however long its last ones stay on it (D-0322). */
         private fun isLeft(server: Server) =
@@ -217,7 +221,8 @@ class RollingRestart(
             }
 
         private fun nextBatch(state: Map<String, String>): RollResult {
-            val queue = state.list(QUEUE)
+            // The queue is as old as the phase, and servers that ended since need no replacement any more.
+            val queue = state.list(QUEUE).filter(::needsReplacing)
             if (queue.isEmpty()) {
                 return RollResult.Running(
                     state.filterKeys { it == BROKEN } + mapOf(PHASE to (phase + 1).toString(), STAGE to START),
@@ -235,6 +240,12 @@ class RollingRestart(
                         STAGE to stages.first(),
                     )
             return running(next, "$label: ${batch.size} servers next")
+        }
+
+        private fun needsReplacing(entry: String): Boolean {
+            val server = servers.get(idOf(entry))?.value ?: return false
+            val leaves = options.graceful && server.state == ServerState.DRAINING
+            return !leaves && server.state != ServerState.STOPPING && server.state != ServerState.STOPPED
         }
 
         /** Moves to the stage after [current], or to the next batch after the last one. */

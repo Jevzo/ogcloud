@@ -59,7 +59,7 @@ class NpcTrackerTest {
         tracker.start()
         tracker.onMove(PlayerMoveEvent(steve, steve.location, steve.location))
 
-        // The tracker listens to nothing here, as Folia reports no teleport.
+        // The tracker listens to nothing here, as no server reports the moves of someone who rides.
         steve.teleport(Location(world, 200.0, 80.0, -7.0, 0f, 0f))
         repeat(2) { line.watch(steve) }
 

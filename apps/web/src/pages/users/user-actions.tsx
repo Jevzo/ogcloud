@@ -60,7 +60,8 @@ export function useUserActions(onDeleted: () => void = () => undefined): {
   const roles = useRoleNames();
   const pending = usePendingAction<UserAction, UserView>();
   const refresh = {
-    onSettled: () => invalidatePaths(queries, [getUserListQueryKey()[0]]),
+    // Not waited for, so a user's page is left before a read says that they are gone.
+    onSettled: () => void invalidatePaths(queries, [getUserListQueryKey()[0]]),
   };
   const reset = useUserResetPassword();
   const signOut = useUserRevokeLogins();
@@ -131,6 +132,7 @@ export function useUserActions(onDeleted: () => void = () => undefined): {
           title={t("users.actions.signOutTitle", { name })}
           description={t("users.actions.signOutDescription")}
           confirmLabel={t("users.actions.signOut")}
+          danger
           onConfirm={() =>
             user === undefined
               ? undefined
@@ -150,6 +152,7 @@ export function useUserActions(onDeleted: () => void = () => undefined): {
             player: user?.linkedPlayerName ?? "",
           })}
           confirmLabel={t("users.actions.unlink")}
+          danger
           onConfirm={() =>
             user === undefined
               ? undefined

@@ -8,10 +8,12 @@ import io.ogwars.cloud.controller.kube.PodSpecBuilder
 import io.ogwars.cloud.controller.leader.LeaderLoop
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.job.JobKinds
+import io.ogwars.cloud.domain.retention.RetentionKind
 import io.ogwars.cloud.domain.retention.RetentionPolicy
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.runtime.RuntimeProfiles
 import io.ogwars.cloud.domain.store.ConflictException
+import io.ogwars.cloud.domain.store.CrashFailureStore
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.JobStore
 import io.ogwars.cloud.domain.store.ObjectStore
@@ -48,6 +50,7 @@ class CleanupLoop(
     private val jobs: JobStore,
     private val readModels: ReadModelStore,
     private val unsaved: UnsavedWorldStore,
+    private val failures: CrashFailureStore,
     private val pods: PodGateway,
     private val properties: CleanupProperties,
     private val clock: Clock,
@@ -74,7 +77,7 @@ class CleanupLoop(
     }
 
     private fun records(now: Instant): Int =
-        retention.kinds.sumOf { kind ->
+        RetentionKind.entries.sumOf { kind ->
             val cutoff = policy.cutoff(kind, now)
             if (properties.dryRun) return@sumOf retention.countOlderThan(kind, cutoff).toInt()
             var deleted = 0
@@ -124,6 +127,7 @@ class CleanupLoop(
         objectKeys.forEach(objects::delete)
         pods.deleteVolumeClaim(PodSpecBuilder.staticClaimName(id))
         unsaved.clear(id)
+        failures.clear(id)
         listOf(ReadModelKind.GROUP, ReadModelKind.ACTIVE_TEMPLATE, ReadModelKind.NPCS_BY_GROUP).forEach {
             readModels.delete(it, id.value)
         }
@@ -164,9 +168,16 @@ class CleanupLoop(
 
     /** Archives no template version points at, e.g. uploads that were never registered. */
     private fun templateObjects(now: Instant): Int {
-        val referenced = knownGroups().flatMap(templates::findByGroup).map { it.objectKey }.toSet()
+        // Listed first, so a group created meanwhile is known by the time its archives are judged.
+        val stored = objects.list(TemplateKeys.PREFIX)
+        val referenced =
+            groups
+                .allIds()
+                .flatMap(templates::findByGroup)
+                .map { it.objectKey }
+                .toSet()
         val orphans =
-            objects.list(TemplateKeys.PREFIX).filter {
+            stored.filter {
                 it.key !in referenced &&
                     it.lastModified.isBefore(now.minus(properties.orphanGrace))
             }
@@ -190,15 +201,13 @@ class CleanupLoop(
 
     /** Claims of groups that no longer exist at all; soft-deleted groups keep theirs until the purge. */
     private fun orphanVolumeClaims(): Int {
-        val known = knownGroups().map { it.value }.toSet()
-        val orphans = pods.listVolumeClaims().filter { it.metadata.labels?.get(PodLabels.GROUP) !in known }
+        // Listed first, as the archives are.
+        val claims = pods.listVolumeClaims()
+        val known = groups.allIds().mapTo(HashSet()) { it.value }
+        val orphans = claims.filter { it.metadata.labels?.get(PodLabels.GROUP) !in known }
         if (!properties.dryRun) orphans.forEach { pods.deleteVolumeClaim(it.metadata.name) }
         return orphans.size
     }
-
-    /** Live and soft-deleted groups: everything that may still own objects or a volume. */
-    private fun knownGroups(): List<GroupId> =
-        groups.findAll().map { it.value.id } + groups.findDeleted().map { it.group.id }
 
     private fun deleteObjects(keys: List<String>): Int {
         if (!properties.dryRun) keys.forEach(objects::delete)

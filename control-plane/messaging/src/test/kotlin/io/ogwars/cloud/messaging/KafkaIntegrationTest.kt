@@ -5,6 +5,7 @@ import io.ogwars.cloud.contracts.events.v1.ServerCommand
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.common.OutageDetector
+import com.google.protobuf.InvalidProtocolBufferException
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.ints.shouldBeGreaterThan
@@ -13,6 +14,7 @@ import io.kotest.matchers.shouldBe
 import org.apache.kafka.clients.consumer.Consumer
 import org.apache.kafka.clients.consumer.ConsumerConfig
 import org.apache.kafka.clients.consumer.KafkaConsumer
+import org.apache.kafka.clients.producer.ProducerRecord
 import org.apache.kafka.common.TopicPartition
 import org.apache.kafka.common.serialization.ByteArrayDeserializer
 import org.apache.kafka.common.serialization.StringDeserializer
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.kafka.core.KafkaTemplate
 import org.springframework.kafka.listener.ConcurrentMessageListenerContainer
 import org.springframework.kafka.listener.ConsumerAwareRebalanceListener
@@ -172,6 +175,33 @@ class KafkaIntegrationTest {
 
         processed.poll(WAIT_SECONDS, TimeUnit.SECONDS) shouldBe "healthy"
         lostRecords.poll(WAIT_SECONDS, TimeUnit.SECONDS) shouldBe KafkaTopics.SERVER_LIFECYCLE
+    }
+
+    @Test
+    fun `topics without a dead-letter topic give up on data that a store refuses or nobody can read`() {
+        val attempts = AtomicInteger()
+        val processed = LinkedBlockingQueue<String>()
+        val reasons =
+            mapOf(
+                "refused" to DataIntegrityViolationException("invalid byte"),
+                // An IOException by its class, but no outage.
+                "damaged" to InvalidProtocolBufferException("truncated"),
+            )
+        listen(KafkaTopics.SCALING_DECIDED, attempts) {
+            reasons[it.key()]?.let { reason -> throw IllegalStateException(reason) }
+            processed.add(it.key())
+        }
+
+        // One key's partition may differ from the other's, so all name the same one.
+        (reasons.keys + "healthy").forEach {
+            template.send(ProducerRecord(KafkaTopics.SCALING_DECIDED, 0, it, byteArrayOf())).get()
+        }
+
+        processed.poll(WAIT_SECONDS, TimeUnit.SECONDS) shouldBe "healthy"
+        attempts.get() shouldBe reasons.size * fastRetry.maxAttempts + 1
+        repeat(reasons.size) {
+            lostRecords.poll(WAIT_SECONDS, TimeUnit.SECONDS) shouldBe KafkaTopics.SCALING_DECIDED
+        }
     }
 
     @Test

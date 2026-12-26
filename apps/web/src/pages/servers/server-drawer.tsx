@@ -46,12 +46,12 @@ export function ServerDrawer({
       }
       actions={
         <>
-          {actions.can.command ? (
+          {actions.can("stop", server) ? (
             <Button icon={Square} onClick={() => run("stop")}>
               {t("servers.actions.stop")}
             </Button>
           ) : null}
-          {actions.can.players ? (
+          {actions.can("move", server) ? (
             <Button icon={ArrowRightLeft} onClick={() => run("move")}>
               {t("servers.actions.move")}
             </Button>

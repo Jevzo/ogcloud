@@ -87,5 +87,12 @@ class NetworkState {
 
     fun groupType(groupId: String): GroupType? = live(groupId)?.groupType
 
+    fun groupIds(): List<String> =
+        groups
+            .get()
+            .values
+            .filterNot { it.deleted }
+            .map { it.groupId }
+
     private fun live(groupId: String): GroupUpdated? = groups.get()[groupId]?.takeUnless { it.deleted }
 }

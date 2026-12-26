@@ -6,7 +6,6 @@ import {
   usePlayerOnlineHook,
 } from "@ogcloud/api-client/react";
 import {
-  Card,
   columnsFor,
   DataTable,
   EmptyState,
@@ -24,6 +23,7 @@ import { TYPING_PAUSE_MS, useDebounced } from "../../debounce.ts";
 import { DetailRow } from "../../details.tsx";
 import { loadFailure } from "../../errors.ts";
 import { useHeld } from "../../held.ts";
+import { ListCard, ListPage } from "../../list-page.tsx";
 import { LoadMore } from "../../load-more.tsx";
 import { PAGE_SIZE, usePaged } from "../../paged.ts";
 import {
@@ -73,6 +73,8 @@ interface PlayerTableProps<T extends Named> {
   actions: ReturnType<typeof usePlayerActions>;
   emptyTitle: string;
   emptyDescription: string;
+  /** The list a [ListPage] is about, which scrolls inside it. */
+  fills: boolean;
   /** A row's facts in its drawer, as detail rows. */
   details: (row: T) => ReactNode;
 }
@@ -88,6 +90,7 @@ function PlayerTable<T extends Named>({
   actions,
   emptyTitle,
   emptyDescription,
+  fills,
   details,
 }: PlayerTableProps<T>) {
   const { t } = useTranslation("web");
@@ -107,7 +110,7 @@ function PlayerTable<T extends Named>({
         actions={(player) => actions.actionsFor(toRef(player))}
         onRowOpen={(row) => setOpened(row.uuid)}
         loading={paged.pending}
-        maxHeight="calc(100vh - 16rem)"
+        fills={fills}
         empty={
           <EmptyState
             icon={Users}
@@ -139,7 +142,7 @@ export function PlayersPage() {
   const actions = usePlayerActions();
 
   return (
-    <div className="flex flex-col gap-6">
+    <ListPage>
       <PageHeader title={t("nav.players")} />
       <div className="flex flex-wrap items-center gap-2">
         <Segmented
@@ -160,15 +163,15 @@ export function PlayersPage() {
           onChange={(event) => setSearch(event.target.value)}
         />
       </div>
-      <Card flush>
+      <ListCard>
         {view === "online" ? (
           <OnlineTable search={settled} actions={actions} />
         ) : (
           <KnownTable search={settled} actions={actions} />
         )}
-      </Card>
+      </ListCard>
       {actions.dialogs}
-    </div>
+    </ListPage>
   );
 }
 
@@ -179,11 +182,14 @@ export function OnlineTable({
   search = "",
   actions,
   server,
+  enabled = true,
 }: {
   search?: string;
   actions: ReturnType<typeof usePlayerActions>;
   /** A server whose players to list; its own column goes, since every row would repeat it. */
   server?: { id: string; proxy: boolean };
+  /** Off until the page around it knows what to ask for; it shows itself loading meanwhile. */
+  enabled?: boolean;
 }) {
   const { t } = useTranslation("web");
   const servers = useServerNames();
@@ -202,7 +208,7 @@ export function OnlineTable({
           ...(cursor === undefined ? {} : { cursor }),
         })
       ).data,
-    REFRESH_MS,
+    { refetchInterval: REFRESH_MS, enabled },
   );
 
   const columns = useMemo(
@@ -254,7 +260,10 @@ export function OnlineTable({
     name: player.name,
     permissionGroupId: player.session.permissionGroupId,
     online: true,
+    serverId: player.session.serverId ?? undefined,
   });
+  const empty =
+    search !== "" ? "noMatch" : server === undefined ? "online" : "here";
   const where = (id: string) => servers.get(id) ?? id.slice(0, 8);
 
   return (
@@ -266,8 +275,9 @@ export function OnlineTable({
       columns={columns}
       toRef={toRef}
       actions={actions}
-      emptyTitle={t("players.empty.online")}
-      emptyDescription={t("players.empty.onlineDescription")}
+      emptyTitle={t(`players.empty.${empty}`)}
+      emptyDescription={t(`players.empty.${empty}Description`)}
+      fills={server === undefined}
       details={(player) => (
         <>
           <DetailRow label={t("players.columns.rank")}>
@@ -316,6 +326,7 @@ function KnownTable({
           ...(cursor === undefined ? {} : { cursor }),
         })
       ).data,
+    { refetchInterval: REFRESH_MS },
   );
 
   const columns = useMemo(
@@ -347,8 +358,10 @@ function KnownTable({
     uuid: player.uuid,
     name: player.name,
     permissionGroupId: player.permissionGroupId,
-    online: false,
+    online: player.session != null,
+    serverId: player.session?.serverId ?? undefined,
   });
+  const empty = search === "" ? "known" : "noMatch";
 
   return (
     <PlayerTable
@@ -359,8 +372,9 @@ function KnownTable({
       columns={columns}
       toRef={toRef}
       actions={actions}
-      emptyTitle={t("players.empty.known")}
-      emptyDescription={t("players.empty.knownDescription")}
+      emptyTitle={t(`players.empty.${empty}`)}
+      emptyDescription={t(`players.empty.${empty}Description`)}
+      fills
       details={(player) => (
         <>
           <DetailRow label={t("players.columns.rank")}>

@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"io"
+	"strings"
 	"testing"
 	"time"
 
@@ -76,6 +77,20 @@ func TestACopyWaitsUntilItsClusterIsRestored(t *testing.T) {
 	}
 	if err := AwaitRestore(context.Background(), target, "ogcloud-2", time.Hour); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestAnArchiveThatCannotBeCopiedKeepsNoOtherBack(t *testing.T) {
+	data, target, client := buckets(t)
+	put(t, client, "templates/lobby/b.tar.gz", []byte("readable"))
+
+	copied, err := copyAll(context.Background(), []string{"templates/lobby/a.tar.gz", "templates/lobby/b.tar.gz"}, data, target)
+
+	if err == nil || !strings.Contains(err.Error(), "a.tar.gz") || !strings.Contains(err.Error(), "1 of 2") {
+		t.Errorf("error = %v, want it to name the archive that failed", err)
+	}
+	if copied != 1 || string(read(t, client, targetBucket, "templates/lobby/b.tar.gz")) != "readable" {
+		t.Errorf("%d archives copied, want the readable one", copied)
 	}
 }
 

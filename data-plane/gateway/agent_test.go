@@ -79,6 +79,9 @@ func TestUploadsLandInTheGroupAndAreRegisteredForTheServer(t *testing.T) {
 	if status.Code(invalid) != codes.InvalidArgument {
 		t.Errorf("an escaping upload id: %v", invalid)
 	}
+	if _, err := h.agents.CreateTemplateUpload(ctx, &nodev1.CreateTemplateUploadRequest{}); status.Code(err) != codes.InvalidArgument {
+		t.Errorf("an upload of no size: %v", err)
+	}
 }
 
 func TestPresignedAssetsAndUploadsWorkAgainstSeaweedFS(t *testing.T) {

@@ -47,7 +47,7 @@ export function Segmented<T extends string>({
         <ToggleGroup.Item
           key={option.value}
           value={option.value}
-          className="cursor-pointer rounded-[calc(var(--radius-control)-2px)] px-2.5 font-label text-meta text-text-2 hover:text-text data-[state=on]:bg-surface data-[state=on]:text-text data-[state=on]:shadow-raised"
+          className="cursor-pointer rounded-[calc(var(--radius-control)-2px)] px-2.5 font-label text-meta text-text-2 hover:text-text data-[state=on]:bg-surface data-[state=on]:text-accent data-[state=on]:ring-1 data-[state=on]:ring-accent"
         >
           {option.label}
         </ToggleGroup.Item>

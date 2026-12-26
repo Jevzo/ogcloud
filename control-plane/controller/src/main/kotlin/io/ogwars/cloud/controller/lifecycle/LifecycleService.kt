@@ -94,22 +94,29 @@ class LifecycleService(
         at: Instant,
         gameState: GameState? = null,
     ) {
+        val seenAt = notAhead(at)
         val change =
             updater.update(id) { server ->
                 // Heartbeats on a partition stay ordered, but a redelivered old one must not roll the counts back.
-                if (server.lastHeartbeatAt?.isAfter(at) == true) return@update null
+                if (server.lastHeartbeatAt?.isAfter(seenAt) == true) return@update null
                 val alive =
-                    if (server.state == ServerState.STARTING) server.transitionTo(ServerState.RUNNING, at) else server
+                    if (server.state ==
+                        ServerState.STARTING
+                    ) {
+                        server.transitionTo(ServerState.RUNNING, seenAt)
+                    } else {
+                        server
+                    }
                 alive
                     .takeIf { it.state == ServerState.RUNNING || it.state == ServerState.DRAINING }
-                    ?.copy(players = players, maxPlayers = maxPlayers, lastHeartbeatAt = at)
+                    ?.copy(players = players, maxPlayers = maxPlayers, lastHeartbeatAt = seenAt)
             } ?: return
         val (before, server) = change
         if (before.state != server.state) {
             events.stateChanged(change, SYSTEM, "first heartbeat")
             if (!before.isRestored) breaker.started(server.groupId)
         }
-        if (gameState != null && policy.isNews(server, gameState)) gameStateChanged(id, gameState, at)
+        if (gameState != null && policy.isNews(server, gameState)) gameStateChanged(id, gameState, seenAt)
     }
 
     /** A DYNAMIC game reported its state [at]; ENDING sends the players away and drains the server. */
@@ -118,19 +125,23 @@ class LifecycleService(
         newState: GameState,
         at: Instant,
     ) {
+        val seenAt = notAhead(at)
         val server = servers.get(id)?.value ?: return
         when (policy.gameStateAction(server, newState)) {
             GameStateAction.IGNORE -> {}
 
             GameStateAction.UPDATE -> {
-                record(id, newState, at)
+                record(id, newState, seenAt)
             }
 
             GameStateAction.END_GAME -> {
-                endGame(server, at)
+                endGame(server, seenAt)
             }
         }
     }
+
+    /** A gateway whose clock is ahead must not make every later report look old. */
+    private fun notAhead(at: Instant) = minOf(at, clock.instant())
 
     // Heartbeats and reports travel on topics of their own, so an older one may come last.
     private fun record(
@@ -144,16 +155,17 @@ class LifecycleService(
                 ?.copy(gameState = gameState, gameStateAt = at)
         }
 
-    // A retried ENDING still drains; only the transfer is not repeated.
+    // A server that still runs although its end is recorded: an earlier try failed, perhaps before the transfer.
     private fun endGame(
         server: Server,
         at: Instant,
     ) {
-        if (record(server.id, GameState.ENDING, at) != null) {
+        val news = record(server.id, GameState.ENDING, at) != null
+        val current = servers.get(server.id)?.value ?: return
+        if (current.gameState != GameState.ENDING) return
+        if (news || current.state == ServerState.RUNNING) {
             val target = policy.transferTarget(server, network.load().value.defaultGroupId)
             events.transferPlayers(server.id, target, "game ended")
-        } else if (servers.get(server.id)?.value?.gameState != GameState.ENDING) {
-            return
         }
         drain(server.id, SYSTEM, "game ended")
     }
@@ -291,6 +303,8 @@ class LifecycleService(
                     ?.let { ServerChange(it, it) }
                 ?: return
         pods.delete(change.after.podName, grace)
+        // Nothing runs yet, so nothing has to end; the provisioner removes a pod it is creating right now.
+        if (change.before.state == ServerState.REQUESTED) podEnded(id, PodEnd.STOPPED, reason)
     }
 
     private fun transition(

@@ -23,6 +23,8 @@ export interface Formats {
   signed: (value: number) => string;
   /** A large count, shortened: "2.8M". */
   compact: (value: number) => string;
+  /** A share of one as "42%", rounded down so that only what is finished reads 100%. */
+  percent: (share: number) => string;
   /** A size in the largest fitting unit: "812 kB", "1.4 GB". */
   bytes: (value: number) => string;
   /** A time of day, such as a chart's axis labels. */
@@ -54,8 +56,13 @@ export function useFormat(): Formats {
           maximumFractionDigits: 1,
         }),
     );
+    const percent = new Intl.NumberFormat(i18n.language, {
+      style: "percent",
+      maximumFractionDigits: 0,
+      roundingMode: "floor",
+    });
     const clock = new Intl.DateTimeFormat(i18n.language, {
-      hour: "2-digit",
+      hour: "numeric",
       minute: "2-digit",
     });
     const compact = new Intl.NumberFormat(i18n.language, {
@@ -101,13 +108,15 @@ export function useFormat(): Formats {
         );
         return bytes[step]?.format(value / BYTE_STEP ** step) ?? String(value);
       },
+      percent: (share) => percent.format(share),
       clock: (at) => clock.format(at),
       date: (at) => date.format(at),
       dateTime: (at) => dateTime.format(at),
       ago: (at, now) => {
         const seconds = Math.round((at.getTime() - now) / SECOND_MS);
         const [unit, size] = largest(seconds);
-        return relative.format(Math.round(seconds / size), unit);
+        // Whole units that have passed, as `since` counts them.
+        return relative.format(Math.trunc(seconds / size), unit);
       },
       since: (at, now) => {
         const seconds = Math.max(

@@ -30,7 +30,7 @@ export function SignInRulesCard() {
   const failure = loadFailure(rules, t);
 
   const save = (requireMinecraftLink: boolean) =>
-    update.mutateAsync({ data: { requireMinecraftLink } }).then(() => {
+    update.mutateAsync({ data: { requireMinecraftLink } }).then((saved) => {
       toast({
         message: t(
           requireMinecraftLink
@@ -38,7 +38,7 @@ export function SignInRulesCard() {
             : "users.signInRules.notRequired",
         ),
       });
-      void queries.invalidateQueries({ queryKey: getSignInRuleGetQueryKey() });
+      queries.setQueryData(getSignInRuleGetQueryKey(), saved);
     });
 
   return (

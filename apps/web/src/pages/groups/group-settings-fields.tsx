@@ -4,11 +4,11 @@ import type {
   ImageView,
   RuntimeProfileView,
 } from "@ogcloud/api-client";
-import { Card, Field, Input } from "@ogcloud/ui";
+import { Card, Field, Input, Switch } from "@ogcloud/ui";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { withFieldGroup } from "../../form.tsx";
-import { memoryQuantity } from "./capacity-summary.tsx";
+import { memoryQuantity } from "../../quantity.ts";
 
 const PERCENT = 100;
 
@@ -78,63 +78,94 @@ export const GroupSettingsFields = withFieldGroup({
           </group.AppField>
         </Card>
         {afterRuntime}
-        <Card title={t("groups.form.scaling")}>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-            <group.AppField name="scaling.minOnline">
-              {(field) => (
-                <field.NumberField
-                  label={t("groups.form.minOnline")}
-                  hint={t("groups.form.minOnlineHint")}
-                />
-              )}
-            </group.AppField>
-            <group.AppField name="scaling.maxInstances">
-              {(field) => (
-                <field.NumberField
-                  label={t("groups.form.maxInstances")}
-                  hint={t("groups.form.maxInstancesHint")}
-                />
-              )}
-            </group.AppField>
-            <group.AppField name="scaling.playersPerServer">
-              {(field) => (
-                <field.NumberField
-                  label={t("groups.form.playersPerServer")}
-                  hint={t("groups.form.playersPerServerHint")}
-                />
-              )}
-            </group.AppField>
-            <group.AppField name="scaling.cooldownSeconds">
-              {(field) => (
-                <field.NumberField
-                  label={t("groups.form.cooldown")}
-                  hint={t("groups.form.cooldownHint")}
-                  suffix={seconds}
-                />
-              )}
-            </group.AppField>
-            <group.AppField name="scaling.scaleUpThreshold">
-              {(field) => (
-                <field.NumberField
-                  label={t("groups.form.scaleUp")}
-                  hint={t("groups.form.scaleUpHint")}
-                  suffix="%"
-                  scale={PERCENT}
-                />
-              )}
-            </group.AppField>
-            <group.AppField name="scaling.scaleDownThreshold">
-              {(field) => (
-                <field.NumberField
-                  label={t("groups.form.scaleDown")}
-                  hint={t("groups.form.scaleDownHint")}
-                  suffix="%"
-                  scale={PERCENT}
-                />
-              )}
-            </group.AppField>
-          </div>
-        </Card>
+        {type === "STATIC" ? (
+          // One server or none: nothing scales, so only whether it runs and how many it takes are left.
+          <Card title={t("groups.form.staticSize")}>
+            <div className="flex flex-col gap-3">
+              <group.Field name="scaling.minOnline">
+                {(field) => (
+                  <Switch
+                    label={t("groups.form.keepRunning")}
+                    description={t("groups.form.keepRunningHint")}
+                    checked={field.state.value > 0}
+                    onCheckedChange={(on) => {
+                      field.handleChange(on ? 1 : 0);
+                      if (on) group.setFieldValue("scaling.maxInstances", 1);
+                    }}
+                  />
+                )}
+              </group.Field>
+              <div className="grid grid-cols-2 gap-x-4">
+                <group.AppField name="scaling.playersPerServer">
+                  {(field) => (
+                    <field.NumberField
+                      label={t("groups.form.playersPerServer")}
+                      hint={t("groups.form.playersPerServerStatic")}
+                    />
+                  )}
+                </group.AppField>
+              </div>
+            </div>
+          </Card>
+        ) : (
+          <Card title={t("groups.form.scaling")}>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+              <group.AppField name="scaling.minOnline">
+                {(field) => (
+                  <field.NumberField
+                    label={t("groups.form.minOnline")}
+                    hint={t("groups.form.minOnlineHint")}
+                  />
+                )}
+              </group.AppField>
+              <group.AppField name="scaling.maxInstances">
+                {(field) => (
+                  <field.NumberField
+                    label={t("groups.form.maxInstances")}
+                    hint={t("groups.form.maxInstancesHint")}
+                  />
+                )}
+              </group.AppField>
+              <group.AppField name="scaling.playersPerServer">
+                {(field) => (
+                  <field.NumberField
+                    label={t("groups.form.playersPerServer")}
+                    hint={t("groups.form.playersPerServerHint")}
+                  />
+                )}
+              </group.AppField>
+              <group.AppField name="scaling.cooldownSeconds">
+                {(field) => (
+                  <field.NumberField
+                    label={t("groups.form.cooldown")}
+                    hint={t("groups.form.cooldownHint")}
+                    suffix={seconds}
+                  />
+                )}
+              </group.AppField>
+              <group.AppField name="scaling.scaleUpThreshold">
+                {(field) => (
+                  <field.NumberField
+                    label={t("groups.form.scaleUp")}
+                    hint={t("groups.form.scaleUpHint")}
+                    suffix="%"
+                    scale={PERCENT}
+                  />
+                )}
+              </group.AppField>
+              <group.AppField name="scaling.scaleDownThreshold">
+                {(field) => (
+                  <field.NumberField
+                    label={t("groups.form.scaleDown")}
+                    hint={t("groups.form.scaleDownHint")}
+                    suffix="%"
+                    scale={PERCENT}
+                  />
+                )}
+              </group.AppField>
+            </div>
+          </Card>
+        )}
         <Card title={t("groups.form.resources")}>
           <div className="grid grid-cols-2 gap-x-4 gap-y-3">
             <group.AppField name="resources.memoryRequest">

@@ -40,7 +40,7 @@ data class GroupOverview(
     /** Requested, preparing or starting. */
     val pending: Int,
     val players: Int,
-    /** Players the running servers take at most. */
+    /** Players the running servers take at most, those on their way out included, whose players count too. */
     val capacity: Int,
 )
 
@@ -97,6 +97,7 @@ class OverviewController(
     fun get(): OverviewView {
         val live = servers.listAll().map { it.value }
         val loads = GroupLoad.byGroup(live)
+        val withPlayers = live.filter { it.state in HOLDING_PLAYERS }.groupingBy { it.groupId }.eachCount()
         val settings = network.load().value
         return OverviewView(
             playersOnline = sessions.onlinePlayers().size,
@@ -117,7 +118,7 @@ class OverviewController(
                         running = load.running,
                         pending = load.pending,
                         players = load.players,
-                        capacity = load.running * group.scaling.playersPerServer,
+                        capacity = (withPlayers[group.id] ?: 0) * group.scaling.playersPerServer,
                     )
                 },
             recentScaling = scaling.list(groupId = null, before = null, limit = RECENT_SCALING).map { it.toView() },
@@ -159,6 +160,7 @@ class OverviewController(
 
     private companion object {
         const val RECENT_SCALING = 10
+        val HOLDING_PLAYERS = setOf(ServerState.RUNNING, ServerState.DRAINING, ServerState.STOPPING)
 
         /** Three samples: a new leader takes over well within that. */
         val LEADER_SILENCE: Duration = Duration.ofMinutes(3)

@@ -143,6 +143,11 @@ Grafana signs in through OgCloud (D-0153) where it has a real URL: on the intern
 https://{{ include "ogcloud.grafanaHost" . }}
 {{- end -}}
 
+{{/* How long a Grafana sign-in lasts, for Grafana and for the access token the API gives it (D-0308). */}}
+{{- define "ogcloud.grafanaSession" -}}
+1h
+{{- end -}}
+
 {{/*
 A workload's annotation that has the Secrets Operator roll it when a Secret it syncs and the workload reads changes
 (D-0044, D-0239).
@@ -262,6 +267,20 @@ readinessProbe:
     path: /actuator/health/readiness
     port: admin
   periodSeconds: 5
+{{- end -}}
+
+{{/*
+A Go program's settings as variables, only those that are set, since each has a default of its own. A values file's
+numbers arrive as floats, which would show as 1.048576e+06:
+(dict "settings" .Values.gateway.settings "variables" (dict "logLevel" "OGCLOUD_LOG_LEVEL")).
+*/}}
+{{- define "ogcloud.goSettings" -}}
+{{- range $key, $variable := .variables }}
+{{- with index $.settings $key }}
+- name: {{ $variable }}
+  value: {{ kindIs "float64" . | ternary (int64 .) . | quote }}
+{{- end }}
+{{- end }}
 {{- end -}}
 
 {{/* Probes of the Go services' admin port (pkg/service). */}}

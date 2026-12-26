@@ -1,6 +1,6 @@
 import { Button, cn } from "@ogcloud/ui";
 import { Link, useLocation } from "@tanstack/react-router";
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronLeft, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { LiveState } from "../live.ts";
 import { navItemOf } from "../navigation.ts";
@@ -11,6 +11,9 @@ const LIVE_DOT: Record<LiveState, string> = {
   reconnecting: "bg-warning animate-pulse",
   offline: "bg-danger",
 };
+
+// Both work everywhere; the one shown is the system's own.
+const SHORTCUT = /Mac/.test(navigator.userAgent) ? "⌘K" : "Ctrl K";
 
 export function Header({
   live,
@@ -31,22 +34,25 @@ export function Header({
             to={section.path}
             className="inline-flex h-control items-center gap-1 rounded-control px-1.5 font-label text-text-2 hover:bg-text/7 hover:text-text"
           >
-            <section.icon aria-hidden="true" size={16} strokeWidth={1.5} />
-            {t(`nav.${section.label}`)}
-            <ChevronRight
+            <ChevronLeft
               aria-hidden="true"
               size={14}
               strokeWidth={1.5}
               className="text-text-3"
             />
+            {t(`nav.${section.label}`)}
           </Link>
         )}
       </nav>
       {/* A button, not a field: it opens the palette, where the search field is (D-0235). */}
-      <Button icon={Search} onClick={onSearch} aria-keyshortcuts="Meta+K">
+      <Button
+        icon={Search}
+        onClick={onSearch}
+        aria-keyshortcuts="Meta+K Control+K"
+      >
         {t("shell.search")}
         <kbd className="rounded-small border border-border bg-surface-2 px-1.5 font-sans text-meta text-text-3">
-          ⌘K
+          {SHORTCUT}
         </kbd>
       </Button>
       <span

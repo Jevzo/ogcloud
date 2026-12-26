@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
@@ -18,11 +19,11 @@ import (
 func fetch(ctx context.Context, client *http.Client, download *nodev1.Download, consume func(io.Reader) error) error {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, download.GetUrl(), nil)
 	if err != nil {
-		return fmt.Errorf("download request: %w", err)
+		return fmt.Errorf("download request: %w", withoutURL(err))
 	}
 	response, err := client.Do(request)
 	if err != nil {
-		return fmt.Errorf("download: %w", err)
+		return fmt.Errorf("download: %w", withoutURL(err))
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
@@ -48,6 +49,16 @@ func fetch(ctx context.Context, client *http.Client, download *nodev1.Download, 
 	return nil
 }
 
+// withoutURL drops the address net/http puts into its errors: a presigned one is a key to the object, and whoever reads
+// the logs would hold it.
+func withoutURL(err error) error {
+	var failed *url.Error
+	if errors.As(err, &failed) {
+		return failed.Err
+	}
+	return err
+}
+
 // install downloads a bundle file next to its target and moves it into place only once it checks out.
 func install(ctx context.Context, client *http.Client, root *os.Root, name string, download *nodev1.Download) error {
 	partial := name + ".ogcloud-partial"
@@ -64,10 +75,10 @@ func install(ctx context.Context, client *http.Client, root *os.Root, name strin
 	return nil
 }
 
-// Fetch puts the file at url into root as name, checked against its hash: a build of Geyser a network names itself
+// Fetch puts the file at address into root as name, checked against its hash: a build of Geyser a network names itself
 // (D-0284). It retries like Loader.Run.
-func Fetch(ctx context.Context, client *http.Client, root *os.Root, name, url, sha256 string, logger *slog.Logger) error {
+func Fetch(ctx context.Context, client *http.Client, root *os.Root, name, address, sha256 string, logger *slog.Logger) error {
 	return retry(ctx, logger, Sleep, func(ctx context.Context) error {
-		return install(ctx, client, root, name, &nodev1.Download{Url: url, Sha256: sha256})
+		return install(ctx, client, root, name, &nodev1.Download{Url: address, Sha256: sha256})
 	})
 }

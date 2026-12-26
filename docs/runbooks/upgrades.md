@@ -120,6 +120,11 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
   - `GET /api/v1/jobs/{id}` and `GET /api/v1/groups/{id}/crash-loop` are gone; the job list and the overview say the
     same. A group's active template is in its template list alone, runtime artifacts lose their download address, and
     resuming a crash-looping group or asking for a link code answers without a body.
+- Upgrading from 2.0.0-alpha.10 or older: a STATIC server that still runs the old release's template agent cannot save
+  its files when it stops, since the gateway takes only uploads that name their size. Its world stays on its volume, and
+  the next server saves it. To have a version of it before the upgrade, push the template from the dashboard first.
+- Upgrading from 2.0.0-alpha.12 or older: every entry of `allowedImagePrefixes` ends in `/`, `:` or `@`, so
+  `ghcr.io/me` no longer lets in `ghcr.io/someone-else`'s images. The chart refuses an entry without; write `ghcr.io/me/`.
 - Upgrading from 2.0.0-alpha.12 or older renames the proxies' runtime profile from `velocity-4.3.0` to `velocity` (D-0338).
   Migration V8 moves the groups. The new gateway no longer knows the proxies that already run, so they lose their
   connection to it and are replaced; their players are disconnected, and nobody can join for two or three minutes. Scripts
@@ -141,7 +146,10 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
   settings (D-0328). An existing group with another flag keeps it until its next edit, which the API refuses with the
   flag's name.
 - Upgrading from 2.0.0-alpha.12 or older: the chart refuses values it does not know, which it ignored before, and times in
-  `retention` without a unit. The switches for an external PostgreSQL, Kafka or Valkey, which never worked, are gone (D-0334).
+  `retention` without a unit. The switches for an external PostgreSQL, Kafka or Valkey, which never worked, are gone
+  (D-0334), and so is `retention.staleCredentials`, which nothing read.
+- Upgrading from 2.0.0-alpha.12 or older: scripts that save NPCs or OAuth clients send the `version` they read, as for
+  groups; a stale one answers 409 (D-0331).
 - Upgrading from 2.0.0-alpha.12 or older: with backups on, the templates are copied every hour instead of once a day, and
   the dashboard and Prometheus say when a backup fails or stays away ([backups](backups.md), D-0336). An install with a
   `backup.schedule` or `backup.templates.schedule` of its own also sets the `maxAge` beside it, to more than the time

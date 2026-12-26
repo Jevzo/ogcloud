@@ -13,9 +13,14 @@ import (
 
 const file = "testing/images.properties"
 
+// Go caches a test's result by the variables it read and by the files of its module, which this one is not. So
+// `mise run check:go` passes the file's hash here, and a new image runs the tests again.
+const hashVariable = "OGCLOUD_TEST_IMAGES_HASH"
+
 // Image returns the pinned image for name, e.g. "kafka", searching upwards from the working directory for
 // the repository's testing/images.properties.
 func Image(name string) (string, error) {
+	_ = os.Getenv(hashVariable)
 	path, err := locate()
 	if err != nil {
 		return "", err

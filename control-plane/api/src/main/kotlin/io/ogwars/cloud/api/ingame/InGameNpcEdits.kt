@@ -4,12 +4,15 @@ import io.ogwars.cloud.api.audit.AuditChanges
 import io.ogwars.cloud.api.audit.AuditTrail
 import io.ogwars.cloud.api.npcs.NPCS_PATH
 import io.ogwars.cloud.api.npcs.NpcManagement
-import io.ogwars.cloud.api.npcs.toView
+import io.ogwars.cloud.api.npcs.toSettings
 import io.ogwars.cloud.contracts.internal.v1.NpcChangeRequested
 import io.ogwars.cloud.contracts.internal.v1.NpcChangeRequested.ChangeCase
+import io.ogwars.cloud.contracts.node.v1.NpcPatch
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.npc.Npc
+import io.ogwars.cloud.domain.store.ConflictException
+import io.ogwars.cloud.domain.store.retryOnStale
 import io.ogwars.cloud.livestate.applyTo
 import io.ogwars.cloud.livestate.toDomain
 import io.ogwars.cloud.messaging.KafkaComponents
@@ -53,15 +56,16 @@ class InGameNpcEdits(
                 }
 
                 ChangeCase.UPDATE -> {
-                    val stored = npcs.get(UUID.fromString(change.update.npcId)).inGroup(group)
-                    val updated = npcs.update(actor, change.update.applyTo(stored))
-                    val details = changes.between(stored.toView().settings, updated.toView().settings)
-                    audit(actor, "PUT $NPCS_PATH/{id}", stored.id, details)
+                    val id = UUID.fromString(change.update.npcId)
+                    val details =
+                        retryOnStale(ATTEMPTS) { patch(actor, id, group, change.update) }
+                            ?: throw ConflictException("NPC $id kept changing; try again")
+                    audit(actor, "PUT $NPCS_PATH/{id}", id, details)
                 }
 
                 ChangeCase.DELETE_NPC_ID -> {
                     // Already gone: a redelivered delete changes nothing.
-                    val npc = npcs.find(UUID.fromString(change.deleteNpcId))?.inGroup(group) ?: return
+                    val npc = npcs.find(UUID.fromString(change.deleteNpcId))?.value?.inGroup(group) ?: return
                     npcs.delete(actor, npc.id)
                     audit(actor, "DELETE $NPCS_PATH/{id}", npc.id)
                 }
@@ -71,6 +75,18 @@ class InGameNpcEdits(
                 }
             }
         }
+    }
+
+    /** Changes the fields the patch names on what is stored now (D-0140); returns what changed. */
+    private fun patch(
+        actor: Actor,
+        id: UUID,
+        group: GroupId,
+        patch: NpcPatch,
+    ): Map<String, String> {
+        val stored = npcs.get(id)
+        val updated = npcs.update(actor, stored.revision, patch.applyTo(stored.value.inGroup(group)))
+        return changes.between(stored.value.toSettings(), updated.value.toSettings())
     }
 
     private fun Npc.inGroup(group: GroupId): Npc =
@@ -86,5 +102,6 @@ class InGameNpcEdits(
     private companion object {
         const val GROUP = "ogcloud-api-npc-changes"
         const val TARGET_TYPE = "npcs"
+        const val ATTEMPTS = 3
     }
 }

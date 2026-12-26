@@ -10,6 +10,7 @@ import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.ObjectStore
 import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.template.TemplateKeys
+import io.ogwars.cloud.domain.user.ApiPermission
 import io.ogwars.cloud.domain.user.BuiltInRole
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -70,6 +71,10 @@ class TemplatesTest(
         val groupId = group(GroupType.DYNAMIC)
 
         oauth.upload(templates(groupId), admin, "not an archive".toByteArray(), GZIP).statusCode() shouldBe BAD_REQUEST
+        // A STATIC group would wipe its volume for it and never start again.
+        listOf("dump.sql", "x".repeat(TAR_BLOCK)).forEach {
+            oauth.upload(templates(groupId), admin, gzip(it.toByteArray()), GZIP).statusCode() shouldBe BAD_REQUEST
+        }
         oauth.upload(templates(groupId), admin, ByteArray(0), GZIP).statusCode() shouldBe BAD_REQUEST
         oauth.upload(templates(groupId), admin, archive(Random(1).nextBytes(OVERSIZED)), GZIP).statusCode() shouldBe
             CONTENT_TOO_LARGE
@@ -107,6 +112,28 @@ class TemplatesTest(
             NOT_FOUND
     }
 
+    // The browser saves the file by itself, so a world of gigabytes is never held in the page (D-0331).
+    @Test
+    fun `a ticket downloads its version once, without a token`() {
+        val groupId = group(GroupType.DYNAMIC)
+        val archive = archive("lobby world")
+        val version = oauth.json(oauth.upload(templates(groupId), admin, archive, GZIP))["id"]
+        val viewer = testUsers.token(testUsers.create(BuiltInRole.VIEWER.id))
+        val tickets = "${templates(groupId)}/$version/download-ticket"
+
+        val ticket = oauth.json(oauth.call("POST", tickets, viewer))["ticket"]
+        val download = oauth.download("$DOWNLOADS?ticket=$ticket", token = null)
+
+        download.statusCode() shouldBe OK
+        download.body().toList() shouldBe archive.toList()
+        download.headers().firstValue("Content-Length").orElse("") shouldBe archive.size.toString()
+        download.headers().firstValue("Content-Disposition").orElse("") shouldBe
+            "attachment; filename=\"$groupId-$version.tar.gz\""
+        oauth.download("$DOWNLOADS?ticket=$ticket", token = null).statusCode() shouldBe UNAUTHORIZED
+        val withoutTemplates = testUsers.token(testUsers.create(), listOf(ApiPermission.OVERVIEW_READ))
+        oauth.call("POST", tickets, withoutTemplates).statusCode() shouldBe FORBIDDEN
+    }
+
     @Test
     fun `viewers download but do not upload`() {
         val viewer = testUsers.token(testUsers.create(BuiltInRole.VIEWER.id))
@@ -126,17 +153,22 @@ class TemplatesTest(
 
     private fun archive(content: String) = archive(content.toByteArray())
 
-    private fun archive(content: ByteArray): ByteArray =
-        ByteArrayOutputStream()
-            .also { out ->
-                GZIPOutputStream(out).use {
-                    it.write(content)
-                }
-            }.toByteArray()
+    /** Gzipped bytes that start as a tar does, with its mark in the first header. */
+    private fun archive(content: ByteArray): ByteArray {
+        val header = ByteArray(TAR_BLOCK)
+        "ustar".toByteArray().copyInto(header, TAR_MARK_AT)
+        return gzip(header + content)
+    }
+
+    private fun gzip(content: ByteArray): ByteArray =
+        ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(content) } }.toByteArray()
 
     private companion object {
         const val GZIP = "application/gzip"
         const val SUFFIX = 8
+        const val TAR_BLOCK = 512
+        const val TAR_MARK_AT = 257
+        const val DOWNLOADS = "/api/v1/template-downloads"
 
         /** Random bytes barely compress, so the archive stays above the test limit of 1 MB. */
         const val OVERSIZED = 2 * 1024 * 1024
@@ -144,6 +176,7 @@ class TemplatesTest(
         const val CREATED = 201
         const val NO_CONTENT = 204
         const val BAD_REQUEST = 400
+        const val UNAUTHORIZED = 401
         const val FORBIDDEN = 403
         const val NOT_FOUND = 404
         const val CONFLICT = 409

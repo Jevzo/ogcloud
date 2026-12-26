@@ -9,13 +9,14 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import {
   CreateActions,
+  CreateGuard,
   EditorPage,
   editorAside,
   editorColumns,
   submitOnce,
 } from "../../editing.tsx";
 import { useFailureToast } from "../../errors.ts";
-import { contractSchema, useAppForm } from "../../form.tsx";
+import { contractSchema, countChanges, useAppForm } from "../../form.tsx";
 import { invalidatePaths } from "../../queries.ts";
 import { useBackendGroupIds } from "../groups/group-ids.ts";
 import { NpcFields } from "./npc-fields.tsx";
@@ -68,6 +69,7 @@ export function NpcCreatePage() {
         void navigate({
           to: "/npcs/$npcId",
           params: { npcId: answer.data.id },
+          ignoreBlocker: true,
         });
       }, failed),
   });
@@ -76,6 +78,9 @@ export function NpcCreatePage() {
   return (
     <EditorPage>
       <PageHeader title={t("npcs.create.title")} />
+      <CreateGuard
+        filled={() => countChanges(NEW_NPC, form.state.values.settings) > 0}
+      />
       <form className={editorColumns} noValidate onSubmit={submitOnce(form)}>
         <div className="flex min-w-0 flex-col gap-6">
           <NpcFields form={form} fields="settings" groupIds={groupIds} />

@@ -166,12 +166,26 @@ class AuthorizationServerTest(
     }
 
     @Test
-    fun `a revoked refresh token cannot be used`() {
-        val tokens = login(user(BuiltInRole.VIEWER))
+    fun `a revoked refresh token cannot be used, and its login is gone`() {
+        val user = user(BuiltInRole.VIEWER)
+        val tokens = login(user)
 
         oauth.revoke(FirstPartyClients.WEB, refreshOf(tokens)).statusCode() shouldBe OK
 
         oauth.refresh(FirstPartyClients.WEB, refreshOf(tokens)).statusCode() shouldBe BAD_REQUEST
+        logins.stored(user.id) shouldBe emptyList()
+    }
+
+    @Test
+    fun `a code presented twice ends the login it opened`() {
+        val user = user(BuiltInRole.VIEWER)
+        val callback = oauth.authorize(FirstPartyClients.WEB, WEB_REDIRECT, user.username, PASSWORD, verifier)
+        val code = oauth.codeFrom(callback)
+        oauth.exchange(FirstPartyClients.WEB, code, WEB_REDIRECT, verifier)
+
+        oauth.exchangeResponse(FirstPartyClients.WEB, code, WEB_REDIRECT, verifier).statusCode() shouldBe BAD_REQUEST
+
+        logins.stored(user.id) shouldBe emptyList()
     }
 
     // The refresh read the login just before an admin ended it, and stores its new tokens just after.

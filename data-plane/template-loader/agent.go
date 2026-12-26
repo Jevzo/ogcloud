@@ -211,12 +211,12 @@ func (a *Agent) put(ctx context.Context, url string, archive *os.File, size int6
 	body := io.NewSectionReader(archive, 0, size)
 	request, err := http.NewRequestWithContext(ctx, http.MethodPut, url, body)
 	if err != nil {
-		return fmt.Errorf("upload request: %w", err)
+		return fmt.Errorf("upload request: %w", withoutURL(err))
 	}
 	request.ContentLength = size
 	response, err := a.HTTP.Do(request)
 	if err != nil {
-		return fmt.Errorf("upload: %w", err)
+		return fmt.Errorf("upload: %w", withoutURL(err))
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {

@@ -17,7 +17,8 @@ export function Load({
   return (
     <span className="inline-flex items-center gap-2.5 tabular-nums">
       <Meter value={value} max={max} kind={kind} />
-      <Value>
+      {/* One width for all, so the meters of a table stand in one column. */}
+      <Value className="min-w-22 text-right">
         {format.number(value)}{" "}
         <span className="text-meta text-text-3">
           {t("groups.limit", { max: format.number(max) })}

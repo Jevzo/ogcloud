@@ -16,6 +16,8 @@ export interface PlayerRef {
   name: string;
   permissionGroupId: string;
   online: boolean;
+  /** Where an online player is, if on a server yet. */
+  serverId: string | undefined;
 }
 
 export type PlayerAction = "rank" | "transfer" | "kick";

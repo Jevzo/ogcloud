@@ -9,6 +9,8 @@ import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.common.REDACTED
 import io.ogwars.cloud.domain.store.ConflictException
+import io.ogwars.cloud.domain.store.StaleUpdateException
+import io.ogwars.cloud.domain.user.AccountNames
 import io.ogwars.cloud.domain.user.ApiPermission
 import io.ogwars.cloud.service.SecretGenerator
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -19,16 +21,18 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository
 import org.springframework.security.oauth2.server.authorization.settings.TokenSettings
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
 
 data class OAuthClientView(
     val clientId: String,
     val name: String,
     val scopes: List<String>,
-    /** The dashboard, desktop and mobile apps; OgCloud manages them itself. */
+    /** The dashboard, desktop and mobile apps and Grafana; OgCloud manages them itself. */
     val firstParty: Boolean,
     val createdAt: Instant,
+    /** What an update names, so nobody's change undoes another's unseen (D-0331). */
+    val version: Long,
 )
 
 /** A machine client's credentials; the secret is shown this once and stored only as a bcrypt hash. */
@@ -53,15 +57,16 @@ class OAuthClientManagement(
     private val secrets: SecretGenerator,
     private val ids: IdGenerator,
     private val properties: AuthProperties,
+    private val transactions: TransactionTemplate,
 ) {
     fun list(): List<OAuthClientView> =
         jdbc
-            .sql("select client_id from oauth2_registered_client order by client_id_issued_at, client_id")
-            .query { rs, _ -> rs.getString("client_id") }
+            .sql("select client_id, version from oauth2_registered_client order by client_id_issued_at, client_id")
+            .query { rs, _ -> rs.getString("client_id") to rs.getLong("version") }
             .list()
-            .mapNotNull { clients.findByClientId(it)?.toView() }
+            .mapNotNull { (clientId, version) -> clients.findByClientId(clientId)?.toView(version) }
 
-    fun get(clientId: String): OAuthClientView = machine(clientId).toView()
+    fun get(clientId: String): OAuthClientView = machine(clientId).toView(version(clientId))
 
     fun create(
         actor: Actor,
@@ -75,7 +80,7 @@ class OAuthClientManagement(
             RegisteredClient
                 .withId(id)
                 .clientId(id)
-                .clientName(name.requireName())
+                .clientName(AccountNames.name("A client", name))
                 .clientSecret(passwords.hash(secret))
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_POST)
@@ -90,20 +95,30 @@ class OAuthClientManagement(
     fun update(
         actor: Actor,
         clientId: String,
+        expectedVersion: Long,
         name: String,
         scopes: Collection<String>,
     ): OAuthClientView {
         owners.requireOwner(actor)
-        val updated =
-            RegisteredClient
-                .from(machine(clientId))
-                .clientName(name.requireName())
-                .scopes {
-                    it.clear()
-                    it.addAll(scopes.requirePermissions())
-                }.build()
-        clients.save(updated)
-        return updated.toView()
+        return changing(clientId) { client, version ->
+            if (version != expectedVersion) {
+                throw StaleUpdateException("OAuth client $clientId changed since version $expectedVersion")
+            }
+            val updated =
+                RegisteredClient
+                    .from(client)
+                    .clientName(AccountNames.name("A client", name))
+                    .scopes {
+                        it.clear()
+                        it.addAll(scopes.requirePermissions())
+                    }.build()
+            clients.save(updated)
+            jdbc
+                .sql("update oauth2_registered_client set version = version + 1 where id = :id")
+                .param("id", updated.id)
+                .update()
+            updated.toView(version + 1)
+        }
     }
 
     /**
@@ -116,50 +131,69 @@ class OAuthClientManagement(
     ): OAuthClientCredentials {
         owners.requireOwner(actor)
         val secret = secrets.next()
-        val rotated = RegisteredClient.from(machine(clientId)).clientSecret(passwords.hash(secret)).build()
-        clients.save(rotated)
-        logins.revokeClient(rotated.id)
-        return rotated.credentials(secret)
+        val hash = passwords.hash(secret)
+        return changing(clientId) { client, _ ->
+            val rotated = RegisteredClient.from(client).clientSecret(hash).build()
+            clients.save(rotated)
+            logins.revokeClient(rotated.id)
+            rotated.credentials(secret)
+        }
     }
 
-    @Transactional
     fun delete(
         actor: Actor,
         clientId: String,
     ) {
         owners.requireOwner(actor)
-        val client = machine(clientId)
-        logins.revokeClient(client.id)
-        jdbc
-            .sql(
-                "delete from oauth2_authorization_consent where registered_client_id = :id",
-            ).param("id", client.id)
-            .update()
-        jdbc.sql("delete from oauth2_registered_client where id = :id").param("id", client.id).update()
+        logins.removeClient(machine(clientId).id)
     }
+
+    /** Runs [change] while nobody else changes the client: Spring saves one whole, its secret and scopes included. */
+    private fun <T : Any> changing(
+        clientId: String,
+        change: (RegisteredClient, Long) -> T,
+    ): T =
+        checkNotNull(
+            transactions.execute {
+                val version = version(clientId, lock = "for update")
+                change(machine(clientId), version)
+            },
+        )
+
+    private fun version(
+        clientId: String,
+        lock: String = "",
+    ): Long =
+        jdbc
+            .sql("select version from oauth2_registered_client where client_id = :id $lock")
+            .param("id", clientId)
+            .query(Long::class.java)
+            .optional()
+            .orElseThrow { unknown(clientId) }
+
+    private fun unknown(clientId: String) = NoSuchElementException("OAuth client $clientId does not exist")
 
     private fun machine(clientId: String): RegisteredClient {
         val client =
-            clients.findByClientId(clientId) ?: throw NoSuchElementException("OAuth client $clientId does not exist")
+            clients.findByClientId(clientId) ?: throw unknown(clientId)
         if (client.isFirstParty()) throw ConflictException("OgCloud manages its own apps' clients")
         return client
     }
 
     private fun RegisteredClient.isFirstParty() = clientId in FirstPartyClients.ALL
 
-    private fun RegisteredClient.toView() =
+    private fun RegisteredClient.toView(version: Long) =
         OAuthClientView(
             clientId,
             clientName,
             scopes.sorted(),
             isFirstParty(),
             clientIdIssuedAt ?: Instant.EPOCH,
+            version,
         )
 
     private fun RegisteredClient.credentials(secret: String) =
         OAuthClientCredentials(clientId, secret, clientName, scopes.sorted())
-
-    private fun String.requireName(): String = trim().also { require(it.isNotEmpty()) { "A client needs a name" } }
 
     private fun Collection<String>.requirePermissions(): Set<String> {
         require(isNotEmpty()) { "A client needs at least one permission" }

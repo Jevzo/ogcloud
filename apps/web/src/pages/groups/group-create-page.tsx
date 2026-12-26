@@ -22,20 +22,23 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   CreateActions,
+  CreateGuard,
   EditorPage,
   editorAside,
   editorColumns,
   submitOnce,
 } from "../../editing.tsx";
 import { loadFailure, useFailureToast } from "../../errors.ts";
-import { contractSchema, useAppForm } from "../../form.tsx";
+import { countChanges, useAppForm } from "../../form.tsx";
+import { useFormat } from "../../format.ts";
 import { useGoneSignal } from "../../leave-guard.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
 import { useCan } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
 import { UploadGuard } from "../../upload-guard.tsx";
 import { CapacitySummary } from "./capacity-summary.tsx";
-import { newGroupSettings } from "./group-defaults.ts";
+import { newGroupSettings, settingsForType } from "./group-defaults.ts";
+import { withGroupRules } from "./group-rules.ts";
 import { GroupSettingsFields } from "./group-settings-fields.tsx";
 import { NewGroupPack } from "./new-group-pack.tsx";
 import {
@@ -50,6 +53,7 @@ const TYPES: readonly GroupViewType[] = ["DYNAMIC", "STATIC", "PROXY"];
 /** A new group: its name and type, then every setting, starting from the type's defaults (D-0210). */
 export function GroupCreatePage() {
   const { t } = useTranslation("web");
+  const format = useFormat();
   const toast = useToast();
   const failed = useFailureToast();
   const navigate = useNavigate();
@@ -80,6 +84,7 @@ export function GroupCreatePage() {
   const goneSignal = useGoneSignal();
   // A ref, since the page moves on by itself as soon as the upload ends.
   const uploading = useRef(false);
+  const created = useRef(false);
   const packFor = (profileId: string) =>
     picked?.profileId === profileId ? picked.pack : undefined;
 
@@ -90,7 +95,11 @@ export function GroupCreatePage() {
       settings: newGroupSettings("DYNAMIC", []),
     },
     validators: {
-      onChange: contractSchema<CreateGroupRequest>(GroupCreateBody),
+      onChange: withGroupRules<CreateGroupRequest>(
+        GroupCreateBody,
+        t,
+        profiles,
+      ),
     },
     onSubmit: async ({ value }) => {
       const pack = packFor(value.settings.profileId);
@@ -105,6 +114,7 @@ export function GroupCreatePage() {
         failed(error);
         return;
       }
+      created.current = true;
       toast({ message: t("groups.create.done", { id: value.id }) });
       if (pack !== undefined) {
         const gone = goneSignal();
@@ -135,6 +145,15 @@ export function GroupCreatePage() {
     },
   });
   const submitting = useStore(form.store, (state) => state.isSubmitting);
+  const filled = () => {
+    const { id, type, settings } = form.state.values;
+    return (
+      !created.current &&
+      (id !== "" ||
+        picked !== undefined ||
+        countChanges(newGroupSettings(type, profiles), settings) > 0)
+    );
+  };
 
   // The runtime list arrives after the form; pick the type's profile once it does.
   useEffect(() => {
@@ -149,6 +168,7 @@ export function GroupCreatePage() {
   return (
     <EditorPage>
       <PageHeader title={t("groups.create.title")} />
+      <CreateGuard filled={filled} />
       <UploadGuard when={() => uploading.current} />
       <form className={editorColumns} noValidate onSubmit={submitOnce(form)}>
         <div className="flex min-w-0 flex-col gap-6">
@@ -187,11 +207,15 @@ export function GroupCreatePage() {
                         }))}
                         value={field.state.value}
                         onValueChange={(type) => {
-                          field.handleChange(type);
-                          form.setFieldValue(
-                            "settings",
-                            newGroupSettings(type, profiles),
+                          form.setFieldValue("settings", (settings) =>
+                            settingsForType(
+                              settings,
+                              field.state.value,
+                              type,
+                              profiles,
+                            ),
                           );
+                          field.handleChange(type);
                         }}
                       />
                     )}
@@ -240,14 +264,16 @@ export function GroupCreatePage() {
             submitLabel={
               sent === undefined
                 ? t("groups.create.submit")
-                : t("templates.uploading", { percent: Math.floor(sent * 100) })
+                : t("templates.uploading", { percent: format.percent(sent) })
             }
             submitting={submitting}
           />
         </div>
         <div className={editorAside}>
-          <form.Subscribe selector={(state) => state.values.settings}>
-            {(settings) => <CapacitySummary settings={settings} />}
+          <form.Subscribe selector={(state) => state.values}>
+            {({ type, settings }) => (
+              <CapacitySummary type={type} settings={settings} />
+            )}
           </form.Subscribe>
         </div>
       </form>

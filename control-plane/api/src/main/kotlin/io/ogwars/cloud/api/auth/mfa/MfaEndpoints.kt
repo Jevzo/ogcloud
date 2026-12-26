@@ -8,8 +8,10 @@ import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.MfaRequirement
 import io.swagger.v3.oas.annotations.Hidden
+import io.swagger.v3.oas.annotations.Parameter
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import jakarta.servlet.http.HttpSession
 import org.springframework.http.CacheControl
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -64,9 +66,12 @@ class MfaEndpoints(
     /** An owner's pending authenticator secret; EnrollmentGate lets only logins that may enrol reach it. */
     @GetMapping("/totp-setup", produces = [MediaType.APPLICATION_JSON_VALUE])
     @ResponseBody
-    fun setup(): ResponseEntity<TotpSetup> {
+    fun setup(
+        @Parameter(hidden = true) session: HttpSession,
+    ): ResponseEntity<TotpSetup> {
         val user = users.find(userId())?.value ?: throw NoSuchElementException("Unknown user")
-        val enrollment = totp.pendingOrStart(user)
+        val enrollment = totp.resumeOrStart(user, session.getAttribute(STARTED) as String?)
+        session.setAttribute(STARTED, enrollment.fingerprint)
         return ResponseEntity
             .ok()
             .cacheControl(CacheControl.noStore())
@@ -148,6 +153,9 @@ class MfaEndpoints(
 
     companion object {
         const val PATH = "/login/mfa"
+
+        /** Marks the enrollment a login session started. */
+        private const val STARTED = "ogcloud.totp-enrollment"
     }
 }
 

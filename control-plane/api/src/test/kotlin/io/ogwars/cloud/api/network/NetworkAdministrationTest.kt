@@ -3,6 +3,7 @@ package io.ogwars.cloud.api.network
 import io.ogwars.cloud.apitest.ApiTest
 import io.ogwars.cloud.apitest.OAuthHttp
 import io.ogwars.cloud.apitest.TestUsers
+import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.network.serverIcon
 import io.ogwars.cloud.domain.store.ConflictException
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.security.crypto.password.PasswordEncoder
+import java.util.UUID
 
 @ApiTest
 class NetworkAdministrationTest(
@@ -109,9 +111,13 @@ class NetworkAdministrationTest(
     }
 
     @Test
-    fun `the default group must exist`() {
-        oauth.call("PUT", NETWORK, admin, update(mapOf("defaultGroupId" to "nowhere"))).statusCode() shouldBe
-            BAD_REQUEST
+    fun `the default group must exist and run game servers`() {
+        val proxies = "default-${UUID.randomUUID().toString().take(SUFFIX)}"
+        groups.create(group(GroupType.PROXY, id = proxies))
+
+        listOf("nowhere", proxies).forEach {
+            oauth.call("PUT", NETWORK, admin, update(mapOf("defaultGroupId" to it))).statusCode() shouldBe BAD_REQUEST
+        }
     }
 
     @Test
@@ -165,6 +171,7 @@ class NetworkAdministrationTest(
     }
 
     private companion object {
+        const val SUFFIX = 8
         const val NETWORK = "/api/v1/network"
         const val SIGN_IN_RULES = "/api/v1/users/sign-in-rules"
         const val OK = 200

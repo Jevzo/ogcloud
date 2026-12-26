@@ -29,7 +29,7 @@ data class WebUser(
     val isOwner: Boolean get() = roleId == BuiltInRole.OWNER.id
 
     companion object {
-        val USERNAME_LENGTH = 3..32
+        val USERNAME_LENGTH = AccountNames.MIN_USERNAME..AccountNames.MAX_USERNAME
     }
 }
 

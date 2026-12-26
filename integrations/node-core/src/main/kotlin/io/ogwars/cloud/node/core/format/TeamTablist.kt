@@ -104,7 +104,7 @@ class TeamTablist<P>(
     @Synchronized
     fun remove(player: P) {
         boards.forget(player)
-        others(player).forEach { boards.leave(it, players.name(player)) }
+        if (enabled) others(player).forEach { boards.leave(it, players.name(player)) }
     }
 
     private fun place(

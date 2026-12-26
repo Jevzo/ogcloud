@@ -87,6 +87,52 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
     }
 
     @Test
+    fun `a change keeps the player's name alive as long as the session`() {
+        sessions.put(session(alice, "Alice"))
+        valkey.sync().pexpire(ValkeyKeys.sessionName("Alice"), 1_000)
+        val current = sessions.get(alice).shouldNotBeNull()
+
+        sessions.compareAndSet(current.revision, current.value.copy(serverId = UUID(3, 1))) shouldBe true
+
+        valkey.sync().ttl(ValkeyKeys.sessionName("Alice")) shouldBeInRange 60L..ValkeyKeys.SESSION_TTL.seconds
+    }
+
+    private fun damageSession(player: UUID) {
+        valkey.sync().hset(ValkeyKeys.session(player), ValkeyKeys.FIELD_DATA, byteArrayOf(0x0a, 0x7f, 0x01))
+    }
+
+    @Test
+    fun `an unreadable session is skipped instead of breaking the list`() {
+        listOf(session(alice, "Alice"), session(bob, "Bob")).forEach(sessions::put)
+        damageSession(alice)
+
+        sessions.listOnline(after = null, limit = 10).map { it.playerUuid } shouldContainExactly listOf(bob)
+    }
+
+    @Test
+    fun `an unreadable session counts as none and makes room for a new one`() {
+        sessions.put(session(alice, "Alice"))
+        damageSession(alice)
+
+        sessions.get(alice) shouldBe null
+        sessions.onlinePlayers() shouldBe emptySet()
+        sessions.createIfAbsent(session(alice, "Alice")) shouldBe true
+        damageSession(alice)
+        sessions.createIfAbsent(session(alice, "Alice")) shouldBe false
+        sessions.put(session(alice, "Alice")) shouldBe null
+        sessions.get(alice)?.value shouldBe session(alice, "Alice")
+    }
+
+    @Test
+    fun `a session that came back while the index was cleaned stays in it`() {
+        sessions.put(session(alice, "Alice"))
+
+        valkey.prune(ValkeyKeys.ONLINE_PLAYERS, listOf(alice, bob), ValkeyKeys::session)
+
+        sessions.onlinePlayers() shouldContainExactly setOf(alice)
+    }
+
+    @Test
     fun `removing a session keeps a name now used by someone else`() {
         sessions.put(session(alice, "Steve"))
         val alicesSession = sessions.get(alice).shouldNotBeNull()
@@ -127,6 +173,14 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
 
         sessions.listOnline(after = null, limit = 2).map { it.playerUuid } shouldContainExactly listOf(alice, carol)
         sessions.listOnline(after = alice, limit = 2).map { it.playerUuid } shouldContainExactly listOf(carol)
+    }
+
+    @Test
+    fun `the sessions of several players are read at once, without those who are offline`() {
+        sessions.put(session(alice, "Alice"))
+
+        sessions.findAll(listOf(alice, bob)).mapValues { it.value.playerName } shouldBe mapOf(alice to "Alice")
+        sessions.findAll(emptyList()) shouldBe emptyMap()
     }
 
     @Test
@@ -268,6 +322,24 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
     }
 
     @Test
+    fun `player profiles expire, the other read models stay`() {
+        val readModels = ValkeyReadModelStore(valkey)
+        val ttl = { kind: ReadModelKind -> valkey.sync().ttl(ValkeyKeys.readModel(kind, "x")) }
+        val fresh = ValkeyKeys.PLAYER_PROFILE_TTL.seconds.let { it - 30..it }
+
+        listOf(ReadModelKind.PLAYER_PROFILE, ReadModelKind.GROUP).forEach { readModels.put(it, "x", byteArrayOf(1)) }
+        ttl(ReadModelKind.PLAYER_PROFILE) shouldBeInRange fresh
+        ttl(ReadModelKind.GROUP) shouldBe -1
+
+        valkey.sync().expire(ValkeyKeys.readModel(ReadModelKind.PLAYER_PROFILE, "x"), 60)
+        listOf(ReadModelKind.PLAYER_PROFILE, ReadModelKind.GROUP).forEach {
+            readModels.replace(it, "x", byteArrayOf(1), byteArrayOf(1)) shouldBe true
+        }
+        ttl(ReadModelKind.PLAYER_PROFILE) shouldBeInRange fresh
+        ttl(ReadModelKind.GROUP) shouldBe -1
+    }
+
+    @Test
     fun `a read model is replaced only while it is still the expected copy`() {
         val readModels = ValkeyReadModelStore(valkey)
 
@@ -343,6 +415,18 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
 
         limiter.tryAcquire("account", "mira", limit, NOW).allowed shouldBe true
         limiter.tryAcquire("account", "noah", limit, NOW).allowed shouldBe false
+    }
+
+    @Test
+    fun `callers whose clocks differ do not refill a bucket`() {
+        val limiter = ValkeyRateLimiter(valkey)
+        val limit = RateLimit(capacity = 2, perMinute = 60)
+        val behind = NOW.minusSeconds(1)
+
+        val allowed =
+            List(5) { listOf(NOW, behind) }.flatten().count { limiter.tryAcquire("api", "noah", limit, it).allowed }
+
+        allowed shouldBe limit.capacity
     }
 
     @Test

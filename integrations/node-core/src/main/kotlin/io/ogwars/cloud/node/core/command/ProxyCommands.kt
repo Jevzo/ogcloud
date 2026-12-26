@@ -2,6 +2,7 @@ package io.ogwars.cloud.node.core.command
 
 import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.contracts.RankDurations
+import io.ogwars.cloud.contracts.events.v1.GroupType
 import io.ogwars.cloud.contracts.events.v1.KillServer
 import io.ogwars.cloud.contracts.events.v1.NodeCommand
 import io.ogwars.cloud.contracts.events.v1.PushTemplate
@@ -47,11 +48,14 @@ class ProxyCommands(
     private val network: NetworkState,
     private val directory: ServerDirectory,
     private val onlinePlayers: () -> List<OnlinePlayer>,
+    private val permissionGroupIds: () -> Collection<String>,
     private val clock: Clock,
 ) {
     private val log = System.getLogger(ProxyCommands::class.java.name)
     private val servers = Argument("server", suggestions = { directory.all().map { it.displayName } })
     private val players = Argument("player", suggestions = { onlinePlayers().map { it.name } })
+    private val groups = Argument("group", suggestions = { network.groupIds() })
+    private val permissionGroups = Argument("group", suggestions = { permissionGroupIds().toList() })
 
     // Built last: it reads the shared arguments above.
     val tree =
@@ -61,7 +65,7 @@ class ProxyCommands(
         listOf(
             Subcommand(
                 listOf("server", "list"),
-                listOf(Argument("group", optional = true)),
+                listOf(Argument("group", optional = true, suggestions = groups.suggestions)),
                 PermissionNodes.ADMIN_SERVER,
             ) {
                 listServers(it)
@@ -69,7 +73,7 @@ class ProxyCommands(
             Subcommand(listOf("server", "info"), listOf(servers), PermissionNodes.ADMIN_SERVER) { serverInfo(it) },
             Subcommand(
                 listOf("server", "request"),
-                listOf(Argument("group")),
+                listOf(groups),
                 PermissionNodes.ADMIN_SERVER,
                 true,
             ) { call ->
@@ -94,12 +98,12 @@ class ProxyCommands(
             Subcommand(listOf("group", "list"), emptyList(), PermissionNodes.ADMIN_GROUP) { listGroups(it) },
             Subcommand(
                 listOf("group", "info"),
-                listOf(Argument("group")),
+                listOf(groups),
                 PermissionNodes.ADMIN_GROUP,
             ) { groupInfo(it) },
             Subcommand(
                 listOf("group", "maintenance"),
-                listOf(Argument("group"), Argument("enabled", Argument.Kind.BOOLEAN)),
+                listOf(groups, Argument("enabled", Argument.Kind.BOOLEAN)),
                 PermissionNodes.ADMIN_GROUP,
                 playersOnly = true,
             ) { call ->
@@ -122,7 +126,7 @@ class ProxyCommands(
             Subcommand(listOf("player", "list"), listOf(servers), PermissionNodes.ADMIN_PLAYER) { listPlayers(it) },
             Subcommand(
                 listOf("player", "transfer"),
-                listOf(players, Argument("target")),
+                listOf(players, Argument("target", suggestions = { transferTargets() })),
                 PermissionNodes.ADMIN_PLAYER,
             ) {
                 transfer(it)
@@ -157,7 +161,7 @@ class ProxyCommands(
                 emptyList(),
                 PermissionNodes.ADMIN_PERMISSION,
             ) { listPermissionGroups(it) },
-            Subcommand(listOf("perm", "group", "info"), listOf(Argument("group")), PermissionNodes.ADMIN_PERMISSION) {
+            Subcommand(listOf("perm", "group", "info"), listOf(permissionGroups), PermissionNodes.ADMIN_PERMISSION) {
                 permissionGroupInfo(it)
             },
             Subcommand(
@@ -167,7 +171,7 @@ class ProxyCommands(
             ) { rankOf(it) },
             Subcommand(
                 listOf("perm", "player", "set"),
-                listOf(players, Argument("group"), Argument("duration", Argument.Kind.REST)),
+                listOf(players, permissionGroups, Argument("duration", Argument.Kind.REST)),
                 PermissionNodes.ADMIN_PERMISSION,
                 playersOnly = true,
             ) { setRank(it) },
@@ -181,7 +185,7 @@ class ProxyCommands(
                     send(NodeCommand.newBuilder().setServerId(it.serverId), it.displayName)
                 }
             },
-            consoleCommand("group", Argument("group")) { call, send ->
+            consoleCommand("group", groups) { call, send ->
                 resolveGroup(call) { send(NodeCommand.newBuilder().setGroupId(it.groupId), it.groupId) }
             },
         )
@@ -317,7 +321,11 @@ class ProxyCommands(
             }
         }
 
-    /** Moves a player to a server, by id or name, or else into a group. */
+    private fun transferTargets(): List<String> =
+        directory.all().map { it.displayName } +
+            network.groupIds().filter { network.groupType(it) != GroupType.GROUP_TYPE_PROXY }
+
+    /** Moves a player to a server, by id or name, or else into a group; nobody can be sent to a proxy. */
     private fun transfer(call: Invocation) {
         val target = call.word("target")
         answer(
@@ -335,10 +343,14 @@ class ProxyCommands(
                         s.serverId == target ||
                             s.displayName.equals(target, ignoreCase = true)
                     }
+                val group = groups.firstOrNull { g -> g.groupId == target }
+                if ((server?.groupType ?: group?.groupType) == GroupType.GROUP_TYPE_PROXY) {
+                    return@answer reply(call, Message.TARGET_PROXY, "target" to target)
+                }
                 val request = TransferRequested.newBuilder().setPlayerUuid(location.playerUuid)
                 when {
                     server != null -> request.setServerId(server.serverId)
-                    groups.any { g -> g.groupId == target } -> request.setGroupId(target)
+                    group != null -> request.setGroupId(target)
                     else -> return@answer reply(call, Message.TARGET_NOT_FOUND, "target" to target)
                 }
                 sendOrFail(call, SessionRequest.newBuilder().setTransfer(request).build()) {

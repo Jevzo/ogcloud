@@ -8,8 +8,8 @@ import java.util.function.Consumer
  */
 interface LiveChannels {
     /**
-     * Channel names are 1 to 64 of `a-z 0-9 . _ : -`, type ids at most 256 characters. A bad argument throws
-     * IllegalArgumentException; a publish while this node is not connected is dropped.
+     * Channel names are 1 to 64 of `a-z 0-9 . _ : -`, type ids 1 to 256 characters. A bad argument throws
+     * IllegalArgumentException; a publish while this node is not connected, or past 200 a second from it, is dropped.
      */
     fun publish(
         channel: String,
@@ -17,7 +17,10 @@ interface LiveChannels {
         payload: ByteArray,
     )
 
-    /** [listener] runs off the server thread, one message at a time. Past 64 channels this throws IllegalStateException. */
+    /**
+     * [listener] runs off the server thread, one message at a time and in order. It should not block: what arrives
+     * meanwhile waits for it in memory. Past 64 channels this throws IllegalStateException.
+     */
     fun subscribe(
         channel: String,
         listener: Consumer<LiveMessage>,

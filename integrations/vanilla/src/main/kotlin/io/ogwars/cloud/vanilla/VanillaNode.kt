@@ -24,6 +24,7 @@ import net.minecraft.commands.CommandSourceStack
 import net.minecraft.network.chat.Component
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.entity.player.ChatVisiblity
 import org.slf4j.LoggerFactory
 import java.nio.file.Path
 import java.time.Clock
@@ -187,7 +188,11 @@ class VanillaNode(
                     }
                 },
             )
-        server.playerList.broadcastSystemMessage(line, false)
+        server.sendSystemMessage(line)
+        // A system message ignores the setting by which a player hides others' chat, so it is asked here.
+        server.playerList.players
+            .filter { it.chatVisibility == ChatVisiblity.FULL }
+            .forEach { it.sendSystemMessage(line) }
         return true
     }
 

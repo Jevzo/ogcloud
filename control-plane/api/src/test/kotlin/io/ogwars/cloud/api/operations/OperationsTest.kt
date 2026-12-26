@@ -6,6 +6,7 @@ import io.ogwars.cloud.apitest.OAuthHttp
 import io.ogwars.cloud.apitest.TestUsers
 import io.ogwars.cloud.contracts.events.v1.ConfigChanged
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.overview.GroupLoad
 import io.ogwars.cloud.domain.overview.LoadHistory
@@ -14,6 +15,7 @@ import io.ogwars.cloud.domain.problem.PlatformProblem
 import io.ogwars.cloud.domain.scaling.ScalingAction
 import io.ogwars.cloud.domain.scaling.ScalingLogEntry
 import io.ogwars.cloud.domain.scaling.ScalingReason
+import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.server.server
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.LoadHistoryStore
@@ -34,6 +36,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.security.crypto.password.PasswordEncoder
+import java.math.BigDecimal
 import java.net.URLEncoder
 import java.time.Duration
 import java.time.Instant
@@ -71,7 +74,10 @@ class OperationsTest(
         val id = oauth.json(created)["id"] as String
         oauth.jsonList(oauth.call("GET", "$NPCS?groupId=$hub", admin)).size shouldBe 1
 
-        oauth.call("PUT", "$NPCS/$id", admin, npc(arena, clickTo = hub)).statusCode() shouldBe OK
+        val moved = mapOf("settings" to npc(arena, clickTo = hub), "version" to oauth.json(created)["version"])
+        oauth.call("PUT", "$NPCS/$id", admin, moved).statusCode() shouldBe OK
+        // Somebody saved meanwhile, so the version read is stale (D-0069).
+        oauth.call("PUT", "$NPCS/$id", admin, moved).statusCode() shouldBe CONFLICT
         probe.received(KafkaTopics.CONFIG_CHANGED) {
             ConfigChanged.parseFrom(it).let { c ->
                 c.subjectId == hub &&
@@ -82,6 +88,10 @@ class OperationsTest(
         oauth.jsonList(oauth.call("GET", "$NPCS?groupId=$hub", admin)) shouldBe emptyList<Any>()
 
         oauth.call("POST", NPCS, admin, npc(hub, clickTo = "no-such-group")).statusCode() shouldBe BAD_REQUEST
+        // Nobody can stand on a proxy, neither beside an NPC nor after clicking it.
+        val proxies = newGroup(GroupType.PROXY)
+        oauth.call("POST", NPCS, admin, npc(hub, clickTo = proxies)).statusCode() shouldBe BAD_REQUEST
+        oauth.call("POST", NPCS, admin, npc(proxies, clickTo = hub)).statusCode() shouldBe BAD_REQUEST
         val badTitle = oauth.call("POST", NPCS, admin, npc(hub, clickTo = hub) + ("title" to "{name} wins"))
         badTitle.statusCode() shouldBe BAD_REQUEST
         (
@@ -94,6 +104,22 @@ class OperationsTest(
             listOf("UNKNOWN_PLACEHOLDER")
         oauth.call("DELETE", "$NPCS/$id", admin).statusCode() shouldBe NO_CONTENT
         oauth.call("GET", "$NPCS/$id", admin).statusCode() shouldBe NOT_FOUND
+    }
+
+    // A number JSON cannot write kept every list of NPCs from being answered, and a NUL failed as a conflict.
+    @Test
+    fun `an NPC is refused at a place or with a text nobody can store`() {
+        val hub = newGroup()
+        val npc = npc(hub, clickTo = hub)
+        val location = npc["location"] as Map<*, *>
+
+        listOf("x" to BigDecimal("1e400"), "yaw" to BigDecimal("1e400"), "world" to " ").forEach { wrong ->
+            val request = npc + ("location" to location + wrong)
+            oauth.call("POST", NPCS, admin, request).statusCode() shouldBe BAD_REQUEST
+        }
+        val refused = oauth.call("POST", NPCS, admin, npc + ("title" to "Shop\u0000"))
+        refused.statusCode() shouldBe BAD_REQUEST
+        (oauth.json(refused)["textErrors"] as Map<*, *>).keys shouldBe setOf("title")
     }
 
     @Test
@@ -195,6 +221,25 @@ class OperationsTest(
     }
 
     @Test
+    fun `players on servers that are being replaced fit the capacity`() {
+        val groupId = newGroup()
+        listOf(ServerState.DRAINING, ServerState.STOPPING, ServerState.STARTING).forEach { state ->
+            servers.create(server(state, group = groupId, id = UUID.randomUUID()))
+        }
+
+        val overview = oauth.json(oauth.call("GET", OVERVIEW, admin))
+
+        val perServer =
+            groups
+                .find(GroupId(groupId))
+                ?.value
+                ?.scaling
+                ?.playersPerServer ?: 0
+        val row = (overview["groups"] as List<*>).map { it as Map<*, *> }.single { it["id"] == groupId }
+        row["capacity"] shouldBe 2 * perServer
+    }
+
+    @Test
     fun `the history serves the last day of samples for the network or one group`() {
         val groupId = newGroup()
         val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
@@ -247,9 +292,9 @@ class OperationsTest(
         oauth.call("POST", NPCS, moderator, npc(newGroup(), clickTo = newGroup())).statusCode() shouldBe FORBIDDEN
     }
 
-    private fun newGroup(): String {
+    private fun newGroup(type: GroupType = GroupType.DYNAMIC): String {
         val id = "ops-${UUID.randomUUID().toString().take(SUFFIX)}"
-        groups.create(group(id = id))
+        groups.create(group(type, id = id))
         return id
     }
 
@@ -284,5 +329,6 @@ class OperationsTest(
         const val BAD_REQUEST = 400
         const val FORBIDDEN = 403
         const val NOT_FOUND = 404
+        const val CONFLICT = 409
     }
 }

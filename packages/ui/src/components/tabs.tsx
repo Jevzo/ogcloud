@@ -25,12 +25,14 @@ export function Tabs<T extends string>({
 }: TabsProps<T>) {
   return (
     <Primitive.Root
+      // A column, so a long list inside may shrink to what the page has left.
+      className="flex min-h-0 flex-col"
       value={value}
       onValueChange={(next) => onValueChange(next as T)}
     >
       <Primitive.List
         aria-label={label}
-        className="mb-4 flex gap-1 border-border border-b"
+        className="mb-4 flex shrink-0 gap-1 border-border border-b"
       >
         {tabs.map((tab) => (
           <Primitive.Trigger
@@ -49,7 +51,7 @@ export function Tabs<T extends string>({
           {...(tab.keepMounted === true ? { forceMount: true } : {})}
           // No stop of its own: Radix makes one of it, and what it holds has its own.
           tabIndex={undefined}
-          className="data-[state=inactive]:hidden"
+          className="flex min-h-0 flex-col data-[state=inactive]:hidden"
         >
           {tab.content}
         </Primitive.Content>

@@ -93,6 +93,8 @@ interface ConfirmDialogProps {
   /** What happens, in the reader's terms. */
   description: ReactNode;
   confirmLabel: string;
+  /** Destructive though it can be undone, such as stopping a server: the button turns red (D-0332). */
+  danger?: boolean;
   /** Irreversible or network-wide: a danger button, and the target's name must be typed (D-0210). */
   typedName?: string;
   /** What the action still needs to know, above the typed name. */
@@ -132,13 +134,14 @@ export function TypedName({
   );
 }
 
-/** Confirms a destructive action; the dialog stays open, busy, until the action has finished. */
+/** Confirms an action; the dialog stays open, busy, until the action has finished. */
 export function ConfirmDialog({
   open,
   onOpenChange,
   title,
   description,
   confirmLabel,
+  danger = false,
   typedName,
   children,
   disabled = false,
@@ -178,7 +181,7 @@ export function ConfirmDialog({
             {t("actions.cancel")}
           </Button>
           <Button
-            kind={typedName === undefined ? "primary" : "danger"}
+            kind={danger || typedName !== undefined ? "danger" : "primary"}
             type="submit"
             disabled={!ready}
             loading={busy}

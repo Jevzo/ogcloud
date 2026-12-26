@@ -67,6 +67,7 @@ export const me: MeView = {
   email: "mira@ogwars.io",
   roleId: "owner",
   permissions: ALL_PERMISSIONS,
+  minecraftLinkMissing: false,
   linkedPlayerUuid: "5f1c2a9e-3b7d-4e8f-a1c2-9d8e7f6a5b4c",
   linkedPlayerName: "mira",
   totpEnabled: true,
@@ -786,6 +787,7 @@ const npc = (
     leftClick: null,
     rightClick: target === null ? null : { groupId: target },
   },
+  version: 0,
 });
 
 export const npcs: NpcView[] = [
@@ -846,7 +848,7 @@ export const importedPack: JobView = {
   completedSteps: 148,
   totalSteps: 148,
   message:
-    "Vanilla Perfected: 148 files imported, promote it to use it. Note: the pack asks for fabric-loader 0.19.4, the server runs 0.20.1",
+    "Vanilla Perfected: 148 files imported, make it active to use it. Note: the pack asks for fabric-loader 0.19.4, the server runs 0.20.1",
   createdBy: "user:mira",
   createdAt: minutesAgo(4),
   startedAt: minutesAgo(4),
@@ -1017,6 +1019,7 @@ export const oauthClients: OAuthClientView[] = [
     scopes: [],
     firstParty: true,
     createdAt: minutesAgo(214 * 24 * 60),
+    version: 3,
   },
   {
     clientId: "ogcloud-desktop",
@@ -1024,6 +1027,7 @@ export const oauthClients: OAuthClientView[] = [
     scopes: [],
     firstParty: true,
     createdAt: minutesAgo(214 * 24 * 60),
+    version: 3,
   },
   {
     clientId: "ogcloud-grafana",
@@ -1031,6 +1035,7 @@ export const oauthClients: OAuthClientView[] = [
     scopes: [],
     firstParty: true,
     createdAt: minutesAgo(214 * 24 * 60),
+    version: 3,
   },
   {
     clientId: "oc_2f6b9d1c8e4a",
@@ -1038,6 +1043,7 @@ export const oauthClients: OAuthClientView[] = [
     scopes: ["overview:read", "servers:read", "players:read", "players:write"],
     firstParty: false,
     createdAt: minutesAgo(33 * 24 * 60),
+    version: 3,
   },
   {
     clientId: "oc_7a3e5c0b9f12",
@@ -1045,6 +1051,7 @@ export const oauthClients: OAuthClientView[] = [
     scopes: ["groups:read", "templates:read", "templates:write"],
     firstParty: false,
     createdAt: minutesAgo(9 * 24 * 60),
+    version: 3,
   },
 ];
 

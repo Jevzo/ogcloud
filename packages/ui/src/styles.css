@@ -116,6 +116,8 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    /* What gets the focus or a link leads to never ends up behind the top bar or the save bar. */
+    scroll-padding-block: calc(var(--spacing) * 20) calc(var(--spacing) * 24);
   }
 
   /* Not on html, or a rem would be the text's 14 px and every width in rem smaller than it says (D-0332). */

@@ -89,6 +89,9 @@ interface GroupRecordRepository : CrudRepository<GroupRecord, String> {
     @Query("select * from groups where deleted_at is not null order by deleted_at")
     fun findAllDeleted(): List<GroupRecord>
 
+    @Query("select id from groups")
+    fun allIds(): List<String>
+
     @Query("select id from groups where deleted_at < :cutoff order by deleted_at")
     fun idsDeletedBefore(cutoff: Instant): List<String>
 
@@ -154,6 +157,8 @@ class JdbcGroupStore(
         from: UUID,
         to: UUID,
     ): Boolean = records.replaceTemplate(id.value, from, to, clock.instant()) == 1
+
+    override fun allIds(): Set<GroupId> = records.allIds().mapTo(HashSet(), ::GroupId)
 
     override fun findDeleted(): List<DeletedGroup> =
         records.findAllDeleted().map {

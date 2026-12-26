@@ -20,6 +20,7 @@ import org.apache.kafka.common.serialization.ByteArraySerializer
 import org.apache.kafka.common.serialization.StringDeserializer
 import org.apache.kafka.common.serialization.StringSerializer
 import org.slf4j.LoggerFactory
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory
 import org.springframework.kafka.core.DefaultKafkaProducerFactory
@@ -119,7 +120,7 @@ private val failedAttemptLog = LoggerFactory.getLogger(KafkaComponents::class.ja
 private fun logFailedAttempt(failure: FailedAttempt) {
     val record = failure.record
     failedAttemptLog.warn(
-        "Delivery {} of {}-{}@{} failed; it will be retried",
+        "Delivery {} of {}-{}@{} failed",
         failure.attempt,
         record.topic(),
         record.partition(),
@@ -153,8 +154,7 @@ class FailedAttempt(
 
 /**
  * Builds producers and listener containers with OgCloud's delivery guarantees. [lost] hears the topic of every record a
- * listener gives up on. [failed] hears every failed delivery that will be retried, which for topics without a
- * dead-letter topic may be forever; it logs them by default.
+ * listener gives up on. [failed] hears every failed delivery, the last one included; it logs them by default.
  */
 class KafkaComponents(
     private val settings: KafkaSettings,
@@ -163,7 +163,9 @@ class KafkaComponents(
     private val failed: (FailedAttempt) -> Unit = ::logFailedAttempt,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
-    private val outages = dependencies + OutageDetector { it is IOException || it is RetriableException }
+    private val outages =
+        dependencies +
+            OutageDetector { (it is IOException && it !is InvalidProtocolBufferException) || it is RetriableException }
 
     fun template(): KafkaTemplate<String, ByteArray> {
         val properties =
@@ -185,7 +187,7 @@ class KafkaComponents(
     /**
      * Listener containers for one consumer group. A record that meets an outage waits for its end, however long that
      * takes (D-0327). Any other failure is retried with backoff and then parked in `<topic>.dlt`; topics without one
-     * retry it for ever, and only log and skip non-retryable records.
+     * retry it for ever, unless the failure is about the data itself, and log and skip what they give up on.
      */
     fun listenerContainerFactory(
         groupId: String,
@@ -266,9 +268,16 @@ class KafkaComponents(
             ConsumerRecordRecoverer { record, error ->
                 if (record.topic() in KafkaTopics.DEAD_LETTERED) {
                     deadLetter.accept(record, error)
+                    log.warn(
+                        "Gave up on record {}-{}@{}, parked in {}",
+                        record.topic(),
+                        record.partition(),
+                        record.offset(),
+                        record.topic() + DLT_SUFFIX,
+                    )
                 } else {
                     log.error(
-                        "Dropping non-retryable record {}-{}@{}: no dead-letter topic",
+                        "Dropping record {}-{}@{}, which has no dead-letter topic",
                         record.topic(),
                         record.partition(),
                         record.offset(),
@@ -292,11 +301,22 @@ class KafkaComponents(
                 RetryListener { record, error, attempt -> failed(FailedAttempt(record, listenersOwn(error), attempt)) },
             )
             setBackOffFunction { record, error ->
-                val givesUp = record.topic() in KafkaTopics.DEAD_LETTERED && error !is Outage
-                if (givesUp) null else backOff(retry, attempts = null)
+                val givesUp = record.topic() in KafkaTopics.DEAD_LETTERED || isAboutTheData(error)
+                if (givesUp && error !is Outage) null else backOff(retry, attempts = null)
             }
         }
     }
+
+    /**
+     * What a store refuses today it refuses tomorrow, and a damaged record stays damaged; one such record must not hold
+     * up its partition.
+     */
+    private fun isAboutTheData(error: Throwable?): Boolean =
+        generateSequence(error) { it.cause }
+            .any {
+                it is IllegalArgumentException || it is DataIntegrityViolationException ||
+                    it is InvalidProtocolBufferException
+            }
 
     private fun marked(thrown: Exception): Exception =
         if (outages.isOutage(thrown)) {

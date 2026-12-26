@@ -48,6 +48,11 @@ export function readRecent(): Target[] {
   return Array.isArray(stored) ? stored.filter(isTarget) : [];
 }
 
+/** Forgets them all, so the next user of this browser does not read who and what was looked up. */
+export function forgetRecent(): void {
+  writeStored(KEY, []);
+}
+
 export function remember(target: Target): void {
   const key = targetKey(target);
   writeStored(

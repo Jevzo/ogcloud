@@ -9,6 +9,8 @@ interface GroupSelectFieldProps {
   groupIds: readonly string[];
   value: string | undefined;
   onValueChange: (groupId: string) => void;
+  /** Why the chosen group does not do, shown at once. */
+  error?: string | undefined;
 }
 
 export function GroupSelectField({
@@ -17,10 +19,11 @@ export function GroupSelectField({
   groupIds,
   value,
   onValueChange,
+  error,
 }: GroupSelectFieldProps) {
   const { t } = useTranslation("web");
   return (
-    <CheckedField name={name} label={label}>
+    <CheckedField name={name} label={label} error={error}>
       {(control) => (
         <Select
           {...control}

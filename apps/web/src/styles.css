@@ -1,2 +1,10 @@
 @import "@ogcloud/ui/styles.css";
 @source "./";
+
+/*
+ * What a page may take without scrolling the window: below the top bar and inside the shell's own padding (pt-5 and
+ * pb-8, 13 steps); never so little that a list has no room.
+ */
+@utility max-h-page {
+  max-height: max(32rem, calc(100dvh - var(--spacing-header) - 13 * var(--spacing)));
+}

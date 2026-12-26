@@ -3,7 +3,9 @@ package io.ogwars.cloud.api.auth.clients
 import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.web.Requires
+import io.ogwars.cloud.domain.user.AccountNames
 import io.ogwars.cloud.domain.user.ApiPermission
+import io.swagger.v3.oas.annotations.media.Schema
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -15,9 +17,17 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 
-data class OAuthClientRequest(
+data class CreateOAuthClientRequest(
+    @field:Schema(minLength = 1, maxLength = AccountNames.MAX_NAME)
     val name: String,
     val scopes: List<String>,
+)
+
+data class UpdateOAuthClientRequest(
+    @field:Schema(minLength = 1, maxLength = AccountNames.MAX_NAME)
+    val name: String,
+    val scopes: List<String>,
+    val version: Long,
 )
 
 @RestController
@@ -35,7 +45,7 @@ class OAuthClientController(
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun create(
-        @RequestBody request: OAuthClientRequest,
+        @RequestBody request: CreateOAuthClientRequest,
     ): OAuthClientCredentials =
         clients.create(actors.current(), request.name, request.scopes).also {
             notes.target(it.clientId)
@@ -46,12 +56,12 @@ class OAuthClientController(
     @PutMapping("/{clientId}")
     fun update(
         @PathVariable clientId: String,
-        @RequestBody request: OAuthClientRequest,
+        @RequestBody request: UpdateOAuthClientRequest,
     ): OAuthClientView {
         val before = clients.get(clientId)
-        return clients.update(actors.current(), clientId, request.name, request.scopes).also {
-            notes.changed(before, it)
-        }
+        return clients
+            .update(actors.current(), clientId, request.version, request.name, request.scopes)
+            .also { notes.changed(before, it) }
     }
 
     @Requires(ApiPermission.OAUTH_CLIENTS_WRITE)

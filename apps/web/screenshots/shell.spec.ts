@@ -185,7 +185,7 @@ for (const theme of THEMES) {
   test(`new group from a modpack, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/groups/new", theme);
-    await page.getByLabel("Profile").click();
+    await page.getByLabel("Runtime", { exact: true }).click();
     await page.getByRole("option", { name: /^Fabric/ }).click();
     await page.getByRole("button", { name: "Choose modpack" }).click();
     const dialog = page.getByRole("dialog");

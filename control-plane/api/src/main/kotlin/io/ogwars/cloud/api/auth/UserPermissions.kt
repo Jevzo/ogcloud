@@ -13,10 +13,10 @@ class UserPermissions(
     private val roles: RoleStore,
     private val settings: NetworkSettingsStore,
 ) {
-    fun of(user: WebUser): Set<ApiPermission> {
-        if (user.linkedPlayerUuid == null && settings.load().value.requireMinecraftLink) return emptySet()
-        return ofRole(user.roleId)
-    }
+    fun of(user: WebUser): Set<ApiPermission> = if (lacksLink(user)) emptySet() else ofRole(user.roleId)
+
+    /** Whether the network requires a linked Minecraft account and the user has none. */
+    fun lacksLink(user: WebUser): Boolean = user.linkedPlayerUuid == null && settings.load().value.requireMinecraftLink
 
     /** What the role grants, whatever its holder still lacks. */
     fun ofRole(roleId: String): Set<ApiPermission> =

@@ -7,6 +7,18 @@ import (
 
 const convergedScript = "../../deploy/k3s/converged.sh"
 
+// converged sources converged.sh in dir, where the fakes are, and calls one of its functions.
+func converged(t *testing.T, dir string, env []string, call string) (string, error) {
+	t.Helper()
+	script, err := filepath.Abs(convergedScript)
+	if err != nil {
+		t.Fatal(err)
+	}
+	driver := filepath.Join(dir, "driver.sh")
+	writeFile(t, driver, "set -euo pipefail\nwork=$FAKE\nsource "+script+"\n"+call+"\n", 0o600)
+	return runScript(t, env, driver)
+}
+
 // installed runs converged.sh's installed for the chart ogcloud against a kubectl that answers with job (the
 // chart's job uid and successes), releases (the release's revisions and states, one per line) and the changed charts
 // and earlier jobs install.sh recorded.
@@ -21,13 +33,7 @@ func installed(t *testing.T, job, releases, changed, jobsBefore string) bool {
 esac
 `},
 		map[string]string{"job": job, "releases": releases, "changed.txt": changed, "jobs-before.txt": jobsBefore})
-	script, err := filepath.Abs(convergedScript)
-	if err != nil {
-		t.Fatal(err)
-	}
-	driver := filepath.Join(dir, "driver.sh")
-	writeFile(t, driver, "set -euo pipefail\nwork=$FAKE\nsource "+script+"\ninstalled ogcloud\n", 0o600)
-	out, err := runScript(t, env, driver)
+	out, err := converged(t, dir, env, "installed ogcloud")
 	if err != nil && out != "" {
 		t.Logf("installed printed: %s", out)
 	}
@@ -67,13 +73,7 @@ func unreadyPods(t *testing.T, pods string) string {
 esac
 `},
 		map[string]string{"pods": pods})
-	script, err := filepath.Abs(convergedScript)
-	if err != nil {
-		t.Fatal(err)
-	}
-	driver := filepath.Join(dir, "driver.sh")
-	writeFile(t, driver, "set -euo pipefail\nsource "+script+"\nunready_pods\n", 0o600)
-	out, err := runScript(t, env, driver)
+	out, err := converged(t, dir, env, "unready_pods")
 	if err != nil {
 		t.Fatalf("unready_pods failed: %v: %s", err, out)
 	}
@@ -95,5 +95,19 @@ func TestPodsBeingDeletedAreNotWaitedFor(t *testing.T) {
 				t.Errorf("unready_pods printed %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+// The policies let OgCloud's pods reach the API server, not every address on its ports (D-0154).
+func TestTheInstallerNamesTheApiServersAddresses(t *testing.T) {
+	dir, env := fakes(t, map[string]string{"kubectl": `case "$*" in
+  *"get service kubernetes"*) printf '10.43.0.1\n2001:cafe:43::1\n' ;;
+  *"get endpointslices -l kubernetes.io/service-name=kubernetes"*) printf '203.0.113.7\n' ;;
+  *) echo "unexpected kubectl $*" >&2; exit 1 ;;
+esac
+`}, nil)
+	out, err := converged(t, dir, env, "api_server_cidrs")
+	if want := "10.43.0.1/32\n2001:cafe:43::1/128\n203.0.113.7/32\n"; err != nil || out != want {
+		t.Errorf("api_server_cidrs printed %q (%v), want %q", out, err, want)
 	}
 }

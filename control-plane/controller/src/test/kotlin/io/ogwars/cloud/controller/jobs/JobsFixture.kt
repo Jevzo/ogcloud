@@ -61,6 +61,8 @@ class JobsFixture(
             SimpleMeterRegistry(),
         )
 
+    fun groupDelete() = GroupDeleteJob(f.groupStore, f.servers, f.lifecycle)
+
     fun restartHandlers() =
         arrayOf(
             GroupRestartJob(roll, f.groupStore, RestartPlanner()),
@@ -121,7 +123,7 @@ class JobsFixture(
         error("Job $job did not finish within $MAX_TICKS ticks")
     }
 
-    private fun start(
+    fun start(
         id: UUID,
         players: Int,
     ) {

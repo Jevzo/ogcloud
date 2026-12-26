@@ -23,8 +23,8 @@ import java.time.Duration
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Creates pods for REQUESTED servers, oldest first, within the rate limit and PREPARING cap (D-0075). A group whose pod
- * Kubernetes refuses, say because the quota is used up, waits by itself.
+ * Creates pods for REQUESTED servers, oldest first, within the rate limit and PREPARING cap (D-0075), of which one group
+ * holds at most half. A group whose pod Kubernetes refuses, say because the quota is used up, waits by itself.
  */
 @Component
 class Provisioner(
@@ -49,18 +49,22 @@ class Provisioner(
         if (!eulaAccepted(settings)) return
         val all = servers.listAll().map { it.value }
         val limits = properties.provisioning
-        var budget = minOf(limits.podsPerRun, limits.maxPreparing - all.count { it.state == ServerState.PREPARING })
+        val preparing = all.filter { it.state == ServerState.PREPARING }.groupingBy { it.groupId }.eachCount()
+        val started = preparing.toMutableMap()
+        var budget = minOf(limits.podsPerRun, limits.maxPreparing - preparing.values.sum())
         val groupCache = mutableMapOf<GroupId, Group?>()
         val refused = mutableSetOf<GroupId>()
         for (server in all.filter { it.state == ServerState.REQUESTED }.sortedWith(OLDEST_FIRST)) {
             if (budget <= 0) return
             // One refusal a run tells enough: the group's other servers must not use up what the others wait for.
             if (server.groupId in refused) continue
+            if (started.getOrDefault(server.groupId, 0) >= limits.maxPreparingPerGroup) continue
             val group = groupCache.getOrPut(server.groupId) { groups.find(server.groupId)?.value }
             if (!startable(server, group) || group == null || waitsForVolume(server, group)) continue
             try {
                 provision(server, group, settings)
                 refusals.taken(group.id)
+                started.merge(group.id, 1, Int::plus)
                 budget--
             } catch (e: PodRefusedException) {
                 refused += group.id

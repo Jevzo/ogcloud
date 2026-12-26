@@ -14,6 +14,10 @@ object ValkeyKeys {
     /** Refreshed on every write; abandoned records expire and the reconciler cleans up. */
     val SERVER_TTL: Duration = Duration.ofMinutes(15)
     val SESSION_TTL: Duration = Duration.ofHours(24)
+    /** Renewed while the player is online; every login writes the profile again. */
+    val PLAYER_PROFILE_TTL: Duration = Duration.ofHours(24)
+    /** Longer than a proxy's player snapshot is under way. */
+    val PLAYER_LEFT_TTL: Duration = Duration.ofMinutes(5)
     /** Spring Session's namespace for the API's login sessions (D-0091). */
     const val WEB_SESSION_NAMESPACE = "websession"
     /** Id of the one network settings read model and of the server icon's. */
@@ -28,6 +32,8 @@ object ValkeyKeys {
     fun serversOfGroup(groupId: GroupId) = "servers:group:${groupId}"
     fun session(playerUuid: UUID) = "session:${playerUuid}"
     fun sessionName(name: String) = "session:name:${name.lowercase()}"
+    /** When the player last left, in epoch milliseconds, so a snapshot taken before does not bring their session back. */
+    fun playerLeft(playerUuid: UUID) = "session:left:${playerUuid}"
     fun lock(name: String) = "lock:${name}"
     fun scalingCooldown(groupId: GroupId) = "cooldown:scaling:${groupId}"
     fun crashLoop(groupId: GroupId) = "crashloop:${groupId}"

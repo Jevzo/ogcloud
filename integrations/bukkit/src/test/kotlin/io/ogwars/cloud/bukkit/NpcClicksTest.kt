@@ -51,9 +51,15 @@ class NpcClicksTest {
     }
 
     @Test
-    fun `of a right click's two packets on 1 8 only the plain one counts`() {
+    fun `on 1 8 a right click at a point counts, as an armor stand gets no other`() {
         val at = ByteArray(3 * Float.SIZE_BYTES)
         receive(ServerVersion.V_1_8_8, PacketType.Play.Client.INTERACT_ENTITY, NPC, INTERACT_AT, *at)
+
+        verify(exactly = 1) { hub.clicked(steve, NPC.toInt(), rightClick = true) }
+    }
+
+    @Test
+    fun `on 1 8 a plain right click counts`() {
         receive(ServerVersion.V_1_8_8, PacketType.Play.Client.INTERACT_ENTITY, NPC, INTERACT)
 
         verify(exactly = 1) { hub.clicked(steve, NPC.toInt(), rightClick = true) }

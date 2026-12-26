@@ -17,7 +17,7 @@ import java.util.UUID
 import java.util.concurrent.Executor
 import java.util.concurrent.ScheduledExecutorService
 
-/** A Paper or PandaSpigot server's runtime: ranks of the players here, game state, and NPC updates. */
+/** A game server's runtime on any platform: ranks of the players here, game state, and NPC updates. */
 class ServerRuntime(
     identity: NodeIdentity,
     private val platform: ServerPlatform,

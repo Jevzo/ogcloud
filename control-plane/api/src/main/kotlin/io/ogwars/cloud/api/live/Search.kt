@@ -47,14 +47,11 @@ class Search(
             .map { it.toView() }
     }
 
-    private fun players(term: String) =
-        players.search(term, MAX_HITS).map {
-            PlayerSummary(
-                it.uuid,
-                it.name,
-                sessions.get(it.uuid) != null,
-            )
-        }
+    private fun players(term: String): List<PlayerSummary> {
+        val hits = players.search(term, MAX_HITS)
+        val online = sessions.findAll(hits.map { it.uuid })
+        return hits.map { PlayerSummary(it.uuid, it.name, it.uuid in online) }
+    }
 
     private fun <T> section(
         granted: Set<String>,

@@ -2,7 +2,6 @@ package io.ogwars.cloud.api.auth
 
 import org.springframework.boot.ApplicationArguments
 import org.springframework.boot.ApplicationRunner
-import org.springframework.dao.DuplicateKeyException
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.oauth2.core.AuthorizationGrantType
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod
@@ -16,22 +15,27 @@ import java.net.URI
 
 /**
  * Registers the web, desktop and mobile apps as public PKCE clients on every start (D-0012, D-0090), and Grafana
- * as a confidential one when it is configured (D-0153).
+ * as a confidential one while it is configured (D-0153).
  */
 @Component
 class FirstPartyClients(
     private val clients: RegisteredClientRepository,
     private val properties: AuthProperties,
     private val passwords: PasswordEncoder,
+    private val logins: Logins,
 ) : ApplicationRunner {
     override fun run(args: ApplicationArguments) {
-        definitions().forEach { client ->
-            try {
-                clients.save(client)
-            } catch (_: DuplicateKeyException) {
-                // Another replica inserted it first; saving again updates that row.
-                clients.save(client)
-            }
+        definitions().forEach(::register)
+        if (properties.clients.grafana == null) logins.removeClient(GRAFANA)
+    }
+
+    private fun register(client: RegisteredClient) {
+        try {
+            clients.save(client)
+        } catch (e: RuntimeException) {
+            // Another replica inserted it first, which its own check or the database notices; this updates that row.
+            if (clients.findById(client.id) == null) throw e
+            clients.save(client)
         }
     }
 

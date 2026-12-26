@@ -31,13 +31,22 @@ internal object LuaScripts {
         return 1
     """
 
-    /** KEYS: record. ARGV: expected revision, data, ttl ms. Returns 1 if replaced. */
+    /**
+     * KEYS: record, then what points to it and lives as long. ARGV: expected revision, data, ttl ms. Returns 1 if
+     * replaced.
+     */
     const val COMPARE_AND_SET = """
         local rev = redis.call('HGET', KEYS[1], 'rev')
         if not rev or tonumber(rev) ~= tonumber(ARGV[1]) then return 0 end
         redis.call('HSET', KEYS[1], 'rev', tonumber(rev) + 1, 'data', ARGV[2])
-        redis.call('PEXPIRE', KEYS[1], ARGV[3])
+        for _, key in ipairs(KEYS) do redis.call('PEXPIRE', key, ARGV[3]) end
         return 1
+    """
+
+    /** KEYS: index, record. ARGV: member. Drops a member whose record is gone, unless it came back meanwhile. */
+    const val PRUNE = """
+        if redis.call('EXISTS', KEYS[2]) == 1 then return 0 end
+        return redis.call('SREM', KEYS[1], ARGV[1])
     """
 
     /**
@@ -58,7 +67,7 @@ internal object LuaScripts {
     """
 
     /**
-     * KEYS: session, name index, online set. ARGV: expected revision, uuid. Returns 1 if removed; a
+     * KEYS: session, online set, name index if known. ARGV: expected revision, uuid. Returns 1 if removed; a
      * reconnect that replaced the session in between (new revision) is kept. Leaves a name index that
      * now belongs to someone else.
      */
@@ -66,8 +75,8 @@ internal object LuaScripts {
         local rev = redis.call('HGET', KEYS[1], 'rev')
         if not rev or tonumber(rev) ~= tonumber(ARGV[1]) then return 0 end
         redis.call('DEL', KEYS[1])
-        if redis.call('GET', KEYS[2]) == ARGV[2] then redis.call('DEL', KEYS[2]) end
-        redis.call('SREM', KEYS[3], ARGV[2])
+        redis.call('SREM', KEYS[2], ARGV[2])
+        if KEYS[3] and redis.call('GET', KEYS[3]) == ARGV[2] then redis.call('DEL', KEYS[3]) end
         return 1
     """
 
@@ -84,7 +93,7 @@ internal object LuaScripts {
 
     /**
      * KEYS: read model. ARGV: "1" if a copy is expected, the expected bytes, "1" to write (else delete), the new
-     * bytes. Returns 1 if the stored copy was the expected one and got replaced.
+     * bytes, ttl ms or "0". Returns 1 if the stored copy was the expected one and got replaced.
      */
     const val REPLACE_READ_MODEL = """
         local current = redis.call('GET', KEYS[1])
@@ -94,6 +103,7 @@ internal object LuaScripts {
             return 0
         end
         if ARGV[3] == '1' then redis.call('SET', KEYS[1], ARGV[4]) else redis.call('DEL', KEYS[1]) end
+        if ARGV[5] ~= '0' then redis.call('PEXPIRE', KEYS[1], ARGV[5]) end
         return 1
     """
 
@@ -111,7 +121,8 @@ internal object LuaScripts {
 
     /**
      * KEYS: bucket. ARGV: capacity, refill per minute, now ms. Returns the milliseconds to wait, 0 when a token was
-     * taken. The bucket expires once it would be full again (D-0086).
+     * taken. The bucket expires once it would be full again (D-0086). Callers' clocks differ, and one that is behind
+     * must not set the bucket's back, or the time between them would refill it again.
      */
     const val TOKEN_BUCKET = """
         local capacity = tonumber(ARGV[1])
@@ -123,7 +134,7 @@ internal object LuaScripts {
         tokens = math.min(capacity, tokens + math.max(0, now - at) * rate)
         local wait = 0
         if tokens >= 1 then tokens = tokens - 1 else wait = math.ceil((1 - tokens) / rate) end
-        redis.call('HSET', KEYS[1], 'tokens', tostring(tokens), 'at', now)
+        redis.call('HSET', KEYS[1], 'tokens', tostring(tokens), 'at', math.max(at, now))
         redis.call('PEXPIRE', KEYS[1], math.ceil(capacity / rate))
         return wait
     """

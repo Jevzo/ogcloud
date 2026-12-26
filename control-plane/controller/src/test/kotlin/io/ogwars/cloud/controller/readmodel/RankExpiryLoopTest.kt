@@ -1,10 +1,12 @@
 package io.ogwars.cloud.controller.readmodel
 
+import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.controller.TestValkey
 import io.ogwars.cloud.controller.lifecycle.MutableClock
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.domain.session.PlayerSession
+import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.livestate.ValkeyReadModelStore
 import io.ogwars.cloud.livestate.ValkeySessionStore
 import io.kotest.matchers.shouldBe
@@ -17,12 +19,13 @@ class RankExpiryLoopTest {
     private val players = InMemoryPlayerStore()
     private val sessions = ValkeySessionStore(TestValkey.connection)
     private val broadcasts = RecordingBroadcasts()
+    private val readModels = ValkeyReadModelStore(TestValkey.connection)
     private val permissions =
         PlayerPermissions(
             players,
             InMemoryPermissionGroupStore(permissionGroup("default", isDefault = true)),
             sessions,
-            ValkeyReadModelStore(TestValkey.connection),
+            readModels,
             broadcasts,
         )
 
@@ -41,6 +44,20 @@ class RankExpiryLoopTest {
         permissions.expire(stale, clock.instant())
 
         players.find(player)?.rank shouldBe PlayerRank(player, "vip", null)
+    }
+
+    @Test
+    fun `an older change that is written last leaves the newer profile`() {
+        val player = UUID.randomUUID()
+        val older = players.recordSeen(player, "Steve", T0, PlayerRank(player, "default", null))
+        players.updateRank(PlayerRank(player, "vip", null))
+        permissions.publish(player)
+
+        permissions.publish(older)
+
+        PlayerProfile
+            .parseFrom(readModels.get(ReadModelKind.PLAYER_PROFILE, player.toString()))
+            .permissionGroupId shouldBe "vip"
     }
 
     @Test

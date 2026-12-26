@@ -14,6 +14,7 @@ import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.domain.store.RoleStore
 import io.ogwars.cloud.domain.store.WebUserStore
+import io.ogwars.cloud.domain.user.AccountNames
 import io.ogwars.cloud.domain.user.PasswordPolicy
 import io.ogwars.cloud.domain.user.WebUser
 import org.springframework.security.access.AccessDeniedException
@@ -58,7 +59,15 @@ class UserManagement(
         owners.requireOwner(actor)
         requireRole(roleId)
         PasswordPolicy.validate(password)
-        val user = WebUser(ids.next(), username, email, passwords.hash(password), roleId, clock.instant())
+        val user =
+            WebUser(
+                ids.next(),
+                AccountNames.username(username),
+                AccountNames.email(email),
+                passwords.hash(password),
+                roleId,
+                clock.instant(),
+            )
         users.create(user)
         return get(user.id)
     }
@@ -81,7 +90,12 @@ class UserManagement(
         transactions.executeWithoutResult {
             users.update(
                 expectedVersion,
-                current.copy(username = username, email = email, roleId = roleId, enabled = enabled),
+                current.copy(
+                    username = AccountNames.username(username),
+                    email = AccountNames.email(email),
+                    roleId = roleId,
+                    enabled = enabled,
+                ),
             )
             if (roleId != current.roleId || enabled != current.enabled) logins.revokeUser(id)
         }

@@ -40,6 +40,11 @@ const LIFETIME_MS: Record<ToastTone, number | null> = {
 /** More than this and the oldest leaves first, unless it is a failure, which waits for the reader. */
 const MAX_TOASTS = 3;
 
+/** The same news again replaces the toast that already shows it, or repeated failures would fill the screen. */
+function isEqual(one: ToastOptions, other: ToastOptions): boolean {
+  return one.message === other.message && one.tone === other.tone;
+}
+
 function withinCap(toasts: QueuedToast[]): QueuedToast[] {
   let excess = toasts.length - MAX_TOASTS;
   return toasts.filter((toast) => {
@@ -82,7 +87,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const show = useCallback((toast: ToastOptions) => {
     const id = nextId.current++;
-    setToasts((current) => withinCap([...current, { ...toast, id }]));
+    setToasts((current) =>
+      withinCap([
+        ...current.filter((shown) => !isEqual(shown, toast)),
+        { ...toast, id },
+      ]),
+    );
   }, []);
   const dismiss = useCallback(
     (id: number) =>

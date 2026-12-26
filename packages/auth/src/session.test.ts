@@ -53,7 +53,7 @@ class FakeServer {
       return new Response("", { status: this.failWith });
     }
     if (fields.grant_type === "refresh_token") {
-      await this.hold;
+      await Promise.race([this.hold, abortOf(init.signal)]);
       if (
         fields.refresh_token !== this.current ||
         this.used.has(fields.refresh_token)
@@ -86,6 +86,13 @@ class FakeServer {
       .filter((request) => request.grant_type === "refresh_token")
       .map((r) => r.refresh_token ?? "");
   }
+}
+
+/** Rejects as the browser's fetch does once [signal] gives up; never settles without one. */
+function abortOf(signal: AbortSignal | null | undefined): Promise<never> {
+  return new Promise((_, reject) => {
+    signal?.addEventListener("abort", () => reject(signal.reason));
+  });
 }
 
 function memoryLogins(initial?: StoredLogin): LoginStore {
@@ -150,6 +157,7 @@ function tabsSharing(server: FakeServer, logins: LoginStore) {
       logins,
       pending: memoryPending(),
       exclusively: lock,
+      giveUp: () => new AbortController().signal,
     });
 }
 
@@ -167,6 +175,7 @@ function setup(
     logins,
     pending: memoryPending(),
     exclusively: lock,
+    giveUp: () => new AbortController().signal,
   };
   return { session: new AuthSession(CONFIG, deps), logins, deps };
 }
@@ -466,6 +475,7 @@ test("signing out tells the other tabs, which drop their access token at once", 
       logins,
       pending: memoryPending(),
       exclusively: serialLock(),
+      giveUp: () => new AbortController().signal,
       endLoginSession: async () => {},
       signOuts: channels(),
     });
@@ -508,4 +518,60 @@ test("a forgotten access token is renewed on the next call", async () => {
   assert.equal(await session.accessToken(), "access-1");
   session.forgetAccessToken();
   assert.equal(await session.accessToken(), "access-2");
+});
+
+test("a token another call already replaced is not dropped with the one the API refused", async () => {
+  const server = new FakeServer();
+  const { session } = setup(server, {
+    refreshToken: "refresh-0",
+    idToken: undefined,
+  });
+
+  const refused = await session.accessToken();
+  session.forgetAccessToken(refused);
+  assert.equal(await session.accessToken(), "access-2");
+  session.forgetAccessToken(refused);
+  assert.equal(await session.accessToken(), "access-2");
+});
+
+test("a renewal under way does not bring back the token that was forgotten meanwhile", async () => {
+  const server = new FakeServer();
+  const { session } = setup(server, {
+    refreshToken: "refresh-0",
+    idToken: undefined,
+  });
+
+  const release = server.holdRenewals();
+  const early = session.accessToken();
+  await new Promise(setImmediate);
+  session.forgetAccessToken();
+  const late = session.accessToken();
+  release();
+
+  assert.equal(await early, "access-1");
+  assert.equal(await late, "access-2");
+  assert.equal(await session.accessToken(), "access-2");
+});
+
+test("a token request nobody answers is given up, so the next call can try again", async () => {
+  const server = new FakeServer();
+  const { deps } = setup(server, {
+    refreshToken: "refresh-0",
+    idToken: undefined,
+  });
+  let patience = new AbortController();
+  const session = new AuthSession(CONFIG, {
+    ...deps,
+    giveUp: () => patience.signal,
+  });
+
+  const release = server.holdRenewals();
+  const hanging = session.accessToken();
+  await new Promise(setImmediate);
+  patience.abort(new Error("Too long"));
+  await assert.rejects(hanging, /Too long/);
+
+  release();
+  patience = new AbortController();
+  assert.equal(await session.accessToken(), "access-1");
 });

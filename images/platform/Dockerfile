@@ -10,8 +10,11 @@ COPY --from=artifacts ${SERVICE}/spring-boot-loader/ ./
 COPY --from=artifacts ${SERVICE}/snapshot-dependencies/ ./
 COPY --from=artifacts ${SERVICE}/application/ ./
 USER 1000:1000
-# Out of heap, a service would run on with some of its threads dead; Kubernetes starts a fresh one instead.
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-XX:+ExitOnOutOfMemoryError", "org.springframework.boot.loader.launch.JarLauncher"]
+# As in the server images: glibc hands the network buffers Netty frees back to the system (D-0282).
+ENV MALLOC_MMAP_THRESHOLD_=131072
+# Beside its heap a service takes 450 to 700 MB (measured on the test server), so half of its 1.5 GiB stays free of it.
+# Out of heap, it would run on with some of its threads dead; Kubernetes starts a fresh one instead.
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=50", "-XX:+ExitOnOutOfMemoryError", "org.springframework.boot.loader.launch.JarLauncher"]
 
 FROM spring AS api
 # The branded login pages the API serves (D-0212), built from apps/web.

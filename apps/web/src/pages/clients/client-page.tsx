@@ -1,7 +1,7 @@
 import type {
   OAuthClientCredentials,
-  OAuthClientRequest,
   OAuthClientView,
+  UpdateOAuthClientRequest,
 } from "@ogcloud/api-client";
 import {
   getOauthClientListQueryKey,
@@ -20,9 +20,8 @@ import {
   PageHeader,
   Value,
 } from "@ogcloud/ui";
-import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { AppWindow, Bot, KeyRound } from "lucide-react";
+import { Link, useParams } from "@tanstack/react-router";
+import { AppWindow, KeyRound, Plug } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -35,12 +34,15 @@ import { IdentityCard } from "../../identity-card.tsx";
 import { MoreMenu } from "../../more-menu.tsx";
 import { useIsOwner } from "../../permissions.ts";
 import { placeholderClient } from "../../placeholders.ts";
-import { invalidatePaths } from "../../queries.ts";
 import { PermissionsCard } from "../roles/permission-picker.tsx";
 import { SecretDialog } from "./secret-dialog.tsx";
 
-const SettingsForm = contractSchema<{ settings: OAuthClientRequest }>(
-  z.object({ settings: OauthClientUpdateBody }),
+type ClientSettings = Pick<UpdateOAuthClientRequest, "name" | "scopes">;
+
+const SettingsForm = contractSchema<{ settings: ClientSettings }>(
+  z.object({
+    settings: OauthClientUpdateBody.pick({ name: true, scopes: true }),
+  }),
 );
 
 /** One OAuth client: a machine client's name and permissions, edited by owners, or one of OgCloud's own apps. */
@@ -55,9 +57,9 @@ export function ClientPage() {
   if (client === undefined && !clients.isPending) {
     return (
       <DetailFallback
-        error={clients.error}
+        query={clients}
         missing={clients.isSuccess}
-        icon={Bot}
+        icon={Plug}
         goneTitle={t("clients.detail.gone")}
         goneDescription={t("clients.detail.goneDescription")}
         failedTitle={t("clients.detail.failed")}
@@ -83,8 +85,6 @@ export function ClientPage() {
 function ClientEditor({ client }: { client: OAuthClientView }) {
   const { t } = useTranslation("web");
   const keepOpen = useConfirmFailure();
-  const navigate = useNavigate();
-  const queries = useQueryClient();
   const isOwner = useIsOwner();
   const canWrite = isOwner && !client.firstParty;
   const [rotating, setRotating] = useState(false);
@@ -92,9 +92,7 @@ function ClientEditor({ client }: { client: OAuthClientView }) {
   const list = getOauthClientListQueryKey()[0];
   const update = useOauthClientUpdate();
   const rotate = useOauthClientRotateSecret();
-  const remove = useOauthClientDelete({
-    mutation: { onSettled: () => invalidatePaths(queries, [list]) },
-  });
+  const remove = useOauthClientDelete();
   const deletion = useDeleteAction({
     label: t("clients.detail.delete"),
     title: t("clients.detail.deleteTitle", { name: client.name }),
@@ -102,7 +100,8 @@ function ClientEditor({ client }: { client: OAuthClientView }) {
     typedName: client.clientId,
     done: t("clients.detail.deleted", { name: client.name }),
     remove: () => remove.mutateAsync({ clientId: client.clientId }),
-    onDeleted: () => void navigate({ to: "/clients" }),
+    list: "/clients",
+    listPath: list,
   });
   const outcome = useListSave<OAuthClientView>(
     getOauthClientListQueryKey(),
@@ -114,7 +113,10 @@ function ClientEditor({ client }: { client: OAuthClientView }) {
     settingsOf: ({ name, scopes }) => ({ name, scopes }),
     schema: SettingsForm,
     save: (settings, base) =>
-      update.mutateAsync({ clientId: base.clientId, data: settings }),
+      update.mutateAsync({
+        clientId: base.clientId,
+        data: { ...settings, version: base.version },
+      }),
     ...outcome,
   });
 

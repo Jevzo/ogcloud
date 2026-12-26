@@ -69,7 +69,8 @@ class BackendNode(
                 ?: throw IllegalStateException("${PodEnv.FORWARDING_TOKENS_FILE} is not set")
         val tokens = ForwardingTokens(Path.of(tokensFile), Clock.systemUTC())
         val tracker = NpcTracker(server, npcs, line)
-        (listOf(BackendListeners(runtime, tokens, tablist, plugin.logger), tracker) + extras)
+        val listeners = BackendListeners(runtime, tokens, tablist, plugin.logger)
+        (listOf(listeners, tracker) + extras)
             .forEach { server.pluginManager.registerEvents(it, plugin) }
         ticks.start(plugin)
         tracker.start()
@@ -81,11 +82,13 @@ class BackendNode(
         OgCloud.install(runtime.api)
         runtime.start()
         npcs.start()
+        server.onlinePlayers.forEach(listeners::joined)
     }
 
     @OptIn(OgCloudInternalApi::class)
     override fun close() {
         OgCloud.install(null)
+        server.onlinePlayers.forEach(PermissionInjector::remove)
         PacketEvents.getAPI().eventManager.unregisterListeners(*npcListeners.toTypedArray())
         runtime.close()
         pod.close()

@@ -36,6 +36,17 @@ spec:
             - name: OGCLOUD_TLS_KEY_FILE
               value: /var/run/secrets/ogcloud-tls/tls.key
             {{- include "ogcloud.goDependencies" (dict "root" . "user" "gateway" "s3" true "traces" true) | nindent 12 }}
+            {{- $variables := dict
+              "logLevel" "OGCLOUD_LOG_LEVEL"
+              "helloTimeout" "OGCLOUD_GATEWAY_HELLO_TIMEOUT"
+              "deliveryTimeout" "OGCLOUD_GATEWAY_DELIVERY_TIMEOUT"
+              "pushTimeout" "OGCLOUD_GATEWAY_PUSH_TIMEOUT"
+              "arrivalPoll" "OGCLOUD_GATEWAY_ARRIVAL_POLL"
+              "queueSize" "OGCLOUD_GATEWAY_QUEUE_SIZE"
+              "presignExpiry" "OGCLOUD_S3_PRESIGN_EXPIRY" }}
+            {{- with include "ogcloud.goSettings" (dict "settings" .Values.gateway.settings "variables" $variables) }}
+            {{- . | nindent 12 }}
+            {{- end }}
           ports:
             - name: grpc
               containerPort: 9443

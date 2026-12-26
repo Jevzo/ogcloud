@@ -133,12 +133,20 @@ class PodSpecBuilderTest {
         withAllowList.image(allowed, profile) shouldBe "registry.example.com/paper:custom"
         shouldThrow<IllegalArgumentException> { withAllowList.image(denied, profile) }
         shouldThrow<IllegalArgumentException> { builder.image(allowed, profile) }
+        // It would admit registry.example.com.evil.example too.
+        shouldThrow<IllegalArgumentException> {
+            HETZNER.copy(allowedImagePrefixes = listOf("registry.example.com"))
+        }
     }
 
     @Test
     fun `an own image is pulled with its group's secret, if the operator allows it (D-0327)`() {
         val image = "registry.example.com/paper:custom"
-        val settings = HETZNER.copy(allowedImagePrefixes = listOf(image), allowedPullSecrets = setOf("registry-login"))
+        val settings =
+            HETZNER.copy(
+                allowedImagePrefixes = listOf("registry.example.com/paper:"),
+                allowedPullSecrets = setOf("registry-login"),
+            )
         val builder = PodSpecBuilder(settings, BedrockProperties())
 
         fun pullSecrets(name: String?): List<String> {

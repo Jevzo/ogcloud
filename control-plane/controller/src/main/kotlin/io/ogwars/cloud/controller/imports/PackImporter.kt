@@ -100,7 +100,7 @@ class PackImporter(
         report: (ImportProgress) -> Unit,
     ): String =
         open(pack).use { zip ->
-            // Checked first, so a zip of millions of empty entries never becomes a list of them.
+            // Checked before anything lists them.
             if (zip.size() > properties.maxFiles) {
                 refuse("The pack has ${zip.size()} entries; at most ${properties.maxFiles} are read")
             }
@@ -115,8 +115,11 @@ class PackImporter(
         }
 
     // Old Windows tools write names in the DOS code page without saying so, and Java then finds no valid UTF-8.
-    private fun open(pack: Path): ZipFile =
-        try {
+    private fun open(pack: Path): ZipFile {
+        if (ZipDirectory.announcedBytes(pack) > MAX_DIRECTORY_BYTES) {
+            refuse("The pack's table of contents is larger than $MAX_DIRECTORY_BYTES bytes")
+        }
+        return try {
             ZipFile(pack.toFile())
         } catch (_: ZipException) {
             try {
@@ -125,6 +128,7 @@ class PackImporter(
                 refuse("The pack is not a readable zip: ${e.message}")
             }
         }
+    }
 
     private class ZipContent(
         private val zip: ZipFile,
@@ -253,7 +257,7 @@ class PackImporter(
     }
 
     private fun activation(promoted: Boolean) =
-        if (promoted) ", new servers start from it" else ", promote it to use it"
+        if (promoted) ", new servers start from it" else ", make it active to use it"
 
     /** The version exists, so a pack that stays behind only waits for the cleanup loop. */
     private fun discardStaged(job: Job) {
@@ -270,6 +274,9 @@ class PackImporter(
     private companion object {
         /** Of a file that describes the pack; real ones have a few hundred kilobytes. */
         const val MAX_READ_BYTES = 4 * 1024 * 1024
+
+        /** Java holds it in memory; the most files a pack may have need about 4 MB. */
+        const val MAX_DIRECTORY_BYTES = 32L * 1024 * 1024
         val GONE = setOf(404, 410)
         val DOS: Charset = Charset.forName("IBM437")
     }

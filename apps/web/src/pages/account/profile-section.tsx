@@ -15,7 +15,7 @@ import { useTranslation } from "react-i18next";
 import { Initials, PlayerHead } from "../../avatar.tsx";
 import { DetailRow, Details } from "../../details.tsx";
 import { useConfirmFailure } from "../../errors.ts";
-import { useMe } from "../../permissions.ts";
+import { isOwner, useMe } from "../../permissions.ts";
 import { type ThemeChoice, usePreferences } from "../../preferences.ts";
 import { useSession } from "../../session-context.ts";
 import { LinkFlow } from "../../shell/link-required.tsx";
@@ -47,7 +47,11 @@ export function ProfileCard() {
           <span className="font-label">{t("account.profile.userId")}</span>
           <CopyField value={me.id} label={t("account.profile.userId")} />
         </div>
-        <p className="text-small text-text-3">{t("account.profile.byAdmin")}</p>
+        {isOwner(me) ? null : (
+          <p className="text-small text-text-3">
+            {t("account.profile.byAdmin")}
+          </p>
+        )}
       </div>
     </Card>
   );
@@ -138,6 +142,7 @@ export function MinecraftCard() {
         title={t("account.minecraft.unlinkTitle")}
         description={t("account.minecraft.unlinkDescription")}
         confirmLabel={t("account.minecraft.unlink")}
+        danger
         onConfirm={() =>
           unlink.mutateAsync().then(() => {
             toast({ message: t("account.minecraft.unlinkDone") });

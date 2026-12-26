@@ -19,6 +19,8 @@ export interface AuthDependencies {
   pending: PendingStore;
   /** Runs one task at a time across every tab, e.g. `navigator.locks.request` (D-0212). */
   exclusively: <T>(task: () => Promise<T>) => Promise<T>;
+  /** A signal that ends a request nobody answers; one that hung would keep every tab waiting for the lock. */
+  giveUp: () => AbortSignal;
   /**
    * Ends the API's login session in this browser, for an app on the API's origin (D-0227). Without it, signing out
    * goes through the OIDC logout, which needs the login's ID token.
@@ -87,6 +89,8 @@ export class AuthSession {
   private readonly deps: AuthDependencies;
   private access: { token: string; expiresAt: number } | undefined;
   private renewing: Promise<string> | undefined;
+  /** Counts what was forgotten, so a renewal begun before does not bring its token back. */
+  private forgotten = 0;
 
   constructor(config: AuthConfig, deps: AuthDependencies) {
     this.config = config;
@@ -160,11 +164,17 @@ export class AuthSession {
     ) {
       return Promise.resolve(this.access.token);
     }
-    this.renewing ??= this.deps
+    this.renewing ??= this.renew();
+    return this.renewing;
+  }
+
+  private renew(): Promise<string> {
+    const renewal = this.deps
       .exclusively(async () => {
         const login = await this.deps.logins.read();
         if (login === undefined)
           throw new SignInRequired("Nobody is signed in");
+        const begun = this.forgotten;
         const tokens = await this.token({
           grant_type: "refresh_token",
           refresh_token: login.refreshToken,
@@ -174,23 +184,29 @@ export class AuthSession {
             await this.deps.logins.write(undefined);
           throw error;
         });
-        return this.keep(tokens);
+        return this.keep(tokens, begun);
       })
       .finally(() => {
-        this.renewing = undefined;
+        if (this.renewing === renewal) this.renewing = undefined;
       });
-    return this.renewing;
+    return renewal;
   }
 
-  /** Drops the cached access token, so the next call carries fresh permissions, e.g. after a Minecraft link (D-0106). */
-  forgetAccessToken(): void {
+  /**
+   * Drops the cached access token, so the next call carries fresh permissions, e.g. after a Minecraft link (D-0106).
+   * With a `refused` token only that one, since another call may have renewed it already.
+   */
+  forgetAccessToken(refused?: string): void {
+    if (refused !== undefined && this.access?.token !== refused) return;
     this.access = undefined;
+    this.renewing = undefined;
+    this.forgotten += 1;
   }
 
   /** Calls [listener] when another tab signs out, after dropping this tab's access token so no request still uses it. */
   onSignOutElsewhere(listener: () => void): void {
     this.deps.signOuts?.listen(() => {
-      this.access = undefined;
+      this.forgetAccessToken();
       listener();
     });
   }
@@ -212,7 +228,7 @@ export class AuthSession {
           token_type_hint: "refresh_token",
         });
       }
-      this.access = undefined;
+      this.forgetAccessToken();
       await this.deps.logins.write(undefined);
       return stored;
     });
@@ -229,16 +245,21 @@ export class AuthSession {
     return logout;
   }
 
-  private async keep(tokens: TokenResponse): Promise<string> {
+  private async keep(
+    tokens: TokenResponse,
+    begun = this.forgotten,
+  ): Promise<string> {
     const stored = await this.deps.logins.read();
     await this.deps.logins.write({
       refreshToken: tokens.refresh_token,
       idToken: tokens.id_token ?? stored?.idToken,
     });
-    this.access = {
-      token: tokens.access_token,
-      expiresAt: this.deps.now() + tokens.expires_in * 1000,
-    };
+    if (begun === this.forgotten) {
+      this.access = {
+        token: tokens.access_token,
+        expiresAt: this.deps.now() + tokens.expires_in * 1000,
+      };
+    }
     return tokens.access_token;
   }
 
@@ -265,6 +286,7 @@ export class AuthSession {
           client_id: this.config.clientId,
           ...fields,
         }),
+        signal: this.deps.giveUp(),
       },
     );
     // A refused grant (400) or client (401) ends the login (RFC 6749 §5.2).

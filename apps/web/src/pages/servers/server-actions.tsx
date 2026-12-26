@@ -1,4 +1,4 @@
-import type { ServerViewGroupType } from "@ogcloud/api-client";
+import type { ServerViewGroupType, ServerViewState } from "@ogcloud/api-client";
 import {
   getOverviewGetQueryKey,
   getServerListQueryKey,
@@ -9,6 +9,7 @@ import {
 import {
   ConfirmDialog,
   type MenuItem,
+  type RowAction,
   type RowActions,
   useToast,
 } from "@ogcloud/ui";
@@ -41,10 +42,15 @@ export interface ServerRef {
   displayName: string;
   groupId: string;
   groupType: ServerViewGroupType;
+  state: ServerViewState;
 }
 
 export type ServerAction =
   "stop" | "kill" | "push" | "move" | "kick" | "command";
+
+// Only these have players, a console and files to push.
+const IN_SERVICE: readonly ServerViewState[] = ["RUNNING", "DRAINING"];
+const ENDING: readonly ServerViewState[] = ["STOPPING", "STOPPED"];
 
 /**
  * A server's actions with their dialogs (D-0210): stopping asks first, killing wants the server's name typed, pushing
@@ -53,7 +59,10 @@ export type ServerAction =
 export function useServerActions(): {
   actionsFor: (server: ServerRef) => RowActions;
   open: (action: ServerAction, server: ServerRef) => void;
-  can: { command: boolean; players: boolean; push: boolean };
+  /** Whether the user may do it and a server in this state would do anything about it. */
+  can: (action: ServerAction, server: ServerRef) => boolean;
+  /** Whether the user commands servers at all. */
+  mayCommand: boolean;
   dialogs: ReactNode;
 } {
   const { t } = useTranslation("web");
@@ -62,11 +71,23 @@ export function useServerActions(): {
   const navigate = useNavigate();
   const client = useQueryClient();
   const backendGroupIds = useBackendGroupIds();
-  const can = {
-    command: useCan("servers:command"),
-    players: useCan("players:write"),
-    push: useCan("templates:write"),
+  const mayCommand = useCan("servers:command");
+  const mayMove = useCan("players:write");
+  const mayPush = useCan("templates:write");
+  const may: Record<ServerAction, boolean> = {
+    command: mayCommand,
+    stop: mayCommand,
+    kill: mayCommand,
+    move: mayMove,
+    kick: mayMove,
+    push: mayPush,
   };
+  const can = (action: ServerAction, { state }: ServerRef): boolean =>
+    may[action] &&
+    (action === "kill" ||
+      (action === "stop"
+        ? !ENDING.includes(state)
+        : IN_SERVICE.includes(state)));
   const pending = usePendingAction<ServerAction, ServerRef>();
   const refresh = () =>
     invalidatePaths(client, [
@@ -83,33 +104,36 @@ export function useServerActions(): {
     server: ServerRef,
     icon: LucideIcon,
     danger = false,
-  ): MenuItem => ({
-    label: t(`servers.actions.${action}`),
-    icon,
-    danger,
-    onSelect: () => open(action, server),
-  });
+  ): MenuItem[] =>
+    can(action, server)
+      ? [
+          {
+            label: t(`servers.actions.${action}`),
+            icon,
+            danger,
+            onSelect: () => open(action, server),
+          },
+        ]
+      : [];
+  const inline = (
+    action: ServerAction,
+    server: ServerRef,
+    icon: LucideIcon,
+  ): RowAction[] =>
+    can(action, server)
+      ? [
+          {
+            label: t(`servers.actions.${action}`),
+            icon,
+            onPress: () => open(action, server),
+          },
+        ]
+      : [];
 
   const actionsFor = (server: ServerRef): RowActions => ({
     inline: [
-      ...(can.players
-        ? [
-            {
-              label: t("servers.actions.move"),
-              icon: ArrowRightLeft,
-              onPress: () => open("move", server),
-            },
-          ]
-        : []),
-      ...(can.command
-        ? [
-            {
-              label: t("servers.actions.stop"),
-              icon: Square,
-              onPress: () => open("stop", server),
-            },
-          ]
-        : []),
+      ...inline("move", server, ArrowRightLeft),
+      ...inline("stop", server, Square),
     ],
     menu: [
       [
@@ -122,16 +146,16 @@ export function useServerActions(): {
               params: { serverId: server.id },
             }),
         },
-        ...(can.command ? [item("command", server, SquareTerminal)] : []),
-        ...(can.players ? [item("move", server, ArrowRightLeft)] : []),
+        ...item("command", server, SquareTerminal),
+        ...item("move", server, ArrowRightLeft),
       ],
-      ...(can.push ? [[item("push", server, Upload)]] : []),
+      item("push", server, Upload),
       [
-        ...(can.command ? [item("stop", server, Square)] : []),
-        ...(can.players ? [item("kick", server, LogOut, true)] : []),
-        ...(can.command ? [item("kill", server, OctagonX, true)] : []),
+        ...item("stop", server, Square),
+        ...item("kick", server, LogOut, true),
+        ...item("kill", server, OctagonX, true),
       ],
-    ],
+    ].filter((group) => group.length > 0),
   });
 
   const server = pending.target;
@@ -154,6 +178,7 @@ export function useServerActions(): {
               : t("servers.confirm.stopDescription")
           }
           confirmLabel={t("servers.actions.stop")}
+          danger
           onConfirm={() =>
             confirmed(t("servers.actions.stopping", { name }))(
               stop.mutateAsync({ id: server.id }),
@@ -207,5 +232,5 @@ export function useServerActions(): {
         />
       </>
     );
-  return { actionsFor, open, can, dialogs };
+  return { actionsFor, open, can, mayCommand, dialogs };
 }

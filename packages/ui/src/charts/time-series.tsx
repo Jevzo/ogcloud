@@ -31,20 +31,30 @@ const GRID_LINES = 4;
 const X_TICK_SPACING = 120;
 const MIN_X_TICKS = 2;
 const DIMMED = 0.35;
+// Samples further apart than this many usual steps have a hole between them, which no line may cross.
+const GAP_STEPS = 5;
 // A single series' fill fades from this opacity at the line down to nothing.
 const FILL_OPACITY = 0.2;
 
 type Scales = ReturnType<typeof scalesOf>;
 
+/** The first and the last moment a chart shows. */
+export type Period = readonly [from: Date, until: Date];
+
 /** Where every value lands: the time and value scales and the gridlines, for one set of series. */
-function scalesOf(series: readonly Series[], width: number, height: number) {
+function scalesOf(
+  series: readonly Series[],
+  period: Period,
+  width: number,
+  height: number,
+) {
   const times = series[0]?.points.map((point) => point.at) ?? [];
   const max = Math.max(
     1,
     ...series.flatMap((s) => s.points.map((point) => point.value)),
   );
   const x = scaleTime()
-    .domain([times[0] ?? new Date(0), times.at(-1) ?? new Date(0)])
+    .domain(period)
     .range([PADDING.left, Math.max(PADDING.left, width - PADDING.right)]);
   const y = scaleLinear()
     .domain([0, max])
@@ -58,6 +68,27 @@ function scalesOf(series: readonly Series[], width: number, height: number) {
     .ticks(GRID_LINES)
     .filter((tick) => !counts || Number.isInteger(tick));
   return { times, x, y, yTicks };
+}
+
+/**
+ * A series' points with an empty place wherever samples are missing, so its line breaks there instead of drawing what
+ * nobody measured.
+ */
+function withGaps(points: readonly Point[]): (Point | null)[] {
+  const steps = points
+    .slice(1)
+    .map(
+      (point, index) => point.at.getTime() - (points[index]?.at.getTime() ?? 0),
+    )
+    .sort((a, b) => a - b);
+  const usual = steps[Math.floor(steps.length / 2)] ?? 0;
+  return points.flatMap((point, index) => {
+    const before = points[index - 1];
+    const gap =
+      before !== undefined &&
+      point.at.getTime() - before.at.getTime() > usual * GAP_STEPS;
+    return gap ? [null, point] : [point];
+  });
 }
 
 interface PlotProps {
@@ -85,14 +116,19 @@ function Plot({
   dim,
   onFocus,
 }: PlotProps) {
-  const toLine = line<Point>()
-    .x((point) => x(point.at))
-    .y((point) => y(point.value))
+  const measured = (point: Point | null) => point !== null;
+  const xOf = (point: Point | null) => (point === null ? 0 : x(point.at));
+  const yOf = (point: Point | null) => (point === null ? 0 : y(point.value));
+  const toLine = line<Point | null>()
+    .defined(measured)
+    .x(xOf)
+    .y(yOf)
     .curve(curveMonotoneX);
-  const toArea = area<Point>()
-    .x((point) => x(point.at))
+  const toArea = area<Point | null>()
+    .defined(measured)
+    .x(xOf)
     .y0(y(0))
-    .y1((point) => y(point.value))
+    .y1(yOf)
     .curve(curveMonotoneX);
   return (
     <>
@@ -140,16 +176,18 @@ function Plot({
         >
           {series.length === 1 ? (
             <path
-              d={toArea(s.points as Point[]) ?? ""}
+              d={toArea(withGaps(s.points)) ?? ""}
               fill={`url(#${id}-fill-${index})`}
             />
           ) : null}
           <path
-            d={toLine(s.points as Point[]) ?? ""}
+            d={toLine(withGaps(s.points)) ?? ""}
             fill="none"
             stroke={`var(${SERIES_COLOURS[index]})`}
             strokeWidth={2}
             strokeLinejoin="round"
+            // Also shows a sample that stands alone between two gaps.
+            strokeLinecap="round"
           />
         </g>
       ))}
@@ -199,6 +237,8 @@ interface TimeSeriesChartProps {
   /** Names the chart for screen readers and titles its table view. */
   label: string;
   series: readonly Series[];
+  /** What the axis covers, whether or not there are samples for all of it. */
+  period: Period;
   height: number;
   formatValue: (value: number) => string;
   formatTime: (at: Date) => string;
@@ -209,6 +249,7 @@ interface TimeSeriesChartProps {
 export function TimeSeriesChart({
   label,
   series,
+  period,
   height,
   formatValue,
   formatTime,
@@ -225,7 +266,7 @@ export function TimeSeriesChart({
   const dim = (name: string) => (focus !== null && focus !== name ? DIMMED : 1);
   const loading = useLoading();
   const { leaving, gone } = useLeavingPlot(series, loading);
-  const scales = scalesOf(series, width, height);
+  const scales = scalesOf(series, period, width, height);
   const { times, x, y } = scales;
   const plot = {
     width,
@@ -314,7 +355,7 @@ export function TimeSeriesChart({
               >
                 <Plot
                   series={leaving.series}
-                  scales={scalesOf(leaving.series, width, height)}
+                  scales={scalesOf(leaving.series, period, width, height)}
                   {...plot}
                 />
               </g>

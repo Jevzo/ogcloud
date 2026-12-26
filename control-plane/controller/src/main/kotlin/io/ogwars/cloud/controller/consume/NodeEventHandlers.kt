@@ -76,6 +76,7 @@ class PlayerActivityHandler(
             ActivityCase.DISCONNECTED -> {
                 val proxy = activity.disconnected.proxyId.toUuid("proxy_id")
                 val leftAt = activity.metadata.occurredAt.toInstant()
+                sessions.markLeft(player, leftAt)
                 val session = sessions.get(player) ?: return
                 // A login writes its session at once, so an older connection through the same proxy may end after it.
                 val newer = session.value.connectedAt.isAfter(leftAt.plus(CLOCK_SKEW))

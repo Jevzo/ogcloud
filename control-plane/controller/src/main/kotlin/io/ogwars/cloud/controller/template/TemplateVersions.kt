@@ -10,6 +10,7 @@ import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.store.GroupStore
+import io.ogwars.cloud.domain.store.ObjectStore
 import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.store.ReadModelStore
 import io.ogwars.cloud.domain.store.ServerStateStore
@@ -39,6 +40,7 @@ class TemplateVersions(
     private val templates: TemplateVersionStore,
     private val readModels: ReadModelStore,
     private val unsaved: UnsavedWorldStore,
+    private val objects: ObjectStore,
     private val pods: PodGateway,
     private val ids: IdGenerator,
     private val clock: Clock,
@@ -69,6 +71,7 @@ class TemplateVersions(
             if (known != null) {
                 resume(group, known)
             } else {
+                requireUploaded(objectKey, sizeBytes)
                 add(
                     group,
                     TemplateVersion(
@@ -86,6 +89,17 @@ class TemplateVersions(
         // What the group's volume held is stored now (D-0320).
         unsaved.clear(groupId)
         return registered
+    }
+
+    /** The pod only says that it uploaded something, and a STATIC group would start from it at once. */
+    private fun requireUploaded(
+        objectKey: String,
+        sizeBytes: Long,
+    ) {
+        val stored = requireNotNull(objects.head(objectKey)) { "There is no upload at $objectKey" }
+        require(stored.sizeBytes == sizeBytes) {
+            "The upload at $objectKey has ${stored.sizeBytes} bytes, not the $sizeBytes it was announced with"
+        }
     }
 
     /** The version an earlier attempt of the import job [jobId] added; null if it did not get that far. */

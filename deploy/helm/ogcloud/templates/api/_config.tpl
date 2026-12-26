@@ -17,6 +17,7 @@ ogcloud:
     clients:
       grafana:
         redirect-uri: {{ include "ogcloud.grafanaUrl" . }}/login/generic_oauth
+        session: {{ include "ogcloud.grafanaSession" . }}
     {{- end }}
     signing:
       active-key-id: {{ first .Values.api.keys.signing }}

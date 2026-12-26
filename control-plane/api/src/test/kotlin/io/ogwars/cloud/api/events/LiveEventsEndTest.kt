@@ -1,5 +1,7 @@
 package io.ogwars.cloud.api.events
 
+import io.ogwars.cloud.domain.audit.Actor
+import io.ogwars.cloud.domain.audit.ActorType
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -21,7 +23,7 @@ class LiveEventsEndTest {
     @Test
     fun `a client that went away is left to the container`() {
         val emitter = FakeEmitter(onSend = { throw IOException("Broken pipe") })
-        events.subscribe(PERMISSIONS, emitter)
+        events.subscribe(GRANT, emitter)
 
         emitter.sender.get(WAIT_SECONDS, TimeUnit.SECONDS).join(WAIT) shouldBe true
         events.publish(EVENT, DATA, PERMISSION)
@@ -37,7 +39,7 @@ class LiveEventsEndTest {
         val stalled = CountDownLatch(1)
         // A write to a stalled client holds the emitter's lock, so completing it waits for that write too.
         val emitter = FakeEmitter(onSend = stalled::await, onFailure = stalled::await)
-        events.subscribe(PERMISSIONS, emitter)
+        events.subscribe(GRANT, emitter)
 
         repeat(LiveEvents.QUEUE_CAPACITY + 1) { events.publish(EVENT, DATA, PERMISSION) }
         stalled.countDown()
@@ -48,7 +50,7 @@ class LiveEventsEndTest {
     @Test
     fun `a stream that outlasts its lifetime completes`() {
         val emitter = FakeEmitter()
-        events.subscribe(PERMISSIONS, emitter)
+        events.subscribe(GRANT, emitter)
 
         emitter.timeout.shouldNotBeNull().run()
 
@@ -59,7 +61,7 @@ class LiveEventsEndTest {
     @Test
     fun `streams end when the API shuts down`() {
         val emitter = FakeEmitter()
-        events.subscribe(PERMISSIONS, emitter)
+        events.subscribe(GRANT, emitter)
 
         events.endStreams()
 
@@ -73,7 +75,22 @@ class LiveEventsEndTest {
         events.endStreams()
 
         // A client reconnecting at once would otherwise land here again and hold the shutdown up anew.
-        shouldThrow<ShuttingDownException> { events.subscribe(PERMISSIONS, FakeEmitter()) }
+        shouldThrow<ShuttingDownException> { events.subscribe(GRANT, FakeEmitter()) }
+    }
+
+    @Test
+    fun `one caller holds only so many streams, and gets a place back when one ends`() {
+        val emitters = List(LiveEvents.MAX_PER_CALLER) { FakeEmitter().also { events.subscribe(GRANT, it) } }
+
+        shouldThrow<TooManyStreamsException> { events.subscribe(GRANT, FakeEmitter()) }
+        events.subscribe(GRANT.copy(caller = Actor(ActorType.CLIENT, "1")), FakeEmitter())
+
+        emitters
+            .first()
+            .timeout
+            .shouldNotBeNull()
+            .run()
+        events.subscribe(GRANT, FakeEmitter())
     }
 
     /** An emitter whose writes behave as a real client's would, recording how the stream was ended. */
@@ -114,7 +131,7 @@ class LiveEventsEndTest {
         const val EVENT = "server"
         const val DATA = "{}"
         const val WAIT_SECONDS = 10L
-        val PERMISSIONS = setOf(PERMISSION)
+        val GRANT = StreamGrant(Actor(ActorType.USER, "1"), setOf(PERMISSION), Duration.ofMinutes(5))
         val WAIT: Duration = Duration.ofSeconds(WAIT_SECONDS)
     }
 }

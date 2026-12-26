@@ -1,0 +1,26 @@
+name: Commits
+
+# Conventional Commits without AI trailers (D-0038), in the commits a push or a pull request adds. A workflow of its own
+# without a concurrency group: a newer push cancels the CI run before it, and nobody would look at that push's commits.
+on:
+  push:
+    branches: [v2, main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  messages:
+    # A new branch's push names no commit before it, and the whole history holds commits older than the rules.
+    if: github.event_name == 'pull_request' || github.event.before != '0000000000000000000000000000000000000000'
+    runs-on: ubuntu-latest
+    env:
+      OGCLOUD_COMMIT_RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || format('{0}..{1}', github.event.before, github.sha) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - run: mise run check:commits

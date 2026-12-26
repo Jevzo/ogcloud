@@ -49,6 +49,17 @@ class LifecycleServiceTest {
     }
 
     @Test
+    fun `a gateway whose clock is ahead does not silence the others`() {
+        val id = running()
+        lifecycle.heartbeat(id, players = 20, maxPlayers = 50, at = clock.instant().plusSeconds(3_600))
+        clock.advance(Duration.ofSeconds(5))
+
+        lifecycle.heartbeat(id, players = 3, maxPlayers = 50, at = clock.instant())
+
+        f.server(id).players shouldBe 3
+    }
+
+    @Test
     fun `a heartbeat never waits for Kubernetes`() {
         val id = running()
 
@@ -140,6 +151,18 @@ class LifecycleServiceTest {
         lifecycle.kill(id, ACTOR, "admin")
 
         pods.deleted shouldContainExactly listOf(podName(id) to Duration.ofSeconds(1))
+    }
+
+    @Test
+    fun `a server without a pod ends as soon as it is stopped`() {
+        val id = request()
+
+        lifecycle.stop(id, ACTOR, "admin")
+
+        servers.get(id) shouldBe null
+        events.transitions.map { it.second } shouldContainExactly
+            listOf(ServerState.REQUESTED, ServerState.STOPPING, ServerState.STOPPED)
+        failures.failures(lobby.id) shouldBe emptyList()
     }
 
     @Test

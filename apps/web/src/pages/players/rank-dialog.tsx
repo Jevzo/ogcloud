@@ -24,6 +24,8 @@ import { invalidatePaths } from "../../queries.ts";
 // The API takes v1's duration text (D-0102); whole seconds until the chosen time say the same.
 const PERMANENT_DURATION = "-1";
 const SECOND_MS = 1_000;
+// The controller gives the player's session the new rank after the API has answered.
+const SESSION_FOLLOWS_MS = 2_000;
 
 function durationUntil(until: Date | null, now: number): string {
   if (until === PERMANENT) return PERMANENT_DURATION;
@@ -63,14 +65,16 @@ export function RankDialog({ open, onOpenChange, player }: RankDialogProps) {
   const until =
     chosenEnd === undefined ? endOf(known?.rankExpiresAt) : chosenEnd;
   const failure = known === undefined ? loadFailure(current, t) : undefined;
+  const reload = () =>
+    invalidatePaths(client, [
+      getPlayerOnlineQueryKey()[0],
+      getPlayerKnownQueryKey()[0],
+      getPlayerGetQueryKey(player.uuid)[0],
+    ]);
   const setRank = useRankSet({
     mutation: {
-      onSettled: () =>
-        invalidatePaths(client, [
-          getPlayerOnlineQueryKey()[0],
-          getPlayerKnownQueryKey()[0],
-          getPlayerGetQueryKey(player.uuid)[0],
-        ]),
+      onSuccess: () => void setTimeout(reload, SESSION_FOLLOWS_MS),
+      onSettled: reload,
     },
   });
 

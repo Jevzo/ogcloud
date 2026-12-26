@@ -24,7 +24,7 @@ class SecretsInToStringTest {
             CreateUserRequest("someone", "someone@example.com", SECRET, "viewer"),
             PasswordRequest(SECRET),
             ChangePasswordRequest(SECRET, SECRET),
-            SetupRequest(SECRET, "someone", "someone@example.com", SECRET),
+            SetupRequest(SECRET, "someone@example.com", "someone", SECRET),
             OAuthClientCredentials("machine", SECRET, "Machine", listOf("groups:read")),
             TotpEnrollment(SECRET, "otpauth://totp/OgCloud:someone?secret=$SECRET"),
             PrivacyProperties(SECRET),

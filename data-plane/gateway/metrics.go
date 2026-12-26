@@ -15,7 +15,7 @@ const (
 	outcomeSuccess = "success"
 	outcomeFailure = "failure"
 	outcomeTimeout = "timeout"
-	// The node's queue was full, so it was disconnected instead.
+	// The node's queue was full, so it was disconnected instead, or its session ended before it answered.
 	outcomeDropped = "dropped"
 )
 

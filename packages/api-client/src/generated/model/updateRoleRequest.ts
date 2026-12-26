@@ -6,6 +6,10 @@
  */
 
 export interface UpdateRoleRequest {
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
   name: string;
   permissions: string[];
   version: number;

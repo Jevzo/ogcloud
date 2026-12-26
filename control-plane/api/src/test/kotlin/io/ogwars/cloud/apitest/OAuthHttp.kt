@@ -58,8 +58,7 @@ class OAuthHttp(
         check(browser.signIn(clientId, redirectUri, login, password, verifier).path == MFA_PAGE) {
             "No second factor was asked for"
         }
-        val setup = browser.getJson("$MFA_PAGE/totp-setup").body()
-        val secret = SECRET.find(setup)?.groupValues?.get(1) ?: error("The setup answer holds no secret")
+        val secret = browser.offeredSecret()
         val csrf = browser.csrf()
         val afterCode =
             browser
@@ -68,6 +67,16 @@ class OAuthHttp(
                     form(listOf("code" to codeFor(secret), "_csrf" to csrf)),
                 ).location()
         return browser.get(afterCode.toString()).location()
+    }
+
+    /** The authenticator secrets one login of an owner without a second factor is offered as it opens the setup twice. */
+    fun offeredSecrets(
+        login: String,
+        password: String,
+    ): List<String> {
+        val browser = Browser()
+        browser.post("/login", form(listOf("username" to login, "password" to password, "_csrf" to browser.csrf())))
+        return List(2) { browser.offeredSecret() }
     }
 
     /**
@@ -368,14 +377,15 @@ class OAuthHttp(
         )
     }
 
+    /** Without a [token], as a browser that downloads by itself. */
     fun download(
         path: String,
-        token: String,
+        token: String?,
     ): HttpResponse<ByteArray> =
         http.send(
             HttpRequest
                 .newBuilder(uri(path))
-                .header("Authorization", "Bearer $token")
+                .apply { token?.let { header("Authorization", "Bearer $it") } }
                 .GET()
                 .build(),
             HttpResponse.BodyHandlers.ofByteArray(),
@@ -477,6 +487,10 @@ class OAuthHttp(
                 .header("Content-Type", FORM)
                 .POST(HttpRequest.BodyPublishers.ofString(body)),
         )
+
+        fun offeredSecret(): String =
+            SECRET.find(getJson("$MFA_PAGE/totp-setup").body())?.groupValues?.get(1)
+                ?: error("The setup answer holds no secret")
 
         fun secondFactor(code: String): HttpResponse<String> =
             post("$MFA_PAGE/totp", form(listOf("code" to code, "_csrf" to csrf())))

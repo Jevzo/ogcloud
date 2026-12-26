@@ -2,7 +2,6 @@ import type { ServerView, ServerViewState } from "@ogcloud/api-client";
 import { useServerList } from "@ogcloud/api-client/react";
 import {
   Button,
-  Card,
   cn,
   columnsFor,
   DataTable,
@@ -19,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
 import { RECORD_LINK } from "../../columns.tsx";
 import { loadFailure } from "../../errors.ts";
+import { ListCard, ListPage } from "../../list-page.tsx";
 import { Load } from "../../load.tsx";
 import { placeholderServer } from "../../placeholders.ts";
 import { ALL_GROUPS, useGroupFilter } from "../groups/group-filter.tsx";
@@ -81,13 +81,14 @@ export function ServersPage() {
           </Link>
         ),
       }),
-      columns.accessor("groupId", {
-        header: () => t("servers.columns.group"),
-        cell: (cell) => <span className="text-text-2">{cell.getValue()}</span>,
-      }),
       columns.accessor("state", {
         header: () => t("servers.columns.state"),
         cell: (cell) => <ServerStateBadge state={cell.getValue()} />,
+      }),
+      columns.accessor("groupId", {
+        header: () => t("servers.columns.group"),
+        meta: { text: "short" },
+        cell: (cell) => <span className="text-text-2">{cell.getValue()}</span>,
       }),
       columns.accessor("players", {
         header: () => t("servers.columns.players"),
@@ -119,11 +120,11 @@ export function ServersPage() {
   }, [t]);
 
   return (
-    <div className="flex flex-col gap-6">
+    <ListPage>
       <PageHeader
         title={t("nav.servers")}
         actions={
-          actions.can.command ? (
+          actions.mayCommand ? (
             <>
               <Button icon={SquareTerminal} onClick={() => setCommanding(true)}>
                 {t("servers.actions.command")}
@@ -169,7 +170,7 @@ export function ServersPage() {
           onChange={(event) => setSearch(event.target.value)}
         />
       </FilterBar>
-      <Card flush>
+      <ListCard>
         <DataTable
           label={t("nav.servers")}
           data={shown}
@@ -180,7 +181,7 @@ export function ServersPage() {
           actions={actions.actionsFor}
           onRowOpen={setOpened}
           loading={servers.isPending}
-          maxHeight="calc(100vh - 14rem)"
+          fills
           empty={
             <EmptyState
               icon={Server}
@@ -197,7 +198,7 @@ export function ServersPage() {
             />
           }
         />
-      </Card>
+      </ListCard>
       <ServerDrawer
         server={
           // The drawer follows the live list, and closes when its server is gone.
@@ -219,6 +220,6 @@ export function ServersPage() {
         onOpenChange={setCommanding}
         target={{ kind: "choose", groupIds }}
       />
-    </div>
+    </ListPage>
   );
 }

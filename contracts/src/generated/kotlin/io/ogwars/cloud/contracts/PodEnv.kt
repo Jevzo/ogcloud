@@ -23,5 +23,7 @@ object PodEnv {
     const val PUSH_ON_SHUTDOWN = "OGCLOUD_PUSH_ON_SHUTDOWN"
     /** How long the push on shutdown may take, as a Go duration; a little less than the pod's grace period (D-0320). */
     const val PUSH_TIMEOUT = "OGCLOUD_PUSH_TIMEOUT"
+    /** What the template loader and the agent log, debug, info, warn or error. */
+    const val LOADER_LOG_LEVEL = "OGCLOUD_LOG_LEVEL"
     const val PROFILE_ID = "OGCLOUD_PROFILE_ID"
 }

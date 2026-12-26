@@ -4,6 +4,7 @@ import io.ogwars.cloud.contracts.internal.v1.ActiveTemplate
 import io.ogwars.cloud.controller.TestValkey
 import io.ogwars.cloud.controller.lifecycle.LifecycleFixture
 import io.ogwars.cloud.controller.lifecycle.PodEnd
+import io.ogwars.cloud.controller.runtime.InMemoryObjectStore
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.store.ReadModelKind
@@ -18,6 +19,7 @@ class TemplateVersionsTest {
     private val bedwars = group(id = "bedwars")
     private val f = LifecycleFixture(listOf(smp, bedwars))
     private val store = InMemoryTemplateVersionStore()
+    private val objects = InMemoryObjectStore()
     private val readModels = ValkeyReadModelStore(TestValkey.connection)
     private val versions =
         TemplateVersions(
@@ -26,6 +28,7 @@ class TemplateVersionsTest {
             store,
             readModels,
             f.unsaved,
+            objects,
             f.pods,
             { UUID.randomUUID() },
             f.clock,
@@ -34,9 +37,9 @@ class TemplateVersionsTest {
     @Test
     fun `a STATIC server's push becomes the group's active template`() {
         val server = f.request(smp)
-        val key = key("smp")
+        val key = uploaded("smp")
 
-        val registered = versions.register(server, key, SHA, 1024)
+        val registered = versions.register(server, key, SHA, SIZE)
 
         registered.promoted shouldBe true
         f.groupStore
@@ -46,22 +49,34 @@ class TemplateVersionsTest {
         ActiveTemplate.parseFrom(readModels.get(ReadModelKind.ACTIVE_TEMPLATE, "smp")).objectKey shouldBe key
     }
 
+    // The push of a stopping world must win over an admin's save in the same moment, and lose nothing of it (D-0123).
+    @Test
+    fun `a push whose group is edited in the same moment is still promoted, and the edit stays`() {
+        val server = f.request(smp)
+        f.groupStore.beforeUpdate = { f.groupStore.update(0, smp.copy(maintenance = true)) }
+
+        val registered = versions.register(server, uploaded("smp"), SHA, SIZE)
+
+        registered.promoted shouldBe true
+        f.groupStore.find(smp.id)?.value shouldBe smp.copy(maintenance = true, activeTemplateVersionId = registered.id)
+    }
+
     @Test
     fun `a push on shutdown counts after the server's record ended, as long as its pod exists`() {
         val server = f.request(smp)
         f.lifecycle.podEnded(server, PodEnd.STOPPED, "server container exited")
         f.pods.podGroups[server] = smp.id
 
-        versions.register(server, key("smp"), SHA, 1024).promoted shouldBe true
+        versions.register(server, uploaded("smp"), SHA, SIZE).promoted shouldBe true
     }
 
     @Test
     fun `a push makes up for a save that failed`() {
         val server = f.request(smp)
         f.unsaved.mark(smp.id, UUID.randomUUID())
-        val key = key("smp")
+        val key = uploaded("smp")
 
-        versions.register(server, key, SHA, 1024)
+        versions.register(server, key, SHA, SIZE)
 
         f.unsaved.isMarked(smp.id) shouldBe false
     }
@@ -69,22 +84,22 @@ class TemplateVersionsTest {
     @Test
     fun `a retried registration returns the first version`() {
         val server = f.request(bedwars)
-        val key = key("bedwars")
+        val key = uploaded("bedwars")
 
-        val first = versions.register(server, key, SHA, 1)
+        val first = versions.register(server, key, SHA, SIZE)
 
-        versions.register(server, key, SHA, 1).id shouldBe first.id
+        versions.register(server, key, SHA, SIZE).id shouldBe first.id
         store.findByGroup(bedwars.id).size shouldBe 1
     }
 
     @Test
     fun `a retry promotes a push whose first registration broke off before that`() {
         val server = f.request(smp)
-        val key = key("smp")
-        val first = versions.register(server, key, SHA, 1)
-        f.groupStore.update(0, smp)
+        val key = uploaded("smp")
+        val first = versions.register(server, key, SHA, SIZE)
+        f.groupStore.update(1, smp)
 
-        versions.register(server, key, SHA, 1) shouldBe RegisteredVersion(first.id, promoted = true)
+        versions.register(server, key, SHA, SIZE) shouldBe RegisteredVersion(first.id, promoted = true)
 
         f.groupStore
             .find(smp.id)
@@ -96,7 +111,7 @@ class TemplateVersionsTest {
     fun `a DYNAMIC push waits for an explicit promote`() {
         val server = f.request(bedwars)
 
-        val registered = versions.register(server, key("bedwars"), SHA, 2048)
+        val registered = versions.register(server, uploaded("bedwars"), SHA, SIZE)
 
         registered.promoted shouldBe false
         readModels.get(ReadModelKind.ACTIVE_TEMPLATE, "bedwars") shouldBe null
@@ -123,13 +138,26 @@ class TemplateVersionsTest {
             versions.register(server, "templates/bedwars/../smp/${UUID.randomUUID()}.tar.gz", SHA, 1)
         }
         shouldThrow<IllegalArgumentException> { versions.register(server, key("bedwars"), SHA, 0) }
-        shouldThrow<IllegalArgumentException> { versions.register(server, key("bedwars"), "not-a-hash", 1) }
+        shouldThrow<IllegalArgumentException> { versions.register(server, uploaded("bedwars"), "not-a-hash", SIZE) }
         shouldThrow<NoSuchElementException> { versions.register(UUID.randomUUID(), key("bedwars"), SHA, 1) }
     }
+
+    @Test
+    fun `a registration without its upload, or with another size, is refused`() {
+        val server = f.request(smp)
+
+        shouldThrow<IllegalArgumentException> { versions.register(server, key("smp"), SHA, SIZE) }
+        shouldThrow<IllegalArgumentException> { versions.register(server, uploaded("smp"), SHA, SIZE + 1) }
+
+        store.findByGroup(smp.id) shouldBe emptyList()
+    }
+
+    private fun uploaded(group: String) = key(group).also { objects.upload(it, ByteArray(SIZE.toInt()).inputStream()) }
 
     private fun key(group: String) = "templates/$group/${UUID.randomUUID()}.tar.gz"
 
     private companion object {
         val SHA = "a".repeat(64)
+        const val SIZE = 16L
     }
 }

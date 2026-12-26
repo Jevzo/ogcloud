@@ -184,7 +184,7 @@ class ValkeyReadModelStore(
         id: String,
         encoded: ByteArray,
     ) {
-        valkey.sync().set(ValkeyKeys.readModel(kind, id), encoded)
+        valkey.sync().set(ValkeyKeys.readModel(kind, id), encoded, ttlOf(kind)?.let { SetArgs().px(it) } ?: SetArgs())
     }
 
     override fun get(
@@ -212,7 +212,11 @@ class ValkeyReadModelStore(
             expected ?: EMPTY,
             flag(encoded != null),
             encoded ?: EMPTY,
+            (ttlOf(kind) ?: Duration.ZERO).millisArg(),
         ) == 1L
+
+    private fun ttlOf(kind: ReadModelKind) =
+        ValkeyKeys.PLAYER_PROFILE_TTL.takeIf { kind == ReadModelKind.PLAYER_PROFILE }
 
     private fun flag(set: Boolean) = (if (set) "1" else "0").utf8()
 

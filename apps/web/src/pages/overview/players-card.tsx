@@ -33,9 +33,10 @@ export function PlayersCard({ history }: PlayersCardProps) {
   const height = useMediaQuery(WIDE_SCREEN) ? TALL_CHART_HEIGHT : CHART_HEIGHT;
   const now = Date.now();
   const loading = history.data === undefined;
+  const from = now - RANGES[range] * HOUR_MS;
   const points = (history.data?.data ?? placeholderHistory(now)).points
     .map((point) => ({ at: new Date(point.at), value: point.players }))
-    .filter((point) => point.at.getTime() >= now - RANGES[range] * HOUR_MS);
+    .filter((point) => point.at.getTime() >= from);
   const failure = loadFailure(history, t);
   const rangeName = t(`overview.players.ranges.${range}`);
 
@@ -69,6 +70,7 @@ export function PlayersCard({ history }: PlayersCardProps) {
           <TimeSeriesChart
             label={t("overview.players.chart", { range: rangeName })}
             series={[{ name: t("overview.players.series"), points }]}
+            period={[new Date(from), new Date(now)]}
             height={height}
             formatValue={format.number}
             formatTime={format.clock}

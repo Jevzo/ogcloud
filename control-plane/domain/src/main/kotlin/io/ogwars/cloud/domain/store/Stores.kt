@@ -58,6 +58,9 @@ interface GroupStore {
         to: UUID,
     ): Boolean
 
+    /** The ids of all groups at one moment, soft-deleted ones included: whatever may still own objects or a volume. */
+    fun allIds(): Set<GroupId>
+
     /** Every soft-deleted group, whatever its deletion time, oldest deletion first. */
     fun findDeleted(): List<DeletedGroup>
 
@@ -176,13 +179,20 @@ interface TemplateVersionStore {
 }
 
 interface NpcStore {
-    fun findAll(): List<Npc>
+    fun findAll(): List<Revisioned<Npc>>
 
-    fun findByGroup(groupId: GroupId): List<Npc>
+    fun findByGroup(groupId: GroupId): List<Revisioned<Npc>>
 
-    fun find(id: UUID): Npc?
+    fun find(id: UUID): Revisioned<Npc>?
 
-    fun save(npc: Npc)
+    /** Adds [npc] unless its id is taken, as when an in-game create is delivered again. */
+    fun create(npc: Npc)
+
+    /** Saves if the stored NPC still has [expectedVersion]; throws [StaleUpdateException] otherwise. */
+    fun update(
+        expectedVersion: Long,
+        npc: Npc,
+    )
 
     fun delete(id: UUID)
 }
@@ -262,9 +272,6 @@ interface RuntimeArtifactStore {
 
 /** Batched deletes for the cleanup loop (D-0043). */
 interface RetentionStore {
-    /** Kinds that have a table yet; credentials join with the API's tables (T-0302). */
-    val kinds: Set<RetentionKind>
-
     /** For dry runs: how many records of [kind] are older than [cutoff]. */
     fun countOlderThan(
         kind: RetentionKind,

@@ -1,9 +1,10 @@
 package io.ogwars.cloud.api.auth.users
 
 import io.ogwars.cloud.api.auth.SignedInLogin
-import io.ogwars.cloud.api.auth.mfa.MAX_PASSKEY_LABEL
 import io.ogwars.cloud.domain.common.REDACTED
 import io.ogwars.cloud.domain.store.Revisioned
+import io.ogwars.cloud.domain.user.AccountNames
+import io.ogwars.cloud.domain.user.PasswordPolicy
 import io.ogwars.cloud.domain.user.WebUser
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
@@ -40,8 +41,11 @@ fun Revisioned<WebUser>.toView(linkedPlayerName: String?) =
     )
 
 data class CreateUserRequest(
+    @field:Schema(minLength = AccountNames.MIN_USERNAME, maxLength = AccountNames.MAX_USERNAME)
     val username: String,
+    @field:Schema(minLength = 1, maxLength = AccountNames.MAX_EMAIL)
     val email: String,
+    @field:Schema(minLength = PasswordPolicy.MIN_LENGTH)
     val password: String,
     val roleId: String,
 ) {
@@ -49,7 +53,9 @@ data class CreateUserRequest(
 }
 
 data class UpdateUserRequest(
+    @field:Schema(minLength = AccountNames.MIN_USERNAME, maxLength = AccountNames.MAX_USERNAME)
     val username: String,
+    @field:Schema(minLength = 1, maxLength = AccountNames.MAX_EMAIL)
     val email: String,
     val roleId: String,
     val enabled: Boolean,
@@ -57,6 +63,7 @@ data class UpdateUserRequest(
 )
 
 data class PasswordRequest(
+    @field:Schema(minLength = PasswordPolicy.MIN_LENGTH)
     val password: String,
 ) {
     override fun toString() = "PasswordRequest(password=$REDACTED)"
@@ -64,6 +71,7 @@ data class PasswordRequest(
 
 data class ChangePasswordRequest(
     val currentPassword: String,
+    @field:Schema(minLength = PasswordPolicy.MIN_LENGTH)
     val newPassword: String,
 ) {
     override fun toString() = "ChangePasswordRequest(currentPassword=$REDACTED, newPassword=$REDACTED)"
@@ -76,13 +84,15 @@ data class MeView(
     val roleId: String,
     /** What the user may do now; empty while a required Minecraft link is missing (D-0094). */
     val permissions: List<String>,
+    /** The network asks for a linked Minecraft account, and the user has none: that is why they may do nothing. */
+    val minecraftLinkMissing: Boolean,
     val linkedPlayerUuid: UUID?,
     val linkedPlayerName: String?,
     val totpEnabled: Boolean,
 )
 
 data class PasskeyRename(
-    @field:Schema(minLength = 1, maxLength = MAX_PASSKEY_LABEL)
+    @field:Schema(minLength = 1, maxLength = AccountNames.MAX_NAME)
     val label: String,
 )
 
@@ -120,8 +130,11 @@ data class SetupStatus(
 
 data class SetupRequest(
     val setupToken: String,
-    val username: String,
+    @field:Schema(minLength = 1, maxLength = AccountNames.MAX_EMAIL)
     val email: String,
+    @field:Schema(minLength = AccountNames.MIN_USERNAME, maxLength = AccountNames.MAX_USERNAME)
+    val username: String,
+    @field:Schema(minLength = PasswordPolicy.MIN_LENGTH)
     val password: String,
 ) {
     override fun toString() = "SetupRequest(setupToken=$REDACTED, username=$username, email=$email, password=$REDACTED)"

@@ -9,6 +9,7 @@ import {
   Badge,
   Button,
   Card,
+  cn,
   columnsFor,
   DataTable,
   EmptyState,
@@ -54,12 +55,13 @@ export function PermissionGroupsPage() {
       columns.columns([
         columns.accessor("settings.name", {
           header: () => t("permissions.columns.name"),
+          meta: { text: "short" },
           cell: (cell) => (
             <span className="flex items-center gap-2">
               <Link
                 to="/permissions/$permissionGroupId"
                 params={{ permissionGroupId: cell.row.original.id }}
-                className={RECORD_LINK}
+                className={cn(RECORD_LINK, "min-w-0 truncate")}
               >
                 {cell.getValue()}
               </Link>

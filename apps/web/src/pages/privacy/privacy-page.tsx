@@ -5,6 +5,8 @@ import {
   Card,
   EmptyState,
   Input,
+  Loading,
+  Note,
   PageHeader,
   Segmented,
 } from "@ogcloud/ui";
@@ -13,6 +15,7 @@ import {
   Eraser,
   FileJson,
   Hourglass,
+  Lock,
   type LucideIcon,
   Trash2,
   UserRound,
@@ -22,12 +25,14 @@ import {
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
+import { useActionName } from "../../audit-action.ts";
 import { TYPING_PAUSE_MS, useDebounced } from "../../debounce.ts";
 import { editorColumns } from "../../editing.tsx";
 import { loadFailure } from "../../errors.ts";
 import { EventItem, EventsCard } from "../../event-item.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
 import { isOwner, useCan } from "../../permissions.ts";
+import { placeholderPlayer } from "../../placeholders.ts";
 import { useEveryUser } from "../users/every-user.ts";
 import { type PrivacySubject, usePrivacyActions } from "./privacy-actions.tsx";
 
@@ -40,6 +45,13 @@ const ERASURE = /\/erasure$/;
 type Privacy = ReturnType<typeof usePrivacyActions>;
 type Kind = PrivacySubject["kind"];
 type Match = PrivacySubject & { detail: string; lastSeenAt?: string };
+
+const PLACEHOLDER_MATCH: Match = {
+  kind: "player",
+  id: placeholderPlayer.uuid,
+  name: placeholderPlayer.name,
+  detail: placeholderPlayer.uuid,
+};
 
 /**
  * Finds a player or a dashboard user to export or erase what OgCloud stores about them, beside what each does, and
@@ -66,8 +78,9 @@ export function PrivacyPage() {
 
 function FindCard({ privacy }: { privacy: Privacy }) {
   const { t } = useTranslation("web");
+  const canReadPlayers = useCan("players:read");
   const canReadUsers = useCan("users:read");
-  const [kind, setKind] = useState<Kind>("player");
+  const [kind, setKind] = useState<Kind>(canReadPlayers ? "player" : "user");
   const [query, setQuery] = useState("");
   const needle = useDebounced(query.trim(), TYPING_PAUSE_MS);
   const players = usePlayerKnown(
@@ -101,6 +114,13 @@ function FindCard({ privacy }: { privacy: Privacy }) {
               owner: isOwner(user),
               detail: user.email,
             }));
+  if (!canReadPlayers && !canReadUsers) {
+    return (
+      <Note tone="info" icon={Lock}>
+        {t("privacy.find.nobody")}
+      </Note>
+    );
+  }
   const search = kind === "player" ? players : users;
   const failure = needle === "" ? undefined : loadFailure(search, t);
   const label =
@@ -110,7 +130,7 @@ function FindCard({ privacy }: { privacy: Privacy }) {
     <Card
       title={t("privacy.find.title")}
       actions={
-        canReadUsers ? (
+        canReadPlayers && canReadUsers ? (
           <Segmented
             size="sm"
             label={t("privacy.find.kind")}
@@ -150,6 +170,12 @@ function FindCard({ privacy }: { privacy: Privacy }) {
                 : t("privacy.noUserDescription")
             }
           />
+        ) : query.trim() !== "" ? (
+          <Loading when>
+            <ul className="flex flex-col">
+              <MatchRow match={PLACEHOLDER_MATCH} privacy={privacy} />
+            </ul>
+          </Loading>
         ) : (
           <EmptyState
             icon={UserRoundSearch}
@@ -173,8 +199,13 @@ function MatchRow({ match, privacy }: { match: Match; privacy: Privacy }) {
         <UserRound size={16} strokeWidth={1.75} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="font-label">{match.name}</span>
-        <span className="truncate font-mono text-meta text-text-3">
+        <span data-skeleton="" className="self-start font-label">
+          {match.name}
+        </span>
+        <span
+          data-skeleton=""
+          className="max-w-full self-start truncate font-mono text-meta text-text-3"
+        >
           {match.detail}
         </span>
       </span>
@@ -191,6 +222,7 @@ function MatchRow({ match, privacy }: { match: Match; privacy: Privacy }) {
         <Button
           size="sm"
           icon={Download}
+          loading={privacy.exporting(match)}
           onClick={() => privacy.exportData(match)}
         >
           {t("privacy.export")}
@@ -228,14 +260,14 @@ function RecentCard() {
 
 function RecentItem({ entry }: { entry: AuditEntryView }) {
   const { t } = useTranslation("web");
+  const nameOf = useActionName();
   // The audit names the request, such as "POST /api/v1/privacy/players/{uuid}/erasure".
   const erased = ERASURE.test(entry.action);
-  const subject = entry.action.includes("/users/") ? "user" : "player";
   return (
     <EventItem
       icon={erased ? Eraser : Download}
       tint={erased ? "bg-danger-soft text-danger" : "bg-info-soft text-info"}
-      title={t(`privacy.recent.${erased ? "erased" : "exported"}.${subject}`)}
+      title={nameOf(entry.action)}
       detail={t("privacy.recent.detail", {
         target: entry.targetId ?? "",
         actor: entry.actor,

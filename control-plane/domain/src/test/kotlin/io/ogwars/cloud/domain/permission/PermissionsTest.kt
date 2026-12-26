@@ -1,6 +1,7 @@
 package io.ogwars.cloud.domain.permission
 
 import io.ogwars.cloud.domain.server.T0
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -10,12 +11,13 @@ class PermissionsTest {
     private val player = UUID.fromString("00000000-0000-0000-0000-000000000001")
 
     @Test
-    fun `groups grant exact nodes, or everything with a wildcard`() {
-        val mod = group(mapOf("ogcloud.admin.server" to "Manage servers"))
+    fun `groups grant their nodes, and are saved only with nodes that can match`() {
+        val mod = group(mapOf("ogcloud.admin.*" to "Manage servers"))
 
         mod.grants("ogcloud.admin.server") shouldBe true
-        mod.grants("ogcloud.admin.group") shouldBe false
-        group(mapOf("*" to "Everything")).grants("anything.at.all") shouldBe true
+        mod.grants("ogcloud.notify") shouldBe false
+        mod.requireValid()
+        shouldThrow<IllegalArgumentException> { group(mapOf("ogcloud*" to "")).requireValid() }
     }
 
     @Test

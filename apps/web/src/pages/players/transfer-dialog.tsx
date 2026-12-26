@@ -7,7 +7,7 @@ import { MoveDialog } from "./move-dialog.tsx";
 interface TransferDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  player: { uuid: string; name: string };
+  player: { uuid: string; name: string; serverId: string | undefined };
   groupIds: readonly string[];
 }
 
@@ -31,6 +31,7 @@ export function TransferDialog({
       description={t("players.transfer.description")}
       submitLabel={t("players.transfer.submit")}
       groupIds={groupIds}
+      fromServerId={player.serverId}
       busy={transfer.isPending}
       onMove={(to) =>
         transfer.mutate(

@@ -25,9 +25,9 @@ export function CopyField({ value, label }: { value: string; label: string }) {
   return (
     <span
       data-skeleton=""
-      className="flex h-control items-center gap-1 rounded-control border border-border bg-surface-2 pr-1 pl-2.5"
+      className="flex min-h-control items-center gap-1 rounded-control border border-border bg-surface-2 py-1 pr-1 pl-2.5"
     >
-      <span className="flex-1 truncate font-mono text-mono text-text-2">
+      <span className="min-w-0 flex-1 break-all font-mono text-mono text-text-2">
         {value}
       </span>
       <Tooltip
@@ -37,7 +37,7 @@ export function CopyField({ value, label }: { value: string; label: string }) {
           type="button"
           aria-label={`${t("actions.copy")} ${label}`}
           onClick={copy}
-          className="grid size-6.5 cursor-pointer place-items-center rounded-[calc(var(--radius-control)-2px)] text-text-2 hover:bg-surface-3"
+          className="grid size-6.5 shrink-0 cursor-pointer place-items-center rounded-[calc(var(--radius-control)-2px)] text-text-2 hover:bg-surface-3"
         >
           {outcome === "copied" ? (
             <Check aria-hidden="true" size={15} />

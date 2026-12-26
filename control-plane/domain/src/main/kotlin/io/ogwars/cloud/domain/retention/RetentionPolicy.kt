@@ -10,9 +10,6 @@ enum class RetentionKind {
     AUDIT_LOG,
     SCALING_LOG,
     FINISHED_JOB,
-
-    /** Tokens, OTPs and push registrations not used for this long. */
-    STALE_CREDENTIAL,
 }
 
 data class RetentionSettings(
@@ -23,7 +20,6 @@ data class RetentionSettings(
             RetentionKind.AUDIT_LOG to Duration.ofDays(90),
             RetentionKind.SCALING_LOG to Duration.ofDays(30),
             RetentionKind.FINISHED_JOB to Duration.ofDays(30),
-            RetentionKind.STALE_CREDENTIAL to Duration.ofDays(30),
         ),
 ) {
     init {

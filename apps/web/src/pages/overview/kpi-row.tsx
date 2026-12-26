@@ -59,7 +59,10 @@ export function KpiRow({ data, history }: KpiRowProps) {
     before === undefined ? undefined : changeOf(now - before, judged);
   const spark = (pick: (point: LoadPointView) => number) => {
     const step = Math.max(1, Math.floor(history.length / SPARK_POINTS));
-    return history.filter((_, index) => index % step === 0).map(pick);
+    // Counted from the newest sample, so the line ends beside the live value.
+    return history
+      .filter((_, index) => (history.length - 1 - index) % step === 0)
+      .map(pick);
   };
   const serverNotes = [
     starting > 0 ? t("overview.kpi.starting", { count: starting }) : null,

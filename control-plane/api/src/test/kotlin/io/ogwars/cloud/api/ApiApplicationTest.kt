@@ -96,10 +96,9 @@ class ApiApplicationTest(
 
     @Test
     fun `the committed OpenAPI contract matches the API`() {
-        GoldenFiles.assertMatches(
-            Path.of("../../contracts/openapi/openapi.yaml"),
-            oauth.get("/api/openapi.yaml").body(),
-        )
+        val contract = oauth.get("/api/openapi.yaml")
+        contract.statusCode() shouldBe OK
+        GoldenFiles.assertMatches(Path.of("../../contracts/openapi/openapi.yaml"), contract.body())
     }
 
     private companion object {

@@ -26,7 +26,9 @@ class BackendListeners(
     @EventHandler(priority = EventPriority.LOWEST)
     fun onHandshake(event: PlayerHandshakeEvent) {
         // Paper fires this cancelled while settings.bungeecord is on (D-0119) and then parses the raw handshake itself,
-        // which accepts any login and keeps the token in the profile; uncancelled, it takes our outcome.
+        // which accepts any login and keeps the token in the profile; uncancelled, it takes our outcome. That stays a
+        // refusal until the token was found good, whatever goes wrong here.
+        event.isFailed = true
         event.isCancelled = false
         when (val verdict = tokens.check(event.originalHandshake)) {
             is HandshakeVerdict.Accepted -> {
@@ -35,11 +37,11 @@ class BackendListeners(
                 event.socketAddressHostname = login.address
                 event.uniqueId = login.uuid
                 event.propertiesJson = login.propertiesJson
+                event.isFailed = false
             }
 
             is HandshakeVerdict.Refused -> {
                 logger.warning("Refused a handshake from ${event.originalSocketAddressHostname}: ${verdict.reason}")
-                event.isFailed = true
                 // The 1.8 API the shared code targets takes only a string, so Paper gets nearest-colour legacy text too.
                 event.failMessage = runtime.messages.text(Message.KICK_LOGIN_FAILED).toLegacy()
             }
@@ -47,8 +49,10 @@ class BackendListeners(
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
-    fun onJoin(event: PlayerJoinEvent) {
-        val player = event.player
+    fun onJoin(event: PlayerJoinEvent) = joined(event.player)
+
+    /** Also for the players who are online already when a `/reload` starts OgCloud again. */
+    fun joined(player: Player) {
         PermissionInjector.inject(player) { p, node ->
             runtime.permissions.decide(p.uniqueId, node, runtime.network.settings.permissionSystemEnabled)
         }

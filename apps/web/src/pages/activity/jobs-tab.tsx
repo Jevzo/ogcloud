@@ -2,7 +2,6 @@ import type { JobView } from "@ogcloud/api-client";
 import { getJobListQueryKey, useJobListHook } from "@ogcloud/api-client/react";
 import {
   Badge,
-  Card,
   columnsFor,
   DataTable,
   EmptyState,
@@ -20,6 +19,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { agoColumn, monoColumn } from "../../columns.tsx";
 import { loadFailure } from "../../errors.ts";
+import { ListCard } from "../../list-page.tsx";
 import { Load } from "../../load.tsx";
 import { LoadMore } from "../../load-more.tsx";
 import { PAGE_SIZE, usePaged } from "../../paged.ts";
@@ -72,7 +72,7 @@ export function JobsTab() {
           ...(cursor === undefined ? {} : { cursor }),
         })
       ).data,
-    RUNNING_REFRESH_MS,
+    { refetchInterval: RUNNING_REFRESH_MS },
   );
 
   const jobColumns = useMemo(
@@ -81,6 +81,7 @@ export function JobsTab() {
         columns.accessor(kindOf, {
           id: "kind",
           header: () => t("activity.jobs.kind"),
+          meta: { text: "short" },
         }),
         columns.accessor("state", {
           header: () => t("groups.columns.state"),
@@ -103,6 +104,7 @@ export function JobsTab() {
         }),
         columns.accessor("message", {
           header: () => t("activity.jobs.message"),
+          meta: { text: "rest" },
           cell: (cell) => (
             <span className="text-text-2">{cell.getValue()}</span>
           ),
@@ -112,6 +114,7 @@ export function JobsTab() {
           "createdBy",
           t("templates.columns.by"),
           (job) => job.createdBy,
+          true,
         ),
         agoColumn(
           columns,
@@ -124,7 +127,7 @@ export function JobsTab() {
   );
 
   return (
-    <Card flush>
+    <ListCard>
       <DataTable
         label={t("activity.tabs.jobs")}
         data={jobs.items}
@@ -133,7 +136,7 @@ export function JobsTab() {
         getRowId={(job) => job.id}
         placeholder={placeholderJob}
         loading={jobs.pending}
-        maxHeight="calc(100vh - 14rem)"
+        fills
         empty={
           <EmptyState
             icon={ListChecks}
@@ -143,6 +146,6 @@ export function JobsTab() {
         }
       />
       <LoadMore paged={jobs} />
-    </Card>
+    </ListCard>
   );
 }

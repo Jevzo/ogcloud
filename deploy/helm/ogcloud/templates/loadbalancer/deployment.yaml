@@ -38,10 +38,18 @@ spec:
               value: {{ join "," .Values.loadbalancer.trustedProxies | quote }}
             - name: OGCLOUD_LB_DRAIN_TIMEOUT
               value: {{ printf "%ds" (int .Values.loadbalancer.drainSeconds) | quote }}
-            {{- range $key, $variable := dict "openPerAddress" "OGCLOUD_LB_MAX_OPEN_PER_IP" "newPerSecond" "OGCLOUD_LB_NEW_PER_SECOND" "newBurst" "OGCLOUD_LB_NEW_BURST" }}
-            {{- with index $.Values.loadbalancer.limits $key }}
-            - name: {{ $variable }}
-              value: {{ . | quote }}
+            {{- $variables := dict
+              "openPerAddress" "OGCLOUD_LB_MAX_OPEN_PER_IP"
+              "newPerSecond" "OGCLOUD_LB_NEW_PER_SECOND"
+              "newBurst" "OGCLOUD_LB_NEW_BURST"
+              "logLevel" "OGCLOUD_LOG_LEVEL"
+              "handshakeTimeout" "OGCLOUD_LB_HANDSHAKE_TIMEOUT"
+              "maxPacketBytes" "OGCLOUD_LB_MAX_PACKET_BYTES"
+              "dialTimeout" "OGCLOUD_LB_DIAL_TIMEOUT"
+              "refreshInterval" "OGCLOUD_LB_REFRESH_INTERVAL" }}
+            {{- with .Values.loadbalancer }}
+            {{- with include "ogcloud.goSettings" (dict "settings" (merge dict .limits .settings) "variables" $variables) }}
+            {{- . | nindent 12 }}
             {{- end }}
             {{- end }}
             {{- if .Values.bedrock.enabled }}

@@ -5,11 +5,13 @@ import io.ogwars.cloud.domain.store.ObjectStore
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.stereotype.Component
 import org.springframework.util.unit.DataSize
+import java.io.IOException
 import java.io.InputStream
 import java.io.PushbackInputStream
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.util.HexFormat
+import java.util.zip.GZIPInputStream
 
 /** `ogcloud.templates.*` */
 @ConfigurationProperties("ogcloud.templates")
@@ -28,14 +30,36 @@ class UploadTooLargeException(
 
 private val ZIP = listOf('P'.code.toByte(), 'K'.code.toByte(), 0x03, 0x04)
 
-/** What an upload must start with, and what the caller is told when it does not. */
+/** What an upload's first [headSize] bytes must be, and what the caller is told when they are not. */
 enum class UploadType(
-    val magic: List<Byte>,
+    val headSize: Int,
     val refusal: String,
+    val accepts: (ByteArray) -> Boolean,
 ) {
-    TEMPLATE(listOf(0x1f, 0x8b.toByte()), "Templates are .tar.gz archives"),
-    MODRINTH_PACK(ZIP, "Modrinth packs are .mrpack files, which are zips"),
-    SERVER_PACK(ZIP, "Server packs are .zip files"),
+    TEMPLATE(TAR_GZ_HEAD, "Templates are .tar.gz archives", ::startsTarGz),
+    MODRINTH_PACK(ZIP.size, "Modrinth packs are .mrpack files, which are zips", { it.toList() == ZIP }),
+    SERVER_PACK(ZIP.size, "Server packs are .zip files", { it.toList() == ZIP }),
+}
+
+/** Enough compressed bytes to read an archive's first block, whatever gzip put before it. */
+private const val TAR_GZ_HEAD = 8_192
+private const val TAR_BLOCK = 512
+private const val TAR_MARK_AT = 257
+private const val TAR_MARK = "ustar"
+
+/**
+ * Whether [head] starts a gzipped tar: any other file would make a STATIC group wipe its volume and then never start.
+ * An empty tar is a block of zeros.
+ */
+private fun startsTarGz(head: ByteArray): Boolean {
+    val block =
+        try {
+            GZIPInputStream(head.inputStream()).readNBytes(TAR_BLOCK)
+        } catch (_: IOException) {
+            return false
+        }
+    if (block.size < TAR_BLOCK) return false
+    return String(block, TAR_MARK_AT, TAR_MARK.length, Charsets.US_ASCII) == TAR_MARK || block.all { it == 0.toByte() }
 }
 
 /** The bytes an upload stored. */
@@ -76,9 +100,9 @@ class Uploads(
         type: UploadType,
         body: InputStream,
     ): InputStream {
-        val stream = PushbackInputStream(body, type.magic.size)
-        val head = stream.readNBytes(type.magic.size)
-        require(head.toList() == type.magic) { type.refusal }
+        val stream = PushbackInputStream(body, type.headSize)
+        val head = stream.readNBytes(type.headSize)
+        require(type.accepts(head)) { type.refusal }
         stream.unread(head)
         return stream
     }

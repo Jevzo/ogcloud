@@ -9,9 +9,10 @@ import type { FormEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { focusFirstInvalid } from "./check.tsx";
 import { useFailureToast } from "./errors.ts";
-import { versionOf } from "./form.tsx";
+import type { Versioned } from "./form.tsx";
 import { HttpStatus, statusOf } from "./http.ts";
 import { LeaveGuard } from "./leave-guard.tsx";
+import { invalidatePaths } from "./queries.ts";
 
 interface EditGuardProps {
   changes: number;
@@ -49,7 +50,7 @@ interface SaveOutcome<V> {
  * stale (409, D-0069): then it offers a reload that shows the newer state, keeping nothing of the edits silently
  * (D-0210). The API answers 409 for other conflicts too, such as a name already taken.
  */
-function useSaveFailure<V extends object>(
+function useSaveFailure<V extends Versioned>(
   readLatest: () => Promise<V | undefined>,
 ): SaveOutcome<V>["onFailed"] {
   const { t } = useTranslation("web");
@@ -58,7 +59,7 @@ function useSaveFailure<V extends object>(
   return async (error, base, showLatest) => {
     const latest =
       statusOf(error) === HttpStatus.CONFLICT ? await readLatest() : undefined;
-    if (latest === undefined || versionOf(latest) === versionOf(base)) {
+    if (latest === undefined || latest.version === base.version) {
       failed(error);
       return;
     }
@@ -74,7 +75,7 @@ function useSaveFailure<V extends object>(
 }
 
 /** The outcomes of a save whose subject the page reads under `queryKey`; `find` picks it out of what was read. */
-function useSaveOutcome<D, V extends object>(
+function useSaveOutcome<D, V extends Versioned>(
   queryKey: QueryKey,
   find: (data: D) => V | undefined,
   keep: (client: QueryClient, saved: { data: V }) => void,
@@ -96,19 +97,26 @@ function useSaveOutcome<D, V extends object>(
   };
 }
 
-/** A detail page's save outcomes: it shows the API's answer at once. */
-export function useDetailSave<V extends object>(
+/** A detail page's save outcomes: it shows the API's answer at once, and what is read under `listPath` reads again. */
+export function useDetailSave<V extends Versioned>(
   queryKey: QueryKey,
+  listPath?: string,
 ): SaveOutcome<V> {
   return useSaveOutcome<V, V>(
     queryKey,
     (view) => view,
-    (client, saved) => client.setQueryData(queryKey, saved),
+    (client, saved) => {
+      // An answer still on its way was read before the save, and would bring the old values back.
+      void client.cancelQueries({ queryKey }).then(() => {
+        client.setQueryData(queryKey, saved);
+        if (listPath !== undefined) void invalidatePaths(client, [listPath]);
+      });
+    },
   );
 }
 
 /** The save outcomes of a page that finds its subject in a list: the list reads again either way. */
-export function useListSave<V extends object>(
+export function useListSave<V extends Versioned>(
   queryKey: QueryKey,
   isSubject: (candidate: V) => boolean,
 ): SaveOutcome<V> {
@@ -210,6 +218,19 @@ export function EditorForm({
       </form>
       <div className={editorAside}>{aside}</div>
     </div>
+  );
+}
+
+/** Asks before a create page's filled form is lost (D-0332); `filled` is asked as somebody is about to leave. */
+export function CreateGuard({ filled }: { filled: () => boolean }) {
+  const { t } = useTranslation("web");
+  return (
+    <LeaveGuard
+      when={filled}
+      title={t("editing.createLeaveTitle")}
+      description={t("editing.createLeaveDescription")}
+      confirmLabel={t("editing.createLeave")}
+    />
   );
 }
 

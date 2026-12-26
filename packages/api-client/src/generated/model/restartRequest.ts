@@ -6,6 +6,9 @@
  */
 
 export interface RestartRequest {
-  /** @nullable */
+  /**
+     * @minimum 1
+     * @nullable
+     */
   batchSize?: number | null;
 }

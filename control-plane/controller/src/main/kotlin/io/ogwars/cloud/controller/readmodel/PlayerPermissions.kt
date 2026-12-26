@@ -2,6 +2,7 @@ package io.ogwars.cloud.controller.readmodel
 
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.player.Player
+import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.PermissionGroupStore
 import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.ReadModelKind
@@ -25,11 +26,7 @@ class PlayerPermissions(
     }
 
     fun publish(player: Player) {
-        readModels.put(
-            ReadModelKind.PLAYER_PROFILE,
-            player.uuid.toString(),
-            ReadModelMessages.playerProfile(player).toByteArray(),
-        )
+        readModels.writeProfile(ReadModelMessages.playerProfile(player))
         if (updateSession(
                 player,
             )
@@ -38,19 +35,16 @@ class PlayerPermissions(
         }
     }
 
-    /** A resync: rewrites a profile that differs and tells the proxy about a rank the session lacks (D-0100). */
-    fun resync(playerUuid: UUID) {
-        val write = ReadModelWrite.of(readModels, ReadModelKind.PLAYER_PROFILE, playerUuid.toString(), resync = true)
-        val player = players.find(playerUuid) ?: return
-        readModels.write(
-            ReadModelKind.PLAYER_PROFILE,
-            playerUuid.toString(),
-            ReadModelMessages.playerProfile(player).toByteArray(),
-            write,
-        )
-        val session = sessions.get(playerUuid)?.value ?: return
+    /** A resync: writes the profile again and tells the proxy about a rank the session lacks (D-0100). */
+    fun resync(session: PlayerSession) {
+        val id = session.playerUuid.toString()
+        val stored = readModels.get(ReadModelKind.PLAYER_PROFILE, id)
+        val player = players.find(session.playerUuid) ?: return
+        // Written also when it is the same, which keeps an online player's profile from expiring.
+        val current = ReadModelMessages.playerProfile(player).toByteArray()
+        readModels.replace(ReadModelKind.PLAYER_PROFILE, id, stored, current)
         if (session.rankVersion < player.rankVersion && updateSession(player)) {
-            broadcasts.playerPermissions(player.uuid.toString(), player.rank.groupId, player.rankVersion)
+            broadcasts.playerPermissions(id, player.rank.groupId, player.rankVersion)
         }
     }
 

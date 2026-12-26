@@ -45,15 +45,19 @@ D-0254). */}}
 {{- end }}
 {{- end -}}
 
+{{- define "ogcloud.np.coreDns" -}}
+- namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: kube-system
+  podSelector:
+    matchLabels:
+      k8s-app: kube-dns
+{{- end -}}
+
 {{/* Egress to CoreDNS, which every pod needs. */}}
 {{- define "ogcloud.np.dns" -}}
 - to:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: kube-system
-      podSelector:
-        matchLabels:
-          k8s-app: kube-dns
+    {{- include "ogcloud.np.coreDns" . | nindent 4 }}
   ports:
     - {protocol: UDP, port: 53}
     - {protocol: TCP, port: 53}
@@ -145,6 +149,49 @@ any public address, since a public S3 such as Hetzner Object Storage has none fi
   ports:
     - {protocol: TCP, port: {{ .port }}}
 {{- end }}
+{{- end -}}
+
+{{/* A whole namespace of the platform's, up to its first ingress rule, which admits its own pods; the caller adds more
+rules and the egress ones: (dict "root" $ "namespace" name). */}}
+{{- define "ogcloud.np.closed" -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ogcloud-platform
+  namespace: {{ .namespace }}
+  labels:
+    {{- include "ogcloud.labels" .root | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: {}
+{{- end -}}
+
+{{- define "ogcloud.np.closedEgress" -}}
+- to:
+    - podSelector: {}
+{{ include "ogcloud.np.dns" . }}
+{{- include "ogcloud.np.apiServer" . }}
+{{- end -}}
+
+{{/* Ingress from every address to some ports: a list of them. */}}
+{{- define "ogcloud.np.anyone" -}}
+- ports:
+    {{- range . }}
+    - {protocol: TCP, port: {{ . }}}
+    {{- end }}
+{{- end -}}
+
+{{/* Pods of the release, seen from another namespace, by one label: (dict "root" $ "label" "name: value"). */}}
+{{- define "ogcloud.np.releasePods" -}}
+- namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: {{ .root.Release.Namespace }}
+  podSelector:
+    matchLabels:
+      {{ .label }}
 {{- end -}}
 
 {{/* Egress from game pods to the gateway in the release namespace. */}}

@@ -53,6 +53,9 @@ interface SessionStore {
 
     fun get(playerUuid: UUID): Revisioned<PlayerSession>?
 
+    /** The sessions of those among [playerUuids] who are online. */
+    fun findAll(playerUuids: Collection<UUID>): Map<UUID, PlayerSession>
+
     fun findByName(name: String): Revisioned<PlayerSession>?
 
     fun compareAndSet(
@@ -62,6 +65,15 @@ interface SessionStore {
 
     /** Removes the session only if it is still the one read; a reconnect in between keeps the new one. */
     fun remove(session: Revisioned<PlayerSession>): Boolean
+
+    /** Remembers for a few minutes when the player left. */
+    fun markLeft(
+        playerUuid: UUID,
+        at: Instant,
+    )
+
+    /** When the player last left, if that was in the last few minutes. */
+    fun leftAt(playerUuid: UUID): Instant?
 
     fun onlinePlayers(): Set<UUID>
 
@@ -73,7 +85,20 @@ interface SessionStore {
     ): List<PlayerSession>
 }
 
-/** Mutual exclusion across replicas, e.g. for restarts or the permission re-enable sync. */
+/** The sessions of all online players, read in pages. */
+fun SessionStore.allOnline(): Sequence<PlayerSession> =
+    sequence {
+        var after: UUID? = null
+        do {
+            val page = listOnline(after, ONLINE_PAGE)
+            yieldAll(page)
+            after = page.lastOrNull()?.playerUuid
+        } while (page.size == ONLINE_PAGE)
+    }
+
+private const val ONLINE_PAGE = 500
+
+/** Mutual exclusion across replicas, as for the cleanup of expired logins. */
 interface LockManager {
     /** Returns the lock, or null when someone else holds it. */
     fun tryAcquire(
@@ -166,7 +191,10 @@ interface LoadHistoryStore {
     fun since(from: Instant): List<LoadSample>
 }
 
-/** Encoded read models the gateway and load balancer serve from (D-0007); the controller writes them. */
+/**
+ * Encoded read models the gateway and load balancer serve from (D-0007); the controller writes them. Player profiles
+ * expire a day after they were last written, everything else stays.
+ */
 interface ReadModelStore {
     fun put(
         kind: ReadModelKind,

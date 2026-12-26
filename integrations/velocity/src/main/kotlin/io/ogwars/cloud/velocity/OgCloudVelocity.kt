@@ -71,8 +71,6 @@ class OgCloudVelocity
                     pod.connection::session,
                 )
 
-            @Volatile
-            private var displayName = identity.serverId
             private var tablist: ScheduledTask? = null
 
             @OptIn(OgCloudInternalApi::class)
@@ -86,22 +84,13 @@ class OgCloudVelocity
                         .plugin(this@OgCloudVelocity)
                         .build()
                 proxy.commandManager.register(meta, OgCloudCommand(runtime.commands))
-                val updater = TablistUpdater(proxy, runtime) { displayName }
+                val updater = TablistUpdater(proxy, runtime)
                 tablist =
                     proxy.scheduler
                         .buildTask(this@OgCloudVelocity, Runnable { updater.refresh() })
                         .repeat(TABLIST_SECONDS, TimeUnit.SECONDS)
                         .schedule()
                 runtime.start()
-                runtime.api.onReady {
-                    runtime.queries.server(identity.serverId).whenComplete { info, error ->
-                        if (error != null) {
-                            log.log(System.Logger.Level.WARNING, "Could not look up this proxy's display name", error)
-                        } else if (info != null) {
-                            displayName = info.displayName
-                        }
-                    }
-                }
             }
 
             @OptIn(OgCloudInternalApi::class)

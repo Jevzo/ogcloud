@@ -6,7 +6,9 @@ import io.ogwars.cloud.apitest.OAuthHttp
 import io.ogwars.cloud.apitest.TestUsers
 import io.ogwars.cloud.contracts.events.v1.ConfigChanged
 import io.ogwars.cloud.domain.permission.PlayerRank
+import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.PlayerStore
+import io.ogwars.cloud.domain.store.SessionStore
 import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.BuiltInRole
 import io.ogwars.cloud.messaging.KafkaTopics
@@ -28,6 +30,7 @@ class PermissionGroupsTest(
     @Autowired users: WebUserStore,
     @Autowired passwords: PasswordEncoder,
     @Autowired private val players: PlayerStore,
+    @Autowired private val sessions: SessionStore,
     @Value("\${ogcloud.kafka.bootstrap-servers}") kafka: String,
 ) {
     private val oauth = OAuthHttp(port)
@@ -95,12 +98,18 @@ class PermissionGroupsTest(
         val id = groupId()
         oauth.call("POST", GROUPS, admin, create(id))
         val holder = UUID.randomUUID()
-        players.recordSeen(holder, "Holder${holder.toString().take(4)}", Instant.now(), PlayerRank(holder, id, null))
+        val name = "Holder${holder.toString().take(4)}"
+        players.recordSeen(holder, name, Instant.now(), PlayerRank(holder, id, null))
+        sessions.put(PlayerSession(holder, name, UUID.randomUUID(), null, id, 0, Instant.now()))
 
         oauth.call("DELETE", "$GROUPS/$id", admin).statusCode() shouldBe NO_CONTENT
 
         players.find(holder)?.rank?.groupId shouldBe "default"
         oauth.call("GET", "$GROUPS/$id", admin).statusCode() shouldBe NOT_FOUND
+        // Online, so the servers learn of it at once.
+        probe.received(KafkaTopics.CONFIG_CHANGED) {
+            ConfigChanged.parseFrom(it).playerRank.playerUuid == holder.toString()
+        } shouldBe true
     }
 
     @Test

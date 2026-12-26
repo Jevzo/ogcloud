@@ -10,7 +10,6 @@ import com.velocitypowered.api.proxy.ProxyServer
 internal class TablistUpdater(
     private val proxy: ProxyServer,
     private val runtime: ProxyRuntime,
-    private val proxyName: () -> String,
 ) {
     @Volatile
     private var shown = false
@@ -33,7 +32,7 @@ internal class TablistUpdater(
                 TablistValues(
                     server = backend?.displayName ?: serverId.orEmpty(),
                     group = backend?.groupId.orEmpty(),
-                    proxy = proxyName(),
+                    proxy = runtime.displayName,
                     onlinePlayers = online,
                     maxPlayers = settings.maxPlayers,
                     ping = player.ping,

@@ -52,6 +52,11 @@ class AutoscalerTest {
             decide(empty, paused = true).shouldBeEmpty()
             decide(empty, lastScaledAt = T0.minusSeconds(60)) shouldContainExactly List(2) { Start(MIN_ONLINE) }
         }
+
+        @Test
+        fun `a group that wants hundreds of servers gets them in rounds`() {
+            decide(group(scaling = scaling(min = 300, max = 400))) shouldContainExactly List(50) { Start(MIN_ONLINE) }
+        }
     }
 
     @Nested

@@ -65,6 +65,7 @@ enum class Message(
     PLAYER_LIST_ENTRY("player.list.entry", "player", "server"),
     PLAYER_TRANSFERRING("player.transferring", "player", "target"),
     TARGET_NOT_FOUND("target.not-found", "target"),
+    TARGET_PROXY("target.proxy", "target"),
     NETWORK_INFO_HEADER("network.info.header"),
     NETWORK_INFO_MAINTENANCE("network.info.maintenance", "maintenance"),
     NETWORK_INFO_MAX_PLAYERS("network.info.max-players", "max"),

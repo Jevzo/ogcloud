@@ -1,9 +1,11 @@
 package io.ogwars.cloud.api.link
 
 import io.ogwars.cloud.contracts.events.v1.PlayerActivity
+import io.ogwars.cloud.contracts.isPlayerName
 import io.ogwars.cloud.messaging.KafkaComponents
 import io.ogwars.cloud.messaging.KafkaTopics
 import io.ogwars.cloud.messaging.ListenerContainers
+import io.ogwars.cloud.messaging.NonRetryableEventException
 import io.ogwars.cloud.messaging.protobufContainer
 import io.ogwars.cloud.messaging.toUuid
 import org.springframework.kafka.core.KafkaTemplate
@@ -24,12 +26,10 @@ class UsernameSync(
         )
 
     private fun handle(activity: PlayerActivity) {
-        if (activity.hasConnected()) {
-            links.syncUsername(
-                activity.playerUuid.toUuid("player_uuid"),
-                activity.connected.playerName,
-            )
-        }
+        if (!activity.hasConnected()) return
+        val name = activity.connected.playerName
+        if (!isPlayerName(name)) throw NonRetryableEventException("No player is called '$name'")
+        links.syncUsername(activity.playerUuid.toUuid("player_uuid"), name)
     }
 
     private companion object {

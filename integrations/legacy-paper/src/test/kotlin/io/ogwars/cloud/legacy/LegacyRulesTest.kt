@@ -16,6 +16,7 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.slot
+import io.mockk.verify
 import org.bukkit.Server
 import org.bukkit.entity.Player
 import org.bukkit.event.player.AsyncPlayerChatEvent
@@ -33,6 +34,7 @@ class LegacyRulesTest {
             every { uniqueId } returns UUID.randomUUID()
             every { name } returns "Steve"
         }
+    private val mainBoard = mockk<Scoreboard>()
     private val admins =
         PermissionGroup
             .newBuilder()
@@ -57,9 +59,35 @@ class LegacyRulesTest {
                 every { getEntryTeam("Steve") } returns null
                 every { getTeam("0100admin") } returns team
             }
-        every { steve.scoreboard } returns board
-        ScoreboardTeams(mockk()).place(steve, "Steve", "0100admin", RichText.parseValid(tabPrefix), nameColor)
+        teamsOn(board).place(steve, "Steve", "0100admin", RichText.parseValid(tabPrefix), nameColor)
         return prefix.captured
+    }
+
+    /** Steve's teams, opened on [board]. */
+    private fun teamsOn(board: Scoreboard): ScoreboardTeams {
+        val server = mockk<Server>()
+        every { server.scoreboardManager.newScoreboard } returns board
+        every { server.scoreboardManager.mainScoreboard } returns mainBoard
+        every { steve.scoreboard = any() } answers { every { steve.scoreboard } returns firstArg() }
+        return ScoreboardTeams(server).apply { open(steve) }
+    }
+
+    @Test
+    fun `a board that a plugin gave the player is left alone`() {
+        val ours = mockk<Scoreboard>()
+        val game = mockk<Scoreboard>()
+        every { ours.getEntryTeam("Steve")?.removeEntry("Steve") } returns true
+        val teams = teamsOn(ours)
+        steve.scoreboard = game
+
+        teams.leave(steve, "Steve")
+        teams.close(steve)
+
+        verify(exactly = 0) { game.getEntryTeam(any()) }
+        steve.scoreboard shouldBe game
+        teams.open(steve)
+        teams.close(steve)
+        steve.scoreboard shouldBe mainBoard
     }
 
     @Test

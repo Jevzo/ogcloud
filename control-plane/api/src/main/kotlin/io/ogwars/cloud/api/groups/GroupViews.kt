@@ -1,7 +1,9 @@
 package io.ogwars.cloud.api.groups
 
+import io.ogwars.cloud.domain.common.KubernetesQuantity
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.group.GroupLimits
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.ImageOverride
 import io.ogwars.cloud.domain.group.ResourceSpec
@@ -14,12 +16,19 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
+// Bounds in the contract let the forms mark a field before anything is sent; the domain checks them again (D-0331).
 data class ScalingView(
+    @field:Schema(minimum = "0", maximum = MAX_SERVERS)
     val minOnline: Int,
+    @field:Schema(minimum = "0", maximum = MAX_SERVERS)
     val maxInstances: Int,
+    @field:Schema(minimum = "1")
     val playersPerServer: Int,
+    @field:Schema(minimum = "0", maximum = "1")
     val scaleUpThreshold: Double,
+    @field:Schema(minimum = "0", maximum = "1")
     val scaleDownThreshold: Double,
+    @field:Schema(minimum = "0", maximum = MAX_WAIT)
     val cooldownSeconds: Long,
 ) {
     fun toDomain() =
@@ -33,10 +42,17 @@ data class ScalingView(
         )
 }
 
+private const val MAX_SERVERS = "${GroupLimits.MAX_SERVERS}"
+private const val MAX_WAIT = "${GroupLimits.MAX_WAIT_SECONDS}"
+
 data class ResourcesView(
+    @field:Schema(pattern = KubernetesQuantity.PATTERN)
     val memoryRequest: String,
+    @field:Schema(pattern = KubernetesQuantity.PATTERN)
     val memoryLimit: String,
+    @field:Schema(pattern = KubernetesQuantity.PATTERN)
     val cpuRequest: String,
+    @field:Schema(pattern = KubernetesQuantity.PATTERN)
     val cpuLimit: String?,
 ) {
     fun toDomain() = ResourceSpec(memoryRequest, memoryLimit, cpuRequest, cpuLimit)
@@ -53,11 +69,13 @@ data class ImageView(
 data class GroupSettings(
     val profileId: String,
     val scaling: ScalingView,
+    @field:Schema(minimum = "0", maximum = MAX_WAIT)
     val drainTimeoutSeconds: Long,
     val maintenance: Boolean,
     val resources: ResourcesView,
     val jvmFlags: String,
     val image: ImageView?,
+    @field:Schema(pattern = KubernetesQuantity.PATTERN)
     val storageSize: String?,
 )
 
@@ -94,6 +112,7 @@ data class DeletedGroupView(
 
 data class RestartRequest(
     /** Servers replaced at once; the controller's default when absent. */
+    @field:Schema(minimum = "1")
     val batchSize: Int?,
 )
 

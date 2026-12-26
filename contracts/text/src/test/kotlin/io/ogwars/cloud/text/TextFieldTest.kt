@@ -54,6 +54,26 @@ class TextFieldTest {
     }
 
     @Test
+    fun `control characters are refused, line breaks are not`() {
+        TextField.MOTD.validate("two\nlines").shouldBeEmpty()
+        TextField.NPC_TITLE.validate("Shop\u0000") shouldBe
+            listOf(TextError(TextErrorCode.CONTROL_CHARACTER, 4, 1, "control character U+0000"))
+    }
+
+    // Clients show a server whose answer is too long as unreachable.
+    @Test
+    fun `a server-list text may not take more than clients read`() {
+        val rainbow = "<rainbow>" + "a".repeat(1_000)
+
+        TextField.MOTD.validate("<rainbow>" + "a".repeat(300)).shouldBeEmpty()
+        TextField.MOTD.validate(rainbow) shouldBe
+            listOf(
+                TextError(TextErrorCode.TOO_LONG, 0, rainbow.length, "too many colour changes for the server list"),
+            )
+        TextField.TABLIST_HEADER.validate(rainbow).shouldBeEmpty()
+    }
+
+    @Test
     fun `a text holds at most the limit`() {
         TextField.MOTD.validate("a".repeat(TextField.MAX_LENGTH)).shouldBeEmpty()
         TextField.MOTD.validate("<red>".repeat(TextField.MAX_LENGTH)) shouldBe

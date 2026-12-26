@@ -14,6 +14,9 @@ import (
 // retention (D-0186).
 const markPrefix = "templates-gone/"
 
+// namedFailures is how many archives that could not be copied an error names.
+const namedFailures = 5
+
 // restoredPrefix holds, in the target, one empty object per restored cluster, named like its PostgreSQL's archive.
 const restoredPrefix = "templates-restored/"
 
@@ -37,12 +40,9 @@ func BackUp(ctx context.Context, data, target *Bucket, now time.Time, retention 
 	}
 	plan, lost := PlanBackup(source, copies, marks, now, retention)
 	var result Result
-	if err := copyAll(ctx, plan.Copy, data, target); err != nil {
-		return result, errors.Join(lost, err)
-	}
-	result.Copied = len(plan.Copy)
-	if lost != nil {
-		return result, lost
+	result.Copied, err = copyAll(ctx, plan.Copy, data, target)
+	if err := errors.Join(lost, err); err != nil {
+		return result, err
 	}
 	if err := target.putEmpty(ctx, markKeys(plan.Mark)); err != nil {
 		return result, err
@@ -64,10 +64,11 @@ func Restore(ctx context.Context, target, data *Bucket, restoredAs string) (Resu
 		return Result{}, err
 	}
 	plan := PlanRestore(copies, present)
-	if err := copyAll(ctx, plan.Copy, target, data); err != nil {
-		return Result{}, err
+	copied, err := copyAll(ctx, plan.Copy, target, data)
+	result := Result{Copied: copied}
+	if err != nil {
+		return result, err
 	}
-	result := Result{Copied: len(plan.Copy)}
 	if err := data.putEmpty(ctx, []string{templateobjects.RestoredMark}); err != nil || restoredAs == "" {
 		return result, err
 	}
@@ -126,11 +127,25 @@ func markKeys(keys []string) []string {
 	return marks
 }
 
-func copyAll(ctx context.Context, keys []string, from, to *Bucket) error {
-	for index, key := range keys {
-		if err := from.copyTo(ctx, key, to); err != nil {
-			return fmt.Errorf("after %d of %d archives: %w", index, len(keys), err)
+// copyAll returns how many archives it copied. It goes on past one that cannot be copied, so that one never keeps the
+// others from being backed up.
+func copyAll(ctx context.Context, keys []string, from, to *Bucket) (int, error) {
+	copied := 0
+	var failures []error
+	for _, key := range keys {
+		if ctx.Err() != nil {
+			failures = append(failures, ctx.Err())
+			break
 		}
+		if err := from.copyTo(ctx, key, to); err != nil {
+			failures = append(failures, err)
+			continue
+		}
+		copied++
 	}
-	return nil
+	if len(failures) == 0 {
+		return copied, nil
+	}
+	reasons := errors.Join(failures[:min(len(failures), namedFailures)]...)
+	return copied, fmt.Errorf("%d of %d archives copied: %w", copied, len(keys), reasons)
 }

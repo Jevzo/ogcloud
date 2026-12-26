@@ -15,7 +15,8 @@ namespaces:
 # node leaves a majority, and the services leave a dead node after 1 minute instead of 5.
 platformNodes: 1
 
-# Ordered platform > proxies > default group > game (D-0056).
+# Ordered platform > proxies > default group > game (D-0056). Kubernetes never changes the value of a class that exists,
+# so these are fixed with the first install.
 priorityClasses:
   platform:
     name: ogcloud-platform
@@ -55,7 +56,8 @@ minecraft:
   # accounts (D-0162); anyone could then join under any name.
   proxyOnlineMode: true
 
-# Image prefixes a group may run instead of its runtime profile's image; empty forbids overrides (T-0306).
+# Image prefixes a group may run instead of its runtime profile's image; empty forbids overrides (T-0306). Each ends
+# with /, : or @, since ghcr.io/me would also admit ghcr.io/me-too.
 allowedImagePrefixes: []
 
 # Image pull Secrets such an image may name; the operator creates them in the game servers' namespace (D-0327).
@@ -181,8 +183,6 @@ seaweedfs:
         cpu: 100m
         memory: 256Mi
       limits:
-        # Unset the subchart's CPU limit, as for every other workload.
-        cpu: null
         memory: 1Gi
 
 # NetworkPolicies (D-0154): everything is denied unless a workload uses it.
@@ -194,7 +194,10 @@ networkPolicies:
     strimzi: strimzi
     cloudnativePg: cnpg-system
     secretsOperator: infisical-operator
-  # Where the Kubernetes API server answers; narrow the CIDRs where its addresses are known.
+  # Closes those namespaces and cert-manager's too: their pods reach only what OgCloud needs them for (D-0337). Turn it
+  # off where other software uses them as well.
+  platformNamespaces: true
+  # Where the Kubernetes API server answers, and with monitoring the nodes too; narrow the CIDRs to those addresses.
   apiServer:
     cidrs: [0.0.0.0/0, "::/0"]
     ports: [443, 6443]
@@ -205,7 +208,7 @@ networkPolicies:
   mojang: true
 
 # The monitoring stack from platform-deps.yaml (D-0025): off on minikube, on for Hetzner. With it, the services
-# send traces to Tempo; Prometheus scrapes their metrics through ServiceMonitors (T-0603).
+# send traces to Tempo; Prometheus scrapes their metrics through PodMonitors (T-0603).
 monitoring:
   enabled: false
   otlpEndpoint: http://tempo.monitoring.svc:4318/v1/traces
@@ -297,6 +300,8 @@ controller:
     staticStorageClass: ""
     # The tainted game node pool on Hetzner (D-0047): nodeLabel, nodeLabelValue, taintKey, taintValue.
     gamePool: null
+    # What the template loader and the agent of servers started from now on log: debug, info, warn or error.
+    loaderLogLevel: info
   lifecycle:
     # How long a server may stay in a state, e.g. starting: 5m (D-0179): requested, preparing, starting, heartbeat,
     # stopping, transferGrace. Unset ones keep the controller's defaults.
@@ -316,6 +321,9 @@ gateway:
       memory: 256Mi
     limits:
       memory: 512Mi
+  # Unset ones keep the gateway's defaults: logLevel (info), helloTimeout (10s), deliveryTimeout (30s), pushTimeout (15m),
+  # arrivalPoll (200ms), queueSize (256 messages per session), presignExpiry (15m).
+  settings: {}
 
 loadbalancer:
   replicas: 2
@@ -345,6 +353,9 @@ loadbalancer:
   # A pod that is replaced takes nobody new and keeps its players for at most this long (D-0321). Draining a node waits
   # for them too.
   drainSeconds: 3600
+  # Unset ones keep the load balancer's defaults: logLevel (info), handshakeTimeout (5s) and maxPacketBytes (4096) for what
+  # a client sends before it is routed (D-0118), dialTimeout (3s), refreshInterval (2s).
+  settings: {}
 
 # Bedrock players (D-0283, D-0286). They join over TCP 19132 at the load balancer and play over UDP straight at a Geyser's
 # node; Geyser logs in to the proxies, where Floodgate knows its key. Turning it on or off replaces the proxies.
@@ -405,6 +416,8 @@ backup:
       limits:
         # Archives are copied in 16 MiB parts, one at a time.
         memory: 128Mi
+    # Unset ones keep the command's defaults: logLevel (info), timeout (2h) for one run.
+    settings: {}
 
 # Restores a backup into a fresh install (T-0607): PostgreSQL from the server name it was archived under, then the
 # template archives. Apply the exported bootstrap state (mise run backup:restore-root-key) before installing.
@@ -422,7 +435,6 @@ retention:
   auditLog: 90d
   scalingLog: 30d
   finishedJobs: 30d
-  staleCredentials: 30d
   # PostgreSQL backups and template copies (D-0043).
   backups: 14d
   # Finished bootstrap Jobs are removed after this many seconds.
@@ -473,6 +485,7 @@ bootstrap:
       memory: 64Mi
     limits:
       memory: 128Mi
+  logLevel: info
   # The seed (D-0114) is no value, so Helm's release history never holds it (D-0188): the installer applies the
   # Secret ogcloud-seed in the release namespace, with INFISICAL_ADMIN_EMAIL and INFISICAL_ADMIN_PASSWORD for
   # Infisical's super-admin and whatever else to import into Infisical's /seed folder; bootstrap deletes it after

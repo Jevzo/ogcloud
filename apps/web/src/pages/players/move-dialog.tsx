@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionDialog, useOnOpen } from "../../action-dialog.tsx";
 import { CheckedField } from "../../check.tsx";
+import { useCan } from "../../permissions.ts";
 import { GroupSelectField } from "../groups/group-select-field.tsx";
 
 type Target = "group" | "server";
@@ -19,7 +20,7 @@ interface MoveDialogProps {
   submitLabel: string;
   groupIds: readonly string[];
   /** The server the players leave, which is no destination. */
-  fromServerId?: string;
+  fromServerId?: string | undefined;
   busy: boolean;
   /** `name` is the destination's, for telling where they went. */
   onMove: (to: Destination, name: string) => void;
@@ -38,8 +39,12 @@ export function MoveDialog({
   onMove,
 }: MoveDialogProps) {
   const { t } = useTranslation("web");
+  const canPickServer = useCan("servers:read");
   // Players can only join a running backend.
-  const servers = useServerList({ state: "RUNNING" }).data?.data.filter(
+  const servers = useServerList(
+    { state: "RUNNING" },
+    { query: { enabled: canPickServer && open } },
+  ).data?.data.filter(
     (server) => server.groupType !== "PROXY" && server.id !== fromServerId,
   );
   const [target, setTarget] = useState<Target>("group");
@@ -76,15 +81,17 @@ export function MoveDialog({
       }}
       busy={busy}
     >
-      <Segmented
-        label={t("players.transfer.to")}
-        options={[
-          { value: "group", label: t("players.transfer.group") },
-          { value: "server", label: t("players.transfer.server") },
-        ]}
-        value={target}
-        onValueChange={setTarget}
-      />
+      {canPickServer ? (
+        <Segmented
+          label={t("players.transfer.to")}
+          options={[
+            { value: "group", label: t("players.transfer.group") },
+            { value: "server", label: t("players.transfer.server") },
+          ]}
+          value={target}
+          onValueChange={setTarget}
+        />
+      ) : null}
       {target === "group" ? (
         <GroupSelectField
           name="destination"

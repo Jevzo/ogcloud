@@ -1,6 +1,8 @@
 package gateway
 
 import (
+	"maps"
+	"slices"
 	"sync"
 	"time"
 )
@@ -23,17 +25,33 @@ type pendingDelivery struct {
 
 // pendingDeliveries are the deliveries a node has not answered yet.
 type pendingDeliveries struct {
-	mu   sync.Mutex
-	byID map[string]pendingDelivery
+	mu     sync.Mutex
+	byID   map[string]pendingDelivery
+	closed bool
 }
 
-func (p *pendingDeliveries) add(delivery pendingDelivery) {
+// add is false once the session ended: nobody will answer.
+func (p *pendingDeliveries) add(delivery pendingDelivery) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.closed {
+		return false
+	}
 	if p.byID == nil {
 		p.byID = map[string]pendingDelivery{}
 	}
 	p.byID[delivery.id] = delivery
+	return true
+}
+
+// close returns what stayed unanswered; nothing more is added.
+func (p *pendingDeliveries) close() []pendingDelivery {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.closed = true
+	unanswered := slices.Collect(maps.Values(p.byID))
+	p.byID = nil
+	return unanswered
 }
 
 // take removes and returns the delivery a result answers.

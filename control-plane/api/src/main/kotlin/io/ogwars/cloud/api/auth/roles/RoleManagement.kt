@@ -4,6 +4,7 @@ import io.ogwars.cloud.api.auth.Owners
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.domain.store.RoleStore
+import io.ogwars.cloud.domain.user.AccountNames
 import io.ogwars.cloud.domain.user.ApiPermission
 import io.ogwars.cloud.domain.user.Role
 import org.springframework.stereotype.Service
@@ -23,7 +24,7 @@ class RoleManagement(
         permissions: Collection<String>,
     ): Revisioned<Role> {
         owners.requireOwner(actor)
-        roles.create(Role(id, name, ApiPermission.parse(permissions)))
+        roles.create(Role(id, AccountNames.name("A role", name), ApiPermission.parse(permissions)))
         return get(id)
     }
 
@@ -36,7 +37,9 @@ class RoleManagement(
     ): Revisioned<Role> {
         owners.requireOwner(actor)
         val current = get(id).value
-        roles.update(expectedVersion, current.copy(name = name, permissions = ApiPermission.parse(permissions)))
+        val changed =
+            current.copy(name = AccountNames.name("A role", name), permissions = ApiPermission.parse(permissions))
+        roles.update(expectedVersion, changed)
         return get(id)
     }
 

@@ -1,7 +1,16 @@
 # shellcheck shell=bash
-# Sourced by install.sh: when a k3s HelmChart counts as installed, and which of OgCloud's pods are not Ready yet. work
-# names the directory with changed.txt (the charts whose documents changed) and jobs-before.txt (each chart job's uid
-# before the apply).
+# Sourced by install.sh: where the API server answers, when a k3s HelmChart counts as installed, and which of OgCloud's
+# pods are not Ready yet. work names the directory with changed.txt (the charts whose documents changed) and
+# jobs-before.txt (each chart job's uid before the apply).
+
+# The addresses of the API server, one CIDR per line: the kubernetes Service's and, behind it, the server's own.
+api_server_cidrs() {
+  {
+    kubectl -n default get service kubernetes -o jsonpath='{range .spec.clusterIPs[*]}{@}{"\n"}{end}' &&
+      kubectl -n default get endpointslices -l kubernetes.io/service-name=kubernetes \
+        -o jsonpath='{range .items[*].endpoints[*].addresses[*]}{@}{"\n"}{end}'
+  } | sed -e '/:/s|$|/128|' -e '/:/!s|$|/32|'
+}
 
 # Done once the chart's job succeeded and its newest release is deployed, and for a changed chart only once that job
 # is a new one. k3s may replace a job that succeeded, as when it retries a failed release as an upgrade, and the new

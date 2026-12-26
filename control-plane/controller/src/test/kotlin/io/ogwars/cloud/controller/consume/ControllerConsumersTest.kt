@@ -11,6 +11,7 @@ import io.ogwars.cloud.controller.readmodel.PlayerPermissions
 import io.ogwars.cloud.controller.readmodel.ReadModelSync
 import io.ogwars.cloud.controller.readmodel.RecordingBroadcasts
 import io.ogwars.cloud.controller.readmodel.permissionGroup
+import io.ogwars.cloud.controller.runtime.InMemoryObjectStore
 import io.ogwars.cloud.controller.template.InMemoryTemplateVersionStore
 import io.ogwars.cloud.controller.template.TemplateVersions
 import io.ogwars.cloud.domain.group.group
@@ -93,6 +94,7 @@ class ControllerConsumersTest {
                     InMemoryTemplateVersionStore(),
                     readModels,
                     f.unsaved,
+                    InMemoryObjectStore(),
                     f.pods,
                     { UUID.randomUUID() },
                     f.clock,

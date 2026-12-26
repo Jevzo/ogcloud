@@ -47,5 +47,5 @@ func identities(ctx context.Context, s settings, _ *slog.Logger) (tokenReviewer,
 	if err != nil {
 		return nil, nil, err
 	}
-	return kube.NewReviewer(client, s.audience, time.Now), pods, nil
+	return kube.NewReviewer(client, audience, time.Now), pods, nil
 }

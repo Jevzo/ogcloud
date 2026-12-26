@@ -3,6 +3,8 @@ import { indexedDbLoginStore, sessionPendingStore } from "./stores.ts";
 
 const LOCK = "ogcloud-auth-refresh";
 const SIGN_OUTS = "ogcloud-auth-sign-out";
+// Below the 30 seconds for which the API takes a refresh token again whose answer got lost (D-0312).
+const PATIENCE_MS = 20_000;
 
 /**
  * The browser's own implementations: IndexedDB, session storage, and a Web Lock and a BroadcastChannel shared by the
@@ -16,6 +18,7 @@ export function browserDependencies(): AuthDependencies {
     logins: indexedDbLoginStore(),
     pending: sessionPendingStore(),
     exclusively: (task) => navigator.locks.request(LOCK, task),
+    giveUp: () => AbortSignal.timeout(PATIENCE_MS),
     signOuts: broadcastSignOuts(),
   };
 }

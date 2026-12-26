@@ -44,13 +44,13 @@ class InGameNpcEditsTest(
         val id = UUID.randomUUID()
 
         publish(hub, id) { setCreate(npc(id, hub, "Shop").toBuilder().setSubtitle("Open")) }
-        runBlocking { eventually(WAIT) { npcs.find(id)?.title shouldBe "Shop" } }
+        runBlocking { eventually(WAIT) { npcs.find(id)?.value?.title shouldBe "Shop" } }
         publish(hub, id) { setUpdate(patch(id, "Shop 2")) }
         // A patch changes only what it names (D-0140).
         runBlocking {
             eventually(
                 WAIT,
-            ) { npcs.find(id)?.let { it.title to it.subtitle } shouldBe ("Shop 2" to "Open") }
+            ) { npcs.find(id)?.value?.let { it.title to it.subtitle } shouldBe ("Shop 2" to "Open") }
         }
         publish(hub, id) { setDeleteNpcId(id.toString()) }
         runBlocking {
@@ -77,8 +77,8 @@ class InGameNpcEditsTest(
         // Same key, same partition: once this edit shows, the refused ones were handled before it.
         publish(hub, id) { setUpdate(patch(id, "Last")) }
 
-        runBlocking { eventually(WAIT) { npcs.find(id)?.title shouldBe "Last" } }
-        npcs.find(id)?.groupId shouldBe GroupId(hub)
+        runBlocking { eventually(WAIT) { npcs.find(id)?.value?.title shouldBe "Last" } }
+        npcs.find(id)?.value?.groupId shouldBe GroupId(hub)
     }
 
     private fun publish(

@@ -22,6 +22,13 @@ func TestTheSchemaRefusesValuesOperatorsGotWrong(t *testing.T) {
 		"an origin with a path": {
 			[]string{"--set", "publicOrigin=https://cloud.example.com/app", "--set", "minecraft.eulaAccepted=true"}, "publicOrigin",
 		},
+		// Kafka could never create the topics.
+		"more copies than brokers": {
+			[]string{
+				"--set", "publicOrigin=https://cloud.example.com", "--set", "minecraft.eulaAccepted=true",
+				"--set", "edge.tls.issuer.name=ogcloud-internal", "--set", "kafka.nodes.replicas=1",
+			}, "kafka.replicationFactor",
+		},
 		"no key in use": {
 			[]string{
 				"--set", "publicOrigin=https://cloud.example.com", "--set", "minecraft.eulaAccepted=true",

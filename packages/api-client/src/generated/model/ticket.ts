@@ -5,7 +5,7 @@
  * OpenAPI spec version: v1
  */
 
-export interface EventTicket {
+export interface Ticket {
   ticket: string;
   expiresAt: string;
 }

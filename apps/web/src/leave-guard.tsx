@@ -29,6 +29,7 @@ export function LeaveGuard({
       title={title}
       description={description}
       confirmLabel={confirmLabel}
+      danger
       onConfirm={() => blocker.proceed?.()}
     />
   );

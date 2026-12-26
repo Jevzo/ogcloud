@@ -6,9 +6,15 @@ import {
   useRoleUpdate,
 } from "@ogcloud/api-client/react";
 import { RoleUpdateBody } from "@ogcloud/api-client/zod";
-import { Badge, Card, Loading, PageHeader, Value } from "@ogcloud/ui";
-import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import {
+  Badge,
+  Card,
+  Loading,
+  PageHeader,
+  useLoading,
+  Value,
+} from "@ogcloud/ui";
+import { Link, useParams } from "@tanstack/react-router";
 import { KeyRound, Lock } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -22,7 +28,6 @@ import { LoadFailed } from "../../load-failed.tsx";
 import { MoreMenu } from "../../more-menu.tsx";
 import { useCan, useIsOwner } from "../../permissions.ts";
 import { placeholderRole } from "../../placeholders.ts";
-import { invalidatePaths } from "../../queries.ts";
 import { useEveryUser } from "../users/every-user.ts";
 import { PermissionsCard } from "./permission-picker.tsx";
 
@@ -44,7 +49,7 @@ export function RolePage() {
   if (role === undefined && !roles.isPending) {
     return (
       <DetailFallback
-        error={roles.error}
+        query={roles}
         missing={roles.isSuccess}
         icon={KeyRound}
         goneTitle={t("roles.detail.gone")}
@@ -70,16 +75,12 @@ export function RolePage() {
 
 function RoleEditor({ role }: { role: RoleView }) {
   const { t } = useTranslation("web");
-  const navigate = useNavigate();
-  const client = useQueryClient();
+  const loading = useLoading();
   const isOwner = useIsOwner();
-  const canWrite = isOwner && !role.builtIn;
+  // Until the role is there, nothing says that it is fixed.
+  const canWrite = isOwner && (loading || !role.builtIn);
   const update = useRoleUpdate();
-  const remove = useRoleDelete({
-    mutation: {
-      onSettled: () => invalidatePaths(client, [getRoleListQueryKey()[0]]),
-    },
-  });
+  const remove = useRoleDelete();
   const deletion = useDeleteAction({
     label: t("roles.detail.delete"),
     title: t("roles.detail.deleteTitle", { name: role.name }),
@@ -87,7 +88,8 @@ function RoleEditor({ role }: { role: RoleView }) {
     typedName: role.id,
     done: t("roles.detail.deleted", { name: role.name }),
     remove: () => remove.mutateAsync({ id: role.id }),
-    onDeleted: () => void navigate({ to: "/roles" }),
+    list: "/roles",
+    listPath: getRoleListQueryKey()[0],
   });
   const outcome = useListSave<RoleView>(
     getRoleListQueryKey(),
@@ -123,7 +125,7 @@ function RoleEditor({ role }: { role: RoleView }) {
         form={form}
         canWrite={canWrite}
         readOnlyNote={
-          role.builtIn
+          role.builtIn && !loading
             ? t("roles.detail.builtInNote")
             : t("roles.detail.ownerOnly")
         }
@@ -158,9 +160,18 @@ function MembersCard({ roleId }: { roleId: string }) {
   const users = useEveryUser(canRead);
   if (!canRead) return null;
   const failure = loadFailure(users, t);
-  if (users.data === undefined && failure !== undefined)
-    return <LoadFailed failure={failure} />;
-  const members = (users.data ?? []).filter((user) => user.roleId === roleId);
+  if (users.data === undefined) {
+    return failure !== undefined ? (
+      <LoadFailed failure={failure} />
+    ) : (
+      <Card title={t("roles.detail.membersTitle")}>
+        <Loading when>
+          <Value>{t("roles.detail.noMembers")}</Value>
+        </Loading>
+      </Card>
+    );
+  }
+  const members = users.data.filter((user) => user.roleId === roleId);
   return (
     <Card title={t("roles.detail.members", { count: members.length })}>
       {members.length === 0 ? (

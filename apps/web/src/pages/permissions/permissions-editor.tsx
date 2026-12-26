@@ -3,8 +3,8 @@ import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-// Permission nodes are dotted words, such as ogcloud.admin.server or lobby.fly; `*` grants everything.
-const NODE = /^[\w*.-]+$/;
+// A `*` counts alone or as a node's last part only, as the API checks (D-0326).
+const NODE = /^(\*|[^\s*]+(\.\*)?)$/;
 
 interface PermissionsEditorProps {
   value: Readonly<Record<string, string>>;
@@ -107,6 +107,9 @@ export function PermissionsEditor({
           <Button icon={Plus} onClick={add} disabled={!valid}>
             {t("permissions.nodes.add")}
           </Button>
+          <p className="col-span-full text-small text-text-3">
+            {t("permissions.nodes.hint")}
+          </p>
         </div>
       )}
     </div>

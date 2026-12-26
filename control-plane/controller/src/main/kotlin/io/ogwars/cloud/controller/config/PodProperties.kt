@@ -1,5 +1,6 @@
 package io.ogwars.cloud.controller.config
 
+import io.ogwars.cloud.domain.group.ImageOverride
 import org.springframework.boot.context.properties.ConfigurationProperties
 import java.time.Duration
 
@@ -25,6 +26,8 @@ data class PodProperties(
     val allowedPullSecrets: Set<String> = emptySet(),
     val staticStorageSize: String = "10Gi",
     val staticStorageClass: String? = null,
+    /** What the template loader and the agent log: debug, info, warn or error. */
+    val loaderLogLevel: String = "info",
     /** Long enough for a STATIC server to push its template on shutdown (D-0042). */
     val terminationGracePeriod: Duration = Duration.ofSeconds(90),
     /** The tainted game node pool on Hetzner (D-0047); unset on minikube. */
@@ -38,6 +41,7 @@ data class PodProperties(
         require(
             terminationGracePeriod > PUSH_RESERVE,
         ) { "terminationGracePeriod must be over ${PUSH_RESERVE.seconds}s" }
+        ImageOverride.checkPrefixes(allowedImagePrefixes)
         require(gatewayTokenTtl >= MIN_TOKEN_TTL) { "gatewayTokenTtl must be at least 10 minutes (Kubernetes minimum)" }
     }
 

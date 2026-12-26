@@ -24,5 +24,7 @@ const (
 	PushOnShutdown = "OGCLOUD_PUSH_ON_SHUTDOWN"
 	// PushTimeout How long the push on shutdown may take, as a Go duration; a little less than the pod's grace period (D-0320).
 	PushTimeout = "OGCLOUD_PUSH_TIMEOUT"
-	ProfileId   = "OGCLOUD_PROFILE_ID"
+	// LoaderLogLevel What the template loader and the agent log, debug, info, warn or error.
+	LoaderLogLevel = "OGCLOUD_LOG_LEVEL"
+	ProfileId      = "OGCLOUD_PROFILE_ID"
 )

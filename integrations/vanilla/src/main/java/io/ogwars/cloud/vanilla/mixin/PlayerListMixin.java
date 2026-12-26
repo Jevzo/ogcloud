@@ -38,8 +38,8 @@ abstract class PlayerListMixin {
     }
 
     /**
-     * A chat line in the rank's format. It replaces only the last step, so vanilla's spam check still runs, and so do
-     * Fabric API's chat events at this method's head, through which mods mute players or pass their chat on.
+     * A chat line in the rank's format, unless a mod gave it a chat type of its own. It replaces only the last step, so
+     * vanilla's spam check still runs, and so do Fabric API's chat events, through which mods mute players.
      */
     @Inject(
         method = "broadcastChatMessage(Lnet/minecraft/network/chat/PlayerChatMessage;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/chat/ChatType$Bound;)V",
@@ -51,7 +51,9 @@ abstract class PlayerListMixin {
     )
     private void ogcloud$rankChat(PlayerChatMessage message, ServerPlayer sender, ChatType.Bound chatType, CallbackInfo broadcast) {
         VanillaHooks hooks = ((OgCloudServer) server).ogcloud$hooks();
-        if (hooks != null && hooks.chat(sender, message.decoratedContent())) broadcast.cancel();
+        if (hooks != null && chatType.chatType().is(ChatType.CHAT) && hooks.chat(sender, message.decoratedContent())) {
+            broadcast.cancel();
+        }
     }
 
     // A respawn makes a new player object and a fresh client world.

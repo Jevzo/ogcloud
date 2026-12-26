@@ -3,6 +3,7 @@ package deploytest
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -39,6 +40,22 @@ func TestTheTestsRunTheVersionsTheChartRuns(t *testing.T) {
 		if version, _, _ := strings.Cut(chart, "-"); version != tag(image) {
 			t.Errorf("the chart runs %s %s, the tests %s", name, version, tag(image))
 		}
+	}
+}
+
+// minikube and the chart's validation follow the Kubernetes minor of the k3s the tests run (D-0070).
+func TestMiseNamesTheKubernetesMinorTheTestsRun(t *testing.T) {
+	image, err := testimages.Image("k3s")
+	if err != nil {
+		t.Fatal(err)
+	}
+	content, err := os.ReadFile("../../mise.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	named := regexp.MustCompile(`(?m)^kubernetes = "(\d+\.\d+)\.\d+"$`).FindSubmatch(content)
+	if named == nil || !strings.HasPrefix(tag(image), "v"+string(named[1])+".") {
+		t.Errorf("mise.toml names Kubernetes %s, the tests run %s", named, tag(image))
 	}
 }
 

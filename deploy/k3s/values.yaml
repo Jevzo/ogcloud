@@ -20,7 +20,6 @@ servers:
     default:
       ephemeral-storage: 5Gi
 networkPolicies:
-  # k3s's API server listens on 6443 behind the kubernetes Service.
+  # k3s's API server listens on 6443 behind the kubernetes Service; install.sh names its addresses.
   apiServer:
-    cidrs: [0.0.0.0/0]
     ports: [443, 6443]

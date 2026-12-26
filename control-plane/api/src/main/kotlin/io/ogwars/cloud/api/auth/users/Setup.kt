@@ -6,6 +6,7 @@ import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.common.sha256Hex
 import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.WebUserStore
+import io.ogwars.cloud.domain.user.AccountNames
 import io.ogwars.cloud.domain.user.BuiltInRole
 import io.ogwars.cloud.domain.user.PasswordPolicy
 import io.ogwars.cloud.domain.user.WebUser
@@ -44,7 +45,14 @@ class Setup(
         }
         PasswordPolicy.validate(password)
         val owner =
-            WebUser(ids.next(), username, email, passwords.hash(password), BuiltInRole.OWNER.id, clock.instant())
+            WebUser(
+                ids.next(),
+                AccountNames.username(username),
+                AccountNames.email(email),
+                passwords.hash(password),
+                BuiltInRole.OWNER.id,
+                clock.instant(),
+            )
         if (!users.createFirstOwner(owner)) throw ConflictException("Setup is already complete")
         return owner
     }

@@ -164,7 +164,7 @@ class PodWatcher(
     private companion object {
         val SYSTEM = Actor.system("controller")
 
-        /** A full resync replays every pod, repairing anything a missed event left behind. */
-        val RESYNC: Duration = Duration.ofMinutes(5)
+        /** A full resync replays every pod, repairing what a missed event left behind while a start still has time. */
+        val RESYNC: Duration = Duration.ofMinutes(1)
     }
 }

@@ -163,6 +163,8 @@ func (r *Router) serverCommand(_ context.Context, command *eventsv1.ServerComman
 	}
 	agent, ok := r.Sessions.Get(command.GetServerId(), eventsv1.NodeType_NODE_TYPE_TEMPLATE_AGENT)
 	if !ok {
+		// Every replica reads the command and one of them holds the agent; when all of them say this, nobody pushed.
+		r.Logger.Info("no template agent here to push", "serverId", command.GetServerId())
 		return nil
 	}
 	r.deliver([]*Session{agent}, deliveryPushTemplate, func(d *nodev1.Delivery) { d.Action = &nodev1.Delivery_PushTemplate{PushTemplate: push} })
@@ -206,11 +208,12 @@ func (r *Router) deliver(targets []*Session, kind deliveryKind, action func(*nod
 		if kind == deliveryPushTemplate {
 			timeout = r.options.PushTimeout
 		}
-		session.deliveries.add(pendingDelivery{id: id, kind: kind, deadline: r.Now().Add(timeout)})
-		if !session.Send(&nodev1.SessionResponse{Message: &nodev1.SessionResponse_Delivery{Delivery: delivery}}) {
-			session.deliveries.take(id)
+		if !session.deliveries.add(pendingDelivery{id: id, kind: kind, deadline: r.Now().Add(timeout)}) {
 			r.Metrics.delivery(kind, outcomeDropped)
+			continue
 		}
+		// A full queue ends the session, which then counts it as dropped.
+		session.Send(&nodev1.SessionResponse{Message: &nodev1.SessionResponse_Delivery{Delivery: delivery}})
 	}
 }
 

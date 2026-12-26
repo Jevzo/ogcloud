@@ -4,7 +4,6 @@ import type {
   TextSpanView,
 } from "@ogcloud/api-client";
 import {
-  cn,
   type GameSpan,
   minecraftColours,
   PreviewFrame,
@@ -48,7 +47,8 @@ const ENTRIES: readonly (readonly GameSpan[])[] = [
 
 interface NetworkLookProps {
   settings: NetworkSettingsFields;
-  online: number;
+  /** How many play now; undefined while unknown, or for a role that may not read it. */
+  online: number | undefined;
   focus: LookFocus | null;
 }
 
@@ -66,13 +66,8 @@ export function NetworkLook({ settings, online, focus }: NetworkLookProps) {
     if (focus === "maintenance") setState("maintenance");
   }, [focus]);
   const maintenance = state === "maintenance";
-  const back = (surface: "serverList" | "tablist") =>
-    cn(
-      "transition-opacity duration-(--og-duration-base)",
-      focus !== null &&
-        (surface === "tablist") !== (focus === "tablist") &&
-        "opacity-40",
-    );
+  const unfocused = (surface: "serverList" | "tablist") =>
+    focus !== null && (surface === "tablist") !== (focus === "tablist");
   const pick = (preview: { data?: TextPreview | undefined }) =>
     preview.data?.rendering?.[client] ?? [];
   const motd = pick(
@@ -101,26 +96,28 @@ export function NetworkLook({ settings, online, focus }: NetworkLookProps) {
         />
         <ClientSwitch value={client} onValueChange={setClient} />
       </div>
-      <div className={back("serverList")}>
-        <PreviewFrame label={t("network.look.serverList")}>
-          <ServerListPreview
-            icon={iconSource(settings.serverIcon)}
-            name={t("network.look.serverName")}
-            motd={lines(motd)}
-            players={
-              maintenance
-                ? plain(version)
-                : `${format.number(online)}/${format.number(settings.maxPlayers)}`
-            }
-          />
-        </PreviewFrame>
-      </div>
+      <PreviewFrame
+        label={t("network.look.serverList")}
+        dimmed={unfocused("serverList")}
+      >
+        <ServerListPreview
+          icon={iconSource(settings.serverIcon)}
+          name={t("network.look.serverName")}
+          motd={lines(motd)}
+          players={
+            maintenance
+              ? plain(version)
+              : `${online === undefined ? "?" : format.number(online)}/${format.number(settings.maxPlayers)}`
+          }
+        />
+      </PreviewFrame>
       {settings.tablistEnabled ? (
-        <div className={back("tablist")}>
-          <PreviewFrame label={t("permissions.look.tablist")}>
-            <TablistPreview header={header} entries={ENTRIES} footer={footer} />
-          </PreviewFrame>
-        </div>
+        <PreviewFrame
+          label={t("permissions.look.tablist")}
+          dimmed={unfocused("tablist")}
+        >
+          <TablistPreview header={header} entries={ENTRIES} footer={footer} />
+        </PreviewFrame>
       ) : null}
     </div>
   );

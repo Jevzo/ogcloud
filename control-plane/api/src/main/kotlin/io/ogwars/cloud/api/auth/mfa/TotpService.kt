@@ -7,6 +7,7 @@ import io.ogwars.cloud.api.auth.SignInAccount
 import io.ogwars.cloud.api.auth.SignInGuard
 import io.ogwars.cloud.api.auth.SignInSecret
 import io.ogwars.cloud.domain.common.REDACTED
+import io.ogwars.cloud.domain.common.sha256Hex
 import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.StoredTotp
 import io.ogwars.cloud.domain.store.TotpStore
@@ -14,6 +15,7 @@ import io.ogwars.cloud.domain.user.Base32
 import io.ogwars.cloud.domain.user.Totp
 import io.ogwars.cloud.domain.user.WebUser
 import io.ogwars.cloud.service.SecretGenerator
+import com.fasterxml.jackson.annotation.JsonIgnore
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.net.URLEncoder
@@ -27,6 +29,10 @@ data class TotpEnrollment(
     val secret: String,
     val uri: String,
 ) {
+    /** Tells one enrollment from another without giving its secret away. */
+    @get:JsonIgnore
+    val fingerprint: String get() = sha256Hex(secret)
+
     // The link carries the secret too.
     override fun toString() = "TotpEnrollment(secret=$REDACTED, uri=$REDACTED)"
 }
@@ -47,10 +53,17 @@ class TotpService(
 
     fun isEnrolled(userId: UUID): Boolean = totps.find(userId)?.confirmedAt != null
 
-    /** The pending enrollment if there is one, so a mistyped first code does not change the secret. */
-    fun pendingOrStart(user: WebUser): TotpEnrollment {
-        val pending = totps.find(user.id)?.takeIf { it.confirmedAt == null } ?: return startEnrollment(user)
-        return enrollment(user.username, open(pending))
+    /**
+     * The enrollment this login [started], so a mistyped first code does not change the secret. Another login's is
+     * replaced: whoever saw its secret would have the owner's codes from then on.
+     */
+    fun resumeOrStart(
+        user: WebUser,
+        started: String?,
+    ): TotpEnrollment {
+        val pending = totps.find(user.id)?.takeIf { it.confirmedAt == null }
+        val resumed = pending?.let { enrollment(user.username, open(it)) }?.takeIf { it.fingerprint == started }
+        return resumed ?: startEnrollment(user)
     }
 
     fun startEnrollment(user: WebUser): TotpEnrollment {

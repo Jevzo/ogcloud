@@ -6,10 +6,31 @@
  */
 
 export interface ScalingView {
+  /**
+     * @minimum 0
+     * @maximum 1000
+     */
   minOnline: number;
+  /**
+     * @minimum 0
+     * @maximum 1000
+     */
   maxInstances: number;
+  /** @minimum 1 */
   playersPerServer: number;
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
   scaleUpThreshold: number;
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
   scaleDownThreshold: number;
+  /**
+     * @minimum 0
+     * @maximum 86400
+     */
   cooldownSeconds: number;
 }

@@ -6,6 +6,24 @@ import { BrandedPage } from "../branded-page.tsx";
 import { causeOf, technicalOf } from "../errors.ts";
 import { useSession } from "../session-context.ts";
 
+/** While the browser leaves for the sign-in page; the button is for whoever comes back from there. */
+export function LeavingToSignIn() {
+  const { t } = useTranslation("web");
+  const session = useSession();
+  return (
+    <BrandedPage>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-heading">{t("signIn.redirecting")}</h1>
+        {session === null ? null : (
+          <Button icon={LogIn} onClick={() => void signIn(session)}>
+            {t("signIn.action")}
+          </Button>
+        )}
+      </div>
+    </BrandedPage>
+  );
+}
+
 /** When the signed-in user's profile cannot load, the shell cannot draw: this says why in plain words, with a way on. */
 export function ShellFailure({
   error,

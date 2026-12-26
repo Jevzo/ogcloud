@@ -11,11 +11,18 @@ import type { ScalingView } from './scalingView.ts';
 export interface GroupSettings {
   profileId: string;
   scaling: ScalingView;
+  /**
+     * @minimum 0
+     * @maximum 86400
+     */
   drainTimeoutSeconds: number;
   maintenance: boolean;
   resources: ResourcesView;
   jvmFlags: string;
   image?: ImageView | null;
-  /** @nullable */
+  /**
+     * @nullable
+     * @pattern ^(\d{1,40}(?:\.\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\d{1,2}))?$
+     */
   storageSize?: string | null;
 }

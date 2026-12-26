@@ -1,11 +1,11 @@
 package io.ogwars.cloud.node.core.permission
 
-import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.contracts.events.v1.PermissionGroupUpdated
 import io.ogwars.cloud.contracts.events.v1.PlayerPermissionsUpdated
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.node.core.query.NodeQueries
+import io.ogwars.cloud.text.GrantedNodes
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -15,9 +15,10 @@ data class Rank(
     val profile: PlayerProfile,
     val group: PermissionGroup,
 ) {
-    /** The exact node, or everything for the wildcard (as the gateway's admin checks). */
-    fun grants(node: String): Boolean =
-        node in group.permissionsList || PermissionNodes.WILDCARD in group.permissionsList
+    // Plugins ask many times a tick, so the nodes are prepared once.
+    private val nodes = GrantedNodes(group.permissionsList)
+
+    fun grants(node: String): Boolean = nodes.grants(node)
 }
 
 /** What OgCloud says about a permission; [DEFAULT] leaves it to the platform, e.g. with the permission system off. */
@@ -52,10 +53,13 @@ class PermissionCache(
         return fetch(player, profile)
     }
 
-    /** Loads every player's rank again, e.g. after a reconnect missed broadcasts; completes with those reloaded. */
+    /**
+     * Loads every player's rank again, since a change may have gone past this node: it goes to the server the player's
+     * session names, which lags behind a switch, and nobody hears one while disconnected. Completes with those it changed.
+     */
     fun reloadAll(): CompletableFuture<Set<UUID>> = reload(present.toSet())
 
-    /** Tries the ranks again that failed to load or refresh, or are missing; completes with those now loaded. */
+    /** Tries the ranks again that failed to load or refresh, or are missing; completes with those it changed. */
     fun reloadPending(): CompletableFuture<Set<UUID>> = reload(pending + (present - ranks.keys))
 
     fun unload(player: UUID) {
@@ -77,8 +81,9 @@ class PermissionCache(
     /** A player's rank changed; completes with the new rank when the player is here and the update is newer. */
     fun refresh(update: PlayerPermissionsUpdated): CompletableFuture<Rank?> {
         val player = UUID.fromString(update.playerUuid)
-        val held = ranks[player] ?: return CompletableFuture.completedFuture(null)
-        if (update.version < held.profile.version) return CompletableFuture.completedFuture(null)
+        // Also while the rank is still loading, or the older answer already on its way would stay.
+        val older = ranks[player]?.let { update.version < it.profile.version } ?: false
+        if (player !in present || older) return CompletableFuture.completedFuture(null)
         return fetch(player)
     }
 
@@ -107,7 +112,14 @@ class PermissionCache(
     }
 
     private fun reload(players: Set<UUID>): CompletableFuture<Set<UUID>> {
-        val loads = players.map { player -> fetch(player).thenApply { rank -> player.takeIf { rank != null } } }
+        // Many players share few groups, and every node of a restarted gateway asks at once.
+        val groups = ConcurrentHashMap<String, CompletableFuture<PermissionGroup?>>()
+        val loads =
+            players.map { player ->
+                val held = ranks[player]
+                fetch(player) { id -> groups.computeIfAbsent(id, queries::permissionGroup) }
+                    .thenApply { rank -> player.takeIf { rank != null && rank != held } }
+            }
         return CompletableFuture
             .allOf(*loads.toTypedArray())
             .thenApply { loads.mapNotNullTo(mutableSetOf()) { it.join() } }
@@ -117,37 +129,33 @@ class PermissionCache(
     private fun fetch(
         player: UUID,
         profile: PlayerProfile? = null,
+        groupOf: (String) -> CompletableFuture<PermissionGroup?> = queries::permissionGroup,
     ): CompletableFuture<Rank?> {
         val loading = profile?.let { CompletableFuture.completedFuture(it) } ?: queries.profile(player)
         return loading
             .thenCompose { loaded ->
-                if (loaded ==
-                    null
-                ) {
+                if (loaded == null) {
                     CompletableFuture.completedFuture(null)
                 } else {
-                    rankOf(loaded).thenApply { store(player, it) }
+                    groupOf(loaded.permissionGroupId).thenApply { group ->
+                        group?.let { store(player, Rank(loaded, it)) }
+                    }
                 }
             }.whenComplete { rank, error ->
                 if (player in present && (error != null || rank == null)) pending += player else pending -= player
             }
     }
 
-    private fun rankOf(profile: PlayerProfile): CompletableFuture<Rank?> =
-        queries.permissionGroup(profile.permissionGroupId).thenApply { group -> group?.let { Rank(profile, it) } }
-
     /** Keeps the newer of two concurrently loaded ranks, and nothing for a player who left. */
     private fun store(
         player: UUID,
-        rank: Rank?,
-    ): Rank? {
-        if (rank == null) return null
-        return ranks.compute(player) { _, held ->
+        rank: Rank,
+    ): Rank? =
+        ranks.compute(player) { _, held ->
             when {
                 player !in present -> null
                 held != null && held.profile.version > rank.profile.version -> held
                 else -> rank
             }
         }
-    }
 }

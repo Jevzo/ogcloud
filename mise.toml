@@ -26,8 +26,11 @@ protoc-gen-go = "1.36.12"
 protoc-gen-go-grpc = "1.6.2"
 "go:golang.org/x/vuln/cmd/govulncheck" = "1.9.0"
 
-# Each ecosystem adds its own check, fmt, build and test tasks as it lands (T-0004 to T-0008);
-# `check` aggregates them through `depends`.
+[vars]
+# What minikube runs and the chart is validated against: the minor of the k3s in testing/images.properties.
+kubernetes = "1.37.0"
+
+# Each ecosystem has its own check, fmt, build and test tasks; `check` aggregates them through `depends`.
 [tasks.check]
 description = "Run every quality gate: lint, format check, tests, secret scan"
 depends = ["check:secrets", "check:jvm", "check:go", "check:ts", "check:chart", "check:shell", "check:duplication", "check:text", "check:proto", "check:terraform", "check:generated", "check:vulns", "check:actions", "check:commits"]
@@ -56,7 +59,7 @@ run = "./gradlew check"
 
 [tasks."dev:cluster"]
 description = "Start (or create) the minikube profile OgCloud's dev loop runs on (D-0022, D-0155)"
-run = "minikube start --profile ogcloud --driver docker --cpus 6 --memory 14g --cni calico --container-runtime docker --kubernetes-version v1.37.0"
+run = "minikube start --profile ogcloud --driver docker --cpus 6 --memory 14g --cni calico --container-runtime docker --kubernetes-version v{{vars.kubernetes}}"
 
 [tasks.dev]
 description = "Run OgCloud on minikube with Tilt; OGCLOUD_MONITORING=true adds the monitoring stack"
@@ -193,7 +196,8 @@ terraform -chdir="$dir" init -input=false >/dev/null
 terraform -chdir="$dir" apply -auto-approve -input=false -state="$work/terraform.tfstate" >/dev/null
 terraform -chdir="$dir" output -state="$work/terraform.tfstate" -raw user_data > "$work/user-data.yaml"
 image=$(sed -n 's/^vpn-box=//p' testing/images.properties)
-docker run --rm --cap-add NET_ADMIN -v "$work:/work:ro" -v "$PWD/$dir/check.sh:/check.sh:ro" "$image" \
+# Privileged, since a network namespace plays the peer.
+docker run --rm --privileged -v "$work:/work:ro" -v "$PWD/$dir/check.sh:/check.sh:ro" "$image" \
   bash /check.sh /work/user-data.yaml
 """
 
@@ -284,7 +288,7 @@ for values in "$chart"/ci/*.yaml; do
   echo "== $values"
   helm lint --strict "$chart" -f "$values"
   helm template ogcloud "$chart" --namespace ogcloud -f "$values" \
-    | kubeconform -strict -summary -kubernetes-version 1.37.0 \
+    | kubeconform -strict -summary -kubernetes-version {{vars.kubernetes}} \
         -schema-location "$kubernetes_schemas" -schema-location "$crd_schemas"
 done
 # Every chart in platform-deps.yaml with its values and each target's, cached in build/charts (D-0187).
@@ -297,6 +301,8 @@ description = "go vet, tests with -race, golangci-lint and tidy check for every 
 shell = "bash -c"
 run = """
 set -euo pipefail
+OGCLOUD_TEST_IMAGES_HASH=$(git hash-object testing/images.properties)
+export OGCLOUD_TEST_IMAGES_HASH
 for module in $(go list -m -f '{% raw %}{{.Dir}}{% endraw %}'); do
   echo "== $module"
   cd "$module"
@@ -361,7 +367,7 @@ fi
 """
 
 [tasks."check:proto"]
-description = "buf lint and format check for contracts/proto"
+description = "buf lint, format and breaking checks for contracts/proto"
 shell = "bash -c"
 run = """
 set -euo pipefail
@@ -378,7 +384,7 @@ fi
 
 [tasks.gen]
 description = "Regenerate every generated source from contracts/"
-depends = ["gen:proto", "gen:profiles", "gen:topics", "gen:livestate", "gen:pod-labels", "gen:permission-nodes", "gen:kafka-keys", "gen:template-objects", "gen:pod-env", "gen:live-channels", "gen:node-errors", "gen:session-keepalive", "gen:api-client", "gen:tokens"]
+depends = ["gen:proto", "gen:profiles", "gen:topics", "gen:livestate", "gen:pod-labels", "gen:permission-nodes", "gen:kafka-keys", "gen:template-objects", "gen:pod-env", "gen:live-channels", "gen:node-errors", "gen:player-names", "gen:session-keepalive", "gen:api-client", "gen:tokens"]
 
 [tasks."gen:api-client"]
 description = "Generate the TypeScript API client from contracts/openapi/openapi.yaml (D-0163)"
@@ -432,18 +438,21 @@ run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/session-keepa
 description = "Generate the live-channel limits for Go and Kotlin from contracts/live-channels.yaml"
 run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/live-channels.yaml -go-package livechannels -go-out data-plane/pkg/livechannels/limits.gen.go -kotlin-package io.ogwars.cloud.contracts -kotlin-out contracts/src/generated/kotlin/io/ogwars/cloud/contracts/LiveChannelLimits.kt"
 
+[tasks."gen:player-names"]
+description = "Generate the rule for player names for Go and Kotlin from contracts/player-names.yaml"
+run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/player-names.yaml -go-package playernames -go-out data-plane/pkg/playernames/names.gen.go -kotlin-package io.ogwars.cloud.contracts -kotlin-out contracts/src/generated/kotlin/io/ogwars/cloud/contracts/PlayerNames.kt"
+
 [tasks."gen:node-errors"]
 description = "Generate the gateway's refusal reasons for Go and Kotlin from contracts/node-errors.yaml"
 run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/node-errors.yaml -go-package nodeerrors -go-out data-plane/pkg/nodeerrors/errors.gen.go -kotlin-package io.ogwars.cloud.contracts -kotlin-out contracts/src/generated/kotlin/io/ogwars/cloud/contracts/NodeErrors.kt"
 
-# Each generator's output path is listed here when its first real output is wired (T-0101, T-0102).
 [tasks."check:generated"]
 description = "Fail when committed generated sources differ from a fresh `mise run gen`"
 depends = ["gen"]
 shell = "bash -c"
 run = """
 set -euo pipefail
-generated=(data-plane/pkg/gen data-plane/pkg/runtimeprofiles/catalog.gen.go images/docker-bake.json deploy/helm/ogcloud/templates/kafka/topics.gen.yaml data-plane/pkg/kafkatopics data-plane/pkg/valkeykeys data-plane/pkg/podlabels data-plane/pkg/permissionnodes data-plane/pkg/kafkakeys data-plane/pkg/templateobjects data-plane/pkg/podenv data-plane/pkg/livechannels data-plane/pkg/nodeerrors data-plane/pkg/sessionkeepalive contracts/src/generated control-plane/domain/src/generated control-plane/messaging/src/generated control-plane/livestate/src/generated control-plane/controller/src/generated packages/api-client/src/generated packages/tokens/src/generated)
+generated=(data-plane/pkg/gen data-plane/pkg/runtimeprofiles/catalog.gen.go images/docker-bake.json deploy/helm/ogcloud/templates/kafka/topics.gen.yaml data-plane/pkg/kafkatopics data-plane/pkg/valkeykeys data-plane/pkg/podlabels data-plane/pkg/permissionnodes data-plane/pkg/playernames data-plane/pkg/kafkakeys data-plane/pkg/templateobjects data-plane/pkg/podenv data-plane/pkg/livechannels data-plane/pkg/nodeerrors data-plane/pkg/sessionkeepalive contracts/src/generated control-plane/domain/src/generated control-plane/messaging/src/generated control-plane/livestate/src/generated control-plane/controller/src/generated packages/api-client/src/generated packages/tokens/src/generated)
 if [ -n "$(git status --porcelain --untracked-files=all -- "${generated[@]}")" ]; then
   git status --short -- "${generated[@]}"
   echo "Generated sources are out of date: run 'mise run gen' and commit the result." >&2

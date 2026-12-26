@@ -76,6 +76,18 @@ func TestPlatformPodsRunRestrictedWithResources(t *testing.T) {
 	}
 }
 
+// A CPU limit slows a pod down while the node has time to spare, so none is set; SeaweedFS's chart brings one.
+func TestNoPlatformPodHasACPULimit(t *testing.T) {
+	for _, workload := range render(t, minikubeValues, k3sValues).workloads() {
+		containers, _ := workload.podSpec()["containers"].([]any)
+		for _, container := range containers {
+			if limit := get(container, "resources", "limits", "cpu"); limit != nil {
+				t.Errorf("%s %s may use only %v CPUs", workload.kind(), workload.name(), limit)
+			}
+		}
+	}
+}
+
 // The operators make these pods; a container without a request is the first to go on a full node (D-0299).
 func TestTheOperatorsPodsRequestMemory(t *testing.T) {
 	objects := render(t, minikubeValues)
@@ -327,6 +339,46 @@ func TestTheLoadBalancerTakesOnlyTheLimitsItIsGiven(t *testing.T) {
 		"OGCLOUD_LB_MAX_OPEN_PER_IP": "1000", "OGCLOUD_LB_NEW_BURST": "500",
 	}) {
 		t.Errorf("raised limits = %v", set)
+	}
+}
+
+// A live install has to be able to say more in its logs, or wait longer, without anybody editing its Deployments.
+func TestTheGoProgramsTakeTheirSettingsFromTheValues(t *testing.T) {
+	set := valuesFile(t, `
+gateway: {settings: {logLevel: debug, queueSize: 512, pushTimeout: 20m}}
+loadbalancer: {settings: {logLevel: warn, handshakeTimeout: 8s, maxPacketBytes: 1048576}, limits: {newBurst: 40}}
+bootstrap: {logLevel: debug}
+backup:
+  enabled: true
+  s3: {endpoint: https://hel1.example.com, bucket: backups}
+  templates: {settings: {logLevel: debug, timeout: 4h}}
+controller: {pods: {loaderLogLevel: debug}}
+`)
+	objects := render(t, minikubeValues, set)
+
+	for _, tt := range []struct {
+		kind, name string
+		want       map[string]string
+	}{
+		{"Deployment", "ogcloud-gateway", map[string]string{
+			"OGCLOUD_LOG_LEVEL": "debug", "OGCLOUD_GATEWAY_QUEUE_SIZE": "512", "OGCLOUD_GATEWAY_PUSH_TIMEOUT": "20m",
+		}},
+		{"Deployment", "ogcloud-loadbalancer", map[string]string{
+			"OGCLOUD_LOG_LEVEL": "warn", "OGCLOUD_LB_HANDSHAKE_TIMEOUT": "8s", "OGCLOUD_LB_NEW_BURST": "40", "OGCLOUD_LB_MAX_PACKET_BYTES": "1048576",
+		}},
+		{"Job", "ogcloud-bootstrap-infisical", map[string]string{"OGCLOUD_LOG_LEVEL": "debug"}},
+		{"CronJob", "ogcloud-backup-templates", map[string]string{"OGCLOUD_LOG_LEVEL": "debug", "OGCLOUD_BACKUP_TIMEOUT": "4h"}},
+	} {
+		env := podEnv(t, firstContainer(t, objects.find(t, tt.kind, tt.name)), nil)
+		for name, want := range tt.want {
+			if env[name] != want {
+				t.Errorf("%s: %s = %q, want %q", tt.name, name, env[name], want)
+			}
+		}
+	}
+	config := str(objects.find(t, "ConfigMap", "ogcloud-controller"), "data", "application.yaml")
+	if !strings.Contains(config, "loader-log-level: debug") {
+		t.Errorf("the controller starts loaders with another log level:\n%s", config)
 	}
 }
 

@@ -21,6 +21,7 @@ import io.ogwars.cloud.controller.readmodel.ReadModelMessages
 import io.ogwars.cloud.controller.readmodel.ReadModelSync
 import io.ogwars.cloud.controller.readmodel.RecordingBroadcasts
 import io.ogwars.cloud.controller.readmodel.permissionGroup
+import io.ogwars.cloud.controller.runtime.InMemoryObjectStore
 import io.ogwars.cloud.controller.template.InMemoryTemplateVersionStore
 import io.ogwars.cloud.controller.template.TemplateVersions
 import io.ogwars.cloud.domain.group.GroupId
@@ -39,6 +40,7 @@ import io.ogwars.cloud.messaging.NonRetryableEventException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.ints.shouldBeLessThan
+import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -67,6 +69,7 @@ class ConfigChangedHandlerTest {
             InMemoryTemplateVersionStore(),
             readModels,
             f.unsaved,
+            InMemoryObjectStore(),
             f.pods,
             { UUID.randomUUID() },
             f.clock,
@@ -208,7 +211,7 @@ class ConfigChangedHandlerTest {
     @Test
     fun `an NPC change rebuilds its group's NPC list`() {
         val npc = Npc(UUID.randomUUID(), GroupId("lobby"), Location("world", 1.0, 64.0, 2.0), title = "Bedwars")
-        npcs.save(npc)
+        npcs.create(npc)
 
         handler.handle(change("lobby") { setNpc(entity(npc.id.toString())) })
 
@@ -332,6 +335,54 @@ class ConfigChangedHandlerTest {
         broadcasts.sent.none { it.updateCase == UpdateCase.GROUP } shouldBe true
     }
 
+    // Two replicas may announce changes of two groups at once, and each writes the whole list.
+    @Test
+    fun `a list read before another change does not hide it`() {
+        val arena = group(id = "arena")
+        val racing =
+            object : GroupStore by f.groupStore {
+                private var raced = false
+
+                override fun findAll() =
+                    f.groupStore.findAll().also {
+                        if (raced) return@also
+                        raced = true
+                        f.groupStore.create(arena)
+                        handler.handle(change("arena") { setGroup(entity("arena")) })
+                    }
+            }
+        val other =
+            ReadModelSync(
+                racing,
+                f.network,
+                permissionGroups,
+                npcs,
+                readModels,
+                broadcasts,
+                permissions,
+                sessions,
+                templates,
+            )
+
+        other.group(GroupId("lobby"))
+
+        groupList() shouldContainExactly listOf("arena", "bedwars", "lobby")
+    }
+
+    @Test
+    fun `a resync keeps the profiles of online players from expiring`() {
+        val online = UUID.randomUUID()
+        players.recordSeen(online, "Alex", f.clock.instant(), PlayerRank(online, "default", null))
+        sessions.put(PlayerSession(online, "Alex", UUID.randomUUID(), null, "default", 0, f.clock.instant()))
+        permissions.publish(online)
+        val key = ValkeyKeys.readModel(ReadModelKind.PLAYER_PROFILE, online.toString())
+        TestValkey.connection.sync().pexpire(key, 1_000)
+
+        sync.resyncAll()
+
+        TestValkey.connection.sync().pttl(key) shouldBeGreaterThan 60_000
+    }
+
     @Test
     fun `a group created while a resync runs keeps its read models`() {
         val arena = group(id = "arena")
@@ -370,7 +421,7 @@ class ConfigChangedHandlerTest {
         sync.resyncAll()
         broadcasts.sent.clear()
         val npc = Npc(UUID(7, 1), GroupId("lobby"), Location("world", 0.0, 64.0, 0.0), title = "Shop")
-        npcs.save(npc)
+        npcs.create(npc)
 
         sync.resyncAll()
 

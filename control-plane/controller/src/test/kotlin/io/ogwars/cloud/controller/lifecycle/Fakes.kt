@@ -13,6 +13,7 @@ import io.ogwars.cloud.domain.store.DeletedGroup
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.NetworkSettingsStore
 import io.ogwars.cloud.domain.store.Revisioned
+import io.ogwars.cloud.domain.store.StaleUpdateException
 import io.fabric8.kubernetes.api.model.PersistentVolumeClaim
 import io.fabric8.kubernetes.api.model.Pod
 import java.time.Clock
@@ -150,22 +151,26 @@ class MutableClock(
 class InMemoryGroupStore(
     groups: List<Group>,
 ) : GroupStore {
-    private val groups = groups.associateBy { it.id }.toMutableMap()
-    private val deleted = mutableMapOf<GroupId, Pair<Group, Instant>>()
+    private val groups = groups.associate { it.id to Revisioned(it, 0) }.toMutableMap()
+    private val deleted = mutableMapOf<GroupId, Pair<Revisioned<Group>, Instant>>()
 
-    override fun findAll() = groups.values.map { Revisioned(it, 0) }
+    /** Runs once, right before the next update: somebody else's edit in between. */
+    var beforeUpdate: (() -> Unit)? = null
 
-    override fun find(id: GroupId) = groups[id]?.let { Revisioned(it, 0) }
+    override fun findAll() = groups.values.toList()
+
+    override fun find(id: GroupId) = groups[id]
 
     override fun create(group: Group) {
-        groups[group.id] = group
+        groups[group.id] = Revisioned(group, 0)
     }
 
     override fun update(
         expectedVersion: Long,
         group: Group,
     ) {
-        groups[group.id] = group
+        beforeUpdate.also { beforeUpdate = null }?.invoke()
+        groups.update(group.id, expectedVersion, group)
     }
 
     override fun softDelete(
@@ -180,20 +185,26 @@ class InMemoryGroupStore(
         from: UUID,
         to: UUID,
     ): Boolean {
-        groups[id]?.takeIf { it.activeTemplateVersionId == from }?.let {
-            groups[id] = it.copy(activeTemplateVersionId = to)
+        fun replaced(group: Revisioned<Group>): Revisioned<Group>? =
+            group.value
+                .takeIf { it.activeTemplateVersionId == from }
+                ?.let { Revisioned(it.copy(activeTemplateVersionId = to), group.revision + 1) }
+        groups[id]?.let(::replaced)?.let {
+            groups[id] = it
             return true
         }
-        val (group, at) = deleted[id]?.takeIf { it.first.activeTemplateVersionId == from } ?: return false
-        deleted[id] = group.copy(activeTemplateVersionId = to) to at
+        val (group, at) = deleted[id] ?: return false
+        deleted[id] = (replaced(group) ?: return false) to at
         return true
     }
+
+    override fun allIds(): Set<GroupId> = groups.keys + deleted.keys
 
     override fun findDeleted(): List<DeletedGroup> =
         deleted.values
             .sortedBy {
                 it.second
-            }.map { DeletedGroup(it.first, it.second) }
+            }.map { DeletedGroup(it.first.value, it.second) }
 
     override fun deletedBefore(cutoff: Instant): List<GroupId> =
         deleted
@@ -208,6 +219,23 @@ class InMemoryGroupStore(
     ): Boolean = deleted[id]?.takeIf { it.second.isBefore(deletedBefore) }?.let { deleted.remove(id) } != null
 }
 
+/** The record after a change made against [expectedVersion]; refuses one made against another, as PostgreSQL does (D-0069). */
+private fun <T> Revisioned<T>.next(
+    expectedVersion: Long,
+    changed: T,
+): Revisioned<T> {
+    if (revision != expectedVersion) throw StaleUpdateException("Changed since version $expectedVersion was read")
+    return Revisioned(changed, revision + 1)
+}
+
+fun <K, T> MutableMap<K, Revisioned<T>>.update(
+    key: K,
+    expectedVersion: Long,
+    changed: T,
+) {
+    this[key] = (this[key] ?: throw StaleUpdateException("$key is gone")).next(expectedVersion, changed)
+}
+
 class InMemoryNetworkSettingsStore(
     settings: NetworkSettings,
 ) : NetworkSettingsStore {
@@ -219,7 +247,6 @@ class InMemoryNetworkSettingsStore(
         expectedVersion: Long,
         settings: NetworkSettings,
     ) {
-        check(expectedVersion == current.revision) { "stale settings" }
-        current = Revisioned(settings, current.revision + 1)
+        current = current.next(expectedVersion, settings)
     }
 }

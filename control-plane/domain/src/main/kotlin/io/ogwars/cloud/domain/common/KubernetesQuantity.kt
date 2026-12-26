@@ -6,8 +6,8 @@ import java.math.BigDecimal
 object KubernetesQuantity {
     // A number with a binary or decimal suffix, or with a decimal exponent, never both. Bytes in a Long have 19 digits, so
     // longer numbers and exponents say nothing more, and working out 1e99999999 takes a processor half a minute.
-    private val PATTERN =
-        Regex("^(\\d{1,40}(?:\\.\\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\\d{1,2}))?$")
+    const val PATTERN = "^(\\d{1,40}(?:\\.\\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\\d{1,2}))?$"
+    private val QUANTITY = Regex(PATTERN)
     private val FACTORS =
         mapOf(
             "Ki" to BigDecimal.TWO.pow(10),
@@ -33,7 +33,7 @@ object KubernetesQuantity {
     fun millicores(quantity: String): Long? = parse(quantity)?.movePointRight(3)?.wholeOrNull()
 
     private fun parse(quantity: String): BigDecimal? {
-        val (number, unit, exponent) = PATTERN.matchEntire(quantity)?.destructured ?: return null
+        val (number, unit, exponent) = QUANTITY.matchEntire(quantity)?.destructured ?: return null
         val factor =
             if (exponent.isEmpty()) {
                 FACTORS[unit] ?: BigDecimal.ONE

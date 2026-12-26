@@ -50,6 +50,10 @@ data class Server(
     val host: String? = null,
     val port: Int? = null,
 ) {
+    init {
+        require(players >= 0 && maxPlayers >= 0) { "Server $id cannot hold $players of $maxPlayers players" }
+    }
+
     /** Pod and proxy registration name; uses the full id, so group names may contain dashes. */
     val podName: String get() = "$groupId-${id.compactHex()}"
 

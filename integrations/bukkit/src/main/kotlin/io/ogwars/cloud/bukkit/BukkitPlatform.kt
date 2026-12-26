@@ -13,7 +13,7 @@ import org.bukkit.entity.Player
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 
-/** node-core's view of a Paper or PandaSpigot server; [line] decides where game work runs. */
+/** node-core's view of a Paper, Folia or PandaSpigot server; [line] decides where game work runs. */
 class BukkitPlatform(
     private val server: Server,
     private val serverId: String,

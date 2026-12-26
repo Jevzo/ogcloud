@@ -20,6 +20,7 @@ ogcloud:
       allowed-image-prefixes: {{ toJson .Values.allowedImagePrefixes }}
       allowed-pull-secrets: {{ toJson .Values.allowedPullSecrets }}
       static-storage-size: {{ $pods.staticStorageSize }}
+      loader-log-level: {{ $pods.loaderLogLevel }}
       {{- with $pods.staticStorageClass }}
       static-storage-class: {{ . }}
       {{- end }}
@@ -83,7 +84,6 @@ ogcloud:
           audit-log: {{ .Values.retention.auditLog }}
           scaling-log: {{ .Values.retention.scalingLog }}
           finished-job: {{ .Values.retention.finishedJobs }}
-          stale-credential: {{ .Values.retention.staleCredentials }}
   {{- include "ogcloud.springDependencies" (dict "root" . "user" "controller") | nindent 2 }}
 {{- include "ogcloud.springMonitoring" . }}
 {{- end -}}

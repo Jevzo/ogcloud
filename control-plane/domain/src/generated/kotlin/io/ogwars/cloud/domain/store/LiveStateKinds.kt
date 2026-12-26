@@ -10,6 +10,7 @@ enum class ReadModelKind(
     SERVER_ICON("server-icon"),
     GROUP("group"),
     PERMISSION_GROUP("permission-group"),
+    /** The rank of a player; the one kind that expires, since anybody may join. */
     PLAYER_PROFILE("player-profile"),
     NPCS_BY_GROUP("npcs-by-group"),
     /** Every group, for the gateway's ListGroups (D-0132). */
@@ -28,6 +29,8 @@ enum class OneTimeKind(
 ) {
     /** Lets an EventSource, which cannot send headers, open the live-update stream (D-0105). */
     SSE_TICKET("sse-ticket"),
+    /** Lets the browser download a template by itself, without the headers of an API call (D-0331). */
+    TEMPLATE_DOWNLOAD("template-download"),
     /** A code shown in game that links a web user to a Minecraft account (D-0106). */
     LINK_CODE("link-code"),
 }

@@ -145,7 +145,7 @@ internal open class NodeApi(
         CompletableFuture.failedFuture(OgCloudException(messages.text(reason).toPlain()))
 }
 
-/** A Paper or PandaSpigot server's SDK; the platform adapter brings the runtime NPCs. */
+/** A game server's SDK on any platform; the platform adapter brings the runtime NPCs. */
 internal class ServerApi(
     identity: NodeIdentity,
     queries: NodeQueries,

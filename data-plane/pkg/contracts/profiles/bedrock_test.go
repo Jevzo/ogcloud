@@ -54,6 +54,7 @@ func TestUpdateBedrock(t *testing.T) {
 			wantBump: &Bump{ID: "geyser", From: "2.12.2 build 1351", To: "2.13.0 build 7"},
 			wantLine: "    url: " + newURL,
 		},
+		{name: "a newer version whose builds are all too young", source: fakeBedrock{fakeBuilds{"2.13.0": {}}, "2.13.0"}, wantLine: "    build: 1351"},
 		{name: "no version", source: fakeBedrock{fakeBuilds{}, ""}, wantErr: "newest version"},
 		{name: "no build", source: fakeBedrock{fakeBuilds{}, "2.13.0"}, wantErr: "newest build"},
 		{name: "no source", wantErr: "no build source"},
@@ -96,7 +97,7 @@ func TestBibliothekLatestVersionComparesNumbersAndSkipsPreReleases(t *testing.T)
 		_, _ = w.Write([]byte(`{"versions": ` + versions + `}`))
 	}))
 	defer api.Close()
-	geyser := BibliothekBuilds{Client: api.Client(), BaseURL: api.URL, Project: "geyser"}
+	geyser := BibliothekBuilds{Lookup: lookupUntil(t, api, "2026-12-18"), Project: "geyser"}
 
 	if got, err := geyser.LatestVersion(context.Background()); err != nil || got != "2.12.2" {
 		t.Errorf("LatestVersion() = %q, %v, want 2.12.2", got, err)

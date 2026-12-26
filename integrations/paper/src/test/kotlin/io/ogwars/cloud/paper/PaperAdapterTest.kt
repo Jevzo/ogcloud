@@ -71,7 +71,7 @@ class PaperAdapterTest {
     }
 
     @Test
-    fun `players are watched on Folia only, whose events miss their teleports`() {
+    fun `players are watched on Paper too, whose events miss the moves of those who ride`() {
         val plugin = MockBukkit.createMockPlugin()
         val watched = mutableListOf<String>()
         PaperLine(plugin, folia = false).watchPlayers { watched += "Paper: ${it.name}" }
@@ -79,7 +79,7 @@ class PaperAdapterTest {
 
         server.scheduler.performTicks(20)
 
-        watched.distinct() shouldBe listOf("Folia: Steve")
+        watched.toSet() shouldBe setOf("Paper: Steve", "Folia: Steve")
     }
 
     @Test

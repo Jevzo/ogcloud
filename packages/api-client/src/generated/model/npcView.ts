@@ -9,4 +9,5 @@ import type { NpcSettings } from './npcSettings.ts';
 export interface NpcView {
   id: string;
   settings: NpcSettings;
+  version: number;
 }

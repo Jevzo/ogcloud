@@ -3,12 +3,15 @@ package io.ogwars.cloud.api.web
 import io.ogwars.cloud.api.auth.HeldBackException
 import io.ogwars.cloud.api.auth.users.WrongSetupTokenException
 import io.ogwars.cloud.api.events.ShuttingDownException
+import io.ogwars.cloud.api.events.TooManyStreamsException
 import io.ogwars.cloud.api.templates.UploadTooLargeException
 import io.ogwars.cloud.api.text.TextErrorView
 import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.StaleUpdateException
 import io.ogwars.cloud.domain.text.InvalidTextException
 import io.ogwars.cloud.messaging.PublishException
+import org.slf4j.LoggerFactory
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
@@ -18,6 +21,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import java.security.Principal
+import java.sql.SQLException
 
 /**
  * Domain failures of the REST API as RFC 9457 problem details; everything else, the HTML login pages included,
@@ -25,6 +29,8 @@ import java.security.Principal
  */
 @RestControllerAdvice(annotations = [RestController::class])
 class ApiErrors {
+    private val log = LoggerFactory.getLogger(javaClass)
+
     @ExceptionHandler(NoSuchElementException::class)
     fun notFound(e: NoSuchElementException): ProblemDetail = problem(HttpStatus.NOT_FOUND, e)
 
@@ -45,6 +51,24 @@ class ApiErrors {
     /** The change contradicts current state, e.g. it would remove the last owner. */
     @ExceptionHandler(ConflictException::class)
     fun conflict(e: ConflictException): ProblemDetail = problem(HttpStatus.CONFLICT, e)
+
+    /** Somebody else's change came between the caller's checks and the write. */
+    @ExceptionHandler(DataIntegrityViolationException::class)
+    fun contradicted(e: DataIntegrityViolationException): ProblemDetail {
+        log.warn("The database refused a change", e)
+        // Class 22: a value no column can hold, however often the caller tries.
+        if ((e.mostSpecificCause as? SQLException)?.sqlState?.startsWith(DATA_EXCEPTION) == true) {
+            return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "A value cannot be stored")
+        }
+        return ProblemDetail.forStatusAndDetail(
+            HttpStatus.CONFLICT,
+            "Something this change depends on has changed meanwhile; reload and try again",
+        )
+    }
+
+    /** One caller holds as many event streams as they may. */
+    @ExceptionHandler(TooManyStreamsException::class)
+    fun tooManyStreams(e: TooManyStreamsException): ProblemDetail = problem(HttpStatus.TOO_MANY_REQUESTS, e)
 
     /** A command could not be handed to Kafka; nothing was saved, so retrying is safe. */
     @ExceptionHandler(PublishException::class)
@@ -76,6 +100,7 @@ class ApiErrors {
 
     private companion object {
         const val TEXT_ERRORS = "textErrors"
+        const val DATA_EXCEPTION = "22"
     }
 
     private fun problem(

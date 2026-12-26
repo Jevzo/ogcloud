@@ -18,11 +18,12 @@ import { DetailRow, Details } from "../../details.tsx";
 import { useFormat } from "../../format.ts";
 import { IdentityCard } from "../../identity-card.tsx";
 import { MoreMenu } from "../../more-menu.tsx";
+import { useCan } from "../../permissions.ts";
 import { placeholderServer } from "../../placeholders.ts";
 import { GroupLink } from "../groups/group-status.tsx";
 import { usePlayerActions } from "../players/player-actions.tsx";
 import { OnlineTable } from "../players/players-page.tsx";
-import { useServerActions } from "./server-actions.tsx";
+import { type ServerAction, useServerActions } from "./server-actions.tsx";
 import { ServerStateBadge } from "./server-state.tsx";
 
 const REFRESH_MS = 10_000;
@@ -41,12 +42,13 @@ export function ServerPage() {
   const playerActions = usePlayerActions();
   const format = useFormat();
   const proxy = server.data?.data.groupType === "PROXY";
+  const canSeePlayers = useCan("players:read");
   const here = useMemo(() => ({ id: serverId, proxy }), [serverId, proxy]);
 
   if (isUnavailable(server)) {
     return (
       <DetailFallback
-        error={server.error}
+        query={server}
         icon={ServerOff}
         goneTitle={t("servers.detail.gone")}
         goneDescription={t("servers.detail.goneDescription")}
@@ -61,42 +63,37 @@ export function ServerPage() {
   }
   const loading = server.data === undefined;
   const view = server.data?.data ?? placeholderServer;
-  const ref = {
-    id: view.id,
-    displayName: view.displayName,
-    groupId: view.groupId,
-    groupType: view.groupType,
-  };
+  const can = (action: ServerAction) => actions.can(action, view);
   const more = [
-    ...(actions.can.push
+    ...(can("push")
       ? [
           [
             {
               label: t("servers.actions.push"),
               icon: Upload,
-              onSelect: () => actions.open("push", ref),
+              onSelect: () => actions.open("push", view),
             },
           ],
         ]
       : []),
     [
-      ...(actions.can.players
+      ...(can("kick")
         ? [
             {
               label: t("servers.actions.kick"),
               icon: LogOut,
               danger: true,
-              onSelect: () => actions.open("kick", ref),
+              onSelect: () => actions.open("kick", view),
             },
           ]
         : []),
-      ...(actions.can.command
+      ...(can("kill")
         ? [
             {
               label: t("servers.actions.kill"),
               icon: OctagonX,
               danger: true,
-              onSelect: () => actions.open("kill", ref),
+              onSelect: () => actions.open("kill", view),
             },
           ]
         : []),
@@ -112,24 +109,27 @@ export function ServerPage() {
           actions={
             <>
               <MoreMenu groups={more} />
-              {actions.can.command ? (
+              {can("command") ? (
                 <Button
                   icon={SquareTerminal}
-                  onClick={() => actions.open("command", ref)}
+                  onClick={() => actions.open("command", view)}
                 >
                   {t("servers.actions.command")}
                 </Button>
               ) : null}
-              {actions.can.players ? (
+              {can("move") ? (
                 <Button
                   icon={ArrowRightLeft}
-                  onClick={() => actions.open("move", ref)}
+                  onClick={() => actions.open("move", view)}
                 >
                   {t("servers.actions.move")}
                 </Button>
               ) : null}
-              {actions.can.command ? (
-                <Button icon={Square} onClick={() => actions.open("stop", ref)}>
+              {can("stop") ? (
+                <Button
+                  icon={Square}
+                  onClick={() => actions.open("stop", view)}
+                >
                   {t("servers.actions.stop")}
                 </Button>
               ) : null}
@@ -149,16 +149,20 @@ export function ServerPage() {
                 view.maxPlayers > 0 && view.players / view.maxPlayers >= FULL_AT
               }
             />
-            {loading ? null : (
+            {canSeePlayers ? (
               <Card
                 flush
                 title={t(
                   proxy ? "servers.detail.throughHere" : "servers.detail.here",
                 )}
               >
-                <OnlineTable actions={playerActions} server={here} />
+                <OnlineTable
+                  actions={playerActions}
+                  server={here}
+                  enabled={!loading}
+                />
               </Card>
-            )}
+            ) : null}
           </div>
           <div className="flex min-w-0 flex-col gap-6">
             {/* The title's badge names the state; this card says since when and the rest. */}

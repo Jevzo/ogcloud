@@ -30,7 +30,13 @@ export function GroupsCard({ groups, actionsFor }: GroupsCardProps) {
       columns.columns([
         columns.accessor("id", {
           header: () => t("groups.columns.group"),
+          meta: { text: "short" },
           cell: (cell) => <GroupLink id={cell.getValue()} />,
+        }),
+        columns.display({
+          id: "status",
+          header: () => t("groups.columns.state"),
+          cell: (cell) => <GroupStatusBadge group={cell.row.original} />,
         }),
         columns.accessor("type", {
           header: () => t("groups.columns.type"),
@@ -52,11 +58,6 @@ export function GroupsCard({ groups, actionsFor }: GroupsCardProps) {
           cell: (cell) => (
             <Load value={cell.getValue()} max={cell.row.original.capacity} />
           ),
-        }),
-        columns.display({
-          id: "status",
-          header: () => t("groups.columns.state"),
-          cell: (cell) => <GroupStatusBadge group={cell.row.original} />,
         }),
       ]),
     [t],

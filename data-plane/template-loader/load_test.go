@@ -376,6 +376,28 @@ func TestOutagesAreWaitedOut(t *testing.T) {
 	}
 }
 
+// Whoever reads the logs could otherwise use the address until it expires.
+func TestAFailedTransferDoesNotNameItsPresignedAddress(t *testing.T) {
+	server := httptest.NewServer(http.NotFoundHandler())
+	server.Close()
+	root, _ := dataRoot(t)
+	address := server.URL + "/templates/lobby/t.tar.gz?X-Amz-Signature=secret"
+	archive, err := os.CreateTemp(t.TempDir(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = archive.Close() }()
+
+	for transfer, err := range map[string]error{
+		"download": install(context.Background(), http.DefaultClient, root, "x", &nodev1.Download{Url: address}),
+		"upload":   (&Agent{HTTP: http.DefaultClient}).put(context.Background(), address, archive, 0),
+	} {
+		if err == nil || strings.Contains(err.Error(), "secret") {
+			t.Errorf("%s: %v, want an error without the signature", transfer, err)
+		}
+	}
+}
+
 func TestLoadingEndsWithItsTime(t *testing.T) {
 	root, _ := dataRoot(t)
 	loader := &Loader{Assets: &flakyAssets{away: 100}, Data: root, Profile: paper(t), Logger: quiet(),
@@ -466,11 +488,14 @@ func TestBundleFilesTheCatalogDroppedAreRemoved(t *testing.T) {
 	root, dir := dataRoot(t)
 	assets := &fakeAssets{&nodev1.GetPodAssetsResponse{Artifacts: []*nodev1.BundleArtifact{
 		{Path: "plugins/ViaVersion.jar", Download: download(server, "/jar", jar)},
-		{Path: "plugins/OldPlugin.jar", Download: download(server, "/jar", jar)},
+		{Path: "plugins/Old Plugin.jar", Download: download(server, "/jar", jar)},
 	}}}
 	loader := &Loader{Assets: assets, HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(), Pause: noPause}
 	if err := loader.load(context.Background()); err != nil {
 		t.Fatal(err)
+	}
+	if skip, err := newExcluder(root); err != nil || !skip.excludes("plugins/Old Plugin.jar", false) {
+		t.Errorf("a push would carry a bundle file (%v)", err)
 	}
 
 	assets.response.Artifacts = assets.response.Artifacts[:1]
@@ -478,7 +503,7 @@ func TestBundleFilesTheCatalogDroppedAreRemoved(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := os.Stat(filepath.Join(dir, "plugins", "OldPlugin.jar")); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(dir, "plugins", "Old Plugin.jar")); !errors.Is(err, os.ErrNotExist) {
 		t.Error("a file the bundle dropped stayed and would be pushed into the template")
 	}
 	if _, err := os.Stat(filepath.Join(dir, "plugins", "ViaVersion.jar")); err != nil {

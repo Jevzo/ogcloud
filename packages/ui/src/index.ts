@@ -4,6 +4,7 @@ import type {} from "@ogcloud/i18n/types";
 export { Meter, type Segment, StackedBar } from "./charts/bars.tsx";
 export { Sparkline } from "./charts/sparkline.tsx";
 export {
+  type Period,
   type Point,
   type Series,
   TimeSeriesChart,
@@ -44,8 +45,10 @@ export { Input } from "./components/input.tsx";
 export { FactTile, type KpiDelta, KpiTile } from "./components/kpi-tile.tsx";
 export {
   Card,
+  documentTitle,
   EmptyState,
   Note,
+  PAGE_TITLE_ID,
   PageHeader,
 } from "./components/layout.tsx";
 export { Loading, useLoading, Value } from "./components/loading.tsx";

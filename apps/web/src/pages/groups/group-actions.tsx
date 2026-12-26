@@ -87,7 +87,11 @@ function useGroupMutations(restoreOutcome: RestoreOutcome) {
       ...settle,
     }),
     resume: useMutation({ mutationFn: (id: string) => resume(id), ...settle }),
-    remove: useMutation({ mutationFn: (id: string) => remove(id), ...settle }),
+    remove: useMutation({
+      mutationFn: (id: string) => remove(id),
+      // Not waited for, so a group's page is left before a read says that it is gone.
+      onSettled: () => void refresh(),
+    }),
     restore: useMutation({
       mutationFn: (id: string) => restore(id),
       ...settle,
@@ -250,6 +254,7 @@ export function useGroupActions(options: { onDeleted?: () => void } = {}): {
         title={t("groups.confirm.deleteTitle", { id })}
         description={t("groups.confirm.deleteDescription")}
         confirmLabel={t("groups.actions.delete")}
+        danger
         onConfirm={() =>
           mutations.remove.mutateAsync(id).then(() => {
             toast({

@@ -11,6 +11,7 @@ export interface MeView {
   email: string;
   roleId: string;
   permissions: string[];
+  minecraftLinkMissing: boolean;
   /** @nullable */
   linkedPlayerUuid?: string | null;
   /** @nullable */

@@ -3,18 +3,13 @@ import {
   getLogScalingQueryKey,
   useLogScalingHook,
 } from "@ogcloud/api-client/react";
-import {
-  Card,
-  columnsFor,
-  DataTable,
-  EmptyState,
-  FilterBar,
-} from "@ogcloud/ui";
+import { columnsFor, DataTable, EmptyState, FilterBar } from "@ogcloud/ui";
 import { TrendingUp } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { agoColumn } from "../../columns.tsx";
 import { loadFailure } from "../../errors.ts";
+import { ListCard } from "../../list-page.tsx";
 import { LoadMore } from "../../load-more.tsx";
 import { PAGE_SIZE, usePaged } from "../../paged.ts";
 import { placeholderScaling } from "../../placeholders.ts";
@@ -80,11 +75,11 @@ export function ScalingTab() {
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-h-0 flex-col gap-6">
       <FilterBar onClear={groupFilter.active ? groupFilter.clear : undefined}>
         {groupFilter.control}
       </FilterBar>
-      <Card flush>
+      <ListCard>
         <DataTable
           label={t("activity.tabs.scaling")}
           data={scaling.items}
@@ -93,17 +88,21 @@ export function ScalingTab() {
           getRowId={(entry) => entry.id}
           placeholder={placeholderScaling}
           loading={scaling.pending}
-          maxHeight="calc(100vh - 16rem)"
+          fills
           empty={
             <EmptyState
               icon={TrendingUp}
-              title={t("overview.scaling.empty")}
+              title={t(
+                groupFilter.active
+                  ? "activity.scaling.noMatch"
+                  : "overview.scaling.empty",
+              )}
               description={t("activity.scaling.emptyDescription")}
             />
           }
         />
         <LoadMore paged={scaling} />
-      </Card>
+      </ListCard>
     </div>
   );
 }

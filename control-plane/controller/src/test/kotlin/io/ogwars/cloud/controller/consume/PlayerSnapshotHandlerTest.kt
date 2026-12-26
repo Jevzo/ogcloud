@@ -14,6 +14,8 @@ import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.livestate.ValkeyReadModelStore
 import io.ogwars.cloud.livestate.ValkeySessionStore
+import io.ogwars.cloud.messaging.NonRetryableEventException
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.Test
@@ -82,6 +84,26 @@ class PlayerSnapshotHandlerTest {
         restored?.proxyId shouldBe proxy
         restored?.serverId shouldBe server
         restored?.permissionGroupId shouldBe "default"
+    }
+
+    @Test
+    fun `a snapshot with a name no player has is refused for good`() {
+        val forged = entry(UUID.randomUUID()).toBuilder().setPlayerName("a\u0000b").build()
+
+        shouldThrow<NonRetryableEventException> { handler.handle(snapshot(forged)) }
+    }
+
+    @Test
+    fun `a snapshot from before a player left does not bring them back, a later one does`() {
+        val gone = UUID.randomUUID()
+        val back = UUID.randomUUID()
+        sessions.markLeft(gone, takenAt.plusMillis(1))
+        sessions.markLeft(back, takenAt.minusMillis(1))
+
+        handler.handle(snapshot(entry(gone), entry(back)))
+
+        sessions.get(gone) shouldBe null
+        sessions.get(back) shouldNotBe null
     }
 
     @Test

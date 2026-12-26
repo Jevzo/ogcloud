@@ -25,7 +25,7 @@ usage() {
 }
 
 # The box's own address, from Hetzner's metadata service rather than a lookup on the internet.
-endpoint() {
+box_address() {
   curl -fsS --max-time 5 http://169.254.169.254/hetzner/v1/metadata/public-ipv4
 }
 
@@ -43,7 +43,7 @@ next_address() {
 }
 
 add() {
-  local name="${1:-}" client_pub="" client_priv="" allowed address config
+  local name="${1:-}" client_pub="" client_priv="" allowed address config box
   [ -n "$name" ] || usage
   shift
   allowed="$(tr -d '[:space:]' < "$ALLOWED_IPS_FILE" | sed 's/,/, /g')"
@@ -53,17 +53,26 @@ add() {
       *) client_pub="$arg" ;;
     esac
   done
+  if [ -n "$client_pub" ] && ! [[ $client_pub =~ ^[A-Za-z0-9+/]{43}=$ ]]; then
+    echo "not a WireGuard public key: $client_pub" >&2
+    usage
+  fi
   if grep -qx "# peer: $name" "$CONF"; then
     echo "peer exists: $name" >&2
     exit 1
   fi
   address="$(next_address)"
+  if ! box="$(box_address)" || [ -z "$box" ]; then
+    echo "Hetzner's metadata service does not name the box's address" >&2
+    exit 1
+  fi
   if [ -z "$client_pub" ]; then
     client_priv="$(wg genkey)"
     client_pub="$(printf '%s' "$client_priv" | wg pubkey)"
   fi
-  printf '\n# peer: %s\n[Peer]\nPublicKey = %s\nAllowedIPs = %s/32\n' "$name" "$client_pub" "$address" >> "$CONF"
+  # Written down only once WireGuard has taken it: a file it cannot read keeps the tunnel down after the next reboot.
   wg set wg0 peer "$client_pub" allowed-ips "$address/32"
+  printf '\n# peer: %s\n[Peer]\nPublicKey = %s\nAllowedIPs = %s/32\n' "$name" "$client_pub" "$address" >> "$CONF"
   echo "added $name -> $address" >&2
 
   config="$(cat <<CLIENT
@@ -73,7 +82,7 @@ Address = ${address}/32
 
 [Peer]
 PublicKey = $(wg show wg0 public-key)
-Endpoint = $(endpoint):${WG_PORT}
+Endpoint = ${box}:${WG_PORT}
 AllowedIPs = ${allowed}
 PersistentKeepalive = 25
 CLIENT

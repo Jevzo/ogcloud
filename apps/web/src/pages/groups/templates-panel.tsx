@@ -1,6 +1,6 @@
 import {
   type GroupViewType,
-  getTemplateDownloadUrl,
+  getTemplateDownloadGetUrl,
   getTemplateUploadUrl,
   type RuntimeProfileView,
   type TemplateVersionView,
@@ -10,6 +10,7 @@ import {
   getGroupGetQueryKey,
   getTemplateListQueryKey,
   useTemplateDelete,
+  useTemplateDownloadTicket,
   useTemplateList,
   useTemplatePromote,
 } from "@ogcloud/api-client/react";
@@ -44,7 +45,7 @@ import {
   useConfirmFailure,
   useFailureToast,
 } from "../../errors.ts";
-import { downloadFile, uploadWithProgress } from "../../files.ts";
+import { openDownload, uploadWithProgress } from "../../files.ts";
 import { useFormat } from "../../format.ts";
 import { useGoneSignal } from "../../leave-guard.tsx";
 import { usePendingAction } from "../../pending-action.ts";
@@ -58,10 +59,13 @@ import { takesPacks } from "./pack-import.ts";
 
 const GZIP = "application/gzip";
 const SHORT_HASH = 12;
+const REFRESH_MS = 10_000;
 const columns = columnsFor<TemplateVersionView>();
 
 interface TemplatesPanelProps {
   groupId: string;
+  /** Whether its tab shows; it stays mounted behind the other. */
+  open: boolean;
   type: GroupViewType;
   /** What the group runs, once it is known: modpacks need a mod loader. */
   profile: RuntimeProfileView | undefined;
@@ -72,6 +76,7 @@ interface TemplatesPanelProps {
 /** A group's template versions (D-0042): upload a new one, make one active, download or delete the rest. */
 export function TemplatesPanel({
   groupId,
+  open,
   type,
   profile,
   staticRunning,
@@ -84,7 +89,10 @@ export function TemplatesPanel({
   const client = useQueryClient();
   const connection = useContext(ApiConnectionContext);
   const canWrite = useCan("templates:write");
-  const versions = useTemplateList(groupId);
+  // A server's own push reaches no open page by itself.
+  const versions = useTemplateList(groupId, {
+    query: { refetchInterval: open ? REFRESH_MS : false },
+  });
   const [progress, setProgress] = useState<number | null>(null);
   const pending = usePendingAction<
     "activate" | "delete",
@@ -103,6 +111,7 @@ export function TemplatesPanel({
   const goneSignal = useGoneSignal();
   const uploading =
     progress !== null || typeof imports.starting?.sent === "number";
+  const ticket = useTemplateDownloadTicket();
   const promote = useTemplatePromote({ mutation: { onSettled: refresh } });
   const remove = useTemplateDelete({ mutation: { onSettled: refresh } });
   const rows = [...(versions.data?.data ?? [])].sort((a, b) =>
@@ -143,12 +152,14 @@ export function TemplatesPanel({
       });
   };
   const download = (version: TemplateVersionView) => {
-    if (connection === null) return;
-    downloadFile(
-      connection,
-      getTemplateDownloadUrl(groupId, version.id),
-      `${groupId}-${short(version)}.tar.gz`,
-    ).catch(failed);
+    // Not through callbacks of mutate, which only the last of several downloads would get.
+    ticket
+      .mutateAsync({ groupId, versionId: version.id })
+      .then(
+        ({ data }) =>
+          openDownload(getTemplateDownloadGetUrl({ ticket: data.ticket })),
+        failed,
+      );
   };
 
   const versionColumns = useMemo(
@@ -244,7 +255,7 @@ export function TemplatesPanel({
                 {progress === null
                   ? t("templates.upload")
                   : t("templates.uploading", {
-                      percent: Math.round(progress * 100),
+                      percent: format.percent(progress),
                     })}
               </FileButton>
             </>

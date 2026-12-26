@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 const pinned = `# Third-party plugins.
@@ -27,11 +28,14 @@ plugins:
 
 type fakeReleases map[string]Release
 
-func (f fakeReleases) Latest(_ context.Context, project string, loaders, _ []string) (Release, error) {
+func (f fakeReleases) Latest(_ context.Context, project string, loaders, _ []string, _ string) (Release, error) {
 	if len(loaders) != 1 || loaders[0] != "velocity" {
 		return Release{}, errors.New("unexpected loaders")
 	}
 	release, ok := f[project]
+	if release.URL == "" && ok {
+		return Release{}, ErrTooNew
+	}
 	if !ok {
 		return Release{}, errors.New("unknown project")
 	}
@@ -55,6 +59,14 @@ func TestUpdatePlugins(t *testing.T) {
 			},
 			wantBumps: 1,
 			wantLines: []string{`    version: "5.13.0"`, "    sha512: " + newHash, `    version: "5.12.1"`, "# Third-party plugins."},
+		},
+		{
+			name: "a plugin whose newer releases are all too young stays",
+			releases: fakeReleases{
+				"P1OZGk5p": {},
+				"NpvuJQoq": {Version: "5.12.1", URL: "https://cdn.modrinth.com/data/NpvuJQoq/versions/same/ViaBackwards-5.12.1.jar", SHA512: "bbbb"},
+			},
+			wantLines: []string{`    version: "5.12.1"`},
 		},
 		{
 			name: "a release outside Modrinth's CDN is refused",
@@ -105,20 +117,40 @@ func TestModrinthReleasesPicksTheNewestStableRelease(t *testing.T) {
 			return
 		}
 		_, _ = w.Write([]byte(`[
-			{"version_number": "5.14.0-beta", "version_type": "beta", "files": [{"url": "https://cdn.modrinth.com/beta.jar", "primary": true, "hashes": {"sha512": "x"}}]},
-			{"version_number": "5.13.0", "version_type": "release", "files": [{"url": "https://cdn.modrinth.com/stable.jar", "primary": true, "hashes": {"sha512": "y"}}]}
+			{"version_number": "5.14.0-beta", "version_type": "beta", "date_published": "2026-12-01T00:00:00.5Z", "files": [{"url": "https://cdn.modrinth.com/beta.jar", "primary": true, "hashes": {"sha512": "x"}}]},
+			{"version_number": "5.13.1", "version_type": "release", "date_published": "2026-12-20T10:00:00.5Z", "files": [{"url": "https://cdn.modrinth.com/young.jar", "primary": true, "hashes": {"sha512": "z"}}]},
+			{"version_number": "5.13.0", "version_type": "release", "date_published": "2026-12-17T10:00:00.5Z", "files": [{"url": "https://cdn.modrinth.com/stable.jar", "primary": true, "hashes": {"sha512": "y"}}]}
 		]`))
 	}))
 	defer server.Close()
+	latest := func(until, project, pinnedURL string) (Release, error) {
+		return ModrinthReleases{lookupUntil(t, server, until)}.Latest(context.Background(), project, []string{"velocity"}, nil, pinnedURL)
+	}
 
-	release, err := ModrinthReleases{Client: server.Client(), BaseURL: server.URL}.Latest(context.Background(), "P1OZGk5p", []string{"velocity"}, nil)
+	release, err := latest("2026-12-18", "P1OZGk5p", "")
 	if err != nil {
 		t.Fatalf("Latest: %v", err)
 	}
 	if release.Version != "5.13.0" || release.URL != "https://cdn.modrinth.com/stable.jar" || release.SHA512 != "y" {
 		t.Errorf("Latest = %+v", release)
 	}
-	if _, err := (ModrinthReleases{Client: server.Client(), BaseURL: server.URL}).Latest(context.Background(), "missing", nil, nil); err == nil {
+	if pinned, err := latest("2026-12-18", "P1OZGk5p", "https://cdn.modrinth.com/young.jar"); err != nil || pinned.Version != "5.13.1" {
+		t.Errorf("a young release pinned by hand: %+v, %v; want it kept", pinned, err)
+	}
+	if _, err := latest("2026-12-10", "P1OZGk5p", ""); !errors.Is(err, ErrTooNew) {
+		t.Errorf("only young releases: %v, want ErrTooNew", err)
+	}
+	if _, err := latest("2026-12-18", "missing", ""); err == nil {
 		t.Error("Latest of an unknown project succeeded")
 	}
+}
+
+// lookupUntil asks server for releases that were out by the start of that day.
+func lookupUntil(t *testing.T, server *httptest.Server, day string) Lookup {
+	t.Helper()
+	until, err := time.Parse(time.DateOnly, day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return Lookup{Client: server.Client(), BaseURL: server.URL, Until: until}
 }

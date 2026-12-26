@@ -2,6 +2,7 @@ package io.ogwars.cloud.domain.permission
 
 import io.ogwars.cloud.domain.text.FieldText
 import io.ogwars.cloud.domain.text.requireTexts
+import io.ogwars.cloud.text.GrantedNodes
 import io.ogwars.cloud.text.TextField
 import java.time.Duration
 import java.time.Instant
@@ -45,13 +46,17 @@ data class PermissionGroup(
         require(permissions.keys.none(String::isBlank)) { "Permission nodes must not be blank" }
     }
 
-    /** Exact permission nodes, or everything for `*` (v1 semantics). */
-    fun grants(permission: String): Boolean = WILDCARD in permissions || permission in permissions
+    fun grants(permission: String): Boolean = GrantedNodes(permissions.keys).grants(permission)
+
+    /** Refuses nodes and texts that would do nothing or show wrong, before the group is saved. */
+    fun requireValid() {
+        permissions.keys.forEach(GrantedNodes::require)
+        display.requireValidTexts()
+    }
 
     companion object {
         /** The id rule, also published in the API contract for the apps' forms. */
         const val ID_PATTERN = "^[a-z][a-z0-9_-]{0,31}$"
-        private const val WILDCARD = "*"
         private val ID = Regex(ID_PATTERN)
     }
 }

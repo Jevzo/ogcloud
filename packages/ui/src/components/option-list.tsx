@@ -21,6 +21,14 @@ interface OptionListProps<T extends string> {
   mono: boolean;
 }
 
+/** Whether an option holds what was typed; cmdk's own matching also finds its letters scattered through a name. */
+function holds(value: string, search: string, keywords: string[] = []): number {
+  const typed = search.trim().toLowerCase();
+  return [value, ...keywords].some((text) => text.toLowerCase().includes(typed))
+    ? 1
+    : 0;
+}
+
 function OptionList<T extends string>({
   options,
   isSelected,
@@ -30,7 +38,7 @@ function OptionList<T extends string>({
 }: OptionListProps<T>) {
   const { t } = useTranslation("ui");
   return (
-    <Command className="flex flex-col" loop>
+    <Command className="flex flex-col" filter={holds} loop>
       <Command.Input
         placeholder={t("list.search")}
         className="h-control border-border-subtle border-b bg-transparent px-3 outline-none placeholder:text-text-3"
@@ -105,6 +113,8 @@ interface ComboboxProps<T extends string> {
   onValueChange: (value: T) => void;
   placeholder: string;
   mono?: boolean;
+  /** Its name where no label stands above it, as in a filter bar. */
+  "aria-label"?: string;
   "aria-describedby"?: string | undefined;
   "aria-invalid"?: true | undefined;
 }

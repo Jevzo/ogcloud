@@ -3,6 +3,7 @@ package io.ogwars.cloud.node.core.runtime
 import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.contracts.events.v1.GroupType
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
+import io.ogwars.cloud.contracts.events.v1.PermissionGroupUpdated
 import io.ogwars.cloud.contracts.events.v1.PlayerConnected
 import io.ogwars.cloud.contracts.events.v1.PlayerDisconnected
 import io.ogwars.cloud.contracts.events.v1.PlayerSwitched
@@ -79,6 +80,14 @@ class ProxyRuntime(
     @Volatile
     private var otherProxies: Map<String, Int> = emptyMap()
 
+    /** This proxy's name, its id until the gateway has named it. */
+    @Volatile
+    var displayName: String = identity.serverId
+        private set
+
+    // For tab completion alone.
+    private val permissionGroups = ConcurrentHashMap.newKeySet<String>()
+
     // The other proxies' players when the servers were last read.
     @Volatile
     private var playersElsewhere = 0
@@ -111,7 +120,17 @@ class ProxyRuntime(
 
     /** `/ogcloud`, for the adapter to register. */
     val commands =
-        ProxyCommands(messages, texts, queries, session, network, directory, platform::onlinePlayers, clock).tree
+        ProxyCommands(
+            messages,
+            texts,
+            queries,
+            session,
+            network,
+            directory,
+            platform::onlinePlayers,
+            { permissionGroups },
+            clock,
+        ).tree
 
     /** Everybody online on the network, this proxy's players counted live. */
     val networkPlayers: Int get() = playersElsewhere + platform.onlinePlayers().size
@@ -222,7 +241,17 @@ class ProxyRuntime(
         // Left over from an older connection that this one replaced.
         settled.remove(player)
         report(player) { setConnected(PlayerConnected.newBuilder().setPlayerName(name).setProtocol(protocol)) }
+        // Maintenance that began during the login found nobody here to disconnect.
+        maintenanceKick()?.takeUnless { bypass(player) }?.let { platform.kick(player, it) }
     }
+
+    /** What players without the bypass read while the network or this proxy's group is closed; null while it is open. */
+    private fun maintenanceKick(): RichText? =
+        when {
+            network.settings.maintenance -> texts.parse(network.settings.maintenanceKickMessage)
+            network.inMaintenance(identity.groupId) -> messages.text(Message.KICK_GROUP_MAINTENANCE)
+            else -> null
+        }
 
     fun switched(
         player: UUID,
@@ -231,6 +260,14 @@ class ProxyRuntime(
     ) {
         settled.add(player)
         report(player) { setSwitched(PlayerSwitched.newBuilder().setFromServerId(from.orEmpty()).setToServerId(to)) }
+    }
+
+    /** The player is on [backendId] now, whose group may have closed while they were on their way (D-0325). */
+    fun arrived(
+        player: UUID,
+        backendId: String,
+    ) {
+        if (!mayEnter(player, backendId)) directory[backendId]?.let { moveOut(player, it.groupId) }
     }
 
     /**
@@ -270,7 +307,7 @@ class ProxyRuntime(
                 },
         )
         directory.reset(welcome.serversList)
-        networkCounts(welcome.serversList)
+        listed(welcome.serversList)
         welcome.serversList.forEach { groupChanged(it.groupId) }
         // The Welcome lacks groups without servers; their maintenance flag matters once one starts.
         queries.groups().whenComplete { groups, error ->
@@ -279,6 +316,15 @@ class ProxyRuntime(
             } else {
                 groups.forEach(network::know)
                 (groups.map { it.groupId } + closedGroups).forEach(::groupChanged)
+            }
+        }
+        queries.permissionGroups().whenComplete { groups, error ->
+            if (error != null) {
+                log.log(System.Logger.Level.WARNING, "Could not list the permission groups after the Welcome", error)
+            } else {
+                val ids = groups.map { it.permissionGroupId }
+                permissionGroups.retainAll(ids.toSet())
+                permissionGroups.addAll(ids)
             }
         }
         // Joins, switches and leaves reported while the session was gone never arrived.
@@ -304,13 +350,16 @@ class ProxyRuntime(
         if (now.maintenance == before.maintenance) return
         notifyAdmins(messages.text(Message.NOTIFY_NETWORK_MAINTENANCE, "status" to status(now.maintenance)))
         if (now.maintenance) {
-            platform
-                .onlinePlayers()
-                .filterNot {
-                    bypass(
-                        it.uuid,
-                    )
-                }.forEach { platform.kick(it.uuid, texts.parse(now.maintenanceKickMessage)) }
+            val message = texts.parse(now.maintenanceKickMessage)
+            platform.onlinePlayers().filterNot { bypass(it.uuid) }.forEach { platform.kick(it.uuid, message) }
+        }
+    }
+
+    override fun permissionGroupChanged(update: PermissionGroupUpdated) {
+        if (update.deleted) {
+            permissionGroups -= update.permissionGroupId
+        } else {
+            permissionGroups += update.permissionGroupId
         }
     }
 
@@ -328,29 +377,33 @@ class ProxyRuntime(
             return
         }
         val inGroup = directory.ofGroup(groupId).map { it.id }.toSet()
-        players
-            .filter {
-                it.serverId in inGroup
-            }.forEach { player ->
-                apply(
-                    player.uuid,
-                    sending(player.uuid) { full, players ->
-                        router.route(Destination.Group(groupId), bypass = false, full, players)
-                    },
-                )
-            }
+        players.filter { it.serverId in inGroup }.forEach { moveOut(it.uuid, groupId) }
     }
 
-    override fun deliverOther(delivery: Delivery): CompletableFuture<DeliveryOutcome> =
-        CompletableFuture.completedFuture(
-            when (delivery.actionCase) {
-                Delivery.ActionCase.TRANSFER -> transfer(delivery.transfer)
-                Delivery.ActionCase.LINK_CODE -> linkCode(delivery.linkCode.playerUuid, delivery.linkCode.code)
-                else -> DeliveryOutcome(false, "not for a proxy")
-            },
-        )
+    /** Sends a player out of a group that closed, to where the router lets them go instead. */
+    private fun moveOut(
+        player: UUID,
+        groupId: String,
+    ) = apply(
+        player,
+        sending(player) { full, players ->
+            router.route(Destination.Group(groupId), bypass = false, full, players)
+        },
+    )
 
-    private fun transfer(request: TransferRequested): DeliveryOutcome {
+    override fun deliverOther(delivery: Delivery): CompletableFuture<DeliveryOutcome> =
+        when (delivery.actionCase) {
+            Delivery.ActionCase.TRANSFER -> transfer(delivery.transfer)
+            Delivery.ActionCase.LINK_CODE -> linkCode(delivery.linkCode.playerUuid, delivery.linkCode.code)
+            else -> outcome(false, "not for a proxy")
+        }
+
+    private fun outcome(
+        success: Boolean,
+        message: String = "",
+    ) = CompletableFuture.completedFuture(DeliveryOutcome(success, message))
+
+    private fun transfer(request: TransferRequested): CompletableFuture<DeliveryOutcome> {
         val players =
             when (request.subjectCase) {
                 TransferRequested.SubjectCase.REPLACED_LOGIN -> {
@@ -369,85 +422,105 @@ class ProxyRuntime(
                 }
 
                 TransferRequested.SubjectCase.SUBJECT_NOT_SET, null -> {
-                    return DeliveryOutcome(false, "no player")
+                    return outcome(false, "no player")
                 }
             }
         // A player transfer reaches the player's proxy; one who left meanwhile is not here.
         if (players.isEmpty()) {
-            return DeliveryOutcome(request.subjectCase == TransferRequested.SubjectCase.FROM_SERVER_ID, "nobody here")
+            return outcome(request.subjectCase == TransferRequested.SubjectCase.FROM_SERVER_ID, "nobody here")
         }
-        when (request.destinationCase) {
+        return when (request.destinationCase) {
             TransferRequested.DestinationCase.KICK_MESSAGE -> {
                 // Without a text of its own, the network is taking the server down.
                 val message =
                     request.kickMessage.ifEmpty { null }?.let(texts::parse) ?: messages.text(Message.KICK_SHUTDOWN)
                 players.forEach { platform.kick(it.uuid, message) }
+                outcome(true)
             }
 
             TransferRequested.DestinationCase.SERVER_ID -> {
-                val backend = directory[request.serverId] ?: return DeliveryOutcome(false, "unknown server")
-                return move(players, Destination.Server(backend))
+                val backend = directory[request.serverId] ?: return outcome(false, "unknown server")
+                move(players, Destination.Server(backend))
             }
 
             TransferRequested.DestinationCase.GROUP_ID -> {
                 val strategy = request.routingStrategy.takeIf { it != RoutingStrategy.ROUTING_STRATEGY_UNSPECIFIED }
-                return move(players, Destination.Group(request.groupId, strategy))
+                move(players, Destination.Group(request.groupId, strategy))
             }
 
             TransferRequested.DestinationCase.DESTINATION_NOT_SET, null -> {
-                return DeliveryOutcome(false, "no destination")
+                outcome(false, "no destination")
             }
         }
-        return DeliveryOutcome(true)
     }
 
     private fun linkCode(
         player: String,
         code: String,
-    ): DeliveryOutcome {
+    ): CompletableFuture<DeliveryOutcome> {
         val shown = platform.message(UUID.fromString(player), messages.text(Message.LINK_CODE, "code" to code))
-        return DeliveryOutcome(shown, if (shown) "" else "player not here")
+        return outcome(shown, if (shown) "" else "player not here")
     }
 
     // The player logged in again on another proxy, which holds their session now (D-0325).
-    private fun replaced(player: UUID): DeliveryOutcome {
+    private fun replaced(player: UUID): CompletableFuture<DeliveryOutcome> {
         val here = platform.onlinePlayers().any { it.uuid == player }
         if (here) platform.kick(player, messages.text(Message.KICK_OTHER_LOGIN))
-        return DeliveryOutcome(true)
+        return outcome(true)
     }
 
-    // A player stays on their backend when a move finds no room for them (D-0176), or leads into a group in maintenance,
-    // which they are told (D-0325); the delivery reports both.
+    // A player stays on their backend, or goes on to the one they are on their way to, when a move finds no room for them
+    // (D-0176) or leads into a group in maintenance, which they are told (D-0325); the delivery reports both.
     private fun move(
         players: List<OnlinePlayer>,
         destination: Destination,
-    ): DeliveryOutcome {
+    ): CompletableFuture<DeliveryOutcome> {
         val (refused, admitted) = players.partition { isClosedTo(it.uuid, destination.groupId) }
         refused.forEach { platform.message(it.uuid, messages.text(Message.SWITCH_GROUP_MAINTENANCE)) }
-        val unplaced =
-            admitted.count { player ->
-                val route = route(player.uuid, destination)
-                val stays = route == Route.NoRoom && player.serverId != null
-                if (!stays) apply(player.uuid, route)
-                stays
-            }
-        val problems =
-            listOfNotNull(
-                "$unplaced of ${players.size} players had no room".takeIf { unplaced > 0 },
-                "${refused.size} of ${players.size} players may not enter during maintenance"
-                    .takeIf { refused.isNotEmpty() },
-            )
-        return DeliveryOutcome(problems.isEmpty(), problems.joinToString())
+        val (unplaced, placed) =
+            admitted
+                .map { it.uuid to route(it.uuid, destination) }
+                .partition { (_, route) -> route == Route.NoRoom }
+        val moves = placed.map { (player, route) -> apply(player, route) }
+        return CompletableFuture.allOf(*moves.toTypedArray()).thenApply {
+            val counts =
+                listOf(
+                    unplaced.size to "had no room",
+                    refused.size to "may not enter during maintenance",
+                    moves.count { !it.join() } to "did not get there",
+                )
+            val problems =
+                counts.filter { it.first > 0 }.map { (count, what) ->
+                    "$count of ${players.size} players $what"
+                }
+            DeliveryOutcome(problems.isEmpty(), problems.joinToString())
+        }
     }
 
+    /** Completes with false when the player did not reach the backend they were sent to. */
     private fun apply(
         player: UUID,
         route: Route,
-    ) = when (route) {
-        is Route.To -> platform.connect(player, route.backend)
-        is Route.Kick -> platform.kick(player, messages.text(route.reason))
-        Route.NoRoom -> platform.kick(player, messages.text(Message.KICK_NO_SERVERS))
+    ): CompletableFuture<Boolean> {
+        val reason =
+            when (route) {
+                is Route.To -> return connect(player, route.backend)
+                is Route.Kick -> route.reason
+                Route.NoRoom -> Message.KICK_NO_SERVERS
+            }
+        platform.kick(player, messages.text(reason))
+        return CompletableFuture.completedFuture(true)
     }
+
+    private fun connect(
+        player: UUID,
+        backend: Backend,
+    ): CompletableFuture<Boolean> =
+        platform.connect(player, backend).whenComplete { arrived, _ ->
+            if (arrived == true) return@whenComplete
+            // They are not on their way there any more, say because they were changing servers already.
+            enRoute.computeIfPresent(player) { _, route -> route.takeIf { it.backendId != backend.id } }
+        }
 
     private fun snapshot() {
         val players =
@@ -498,12 +571,14 @@ class ProxyRuntime(
             } else {
                 if (refreshFailing.getAndSet(false)) log.log(System.Logger.Level.INFO, "The servers refresh again")
                 directory.reconcile(servers, asked)
-                networkCounts(servers)
+                listed(servers)
             }
         }
     }
 
-    private fun networkCounts(servers: List<ServerInfo>) {
+    /** The network's servers as the gateway lists them now: who plays where, and this proxy's own name. */
+    private fun listed(servers: List<ServerInfo>) {
+        servers.firstOrNull { it.serverId == identity.serverId }?.let { displayName = it.displayName }
         val mine = platform.onlinePlayers().groupingBy { it.serverId }.eachCount()
         otherProxies = servers.associate { it.serverId to (it.players - (mine[it.serverId] ?: 0)).coerceAtLeast(0) }
         playersElsewhere =

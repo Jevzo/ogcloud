@@ -20,6 +20,8 @@ const (
 	lingerTime = 5 * time.Millisecond
 	// A publish fails after this instead of retrying forever, so a Kafka outage never blocks a caller (D-0121).
 	publishTimeout = 5 * time.Second
+	// What waits for the brokers at most; whoever sends more waits too, instead of filling the memory.
+	maxBufferedBytes = 32 << 20
 )
 
 // Settings reach the cluster as one service.
@@ -60,6 +62,7 @@ func NewProducer(s Settings) (*Producer, error) {
 	client, err := kgo.NewClient(append(s.options(),
 		kgo.ProducerLinger(lingerTime),
 		kgo.RecordDeliveryTimeout(publishTimeout),
+		kgo.MaxBufferedBytes(maxBufferedBytes),
 		// Without it a record that may have reached a broker is waited for without limit. One that arrived after all is
 		// a duplicate, which consumers drop by its event id.
 		kgo.AllowIdempotentProduceCancellation(),
@@ -72,21 +75,46 @@ func NewProducer(s Settings) (*Producer, error) {
 
 // Publish sends event to topic under key and waits until the brokers stored it, at most publishTimeout.
 func (p *Producer) Publish(ctx context.Context, topic, key string, event proto.Message) error {
-	ctx, cancel := context.WithTimeout(ctx, publishTimeout)
-	defer cancel()
-	value, err := proto.Marshal(event)
-	if err != nil {
-		return fmt.Errorf("encode %s for %s: %w", event.ProtoReflect().Descriptor().FullName(), topic, err)
-	}
-	record := &kgo.Record{Topic: topic, Key: []byte(key), Value: value}
-	if err := p.client.ProduceSync(ctx, record).FirstErr(); err != nil {
-		return fmt.Errorf("publish %s with key %s to %s: %w", event.ProtoReflect().Descriptor().FullName(), key, topic, err)
-	}
-	return nil
+	stored := make(chan error, 1)
+	p.produce(ctx, topic, key, event, func(err error) { stored <- err })
+	return <-stored
 }
 
-// Close disconnects; Publish is synchronous, so nothing is left buffered.
-func (p *Producer) Close() { p.client.Close() }
+// Send publishes event without waiting, also when ctx ends meanwhile: events of one topic and key are stored in the order
+// they were sent. lost hears of one that was not stored within publishTimeout; it must not block.
+func (p *Producer) Send(ctx context.Context, topic, key string, event proto.Message, lost func(error)) {
+	p.produce(context.WithoutCancel(ctx), topic, key, event, func(err error) {
+		if err != nil {
+			lost(err)
+		}
+	})
+}
+
+func (p *Producer) produce(ctx context.Context, topic, key string, event proto.Message, done func(error)) {
+	name := event.ProtoReflect().Descriptor().FullName()
+	value, err := proto.Marshal(event)
+	if err != nil {
+		done(fmt.Errorf("encode %s for %s: %w", name, topic, err))
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, publishTimeout)
+	p.client.Produce(ctx, &kgo.Record{Topic: topic, Key: []byte(key), Value: value}, func(_ *kgo.Record, err error) {
+		cancel()
+		if err != nil {
+			err = fmt.Errorf("publish %s with key %s to %s: %w", name, key, topic, err)
+		}
+		done(err)
+	})
+}
+
+// Close stores what is still on its way, for at most publishTimeout, and disconnects.
+func (p *Producer) Close() {
+	ctx, cancel := context.WithTimeout(context.Background(), publishTimeout)
+	defer cancel()
+	// What is not stored by then was reported to its sender.
+	_ = p.client.Flush(ctx)
+	p.client.Close()
+}
 
 // Broadcast reads every partition of its topics, without a consumer group: joining one takes seconds, and one lost
 // during an outage starts again at the end, so records would go unheard. The position is only kept in memory.

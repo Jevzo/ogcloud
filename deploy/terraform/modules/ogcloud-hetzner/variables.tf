@@ -263,7 +263,7 @@ variable "kured_window" {
 }
 
 variable "delete_protection" {
-  description = "Delete protection on nodes, load balancers, volumes and the VPN box."
+  description = "Delete protection on nodes, load balancers and the VPN box. The volumes with PostgreSQL, Kafka and the STATIC worlds come from the CSI driver, which protects none."
   type        = bool
   default     = true
   nullable    = false

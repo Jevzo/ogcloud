@@ -103,8 +103,18 @@ export function GroupsPage() {
       columns.columns([
         columns.accessor("view.id", {
           header: () => t("groups.columns.group"),
+          meta: { text: "short" },
           cell: (cell) => <GroupLink id={cell.getValue()} />,
         }),
+        ...(canSeeLoad
+          ? [
+              columns.display({
+                id: "status",
+                header: () => t("groups.columns.state"),
+                cell: (cell) => <Status live={cell.row.original.live} />,
+              }),
+            ]
+          : []),
         columns.accessor("view.type", {
           header: () => t("groups.columns.type"),
           cell: (cell) => t(`groups.type.${cell.getValue()}`),
@@ -145,15 +155,6 @@ export function GroupsPage() {
             </span>
           ),
         }),
-        ...(canSeeLoad
-          ? [
-              columns.display({
-                id: "status",
-                header: () => t("groups.columns.state"),
-                cell: (cell) => <Status live={cell.row.original.live} />,
-              }),
-            ]
-          : []),
       ]),
     [t, canSeeLoad],
   );

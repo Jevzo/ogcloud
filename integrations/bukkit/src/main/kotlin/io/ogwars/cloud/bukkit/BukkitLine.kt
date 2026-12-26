@@ -21,8 +21,11 @@ interface BukkitLine {
         to: Location,
     )
 
-    /** Hands every player to [task] over and over, on a server that reports neither teleports nor respawns (Folia). */
-    fun watchPlayers(task: (Player) -> Unit) = Unit
+    /**
+     * Hands every player to [task] every [WATCH_TICKS]: no server reports the moves of someone who rides, and Folia
+     * neither teleports nor respawns.
+     */
+    fun watchPlayers(task: (Player) -> Unit)
 
     /** Runs [task] every second on the main thread, on a server where rank teams and a game's own can meet (Paper). */
     fun everySecond(task: Runnable) = Unit
@@ -35,4 +38,9 @@ interface BukkitLine {
         to: CommandSender,
         text: RichText,
     )
+
+    companion object {
+        /** A quarter of a second: soon enough for NPCs to be there after a teleport. */
+        const val WATCH_TICKS = 5L
+    }
 }

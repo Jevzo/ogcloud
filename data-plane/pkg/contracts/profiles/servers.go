@@ -2,17 +2,14 @@ package profiles
 
 import (
 	"context"
-	"encoding/json"
-	"encoding/xml"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -67,9 +64,10 @@ func (s ServerJar) validate(where string, info PlatformEntry) []error {
 	return problems
 }
 
-// ServerSource finds the newest stable build of a platform version (D-0139).
+// ServerSource finds the newest stable build of a platform version (D-0139), which may be the pinned one, or answers
+// ErrTooNew.
 type ServerSource interface {
-	Latest(ctx context.Context, version string) (ServerJar, error)
+	Latest(ctx context.Context, version string, pinned ServerJar) (ServerJar, error)
 }
 
 // VersionedSource also finds the version a profile whose id names none moves to (D-0338).
@@ -102,7 +100,10 @@ func updateServer(ctx context.Context, entry *yaml.Node, lines []string, sources
 		}
 		version = newest
 	}
-	latest, err := source.Latest(ctx, version)
+	latest, err := source.Latest(ctx, version, ServerJar{Loader: scalarValue(server, "loader"), URL: scalarValue(server, "url")})
+	if errors.Is(err, ErrTooNew) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("profile %s: %w", id, err)
 	}
@@ -147,16 +148,16 @@ func newestVersionOf(ctx context.Context, source ServerSource, current string) (
 
 // FillBuilds reads PaperMC's Fill API (v3), which serves Paper, Velocity and Folia.
 type FillBuilds struct {
-	Client  *http.Client
-	BaseURL string
+	Lookup
 	Project string
 	// Repository is the project's GitHub repository, e.g. PaperMC/Paper.
 	Repository string
 }
 
 type fillBuild struct {
-	ID      int    `json:"id"`
-	Channel string `json:"channel"`
+	ID      int       `json:"id"`
+	Time    time.Time `json:"time"`
+	Channel string    `json:"channel"`
 	Commits []struct {
 		SHA string `json:"sha"`
 	} `json:"commits"`
@@ -170,15 +171,20 @@ type fillBuild struct {
 const fillStable = "STABLE"
 
 // Latest returns the newest STABLE build; Fill lists builds newest first.
-func (f FillBuilds) Latest(ctx context.Context, version string) (ServerJar, error) {
+func (f FillBuilds) Latest(ctx context.Context, version string, pinned ServerJar) (ServerJar, error) {
 	var builds []fillBuild
 	endpoint := fmt.Sprintf("%s/v3/projects/%s/versions/%s/builds", f.BaseURL, url.PathEscape(f.Project), url.PathEscape(version))
-	if err := getJSON(ctx, f.Client, endpoint, &builds); err != nil {
+	if err := f.json(ctx, endpoint, &builds); err != nil {
 		return ServerJar{}, err
 	}
+	young := false
 	for _, build := range builds {
 		download, ok := build.Downloads["server:default"]
 		if build.Channel != fillStable || !ok || len(build.Commits) == 0 {
+			continue
+		}
+		if download.URL != pinned.URL && !f.oldEnough(build.Time) {
+			young = true
 			continue
 		}
 		return ServerJar{
@@ -188,7 +194,7 @@ func (f FillBuilds) Latest(ctx context.Context, version string) (ServerJar, erro
 			Source: sourcePrefix + f.Repository + "/commit/" + build.Commits[0].SHA,
 		}, nil
 	}
-	return ServerJar{}, fmt.Errorf("%s %s has no STABLE build", f.Project, version)
+	return ServerJar{}, noneIn(young, "%s %s has no STABLE build", f.Project, version)
 }
 
 type fillVersions struct {
@@ -209,7 +215,7 @@ const fillSupported = "SUPPORTED"
 func (f FillBuilds) NewestVersion(ctx context.Context, current string) (string, error) {
 	var listing fillVersions
 	endpoint := fmt.Sprintf("%s/v3/projects/%s/versions", f.BaseURL, url.PathEscape(f.Project))
-	if err := getJSON(ctx, f.Client, endpoint, &listing); err != nil {
+	if err := f.json(ctx, endpoint, &listing); err != nil {
 		return "", err
 	}
 	major, _, _ := strings.Cut(current, ".")
@@ -229,8 +235,7 @@ func (f FillBuilds) NewestVersion(ctx context.Context, current string) (string, 
 // BibliothekBuilds reads a downloads API of PaperMC's bibliothek (v2): hpfxd's serves PandaSpigot, GeyserMC's Geyser and
 // Floodgate.
 type BibliothekBuilds struct {
-	Client  *http.Client
-	BaseURL string
+	Lookup
 	Project string
 	// Download names the jar among a build's downloads, e.g. velocity.
 	Download string
@@ -244,8 +249,9 @@ type bibliothekProject struct {
 
 type bibliothekBuilds struct {
 	Builds []struct {
-		Build   int    `json:"build"`
-		Channel string `json:"channel"`
+		Build   int       `json:"build"`
+		Time    time.Time `json:"time"`
+		Channel string    `json:"channel"`
 		Changes []struct {
 			Commit string `json:"commit"`
 		} `json:"changes"`
@@ -259,27 +265,33 @@ type bibliothekBuilds struct {
 const bibliothekDefault = "default"
 
 // Latest returns the version's newest build of the default channel.
-func (b BibliothekBuilds) Latest(ctx context.Context, version string) (ServerJar, error) {
+func (b BibliothekBuilds) Latest(ctx context.Context, version string, pinned ServerJar) (ServerJar, error) {
 	var listing bibliothekBuilds
 	base := fmt.Sprintf("%s/versions/%s/builds", b.project(), url.PathEscape(version))
-	if err := getJSON(ctx, b.Client, base, &listing); err != nil {
+	if err := b.json(ctx, base, &listing); err != nil {
 		return ServerJar{}, err
 	}
 	var newest ServerJar
+	young := false
 	for _, build := range listing.Builds {
 		download, ok := build.Downloads[b.Download]
 		if build.Channel != bibliothekDefault || !ok || len(build.Changes) == 0 || build.Build <= newest.Build {
 			continue
 		}
+		jar := fmt.Sprintf("%s/%d/downloads/%s", base, build.Build, b.Download)
+		if jar != pinned.URL && !b.oldEnough(build.Time) {
+			young = true
+			continue
+		}
 		newest = ServerJar{
 			Build:  build.Build,
-			URL:    fmt.Sprintf("%s/%d/downloads/%s", base, build.Build, b.Download),
+			URL:    jar,
 			SHA256: download.SHA256,
 			Source: sourcePrefix + b.Repository + "/commit/" + build.Changes[0].Commit,
 		}
 	}
 	if newest.Build == 0 {
-		return ServerJar{}, fmt.Errorf("%s %s has no build", b.Project, version)
+		return ServerJar{}, noneIn(young, "%s %s has no build", b.Project, version)
 	}
 	return newest, nil
 }
@@ -287,7 +299,7 @@ func (b BibliothekBuilds) Latest(ctx context.Context, version string) (ServerJar
 // LatestVersion returns the project's newest version without a pre-release suffix.
 func (b BibliothekBuilds) LatestVersion(ctx context.Context) (string, error) {
 	var project bibliothekProject
-	if err := getJSON(ctx, b.Client, b.project(), &project); err != nil {
+	if err := b.json(ctx, b.project(), &project); err != nil {
 		return "", err
 	}
 	version := newestVersion(project.Versions)
@@ -301,32 +313,10 @@ func (b BibliothekBuilds) project() string {
 	return fmt.Sprintf("%s/v2/projects/%s", b.BaseURL, url.PathEscape(b.Project))
 }
 
-func getJSON(ctx context.Context, client *http.Client, endpoint string, into any) error {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
-	if err != nil {
-		return fmt.Errorf("build request: %w", err)
-	}
-	// PaperMC and Modrinth ask API clients to identify themselves.
-	request.Header.Set("User-Agent", userAgent)
-	response, err := client.Do(request)
-	if err != nil {
-		return fmt.Errorf("query %s: %w", endpoint, err)
-	}
-	defer func() { _ = response.Body.Close() }()
-	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("query %s: HTTP %d", endpoint, response.StatusCode)
-	}
-	if err := json.NewDecoder(response.Body).Decode(into); err != nil {
-		return fmt.Errorf("decode %s: %w", endpoint, err)
-	}
-	return nil
-}
-
 // FabricBuilds reads Fabric's meta API (v2): the newest stable loader for a Minecraft version and the newest stable
 // installer, whose jar Fabric's Maven pins with a .sha256 file.
 type FabricBuilds struct {
-	Client  *http.Client
-	BaseURL string
+	Lookup
 }
 
 type fabricLoader struct {
@@ -342,76 +332,85 @@ type fabricInstaller struct {
 	Stable  bool   `json:"stable"`
 }
 
-// fabricInstallerURL is where Fabric's installers come from; the catalog's fabric platform pins this prefix.
-const fabricInstallerURL = "https://maven.fabricmc.net/net/fabricmc/fabric-installer/"
+// Where Fabric's installers and loaders come from; the catalog's fabric platform pins the first prefix.
+const (
+	fabricInstallerURL = "https://maven.fabricmc.net/net/fabricmc/fabric-installer/"
+	fabricLoaderURL    = "https://maven.fabricmc.net/net/fabricmc/fabric-loader/"
+)
 
-// Latest returns the newest stable loader for the version with the newest stable installer; meta lists newest first.
-func (f FabricBuilds) Latest(ctx context.Context, version string) (ServerJar, error) {
+// Latest returns the newest stable loader for the version with the newest stable installer.
+func (f FabricBuilds) Latest(ctx context.Context, version string, pinned ServerJar) (ServerJar, error) {
+	loader, err := f.loader(ctx, version, pinned.Loader)
+	if err != nil {
+		return ServerJar{}, err
+	}
+	installer, err := f.installer(ctx, pinned.URL)
+	if err != nil {
+		return ServerJar{}, err
+	}
+	sha256, err := f.text(ctx, installer+".sha256")
+	if err != nil {
+		return ServerJar{}, err
+	}
+	return ServerJar{Loader: loader, URL: installer, SHA256: sha256, Source: sourcePrefix + "FabricMC/fabric-loader/tree/" + loader}, nil
+}
+
+func (f FabricBuilds) loader(ctx context.Context, version, pinned string) (string, error) {
 	var loaders []fabricLoader
-	if err := getJSON(ctx, f.Client, fmt.Sprintf("%s/v2/versions/loader/%s", f.BaseURL, url.PathEscape(version)), &loaders); err != nil {
-		return ServerJar{}, err
+	if err := f.json(ctx, fmt.Sprintf("%s/v2/versions/loader/%s", f.BaseURL, url.PathEscape(version)), &loaders); err != nil {
+		return "", err
 	}
-	var installers []fabricInstaller
-	if err := getJSON(ctx, f.Client, f.BaseURL+"/v2/versions/installer", &installers); err != nil {
-		return ServerJar{}, err
-	}
-	loader := ""
+	var stable []string
 	for _, candidate := range loaders {
 		if candidate.Loader.Stable {
-			loader = candidate.Loader.Version
-			break
+			stable = append(stable, candidate.Loader.Version)
 		}
 	}
-	for _, installer := range installers {
-		if !installer.Stable || loader == "" {
+	return f.newestUpload(ctx, "fabric loader for "+version, stable, pinned, func(loader string) string {
+		return fmt.Sprintf("%s%s/fabric-loader-%s.jar", fabricLoaderURL, loader, loader)
+	})
+}
+
+func (f FabricBuilds) installer(ctx context.Context, pinned string) (string, error) {
+	var installers []fabricInstaller
+	if err := f.json(ctx, f.BaseURL+"/v2/versions/installer", &installers); err != nil {
+		return "", err
+	}
+	var stable []string
+	for _, candidate := range installers {
+		if !candidate.Stable {
 			continue
 		}
-		if !strings.HasPrefix(installer.URL, fabricInstallerURL) {
-			return ServerJar{}, fmt.Errorf("fabric installer %s comes from %s", installer.Version, installer.URL)
+		if !strings.HasPrefix(candidate.URL, fabricInstallerURL) {
+			return "", fmt.Errorf("fabric installer %s comes from %s", candidate.Version, candidate.URL)
 		}
-		sha256, err := getText(ctx, f.Client, installer.URL+".sha256")
+		stable = append(stable, candidate.URL)
+	}
+	return f.newestUpload(ctx, "fabric installer", stable, pinned, func(jar string) string { return jar })
+}
+
+// newestUpload returns the first of the candidates, newest first, that is pinned or whose file is old enough.
+func (l Lookup) newestUpload(ctx context.Context, what string, candidates []string, pinned string, file func(string) string) (string, error) {
+	for _, candidate := range candidates {
+		if candidate == pinned {
+			return candidate, nil
+		}
+		at, err := l.uploaded(ctx, file(candidate))
 		if err != nil {
-			return ServerJar{}, err
+			return "", err
 		}
-		return ServerJar{
-			Loader: loader,
-			URL:    installer.URL,
-			SHA256: sha256,
-			Source: sourcePrefix + "FabricMC/fabric-loader/tree/" + loader,
-		}, nil
+		if l.oldEnough(at) {
+			return candidate, nil
+		}
 	}
-	return ServerJar{}, fmt.Errorf("fabric %s has no stable loader and installer", version)
+	return "", noneIn(len(candidates) > 0, "no stable %s", what)
 }
-
-func getText(ctx context.Context, client *http.Client, endpoint string) (string, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
-	if err != nil {
-		return "", fmt.Errorf("build request: %w", err)
-	}
-	request.Header.Set("User-Agent", userAgent)
-	response, err := client.Do(request)
-	if err != nil {
-		return "", fmt.Errorf("query %s: %w", endpoint, err)
-	}
-	defer func() { _ = response.Body.Close() }()
-	if response.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("query %s: HTTP %d", endpoint, response.StatusCode)
-	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, maxTextBytes))
-	if err != nil {
-		return "", fmt.Errorf("read %s: %w", endpoint, err)
-	}
-	return strings.TrimSpace(string(body)), nil
-}
-
-// Enough for a checksum file or a Maven metadata listing of every build.
-const maxTextBytes = 1 << 20
 
 // NeoForgeBuilds reads NeoForged's Maven: the newest stable build of a Minecraft line, whose installer Maven pins with a
-// .sha256 file. NeoForge numbers builds `<line>.<minor>.<build>` and marks pre-releases with a suffix such as -beta.
+// .sha256 file. NeoForge numbers builds `<Minecraft>.<build>`, with a zero for a line's first release (26.3 is 26.3.0), and
+// marks pre-releases with a suffix such as -beta.
 type NeoForgeBuilds struct {
-	Client  *http.Client
-	BaseURL string
+	Lookup
 }
 
 const neoForgePath = "/releases/net/neoforged/neoforge/"
@@ -420,51 +419,61 @@ type mavenMetadata struct {
 	Versions []string `xml:"versioning>versions>version"`
 }
 
-// Latest returns the line's newest build without a pre-release suffix.
-func (n NeoForgeBuilds) Latest(ctx context.Context, version string) (ServerJar, error) {
+// Latest returns the newest build for exactly that Minecraft version, without a pre-release suffix.
+func (n NeoForgeBuilds) Latest(ctx context.Context, version string, pinned ServerJar) (ServerJar, error) {
 	var metadata mavenMetadata
-	if err := getXML(ctx, n.Client, n.BaseURL+neoForgePath+"maven-metadata.xml", &metadata); err != nil {
+	if err := n.xml(ctx, n.BaseURL+neoForgePath+"maven-metadata.xml", &metadata); err != nil {
 		return ServerJar{}, err
+	}
+	line := version + "."
+	if strings.Count(version, ".") == 1 {
+		line += "0."
 	}
 	var builds []string
 	for _, candidate := range metadata.Versions {
-		if build, ok := strings.CutPrefix(candidate, version+"."); ok {
-			builds = append(builds, build)
+		if build, ok := strings.CutPrefix(candidate, line); ok && !strings.Contains(build, ".") {
+			builds = append(builds, candidate)
 		}
 	}
-	newest := newestVersion(builds)
-	if newest == "" {
-		return ServerJar{}, fmt.Errorf("neoforge %s has no stable build", version)
+	installer := func(build string) string {
+		return fmt.Sprintf("%s%s%s/neoforge-%s-installer.jar", n.BaseURL, neoForgePath, build, build)
 	}
-	newestName := version + "." + newest
-	installer := fmt.Sprintf("%s%s%s/neoforge-%s-installer.jar", n.BaseURL, neoForgePath, newestName, newestName)
-	sha256, err := getText(ctx, n.Client, installer+".sha256")
+	newest, err := n.newestUpload(ctx, "neoforge for "+version, newestFirst(builds), pinned.Loader, installer)
+	if err != nil {
+		return ServerJar{}, err
+	}
+	sha256, err := n.text(ctx, installer(newest)+".sha256")
 	if err != nil {
 		return ServerJar{}, err
 	}
 	return ServerJar{
-		Loader: newestName,
-		URL:    installer,
+		Loader: newest,
+		URL:    installer(newest),
 		SHA256: sha256,
-		Source: sourcePrefix + "neoforged/NeoForge/tree/" + newestName,
+		Source: sourcePrefix + "neoforged/NeoForge/tree/" + newest,
 	}, nil
 }
 
-// newestVersion returns the highest of the dotted numbers in versions, or "" when there is none; names with a pre-release
-// suffix are no such numbers.
+// newestVersion returns the highest of the dotted numbers in versions, or "" when there is none.
 func newestVersion(versions []string) string {
-	var newest []int
-	name := ""
+	if sorted := newestFirst(versions); len(sorted) > 0 {
+		return sorted[0]
+	}
+	return ""
+}
+
+// newestFirst sorts the dotted numbers in versions, the highest first; names with a pre-release suffix are no such numbers.
+func newestFirst(versions []string) []string {
+	parts := map[string][]int{}
+	var numbered []string
 	for _, candidate := range versions {
-		parts, err := versionParts(candidate)
-		if err != nil {
-			continue
-		}
-		if newest == nil || slices.Compare(parts, newest) > 0 {
-			newest, name = parts, candidate
+		if numbers, err := versionParts(candidate); err == nil {
+			parts[candidate] = numbers
+			numbered = append(numbered, candidate)
 		}
 	}
-	return name
+	slices.SortFunc(numbered, func(a, b string) int { return slices.Compare(parts[b], parts[a]) })
+	return numbered
 }
 
 func versionParts(version string) ([]int, error) {
@@ -478,15 +487,4 @@ func versionParts(version string) ([]int, error) {
 		parts[i] = number
 	}
 	return parts, nil
-}
-
-func getXML(ctx context.Context, client *http.Client, endpoint string, into any) error {
-	body, err := getText(ctx, client, endpoint)
-	if err != nil {
-		return err
-	}
-	if err := xml.Unmarshal([]byte(body), into); err != nil {
-		return fmt.Errorf("decode %s: %w", endpoint, err)
-	}
-	return nil
 }

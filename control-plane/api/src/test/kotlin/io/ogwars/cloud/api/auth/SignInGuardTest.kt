@@ -27,7 +27,7 @@ import kotlin.time.Duration.Companion.seconds
 @ApiTest
 class SignInGuardTest(
     @LocalServerPort port: Int,
-    @Autowired users: WebUserStore,
+    @Autowired private val users: WebUserStore,
     @Autowired passwords: PasswordEncoder,
     @Autowired private val audit: AuditLogStore,
     @Autowired limits: RateLimitProperties,
@@ -62,6 +62,14 @@ class SignInGuardTest(
             .list(AuditFilter.NONE, before = null, limit = RECENT)
             .filter { name in it.toString() }
             .shouldBeEmpty()
+    }
+
+    @Test
+    fun `a disabled user is refused with the right password too`() {
+        val user = testUsers.create()
+        users.update(0, user.copy(enabled = false))
+
+        oauth.enterPassword(user.username, TestUsers.PASSWORD).query shouldBe "error"
     }
 
     @Test

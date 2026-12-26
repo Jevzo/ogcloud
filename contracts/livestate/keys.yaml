@@ -15,6 +15,12 @@ ttls:
     doc: Refreshed on every write; abandoned records expire and the reconciler cleans up.
   - name: session
     duration: 24h
+  - name: playerProfile
+    duration: 24h
+    doc: Renewed while the player is online; every login writes the profile again.
+  - name: playerLeft
+    duration: 5m
+    doc: Longer than a proxy's player snapshot is under way.
 
 constants:
   - name: webSessionNamespace
@@ -39,6 +45,7 @@ readModelKinds:
     key: permission-group
   - name: playerProfile
     key: player-profile
+    doc: The rank of a player; the one kind that expires, since anybody may join.
   - name: npcsByGroup
     key: npcs-by-group
   - name: groupList
@@ -58,6 +65,9 @@ oneTimeKinds:
   - name: sseTicket
     key: sse-ticket
     doc: Lets an EventSource, which cannot send headers, open the live-update stream (D-0105).
+  - name: templateDownload
+    key: template-download
+    doc: Lets the browser download a template by itself, without the headers of an API call (D-0331).
   - name: linkCode
     key: link-code
     doc: A code shown in game that links a web user to a Minecraft account (D-0106).
@@ -77,6 +87,9 @@ keys:
     pattern: session:{playerUuid:uuid}
   - name: sessionName
     pattern: session:name:{name:lowercase}
+  - name: playerLeft
+    pattern: session:left:{playerUuid:uuid}
+    doc: When the player last left, in epoch milliseconds, so a snapshot taken before does not bring their session back.
   - name: lock
     pattern: lock:{name:string}
   - name: scalingCooldown

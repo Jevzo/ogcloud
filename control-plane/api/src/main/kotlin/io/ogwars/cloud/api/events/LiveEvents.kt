@@ -1,9 +1,9 @@
 package io.ogwars.cloud.api.events
 
-import io.ogwars.cloud.domain.common.sha256Hex
+import io.ogwars.cloud.api.web.Ticket
+import io.ogwars.cloud.api.web.Tickets
+import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.store.OneTimeKind
-import io.ogwars.cloud.domain.store.OneTimeStore
-import io.ogwars.cloud.service.SecretGenerator
 import org.slf4j.LoggerFactory
 import org.springframework.context.event.ContextClosedEvent
 import org.springframework.context.event.EventListener
@@ -18,37 +18,50 @@ import java.time.Instant
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.LinkedBlockingQueue
 
-data class EventTicket(
-    val ticket: String,
-    val expiresAt: Instant,
+/** Who opens a stream, what they may see and how long it lasts: as long as the access token it was opened with (D-0330). */
+data class StreamGrant(
+    val caller: Actor,
+    val permissions: Set<String>,
+    val lifetime: Duration,
 )
 
 /** Single-use tickets that let an EventSource, which sends no headers, open the stream (D-0105). */
 @Component
 class EventTickets(
-    private val store: OneTimeStore,
-    private val secrets: SecretGenerator,
+    private val tickets: Tickets,
     private val clock: Clock,
 ) {
-    fun issue(permissions: Set<String>): EventTicket {
-        val ticket = secrets.next()
-        store.put(OneTimeKind.SSE_TICKET, sha256Hex(ticket), permissions.joinToString(SEPARATOR), LIFETIME)
-        return EventTicket(ticket, clock.instant().plus(LIFETIME))
+    fun issue(
+        caller: Actor,
+        permissions: Set<String>,
+        tokenExpiresAt: Instant,
+    ): Ticket =
+        tickets.issue(
+            OneTimeKind.SSE_TICKET,
+            (listOf(tokenExpiresAt.toString(), caller.toString()) + permissions).joinToString(SEPARATOR),
+        )
+
+    /** Null once the ticket is used or expired, or its access token has ended. */
+    fun redeem(ticket: String): StreamGrant? {
+        val (expiresAt, caller, permissions) = parse(tickets.redeem(OneTimeKind.SSE_TICKET, ticket) ?: return null)
+        val left = Duration.between(clock.instant(), expiresAt)
+        return if (left.isPositive) StreamGrant(caller, permissions, minOf(left, LONGEST_STREAM)) else null
     }
 
-    /** The permissions the ticket was issued with, or null once used or expired. */
-    fun redeem(ticket: String): Set<String>? =
-        store
-            .take(OneTimeKind.SSE_TICKET, sha256Hex(ticket))
-            ?.split(SEPARATOR)
-            ?.filter(String::isNotEmpty)
-            ?.toSet()
+    private fun parse(value: String): Triple<Instant, Actor, Set<String>> {
+        val parts = value.split(SEPARATOR)
+        return Triple(Instant.parse(parts[0]), Actor.parse(parts[1]), parts.drop(2).toSet())
+    }
 
     private companion object {
-        const val SEPARATOR = " "
-        val LIFETIME: Duration = Duration.ofSeconds(30)
+        /** In no id and no permission. */
+        const val SEPARATOR = "\n"
+        val LONGEST_STREAM: Duration = Duration.ofMinutes(5)
     }
 }
+
+/** A caller has as many streams open on this replica as one may have. */
+class TooManyStreamsException : RuntimeException("You have too many live-update streams open; close some first")
 
 /** This replica is ending its streams to shut down; the client opens its stream again, on another replica. */
 class ShuttingDownException : RuntimeException("This API replica is shutting down; open the stream again")
@@ -70,7 +83,7 @@ class LiveEvents {
     )
 
     private inner class Subscriber(
-        val permissions: Set<String>,
+        val grant: StreamGrant,
         val emitter: SseEmitter,
     ) {
         private val queue = LinkedBlockingQueue<Outgoing>(QUEUE_CAPACITY)
@@ -131,14 +144,15 @@ class LiveEvents {
         }
     }
 
-    /** Streams end after a while; the client reconnects with a new ticket. */
+    /** The stream ends with its grant; the client reconnects with a new ticket. */
     @Synchronized
     fun subscribe(
-        permissions: Set<String>,
-        emitter: SseEmitter = SseEmitter(STREAM_LIFETIME.toMillis()),
+        grant: StreamGrant,
+        emitter: SseEmitter = SseEmitter(grant.lifetime.toMillis().coerceAtLeast(1)),
     ): SseEmitter {
         if (shuttingDown) throw ShuttingDownException()
-        val subscriber = Subscriber(permissions, emitter)
+        if (subscribers.count { it.grant.caller == grant.caller } >= MAX_PER_CALLER) throw TooManyStreamsException()
+        val subscriber = Subscriber(grant, emitter)
         emitter.onCompletion(subscriber::stop)
         // Completing at the timeout ends the stream cleanly; left open, Spring fails the committed response.
         emitter.onTimeout {
@@ -158,7 +172,7 @@ class LiveEvents {
         data: Any,
         permission: String,
     ) = subscribers
-        .filter { permission in it.permissions }
+        .filter { permission in it.grant.permissions }
         .forEach { enqueue(it, Outgoing(name, SseEmitter.event().name(name).data(data, MediaType.APPLICATION_JSON))) }
 
     // Open streams would hold the graceful shutdown until the pod is killed, its database connections still open;
@@ -188,6 +202,8 @@ class LiveEvents {
         private const val OPENED = "opened"
         private const val KEEP_ALIVE = "keep-alive"
         internal const val QUEUE_CAPACITY = 1_000
-        private val STREAM_LIFETIME: Duration = Duration.ofMinutes(30)
+
+        /** Each holds a connection and a queue; somebody with a tab per screen stays far below. */
+        internal const val MAX_PER_CALLER = 32
     }
 }

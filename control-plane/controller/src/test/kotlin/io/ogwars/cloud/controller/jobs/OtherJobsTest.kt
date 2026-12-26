@@ -23,11 +23,30 @@ class OtherJobsTest {
         val bedwars = group(id = "bedwars")
         val j = JobsFixture(listOf(group(id = "lobby"), bedwars))
         repeat(2) { j.running(bedwars, players = 3) }
+        j.f.removeGroup(bedwars.id)
         val job = j.create(JobKinds.GROUP_DELETE, mapOf(JobKinds.GROUP_ID to "bedwars"))
 
-        j.runToEnd(j.runner(GroupDeleteJob(j.f.servers, j.f.lifecycle)), job).state shouldBe JobState.SUCCEEDED
+        j.runToEnd(j.runner(j.groupDelete()), job).state shouldBe JobState.SUCCEEDED
 
         j.f.servers.listByGroup(bedwars.id) shouldBe emptyList()
+    }
+
+    @Test
+    fun `a group that is restored keeps the servers it gets from then on`() {
+        val bedwars = group(id = "bedwars")
+        val j = JobsFixture(listOf(group(id = "lobby"), bedwars))
+        j.running(bedwars, players = 3)
+        j.f.removeGroup(bedwars.id)
+        val job = j.create(JobKinds.GROUP_DELETE, mapOf(JobKinds.GROUP_ID to "bedwars"))
+        val runner = j.runner(j.groupDelete())
+        runner.runOnce()
+
+        j.f.groupStore.restore(bedwars.id)
+        val started = j.running(bedwars)
+        runner.runOnce()
+
+        j.jobs.find(job)?.state shouldBe JobState.SUCCEEDED
+        j.f.state(started) shouldBe ServerState.RUNNING
     }
 
     @Test
