@@ -174,7 +174,7 @@ before its migrations ran (D-0336).
 - Migration V8 renames the proxies' runtime profile from `velocity-4.3.0` to `velocity` (D-0338). The new gateway no longer
   knows the proxies that already run, so they lose their connection to it and are replaced; nobody can join for two or three
   minutes. The new proxies need their plugins stored anew, for which the controller has to reach Modrinth, and GeyserMC with
-  Bedrock on.
+  Bedrock on. While network maintenance is on the autoscaler starts none: request a proxy yourself, or end the maintenance.
 - Migration V9 turns stored tokens into hashes (D-0329). Whoever renews their login at an API pod of the old release
   meanwhile, or signs in there, signs in once more.
 - Servers that started before the upgrade send one archive when they stop, and save nothing until then.
