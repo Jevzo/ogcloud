@@ -25,6 +25,8 @@ cosign = "3.1.6"
 protoc-gen-go = "1.36.12"
 protoc-gen-go-grpc = "1.6.2"
 "go:golang.org/x/vuln/cmd/govulncheck" = "1.9.0"
+# The desktop app's core (D-0314).
+rust = { version = "1.101.0", profile = "minimal", components = "clippy,rustfmt" }
 
 [vars]
 # What minikube runs and the chart is validated against: the minor of the k3s in testing/images.properties.
@@ -33,7 +35,7 @@ kubernetes = "1.37.0"
 # Each ecosystem has its own check, fmt, build and test tasks; `check` aggregates them through `depends`.
 [tasks.check]
 description = "Run every quality gate: lint, format check, tests, secret scan"
-depends = ["check:secrets", "check:jvm", "check:go", "check:ts", "check:chart", "check:shell", "check:duplication", "check:text", "check:proto", "check:terraform", "check:generated", "check:vulns", "check:actions", "check:commits"]
+depends = ["check:secrets", "check:jvm", "check:go", "check:ts", "check:desktop", "check:chart", "check:shell", "check:duplication", "check:text", "check:proto", "check:terraform", "check:generated", "check:vulns", "check:actions", "check:commits"]
 
 [tasks."check:secrets"]
 description = "Scan the working tree and git history for committed secrets"
@@ -349,8 +351,27 @@ run = ["pnpm --filter @ogcloud/web exec playwright install chromium", "pnpm --fi
 description = "Format and fix TypeScript, JavaScript and JSON"
 run = "pnpm exec biome check --write"
 
+[tasks."build:desktop-pages"]
+description = "Build the desktop app's own pages, which its Rust code embeds, into apps/desktop/dist"
+run = ["pnpm install --frozen-lockfile", "pnpm --filter @ogcloud/desktop run build:pages"]
+
+[tasks."check:desktop"]
+description = "Rust format check, clippy with warnings as errors, and the desktop app's tests"
+depends = ["build:desktop-pages"]
+dir = "{{config_root}}/apps/desktop/src-tauri"
+run = [
+  "cargo fmt --check",
+  "cargo clippy --locked --all-targets -- --deny warnings",
+  "cargo test --locked",
+]
+
+[tasks."fmt:desktop"]
+description = "Format the desktop app's Rust sources"
+dir = "{{config_root}}/apps/desktop/src-tauri"
+run = "cargo fmt"
+
 [tasks."check:duplication"]
-description = "Duplicate-code check across Kotlin, Go and TypeScript (AGENTS.md §15)"
+description = "Duplicate-code check across Kotlin, Go, Rust and TypeScript (AGENTS.md §15)"
 run = "pnpm exec jscpd ."
 
 [tasks."check:text"]

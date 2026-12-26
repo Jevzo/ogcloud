@@ -1,0 +1,7 @@
+{
+  "networks": {
+    "none": "No networks yet",
+    "noneHint": "A network is added by the address of its dashboard.",
+    "title": "Networks"
+  }
+}

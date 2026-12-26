@@ -1,0 +1,29 @@
+name: Desktop app
+
+# Builds the desktop app on each system it is for and starts it there. Pull requests that touch it run this through
+# ci.yml, pushes with the heavy tests, so no release is cut from a commit that builds on only some of them (D-0276).
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-desktop
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ogcloud/desktop run build
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run' || '' }} apps/desktop/start-test.sh apps/desktop/src-tauri/target/release/ogcloud-desktop

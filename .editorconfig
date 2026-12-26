@@ -17,6 +17,10 @@ ij_kotlin_imports_layout = io.ogwars.cloud.**,*,java.**,javax.**,kotlin.**,^
 [*.go]
 indent_style = tab
 
+[*.rs]
+indent_size = 4
+max_line_length = 100
+
 [{Makefile,*.mk}]
 indent_style = tab
 

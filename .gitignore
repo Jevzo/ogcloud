@@ -38,6 +38,10 @@
 *.out
 go.work.sum
 
+# Rust and Tauri
+**/target/
+/apps/desktop/src-tauri/gen/
+
 # Terraform: state, plans, variables and kubeconfigs may hold secrets
 **/.terraform/
 *.tfstate

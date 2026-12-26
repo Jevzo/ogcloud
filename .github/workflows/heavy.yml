@@ -1,6 +1,6 @@
 name: Heavy tests
 
-# Every image on both architectures and the k3d clusters: about two hours of runners. They run on every push that touches
+# Every image on both architectures, the k3d clusters and the desktop app: about two hours of runners. They run on every push that touches
 # more than documentation, never on pull requests (D-0247, D-0339); by hand through the CI workflow, on any branch.
 on:
   push:
@@ -23,6 +23,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  desktop:
+    uses: ./.github/workflows/desktop.yml
+
   # Builds every image, boots the server images with OgCloud's plugin (D-0139), starts the platform images, runs the
   # node client against the gateway image (T-0510) and scans the platform images.
   images:

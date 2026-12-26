@@ -95,4 +95,4 @@ export {
 export { TagTextField, type TextProblem } from "./game/tag-text-field.tsx";
 export { cn } from "./lib/cn.ts";
 export { useReturnFocus } from "./lib/return-focus.ts";
-export { UiProvider } from "./provider.tsx";
+export { renderApp } from "./render-app.tsx";

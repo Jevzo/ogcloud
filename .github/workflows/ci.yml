@@ -30,6 +30,7 @@ jobs:
       ts: ${{ github.event_name != 'pull_request' || steps.filter.outputs.ts == 'true' }}
       chart: ${{ github.event_name != 'pull_request' || steps.filter.outputs.chart == 'true' }}
       terraform: ${{ github.event_name != 'pull_request' || steps.filter.outputs.terraform == 'true' }}
+      desktop: ${{ github.event_name != 'pull_request' || steps.filter.outputs.desktop == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,6 +94,17 @@ jobs:
               - deploy/priority-class.yaml
               - testing/images.properties
               - deploy/helm/ogcloud/ci/hetzner.yaml
+            desktop:
+              - mise.toml
+              - .gitattributes
+              - .github/workflows/ci.yml
+              - .github/workflows/desktop.yml
+              - .github/actions/setup-desktop/**
+              - apps/desktop/**
+              # What its own pages are built from.
+              - packages/**
+              - pnpm-lock.yaml
+              - pnpm-workspace.yaml
 
   # Repository-wide gates: run on every change.
   baseline:
@@ -194,6 +206,23 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: pnpm install --frozen-lockfile
       - run: mise run check:ts
+
+  desktop:
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-desktop
+      - run: mise run check:desktop
+
+  # A push builds these with the heavy tests, as a run by hand does.
+  desktop-systems:
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.desktop == 'true'
+    uses: ./.github/workflows/desktop.yml
 
   # Pushes start these by themselves (heavy.yml).
   heavy:
