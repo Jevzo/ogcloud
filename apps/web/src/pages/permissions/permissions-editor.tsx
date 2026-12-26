@@ -1,6 +1,6 @@
 import { Button, Input } from "@ogcloud/ui";
 import { Plus, X } from "lucide-react";
-import { useState } from "react";
+import { type KeyboardEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 // A `*` counts alone or as a node's last part only, as the API checks (D-0326).
@@ -22,15 +22,24 @@ export function PermissionsEditor({
   const [node, setNode] = useState("");
   const [note, setNote] = useState("");
   const entries = Object.entries(value).sort(([a], [b]) => a.localeCompare(b));
-  const valid = NODE.test(node.trim());
+  const typed = node.trim();
+  const valid = NODE.test(typed);
 
-  // Enter adds too; the editor sits inside the page's form, so it must not submit it.
-  const add = (event: { preventDefault: () => void }) => {
-    event.preventDefault();
+  const add = () => {
     if (!valid) return;
-    onChange({ ...value, [node.trim()]: note.trim() });
+    // Capitals make no other node (D-0326), and a node that is there keeps its note unless a new one was typed.
+    const [granted, noted] = entries.find(
+      ([key]) => key.toLowerCase() === typed.toLowerCase(),
+    ) ?? [typed, ""];
+    onChange({ ...value, [granted]: note.trim() || noted });
     setNode("");
     setNote("");
+  };
+  // Enter adds too; the editor sits inside the page's form, so it must not submit it.
+  const onEnter = (event: KeyboardEvent) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    add();
   };
   const remove = (key: string) =>
     onChange(
@@ -79,8 +88,20 @@ export function PermissionsEditor({
         </ul>
       )}
       {disabled ? null : (
-        // A form row: its labels above the fields, the button on their line (D-0231).
-        <div className="col-span-full grid grid-cols-subgrid items-end gap-y-1.5 border-border-subtle border-t pt-3">
+        // A form row: its labels above the fields, the button on their line (D-0231). Whoever goes on without the button,
+        // such as to Save, has added what they typed too.
+        <fieldset
+          aria-label={t("permissions.nodes.add")}
+          onBlur={(event) => {
+            // Another window takes the focus too, but nobody is done typing then.
+            if (
+              document.hasFocus() &&
+              !event.currentTarget.contains(event.relatedTarget)
+            )
+              add();
+          }}
+          className="col-span-full grid min-w-0 grid-cols-subgrid items-end gap-y-1.5 border-border-subtle border-t pt-3"
+        >
           <span className="font-label">{t("permissions.nodes.node")}</span>
           <span className="col-span-2 font-label">
             {t("permissions.nodes.note")}
@@ -90,19 +111,16 @@ export function PermissionsEditor({
             aria-label={t("permissions.nodes.node")}
             placeholder="lobby.fly"
             value={node}
+            aria-invalid={typed === "" || valid ? undefined : true}
             onChange={(event) => setNode(event.target.value)}
-            onKeyDown={(event) =>
-              event.key === "Enter" ? add(event) : undefined
-            }
+            onKeyDown={onEnter}
           />
           <Input
             aria-label={t("permissions.nodes.note")}
             placeholder={t("permissions.nodes.note")}
             value={note}
             onChange={(event) => setNote(event.target.value)}
-            onKeyDown={(event) =>
-              event.key === "Enter" ? add(event) : undefined
-            }
+            onKeyDown={onEnter}
           />
           <Button icon={Plus} onClick={add} disabled={!valid}>
             {t("permissions.nodes.add")}
@@ -110,7 +128,7 @@ export function PermissionsEditor({
           <p className="col-span-full text-small text-text-3">
             {t("permissions.nodes.hint")}
           </p>
-        </div>
+        </fieldset>
       )}
     </div>
   );

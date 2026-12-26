@@ -11,6 +11,7 @@ import {
   useOverviewGet,
   useOverviewHistory,
   useRuntimeList,
+  useServerList,
 } from "@ogcloud/api-client/react";
 import { GroupUpdateBody } from "@ogcloud/api-client/zod";
 import { layout } from "@ogcloud/tokens";
@@ -122,6 +123,22 @@ function GroupEditor({ view }: { view: GroupView }) {
   );
   const update = useGroupUpdate();
   const live = overview.data?.data.groups.find((group) => group.id === view.id);
+  // A server saves its files until it is gone, which only the list shows; what is unknown cannot be ruled out.
+  const canReadServers = useCan("servers:read");
+  const servers = useServerList(
+    { groupId: view.id },
+    {
+      query: {
+        refetchInterval: LIVE_REFRESH_MS,
+        enabled: canReadServers && view.type === "STATIC",
+      },
+    },
+  );
+  const mayStillSave =
+    view.type === "STATIC" &&
+    (canReadServers
+      ? servers.data?.data.length !== 0
+      : live === undefined || live.running + live.pending > 0);
   const outcome = useDetailSave<GroupView>(
     getGroupGetQueryKey(view.id),
     getGroupListQueryKey()[0],
@@ -285,10 +302,7 @@ function GroupEditor({ view }: { view: GroupView }) {
                       profile={profiles.find(
                         (profile) => profile.id === view.settings.profileId,
                       )}
-                      // While the live load is unknown the warning shows, since a running server cannot be ruled out.
-                      staticRunning={
-                        live === undefined || live.running + live.pending > 0
-                      }
+                      mayStillSave={mayStillSave}
                     />
                   ),
                 },

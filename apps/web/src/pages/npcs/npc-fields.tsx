@@ -6,7 +6,7 @@ import type {
 } from "@ogcloud/api-client";
 import { Card, Field, Input, Select } from "@ogcloud/ui";
 import { useTranslation } from "react-i18next";
-import { withFieldGroup } from "../../form.tsx";
+import { useFieldContext, useFieldError, withFieldGroup } from "../../form.tsx";
 import { useTextValidator } from "../../texts.ts";
 import { ROUTING_STRATEGIES } from "../network/routing.ts";
 
@@ -26,7 +26,14 @@ export const NpcFields = withFieldGroup({
       <div className="flex flex-col gap-6">
         <Card title={t("npcs.form.look")}>
           <div className="flex flex-col gap-3">
-            <group.AppField name="groupId">
+            <group.AppField
+              name="groupId"
+              validators={{
+                // A new NPC has none yet; the contract's schema takes any text.
+                onChange: ({ value }) =>
+                  value === "" ? t("forms.choose") : undefined,
+              }}
+            >
               {(field) => (
                 <field.SelectField
                   label={t("npcs.form.group")}
@@ -61,14 +68,17 @@ export const NpcFields = withFieldGroup({
                 />
               )}
             </group.AppField>
-            <group.Field name="skin">
-              {(field) => (
-                <SkinFields
-                  value={field.state.value}
-                  onChange={field.handleChange}
-                />
-              )}
-            </group.Field>
+            <group.AppField
+              name="skin"
+              validators={{
+                onChange: ({ value }) =>
+                  value && (value.texture === "" || value.signature === "")
+                    ? t("npcs.form.skinBoth")
+                    : undefined,
+              }}
+            >
+              {() => <SkinFields />}
+            </group.AppField>
           </div>
         </Card>
         <Card title={t("npcs.form.location")}>
@@ -118,20 +128,22 @@ export const NpcFields = withFieldGroup({
 });
 
 /** A custom skin as the game signs it; without texture and signature the NPC keeps the default model. */
-function SkinFields({
-  value,
-  onChange,
-}: {
-  value: SkinView | null | undefined;
-  onChange: (skin: SkinView | null) => void;
-}) {
+function SkinFields() {
   const { t } = useTranslation("web");
-  const { texture = "", signature = "" } = value ?? {};
+  const field = useFieldContext<SkinView | null | undefined>();
+  const error = useFieldError();
+  const { texture = "", signature = "" } = field.state.value ?? {};
   const change = (skin: SkinView) =>
-    onChange(skin.texture === "" && skin.signature === "" ? null : skin);
+    field.handleChange(
+      skin.texture === "" && skin.signature === "" ? null : skin,
+    );
   return (
     <div className="grid grid-cols-2 gap-4">
-      <Field label={t("npcs.form.skinTexture")} hint={t("npcs.form.skinHint")}>
+      <Field
+        label={t("npcs.form.skinTexture")}
+        hint={t("npcs.form.skinHint")}
+        error={texture === "" ? error : undefined}
+      >
         {(control) => (
           <Input
             {...control}
@@ -143,7 +155,10 @@ function SkinFields({
           />
         )}
       </Field>
-      <Field label={t("npcs.form.skinSignature")}>
+      <Field
+        label={t("npcs.form.skinSignature")}
+        error={signature === "" ? error : undefined}
+      >
         {(control) => (
           <Input
             {...control}
@@ -172,6 +187,11 @@ function ClickFields({
   onChange: (action: TransferActionView | null) => void;
 }) {
   const { t } = useTranslation("web");
+  // The target that is set stays in view for a role that may not read the groups.
+  const targets =
+    value == null || groupIds.includes(value.groupId)
+      ? groupIds
+      : [...groupIds, value.groupId];
   return (
     <div className="grid grid-cols-2 gap-4">
       <Field label={label}>
@@ -180,7 +200,7 @@ function ClickFields({
             {...control}
             options={[
               { value: NONE, label: t("npcs.form.nothing") },
-              ...groupIds.map((id) => ({
+              ...targets.map((id) => ({
                 value: id,
                 label: t("npcs.form.moveTo", { group: id }),
               })),
@@ -190,9 +210,10 @@ function ClickFields({
               onChange(
                 groupId === NONE
                   ? null
-                  : value?.routingStrategy === undefined
-                    ? { groupId }
-                    : { groupId, routingStrategy: value.routingStrategy },
+                  : {
+                      groupId,
+                      routingStrategy: value?.routingStrategy ?? null,
+                    },
               )
             }
           />
@@ -214,15 +235,13 @@ function ClickFields({
             onValueChange={(strategy) =>
               value == null
                 ? undefined
-                : onChange(
-                    strategy === NONE
-                      ? { groupId: value.groupId }
-                      : {
-                          groupId: value.groupId,
-                          routingStrategy:
-                            strategy as TransferActionViewRoutingStrategy,
-                        },
-                  )
+                : onChange({
+                    groupId: value.groupId,
+                    routingStrategy:
+                      strategy === NONE
+                        ? null
+                        : (strategy as TransferActionViewRoutingStrategy),
+                  })
             }
           />
         )}

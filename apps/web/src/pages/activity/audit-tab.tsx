@@ -36,6 +36,10 @@ const isTime = (value: string) => {
   return !Number.isNaN(at.getTime()) && at.toISOString() === value;
 };
 
+// Who made a change, as the API takes and records it (Actor.kt).
+const isActor = (value: string) =>
+  /^(user|client|player|system):\S/i.test(value);
+
 /** Named as the API takes them (D-0213); the times in ISO 8601. */
 export const AUDIT_FILTERS = {
   rest: {
@@ -46,7 +50,7 @@ export const AUDIT_FILTERS = {
     from: "",
     until: "",
   },
-  takes: { from: isTime, until: isTime },
+  takes: { actor: isActor, from: isTime, until: isTime },
 };
 type AuditFilter = keyof typeof AUDIT_FILTERS.rest;
 
@@ -63,12 +67,17 @@ export function AuditTab() {
   );
   const [opened, setOpened] = useState<AuditEntryView | null>(null);
   // The six share the row, so they fit on one line from the smallest layout up.
-  const textFilter = (key: AuditFilter, grow: string) => (
+  const textFilter = (
+    key: AuditFilter,
+    placeholder = t(`activity.audit.filter.${key}`),
+    invalid = false,
+  ) => (
     <Input
       mono
-      className={`min-w-0 basis-0 ${grow}`}
+      className="min-w-0 flex-1 basis-0"
       aria-label={t(`activity.audit.filter.${key}`)}
-      placeholder={t(`activity.audit.filter.${key}`)}
+      aria-invalid={invalid ? true : undefined}
+      placeholder={placeholder}
       value={filters[key]}
       onChange={(event) => set(key, event.target.value)}
     />
@@ -119,7 +128,11 @@ export function AuditTab() {
   return (
     <div className="flex min-h-0 flex-col gap-6">
       <FilterBar onClear={active ? clear : undefined}>
-        {textFilter("actor", "flex-1")}
+        {textFilter(
+          "actor",
+          t("activity.audit.filter.actorExample"),
+          filters.actor.trim() !== "" && !isActor(filters.actor.trim()),
+        )}
         <div className="min-w-0 flex-[1.5] basis-0">
           <Combobox
             aria-label={t("activity.audit.filter.action")}
@@ -129,8 +142,8 @@ export function AuditTab() {
             placeholder={t("activity.audit.filter.action")}
           />
         </div>
-        {textFilter("targetType", "flex-1")}
-        {textFilter("targetId", "flex-1")}
+        {textFilter("targetType")}
+        {textFilter("targetId")}
         {timeFilter("from")}
         {timeFilter("until")}
       </FilterBar>

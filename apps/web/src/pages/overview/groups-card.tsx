@@ -11,6 +11,7 @@ import { Layers } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Load, ServerCount } from "../../load.tsx";
+import { useCanOpen } from "../../permissions.ts";
 import { placeholderGroupOverview } from "../../placeholders.ts";
 import { GroupLink, GroupStatusBadge } from "../groups/group-status.tsx";
 
@@ -24,6 +25,7 @@ interface GroupsCardProps {
 /** Every group with its servers, players against capacity, and state. */
 export function GroupsCard({ groups, actionsFor }: GroupsCardProps) {
   const { t } = useTranslation("web");
+  const canOpen = useCanOpen("/groups");
 
   const groupColumns = useMemo(
     () =>
@@ -68,12 +70,14 @@ export function GroupsCard({ groups, actionsFor }: GroupsCardProps) {
       flush
       title={t("overview.groups.title")}
       actions={
-        <Link
-          to="/groups"
-          className="inline-flex min-h-6 items-center font-label text-accent text-small hover:underline"
-        >
-          {t("overview.groups.all")}
-        </Link>
+        canOpen ? (
+          <Link
+            to="/groups"
+            className="inline-flex min-h-6 items-center font-label text-accent text-small hover:underline"
+          >
+            {t("overview.groups.all")}
+          </Link>
+        ) : undefined
       }
     >
       <DataTable

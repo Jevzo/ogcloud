@@ -137,7 +137,8 @@ export function LinkFlow() {
           />
         )}
       </Field>
-      {statusOf(confirm.error) === HttpStatus.BAD_REQUEST ? (
+      <div className="flex items-center gap-2">
+        {/* Always: a code may never show up in the game, or have gone to a mistyped name. */}
         <Button
           kind="ghost"
           icon={RotateCcw}
@@ -146,20 +147,19 @@ export function LinkFlow() {
             setCode("");
             confirm.reset();
           }}
-          className="self-start"
         >
-          {t("link.send")}
+          {t("link.again")}
         </Button>
-      ) : null}
-      <Button
-        type="submit"
-        kind="primary"
-        loading={confirm.isPending}
-        disabled={code.trim() === ""}
-        className="self-end"
-      >
-        {t("link.confirm")}
-      </Button>
+        <span className="flex-1" />
+        <Button
+          type="submit"
+          kind="primary"
+          loading={confirm.isPending}
+          disabled={code.trim() === ""}
+        >
+          {t("link.confirm")}
+        </Button>
+      </div>
     </form>
   );
 }

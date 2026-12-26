@@ -53,8 +53,12 @@ export function withGroupRules<T extends { settings: GroupSettings }>(
           }),
         );
       }
-      const above = (request: string, limit: string | null | undefined) =>
-        limit != null && (quantityOf(request) ?? 0) > (quantityOf(limit) ?? 0);
+      // One that cannot be read is marked at its own field.
+      const above = (request: string, limit: string | null | undefined) => {
+        const least = quantityOf(request);
+        const most = limit == null ? null : quantityOf(limit);
+        return least !== null && most !== null && least > most;
+      };
       if (above(resources.memoryRequest, resources.memoryLimit)) {
         refuse("resources.memoryRequest", t("groups.rules.memoryRequest"));
       }

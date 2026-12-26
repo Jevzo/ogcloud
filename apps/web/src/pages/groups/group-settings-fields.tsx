@@ -59,20 +59,13 @@ export const GroupSettingsFields = withFieldGroup({
                 label={t("groups.form.profile")}
                 hint={t("groups.form.profileHint")}
                 placeholder={t("groups.form.pickProfile")}
-                options={[
-                  ...offered.map((profile) => ({
-                    value: profile.id,
-                    label: profile.name,
-                    hint: t("groups.form.profileJava", {
-                      java: profile.javaVersion,
-                    }),
-                  })),
-                  // The group's own runtime shows even to a role that may not read the runtimes.
-                  ...(field.state.value === "" ||
-                  offered.some(({ id }) => id === field.state.value)
-                    ? []
-                    : [{ value: field.state.value, label: field.state.value }]),
-                ]}
+                options={offered.map((profile) => ({
+                  value: profile.id,
+                  label: profile.name,
+                  hint: t("groups.form.profileJava", {
+                    java: profile.javaVersion,
+                  }),
+                }))}
               />
             )}
           </group.AppField>

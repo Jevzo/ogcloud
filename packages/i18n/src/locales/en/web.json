@@ -187,7 +187,6 @@
       "POST /api/v1/groups/{groupId}/templates/imports": "Modpack import started",
       "POST /api/v1/groups/{groupId}/templates/imports/modrinth": "Modrinth import started",
       "POST /api/v1/groups/{groupId}/templates/imports/server-pack": "Server pack import started",
-      "POST /api/v1/groups/{groupId}/templates/{versionId}/download-ticket": "Template downloaded",
       "POST /api/v1/groups/{id}/crash-loop/resume": "Paused group resumed",
       "POST /api/v1/groups/{id}/restart": "Group restart started",
       "POST /api/v1/groups/{id}/restore": "Group restored",
@@ -252,6 +251,7 @@
       "filter": {
         "action": "Action",
         "actor": "Who",
+        "actorExample": "Who, as user:…",
         "from": "From",
         "targetId": "Target id",
         "targetType": "Target type",
@@ -546,7 +546,7 @@
       "typeHint": {
         "DYNAMIC": "Identical servers the autoscaler adds and removes; each starts fresh from the template.",
         "PROXY": "Velocity proxies that players connect through.",
-        "STATIC": "One server whose files live on a volume and are saved back when it stops."
+        "STATIC": "One server whose files live on a volume and are saved while it runs and when it stops."
       }
     },
     "limit": "/ {{max}}",
@@ -578,6 +578,7 @@
     "title": "Identity"
   },
   "link": {
+    "again": "Send another code",
     "code": "Code from the game",
     "confirm": "Link account",
     "description": "This network lets only players with a linked Minecraft account use the dashboard. Join the network, then enter your player name.",
@@ -741,6 +742,7 @@
       "nothing": "Nothing",
       "pitch": "Pitch",
       "rightClick": "Right click",
+      "skinBoth": "A skin needs both its texture and its signature",
       "skinHint": "The texture value of a signed skin; empty uses the default model.",
       "skinSignature": "Skin signature",
       "skinTexture": "Skin texture",
@@ -1006,7 +1008,11 @@
         "text": "Audit entries and the authors of jobs and templates stay, so the history is whole without naming them.",
         "title": "Kept under a pseudonym"
       },
-      "title": "What export and erasure do"
+      "title": "What export and erasure do",
+      "worlds": {
+        "text": "What the game itself writes about a player, such as inventory, statistics and name, lies in the servers' worlds and their saves. It is neither exported nor erased; delete it there.",
+        "title": "Stays in saved worlds"
+      }
     },
     "erase": "Erase data",
     "erasePlayerDescription": "Their player record, rank and profile go for good. A player who is online cannot be erased.",
@@ -1351,7 +1357,7 @@
       "PUSH": "Server push",
       "UPLOAD": "Upload"
     },
-    "staticWarning": "This static server is running. Its next save, while it runs or when it stops, becomes the active version and replaces an upload or a change made now. Change templates while it is stopped.",
+    "staticWarning": "This group's server is still there. Its next save, while it runs or as it stops, becomes the active version and replaces an upload or a change made now. To change templates, start the group's maintenance, stop the server and wait until it is gone.",
     "title": "Template versions",
     "upload": "Upload template",
     "uploaded": "Uploaded a new version; make it active to use it",

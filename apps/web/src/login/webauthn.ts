@@ -39,9 +39,8 @@ async function post<T>(
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   if (!response.ok) {
-    // Spring refuses a form token whose login session is over with a 403.
     throw new PasskeyError(
-      response.status === HttpStatus.FORBIDDEN ? "expired" : "unreachable",
+      REFUSALS[response.status] ?? "unreachable",
       `${path} answered ${response.status}`,
     );
   }
@@ -50,7 +49,14 @@ async function post<T>(
 
 /** Why a passkey step failed, in words the login catalog has (D-0050). */
 export type PasskeyProblem =
-  "cancelled" | "exists" | "expired" | "refused" | "unreachable";
+  "cancelled" | "exists" | "expired" | "limited" | "refused" | "unreachable";
+
+const REFUSALS: Readonly<Record<number, PasskeyProblem>> = {
+  [HttpStatus.UNAUTHORIZED]: "refused",
+  // Spring refuses a form token whose login session is over with a 403.
+  [HttpStatus.FORBIDDEN]: "expired",
+  [HttpStatus.TOO_MANY_REQUESTS]: "limited",
+};
 
 export class PasskeyError extends Error {
   readonly problem: PasskeyProblem;

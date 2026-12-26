@@ -69,8 +69,8 @@ interface TemplatesPanelProps {
   type: GroupViewType;
   /** What the group runs, once it is known: modpacks need a mod loader. */
   profile: RuntimeProfileView | undefined;
-  /** A running STATIC server overwrites the active version when it stops (D-0123). */
-  staticRunning: boolean;
+  /** The save of a STATIC group's server becomes the active version, while it runs and when it stops (D-0123, D-0323). */
+  mayStillSave: boolean;
 }
 
 /** A group's template versions (D-0042): upload a new one, make one active, download or delete the rest. */
@@ -79,7 +79,7 @@ export function TemplatesPanel({
   open,
   type,
   profile,
-  staticRunning,
+  mayStillSave,
 }: TemplatesPanelProps) {
   const { t } = useTranslation("web");
   const toast = useToast();
@@ -214,7 +214,7 @@ export function TemplatesPanel({
   return (
     <div className="flex flex-col gap-6">
       <UploadGuard when={() => uploading} />
-      {type === "STATIC" && staticRunning ? (
+      {mayStillSave ? (
         <Note tone="warning" icon={TriangleAlert}>
           {t("templates.staticWarning")}
         </Note>

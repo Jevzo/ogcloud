@@ -23,11 +23,13 @@ import { textProblem, useTextPreview } from "./texts.ts";
 
 const { fieldContext, formContext, useFieldContext } = createFormHookContexts();
 
+export { useFieldContext };
+
 /**
  * The field's first problem, once it was touched or the form was submitted. A field that shows its value multiplied by
  * [scale] shows the contract's bounds so too.
  */
-function useFieldError(scale = 1): string | undefined {
+export function useFieldError(scale = 1): string | undefined {
   const field = useFieldContext<unknown>();
   const errors = useStore(field.store, (state) => state.meta.errors);
   const touched = useStore(field.store, (state) => state.meta.isTouched);
@@ -169,6 +171,16 @@ function NumberField({ label, hint, suffix, scale = 1 }: NumberFieldProps) {
   );
 }
 
+/** The options with the value that is set, which a role that may not read the others would miss. */
+function withCurrent(
+  options: readonly SelectOption<string>[],
+  value: string | undefined,
+): readonly SelectOption<string>[] {
+  return !value || options.some((option) => option.value === value)
+    ? options
+    : [...options, { value, label: value }];
+}
+
 interface SelectFieldProps {
   label: string;
   hint?: string;
@@ -190,7 +202,7 @@ function SelectField({
       {(control) => (
         <Select
           {...control}
-          options={options}
+          options={withCurrent(options, field.state.value)}
           placeholder={placeholder}
           disabled={disabled}
           value={field.state.value === "" ? undefined : field.state.value}

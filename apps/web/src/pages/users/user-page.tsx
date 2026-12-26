@@ -1,5 +1,6 @@
 import type { UpdateUserRequest, UserView } from "@ogcloud/api-client";
 import {
+  getMeGetQueryKey,
   getUserGetQueryKey,
   getUserListQueryKey,
   useUserGet,
@@ -7,6 +8,7 @@ import {
 } from "@ogcloud/api-client/react";
 import { UserUpdateBody } from "@ogcloud/api-client/zod";
 import { Badge, Button, Card, PageHeader, Value } from "@ogcloud/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { KeyRound, LogOut, UserRound, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -61,6 +63,7 @@ export function UserPage() {
 function UserEditor({ user }: { user: UserView }) {
   const { t } = useTranslation("web");
   const me = useMe();
+  const queries = useQueryClient();
   const callerIsOwner = useIsOwner();
   const roles = useRoleNames();
   const leave = useLeaveDeleted("/users");
@@ -88,6 +91,13 @@ function UserEditor({ user }: { user: UserView }) {
         data: { ...settings, version: base.version },
       }),
     ...outcome,
+    onSaved: (answer) => {
+      outcome.onSaved(answer);
+      // The shell shows the caller's own name, and their role decides what it offers.
+      if (user.id === me.id) {
+        void queries.invalidateQueries({ queryKey: getMeGetQueryKey() });
+      }
+    },
   });
   const items = actions.itemsFor(user);
   const subject = {
@@ -194,11 +204,7 @@ function UserEditor({ user }: { user: UserView }) {
                       ? t("users.form.roleHint")
                       : t("users.form.roleOwnerOnly")
                   }
-                  options={
-                    roles.options.length > 0
-                      ? roles.options
-                      : [{ value: user.roleId, label: user.roleId }]
-                  }
+                  options={roles.options}
                   disabled={!callerIsOwner}
                 />
               )}

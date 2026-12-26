@@ -17,7 +17,7 @@ import {
   useFailureToast,
 } from "../../errors.ts";
 import { LoadFailed } from "../../load-failed.tsx";
-import { useCan } from "../../permissions.ts";
+import { useCan, useCanOpen } from "../../permissions.ts";
 import { placeholderOverview } from "../../placeholders.ts";
 import { HISTORY_REFRESH_MS } from "../../timing.ts";
 import { useGroupActions } from "../groups/group-actions.tsx";
@@ -45,6 +45,7 @@ export function OverviewPage() {
   });
   const groupActions = useGroupActions();
   const groupIds = useGroupIds();
+  const canOpenNetwork = useCanOpen("/network");
 
   const failure = loadFailure(overview, t);
   if (overview.data === undefined && failure !== undefined) {
@@ -81,12 +82,14 @@ export function OverviewPage() {
             tone="warning"
             icon={FileWarning}
             action={
-              <Link
-                to="/network"
-                className="font-label text-small underline-offset-2 hover:underline"
-              >
-                {t("overview.eulaAction")}
-              </Link>
+              canOpenNetwork ? (
+                <Link
+                  to="/network"
+                  className="font-label text-small underline-offset-2 hover:underline"
+                >
+                  {t("overview.eulaAction")}
+                </Link>
+              ) : undefined
             }
           >
             {t("overview.eula")}

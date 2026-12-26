@@ -19,6 +19,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { BrandedPage } from "../branded-page.tsx";
+import { HttpStatus, statusOf } from "../http.ts";
 import { QrCode } from "../qr-code.tsx";
 import {
   type PasskeyProblem,
@@ -402,9 +403,16 @@ function Enrolment({
         <PasskeySetup
           csrf={csrf}
           back={back}
-          // With a passkey, a password login still owes a passkey sign-in (D-0097), so it signs in at once.
-          onRegistered={async () =>
-            window.location.assign(await signInWithPasskey(csrf))
+          // With a passkey, a password login still owes a passkey sign-in (D-0097), so it signs in at once; when that
+          // does not work out, the page loads again and asks for the passkey there is now.
+          onRegistered={() =>
+            signInWithPasskey(csrf).then(
+              (url) => window.location.assign(url),
+              (error: unknown) => {
+                console.warn("The new passkey did not sign in", error);
+                window.location.reload();
+              },
+            )
           }
         />
       )}
@@ -458,12 +466,15 @@ function AuthenticatorSetup({
   const problemId = useId();
   const [setup, setSetup] = useState<TotpSetup | null>(null);
   const [failed, setFailed] = useState(false);
+  const renew = useContext(RenewContext);
   useEffect(() => {
     source.totpSetup().then(setSetup, (error: unknown) => {
       console.warn("Could not start the authenticator setup", error);
-      setFailed(true);
+      // They have an authenticator by now, as from another tab, so another step is due.
+      if (statusOf(error) === HttpStatus.CONFLICT) renew();
+      else setFailed(true);
     });
-  }, [source]);
+  }, [source, renew]);
   // Whoever is held back gets no new secret either, and hears why.
   if (failed)
     return (

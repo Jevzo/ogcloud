@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Ago } from "./ago.tsx";
 import { LoadFailed } from "./load-failed.tsx";
 import type { ActivitySection } from "./navigation.ts";
+import { useCanOpen } from "./permissions.ts";
 import { placeholderAudit, placeholderRows } from "./placeholders.ts";
 
 const LOADING_ITEMS = 3;
@@ -69,17 +70,20 @@ export function EventsCard({
   children: readonly ReactNode[];
 }) {
   const { t } = useTranslation("web");
+  const canOpen = useCanOpen("/activity");
   return (
     <Card
       title={title}
       actions={
-        <Link
-          to="/activity"
-          search={{ section }}
-          className="inline-flex min-h-6 items-center font-label text-accent text-small hover:underline"
-        >
-          {t("overview.scaling.all")}
-        </Link>
+        canOpen ? (
+          <Link
+            to="/activity"
+            search={{ section }}
+            className="inline-flex min-h-6 items-center font-label text-accent text-small hover:underline"
+          >
+            {t("overview.scaling.all")}
+          </Link>
+        ) : undefined
       }
     >
       {children.length === 0 && failure !== undefined ? (
