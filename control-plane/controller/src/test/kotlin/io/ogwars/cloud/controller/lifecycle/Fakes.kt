@@ -173,8 +173,12 @@ class InMemoryGroupStore(
         id: GroupId,
         versionId: UUID,
     ) {
-        val group = groups[id] ?: throw NoSuchElementException("Group $id does not exist")
-        groups[id] = group.startingFrom(versionId)
+        groups[id]?.let {
+            groups[id] = it.startingFrom(versionId)
+            return
+        }
+        val (group, at) = deleted[id] ?: throw NoSuchElementException("Group $id does not exist")
+        deleted[id] = group.startingFrom(versionId) to at
     }
 
     private fun Revisioned<Group>.startingFrom(versionId: UUID) =

@@ -130,6 +130,21 @@ class TemplateVersionsTest {
     }
 
     @Test
+    fun `the last save of a deleted group's server is there when the group is restored`() {
+        val server = f.request(smp)
+        f.removeGroup(smp.id)
+
+        val saved = versions.register(server, uploaded("smp"), SHA, SIZE)
+        f.groupStore.restore(smp.id)
+
+        saved.promoted shouldBe true
+        f.groupStore
+            .find(smp.id)
+            ?.value
+            ?.activeTemplateVersionId shouldBe saved.id
+    }
+
+    @Test
     fun `a push makes up for a save that failed`() {
         val server = f.request(smp)
         f.unsaved.mark(smp.id, UUID.randomUUID())

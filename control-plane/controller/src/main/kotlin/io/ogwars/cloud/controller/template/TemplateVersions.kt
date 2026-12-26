@@ -82,7 +82,7 @@ class TemplateVersions(
             "Uploads of $groupId must be named ${TemplateKeys.describe(groupId)}"
         }
         require(sizeBytes > 0) { "An upload must not be empty" }
-        val group = groups.find(groupId)?.value ?: throw NoSuchElementException("Group $groupId no longer exists")
+        val group = groupOf(groupId) ?: throw NoSuchElementException("Group $groupId no longer exists")
         val known = templates.findByGroup(groupId).find { it.objectKey == objectKey }
         val version = known ?: pushed(groupId, objectKey, sha256, sizeBytes)
         val registered =
@@ -98,6 +98,10 @@ class TemplateVersions(
         if (isNewestSave(version)) unsaved.clear(groupId)
         return registered
     }
+
+    /** Deleting a STATIC group stops its server, whose last save the group needs if somebody restores it. */
+    private fun groupOf(id: GroupId): Group? =
+        groups.find(id)?.value ?: groups.findDeleted().map { it.group.value }.find { it.id == id }
 
     private fun pushed(
         groupId: GroupId,
