@@ -269,6 +269,19 @@ readinessProbe:
   periodSeconds: 5
 {{- end -}}
 
+{{/*
+A Go program's settings as variables, only those that are set, since each has a default of its own:
+(dict "settings" .Values.gateway.settings "variables" (dict "logLevel" "OGCLOUD_LOG_LEVEL")).
+*/}}
+{{- define "ogcloud.goSettings" -}}
+{{- range $key, $variable := .variables }}
+{{- with index $.settings $key }}
+- name: {{ $variable }}
+  value: {{ . | quote }}
+{{- end }}
+{{- end }}
+{{- end -}}
+
 {{/* Probes of the Go services' admin port (pkg/service). */}}
 {{- define "ogcloud.goProbes" -}}
 livenessProbe:

@@ -33,6 +33,7 @@ const (
 	component = "template-loader"
 	// The controller ends a server that prepares for too long much earlier, and that is no crash of the server's (D-0324).
 	loadTimeout = time.Hour
+	dataDir     = "/data"
 	// Only for an agent whose controller does not say yet: below the grace period all of them had then.
 	pushTimeout     = 80 * time.Second
 	maxExtractBytes = 64 << 30
@@ -53,7 +54,7 @@ func run(args []string) error {
 		return err
 	}
 	env := config.FromEnvironment()
-	logger, err := logging.New(os.Stdout, component, env.String("OGCLOUD_LOG_LEVEL", "info"))
+	logger, err := logging.New(os.Stdout, component, env.String(podenv.LoaderLogLevel, "info"))
 	if err != nil {
 		return err
 	}
@@ -63,12 +64,9 @@ func run(args []string) error {
 	address := env.Required(podenv.GatewayAddress)
 	tokenFile := env.Required(podenv.GatewayTokenFile)
 	caFile := env.Required(podenv.GatewayCaFile)
-	dataDir := env.String("OGCLOUD_DATA_DIR", "/data")
 	profileID := env.String(podenv.ProfileId, "")
 	pushOnShutdown := env.Bool(podenv.PushOnShutdown, false)
-	timeouts := struct{ load, push time.Duration }{
-		env.Duration("OGCLOUD_LOAD_TIMEOUT", loadTimeout), env.Duration(podenv.PushTimeout, pushTimeout),
-	}
+	shutdownTimeout := env.Duration(podenv.PushTimeout, pushTimeout)
 	if err := env.Err(); err != nil {
 		return err
 	}
@@ -90,7 +88,7 @@ func run(args []string) error {
 		if !ok {
 			return fmt.Errorf("OGCLOUD_PROFILE_ID: unknown profile %q", profileID)
 		}
-		ctx, cancel := context.WithTimeout(ctx, timeouts.load)
+		ctx, cancel := context.WithTimeout(ctx, loadTimeout)
 		defer cancel()
 		loader := &templateloader.Loader{
 			Assets: nodev1.NewTemplateAgentServiceClient(gateway), HTTP: http.DefaultClient, Data: data, Profile: profile,
@@ -101,7 +99,7 @@ func run(args []string) error {
 	agent := &templateloader.Agent{
 		Gateway: nodev1.NewGatewayServiceClient(gateway), Uploads: nodev1.NewTemplateAgentServiceClient(gateway),
 		HTTP: http.DefaultClient, Data: data, TmpDir: os.TempDir(), PushOnShutdown: pushOnShutdown,
-		ShutdownTimeout: timeouts.push, Version: version, Logger: logger.With(slog.Bool("pushOnShutdown", pushOnShutdown)),
+		ShutdownTimeout: shutdownTimeout, Version: version, Logger: logger.With(slog.Bool("pushOnShutdown", pushOnShutdown)),
 		Pause: templateloader.Sleep,
 	}
 	return agent.Run(ctx)
@@ -111,7 +109,6 @@ func run(args []string) error {
 func fetch(env *config.Source, logger *slog.Logger) error {
 	url, sha256 := env.Required("OGCLOUD_FETCH_URL"), env.Required("OGCLOUD_FETCH_SHA256")
 	name, dir := env.Required("OGCLOUD_FETCH_FILE"), env.Required("OGCLOUD_FETCH_DIR")
-	timeout := env.Duration("OGCLOUD_LOAD_TIMEOUT", loadTimeout)
 	if err := env.Err(); err != nil {
 		return err
 	}
@@ -122,7 +119,7 @@ func fetch(env *config.Source, logger *slog.Logger) error {
 	defer func() { _ = root.Close() }()
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(ctx, loadTimeout)
 	defer cancel()
 	return templateloader.Fetch(ctx, http.DefaultClient, root, name, url, sha256, logger)
 }

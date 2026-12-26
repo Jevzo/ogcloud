@@ -30,7 +30,9 @@ import (
 )
 
 const (
-	clientID        = "gateway"
+	clientID = "gateway"
+	// Whom the pods' tokens are made for; the controller's pods.gatewayAudience names the same.
+	audience        = "ogcloud-gateway"
 	stopTimeout     = 10 * time.Second
 	helloTimeout    = 10 * time.Second
 	deliveryTimeout = 30 * time.Second
@@ -55,7 +57,7 @@ type (
 )
 
 type settings struct {
-	listen, namespace, audience string
+	listen, namespace           string
 	security                    security
 	controller, controllerToken string
 	kafka                       kafka.Settings
@@ -77,7 +79,6 @@ func load(env *config.Source) (settings, error) {
 	s := settings{
 		listen:          env.String("OGCLOUD_GATEWAY_LISTEN", ":9443"),
 		namespace:       env.String("OGCLOUD_GAME_NAMESPACE", "ogcloud-servers"),
-		audience:        env.String("OGCLOUD_GATEWAY_AUDIENCE", "ogcloud-gateway"),
 		controller:      env.Required("OGCLOUD_CONTROLLER_ADDRESS"),
 		controllerToken: env.String("OGCLOUD_CONTROLLER_TOKEN_FILE", "/var/run/secrets/ogcloud/controller/token"),
 		security:        security,

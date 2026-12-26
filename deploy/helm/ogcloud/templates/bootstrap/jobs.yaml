@@ -44,6 +44,9 @@ spec:
           image: {{ include "ogcloud.image" (dict "root" $ "name" "bootstrap") }}
           imagePullPolicy: {{ $.Values.image.pullPolicy }}
           args: [{{ $stage }}, -config, /etc/ogcloud/bootstrap.yaml]
+          env:
+            - name: OGCLOUD_LOG_LEVEL
+              value: {{ $.Values.bootstrap.logLevel }}
           securityContext:
             {{- include "ogcloud.containerSecurity" $ | nindent 12 }}
           resources:

@@ -342,6 +342,46 @@ func TestTheLoadBalancerTakesOnlyTheLimitsItIsGiven(t *testing.T) {
 	}
 }
 
+// A live install has to be able to say more in its logs, or wait longer, without anybody editing its Deployments.
+func TestTheGoProgramsTakeTheirSettingsFromTheValues(t *testing.T) {
+	set := valuesFile(t, `
+gateway: {settings: {logLevel: debug, queueSize: 512, pushTimeout: 20m}}
+loadbalancer: {settings: {logLevel: warn, handshakeTimeout: 8s}, limits: {newBurst: 40}}
+bootstrap: {logLevel: debug}
+backup:
+  enabled: true
+  s3: {endpoint: https://hel1.example.com, bucket: backups}
+  templates: {settings: {logLevel: debug, timeout: 4h}}
+controller: {pods: {loaderLogLevel: debug}}
+`)
+	objects := render(t, minikubeValues, set)
+
+	for _, tt := range []struct {
+		kind, name string
+		want       map[string]string
+	}{
+		{"Deployment", "ogcloud-gateway", map[string]string{
+			"OGCLOUD_LOG_LEVEL": "debug", "OGCLOUD_GATEWAY_QUEUE_SIZE": "512", "OGCLOUD_GATEWAY_PUSH_TIMEOUT": "20m",
+		}},
+		{"Deployment", "ogcloud-loadbalancer", map[string]string{
+			"OGCLOUD_LOG_LEVEL": "warn", "OGCLOUD_LB_HANDSHAKE_TIMEOUT": "8s", "OGCLOUD_LB_NEW_BURST": "40",
+		}},
+		{"Job", "ogcloud-bootstrap-infisical", map[string]string{"OGCLOUD_LOG_LEVEL": "debug"}},
+		{"CronJob", "ogcloud-backup-templates", map[string]string{"OGCLOUD_LOG_LEVEL": "debug", "OGCLOUD_BACKUP_TIMEOUT": "4h"}},
+	} {
+		env := podEnv(t, firstContainer(t, objects.find(t, tt.kind, tt.name)), nil)
+		for name, want := range tt.want {
+			if env[name] != want {
+				t.Errorf("%s: %s = %q, want %q", tt.name, name, env[name], want)
+			}
+		}
+	}
+	config := str(objects.find(t, "ConfigMap", "ogcloud-controller"), "data", "application.yaml")
+	if !strings.Contains(config, "loader-log-level: debug") {
+		t.Errorf("the controller starts loaders with another log level:\n%s", config)
+	}
+}
+
 func TestAReplacedLoadBalancerKeepsItsPlayers(t *testing.T) {
 	half := valuesFile(t, "loadbalancer: {drainSeconds: 1800}\n")
 	for _, tt := range []struct {

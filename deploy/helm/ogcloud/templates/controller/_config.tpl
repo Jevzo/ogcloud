@@ -20,6 +20,7 @@ ogcloud:
       allowed-image-prefixes: {{ toJson .Values.allowedImagePrefixes }}
       allowed-pull-secrets: {{ toJson .Values.allowedPullSecrets }}
       static-storage-size: {{ $pods.staticStorageSize }}
+      loader-log-level: {{ $pods.loaderLogLevel }}
       {{- with $pods.staticStorageClass }}
       static-storage-class: {{ . }}
       {{- end }}

@@ -300,6 +300,8 @@ controller:
     staticStorageClass: ""
     # The tainted game node pool on Hetzner (D-0047): nodeLabel, nodeLabelValue, taintKey, taintValue.
     gamePool: null
+    # What the template loader and the agent of servers started from now on log: debug, info, warn or error.
+    loaderLogLevel: info
   lifecycle:
     # How long a server may stay in a state, e.g. starting: 5m (D-0179): requested, preparing, starting, heartbeat,
     # stopping, transferGrace. Unset ones keep the controller's defaults.
@@ -319,6 +321,9 @@ gateway:
       memory: 256Mi
     limits:
       memory: 512Mi
+  # Unset ones keep the gateway's defaults: logLevel (info), helloTimeout (10s), deliveryTimeout (30s), pushTimeout (15m),
+  # arrivalPoll (200ms), queueSize (256 messages per session), presignExpiry (15m).
+  settings: {}
 
 loadbalancer:
   replicas: 2
@@ -348,6 +353,9 @@ loadbalancer:
   # A pod that is replaced takes nobody new and keeps its players for at most this long (D-0321). Draining a node waits
   # for them too.
   drainSeconds: 3600
+  # Unset ones keep the load balancer's defaults: logLevel (info), handshakeTimeout (5s) and maxPacketBytes (4096) for what
+  # a client sends before it is routed (D-0118), dialTimeout (3s), refreshInterval (2s).
+  settings: {}
 
 # Bedrock players (D-0283, D-0286). They join over TCP 19132 at the load balancer and play over UDP straight at a Geyser's
 # node; Geyser logs in to the proxies, where Floodgate knows its key. Turning it on or off replaces the proxies.
@@ -408,6 +416,8 @@ backup:
       limits:
         # Archives are copied in 16 MiB parts, one at a time.
         memory: 128Mi
+    # Unset ones keep the command's defaults: logLevel (info), timeout (2h) for one run.
+    settings: {}
 
 # Restores a backup into a fresh install (T-0607): PostgreSQL from the server name it was archived under, then the
 # template archives. Apply the exported bootstrap state (mise run backup:restore-root-key) before installing.
@@ -475,6 +485,7 @@ bootstrap:
       memory: 64Mi
     limits:
       memory: 128Mi
+  logLevel: info
   # The seed (D-0114) is no value, so Helm's release history never holds it (D-0188): the installer applies the
   # Secret ogcloud-seed in the release namespace, with INFISICAL_ADMIN_EMAIL and INFISICAL_ADMIN_PASSWORD for
   # Infisical's super-admin and whatever else to import into Infisical's /seed folder; bootstrap deletes it after

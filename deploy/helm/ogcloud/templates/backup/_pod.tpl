@@ -19,6 +19,10 @@ containers:
       {{- end }}
       - name: OGCLOUD_BACKUP_RETENTION_DAYS
         value: {{ trimSuffix "d" .root.Values.retention.backups | quote }}
+      {{- $variables := dict "logLevel" "OGCLOUD_LOG_LEVEL" "timeout" "OGCLOUD_BACKUP_TIMEOUT" }}
+      {{- with include "ogcloud.goSettings" (dict "settings" .root.Values.backup.templates.settings "variables" $variables) }}
+      {{- . | nindent 6 }}
+      {{- end }}
     securityContext:
       {{- include "ogcloud.containerSecurity" .root | nindent 6 }}
     resources:

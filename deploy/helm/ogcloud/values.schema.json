@@ -268,7 +268,8 @@
           "properties": {
             "staticStorageSize": { "$ref": "#/definitions/quantity" },
             "staticStorageClass": { "type": "string" },
-            "gamePool": { "$ref": "#/definitions/nodePool" }
+            "gamePool": { "$ref": "#/definitions/nodePool" },
+            "loaderLogLevel": { "$ref": "#/definitions/logLevel" }
           }
         },
         "config": { "$ref": "#/definitions/springConfig" },
@@ -304,7 +305,20 @@
       "additionalProperties": false,
       "properties": {
         "replicas": { "$ref": "#/definitions/replicas" },
-        "resources": { "$ref": "#/definitions/resources" }
+        "resources": { "$ref": "#/definitions/resources" },
+        "settings": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "logLevel": { "$ref": "#/definitions/logLevel" },
+            "helloTimeout": { "$ref": "#/definitions/goDuration" },
+            "deliveryTimeout": { "$ref": "#/definitions/goDuration" },
+            "pushTimeout": { "$ref": "#/definitions/goDuration" },
+            "arrivalPoll": { "$ref": "#/definitions/goDuration" },
+            "queueSize": { "type": "integer", "minimum": 1 },
+            "presignExpiry": { "$ref": "#/definitions/goDuration" }
+          }
+        }
       }
     },
     "loadbalancer": {
@@ -335,7 +349,18 @@
             "newBurst": { "type": "integer", "minimum": 1 }
           }
         },
-        "drainSeconds": { "type": "integer", "minimum": 0 }
+        "drainSeconds": { "type": "integer", "minimum": 0 },
+        "settings": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "logLevel": { "$ref": "#/definitions/logLevel" },
+            "handshakeTimeout": { "$ref": "#/definitions/goDuration" },
+            "maxPacketBytes": { "type": "integer", "minimum": 1 },
+            "dialTimeout": { "$ref": "#/definitions/goDuration" },
+            "refreshInterval": { "$ref": "#/definitions/goDuration" }
+          }
+        }
       }
     },
     "bedrock": {
@@ -425,6 +450,7 @@
       "type": "object",
       "properties": {
         "resources": { "$ref": "#/definitions/resources" },
+        "logLevel": { "$ref": "#/definitions/logLevel" },
         "seedChecksum": {
           "description": "The seed Secret's hash, set by the installer.",
           "type": "string"
@@ -475,7 +501,15 @@
           "properties": {
             "schedule": { "type": "string" },
             "maxAge": { "$ref": "#/definitions/duration" },
-            "resources": { "$ref": "#/definitions/resources" }
+            "resources": { "$ref": "#/definitions/resources" },
+            "settings": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "logLevel": { "$ref": "#/definitions/logLevel" },
+                "timeout": { "$ref": "#/definitions/goDuration" }
+              }
+            }
           }
         }
       }
@@ -516,6 +550,12 @@
       "type": "object"
     },
     "replicas": { "type": "integer", "minimum": 0 },
+    "logLevel": { "enum": ["debug", "info", "warn", "error"] },
+    "goDuration": {
+      "description": "Such as 200ms, 90s, 5m or 12h.",
+      "type": "string",
+      "pattern": "^[1-9][0-9]*(ms|s|m|h)$"
+    },
     "duration": {
       "description": "Such as 90s, 5m, 12h or 7d.",
       "type": "string",

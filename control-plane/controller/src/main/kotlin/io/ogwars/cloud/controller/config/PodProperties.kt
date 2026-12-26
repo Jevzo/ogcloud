@@ -26,6 +26,8 @@ data class PodProperties(
     val allowedPullSecrets: Set<String> = emptySet(),
     val staticStorageSize: String = "10Gi",
     val staticStorageClass: String? = null,
+    /** What the template loader and the agent log: debug, info, warn or error. */
+    val loaderLogLevel: String = "info",
     /** Long enough for a STATIC server to push its template on shutdown (D-0042). */
     val terminationGracePeriod: Duration = Duration.ofSeconds(90),
     /** The tainted game node pool on Hetzner (D-0047); unset on minikube. */

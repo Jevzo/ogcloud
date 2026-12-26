@@ -227,7 +227,7 @@ class PodSpecBuilder(
             .withArgs("load")
             .withEnv(
                 // The loader asks the gateway for the template (D-0081) and applies the profile's overlays (D-0119).
-                identityEnv(server) + EnvVar(PodEnv.PROFILE_ID, profile.id, null),
+                loaderEnv(server) + EnvVar(PodEnv.PROFILE_ID, profile.id, null),
             ).withResources(SIDECAR_RESOURCES)
             .withSecurityContext(restricted())
             .withVolumeMounts(
@@ -245,7 +245,7 @@ class PodSpecBuilder(
             .withArgs("agent")
             .withRestartPolicy("Always")
             .withEnv(
-                identityEnv(server) +
+                loaderEnv(server) +
                     EnvVar(PodEnv.PUSH_ON_SHUTDOWN, (server.groupType == GroupType.STATIC).toString(), null) +
                     EnvVar(PodEnv.PUSH_TIMEOUT, "${settings.pushTimeout.toSeconds()}s", null),
             ).withResources(SIDECAR_RESOURCES)
@@ -316,6 +316,9 @@ class PodSpecBuilder(
             .withDefaultMode(SECRET_FILE_MODE)
             .endSecret()
             .build()
+
+    private fun loaderEnv(server: Server): List<EnvVar> =
+        identityEnv(server) + EnvVar(PodEnv.LOADER_LOG_LEVEL, settings.loaderLogLevel, null)
 
     private fun identityEnv(server: Server): List<EnvVar> =
         listOf(
