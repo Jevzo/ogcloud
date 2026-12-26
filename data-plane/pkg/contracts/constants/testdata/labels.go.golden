@@ -10,3 +10,8 @@ const (
 	MaxPods = 64
 	Price   = "$pod"
 )
+
+// Roles every role a pod can have.
+func Roles() []string {
+	return []string{"backend", "$proxy"}
+}

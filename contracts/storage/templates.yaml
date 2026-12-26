@@ -1,7 +1,7 @@
 # Where template archives live in object storage: <prefix><group>/<uuid><archiveSuffix>. API uploads and
-# agent pushes use the same layout (D-0081). Regenerate with `mise run gen` after editing.
+# agent pushes use the same layout (D-0081). Then what no archive holds. Regenerate with `mise run gen` after editing.
 object: TemplateObjects
-doc: The object-storage layout of template archives.
+doc: The object-storage layout of template archives, and what is left out of them.
 constants:
   - name: prefix
     value: templates/
@@ -10,3 +10,9 @@ constants:
   - name: restoredMark
     value: restored/templates
     doc: An empty object a restore leaves once every archive its backup holds is back, for the controller (D-0336).
+  - name: stateDirectory
+    value: .ogcloud
+    doc: What OgCloud keeps in a server's directory for itself.
+  - name: churnDirectories
+    values: [logs, crash-reports, cache, libraries, versions, plugins/.paper-remapped, .fabric]
+    doc: What a server writes for itself or its image provides; neither a push nor an import carries it (D-0119, D-0280).

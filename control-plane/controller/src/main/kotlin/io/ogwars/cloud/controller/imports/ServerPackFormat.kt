@@ -2,6 +2,7 @@ package io.ogwars.cloud.controller.imports
 
 import io.ogwars.cloud.domain.job.JobKinds
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
+import io.ogwars.cloud.domain.template.TemplateObjects
 import org.springframework.stereotype.Component
 
 /**
@@ -150,7 +151,7 @@ class ServerPackFormat(
         val JUNK = Regex("""(^|/)(__MACOSX/|\.DS_Store$|Thumbs\.db$|desktop\.ini$)""")
 
         /** What the server image provides, or a run of the pack left behind. */
-        val PROVIDED_FOLDERS = setOf("libraries", "versions", ".fabric", "logs", "crash-reports", ".mixin.out")
+        val PROVIDED_FOLDERS = TemplateObjects.CHURN_DIRECTORIES.toSet() + ".mixin.out"
 
         /** Folders that belong to a server, so a pack that holds only one of them is not wrapped in it. */
         val SERVER_FOLDERS =

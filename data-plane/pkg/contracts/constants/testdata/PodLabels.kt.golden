@@ -8,4 +8,6 @@ object PodLabels {
     const val ROLE = "cloud.ogwars.io/role"
     const val MAX_PODS = 64
     const val PRICE = "\$pod"
+    /** every role a pod can have. */
+    val ROLES = listOf("backend", "\$proxy")
 }
