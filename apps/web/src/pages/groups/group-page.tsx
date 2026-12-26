@@ -123,7 +123,7 @@ function GroupEditor({ view }: { view: GroupView }) {
   );
   const update = useGroupUpdate();
   const live = overview.data?.data.groups.find((group) => group.id === view.id);
-  // A server saves its files until it is gone, which only the list shows; what is unknown cannot be ruled out.
+  // A server saves its files until it is gone, which only the list shows; whoever cannot read it is warned either way.
   const canReadServers = useCan("servers:read");
   const servers = useServerList(
     { groupId: view.id },
@@ -135,10 +135,7 @@ function GroupEditor({ view }: { view: GroupView }) {
     },
   );
   const mayStillSave =
-    view.type === "STATIC" &&
-    (canReadServers
-      ? servers.data?.data.length !== 0
-      : live === undefined || live.running + live.pending > 0);
+    view.type === "STATIC" && servers.data?.data.length !== 0;
   const outcome = useDetailSave<GroupView>(
     getGroupGetQueryKey(view.id),
     getGroupListQueryKey()[0],

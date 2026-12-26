@@ -900,6 +900,7 @@
       "add": "Add",
       "node": "Permission node",
       "hint": "Capitals do not matter. essentials.* grants everything below essentials, and * alone everything.",
+      "invalid": "{{node}} is not a permission node: it has no spaces, and a * only alone or after the last dot.",
       "none": "This group grants no permissions of its own.",
       "note": "What it allows",
       "noteFor": "What {{node}} allows",

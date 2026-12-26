@@ -17,6 +17,26 @@ interface FieldProps {
   children: (control: FieldControl) => ReactNode;
 }
 
+/** What is wrong with a control, read out as it appears. */
+export function FieldProblem({
+  id,
+  children,
+}: {
+  id?: string;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      id={id}
+      role="alert"
+      className="flex items-center gap-1.5 text-danger text-small"
+    >
+      <CircleAlert aria-hidden="true" size={14} className="shrink-0" />
+      {children}
+    </span>
+  );
+}
+
 /** A label, the control, then its error and its help text, which says how to put it right; wired for screen readers. */
 export function Field({ label, hint, error, className, children }: FieldProps) {
   const id = useId();
@@ -38,14 +58,7 @@ export function Field({ label, hint, error, className, children }: FieldProps) {
         "aria-invalid": error === undefined ? undefined : true,
       })}
       {error === undefined ? null : (
-        <span
-          id={errorId}
-          role="alert"
-          className="flex items-center gap-1.5 text-danger text-small"
-        >
-          <CircleAlert aria-hidden="true" size={14} className="shrink-0" />
-          {error}
-        </span>
+        <FieldProblem id={errorId}>{error}</FieldProblem>
       )}
       {hint === undefined ? null : (
         <span id={hintId} className="text-small text-text-3">
