@@ -1,11 +1,14 @@
-import { Card, cn, type TableFailure } from "@ogcloud/ui";
+import { Card, cn, Loading, type TableFailure } from "@ogcloud/ui";
 import { Link } from "@tanstack/react-router";
-import type { LucideIcon } from "lucide-react";
+import { History, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "./ago.tsx";
 import { LoadFailed } from "./load-failed.tsx";
 import type { ActivitySection } from "./pages/activity/activity-page.tsx";
+import { placeholderAudit, placeholderRows } from "./placeholders.ts";
+
+const LOADING_ITEMS = 3;
 
 /** What happened, in a short list of recent events: its icon on a tint, what and why, and when. */
 export function EventItem({
@@ -23,7 +26,7 @@ export function EventItem({
   at: string;
 }) {
   return (
-    <li className="flex items-center gap-3 py-1.5">
+    <li className="flex items-start gap-3 py-1.5">
       <span
         aria-hidden="true"
         data-skeleton=""
@@ -34,27 +37,19 @@ export function EventItem({
       >
         <Icon size={14} strokeWidth={2} />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span data-skeleton="" className="truncate" title={title}>
-          {title}
-        </span>
-        <span
-          data-skeleton=""
-          className="truncate text-meta text-text-3"
-          title={detail}
-        >
+      <span className="flex min-w-0 flex-1 flex-col items-start wrap-anywhere">
+        <span data-skeleton="">{title}</span>
+        <span data-skeleton="" className="text-meta text-text-3">
           {detail}
         </span>
       </span>
-      <Ago at={at} className="shrink-0 text-meta text-text-3" />
+      {/* The padding sets it level with the title's line. */}
+      <Ago at={at} className="shrink-0 pt-0.5 text-meta text-text-3" />
     </li>
   );
 }
 
-/**
- * Recent events in a card with the way to their tab of the Activity page, newest first; [empty] says why there are
- * none, and nothing shows while they load.
- */
+/** Recent events in a card with the way to their tab of the Activity page, newest first; [empty] says why there are none. */
 export function EventsCard({
   title,
   empty,
@@ -89,8 +84,23 @@ export function EventsCard({
     >
       {children.length === 0 && failure !== undefined ? (
         <LoadFailed failure={failure} />
+      ) : loading ? (
+        <Loading when>
+          <ol className="flex flex-col">
+            {placeholderRows(placeholderAudit, LOADING_ITEMS).map((entry) => (
+              <EventItem
+                key={entry.id}
+                icon={History}
+                tint="bg-surface-3 text-text-2"
+                title={title}
+                detail={empty}
+                at={entry.occurredAt}
+              />
+            ))}
+          </ol>
+        </Loading>
       ) : children.length === 0 ? (
-        <p className="text-small text-text-3">{loading ? "" : empty}</p>
+        <p className="text-small text-text-3">{empty}</p>
       ) : (
         <ol className="flex flex-col">{children}</ol>
       )}

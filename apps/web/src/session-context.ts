@@ -2,6 +2,7 @@ import type { AuthSession } from "@ogcloud/auth";
 import { useToast } from "@ogcloud/ui";
 import { createContext, useCallback, useContext } from "react";
 import { useTranslation } from "react-i18next";
+import { forgetRecent } from "./shell/recent.ts";
 
 /** The signed-in session, or none in mocks mode, where nothing signs in. */
 export const SessionContext = createContext<AuthSession | null>(null);
@@ -18,7 +19,9 @@ export function useSignOut(): () => Promise<void> {
   return useCallback(async () => {
     if (session === null) return;
     try {
-      window.location.assign(await session.signOut());
+      const next = await session.signOut();
+      forgetRecent();
+      window.location.assign(next);
     } catch (error) {
       console.warn("Signing out failed", error);
       toast({ message: t("shell.signOutFailed") });

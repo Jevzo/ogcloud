@@ -8,10 +8,11 @@ import {
 import { NpcUpdateBody } from "@ogcloud/api-client/zod";
 import { Card, Loading, PageHeader, Value } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { Bot, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
+import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailFallback, isUnavailable } from "../../detail-fallback.tsx";
 import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
 import { contractSchema, useViewSettingsForm } from "../../form.tsx";
@@ -36,7 +37,7 @@ export function NpcPage() {
   if (isUnavailable(npc)) {
     return (
       <DetailFallback
-        error={npc.error}
+        query={npc}
         icon={Bot}
         goneTitle={t("npcs.detail.gone")}
         goneDescription={t("npcs.detail.goneDescription")}
@@ -63,7 +64,6 @@ export function NpcPage() {
 
 function NpcEditor({ view }: { view: NpcView }) {
   const { t } = useTranslation("web");
-  const navigate = useNavigate();
   const canWrite = useCan("npcs:write");
   const groupIds = useBackendGroupIds();
   const update = useNpcUpdate();
@@ -71,7 +71,7 @@ function NpcEditor({ view }: { view: NpcView }) {
     getNpcGetQueryKey(view.id),
     getNpcListQueryKey()[0],
   );
-  const remove = useDeleteNpc(() => void navigate({ to: "/npcs" }));
+  const remove = useDeleteNpc(useLeaveDeleted("/npcs"));
   const { form, changes, saving } = useViewSettingsForm({
     view,
     schema: SettingsForm,

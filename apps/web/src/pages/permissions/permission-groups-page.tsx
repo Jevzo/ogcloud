@@ -54,6 +54,7 @@ export function PermissionGroupsPage() {
       columns.columns([
         columns.accessor("settings.name", {
           header: () => t("permissions.columns.name"),
+          meta: { text: "short" },
           cell: (cell) => (
             <span className="flex items-center gap-2">
               <Link

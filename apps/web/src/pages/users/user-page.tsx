@@ -7,11 +7,12 @@ import {
 } from "@ogcloud/api-client/react";
 import { UserUpdateBody } from "@ogcloud/api-client/zod";
 import { Badge, Button, Card, Loading, PageHeader, Value } from "@ogcloud/ui";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { KeyRound, LogOut, UserRound, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { Ago } from "../../ago.tsx";
+import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailFallback, isUnavailable } from "../../detail-fallback.tsx";
 import { DetailRow } from "../../details.tsx";
 import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
@@ -47,7 +48,7 @@ export function UserPage() {
   if (isUnavailable(user)) {
     return (
       <DetailFallback
-        error={user.error}
+        query={user}
         icon={Users}
         goneTitle={t("users.detail.gone")}
         goneDescription={t("users.detail.goneDescription")}
@@ -74,11 +75,10 @@ export function UserPage() {
 
 function UserEditor({ user }: { user: UserView }) {
   const { t } = useTranslation("web");
-  const navigate = useNavigate();
   const me = useMe();
   const callerIsOwner = useIsOwner();
   const roles = useRoleNames();
-  const leave = () => void navigate({ to: "/users" });
+  const leave = useLeaveDeleted("/users");
   const actions = useUserActions(leave);
   const privacy = usePrivacyActions(leave);
   const canWrite = actions.canManage(user);

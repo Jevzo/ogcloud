@@ -1,20 +1,24 @@
 import {
   getOverviewGetQueryKey,
   getServerListQueryKey,
+  useOverviewGet,
   useServerRequest,
 } from "@ogcloud/api-client/react";
-import { useToast } from "@ogcloud/ui";
+import { Note, useToast } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
+import { OctagonPause } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionDialog, useOnOpen } from "../../action-dialog.tsx";
 import { useFailureToast } from "../../errors.ts";
+import { useCan } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
 import { GroupSelectField } from "../groups/group-select-field.tsx";
 
 interface RequestServerDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The groups to choose from; a single one is chosen already. */
   groupIds: readonly string[];
 }
 
@@ -28,10 +32,20 @@ export function RequestServerDialog({
   const toast = useToast();
   const failed = useFailureToast();
   const client = useQueryClient();
-  const [group, setGroup] = useState<string>();
+  const only = groupIds.length === 1 ? groupIds[0] : undefined;
+  const [picked, setGroup] = useState<string>();
   useOnOpen(open, () => {
     setGroup(undefined);
   });
+  const group = picked ?? only;
+  const overview = useOverviewGet({
+    query: { enabled: useCan("overview:read") && open },
+  });
+  const live = overview.data?.data.groups.find(({ id }) => id === group);
+  const taken =
+    live?.type === "STATIC" && live.running + live.pending > 0
+      ? t("servers.request.taken")
+      : undefined;
   const request = useServerRequest({
     mutation: {
       onSettled: () =>
@@ -65,7 +79,7 @@ export function RequestServerDialog({
       submitLabel={t("servers.request.submit")}
       onSubmit={submit}
       problems={{
-        group: group === undefined ? t("forms.choose") : undefined,
+        group: group === undefined ? t("forms.choose") : taken,
       }}
       busy={request.isPending}
     >
@@ -75,7 +89,13 @@ export function RequestServerDialog({
         groupIds={groupIds}
         value={group}
         onValueChange={setGroup}
+        error={taken}
       />
+      {live?.crashLoopPaused === true ? (
+        <Note tone="warning" icon={OctagonPause}>
+          {t("servers.request.paused")}
+        </Note>
+      ) : null}
     </ActionDialog>
   );
 }

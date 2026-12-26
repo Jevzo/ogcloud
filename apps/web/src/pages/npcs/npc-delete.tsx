@@ -22,7 +22,8 @@ export function useDeleteNpc(onDeleted?: () => void): {
   const pending = usePendingAction<"delete", string>();
   const remove = useNpcDelete({
     mutation: {
-      onSettled: () => invalidatePaths(client, [getNpcListQueryKey()[0]]),
+      // Not waited for, so an NPC's page is left before a read says that it is gone.
+      onSettled: () => void invalidatePaths(client, [getNpcListQueryKey()[0]]),
     },
   });
   const id = pending.target ?? "";

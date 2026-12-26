@@ -7,7 +7,6 @@ import {
 import {
   Badge,
   Button,
-  Card,
   columnsFor,
   DataTable,
   EmptyState,
@@ -25,6 +24,7 @@ import { ActionDialog, useOnOpen } from "../../action-dialog.tsx";
 import { CheckedField } from "../../check.tsx";
 import { agoColumn, RECORD_LINK } from "../../columns.tsx";
 import { loadFailure, useFailureToast } from "../../errors.ts";
+import { ListCard, ListPage } from "../../list-page.tsx";
 import { LoadMore } from "../../load-more.tsx";
 import { PAGE_SIZE, usePaged } from "../../paged.ts";
 import { useIsOwner, useMe } from "../../permissions.ts";
@@ -66,6 +66,7 @@ export function UsersPage() {
       columns.columns([
         columns.accessor("username", {
           header: () => t("users.columns.user"),
+          meta: { text: "short" },
           cell: (cell) => (
             <span className="flex items-center gap-2">
               <Link
@@ -83,8 +84,13 @@ export function UsersPage() {
             </span>
           ),
         }),
+        columns.accessor("enabled", {
+          header: () => t("users.columns.status"),
+          cell: (cell) => <UserStatusBadge enabled={cell.getValue()} />,
+        }),
         columns.accessor("email", {
           header: () => t("users.columns.email"),
+          meta: { text: "short" },
           cell: (cell) => (
             <span className="text-text-2">{cell.getValue()}</span>
           ),
@@ -92,6 +98,7 @@ export function UsersPage() {
         columns.accessor((user) => roles.nameOf(user.roleId), {
           id: "role",
           header: () => t("users.columns.role"),
+          meta: { text: "short" },
         }),
         columns.accessor((user) => user.linkedPlayerName ?? "", {
           id: "minecraft",
@@ -102,10 +109,6 @@ export function UsersPage() {
             ) : (
               <span className="font-mono text-mono">{cell.getValue()}</span>
             ),
-        }),
-        columns.accessor("enabled", {
-          header: () => t("users.columns.status"),
-          cell: (cell) => <UserStatusBadge enabled={cell.getValue()} />,
         }),
         agoColumn(
           columns,
@@ -124,7 +127,7 @@ export function UsersPage() {
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <ListPage>
       <PageHeader
         title={t("nav.users")}
         actions={
@@ -140,7 +143,7 @@ export function UsersPage() {
         }
       />
       <SignInRulesCard />
-      <Card flush>
+      <ListCard>
         <DataTable
           label={t("nav.users")}
           data={users.items}
@@ -170,6 +173,7 @@ export function UsersPage() {
           }}
           onRowOpen={setOpened}
           loading={users.pending}
+          fills
           empty={
             <EmptyState
               icon={Users}
@@ -179,7 +183,7 @@ export function UsersPage() {
           }
         />
         <LoadMore paged={users} />
-      </Card>
+      </ListCard>
       <UserDrawer user={opened} onClose={() => setOpened(null)} />
       <CreateUserDialog
         open={creating}
@@ -187,7 +191,7 @@ export function UsersPage() {
         roles={roles.options}
       />
       {actions.dialogs}
-    </div>
+    </ListPage>
   );
 }
 

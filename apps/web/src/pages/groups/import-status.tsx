@@ -7,6 +7,7 @@ import { CircleCheck, CircleX, PackagePlus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFailureToast } from "../../errors.ts";
+import { useFormat } from "../../format.ts";
 import { useGoneSignal } from "../../leave-guard.tsx";
 import { Load } from "../../load.tsx";
 import { invalidatePaths } from "../../queries.ts";
@@ -98,6 +99,7 @@ export function ImportStatus({
   activate: (jobId: string) => (() => void) | undefined;
 }) {
   const { t } = useTranslation("web");
+  const format = useFormat();
   const latest = jobs[0];
   const importing = t("templates.import.running");
   return (
@@ -120,9 +122,7 @@ export function ImportStatus({
                 starting.sent === undefined ? undefined : (
                   <span className="inline-flex items-center gap-2.5 tabular-nums">
                     <Meter kind="progress" value={starting.sent} max={1} />
-                    {t("templates.import.sent", {
-                      percent: Math.floor(starting.sent * 100),
-                    })}
+                    {format.percent(starting.sent)}
                   </span>
                 )
               }

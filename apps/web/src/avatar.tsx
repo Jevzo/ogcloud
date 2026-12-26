@@ -60,9 +60,25 @@ export function PlayerHead({ uuid, size }: { uuid: string; size: number }) {
 }
 
 /** A player's whole skin as an isometric figure, or a neutral stand-in when the service does not answer (D-0238). */
-export function PlayerBody({ uuid, width }: { uuid: string; width: number }) {
+export function PlayerBody({
+  uuid,
+  width,
+}: {
+  /** Undefined while the player is not known yet: the figure's place stays free. */
+  uuid: string | undefined;
+  width: number;
+}) {
   const [failed, setFailed] = useState(false);
   const height = Math.round(width * BODY_ASPECT);
+  if (uuid === undefined) {
+    return (
+      <span
+        data-skeleton=""
+        className="block rounded-card"
+        style={{ width, height }}
+      />
+    );
+  }
   return failed ? (
     <span
       aria-hidden="true"

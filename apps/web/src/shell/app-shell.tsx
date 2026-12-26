@@ -1,6 +1,8 @@
 import { useMeGet } from "@ogcloud/api-client/react";
+import { SignInRequired } from "@ogcloud/auth";
 import {
   Loading,
+  PAGE_TITLE_ID,
   PageHeader,
   type ToastTone,
   useToast,
@@ -27,16 +29,17 @@ import { AccountMenu } from "./account-menu.tsx";
 import { CommandPalette } from "./command-palette.tsx";
 import { Header } from "./header.tsx";
 import { LinkRequired } from "./link-required.tsx";
-import { ShellFailure } from "./shell-failure.tsx";
+import { focusPage, usePage } from "./page-focus.ts";
+import { LeavingToSignIn, ShellFailure } from "./shell-failure.tsx";
 import { Sidebar } from "./sidebar.tsx";
 
-/** Everything behind sign-in: the sidebar, the header with search and live state, and the page. */
 const ALERT_TONES: Record<Alert["severity"], ToastTone> = {
   INFO: "info",
   WARNING: "warning",
   CRITICAL: "danger",
 };
 
+/** Everything behind sign-in: the sidebar, the header with search and live state, and the page. */
 export function AppShell() {
   const { t } = useTranslation("web");
   const session = useSession();
@@ -68,8 +71,19 @@ export function AppShell() {
     [preferences, changePreferences],
   );
 
+  const section = navItemOf(pathname);
+  const page = usePage(
+    pathname,
+    section === undefined ? undefined : t(`nav.${section.label}`),
+  );
+
   if (me.isError && me.data === undefined) {
-    return <ShellFailure error={me.error} onRetry={() => void me.refetch()} />;
+    // Nobody is signed in: the browser is about to leave for the sign-in page.
+    return me.error instanceof SignInRequired ? (
+      <LeavingToSignIn />
+    ) : (
+      <ShellFailure error={me.error} onRetry={() => void me.refetch()} />
+    );
   }
   // Until the profile is in, the shell shows itself as skeletons; pages wait, since what they may load depends on it.
   const loading = me.data === undefined;
@@ -77,13 +91,22 @@ export function AppShell() {
   if (!loading && profile.permissions.length === 0) {
     return <LinkRequired me={profile} />;
   }
-  const section = navItemOf(pathname);
 
   return (
     <AlertsContext.Provider value={alerts}>
       <MeContext.Provider value={profile}>
         <PreferencesContext.Provider value={preferenceState}>
           <div className="flex min-h-screen">
+            <a
+              href={`#${page.id}`}
+              onClick={(event) => {
+                event.preventDefault();
+                focusPage();
+              }}
+              className="fixed top-2 left-2 z-50 not-focus:sr-only rounded-control border border-border bg-floating px-3 py-2 font-label shadow-popover"
+            >
+              {t("shell.skip")}
+            </a>
             <Loading when={loading}>
               <Sidebar
                 permissions={
@@ -96,9 +119,12 @@ export function AppShell() {
               <Header live={live} onSearch={() => setSearching(true)} />
               <motion.main
                 key={pathname}
+                {...page}
+                aria-labelledby={PAGE_TITLE_ID}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="flex-1 px-6 pt-5 pb-8"
+                // Focused for the keyboard's and screen readers' sake; a ring around everything says nothing.
+                className="flex-1 px-6 pt-5 pb-8 focus-visible:shadow-none focus-visible:outline-none"
               >
                 {loading ? (
                   <Loading when>

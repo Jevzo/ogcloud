@@ -5,13 +5,13 @@ import {
 } from "@ogcloud/api-client/react";
 import { Button, Card, Field, Input, Note } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link2, RotateCcw } from "lucide-react";
+import { Link2, LogOut, RotateCcw } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import mascot from "../assets/mascot-256.png";
 import { refusalOf } from "../errors.ts";
 import { HttpStatus, statusOf } from "../http.ts";
-import { useSession } from "../session-context.ts";
+import { useSession, useSignOut } from "../session-context.ts";
 
 /**
  * A user whose token carries no permissions: either the network requires a linked Minecraft account and this one
@@ -19,6 +19,7 @@ import { useSession } from "../session-context.ts";
  */
 export function LinkRequired({ me }: { me: MeView }) {
   const { t } = useTranslation("web");
+  const signOut = useSignOut();
   return (
     <main className="grid min-h-screen place-items-center p-6">
       <Card className="flex w-full max-w-md flex-col gap-4 p-6">
@@ -37,6 +38,14 @@ export function LinkRequired({ me }: { me: MeView }) {
             <p className="mt-1 text-text-2">{t("link.noAccess")}</p>
           </div>
         )}
+        <Button
+          kind="ghost"
+          icon={LogOut}
+          onClick={() => void signOut()}
+          className="self-center"
+        >
+          {t("shell.signOut")}
+        </Button>
       </Card>
     </main>
   );
@@ -77,7 +86,7 @@ export function LinkFlow() {
     request.error === null
       ? undefined
       : statusOf(request.error) === HttpStatus.NOT_FOUND
-        ? t("link.offline", { name: name.trim() })
+        ? t("link.offline", { name: request.variables?.data.playerName })
         : refusalOf(request.error, t);
   // A wrong or expired code answers 400 and is gone (D-0106); anything else is not the code's fault.
   const confirmError =
@@ -132,7 +141,11 @@ export function LinkFlow() {
         <Button
           kind="ghost"
           icon={RotateCcw}
-          onClick={() => setSentTo(null)}
+          onClick={() => {
+            setSentTo(null);
+            setCode("");
+            confirm.reset();
+          }}
           className="self-start"
         >
           {t("link.send")}

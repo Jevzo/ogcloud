@@ -149,7 +149,7 @@ class PackImportTest {
         val done = Leader().end(job)
 
         done.state shouldBe JobState.SUCCEEDED
-        done.message shouldBe "Cobble Pack 1.4.0: 2 files imported, promote it to use it"
+        done.message shouldBe "Cobble Pack 1.4.0: 2 files imported, make it active to use it"
         val version = requireNotNull(store.find(job))
         version.source shouldBe TemplateSource.IMPORT
         version.createdBy shouldBe JobsFixture.ADMIN
@@ -192,8 +192,8 @@ class PackImportTest {
 
         done.state shouldBe JobState.SUCCEEDED
         done.message shouldBe
-            "Server pack: 3 files imported, promote it to use it. Note: the pack does not name its Minecraft version " +
-            "or mod loader, so the group's fabric-26.3 is assumed; left out the pack's operators, whitelist or bans"
+            "Server pack: 3 files imported, make it active to use it. Note: the pack does not name its Minecraft " +
+            "version or mod loader, so the group's fabric-26.3 is assumed; left out the pack's operators, whitelist or bans"
         unpacked(objects.objects.getValue(requireNotNull(store.find(job)).objectKey)) shouldBe
             mapOf("config/a.toml" to "a = 1", "mods/a.jar" to "jar", "world/level.dat" to "level")
     }

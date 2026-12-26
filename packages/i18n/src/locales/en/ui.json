@@ -47,6 +47,7 @@
     "typeName": "Type {{name}} to confirm"
   },
   "date": {
+    "ahead": "This time is still to come",
     "ago": {
       "day": "1 day ago",
       "hour": "1 hour ago",
@@ -55,6 +56,7 @@
     },
     "nextMonth": "Next month",
     "none": "Pick a time",
+    "over": "This time has passed",
     "permanent": "Permanent",
     "previousMonth": "Previous month",
     "quick": {
@@ -63,7 +65,8 @@
       "month": "30 days",
       "week": "7 days"
     },
-    "time": "Time"
+    "time": "Time",
+    "unreadable": "Write it like {{example}}"
   },
   "filters": {
     "clear": "Clear filters"

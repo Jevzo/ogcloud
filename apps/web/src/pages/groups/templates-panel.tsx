@@ -59,10 +59,13 @@ import { takesPacks } from "./pack-import.ts";
 
 const GZIP = "application/gzip";
 const SHORT_HASH = 12;
+const REFRESH_MS = 10_000;
 const columns = columnsFor<TemplateVersionView>();
 
 interface TemplatesPanelProps {
   groupId: string;
+  /** Whether its tab shows; it stays mounted behind the other. */
+  open: boolean;
   type: GroupViewType;
   /** What the group runs, once it is known: modpacks need a mod loader. */
   profile: RuntimeProfileView | undefined;
@@ -73,6 +76,7 @@ interface TemplatesPanelProps {
 /** A group's template versions (D-0042): upload a new one, make one active, download or delete the rest. */
 export function TemplatesPanel({
   groupId,
+  open,
   type,
   profile,
   staticRunning,
@@ -85,7 +89,10 @@ export function TemplatesPanel({
   const client = useQueryClient();
   const connection = useContext(ApiConnectionContext);
   const canWrite = useCan("templates:write");
-  const versions = useTemplateList(groupId);
+  // A server's own push reaches no open page by itself.
+  const versions = useTemplateList(groupId, {
+    query: { refetchInterval: open ? REFRESH_MS : false },
+  });
   const [progress, setProgress] = useState<number | null>(null);
   const pending = usePendingAction<
     "activate" | "delete",
@@ -248,7 +255,7 @@ export function TemplatesPanel({
                 {progress === null
                   ? t("templates.upload")
                   : t("templates.uploading", {
-                      percent: Math.round(progress * 100),
+                      percent: format.percent(progress),
                     })}
               </FileButton>
             </>

@@ -339,7 +339,7 @@ export function localizeValidation(t: TFunction<"web">): void {
 }
 
 /** [typed] where it differs from [sent], [saved] everywhere else: what was typed while [sent] was on its way stays. */
-function keepEdits<T>(sent: T, typed: T, saved: T): T {
+export function keepEdits<T>(sent: T, typed: T, saved: T): T {
   if (countChanges(sent, typed) === 0) return saved;
   if (!isRecord(sent) || !isRecord(typed) || !isRecord(saved)) return typed;
   return Object.fromEntries(

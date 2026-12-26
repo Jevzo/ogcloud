@@ -165,6 +165,78 @@
     "openPage": "Open page"
   },
   "activity": {
+    "actions": {
+      "DELETE /api/v1/groups/{groupId}/templates/{versionId}": "Template deleted",
+      "DELETE /api/v1/groups/{id}": "Group deleted",
+      "DELETE /api/v1/me/logins/{id}": "Device signed out",
+      "DELETE /api/v1/me/minecraft-link": "Minecraft account unlinked",
+      "DELETE /api/v1/me/passkeys/{id}": "Passkey removed",
+      "DELETE /api/v1/me/totp": "Authenticator removed",
+      "DELETE /api/v1/npcs/{id}": "NPC deleted",
+      "DELETE /api/v1/oauth-clients/{clientId}": "OAuth client deleted",
+      "DELETE /api/v1/permission-groups/{id}": "Permission group deleted",
+      "DELETE /api/v1/roles/{id}": "Role deleted",
+      "DELETE /api/v1/users/{id}": "User deleted",
+      "DELETE /api/v1/users/{id}/logins": "User signed out everywhere",
+      "DELETE /api/v1/users/{id}/minecraft-link": "User's Minecraft account unlinked",
+      "GET /api/v1/privacy/players/{uuid}": "Player's data exported",
+      "GET /api/v1/privacy/users/{id}": "User's data exported",
+      "POST /api/v1/commands": "Console command run",
+      "POST /api/v1/groups": "Group created",
+      "POST /api/v1/groups/{groupId}/templates": "Template uploaded",
+      "POST /api/v1/groups/{groupId}/templates/imports": "Modpack import started",
+      "POST /api/v1/groups/{groupId}/templates/imports/modrinth": "Modrinth import started",
+      "POST /api/v1/groups/{groupId}/templates/imports/server-pack": "Server pack import started",
+      "POST /api/v1/groups/{groupId}/templates/{versionId}/download-ticket": "Template downloaded",
+      "POST /api/v1/groups/{id}/crash-loop/resume": "Paused group resumed",
+      "POST /api/v1/groups/{id}/restart": "Group restart started",
+      "POST /api/v1/groups/{id}/restore": "Group restored",
+      "POST /api/v1/me/minecraft-link": "Minecraft link requested",
+      "POST /api/v1/me/minecraft-link/confirm": "Minecraft account linked",
+      "POST /api/v1/me/totp": "Authenticator setup started",
+      "POST /api/v1/me/totp/confirm": "Authenticator confirmed",
+      "POST /api/v1/network/eula": "Minecraft EULA accepted",
+      "POST /api/v1/network/forwarding/rotate": "Forwarding token rotation started",
+      "POST /api/v1/network/restart": "Network restart started",
+      "POST /api/v1/npcs": "NPC created",
+      "POST /api/v1/oauth-clients": "OAuth client created",
+      "POST /api/v1/oauth-clients/{clientId}/secret": "OAuth client secret replaced",
+      "POST /api/v1/permission-groups": "Permission group created",
+      "POST /api/v1/players/{uuid}/transfer": "Player moved or kicked",
+      "POST /api/v1/privacy/players/{uuid}/erasure": "Player's data erased",
+      "POST /api/v1/privacy/users/{id}/erasure": "User's data erased",
+      "POST /api/v1/roles": "Role created",
+      "POST /api/v1/runtime/{profileId}/rollout": "Rollout started",
+      "POST /api/v1/servers": "Server requested",
+      "POST /api/v1/servers/{id}/kill": "Server killed",
+      "POST /api/v1/servers/{id}/stop": "Server stopped",
+      "POST /api/v1/servers/{id}/template-push": "Template pushed",
+      "POST /api/v1/servers/{id}/transfer-all": "Server's players moved or kicked",
+      "POST /api/v1/setup": "First owner created",
+      "POST /api/v1/users": "User created",
+      "PUT /api/v1/groups/{groupId}/templates/active": "Template made active",
+      "PUT /api/v1/groups/{id}": "Group changed",
+      "PUT /api/v1/groups/{id}/maintenance": "Group maintenance switched",
+      "PUT /api/v1/me/passkeys/{id}": "Passkey renamed",
+      "PUT /api/v1/me/password": "Own password changed",
+      "PUT /api/v1/network": "Network settings changed",
+      "PUT /api/v1/network/maintenance": "Network maintenance switched",
+      "PUT /api/v1/npcs/{id}": "NPC changed",
+      "PUT /api/v1/oauth-clients/{clientId}": "OAuth client changed",
+      "PUT /api/v1/permission-groups/{id}": "Permission group changed",
+      "PUT /api/v1/players/{uuid}/rank": "Rank changed",
+      "PUT /api/v1/roles/{id}": "Role changed",
+      "PUT /api/v1/users/sign-in-rules": "Sign-in rules changed",
+      "PUT /api/v1/users/{id}": "User changed",
+      "PUT /api/v1/users/{id}/password": "Password reset",
+      "account": {
+        "authenticator-added": "Authenticator added",
+        "passkey-added": "Passkey added",
+        "signed-in": "Signed in",
+        "wrong-code": "Wrong code entered",
+        "wrong-password": "Wrong password entered"
+      }
+    },
     "alerts": {
       "arrived": "Since you opened the dashboard",
       "empty": "No alerts",
@@ -178,13 +250,14 @@
       "empty": "Nothing matches",
       "emptyDescription": "Changes are kept for 90 days by default; loosen the filters to see more.",
       "filter": {
-        "action": "Action",
+        "action": "Action, such as kill",
         "actor": "Who",
         "from": "From",
         "targetId": "Target id",
         "targetType": "Target type",
         "until": "Until"
       },
+      "recordedAs": "Recorded as",
       "target": "Target",
       "when": "When"
     },
@@ -213,6 +286,7 @@
     "scaling": {
       "decision": "Decision",
       "emptyDescription": "The autoscaler writes each start, drain and stop here; it keeps 30 days by default.",
+      "noMatch": "No scaling decisions for this group",
       "reason": "Why"
     },
     "sections": "Sections",
@@ -268,7 +342,7 @@
     },
     "fromUser": "Signs users in",
     "machine": "Machine",
-    "open": "Open client",
+    "open": "Open",
     "secret": {
       "description": "The client signs in with its id and this secret through the client credentials grant.",
       "done": "Done",
@@ -279,6 +353,9 @@
   },
   "editing": {
     "cancel": "Cancel",
+    "createLeave": "Leave",
+    "createLeaveDescription": "What you filled in is lost if you leave now.",
+    "createLeaveTitle": "Leave without creating it?",
     "leave": "Leave without saving",
     "leaveDescription_one": "Your change is lost if you leave now.",
     "leaveDescription_other": "Your {{count}} changes are lost if you leave now.",
@@ -335,7 +412,7 @@
       "group": "Group",
       "players": "Players",
       "profile": "Runtime",
-      "scaling": "Servers kept",
+      "scaling": "Fewest to most",
       "servers": "Servers",
       "state": "State",
       "type": "Type"
@@ -381,7 +458,7 @@
       "when": "Deleted <ago/>"
     },
     "detail": {
-      "back": "Back to the groups",
+      "back": "Back to groups",
       "chart": "Players in {{id}} over the last 24 hours",
       "chartTitle": "Players, last 24 h",
       "failed": "This group could not be loaded",
@@ -433,6 +510,8 @@
       "imageName": "Custom image",
       "jvmFlags": "JVM flags",
       "jvmFlagsHint": "Added after the runtime's defaults, separated by spaces: memory, garbage collection and a few named -D settings. The heap follows the memory limit unless a flag such as -Xmx sets it.",
+      "keepRunning": "Keep it running",
+      "keepRunningHint": "Its server starts again whenever it is down. Otherwise it runs only when somebody requests it.",
       "maxInstances": "Most servers",
       "maxInstancesHint": "The autoscaler never runs more.",
       "memoryHint": "A Kubernetes quantity, such as 1536Mi or 2Gi.",
@@ -445,13 +524,14 @@
       "pickProfile": "Pick a runtime",
       "playersPerServer": "Players per server",
       "playersPerServerHint": "Each server's player limit, which the autoscaler measures load against.",
-      "profile": "Profile",
+      "playersPerServerStatic": "The server's player limit.",
+      "profile": "Runtime",
       "profileHint": "The server software and version every server of the group runs.",
       "profileJava": "Java {{java}}",
       "pullSecret": "Pull secret",
       "pullSecretHint": "The image pull secret's name, if the registry needs one. It has to be among the chart's allowed pull secrets.",
       "resources": "Resources",
-      "runtime": "Runtime",
+      "runtime": "Server software",
       "scaleDown": "Scale down below",
       "scaleDownHint": "Empty servers drain when load falls under this share.",
       "scaleUp": "Scale up above",
@@ -459,6 +539,7 @@
       "scaling": "Scaling",
       "seconds": "s",
       "startup": "Servers",
+      "staticSize": "Size and uptime",
       "storage": "Volume size",
       "storageHint": "Space for the server's files, such as 10Gi. Empty uses the cluster's default.",
       "type": "Type",
@@ -470,12 +551,20 @@
     },
     "limit": "/ {{max}}",
     "range": "{{min}} to {{max}}",
+    "rules": {
+      "cpuRequest": "At most the CPU limit",
+      "jvmFlags": "Each flag starts with -, without quotes, $, ` or \\",
+      "memoryMinimum": "{{profile}} needs at least {{minimum}}",
+      "memoryRequest": "At most the memory limit",
+      "mostServers": "At least the fewest servers, {{fewest}}",
+      "scaleDown": "Below {{up}}%, the share that scales up"
+    },
     "starting": "+{{count}} starting",
     "status": {
       "idle": "Idle",
       "maintenance": "Maintenance",
       "online": "Online",
-      "paused": "Starts paused"
+      "paused": "Paused"
     },
     "type": {
       "DYNAMIC": "Dynamic",
@@ -506,6 +595,7 @@
     "administration": "Administration",
     "clients": "OAuth clients",
     "groups": "Groups",
+    "main": "Main",
     "network": "Network",
     "npcs": "NPCs",
     "overview": "Overview",
@@ -605,6 +695,10 @@
     "typed": "network"
   },
   "npcs": {
+    "clicks": {
+      "left": "Left click: {{group}}",
+      "right": "Right click: {{group}}"
+    },
     "columns": {
       "click": "On click",
       "group": "Group",
@@ -623,7 +717,7 @@
       "title": "Delete this NPC?"
     },
     "detail": {
-      "back": "Back to the NPCs",
+      "back": "Back to NPCs",
       "failed": "This NPC could not be loaded",
       "gone": "This NPC does not exist",
       "goneDescription": "It may have been deleted here or in game.",
@@ -664,6 +758,7 @@
     "look": {
       "over": "Over the NPC"
     },
+    "noMatch": "No NPC in this group",
     "open": "Open"
   },
   "overview": {
@@ -734,6 +829,7 @@
     "startMaintenance": "Start maintenance"
   },
   "palette": {
+    "failed": "The search failed: {{detail}}",
     "groups": "Groups",
     "noResults": "Nothing matches",
     "pages": "Pages",
@@ -759,7 +855,7 @@
     },
     "default": "Default",
     "detail": {
-      "back": "Back to the permission groups",
+      "back": "Back to permission groups",
       "delete": "Delete group",
       "deleteDescription": "Its players move to the default group for good, and its look and nodes are gone.",
       "deleteTitle": "Delete {{name}}?",
@@ -826,14 +922,11 @@
       "server": "Server"
     },
     "detail": {
-      "back": "Back to the players",
+      "back": "Back to players",
       "changes": {
         "by": "by {{actor}}",
         "empty": "Nothing was changed about this player yet.",
-        "export": "Data exported",
-        "rank": "Rank changed",
-        "title": "Recent changes",
-        "transfer": "Moved or kicked"
+        "title": "Recent changes"
       },
       "connectedFor": "Connected for",
       "dashboardUser": "Dashboard user",
@@ -853,8 +946,12 @@
       "via": "via {{proxy}}"
     },
     "empty": {
-      "known": "No player matches",
-      "knownDescription": "Names match from their start; try fewer letters.",
+      "here": "Nobody is here",
+      "hereDescription": "Players appear as soon as they join or are moved here.",
+      "known": "Nobody has joined yet",
+      "knownDescription": "Everyone who joins the network once is listed here from then on.",
+      "noMatch": "No player matches",
+      "noMatchDescription": "Names match from their start; try fewer letters.",
       "online": "Nobody is online",
       "onlineDescription": "Players appear here as soon as they join through a proxy."
     },
@@ -922,6 +1019,7 @@
       "idle": "Search for someone",
       "idleDescription": "Find a player by the start of their name, or a dashboard user by name or email, to export or erase what OgCloud stores about them.",
       "kind": "Who to find",
+      "nobody": "Your role may read neither players nor users, so there is nobody to look up here.",
       "title": "Find a person"
     },
     "findPlayer": "Player name",
@@ -934,14 +1032,6 @@
     "recent": {
       "detail": "{{target}} by {{actor}}",
       "empty": "No exports or erasures yet.",
-      "erased": {
-        "player": "Erased a player's data",
-        "user": "Erased a user's data"
-      },
-      "exported": {
-        "player": "Exported a player's data",
-        "user": "Exported a user's data"
-      },
       "title": "Recent requests"
     },
     "users": "Dashboard users"
@@ -1005,6 +1095,7 @@
       "failed": "The role could not be loaded",
       "gone": "This role does not exist",
       "goneDescription": "It may have been deleted.",
+      "membersTitle": "Members",
       "members_one": "{{count}} member",
       "members_other": "{{count}} members",
       "noMembers": "Nobody holds this role.",
@@ -1019,7 +1110,7 @@
       "name": "Name",
       "namePlaceholder": "Support"
     },
-    "open": "Open role"
+    "open": "Open"
   },
   "roll": {
     "batch": "Servers at a time",
@@ -1064,7 +1155,7 @@
     "confirm": {
       "killDescription": "The pod is deleted at once. Its players are disconnected and anything not saved is lost.",
       "killTitle": "Kill {{name}}?",
-      "pushDynamic": "Its files become a new template version of {{group}}, which servers use once you promote it.",
+      "pushDynamic": "Its files become a new template version of {{group}}, which servers use once you make it active.",
       "pushStatic": "Its files become a new template version of {{group}}, which the group uses at once.",
       "pushTitle": "Push the files of {{name}}?",
       "stopDescription": "Players move to other servers first; an empty or starting server stops at once.",
@@ -1072,15 +1163,15 @@
       "stopTitle": "Stop {{name}}?"
     },
     "detail": {
-      "back": "Back to the servers",
+      "back": "Back to servers",
       "failed": "This server could not be loaded",
       "gone": "This server is gone",
       "goneDescription": "It stopped and left the live state. Its group starts others as needed.",
       "here": "On this server",
       "id": "Server id",
-      "idHint": "Pods and logs carry this id; the short name above is the last six characters players see.",
-      "profile": "Runtime profile",
-      "since": "In this state since",
+      "idHint": "Pods and logs carry this id; the name above ends in its last six characters.",
+      "profile": "Runtime",
+      "since": "State changed",
       "status": "Status",
       "throughHere": "Connected through this proxy"
     },
@@ -1121,8 +1212,10 @@
       "description": "One more server of the group starts as soon as the controller gets to it.",
       "done": "Requested a server in {{group}}",
       "group": "Group",
+      "paused": "Its servers kept crashing, so OgCloud starts none until somebody resumes the group.",
       "pickGroup": "Pick a group",
       "submit": "Request server",
+      "taken": "This group has one server, and it is there already.",
       "title": "Request a server"
     },
     "state": {
@@ -1199,7 +1292,7 @@
     }
   },
   "shell": {
-    "account": "Account settings",
+    "account": "Account",
     "breadcrumbs": "Breadcrumb",
     "failure": {
       "other": "Your account did not load.",
@@ -1215,6 +1308,7 @@
     "search": "Search",
     "signOut": "Sign out",
     "signOutFailed": "Signing out failed. Try again.",
+    "skip": "Skip to the page",
     "theme": {
       "dark": "Dark",
       "label": "Theme",
@@ -1261,7 +1355,7 @@
     "upload": "Upload template",
     "uploaded": "Uploaded a new version; make it active to use it",
     "uploadedActive": "Uploaded and made active",
-    "uploading": "Uploading {{percent}} %",
+    "uploading": "Uploading {{percent}}",
     "import": {
       "open": "Import modpack",
       "title": "Import a modpack",
@@ -1287,7 +1381,6 @@
       "effectDynamic": "The pack becomes a new version you make active when you are ready.",
       "effectStatic": "The pack becomes active at once and replaces this group's world and files at the next start. A running server pushes its files when it stops, and that push would replace the pack: start maintenance and stop the server first.",
       "uploading": "Uploading {{name}}",
-      "sent": "{{percent}} %",
       "running": "Importing a modpack",
       "queued": "Waiting to start",
       "done": "Modpack imported",
@@ -1376,7 +1469,7 @@
       "usernameHint": "Follows the Minecraft name once the account is linked."
     },
     "notLinked": "Not linked",
-    "open": "Open user",
+    "open": "Open",
     "password": {
       "generate": "Generate",
       "hint": "At least 12 characters.",

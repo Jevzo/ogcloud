@@ -15,13 +15,17 @@ interface Page<T> {
 export function usePaged<T>(
   queryKey: readonly unknown[],
   fetchPage: (cursor: string | undefined) => Promise<Page<T>>,
-  refetchInterval?: number,
+  {
+    refetchInterval,
+    enabled = true,
+  }: { refetchInterval?: number; enabled?: boolean } = {},
 ) {
   const query = useInfiniteQuery({
     // The path stays first, so invalidatePaths reaches the pages too; the marker keeps them apart from plain reads.
     queryKey: [...queryKey, "paged"],
     queryFn: ({ pageParam }) => fetchPage(pageParam),
     initialPageParam: undefined as string | undefined,
+    enabled,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     refetchInterval: (current) =>
       refetchInterval === undefined ||

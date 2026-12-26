@@ -848,7 +848,7 @@ export const importedPack: JobView = {
   completedSteps: 148,
   totalSteps: 148,
   message:
-    "Vanilla Perfected: 148 files imported, promote it to use it. Note: the pack asks for fabric-loader 0.19.4, the server runs 0.20.1",
+    "Vanilla Perfected: 148 files imported, make it active to use it. Note: the pack asks for fabric-loader 0.19.4, the server runs 0.20.1",
   createdBy: "user:mira",
   createdAt: minutesAgo(4),
   startedAt: minutesAgo(4),

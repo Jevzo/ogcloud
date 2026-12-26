@@ -2,7 +2,6 @@ import type { NpcView } from "@ogcloud/api-client";
 import { useNpcList } from "@ogcloud/api-client/react";
 import {
   Button,
-  Card,
   columnsFor,
   DataTable,
   EmptyState,
@@ -10,12 +9,14 @@ import {
   PageHeader,
 } from "@ogcloud/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
+import type { TFunction } from "i18next";
 import { ArrowUpRight, Bot, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DetailRow } from "../../details.tsx";
 import { loadFailure } from "../../errors.ts";
 import { useHeld } from "../../held.ts";
+import { ListCard, ListPage } from "../../list-page.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderNpc } from "../../placeholders.ts";
 import { RecordDrawer } from "../../record-drawer.tsx";
@@ -59,7 +60,7 @@ export function NpcsPage() {
             <Link
               to="/npcs/$npcId"
               params={{ npcId: cell.row.original.id }}
-              aria-label={t("npcs.open")}
+              aria-label={cell.getValue() === "" ? t("npcs.open") : undefined}
             >
               <NpcTitleChip title={cell.getValue()} />
             </Link>
@@ -78,32 +79,19 @@ export function NpcsPage() {
             </span>
           ),
         }),
-        columns.accessor(
-          (npc) =>
-            npc.settings.rightClick?.groupId ??
-            npc.settings.leftClick?.groupId ??
-            null,
-          {
-            id: "click",
-            header: () => t("npcs.columns.click"),
-            cell: (cell) => {
-              const target = cell.getValue();
-              return (
-                <span className="text-text-2">
-                  {target === null
-                    ? t("npcs.form.nothing")
-                    : t("npcs.form.moveTo", { group: target })}
-                </span>
-              );
-            },
-          },
-        ),
+        columns.accessor((npc) => clicksOf(npc, t), {
+          id: "click",
+          header: () => t("npcs.columns.click"),
+          cell: (cell) => (
+            <span className="text-text-2">{cell.getValue()}</span>
+          ),
+        }),
       ]),
     [t],
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <ListPage>
       <PageHeader
         title={t("nav.npcs")}
         actions={
@@ -121,7 +109,7 @@ export function NpcsPage() {
       <FilterBar onClear={groupFilter.active ? groupFilter.clear : undefined}>
         {groupFilter.control}
       </FilterBar>
-      <Card flush>
+      <ListCard>
         <DataTable
           label={t("nav.npcs")}
           data={npcs.data?.data ?? []}
@@ -154,15 +142,16 @@ export function NpcsPage() {
           })}
           onRowOpen={setOpened}
           loading={npcs.isPending}
+          fills
           empty={
             <EmptyState
               icon={Bot}
-              title={t("npcs.empty")}
+              title={t(groupFilter.active ? "npcs.noMatch" : "npcs.empty")}
               description={t("npcs.emptyDescription")}
             />
           }
         />
-      </Card>
+      </ListCard>
       {npc === null ? null : (
         <RecordDrawer
           open={current !== null}
@@ -182,17 +171,28 @@ export function NpcsPage() {
             </span>
           </DetailRow>
           <DetailRow label={t("npcs.columns.click")}>
-            {npc.settings.rightClick?.groupId == null
-              ? t("npcs.form.nothing")
-              : t("npcs.form.moveTo", {
-                  group: npc.settings.rightClick.groupId,
-                })}
+            {clicksOf(npc, t)}
           </DetailRow>
         </RecordDrawer>
       )}
       {remove.dialog}
-    </div>
+    </ListPage>
   );
+}
+
+/** What clicking an NPC does; each click by its name when the two differ. */
+function clicksOf({ settings }: NpcView, t: TFunction<"web">): string {
+  const right = settings.rightClick?.groupId;
+  const left = settings.leftClick?.groupId;
+  if (right === left) {
+    return right === undefined
+      ? t("npcs.form.nothing")
+      : t("npcs.form.moveTo", { group: right });
+  }
+  return [
+    ...(right === undefined ? [] : [t("npcs.clicks.right", { group: right })]),
+    ...(left === undefined ? [] : [t("npcs.clicks.left", { group: left })]),
+  ].join(", ");
 }
 
 /** Where an NPC stands: its world, then x, y and z to a tenth of a block. */

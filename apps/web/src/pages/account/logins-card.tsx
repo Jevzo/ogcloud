@@ -30,7 +30,6 @@ import { placeholderLogin, placeholderRows } from "../../placeholders.ts";
 const PLACEHOLDER_LOGINS = placeholderRows(placeholderLogin, 2);
 
 // OgCloud's own apps by client id (D-0012, D-0153); any other client shows its id.
-
 const APPS = {
   [WEB_CLIENT]: "web",
   "ogcloud-desktop": "desktop",
@@ -68,6 +67,14 @@ export function LoginsCard() {
   const signOut = (login: LoginView) =>
     revoke.mutateAsync({ id: login.id }).then(() => {
       toast({ message: t("account.logins.signedOut", { app: appOf(login) }) });
+      queries.setQueryData<{ data: LoginView[] }>(
+        getMeListLoginsQueryKey(),
+        (read) =>
+          read && {
+            ...read,
+            data: read.data.filter(({ id }) => id !== login.id),
+          },
+      );
       void refresh();
     }, failed);
 
@@ -134,7 +141,11 @@ export function LoginsCard() {
                 </span>
               </span>
               {login.current ? null : (
-                <Button size="sm" onClick={() => void signOut(login)}>
+                <Button
+                  size="sm"
+                  loading={revoke.isPending && revoke.variables.id === login.id}
+                  onClick={() => void signOut(login)}
+                >
                   {t("account.logins.signOut")}
                 </Button>
               )}
@@ -150,6 +161,7 @@ export function LoginsCard() {
           count: others.length,
         })}
         confirmLabel={t("account.logins.signOutOthers")}
+        danger
         onConfirm={async () => {
           // Every device is tried, and the list shows what is left even when one sign-out failed.
           const outcomes = await Promise.allSettled(

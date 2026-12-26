@@ -1,12 +1,12 @@
-import { EmptyState } from "@ogcloud/ui";
-import type { LucideIcon } from "lucide-react";
+import { Button, EmptyState } from "@ogcloud/ui";
+import { type LucideIcon, RotateCw } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { messageOf } from "./errors.ts";
 import { HttpStatus, statusOf } from "./http.ts";
 
 interface DetailFallbackProps {
-  error: unknown;
+  query: { error: unknown; refetch: () => unknown };
   /** The subject is known not to exist, such as when it is missing from a list that loaded. */
   missing?: boolean;
   icon: LucideIcon;
@@ -28,9 +28,12 @@ export function isUnavailable(query: {
   );
 }
 
-/** Why a detail page's subject is missing or failed to load, with the way back; while it loads, the page shows itself. */
+/**
+ * Why a detail page's subject is missing, with the way back, or failed to load, with another try too; while it loads,
+ * the page shows itself.
+ */
 export function DetailFallback({
-  error,
+  query,
   missing = false,
   icon,
   goneTitle,
@@ -39,13 +42,24 @@ export function DetailFallback({
   back,
 }: DetailFallbackProps) {
   const { t } = useTranslation("web");
-  const gone = missing || statusOf(error) === HttpStatus.NOT_FOUND;
+  const gone = missing || statusOf(query.error) === HttpStatus.NOT_FOUND;
   return (
     <EmptyState
       icon={icon}
       title={gone ? goneTitle : failedTitle}
-      description={gone ? goneDescription : messageOf(error, t)}
-      action={back}
+      description={gone ? goneDescription : messageOf(query.error, t)}
+      action={
+        gone ? (
+          back
+        ) : (
+          <span className="inline-flex items-center gap-4">
+            <Button icon={RotateCw} onClick={() => void query.refetch()}>
+              {t("errors.retry")}
+            </Button>
+            {back}
+          </span>
+        )
+      }
     />
   );
 }

@@ -213,7 +213,7 @@ export function FactTile({
   return (
     <section className={cn(TILE, className)}>
       <h2 className={TILE_LABEL}>{label}</h2>
-      <span data-skeleton="" className="truncate text-title">
+      <span data-skeleton="" className="text-title wrap-anywhere">
         {value}
       </span>
       {caption === undefined ? null : (

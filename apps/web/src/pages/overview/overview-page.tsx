@@ -20,6 +20,7 @@ import { LoadFailed } from "../../load-failed.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderOverview } from "../../placeholders.ts";
 import { useGroupActions } from "../groups/group-actions.tsx";
+import { useGroupIds } from "../groups/group-ids.ts";
 import { MaintenanceBadge } from "../network/maintenance-badge.tsx";
 import { useNetworkMaintenance } from "../network/network-actions.ts";
 import { RequestServerDialog } from "../servers/request-server-dialog.tsx";
@@ -44,12 +45,18 @@ export function OverviewPage() {
     query: { refetchInterval: HISTORY_REFRESH_MS },
   });
   const groupActions = useGroupActions();
+  const groupIds = useGroupIds();
 
   const failure = loadFailure(overview, t);
   if (overview.data === undefined && failure !== undefined) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title={t("nav.overview")} />
+        <PageHeader
+          title={t("nav.overview")}
+          actions={
+            <OverviewActions maintenance={undefined} groupIds={groupIds} />
+          }
+        />
         <LoadFailed failure={failure} />
       </div>
     );
@@ -66,7 +73,7 @@ export function OverviewPage() {
           actions={
             <OverviewActions
               maintenance={data.maintenance}
-              groupIds={data.groups.map((group) => group.id)}
+              groupIds={groupIds}
             />
           }
         />
@@ -109,12 +116,15 @@ export function OverviewPage() {
   );
 }
 
-/** Network maintenance and a new server, for those allowed to do either (D-0210: primary last). */
+/**
+ * Network maintenance and a new server, for those allowed to do either (D-0210: primary last). While nobody knows
+ * whether [maintenance] is on, there is nothing to start or end.
+ */
 function OverviewActions({
   maintenance,
   groupIds,
 }: {
-  maintenance: boolean;
+  maintenance: boolean | undefined;
   groupIds: readonly string[];
 }) {
   const { t } = useTranslation("web");
@@ -135,7 +145,7 @@ function OverviewActions({
 
   return (
     <>
-      {canMaintain ? (
+      {canMaintain && maintenance !== undefined ? (
         maintenance ? (
           <Button
             icon={Play}

@@ -18,7 +18,23 @@ const QUICK_PICKS = [
   { key: "month", at: (now: Date, sign: number) => addDays(now, sign * 30) },
 ] as const;
 
-const HOURS_AND_MINUTES = /^([01]?\d|2[0-3]):([0-5]\d)$/;
+const HOURS_AND_MINUTES = /^(\d{1,2}):([0-5]\d)\s*([ap]m)?$/i;
+const NOON = 12;
+const DAY_HOURS = 24;
+
+/** The hours and minutes of "19:40" and "7:40 PM" alike, whichever clock somebody writes. */
+function clockOf(text: string): [hours: number, minutes: number] | null {
+  const match = HOURS_AND_MINUTES.exec(text.trim());
+  if (match === null) return null;
+  const [hours, minutes] = [Number(match[1]), Number(match[2])];
+  const half = match[3]?.toLowerCase();
+  if (half === undefined) return hours < DAY_HOURS ? [hours, minutes] : null;
+  if (hours < 1 || hours > NOON) return null;
+  return [(hours % NOON) + (half === "pm" ? NOON : 0), minutes];
+}
+
+// Written both ways it is unmistakable which clock an example follows.
+const EXAMPLE = new Date(2026, 0, 1, 19, 40);
 
 interface DateTimePickerProps {
   id?: string;
@@ -71,19 +87,29 @@ export function DateTimePicker({
     setDraft(date);
     if (date !== null) setTime(formatTime(date, i18n.language));
   };
-  const hoursAndMinutes = HOURS_AND_MINUTES.exec(time);
+  const clock = clockOf(time);
   const withTime = (date: Date): Date =>
-    hoursAndMinutes === null
-      ? date
-      : setMinutes(
-          setHours(date, Number(hoursAndMinutes[1])),
-          Number(hoursAndMinutes[2]),
-        );
+    clock === null ? date : setMinutes(setHours(date, clock[0]), clock[1]);
+  const chosen = draft === null ? null : withTime(draft);
+  const problem =
+    chosen === null
+      ? undefined
+      : clock === null
+        ? t("date.unreadable", {
+            example: formatTime(EXAMPLE, i18n.language),
+          })
+        : !past && chosen <= now
+          ? t("date.over")
+          : past && chosen > now
+            ? t("date.ahead")
+            : undefined;
+  const problemId = useId();
 
   return (
     <Popover
       open={open}
       onOpenChange={openWith}
+      label={trigger["aria-label"] ?? t("date.none")}
       className="flex overflow-hidden"
       trigger={
         <button
@@ -185,12 +211,12 @@ export function DateTimePicker({
             {t("date.time")}
             <input
               value={time}
-              inputMode="numeric"
-              aria-invalid={hoursAndMinutes === null ? true : undefined}
+              aria-invalid={problem === undefined ? undefined : true}
+              aria-describedby={problem === undefined ? undefined : problemId}
               onChange={(event) => setTime(event.target.value)}
               className={cn(
                 controlFrame,
-                "h-button-sm w-18 px-2 text-small tabular-nums outline-none",
+                "h-button-sm w-22 px-2 text-small tabular-nums outline-none",
               )}
             />
           </label>
@@ -201,15 +227,24 @@ export function DateTimePicker({
           <Button
             kind="primary"
             size="sm"
-            disabled={draft !== null && hoursAndMinutes === null}
+            disabled={problem !== undefined}
             onClick={() => {
-              onChange(draft === null ? null : withTime(draft));
+              onChange(chosen);
               setOpen(false);
             }}
           >
             {t("actions.apply")}
           </Button>
         </div>
+        {problem === undefined ? null : (
+          <p
+            id={problemId}
+            role="alert"
+            className="max-w-64 pt-2 text-danger text-small"
+          >
+            {problem}
+          </p>
+        )}
       </div>
     </Popover>
   );
@@ -239,10 +274,7 @@ function QuickPick({
   );
 }
 
+/** The time as the button and the pages write it, "7:40 PM" in English. */
 function formatTime(date: Date, language: string): string {
-  return new Intl.DateTimeFormat(language, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(date);
+  return new Intl.DateTimeFormat(language, { timeStyle: "short" }).format(date);
 }

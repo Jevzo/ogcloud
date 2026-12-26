@@ -257,7 +257,7 @@ class PackImporter(
     }
 
     private fun activation(promoted: Boolean) =
-        if (promoted) ", new servers start from it" else ", promote it to use it"
+        if (promoted) ", new servers start from it" else ", make it active to use it"
 
     /** The version exists, so a pack that stays behind only waits for the cleanup loop. */
     private fun discardStaged(job: Job) {

@@ -5,6 +5,7 @@ import type {
 } from "@ogcloud/api-client";
 import {
   getGroupGetQueryKey,
+  getGroupListQueryKey,
   useGroupGet,
   useGroupUpdate,
   useOverviewGet,
@@ -25,16 +26,12 @@ import {
   TimeSeriesChart,
   Value,
 } from "@ogcloud/ui";
-import {
-  Link,
-  useNavigate,
-  useParams,
-  useSearch,
-} from "@tanstack/react-router";
+import { Link, useParams, useSearch } from "@tanstack/react-router";
 import {
   Construction,
   Info,
   Layers,
+  OctagonPause,
   Play,
   Plus,
   RotateCw,
@@ -44,14 +41,11 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
+import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailFallback, isUnavailable } from "../../detail-fallback.tsx";
 import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
 import { loadFailure } from "../../errors.ts";
-import {
-  contractSchema,
-  keepingMaintenance,
-  useViewSettingsForm,
-} from "../../form.tsx";
+import { keepingMaintenance, useViewSettingsForm } from "../../form.tsx";
 import { useFormat } from "../../format.ts";
 import { sampleHourAgo } from "../../history.ts";
 import { LoadFailed } from "../../load-failed.tsx";
@@ -64,6 +58,7 @@ import {
 } from "../../placeholders.ts";
 import { RequestServerDialog } from "../servers/request-server-dialog.tsx";
 import { useGroupActions } from "./group-actions.tsx";
+import { withGroupRules } from "./group-rules.ts";
 import { GroupSettingsFields } from "./group-settings-fields.tsx";
 import { GroupStatusBadge } from "./group-status.tsx";
 import { useMaintenanceEffect } from "./maintenance-effect.ts";
@@ -71,13 +66,12 @@ import { TemplatesPanel } from "./templates-panel.tsx";
 
 const LIVE_REFRESH_MS = 10_000;
 const HISTORY_REFRESH_MS = 60_000;
+const DAY_MS = 86_400_000;
 const CHART_HEIGHT = 140;
 // A group this full warns, like its capacity meters.
 const FULL_AT = 0.9;
 // The header owns maintenance: the form shows no field for it, and a save keeps the value the edits began from.
-const SettingsForm = contractSchema<{ settings: GroupSettings }>(
-  z.object({ settings: GroupUpdateBody.shape.settings }),
-);
+const SettingsForm = z.object({ settings: GroupUpdateBody.shape.settings });
 
 /** The group page's search: a link can open it on its templates, as creating a group from a modpack does. */
 export function groupSearch(search: Record<string, unknown>): {
@@ -95,7 +89,7 @@ export function GroupPage() {
   if (isUnavailable(group)) {
     return (
       <DetailFallback
-        error={group.error}
+        query={group}
         icon={Layers}
         goneTitle={t("groups.detail.gone")}
         goneDescription={t("groups.detail.goneDescription")}
@@ -122,11 +116,11 @@ export function GroupPage() {
 
 function GroupEditor({ view }: { view: GroupView }) {
   const { t } = useTranslation("web");
-  const navigate = useNavigate();
   const canWrite = useCan("groups:write");
   const canRequest = useCan("servers:command");
   const canReadRuntimes = useCan("network:read");
   const runtime = useRuntimeList({ query: { enabled: canReadRuntimes } });
+  const profiles = runtime.data?.data ?? [];
   // Live load comes from the overview, which a role may lack beside groups:read.
   const canSeeLoad = useCan("overview:read");
   const canReadTemplates = useCan("templates:read");
@@ -134,7 +128,7 @@ function GroupEditor({ view }: { view: GroupView }) {
     query: { refetchInterval: LIVE_REFRESH_MS, enabled: canSeeLoad },
   });
   const actions = useGroupActions({
-    onDeleted: () => void navigate({ to: "/groups" }),
+    onDeleted: useLeaveDeleted("/groups"),
   });
   const effect = useMaintenanceEffect(
     view.settings.maintenance ? view : undefined,
@@ -147,11 +141,18 @@ function GroupEditor({ view }: { view: GroupView }) {
   );
   const update = useGroupUpdate();
   const live = overview.data?.data.groups.find((group) => group.id === view.id);
-  const outcome = useDetailSave<GroupView>(getGroupGetQueryKey(view.id));
+  const outcome = useDetailSave<GroupView>(
+    getGroupGetQueryKey(view.id),
+    getGroupListQueryKey()[0],
+  );
 
   const { form, changes, saving } = useViewSettingsForm({
     view,
-    schema: SettingsForm,
+    schema: withGroupRules<{ settings: GroupSettings }>(
+      SettingsForm,
+      t,
+      profiles,
+    ),
     save: (body, base) =>
       update.mutateAsync({
         id: base.id,
@@ -199,11 +200,7 @@ function GroupEditor({ view }: { view: GroupView }) {
               </Button>
             ) : null}
             {canRequest ? (
-              <Button
-                kind="primary"
-                icon={Plus}
-                onClick={() => setRequesting(true)}
-              >
+              <Button icon={Plus} onClick={() => setRequesting(true)}>
                 {t("servers.request.submit")}
               </Button>
             ) : null}
@@ -228,6 +225,25 @@ function GroupEditor({ view }: { view: GroupView }) {
           }
         >
           {t(`groups.detail.maintenance.${effect}`)}
+        </Note>
+      ) : null}
+      {live?.crashLoopPaused === true ? (
+        <Note
+          tone="danger"
+          icon={OctagonPause}
+          action={
+            canWrite ? (
+              <Button
+                size="sm"
+                icon={Play}
+                onClick={() => actions.request("resume", view)}
+              >
+                {t("groups.actions.resume")}
+              </Button>
+            ) : undefined
+          }
+        >
+          {t("overview.paused.reason")}
         </Note>
       ) : null}
       {live?.saveFailed === true ? (
@@ -268,7 +284,7 @@ function GroupEditor({ view }: { view: GroupView }) {
                   form={form}
                   fields="settings"
                   type={view.type}
-                  profiles={runtime.data?.data ?? []}
+                  profiles={profiles}
                 />
               </EditorForm>
             ),
@@ -283,14 +299,14 @@ function GroupEditor({ view }: { view: GroupView }) {
                   content: (
                     <TemplatesPanel
                       groupId={view.id}
+                      open={tab === "templates"}
                       type={view.type}
-                      profile={runtime.data?.data.find(
+                      profile={profiles.find(
                         (profile) => profile.id === view.settings.profileId,
                       )}
-                      // Without the live load the warning shows, since a running server cannot be ruled out.
+                      // While the live load is unknown the warning shows, since a running server cannot be ruled out.
                       staticRunning={
-                        !canSeeLoad ||
-                        (live?.running ?? 0) + (live?.pending ?? 0) > 0
+                        live === undefined || live.running + live.pending > 0
                       }
                     />
                   ),
@@ -396,6 +412,7 @@ function LivePanel({
             <TimeSeriesChart
               label={t("groups.detail.chart", { id: groupId })}
               series={[{ name: t("overview.players.series"), points }]}
+              period={[new Date(now - DAY_MS), new Date(now)]}
               height={CHART_HEIGHT}
               formatValue={format.number}
               formatTime={format.clock}

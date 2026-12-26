@@ -70,7 +70,7 @@ export function NetworkPage() {
   if (network.data === undefined && network.error !== null) {
     return (
       <DetailFallback
-        error={network.error}
+        query={network}
         icon={Globe}
         goneTitle={t("network.failed")}
         goneDescription=""
@@ -104,7 +104,8 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
   const keepOpen = useConfirmFailure();
   const canWrite = useCan("network:write");
   const callerIsOwner = useIsOwner();
-  const overview = useOverviewGet();
+  const canReadOverview = useCan("overview:read");
+  const overview = useOverviewGet({ query: { enabled: canReadOverview } });
   const update = useNetworkUpdate();
   const maintenance = useNetworkMaintenance();
   const restart = useNetworkRestart();
@@ -232,7 +233,7 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
             <Card title={t("permissions.look.title")}>
               <NetworkLook
                 settings={settings}
-                online={overview.data?.data.playersOnline ?? 0}
+                online={overview.data?.data.playersOnline}
                 focus={FOCUS[section ?? ""] ?? null}
               />
             </Card>

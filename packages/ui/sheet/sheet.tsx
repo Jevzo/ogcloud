@@ -261,6 +261,8 @@ function motd(legacy: boolean): GameSpan[][] {
   ];
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 function playersSeries() {
   return Array.from({ length: 145 }, (_, index) => {
     const at = new Date(NOW.getTime() - (144 - index) * 10 * 60 * 1000);
@@ -599,7 +601,6 @@ function Table() {
         columns={SERVER_COLUMNS}
         getRowId={(row) => row.id}
         placeholder={PLACEHOLDER_SERVER}
-        highlighted={(row) => row.id === "bedwars-5c1e09"}
         empty={null}
         actions={(row) => ({
           inline: [
@@ -765,6 +766,7 @@ function Charts() {
         <TimeSeriesChart
           label="Players online over the last 24 hours"
           series={[{ name: "Players", points: playersSeries() }]}
+          period={[new Date(NOW.getTime() - DAY_MS), NOW]}
           height={170}
           formatValue={(value) => number.format(value)}
           formatTime={(at) => time.format(at)}

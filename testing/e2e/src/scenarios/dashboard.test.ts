@@ -33,7 +33,7 @@ test("a group is created from a modpack in the dashboard, and an unfit pack is r
       "/groups/new",
     );
     await page.getByLabel("Name", { exact: true }).fill(group);
-    await page.getByLabel("Profile", { exact: true }).click();
+    await page.getByLabel("Runtime", { exact: true }).click();
     await page.getByRole("option", { name: PROFILE }).click();
 
     // Modrinth is read from this browser (D-0268), so its CSP is part of what this proves.

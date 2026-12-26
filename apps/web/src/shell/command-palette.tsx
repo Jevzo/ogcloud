@@ -5,9 +5,17 @@ import { useNavigate } from "@tanstack/react-router";
 import { Command } from "cmdk";
 import { Layers, Search, Server, UserRound } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { type ReactNode, useDeferredValue, useEffect, useState } from "react";
+import {
+  type ReactNode,
+  useDeferredValue,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
+import { messageOf } from "../errors.ts";
 import { ALL_NAV, allowed, type NavItem } from "../navigation.ts";
+import { focusPage } from "./page-focus.ts";
 import { readRecent, remember, type Target, targetKey } from "./recent.ts";
 
 const SEARCH_FROM_CHARACTERS = 2;
@@ -37,6 +45,8 @@ export function CommandPalette({
   const { t } = useTranslation("web");
   const navigate = useNavigate();
   const returnFocus = useReturnFocus(open);
+  // Whoever picked something goes on at the page it led to, not at what opened the palette.
+  const picked = useRef(false);
   const [query, setQuery] = useState("");
   const typed = query.trim();
   const deferred = useDeferredValue(typed);
@@ -75,6 +85,7 @@ export function CommandPalette({
 
   // Closes the palette, remembers the pick, then goes where it leads.
   const go = (target: Target) => {
+    picked.current = true;
     onOpenChange(false);
     setQuery("");
     remember(target);
@@ -103,7 +114,15 @@ export function CommandPalette({
         <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in" />
         <Dialog.Content
           aria-describedby={undefined}
-          onCloseAutoFocus={returnFocus}
+          onCloseAutoFocus={(event) => {
+            if (!picked.current) {
+              returnFocus(event);
+              return;
+            }
+            picked.current = false;
+            event.preventDefault();
+            focusPage();
+          }}
           className="fixed top-[12vh] left-1/2 z-50 w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 glass overflow-hidden rounded-popover border border-border shadow-overlay data-[state=closed]:animate-palette-out data-[state=open]:animate-palette-in"
         >
           <Dialog.Title className="sr-only">
@@ -127,6 +146,10 @@ export function CommandPalette({
                     {t("palette.searching")}
                   </div>
                 </Command.Loading>
+              ) : search.isError && searchable ? (
+                <div role="alert" className="px-3 py-2 text-small text-danger">
+                  {t("palette.failed", { detail: messageOf(search.error, t) })}
+                </div>
               ) : (
                 <Command.Empty className="px-3 py-6 text-center text-small text-text-3">
                   {t("palette.noResults")}

@@ -1,4 +1,4 @@
-import { cn, type columnsFor } from "@ogcloud/ui";
+import type { columnsFor } from "@ogcloud/ui";
 import { Ago } from "./ago.tsx";
 
 /** A record's name that leads to its page; the padding makes the line of text a 24 px target without moving it. */
@@ -20,10 +20,7 @@ export function agoColumn<T extends object>(
   });
 }
 
-/**
- * A sortable column of ids and machine names, in the mono face. A [truncated] column cuts long values with an
- * ellipsis and shows them in full on hover, for UUIDs that would otherwise push the table wider than the page.
- */
+/** A sortable column of ids and machine names, in the mono face; [truncated] for long ones, such as a UUID. */
 export function monoColumn<T extends object>(
   columns: Columns<T>,
   id: string,
@@ -34,16 +31,9 @@ export function monoColumn<T extends object>(
   return columns.accessor(value, {
     id,
     header: () => header,
+    ...(truncated ? { meta: { text: "short" } } : {}),
     cell: (cell) => (
-      <span
-        title={truncated ? cell.getValue() : undefined}
-        className={cn(
-          "font-mono text-mono text-text-2",
-          truncated && "block max-w-64 truncate",
-        )}
-      >
-        {cell.getValue()}
-      </span>
+      <span className="font-mono text-mono text-text-2">{cell.getValue()}</span>
     ),
   });
 }

@@ -3,6 +3,7 @@ import { getRouteApi } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAlerts } from "../../alerts.ts";
+import { ListPage } from "../../list-page.tsx";
 import { useProblems } from "../../problems.ts";
 import { AlertsTab } from "./alerts-tab.tsx";
 import { AuditTab } from "./audit-tab.tsx";
@@ -39,7 +40,7 @@ export function ActivityPage() {
     void navigate({ search: { section: next }, replace: true });
   };
   return (
-    <div className="flex flex-col gap-6">
+    <ListPage fills={section !== "alerts"}>
       <PageHeader title={t("nav.activity")} />
       <Tabs
         label={t("activity.sections")}
@@ -71,6 +72,6 @@ export function ActivityPage() {
           },
         ]}
       />
-    </div>
+    </ListPage>
   );
 }

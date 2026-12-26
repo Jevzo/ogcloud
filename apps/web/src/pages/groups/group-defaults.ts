@@ -3,6 +3,7 @@ import type {
   GroupViewType,
   RuntimeProfileView,
 } from "@ogcloud/api-client";
+import { keepEdits } from "../../form.tsx";
 
 interface TypeDefaults {
   scaling: GroupSettings["scaling"];
@@ -14,6 +15,7 @@ const SCALE_UP = 0.8;
 const SCALE_DOWN = 0.3;
 const COOLDOWN_SECONDS = 60;
 const DRAIN_SECONDS = 60;
+const ONE_SERVER = { minOnline: 1, maxInstances: 1 };
 
 // Starting points only, above every profile's minimum memory (D-0177); the API checks every value like any edit.
 const BY_TYPE: Record<GroupViewType, TypeDefaults> = {
@@ -31,8 +33,7 @@ const BY_TYPE: Record<GroupViewType, TypeDefaults> = {
   },
   STATIC: {
     scaling: {
-      minOnline: 1,
-      maxInstances: 1,
+      ...ONE_SERVER,
       playersPerServer: 100,
       scaleUpThreshold: SCALE_UP,
       scaleDownThreshold: SCALE_DOWN,
@@ -54,6 +55,26 @@ const BY_TYPE: Record<GroupViewType, TypeDefaults> = {
     platform: "VELOCITY",
   },
 };
+
+/** A new group's settings after its type changed: what still stood at the old type's defaults takes the new one's. */
+export function settingsForType(
+  settings: GroupSettings,
+  from: GroupViewType,
+  to: GroupViewType,
+  profiles: readonly RuntimeProfileView[],
+): GroupSettings {
+  const defaults = newGroupSettings(to, profiles);
+  const kept = keepEdits(newGroupSettings(from, profiles), settings, defaults);
+  return {
+    ...kept,
+    // Proxies and game servers run different software, and only a STATIC group is one server with a volume.
+    profileId:
+      from === "PROXY" || to === "PROXY" ? defaults.profileId : kept.profileId,
+    scaling:
+      to === "STATIC" ? { ...kept.scaling, ...ONE_SERVER } : kept.scaling,
+    storageSize: to === "STATIC" ? (kept.storageSize ?? null) : null,
+  };
+}
 
 /** The settings a new group of this type starts with, on the first matching runtime profile. */
 export function newGroupSettings(

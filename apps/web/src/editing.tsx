@@ -106,8 +106,11 @@ export function useDetailSave<V extends Versioned>(
     queryKey,
     (view) => view,
     (client, saved) => {
-      if (listPath !== undefined) void invalidatePaths(client, [listPath]);
-      client.setQueryData(queryKey, saved);
+      // An answer still on its way was read before the save, and would bring the old values back.
+      void client.cancelQueries({ queryKey }).then(() => {
+        client.setQueryData(queryKey, saved);
+        if (listPath !== undefined) void invalidatePaths(client, [listPath]);
+      });
     },
   );
 }
@@ -215,6 +218,19 @@ export function EditorForm({
       </form>
       <div className={editorAside}>{aside}</div>
     </div>
+  );
+}
+
+/** Asks before a create page's filled form is lost (D-0332); `filled` is asked as somebody is about to leave. */
+export function CreateGuard({ filled }: { filled: () => boolean }) {
+  const { t } = useTranslation("web");
+  return (
+    <LeaveGuard
+      when={filled}
+      title={t("editing.createLeaveTitle")}
+      description={t("editing.createLeaveDescription")}
+      confirmLabel={t("editing.createLeave")}
+    />
   );
 }
 

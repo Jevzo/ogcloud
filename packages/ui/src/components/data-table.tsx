@@ -31,6 +31,11 @@ import { Menu, type MenuItem } from "./menu.tsx";
 export interface ColumnMeta {
   /** Counts, sizes and ratios: right-aligned with tabular figures, head included (D-0231). */
   numeric?: boolean;
+  /**
+   * Free text, cut with dots and in full on hover, so a long one never pushes the state and the actions out of view:
+   * `short` ends at a fixed width, `rest` takes what the other columns leave.
+   */
+  text?: "short" | "rest";
 }
 
 /** The features every OgCloud table registers: client-side sorting. */
@@ -66,6 +71,8 @@ const VIRTUALIZE_FROM = 100;
 const ESTIMATED_ROW_PX = sizes.rowHeight;
 const OVERSCAN_ROWS = 8;
 const LOADING_ROWS = 5;
+// Actions stay in view while a wide table scrolls sideways beneath them.
+const ACTIONS_CELL = "sticky right-0 border-border-subtle border-b px-2";
 // The head's band; each cell reaches one pixel into the next, so fractional column widths leave no seams.
 const HEAD_CELL = "bg-surface-3 shadow-[1px_0_0_var(--og-surface-3)]";
 
@@ -87,10 +94,8 @@ interface DataTableProps<T extends RowData> {
   empty: ReactNode;
   /** Set while the rows failed to load; with rows already shown, they stay. */
   failure?: TableFailure | undefined;
-  /** The height long lists scroll within, e.g. `calc(100vh - 14rem)`. */
-  maxHeight?: string;
-  /** Rows to mark, such as one that changed state just now. */
-  highlighted?: (row: T) => boolean;
+  /** A long list that scrolls within its page: it shrinks to what the flex column around it has left. */
+  fills?: boolean;
   /** Opens a row's drawer: a click on the row, or its details button for the keyboard (D-0231). */
   onRowOpen?: ((row: T) => void) | undefined;
 }
@@ -108,8 +113,7 @@ export function DataTable<T extends RowData>({
   placeholder,
   empty,
   failure,
-  maxHeight,
-  highlighted,
+  fills = false,
   onRowOpen,
 }: DataTableProps<T>) {
   const { t } = useTranslation("ui");
@@ -127,7 +131,7 @@ export function DataTable<T extends RowData>({
   });
   const scroller = useRef<HTMLDivElement>(null);
   const rows = table.getRowModel().rows;
-  const virtual = rows.length >= VIRTUALIZE_FROM && maxHeight !== undefined;
+  const virtual = rows.length >= VIRTUALIZE_FROM && fills;
   const virtualizer = useVirtualizer({
     count: virtual ? rows.length : 0,
     getScrollElement: () => scroller.current,
@@ -148,11 +152,7 @@ export function DataTable<T extends RowData>({
 
   return (
     <Loading when={loading}>
-      <div
-        ref={scroller}
-        className="overflow-auto"
-        style={maxHeight === undefined ? undefined : { maxHeight }}
-      >
+      <div ref={scroller} className={cn("overflow-auto", fills && "min-h-0")}>
         <table
           aria-label={label}
           className="w-full border-collapse text-table tabular-nums"
@@ -212,10 +212,7 @@ export function DataTable<T extends RowData>({
                 {hasActions ? (
                   <th
                     scope="col"
-                    className={cn(
-                      HEAD_CELL,
-                      "w-px border-border-subtle border-b px-2",
-                    )}
+                    className={cn(HEAD_CELL, ACTIONS_CELL, "w-px")}
                   >
                     <span className="sr-only">{t("table.actions")}</span>
                   </th>
@@ -275,29 +272,49 @@ export function DataTable<T extends RowData>({
                       className={cn(
                         "group hover:bg-surface-2 focus-within:bg-surface-2",
                         open !== undefined && "cursor-pointer",
-                        highlighted?.(row.original) && "bg-accent-soft/60",
                       )}
                     >
-                      {row.getAllCells().map((cell) => (
-                        // One line per row, so rows keep their height and the virtualiser's measure.
+                      {row.getAllCells().map((cell) => {
+                        const { numeric, text } =
+                          cell.column.columnDef.meta ?? {};
+                        const content = <table.FlexRender cell={cell} />;
+                        return (
+                          // One line per row, so rows keep their height and the virtualiser's measure.
+                          <td
+                            key={cell.id}
+                            className={cn(
+                              "h-row border-border-subtle border-b px-3 whitespace-nowrap first:pl-4",
+                              numeric && "text-right",
+                              // No width of its own, so the cell takes the space that is left instead of making some.
+                              text === "rest" && "w-full min-w-40 max-w-0",
+                            )}
+                          >
+                            {loading ? (
+                              <Value className="align-middle">{content}</Value>
+                            ) : text === undefined ? (
+                              content
+                            ) : (
+                              <span
+                                title={String(cell.getValue() ?? "")}
+                                // The padding keeps the focus ring of a link inside whole.
+                                className={cn(
+                                  "-mx-1 block truncate px-1",
+                                  text === "short" && "max-w-60",
+                                )}
+                              >
+                                {content}
+                              </span>
+                            )}
+                          </td>
+                        );
+                      })}
+                      {hasActions ? (
                         <td
-                          key={cell.id}
                           className={cn(
-                            "h-row border-border-subtle border-b px-3 whitespace-nowrap first:pl-4",
-                            cell.column.columnDef.meta?.numeric && "text-right",
+                            ACTIONS_CELL,
+                            "bg-surface text-right whitespace-nowrap group-focus-within:bg-surface-2 group-hover:bg-surface-2",
                           )}
                         >
-                          {loading ? (
-                            <Value className="align-middle">
-                              <table.FlexRender cell={cell} />
-                            </Value>
-                          ) : (
-                            <table.FlexRender cell={cell} />
-                          )}
-                        </td>
-                      ))}
-                      {hasActions ? (
-                        <td className="border-border-subtle border-b px-2 text-right whitespace-nowrap">
                           <span className="inline-flex items-center gap-0.5">
                             {open === undefined ? null : (
                               <Button

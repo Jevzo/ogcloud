@@ -117,7 +117,7 @@ export const NpcFields = withFieldGroup({
   },
 });
 
-/** A custom skin as the game signs it; an empty texture keeps the default model. */
+/** A custom skin as the game signs it; without texture and signature the NPC keeps the default model. */
 function SkinFields({
   value,
   onChange,
@@ -126,6 +126,9 @@ function SkinFields({
   onChange: (skin: SkinView | null) => void;
 }) {
   const { t } = useTranslation("web");
+  const { texture = "", signature = "" } = value ?? {};
+  const change = (skin: SkinView) =>
+    onChange(skin.texture === "" && skin.signature === "" ? null : skin);
   return (
     <div className="grid grid-cols-2 gap-4">
       <Field label={t("npcs.form.skinTexture")} hint={t("npcs.form.skinHint")}>
@@ -133,16 +136,9 @@ function SkinFields({
           <Input
             {...control}
             mono
-            value={value?.texture ?? ""}
+            value={texture}
             onChange={(event) =>
-              onChange(
-                event.target.value === ""
-                  ? null
-                  : {
-                      texture: event.target.value,
-                      signature: value?.signature ?? "",
-                    },
-              )
+              change({ texture: event.target.value, signature })
             }
           />
         )}
@@ -152,15 +148,9 @@ function SkinFields({
           <Input
             {...control}
             mono
-            disabled={value == null}
-            value={value?.signature ?? ""}
+            value={signature}
             onChange={(event) =>
-              value == null
-                ? undefined
-                : onChange({
-                    texture: value.texture,
-                    signature: event.target.value,
-                  })
+              change({ texture, signature: event.target.value })
             }
           />
         )}

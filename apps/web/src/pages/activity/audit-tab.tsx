@@ -4,7 +4,6 @@ import {
   useLogAuditHook,
 } from "@ogcloud/api-client/react";
 import {
-  Card,
   columnsFor,
   DataTable,
   DateTimePicker,
@@ -17,11 +16,13 @@ import { ScrollText } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
+import { useActionName } from "../../audit-action.ts";
 import { agoColumn, monoColumn } from "../../columns.tsx";
 import { TYPING_PAUSE_MS, useDebounced } from "../../debounce.ts";
 import { DetailRow, Details } from "../../details.tsx";
 import { loadFailure } from "../../errors.ts";
 import { useHeld } from "../../held.ts";
+import { ListCard } from "../../list-page.tsx";
 import { LoadMore } from "../../load-more.tsx";
 import { PAGE_SIZE, usePaged } from "../../paged.ts";
 import { placeholderAudit } from "../../placeholders.ts";
@@ -64,6 +65,7 @@ function paramsOf(
 export function AuditTab() {
   const { t } = useTranslation("web");
   const fetchAudit = useLogAuditHook();
+  const nameOf = useActionName();
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [from, setFrom] = useState<Date | null>(null);
   const [until, setUntil] = useState<Date | null>(null);
@@ -130,12 +132,10 @@ export function AuditTab() {
           (entry) => entry.actor,
           true,
         ),
-        monoColumn(
-          columns,
-          "action",
-          t("activity.audit.action"),
-          (entry) => entry.action,
-        ),
+        columns.accessor((entry) => nameOf(entry.action), {
+          id: "action",
+          header: () => t("activity.audit.action"),
+        }),
         monoColumn(
           columns,
           "target",
@@ -144,11 +144,11 @@ export function AuditTab() {
           true,
         ),
       ]),
-    [t],
+    [t, nameOf],
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-h-0 flex-col gap-6">
       <FilterBar
         onClear={
           filtered
@@ -167,7 +167,7 @@ export function AuditTab() {
         {timeFilter("from", from, setFrom)}
         {timeFilter("until", until, setUntil)}
       </FilterBar>
-      <Card flush>
+      <ListCard>
         <DataTable
           label={t("activity.tabs.audit")}
           data={audit.items}
@@ -177,7 +177,7 @@ export function AuditTab() {
           placeholder={placeholderAudit}
           loading={audit.pending}
           onRowOpen={setOpened}
-          maxHeight="calc(100vh - 18rem)"
+          fills
           empty={
             <EmptyState
               icon={ScrollText}
@@ -187,7 +187,7 @@ export function AuditTab() {
           }
         />
         <LoadMore paged={audit} />
-      </Card>
+      </ListCard>
       <AuditDrawer entry={opened} onClose={() => setOpened(null)} />
     </div>
   );
@@ -202,6 +202,7 @@ function AuditDrawer({
   onClose: () => void;
 }) {
   const { t } = useTranslation("web");
+  const nameOf = useActionName();
   // The drawer slides out still showing what it showed.
   const entry = useHeld(current);
   if (entry === null) return null;
@@ -210,7 +211,7 @@ function AuditDrawer({
     <Drawer
       open={current !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
-      title={<span className="font-mono">{entry.action}</span>}
+      title={nameOf(entry.action)}
     >
       <Details>
         <DetailRow label={t("activity.audit.when")}>
@@ -223,6 +224,9 @@ function AuditDrawer({
           <span className="font-mono text-mono break-all">
             {`${entry.targetType} ${entry.targetId}`.trim()}
           </span>
+        </DetailRow>
+        <DetailRow label={t("activity.audit.recordedAs")}>
+          <span className="font-mono text-mono break-all">{entry.action}</span>
         </DetailRow>
       </Details>
       {metadata.length === 0 ? null : (

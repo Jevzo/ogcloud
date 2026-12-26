@@ -5,18 +5,27 @@ import { gameLook, splitToWidth } from "./minecraft.ts";
 
 const gameFont = "font-game text-game game-selection";
 
-/** A labelled preview of how one client version shows a text. */
+/** A labelled preview of how one client version shows a text; [dimmed] while the reader is at another one. */
 export function PreviewFrame({
   label,
+  dimmed = false,
   children,
 }: {
   label: string;
+  dimmed?: boolean;
   children: ReactNode;
 }) {
   return (
     <figure className="m-0 flex flex-col gap-1">
       <figcaption className="text-meta text-text-3">{label}</figcaption>
-      {children}
+      <div
+        className={cn(
+          "transition-opacity duration-(--og-duration-base)",
+          dimmed && "opacity-60",
+        )}
+      >
+        {children}
+      </div>
     </figure>
   );
 }

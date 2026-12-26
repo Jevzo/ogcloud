@@ -49,6 +49,7 @@ export function RolesPage() {
       columns.columns([
         columns.accessor("name", {
           header: () => t("roles.columns.name"),
+          meta: { text: "short" },
           cell: (cell) => (
             <Link
               to="/roles/$roleId"

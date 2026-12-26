@@ -1,4 +1,8 @@
-import type { AuditEntryView, PlayerView } from "@ogcloud/api-client";
+import type {
+  AuditEntryView,
+  PlayerView,
+  SessionView,
+} from "@ogcloud/api-client";
 import {
   useLogAudit,
   usePlayerGet,
@@ -26,6 +30,7 @@ import {
   UserX,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useActionName } from "../../audit-action.ts";
 import { PlayerBody } from "../../avatar.tsx";
 import { RECORD_LINK } from "../../columns.tsx";
 import { DetailFallback, isUnavailable } from "../../detail-fallback.tsx";
@@ -48,7 +53,6 @@ const REFRESH_MS = 10_000;
 // About as tall as the tiles beside it with the box's padding.
 const BODY_WIDTH = 64;
 const RECENT_CHANGES = 6;
-// Enough for a network's dashboard users; the users page pages through everyone.
 
 /** A player as the game shows them, where they are, their rank, and what was changed about them (D-0238). */
 export function PlayerPage() {
@@ -65,7 +69,7 @@ export function PlayerPage() {
   if (isUnavailable(player)) {
     return (
       <DetailFallback
-        error={player.error}
+        query={player}
         icon={UserX}
         goneTitle={t("players.detail.unknown")}
         goneDescription={t("players.detail.unknownDescription")}
@@ -86,6 +90,7 @@ export function PlayerPage() {
     name: view.name,
     permissionGroupId: view.permissionGroupId,
     online,
+    serverId: view.session?.serverId ?? undefined,
   };
 
   return (
@@ -146,11 +151,10 @@ export function PlayerPage() {
         {/* The player's skin stands across the page beside what matters about them now (D-0238). */}
         <section className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-6 rounded-card border border-border-subtle bg-surface-2 p-4">
           <figure className="m-0 grid place-items-center px-4">
-            {loading ? (
-              <span data-skeleton="" className="block h-58 w-24 rounded-card" />
-            ) : (
-              <PlayerBody uuid={view.uuid} width={BODY_WIDTH} />
-            )}
+            <PlayerBody
+              uuid={loading ? undefined : view.uuid}
+              width={BODY_WIDTH}
+            />
           </figure>
           <PlayerFacts view={view} />
         </section>
@@ -172,14 +176,9 @@ export function PlayerPage() {
 function PlayerFacts({ view }: { view: PlayerView }) {
   const { t } = useTranslation("web");
   const format = useFormat();
-  const servers = useServerList(undefined, {
-    query: { refetchInterval: REFRESH_MS },
-  });
   const now = Date.now();
   const session = view.session ?? null;
-  const all = servers.data?.data ?? [];
-  const server = all.find((candidate) => candidate.id === session?.serverId);
-  const proxy = all.find((candidate) => candidate.id === session?.proxyId);
+  const canSeeServers = useCan("servers:read");
   const at = (iso: string) => format.dateTime(new Date(iso));
   const display = useRankDisplay(view.permissionGroupId);
 
@@ -188,7 +187,7 @@ function PlayerFacts({ view }: { view: PlayerView }) {
     <div
       className={cn(
         "grid gap-6",
-        session === null ? "grid-cols-3" : "grid-cols-4",
+        session !== null && canSeeServers ? "grid-cols-4" : "grid-cols-3",
       )}
     >
       {session === null ? (
@@ -206,34 +205,7 @@ function PlayerFacts({ view }: { view: PlayerView }) {
               at: at(session.connectedAt),
             })}
           />
-          <FactTile
-            label={t("players.detail.onServer")}
-            value={
-              server === undefined ? (
-                "—"
-              ) : (
-                <Link
-                  to="/servers/$serverId"
-                  params={{ serverId: server.id }}
-                  // A step smaller than the other tiles, so that a whole name fits on a laptop.
-                  className="font-mono text-heading hover:underline"
-                >
-                  {server.displayName}
-                </Link>
-              )
-            }
-            caption={
-              server === undefined
-                ? proxy === undefined
-                  ? undefined
-                  : t("players.detail.via", { proxy: proxy.displayName })
-                : t("players.detail.serverCaption", {
-                    group: server.groupId,
-                    players: format.number(server.players),
-                    max: format.number(server.maxPlayers),
-                  })
-            }
-          />
+          {canSeeServers ? <ServerTile session={session} /> : null}
         </>
       )}
       <FactTile
@@ -260,27 +232,67 @@ function PlayerFacts({ view }: { view: PlayerView }) {
   );
 }
 
+/** The server a player is on, or the proxy while they are on none. */
+function ServerTile({ session }: { session: SessionView }) {
+  const { t } = useTranslation("web");
+  const format = useFormat();
+  const servers = useServerList(undefined, {
+    query: { refetchInterval: REFRESH_MS },
+  });
+  const all = servers.data?.data;
+  const server = all?.find((candidate) => candidate.id === session.serverId);
+  const proxy = all?.find((candidate) => candidate.id === session.proxyId);
+  return (
+    <Loading when={servers.isPending}>
+      <FactTile
+        label={t("players.detail.onServer")}
+        value={
+          server === undefined ? (
+            "—"
+          ) : (
+            <Link
+              to="/servers/$serverId"
+              params={{ serverId: server.id }}
+              // A step smaller than the other tiles, so that a whole name fits on a laptop.
+              className="font-mono text-heading hover:underline"
+            >
+              {server.displayName}
+            </Link>
+          )
+        }
+        caption={
+          server !== undefined
+            ? t("players.detail.serverCaption", {
+                group: server.groupId,
+                players: format.number(server.players),
+                max: format.number(server.maxPlayers),
+              })
+            : servers.isPending || proxy !== undefined
+              ? t("players.detail.via", { proxy: proxy?.displayName })
+              : undefined
+        }
+      />
+    </Loading>
+  );
+}
+
 const CHANGES: readonly {
   match: RegExp;
-  key: "rank" | "transfer" | "export";
   icon: LucideIcon;
   tint: string;
 }[] = [
   {
     match: /\/rank$/,
-    key: "rank",
     icon: Crown,
     tint: "bg-accent-soft text-accent",
   },
   {
     match: /\/transfer$/,
-    key: "transfer",
     icon: ArrowRightLeft,
     tint: "bg-info-soft text-info",
   },
   {
     match: /^GET \/api\/v1\/privacy\//,
-    key: "export",
     icon: Download,
     tint: "bg-surface-3 text-text-2",
   },
@@ -313,16 +325,13 @@ function RecentChanges({ uuid, enabled }: { uuid: string; enabled: boolean }) {
 
 function ChangeItem({ entry }: { entry: AuditEntryView }) {
   const { t } = useTranslation("web");
+  const nameOf = useActionName();
   const change = CHANGES.find(({ match }) => match.test(entry.action));
   return (
     <EventItem
       icon={change?.icon ?? History}
       tint={change?.tint ?? "bg-surface-3 text-text-2"}
-      title={
-        change === undefined
-          ? entry.action
-          : t(`players.detail.changes.${change.key}`)
-      }
+      title={nameOf(entry.action)}
       detail={t("players.detail.changes.by", { actor: entry.actor })}
       at={entry.occurredAt}
     />

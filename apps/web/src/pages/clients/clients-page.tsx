@@ -52,6 +52,7 @@ export function ClientsPage() {
       columns.columns([
         columns.accessor("name", {
           header: () => t("clients.columns.name"),
+          meta: { text: "short" },
           cell: (cell) => (
             <Link
               to="/clients/$clientId"

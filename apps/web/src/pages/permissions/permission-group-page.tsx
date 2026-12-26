@@ -12,8 +12,7 @@ import {
 import { PermissionGroupUpdateBody } from "@ogcloud/api-client/zod";
 import { Badge, Card, Loading, PageHeader, Value } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
-import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { Shield, Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -24,7 +23,6 @@ import { contractSchema, useViewSettingsForm } from "../../form.tsx";
 import { MoreMenu } from "../../more-menu.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderPermissionGroup } from "../../placeholders.ts";
-import { invalidatePaths } from "../../queries.ts";
 import { useTextValidator } from "../../texts.ts";
 import { PermissionsEditor } from "./permissions-editor.tsx";
 import { RankLook } from "./rank-look.tsx";
@@ -44,7 +42,7 @@ export function PermissionGroupPage() {
   if (isUnavailable(group)) {
     return (
       <DetailFallback
-        error={group.error}
+        query={group}
         icon={Shield}
         goneTitle={t("permissions.detail.gone")}
         goneDescription={t("permissions.detail.goneDescription")}
@@ -71,16 +69,9 @@ export function PermissionGroupPage() {
 
 function PermissionGroupEditor({ view }: { view: PermissionGroupView }) {
   const { t } = useTranslation("web");
-  const navigate = useNavigate();
-  const client = useQueryClient();
   const canWrite = useCan("permissions:write");
   const update = usePermissionGroupUpdate();
-  const remove = usePermissionGroupDelete({
-    mutation: {
-      onSettled: () =>
-        invalidatePaths(client, [getPermissionGroupListQueryKey()[0]]),
-    },
-  });
+  const remove = usePermissionGroupDelete();
   const deletion = useDeleteAction({
     label: t("permissions.detail.delete"),
     title: t("permissions.detail.deleteTitle", { name: view.settings.name }),
@@ -88,7 +79,8 @@ function PermissionGroupEditor({ view }: { view: PermissionGroupView }) {
     typedName: view.id,
     done: t("permissions.detail.deleted", { name: view.settings.name }),
     remove: () => remove.mutateAsync({ id: view.id }),
-    onDeleted: () => void navigate({ to: "/permissions" }),
+    list: "/permissions",
+    listPath: getPermissionGroupListQueryKey()[0],
   });
   const outcome = useDetailSave<PermissionGroupView>(
     getPermissionGroupGetQueryKey(view.id),

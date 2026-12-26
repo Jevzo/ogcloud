@@ -1,0 +1,74 @@
+import type { GroupSettings, RuntimeProfileView } from "@ogcloud/api-client";
+import type { StandardSchemaV1 } from "@tanstack/react-form";
+import type { TFunction } from "i18next";
+import type { z } from "zod";
+import { contractSchema } from "../../form.tsx";
+import { memoryQuantity, quantityOf } from "../../quantity.ts";
+
+const PERCENT = 100;
+const PLAIN_FLAG = /^-[^'"$`\\]*$/;
+
+/**
+ * The contract's schema with the rules that tie a group's values together, which it cannot hold: the API checks the
+ * same ones (Group.kt, GroupManagement.kt) and has the last word, on JVM flags too.
+ */
+export function withGroupRules<T extends { settings: GroupSettings }>(
+  schema: z.ZodType,
+  t: TFunction<"web">,
+  profiles: readonly RuntimeProfileView[],
+): StandardSchemaV1<T> {
+  return contractSchema<T>(
+    schema.superRefine((value, check) => {
+      const { settings } = value as T;
+      const refuse = (field: string, message: string) =>
+        check.addIssue({
+          code: "custom",
+          path: ["settings", ...field.split(".")],
+          message,
+        });
+      const { scaling, resources } = settings;
+      if (scaling.maxInstances < scaling.minOnline) {
+        refuse(
+          "scaling.maxInstances",
+          t("groups.rules.mostServers", { fewest: scaling.minOnline }),
+        );
+      }
+      if (scaling.scaleDownThreshold >= scaling.scaleUpThreshold) {
+        refuse(
+          "scaling.scaleDownThreshold",
+          t("groups.rules.scaleDown", {
+            up: Math.round(scaling.scaleUpThreshold * PERCENT),
+          }),
+        );
+      }
+      const above = (request: string, limit: string | null | undefined) =>
+        limit != null && (quantityOf(request) ?? 0) > (quantityOf(limit) ?? 0);
+      if (above(resources.memoryRequest, resources.memoryLimit)) {
+        refuse("resources.memoryRequest", t("groups.rules.memoryRequest"));
+      }
+      if (above(resources.cpuRequest, resources.cpuLimit)) {
+        refuse("resources.cpuRequest", t("groups.rules.cpuRequest"));
+      }
+      const profile = profiles.find(({ id }) => id === settings.profileId);
+      const minimum = profile?.minimumMemoryBytes;
+      if (
+        minimum != null &&
+        (quantityOf(resources.memoryLimit) ?? minimum) < minimum
+      ) {
+        refuse(
+          "resources.memoryLimit",
+          t("groups.rules.memoryMinimum", {
+            profile: profile?.name,
+            minimum: memoryQuantity(minimum),
+          }),
+        );
+      }
+      const flags = settings.jvmFlags
+        .split(/\s+/)
+        .filter((flag) => flag !== "");
+      if (!flags.every((flag) => PLAIN_FLAG.test(flag))) {
+        refuse("jvmFlags", t("groups.rules.jvmFlags"));
+      }
+    }),
+  );
+}
