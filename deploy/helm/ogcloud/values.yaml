@@ -326,7 +326,7 @@ gateway:
     limits:
       memory: 512Mi
   # Unset ones keep the gateway's defaults: logLevel (info), helloTimeout (10s), deliveryTimeout (30s), pushTimeout (15m),
-  # arrivalPoll (200ms), queueSize (256 messages per session), presignExpiry (15m).
+  # arrivalPoll (200ms), queueSize (1024 messages per session), presignExpiry (15m).
   settings: {}
 
 loadbalancer:

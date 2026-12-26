@@ -38,7 +38,6 @@ const (
 	arrivalPoll     = 200 * time.Millisecond
 	expiryInterval  = 5 * time.Second
 	presignExpiry   = 15 * time.Minute
-	queueSize       = 256
 	// Spreads login resolution over every controller replica behind the headless service.
 	controllerServiceConfig = `{"loadBalancingConfig":[{"round_robin":{}}]}`
 )
@@ -75,7 +74,7 @@ func load(env *config.Source) (settings, error) {
 		presignExpiry:   env.Duration("OGCLOUD_S3_PRESIGN_EXPIRY", presignExpiry),
 		options: gateway.Options{
 			HelloTimeout:    env.Duration("OGCLOUD_GATEWAY_HELLO_TIMEOUT", helloTimeout),
-			QueueSize:       env.Int("OGCLOUD_GATEWAY_QUEUE_SIZE", queueSize),
+			QueueSize:       env.Int("OGCLOUD_GATEWAY_QUEUE_SIZE", gateway.DefaultQueueSize),
 			DeliveryTimeout: env.Duration("OGCLOUD_GATEWAY_DELIVERY_TIMEOUT", deliveryTimeout),
 			PushTimeout:     env.Duration("OGCLOUD_GATEWAY_PUSH_TIMEOUT", pushTimeout),
 			ArrivalPoll:     env.Duration("OGCLOUD_GATEWAY_ARRIVAL_POLL", arrivalPoll),

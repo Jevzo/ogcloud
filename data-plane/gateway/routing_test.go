@@ -13,6 +13,7 @@ import (
 	internalv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1"
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
 	"github.com/jevzo/ogcloud/data-plane/pkg/kafkatopics"
+	"github.com/jevzo/ogcloud/data-plane/pkg/livechannels"
 )
 
 const playerUUID = "0190f3c4-6b2a-7c3e-9f00-000000000001"
@@ -185,6 +186,15 @@ func TestAFloodedLiveChannelLeavesRoomForEverythingElse(t *testing.T) {
 	}
 	if lost := testutil.ToFloat64(n.router.Metrics.liveDropped); lost != float64(2*cap(lobby.out)-cap(lobby.out)/2) {
 		t.Errorf("%v live messages counted as dropped", lost)
+	}
+}
+
+func TestTwoServersMayPublishTheirBurstsAtOnce(t *testing.T) {
+	session := newSession(Peer{}, &nodev1.Hello{}, DefaultQueueSize, func(error) {})
+	for i := range 2 * livechannels.PublishesPerSecond {
+		if !session.offer(&nodev1.SessionResponse{}) {
+			t.Fatalf("message %d of a burst was dropped before the stream could send one", i+1)
+		}
 	}
 }
 
