@@ -1,7 +1,8 @@
 name: Desktop app
 
-# Builds the desktop app on each system it is for and starts it there. Pull requests that touch it run this through
-# ci.yml, pushes with the heavy tests, so no release is cut from a commit that builds on only some of them (D-0276).
+# Builds the desktop app on each system it is for, starts it there and runs its tests. Pull requests that touch it run
+# this through ci.yml, pushes with the heavy tests, so no release is cut from a commit that works on only some of them
+# (D-0276).
 on:
   workflow_call:
 
@@ -27,3 +28,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @ogcloud/desktop run build
       - run: ${{ runner.os == 'Linux' && 'xvfb-run' || '' }} apps/desktop/start-test.sh apps/desktop/src-tauri/target/release/ogcloud-desktop
+      # Each system has a password store of its own.
+      - run: ${{ runner.os == 'Linux' && '../with-keyring.sh' || '' }} cargo test --locked -- --include-ignored
+        working-directory: apps/desktop/src-tauri

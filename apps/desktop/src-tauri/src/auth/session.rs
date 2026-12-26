@@ -1,0 +1,205 @@
+use std::{
+    fmt::Display,
+    sync::Arc,
+    time::{Duration, SystemTime},
+};
+
+use tauri_plugin_log::log;
+use tokio::{
+    sync::{Mutex, Notify},
+    task::spawn_blocking,
+    time::timeout,
+};
+use url::Url;
+use uuid::Uuid;
+
+use super::{
+    AnswerPages, AuthError, Vault, VaultError,
+    authority::{Authority, Tokens},
+    callback::Callback,
+    pkce::Challenge,
+};
+use crate::origin::Origin;
+
+/// An access token is renewed when less than this is left, so no request leaves with one about to end.
+const RENEW_BEFORE: Duration = Duration::from_secs(30);
+/// Long enough to set up a second factor on the way.
+const SIGN_IN_PATIENCE: Duration = Duration::from_secs(15 * 60);
+
+/// Tells the time; the system's own, since a token also ages while the computer sleeps.
+pub type Clock = Box<dyn Fn() -> SystemTime + Send + Sync>;
+
+/// One network's login. Every window and the tray share it, so nobody presents a refresh token that was swapped already.
+pub struct Session {
+    network: Uuid,
+    authority: Authority,
+    vault: Arc<dyn Vault>,
+    clock: Clock,
+    login: Mutex<Login>,
+    newer_sign_in: Notify,
+}
+
+enum Login {
+    /// The password store was not asked yet.
+    Unread,
+    SignedOut,
+    SignedIn {
+        refresh: String,
+        access: Option<Access>,
+    },
+}
+
+struct Access {
+    token: String,
+    ends: SystemTime,
+}
+
+impl Session {
+    pub fn new(
+        network: Uuid,
+        origin: Origin,
+        vault: Arc<dyn Vault>,
+        clock: Clock,
+    ) -> Result<Self, reqwest::Error> {
+        Ok(Self {
+            network,
+            authority: Authority::new(origin)?,
+            vault,
+            clock,
+            login: Mutex::new(Login::Unread),
+            newer_sign_in: Notify::new(),
+        })
+    }
+
+    /// Signs somebody in through the browser that [open] shows the page in. A second call ends the first one's wait.
+    pub async fn sign_in<E: Display>(
+        &self,
+        open: impl FnOnce(&Url) -> Result<(), E>,
+        pages: &AnswerPages,
+    ) -> Result<(), AuthError> {
+        self.newer_sign_in.notify_waiters();
+        let replaced = self.newer_sign_in.notified();
+        let challenge = Challenge::new()?;
+        let callback = Callback::listen().await?;
+        let redirect = callback.redirect().clone();
+        open(&self.authority.sign_in_url(&challenge, &redirect))
+            .map_err(|error| AuthError::NoBrowser(error.to_string()))?;
+        let code = tokio::select! {
+            code = timeout(SIGN_IN_PATIENCE, callback.code(&challenge.state, pages)) => {
+                code.map_err(|_| AuthError::TimedOut)??
+            }
+            () = replaced => return Err(AuthError::Replaced),
+        };
+        let mut login = self.login.lock().await;
+        let tokens = self
+            .authority
+            .exchange(&code, &challenge, &redirect)
+            .await?;
+        self.keep(&mut login, tokens).await;
+        Ok(())
+    }
+
+    /// An access token that is good for a while, renewed when it is about to end.
+    pub async fn access_token(self: &Arc<Self>) -> Result<String, AuthError> {
+        let session = Arc::clone(self);
+        // A task of its own: a caller that goes away must not take the refresh token along that a renewal just brought.
+        tokio::spawn(async move { session.good_token().await }).await?
+    }
+
+    /// Drops the access token, so that the next one carries the rights of now; a [refused] one only if it is still in use.
+    pub async fn forget_access_token(&self, refused: Option<&str>) {
+        if let Login::SignedIn { access, .. } = &mut *self.login.lock().await {
+            access.take_if(|access| refused.is_none_or(|refused| refused == access.token));
+        }
+    }
+
+    /// Ends the login at the network and here. When the network cannot be asked, the login stays, to try again.
+    pub async fn sign_out(&self) -> Result<(), AuthError> {
+        let mut login = self.login.lock().await;
+        self.read(&mut login).await?;
+        if let Login::SignedIn { refresh, .. } = &*login {
+            match self.authority.revoke(refresh).await {
+                // A login the network does not know any more has ended.
+                Ok(()) | Err(AuthError::SignInRequired(_)) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        self.drop_login(&mut login).await;
+        Ok(())
+    }
+
+    async fn good_token(&self) -> Result<String, AuthError> {
+        let mut login = self.login.lock().await;
+        self.read(&mut login).await?;
+        let Login::SignedIn { refresh, access } = &*login else {
+            return Err(AuthError::SignInRequired("there is no login".to_owned()));
+        };
+        if let Some(access) = access
+            && access.ends > (self.clock)() + RENEW_BEFORE
+        {
+            return Ok(access.token.clone());
+        }
+        let renewed = match self.authority.renew(refresh).await {
+            // The answer may have been lost, and the network takes the same token again only for a moment (D-0312).
+            Err(AuthError::Unreachable { cause, .. }) if !cause.is_connect() => {
+                self.authority.renew(refresh).await
+            }
+            answered => answered,
+        };
+        match renewed {
+            Ok(tokens) => Ok(self.keep(&mut login, tokens).await),
+            Err(error) => {
+                // A refused refresh token is dead for good: it ran out, was revoked or was used twice.
+                if matches!(error, AuthError::SignInRequired(_)) {
+                    self.drop_login(&mut login).await;
+                }
+                Err(error)
+            }
+        }
+    }
+
+    async fn read(&self, login: &mut Login) -> Result<(), AuthError> {
+        if matches!(login, Login::Unread) {
+            let network = self.network;
+            let stored = self.with_vault(move |vault| vault.read(network)).await?;
+            *login = stored.map_or(Login::SignedOut, |refresh| Login::SignedIn {
+                refresh,
+                access: None,
+            });
+        }
+        Ok(())
+    }
+
+    async fn keep(&self, login: &mut Login, tokens: Tokens) -> String {
+        *login = Login::SignedIn {
+            refresh: tokens.refresh.clone(),
+            access: Some(Access {
+                token: tokens.access.clone(),
+                ends: (self.clock)() + tokens.lifetime,
+            }),
+        };
+        let network = self.network;
+        let stored = self.with_vault(move |vault| vault.write(network, &tokens.refresh));
+        if let Err(error) = stored.await {
+            log::warn!("This login lasts only until the app quits: {error}");
+        }
+        tokens.access
+    }
+
+    async fn drop_login(&self, login: &mut Login) {
+        *login = Login::SignedOut;
+        let network = self.network;
+        if let Err(error) = self.with_vault(move |vault| vault.forget(network)).await {
+            log::warn!("An ended login stays in the password store: {error}");
+        }
+    }
+
+    /// The system may ask somebody to unlock its store, which must not hold up the app.
+    async fn with_vault<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&dyn Vault) -> Result<T, VaultError> + Send + 'static,
+    ) -> Result<T, AuthError> {
+        let vault = Arc::clone(&self.vault);
+        Ok(spawn_blocking(move || work(&*vault)).await??)
+    }
+}

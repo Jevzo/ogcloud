@@ -1,6 +1,8 @@
 //! OgCloud's desktop app: a window for each network's own dashboard (D-0314 to D-0317).
 
+pub mod auth;
 mod logging;
+pub mod origin;
 mod windows;
 
 use tauri_plugin_log::log;

@@ -3,12 +3,13 @@ description: What the desktop app's build needs on every system, and only that p
 runs:
   using: composite
   steps:
-    # The system's web view, the tray and a screen to draw on.
+    # The system's web view, the tray, a password store and a screen to draw on.
     - if: runner.os == 'Linux'
       shell: bash
       run: |
         sudo apt-get update
-        sudo apt-get install --yes libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev libxdo-dev xvfb
+        sudo apt-get install --yes gnome-keyring libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev \
+          libxdo-dev xvfb
     - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       with:
         install_args: node pnpm rust
