@@ -2,6 +2,7 @@ package templateloader
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"math/rand/v2"
 	"os"
@@ -151,9 +152,12 @@ func TestASaveTakesARunningServerAsItIs(t *testing.T) {
 			}
 
 			saving := &save{Agent: agent, index: newPartIndex()}
-			version, _, err := saving.sendParts(context.Background(), found, &partSet{names: map[templateparts.Sum]struct{}{}})
+			version, changed, err := saving.sendParts(context.Background(), found, &partSet{names: map[templateparts.Sum]struct{}{}}, &sent{})
 			if err != nil {
 				t.Fatalf("sendParts: %v", err)
+			}
+			if !slices.Equal(changed, []string{tt.path}) {
+				t.Errorf("changed while it was read: %v", changed)
 			}
 
 			list, err := version.Marshal()
@@ -170,6 +174,74 @@ func TestASaveTakesARunningServerAsItIs(t *testing.T) {
 			}
 			if again := saving.index; len(again.parts) == 0 {
 				t.Error("the parts nobody touched are not remembered")
+			}
+		})
+	}
+}
+
+// restless has files of directory written anew during each of the first passes, so that each of those reads some of them
+// too late. It returns what they hold by now.
+func restless(t *testing.T, agent *Agent, gateway *fakeGateway, directory string, passes int) map[string]string {
+	t.Helper()
+	files := map[string]string{}
+	source := rand.NewChaCha8([32]byte{})
+	rewrite := func() {
+		// More parts than are read at once, so that some are read after the first upload.
+		for i := range 2 * transfers {
+			content := make([]byte, 900<<10)
+			_, _ = source.Read(content)
+			name := fmt.Sprintf("%s/%02d.dat", directory, i)
+			files[name] = string(content)
+			write(t, agent.Data, name, files[name])
+		}
+	}
+	rewrite()
+	left := passes
+	pass := func() {
+		if left == 0 {
+			gateway.store.onUpload = nil
+			return
+		}
+		left--
+		gateway.store.onUpload = func() { gateway.store.onUpload = nil; rewrite() }
+	}
+	pass()
+	agent.Pause = func(ctx context.Context, _ time.Duration) error { pass(); return ctx.Err() }
+	return files
+}
+
+func TestFilesThatChangeWhileTheyAreReadAreReadAgain(t *testing.T) {
+	for name, tt := range map[string]struct {
+		directory  string
+		passes     int
+		background bool
+		registers  bool
+		whole      bool
+	}{
+		"until they hold still": {"world/playerdata", passes - 1, true, true, true},
+		// It would take the place of the last good one.
+		"no regular save has half a world": {"world/playerdata", passes, true, false, false},
+		// A log that is written to all the time must not keep the world from being saved.
+		"what is no world may go on": {"plugins/Log", passes, true, true, false},
+		"a push leaves the others":   {"world/playerdata", passes, false, true, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			agent, gateway, _ := startAgent(t, true, false)
+			files := restless(t, agent, gateway, tt.directory, tt.passes)
+
+			id, err := agent.save(context.Background(), &save{Agent: agent, running: true, background: tt.background}, 1)
+
+			if registered := len(gateway.registrations) == 1; registered != tt.registers || (err == nil) != tt.registers {
+				t.Fatalf("registered %v, %v", gateway.registrations, err)
+			}
+			if !tt.whole {
+				return
+			}
+			got := gateway.store.contents(t, id)
+			for file, content := range files {
+				if got[file] != content {
+					t.Errorf("%s is not as it was at the end", file)
+				}
 			}
 		})
 	}
@@ -253,17 +325,24 @@ func TestTheServerHoldsItsSavingBackWhileItIsRead(t *testing.T) {
 		})
 		return ctx.Err()
 	}
+	// The first pass sends most while the server goes on; it is held only for what changed since.
+	free, held := 0, 0
 	gateway.store.onUpload = func() {
-		if !asked() {
-			t.Error("the server may save while its files are read")
+		if asked() {
+			held++
+		} else {
+			free++
 		}
-		gateway.store.onUpload = nil
 	}
 
 	id := push(t, agent)
 
 	if got := gateway.store.contents(t, id); got["world/level.dat"] != "written out" {
 		t.Errorf("saved %v", got)
+	}
+	// The rewritten level.dat's part, then the list, which needs no hold any more.
+	if free < 2 || held != 1 {
+		t.Errorf("%d uploads while the server went on and %d while it was held", free, held)
 	}
 	if asked() {
 		t.Error("the server is held back after the save")

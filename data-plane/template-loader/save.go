@@ -29,6 +29,9 @@ const (
 	partTries = 3
 	// partTimeout ends a transfer that hangs.
 	partTimeout = 5 * time.Minute
+	// passes is how often a save looks for files that changed while it read them, with a pause in between.
+	passes    = 5
+	passPause = time.Second
 	// namedPaths is how many files a log line names.
 	namedPaths = 20
 )
@@ -50,6 +53,8 @@ type save struct {
 	// A save nobody asked for, of which only the newest is kept.
 	background bool
 	index      *partIndex
+	// Whether the log names already what no save can carry.
+	namedLeft bool
 
 	// The list as last uploaded. Registering it again after a lost answer finds the version the first time made.
 	list   string
@@ -153,29 +158,65 @@ type piece struct {
 	held []int64
 }
 
-// saveFiles uploads what storage lacks of the server's files and returns the version they make. The server is held back
-// while they are read.
+// saveFiles uploads what storage lacks of the server's files and returns the version they make. Files that change while
+// they are read are read again, since half a write is a damaged file.
 func (s *save) saveFiles(ctx context.Context, stored *partSet) (templateparts.Version, *sent, error) {
+	counted := &sent{}
 	if s.running && s.HoldServer {
+		// Most is sent while the server still saves as it likes, so that it is held only for what changed since.
+		if _, _, err := s.pass(ctx, stored, counted); err != nil {
+			return templateparts.Version{}, nil, err
+		}
 		// Who asks for a push wants what they just built; a regular save must not make the players' server stutter.
 		defer s.hold(ctx, !s.background)()
 	}
+	for try := 1; ; try++ {
+		version, changed, err := s.pass(ctx, stored, counted)
+		if err != nil {
+			return templateparts.Version{}, nil, err
+		}
+		if len(changed.files) == 0 {
+			return version, counted, nil
+		}
+		if try < passes {
+			if err := s.Pause(ctx, passPause); err != nil {
+				return templateparts.Version{}, nil, err
+			}
+			continue
+		}
+		// It would take the place of the last good one, while an asked-for push leaves the older versions there.
+		if s.background && len(changed.worldFiles) > 0 {
+			return templateparts.Version{}, nil, fmt.Errorf("the server kept writing its world: %q", firstOf(changed.worldFiles))
+		}
+		s.Logger.Warn("files changed while they were read; this save may have them incomplete", "paths", firstOf(changed.files))
+		return version, counted, nil
+	}
+}
+
+// changes are the files that were written to while a pass read them, and which of them belong to a world.
+type changes struct{ files, worldFiles []string }
+
+// pass reads whatever changed since the last one and uploads the parts storage lacks.
+func (s *save) pass(ctx context.Context, stored *partSet, counted *sent) (templateparts.Version, changes, error) {
 	skip, err := newExcluder(s.Data)
 	if err != nil {
-		return templateparts.Version{}, nil, err
+		return templateparts.Version{}, changes{}, err
 	}
 	found, err := scan(s.Data, skip)
 	if err != nil {
-		return templateparts.Version{}, nil, err
+		return templateparts.Version{}, changes{}, err
 	}
-	if len(found.left) > 0 {
+	if len(found.left) > 0 && !s.namedLeft {
+		s.namedLeft = true
 		s.Logger.Info("links, special files and names that are not text are not saved", "paths", firstOf(found.left))
 	}
-	return s.sendParts(ctx, found, stored)
+	version, files, err := s.sendParts(ctx, found, stored, counted)
+	return version, changes{files, found.inWorlds(files)}, err
 }
 
-// sendParts reads the files that were found and uploads the parts storage lacks.
-func (s *save) sendParts(ctx context.Context, found scanned, stored *partSet) (templateparts.Version, *sent, error) {
+// sendParts reads the files that were found and uploads the parts storage lacks. It names the files that changed
+// meanwhile, which the version may have incomplete.
+func (s *save) sendParts(ctx context.Context, found scanned, stored *partSet, counted *sent) (templateparts.Version, []string, error) {
 	files, sizes := templateparts.Cut(found.files)
 	segments := templateparts.Segments(files, sizes)
 	compositions := make([]composition, len(sizes))
@@ -184,7 +225,6 @@ func (s *save) sendParts(ctx context.Context, found scanned, stored *partSet) (t
 	}
 	pieces := make([]piece, len(sizes))
 	changed := &pathList{}
-	counted := &sent{}
 	err := parallel.Each(ctx, transfers, len(sizes), func(ctx context.Context, i int) error {
 		known, ok := s.index.find(compositions[i])
 		if ok && stored.has(known) {
@@ -201,10 +241,7 @@ func (s *save) sendParts(ctx context.Context, found scanned, stored *partSet) (t
 	if err != nil {
 		return templateparts.Version{}, nil, err //nolint:wrapcheck // names its part already.
 	}
-	if len(changed.paths) > 0 {
-		s.Logger.Warn("files changed while they were read; this save may have them incomplete", "paths", firstOf(changed.paths))
-	}
-	return assemble(files, segments, pieces, found.empty, s.background), counted, nil
+	return assemble(files, segments, pieces, found.empty, s.background), changed.paths, nil
 }
 
 func whole(part templateparts.Sum, segments []templateparts.Segment) piece {

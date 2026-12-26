@@ -15,7 +15,7 @@ import (
 const holdPoll = 200 * time.Millisecond
 
 // hold has the server beside the agent stop saving its worlds, written out first if asked, until the returned function is
-// called. A server that does not answer, since it is still loading or lost its plugin, is saved as it is.
+// called. A server that does not answer, since it is still loading or lost its plugin, is read as it is.
 func (a *Agent) hold(ctx context.Context, writeFirst bool) func() {
 	id := strconv.FormatInt(time.Now().UnixNano(), 36)
 	request := id
@@ -35,7 +35,7 @@ func (a *Agent) hold(ctx context.Context, writeFirst bool) func() {
 			return a.release
 		}
 	}
-	a.Logger.Warn("the server did not hold its saving back; world files it writes meanwhile may not fit together")
+	a.Logger.Warn("the server did not hold its saving back; it is saved only if it leaves its files alone for long enough")
 	return a.release
 }
 

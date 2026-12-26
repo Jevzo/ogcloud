@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -14,8 +15,11 @@ import (
 	"github.com/jevzo/ogcloud/data-plane/pkg/templateparts"
 )
 
-// lockName is the file by which a running server holds its world.
-const lockName = "session.lock"
+// The file by which a running server holds a world, and the one that describes it.
+const (
+	lockName  = "session.lock"
+	levelName = "level.dat"
+)
 
 // excluder decides what a save leaves out: the runtime bundle's files, which come from the controller, and the server's
 // own churn (D-0119).
@@ -40,6 +44,8 @@ type scanned struct {
 	modified map[string]time.Time
 	// Directories without a file in them.
 	empty []string
+	// The directories of worlds.
+	worlds []string
 	// What no save can carry: links and special files, which point elsewhere, and names that are not text.
 	left []string
 }
@@ -55,6 +61,9 @@ func scan(root *os.Root, skip excluder) (scanned, error) {
 		}
 		if err != nil || name == "." {
 			return err
+		}
+		if base := path.Base(name); base == lockName || base == levelName {
+			found.worlds = append(found.worlds, path.Dir(name))
 		}
 		if skip.excludes(name, entry.IsDir()) {
 			return passOver(entry)
@@ -94,6 +103,17 @@ func scan(root *os.Root, skip excluder) (scanned, error) {
 		}
 	}
 	return found, nil
+}
+
+// inWorlds returns those of files that belong to a world.
+func (s scanned) inWorlds(files []string) []string {
+	var inside []string
+	for _, file := range files {
+		if slices.ContainsFunc(s.worlds, func(world string) bool { return strings.HasPrefix(file, world+"/") }) {
+			inside = append(inside, file)
+		}
+	}
+	return inside
 }
 
 // passOver goes on after entry, and does not look into it.
