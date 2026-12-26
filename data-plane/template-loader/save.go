@@ -157,7 +157,8 @@ type piece struct {
 // while they are read.
 func (s *save) saveFiles(ctx context.Context, stored *partSet) (templateparts.Version, *sent, error) {
 	if s.running && s.HoldServer {
-		defer s.hold(ctx)()
+		// Who asks for a push wants what they just built; a regular save must not make the players' server stutter.
+		defer s.hold(ctx, !s.background)()
 	}
 	skip, err := newExcluder(s.Data)
 	if err != nil {

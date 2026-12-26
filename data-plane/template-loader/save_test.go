@@ -240,12 +240,16 @@ func TestTheServerHoldsItsSavingBackWhileItIsRead(t *testing.T) {
 	var once sync.Once
 	agent.Pause = func(ctx context.Context, wait time.Duration) error {
 		once.Do(func() {
-			id, err := os.ReadFile(request) //nolint:gosec // G304: the test's own directory.
+			asks, err := os.ReadFile(request) //nolint:gosec // G304: the test's own directory.
 			if err != nil || wait > time.Second {
 				t.Errorf("the server was not asked: %v", err)
 			}
+			id, first, _ := strings.Cut(strings.TrimSpace(string(asks)), " ")
+			if first != savehold.WriteFirst {
+				t.Errorf("asked with %q; a push has what was just built", asks)
+			}
 			write(t, agent.Data, "world/level.dat", "written out")
-			write(t, agent.Data, savehold.AnswerFile, string(id))
+			write(t, agent.Data, savehold.AnswerFile, id)
 		})
 		return ctx.Err()
 	}
@@ -263,6 +267,18 @@ func TestTheServerHoldsItsSavingBackWhileItIsRead(t *testing.T) {
 	}
 	if asked() {
 		t.Error("the server is held back after the save")
+	}
+
+	agent.Pause = func(ctx context.Context, _ time.Duration) error {
+		asks, err := os.ReadFile(request) //nolint:gosec // G304: the test's own directory.
+		if err != nil || strings.Contains(string(asks), " ") {
+			t.Errorf("a regular save asks with %q, %v; it takes what the server saved last", asks, err)
+		}
+		write(t, agent.Data, savehold.AnswerFile, string(asks))
+		return ctx.Err()
+	}
+	if _, err := agent.save(context.Background(), &save{Agent: agent, running: true, background: true}, 1); err != nil {
+		t.Fatal(err)
 	}
 
 	// Nobody is left to answer once it has stopped.

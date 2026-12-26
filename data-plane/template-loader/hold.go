@@ -14,11 +14,15 @@ import (
 // holdPoll is how often the agent looks for the server's answer.
 const holdPoll = 200 * time.Millisecond
 
-// hold has the server beside the agent write its world out and stop saving, until the returned function is called. A
-// server that does not answer, since it is still loading or lost its plugin, is saved as it is.
-func (a *Agent) hold(ctx context.Context) func() {
+// hold has the server beside the agent stop saving its worlds, written out first if asked, until the returned function is
+// called. A server that does not answer, since it is still loading or lost its plugin, is saved as it is.
+func (a *Agent) hold(ctx context.Context, writeFirst bool) func() {
 	id := strconv.FormatInt(time.Now().UnixNano(), 36)
-	if err := writeState(a.Data, savehold.RequestFile, id); err != nil {
+	request := id
+	if writeFirst {
+		request += " " + savehold.WriteFirst
+	}
+	if err := writeState(a.Data, savehold.RequestFile, request); err != nil {
 		a.Logger.Warn("the server cannot be asked to hold its saving back", "error", err)
 		return func() {}
 	}
