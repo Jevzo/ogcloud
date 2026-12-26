@@ -47,5 +47,5 @@ whose runs left no log.
 | GitHub's raw file host refusing downloads | 1 | 12-26 | `check:chart`: kubeconform got none of 126 pinned schemas from raw.githubusercontent.com, `giving up after 3 attempt(s)` (run 52000516992); the same job passed half an hour before | Outage |
 | HTTP 502 from a repository | 1 | 11-16 | `Received status code 502 from server: Bad Gateway` | Outage |
 | repo.papermc.io outage | 1 | 11-16 (noted) | The server images' Paper download failed | Outage |
-| No macOS runner | 1 | 12-26 | `The job was not acquired by Runner of type hosted even after multiple attempts` after 15 minutes, with GitHub's note on short macOS arm64 capacity (run 52003687057, the desktop app's macOS build) | Outage |
+| No macOS runner | 2 | 12-26 ×2 | `The job was not acquired by Runner of type hosted even after multiple attempts` after 15 minutes, with GitHub's note on short macOS arm64 capacity (runs 52003687057 and 52015144230, the desktop app's macOS build) | Outage |
 | Runner lost or stopped | 3 | 12-19 ×3 (noted) | A stalled runner, a lost runner after 72 minutes, a SIGTERM after 51 minutes, without logs | Two of them probably the same memory starvation as the node freeze |
