@@ -163,6 +163,8 @@ func (r *Router) serverCommand(_ context.Context, command *eventsv1.ServerComman
 	}
 	agent, ok := r.Sessions.Get(command.GetServerId(), eventsv1.NodeType_NODE_TYPE_TEMPLATE_AGENT)
 	if !ok {
+		// Every replica reads the command and one of them holds the agent; when all of them say this, nobody pushed.
+		r.Logger.Info("no template agent here to push", "serverId", command.GetServerId())
 		return nil
 	}
 	r.deliver([]*Session{agent}, deliveryPushTemplate, func(d *nodev1.Delivery) { d.Action = &nodev1.Delivery_PushTemplate{PushTemplate: push} })
