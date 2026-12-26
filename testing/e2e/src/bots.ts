@@ -74,6 +74,7 @@ export function connect(
     viewDistance: "tiny",
   });
   dropPlayPacketsWhileConfiguring(bot);
+  dropReportsFromTheAir(bot);
   const messages: string[] = [];
   let kickReason: string | undefined;
   let progress = "connecting";
@@ -119,6 +120,33 @@ function dropPlayPacketsWhileConfiguring(bot: Bot): void {
         (bot.registry as { protocol?: unknown }).protocol,
       );
       if (allowed.size > 0 && !allowed.has(name)) {
+        return;
+      }
+    }
+    write(name, params);
+  };
+}
+
+/**
+ * Bots do not fall, so one whose ground goes, as leaves do, stands in the air and is kicked for flying after 4 s. A
+ * server judges by what the client reports, so a bot that has not moved reports no place in the air.
+ */
+function dropReportsFromTheAir(bot: Bot): void {
+  const client = bot._client;
+  const write = client.write.bind(client);
+  let reported = "";
+  client.write = (name, params) => {
+    if (name === "position" || name === "position_look") {
+      const { x, y, z } = params as { x: number; y: number; z: number };
+      const place = `${x} ${y} ${z}`;
+      const moved = place !== reported;
+      reported = place;
+      const below = bot.entity.position.offset(0, -0.5, 0);
+      if (
+        name === "position" &&
+        !moved &&
+        bot.blockAt(below)?.boundingBox === "empty"
+      ) {
         return;
       }
     }
