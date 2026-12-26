@@ -41,6 +41,20 @@ class AutoscalerLoopTest {
     }
 
     @Test
+    fun `a minimum of more servers than one round starts does not wait for the cooldown`() {
+        val group = group(id = unique("many"), scaling = scaling(min = 120, max = 200))
+        val f = LifecycleFixture(listOf(group))
+
+        val afterEachRound =
+            List(3) {
+                loop(f).runOnce()
+                f.servers.listByGroup(group.id).size
+            }
+
+        afterEachRound shouldBe listOf(50, 100, 120)
+    }
+
+    @Test
     fun `the cooldown holds back the next start until it expires`() {
         // More players than two servers hold, so the first start is not enough.
         val scaling = scaling(min = 1, players = 10, cooldown = Duration.ofSeconds(60))

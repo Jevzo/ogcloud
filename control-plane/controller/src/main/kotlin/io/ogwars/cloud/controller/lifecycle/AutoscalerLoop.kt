@@ -113,7 +113,7 @@ class AutoscalerLoop(
         val decisions = autoscaler.decide(snapshot, now)
         if (decisions.isEmpty()) return
         decisions.forEach { apply(group, it, now) }
-        cooldowns.record(group.id, now, group.scaling.cooldown)
+        if (decisions.size < Autoscaler.MAX_AT_ONCE) cooldowns.record(group.id, now, group.scaling.cooldown)
     }
 
     private fun apply(
