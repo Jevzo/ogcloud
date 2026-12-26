@@ -189,7 +189,8 @@ before its migrations ran (D-0336).
   (`controller.pods.staticTerminationGracePeriod`):
   - Draining a node, or a restart or rollout of such a group, can take that much longer.
   - A save made while the server runs becomes the group's active version, so it replaces an upload you made meanwhile.
-    Change such a group's template while its server is stopped.
+    To change such a group's template, start its maintenance, stop its server, wait until the server is gone, and then
+    upload or choose the template.
   - For the moment the files are read, the server does not save its worlds. A plugin that switches a world's saving off for
     itself, as some do for lobbies, finds it on again afterwards.
   - The two helpers in a STATIC server's pod may use up to 512Mi each, but ask for no more than before.
