@@ -55,6 +55,12 @@ class DeadlineSweeper(
     /** Servers whose players were already sent away, so the transfer is requested once per drain. */
     private val transferred: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
 
+    /**
+     * Since when requested STATIC servers wait for nothing but their turn: when their volume was last seen in use, or when
+     * this leader first saw them.
+     */
+    private val volumeFreeSince = ConcurrentHashMap<UUID, Instant>()
+
     /** Since when heartbeats arrive, as far as this leader has seen; null while they do not. */
     private var heartbeatsSince: Instant? = null
 
@@ -67,6 +73,7 @@ class DeadlineSweeper(
     // What an earlier leadership saw is out of date by now, so every server gets its full time again.
     override fun startLeading() {
         watchedAt = null
+        volumeFreeSince.clear()
     }
 
     override fun stopLeading() = Unit
@@ -75,7 +82,9 @@ class DeadlineSweeper(
         val defaultGroupId = network.load().value.defaultGroupId
         val now = clock.instant()
         val current = servers.listAll().map { it.value }
-        transferred.retainAll(current.mapTo(HashSet()) { it.id })
+        val known = current.mapTo(HashSet()) { it.id }
+        transferred.retainAll(known)
+        volumeFreeSince.keys.retainAll(known)
         if (watchedAt?.let { Duration.between(it, now) > stallLimit } != false) heartbeatsSince = null
         watchedAt = now
         heartbeatsSince = if (heartbeatsFlowing(current, now)) heartbeatsSince ?: now else null
@@ -91,6 +100,7 @@ class DeadlineSweeper(
                 withoutGroup(server, now)
                 return@forEachGuarded
             }
+            if (server.state == ServerState.REQUESTED && server.groupType == GroupType.STATIC) watchVolume(server, now)
             when (val action = policy.overdueAction(server, group, defaultGroupId, now, heartbeatsSince)) {
                 is OverdueAction.CleanUp -> {
                     cleanUp(server, action.reason)
@@ -201,26 +211,32 @@ class DeadlineSweeper(
 
     private fun podOf(server: Server): Pod? = pods.listOf(server.groupId).find { it.metadata.name == server.podName }
 
-    /** What large worlds make last longer than any deadline, and what ends by itself (D-0323). */
+    private fun watchVolume(
+        server: Server,
+        now: Instant,
+    ) {
+        if (server.id !in volumeFreeSince.keys || pods.volumeHolder(server) != null) volumeFreeSince[server.id] = now
+    }
+
+    /**
+     * What large worlds make last longer than any deadline, and what ends by itself (D-0323). Once it has, the server still
+     * gets the usual time for what comes next.
+     */
     private fun takesItsTime(server: Server): Boolean =
         when (server.state) {
-            ServerState.STOPPING -> {
-                stillStopping(server)
-            }
-
-            ServerState.REQUESTED -> {
-                pods.volumeHolder(server) != null
-            }
-
-            ServerState.PREPARING -> {
-                server.groupType == GroupType.STATIC &&
-                    podOf(server)?.let(PodObservation::isLoading) == true
-            }
-
-            else -> {
-                false
-            }
+            ServerState.STOPPING -> stillStopping(server)
+            ServerState.REQUESTED -> isWithin(properties.timeouts.requested, volumeFreeSince[server.id])
+            ServerState.PREPARING -> server.groupType == GroupType.STATIC && podOf(server)?.let(::loads) == true
+            else -> false
         }
+
+    private fun loads(pod: Pod) =
+        PodObservation.isLoading(pod) || isWithin(properties.timeouts.preparing, PodObservation.loadedAt(pod))
+
+    private fun isWithin(
+        time: Duration,
+        since: Instant?,
+    ) = since != null && Duration.between(since, clock.instant()) <= time
 
     /**
      * Force would cut off the push of a STATIC server (D-0320), so a pod keeps the grace Kubernetes gave it, and one

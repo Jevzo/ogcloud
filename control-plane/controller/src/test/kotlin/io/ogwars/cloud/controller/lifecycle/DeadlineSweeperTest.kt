@@ -318,13 +318,17 @@ class DeadlineSweeperTest {
         val id = f.request(smp)
         val earlier = f.builder.pod(server(smp), smp, profileOf(smp), smp.id)
         f.pods.create(earlier)
-        f.clock.advance(Duration.ofMinutes(9))
-
-        sweeper.runOnce()
+        sweepWhile(Duration.ofMinutes(9)) {}
         f.state(id) shouldBe ServerState.REQUESTED
 
+        // Its turn comes only now, so its time starts now, also for a leader who never saw the earlier pod.
         f.pods.delete(earlier.metadata.name)
-        sweeper.runOnce()
+        sweepWhile(Duration.ofMinutes(4)) {}
+        f.state(id) shouldBe ServerState.REQUESTED
+        sweeper().apply { startLeading() }.runOnce()
+        f.state(id) shouldBe ServerState.REQUESTED
+
+        sweepWhile(Duration.ofMinutes(2)) {}
         f.state(id) shouldBe null
     }
 
@@ -344,6 +348,31 @@ class DeadlineSweeperTest {
         sweeper.runOnce()
         f.state(id) shouldBe ServerState.PREPARING.takeIf { type == GroupType.STATIC }
 
+        // The server's container still has to start, for which there is the usual time.
+        val loaded = f.clock.instant().toString()
+        pod.status =
+            loaderIs(
+                ContainerStateBuilder()
+                    .withNewTerminated()
+                    .withFinishedAt(loaded)
+                    .endTerminated()
+                    .build(),
+            )
+        sweeper.runOnce()
+        f.state(id) shouldBe ServerState.PREPARING.takeIf { type == GroupType.STATIC }
+        f.clock.advance(
+            f.properties.timeouts.preparing
+                .plusSeconds(1),
+        )
+        sweeper.runOnce()
+        f.state(id) shouldBe null
+    }
+
+    @Test
+    fun `a STATIC server whose files never came has no more time than others`() {
+        val id = f.request(smp)
+        f.lifecycle.podCreated(id)
+        val pod = f.builder.pod(f.server(id), smp, profileOf(smp), smp.id)
         pod.status =
             loaderIs(
                 ContainerStateBuilder()
@@ -352,7 +381,14 @@ class DeadlineSweeperTest {
                     .endWaiting()
                     .build(),
             )
+        f.pods.create(pod)
+        f.clock.advance(
+            f.properties.timeouts.preparing
+                .plusSeconds(1),
+        )
+
         sweeper.runOnce()
+
         f.state(id) shouldBe null
     }
 

@@ -157,6 +157,40 @@ class RestartJobsTest {
     }
 
     @Test
+    fun `a restart waits while a STATIC server's successor fetches the world`() {
+        val smp = group(GroupType.STATIC, id = "smp", maintenance = true)
+        val j = JobsFixture(listOf(group(id = "lobby"), smp))
+        j.running(smp)
+        val job = j.create(JobKinds.GROUP_RESTART, mapOf(JobKinds.GROUP_ID to "smp"))
+        val runner = j.runner(*j.restartHandlers())
+
+        fun successor() =
+            j.f.servers
+                .listByGroup(smp.id)
+                .map { it.value }
+                .find { it.state == ServerState.REQUESTED }
+        while (successor() == null) {
+            runner.runOnce()
+            j.f.servers
+                .listByGroup(smp.id)
+                .filter { it.value.state == ServerState.STOPPING }
+                .forEach { j.f.lifecycle.podEnded(it.value.id, PodEnd.STOPPED, "pod deleted") }
+        }
+        val id = requireNotNull(successor()).id
+        j.f.lifecycle.podCreated(id)
+
+        j.f.clock.advance(Duration.ofHours(5))
+        runner.runOnce()
+        j.jobs.find(job)?.state shouldBe JobState.RUNNING
+
+        // From here on it takes no longer than any other server.
+        j.f.lifecycle.podStarted(id, "10.42.0.7")
+        j.f.clock.advance(j.f.properties.timeouts.untilRunning + Duration.ofMinutes(11))
+        runner.runOnce()
+        j.jobs.find(job)?.message shouldContain "did not start within"
+    }
+
+    @Test
     fun `a replacement that crashes fails the job`() {
         val j = JobsFixture(listOf(group(id = "lobby"), bedwars))
         val old = j.running(bedwars)
