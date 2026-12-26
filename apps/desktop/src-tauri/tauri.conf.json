@@ -21,6 +21,23 @@
     }
   },
   "bundle": {
+    "active": true,
+    "publisher": "OgCloud",
+    "homepage": "https://github.com/Jevzo/ogcloud",
+    "license": "LicenseRef-OgCloud",
+    "copyright": "Copyright (c) 2026 OgCloud",
+    "category": "Utility",
+    "shortDescription": "The dashboards of your Minecraft networks",
+    "longDescription": "Opens the dashboard of each of your OgCloud networks in a window of its own, watches them from the tray and tells you when something is wrong.",
+    "macOS": {
+      "minimumSystemVersion": "14.0",
+      "signingIdentity": "-"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
