@@ -1,6 +1,14 @@
 import { scaleLinear, scaleTime } from "d3-scale";
 import { area, curveMonotoneX, line } from "d3-shape";
-import { type PointerEvent, useEffect, useId, useRef, useState } from "react";
+import {
+  memo,
+  type PointerEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useLoading } from "../components/loading.tsx";
 import { cn } from "../lib/cn.ts";
@@ -100,12 +108,20 @@ interface PlotProps {
   formatTime: (at: Date) => string;
   /** The ids of the chart's fills and its draw-in clip. */
   id: string;
-  dim: (name: string) => number;
+  focus: string | null;
   onFocus: (name: string | null) => void;
 }
 
-/** The gridlines, axis labels and series of one set of data; a data change fades one plot into the next. */
-function Plot({
+/** How visible a series is while the pointer is on one: the others step back (D-0231). */
+function dim(name: string, focus: string | null): number {
+  return focus !== null && focus !== name ? DIMMED : 1;
+}
+
+/**
+ * The gridlines, axis labels and series of one set of data; a data change fades one plot into the next. The crosshair
+ * moves over it without drawing it again.
+ */
+const Plot = memo(function Plot({
   series,
   scales: { x, y, yTicks },
   width,
@@ -113,7 +129,7 @@ function Plot({
   formatValue,
   formatTime,
   id,
-  dim,
+  focus,
   onFocus,
 }: PlotProps) {
   const measured = (point: Point | null) => point !== null;
@@ -172,7 +188,7 @@ function Plot({
           onPointerEnter={() => onFocus(s.name)}
           onPointerLeave={() => onFocus(null)}
           className="transition-opacity"
-          style={{ opacity: dim(s.name) }}
+          style={{ opacity: dim(s.name, focus) }}
         >
           {series.length === 1 ? (
             <path
@@ -193,7 +209,47 @@ function Plot({
       ))}
     </>
   );
-}
+});
+
+/** The same values as a table, for screen readers. */
+const ValueTable = memo(function ValueTable({
+  label,
+  series,
+  formatValue,
+  formatTime,
+}: Pick<
+  TimeSeriesChartProps,
+  "label" | "series" | "formatValue" | "formatTime"
+>) {
+  const { t } = useTranslation("ui");
+  return (
+    <div className="sr-only">
+      <table>
+        <caption>{label}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{t("chart.time")}</th>
+            {series.map((s) => (
+              <th key={s.name} scope="col">
+                {s.name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {series[0]?.points.map(({ at }, index) => (
+            <tr key={at.getTime()}>
+              <td>{formatTime(at)}</td>
+              {series.map((s) => (
+                <td key={s.name}>{formatValue(s.points[index]?.value ?? 0)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+});
 
 /** What a set of series shows, so a new array of the same data counts as no change. */
 function signatureOf(series: readonly Series[]): string {
@@ -255,7 +311,6 @@ export function TimeSeriesChart({
   formatTime,
   className,
 }: TimeSeriesChartProps) {
-  const { t } = useTranslation("ui");
   const frame = useRef<HTMLDivElement>(null);
   const width = useWidth(frame);
   const [hover, setHover] = useState<number | null>(null);
@@ -263,18 +318,25 @@ export function TimeSeriesChart({
   const [focus, setFocus] = useState<string | null>(null);
   // useId's characters are not valid in a url(#…) reference.
   const id = `og-chart-${useId().replace(/[^\w-]/g, "")}`;
-  const dim = (name: string) => (focus !== null && focus !== name ? DIMMED : 1);
   const loading = useLoading();
   const { leaving, gone } = useLeavingPlot(series, loading);
-  const scales = scalesOf(series, period, width, height);
+  const scales = useMemo(
+    () => scalesOf(series, period, width, height),
+    [series, period, width, height],
+  );
   const { times, x, y } = scales;
+  const left = leaving?.series;
+  const leavingScales = useMemo(
+    () => (left === undefined ? null : scalesOf(left, period, width, height)),
+    [left, period, width, height],
+  );
   const plot = {
     width,
     height,
     formatValue,
     formatTime,
     id,
-    dim,
+    focus,
     onFocus: setFocus,
   };
 
@@ -294,7 +356,7 @@ export function TimeSeriesChart({
               onPointerEnter={() => setFocus(s.name)}
               onPointerLeave={() => setFocus(null)}
               className="flex items-center gap-1.5 transition-opacity"
-              style={{ opacity: dim(s.name) }}
+              style={{ opacity: dim(s.name, focus) }}
             >
               <span
                 aria-hidden="true"
@@ -347,7 +409,7 @@ export function TimeSeriesChart({
                 run={loading ? "loading" : "ready"}
               />
             </defs>
-            {leaving === null ? null : (
+            {leaving === null || leavingScales === null ? null : (
               <g
                 key={`leaving-${leaving.version}`}
                 onAnimationEnd={gone}
@@ -355,7 +417,7 @@ export function TimeSeriesChart({
               >
                 <Plot
                   series={leaving.series}
-                  scales={scalesOf(leaving.series, period, width, height)}
+                  scales={leavingScales}
                   {...plot}
                 />
               </g>
@@ -417,42 +479,12 @@ export function TimeSeriesChart({
           </div>
         )}
       </div>
-      <div className="sr-only">
-        <table className="w-full text-table tabular-nums">
-          <caption className="sr-only">{label}</caption>
-          <thead>
-            <tr>
-              <th
-                scope="col"
-                className="h-row text-left font-label text-text-3"
-              >
-                {t("chart.time")}
-              </th>
-              {series.map((s) => (
-                <th
-                  key={s.name}
-                  scope="col"
-                  className="text-right font-label text-text-3"
-                >
-                  {s.name}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {times.map((at, index) => (
-              <tr key={at.getTime()} className="border-border-subtle border-t">
-                <td className="h-row">{formatTime(at)}</td>
-                {series.map((s) => (
-                  <td key={s.name} className="text-right">
-                    {formatValue(s.points[index]?.value ?? 0)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ValueTable
+        label={label}
+        series={series}
+        formatValue={formatValue}
+        formatTime={formatTime}
+      />
     </figure>
   );
 }

@@ -18,8 +18,6 @@ export {
 } from "./components/button.tsx";
 export {
   Checkbox,
-  RadioGroup,
-  type RadioOption,
   Switch,
 } from "./components/choices.tsx";
 export {
@@ -60,7 +58,6 @@ export {
 export {
   Combobox,
   type ListOption,
-  MultiSelect,
 } from "./components/option-list.tsx";
 export { Popover } from "./components/popover.tsx";
 export { SaveBar } from "./components/save-bar.tsx";

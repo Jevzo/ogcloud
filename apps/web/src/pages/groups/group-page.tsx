@@ -13,6 +13,7 @@ import {
   useRuntimeList,
 } from "@ogcloud/api-client/react";
 import { GroupUpdateBody } from "@ogcloud/api-client/zod";
+import { layout } from "@ogcloud/tokens";
 import {
   Button,
   Card,
@@ -67,7 +68,6 @@ import { TemplatesPanel } from "./templates-panel.tsx";
 const LIVE_REFRESH_MS = 10_000;
 const HISTORY_REFRESH_MS = 60_000;
 const DAY_MS = 86_400_000;
-const CHART_HEIGHT = 140;
 // A group this full warns, like its capacity meters.
 const FULL_AT = 0.9;
 // The header owns maintenance: the form shows no field for it, and a save keeps the value the edits began from.
@@ -413,7 +413,7 @@ function LivePanel({
               label={t("groups.detail.chart", { id: groupId })}
               series={[{ name: t("overview.players.series"), points }]}
               period={[new Date(now - DAY_MS), new Date(now)]}
-              height={CHART_HEIGHT}
+              height={layout.chartHeights.compact}
               formatValue={format.number}
               formatTime={format.clock}
             />

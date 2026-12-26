@@ -123,7 +123,7 @@ export function CommandPalette({
             event.preventDefault();
             focusPage();
           }}
-          className="fixed top-[12vh] left-1/2 z-50 w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 glass overflow-hidden rounded-popover border border-border shadow-overlay data-[state=closed]:animate-palette-out data-[state=open]:animate-palette-in"
+          className="fixed top-[12vh] left-1/2 z-50 w-palette max-w-[calc(100vw-(--spacing(8)))] -translate-x-1/2 glass overflow-hidden rounded-popover border border-border shadow-overlay data-[state=closed]:animate-palette-out data-[state=open]:animate-palette-in"
         >
           <Dialog.Title className="sr-only">
             {t("palette.placeholder")}

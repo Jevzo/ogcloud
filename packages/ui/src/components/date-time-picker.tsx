@@ -1,6 +1,6 @@
 import { addDays, addHours, setHours, setMinutes } from "date-fns";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
-import { useId, useState } from "react";
+import { type ButtonHTMLAttributes, useId, useState } from "react";
 import { DayPicker } from "react-day-picker";
 import { useTranslation } from "react-i18next";
 import { cn } from "../lib/cn.ts";
@@ -73,6 +73,13 @@ export function DateTimePicker({
     dateStyle: "medium",
     timeStyle: "short",
   });
+  // The calendar's own words come from date-fns in English; these follow the catalog's language.
+  const written = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(i18n.language, options);
+  const fullDay = written({ dateStyle: "full" });
+  const monthOf = (date: Date) =>
+    written({ month: "long", year: "numeric" }).format(date);
+  const weekdayOf = (date: Date) => written({ weekday: "short" }).format(date);
   // A label replaces the button's own text for screen readers, so the chosen time describes it.
   const chosenId = useId();
 
@@ -170,28 +177,30 @@ export function DateTimePicker({
           weekStartsOn={1}
           today={now}
           components={{
-            Chevron: ({ orientation }) =>
-              orientation === "left" ? (
-                <ChevronLeft aria-hidden="true" size={16} />
-              ) : (
-                <ChevronRight aria-hidden="true" size={16} />
-              ),
+            PreviousMonthButton: PreviousMonth,
+            NextMonthButton: NextMonth,
           }}
+          formatters={{ formatCaption: monthOf, formatWeekdayName: weekdayOf }}
           labels={{
-            labelPrevious: () => t("date.previousMonth"),
-            labelNext: () => t("date.nextMonth"),
+            labelNav: () => t("date.months"),
+            labelGrid: monthOf,
+            labelWeekday: weekdayOf,
+            labelDayButton: (date, { today, selected }) =>
+              [
+                today && t("date.today"),
+                fullDay.format(date),
+                selected && t("date.selected"),
+              ]
+                .filter(Boolean)
+                .join(", "),
           }}
           classNames={{
             root: "relative",
             months: "flex",
             month: "flex flex-col gap-2",
-            month_caption: "flex h-7 items-center",
+            month_caption: "flex h-button-sm items-center",
             caption_label: "font-bold",
             nav: "absolute top-0 right-0 flex gap-0.5",
-            button_previous:
-              "grid size-7 cursor-pointer place-items-center rounded-control text-text-2 hover:bg-surface-3",
-            button_next:
-              "grid size-7 cursor-pointer place-items-center rounded-control text-text-2 hover:bg-surface-3",
             month_grid: "border-separate border-spacing-0.5",
             weekday: "h-6 w-8.5 font-normal text-meta text-text-3",
             day: "p-0",
@@ -260,17 +269,53 @@ function QuickPick({
   children: string;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      kind="ghost"
+      size="sm"
       aria-pressed={active}
       onClick={onPress}
       className={cn(
-        "h-7.5 cursor-pointer rounded-control px-2 text-left text-small",
-        active ? "bg-accent-soft font-label text-accent" : "hover:bg-surface-3",
+        "justify-start",
+        active
+          ? "bg-accent-soft text-accent hover:bg-accent-soft"
+          : "font-normal",
       )}
     >
       {children}
-    </button>
+    </Button>
+  );
+}
+
+type MonthButtonProps = Pick<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  "onClick" | "aria-disabled"
+>;
+
+function PreviousMonth(props: MonthButtonProps) {
+  return <MonthButton {...props} direction="previousMonth" />;
+}
+
+function NextMonth(props: MonthButtonProps) {
+  return <MonthButton {...props} direction="nextMonth" />;
+}
+
+function MonthButton({
+  direction,
+  onClick,
+  "aria-disabled": disabled,
+}: MonthButtonProps & { direction: "previousMonth" | "nextMonth" }) {
+  const { t } = useTranslation("ui");
+  return (
+    <Button
+      kind="ghost"
+      size="sm"
+      icon={direction === "nextMonth" ? ChevronRight : ChevronLeft}
+      iconOnly
+      disabled={disabled === true}
+      onClick={onClick}
+    >
+      {t(`date.${direction}`)}
+    </Button>
   );
 }
 
