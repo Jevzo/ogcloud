@@ -38,9 +38,12 @@ When only the data bucket lost its templates, the cluster stays as it is. One Jo
 
 ```sh
 kubectl -n ogcloud create job bring-templates-back --from=cronjob/ogcloud-backup-templates --dry-run=client -o json \
-  | jq '.spec.template.spec.containers[0].args = ["restore-templates"]' | kubectl apply -f -
+  | jq '.spec.template.spec.containers[0].args = ["bring-templates-back"]' | kubectl apply -f -
 kubectl -n ogcloud wait --for=condition=Complete job/bring-templates-back --timeout=1h
 ```
+
+A STATIC group whose newest save had no copy yet keeps it as its template as long as its volume is there, since that holds the
+same world. Its next save is stored whole again.
 
 Do not set `restore.fromServer` for this: that is for a new cluster.
 
@@ -72,5 +75,7 @@ The templates come back as they were at their last copy, which can be newer than
 - A group with none left keeps its entry and starts no server until you upload a template.
 
 To start from another version, make it active before you start the group's server.
+
+The `restore` values may stay in the install: later upgrades restore nothing again.
 
 `mise run test:restore` plays all of this through on k3d.

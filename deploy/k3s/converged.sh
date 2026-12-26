@@ -8,7 +8,17 @@ api_server_cidrs() {
     kubectl -n default get service kubernetes -o jsonpath='{range .spec.clusterIPs[*]}{@}{"\n"}{end}' &&
       kubectl -n default get endpointslices -l kubernetes.io/service-name=kubernetes \
         -o jsonpath='{range .items[*].endpoints[*].addresses[*]}{@}{"\n"}{end}'
-  } | sed -e '/:/s|$|/128|' -e '/:/!s|$|/32|'
+  } | as_cidrs
+}
+
+# The nodes' own addresses, one CIDR per line.
+node_cidrs() {
+  kubectl get nodes \
+    -o jsonpath='{range .items[*].status.addresses[?(@.type=="InternalIP")]}{.address}{"\n"}{end}' | as_cidrs
+}
+
+as_cidrs() {
+  sed -e '/:/s|$|/128|' -e '/:/!s|$|/32|'
 }
 
 # Done once the chart's job succeeded and its newest release is deployed, and for a changed chart only once that job

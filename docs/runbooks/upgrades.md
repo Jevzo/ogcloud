@@ -86,7 +86,6 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
 - Every release, and every changed password of the load balancer, replaces its pods. An old one takes nobody new and
   keeps its players for at most an hour, which `loadbalancer.drainSeconds` sets (D-0321); whoever still plays then is
   disconnected. Until then the pod shows as `Terminating`, and draining its node (`kubectl drain`, kured) waits for it.
-  Upgrading from 2.0.0-alpha.12 or older disconnects every player once, since the old load balancer does not wait yet.
 - Every release brings new plugins, whose version is the release's, so the controller replaces each profile's servers
   through a rollout job (D-0079); the replacements also run the release's server images.
 - Upgrading from 2.0.0-alpha.1 or older moves every in-game text from `&` colour codes to the tag format (D-0200,
@@ -123,48 +122,6 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
 - Upgrading from 2.0.0-alpha.10 or older: a STATIC server that still runs the old release's template agent cannot save
   its files when it stops, since the gateway takes only uploads that name their size. Its world stays on its volume, and
   the next server saves it. To have a version of it before the upgrade, push the template from the dashboard first.
-- Upgrading from 2.0.0-alpha.12 or older: every entry of `allowedImagePrefixes` ends in `/`, `:` or `@`, so
-  `ghcr.io/me` no longer lets in `ghcr.io/someone-else`'s images. The chart refuses an entry without; write `ghcr.io/me/`.
-- Upgrading from 2.0.0-alpha.12 or older renames the proxies' runtime profile from `velocity-4.3.0` to `velocity` (D-0338).
-  Migration V8 moves the groups. The new gateway no longer knows the proxies that already run, so they lose their
-  connection to it and are replaced; their players are disconnected, and nobody can join for two or three minutes. Scripts
-  that create proxy groups name the new profile.
-- Upgrading from 2.0.0-alpha.12 or older: a STATIC group's volume carries no note yet that its files were saved, so its
-  next server keeps the files even if another template was chosen meanwhile (D-0320), and what it saves when it stops
-  becomes the active version. Choose the other template again after that.
-- Upgrading from 2.0.0-alpha.12 or older changes how people sign in (D-0329):
-  - The API stores access and refresh tokens as hashes; migration V9 converts the stored ones. Whoever renews their
-    login at an API pod of the old release during the rollout, or signs in there, signs in once more.
-  - A passkey works only on a device that checks a PIN, a fingerprint or the like. An owner whose only second factor is a
-    key without one should add an authenticator before the upgrade.
-  - The Users page shows each user's last sign-in, counted from this upgrade on.
-  - Nobody resets their own password through `PUT /api/v1/users/{id}/password`; that is
-    `PUT /api/v1/me/password`, with the current one.
-- Upgrading from 2.0.0-alpha.12 or older: migration V10 drops two log columns nothing ever filled. Until the new pods
-  replace the old ones, the old ones' audit and scaling entries fail to save, for a minute or two.
-- Upgrading from 2.0.0-alpha.12 or older: a group's JVM flags may only set memory, garbage collection and a few named `-D`
-  settings (D-0328). An existing group with another flag keeps it until its next edit, which the API refuses with the
-  flag's name.
-- Upgrading from 2.0.0-alpha.12 or older: the chart refuses values it does not know, which it ignored before, and times in
-  `retention` without a unit. The switches for an external PostgreSQL, Kafka or Valkey, which never worked, are gone
-  (D-0334), and so is `retention.staleCredentials`, which nothing read.
-- Upgrading from 2.0.0-alpha.12 or older: scripts that save NPCs or OAuth clients send the `version` they read, as for
-  groups; a stale one answers 409 (D-0331).
-- Upgrading from 2.0.0-alpha.12 or older: with backups on, the templates are copied every hour instead of once a day, and
-  the dashboard and Prometheus say when a backup fails or stays away ([backups](backups.md), D-0336). An install with a
-  `backup.schedule` or `backup.templates.schedule` of its own also sets the `maxAge` beside it, to more than the time
-  between two runs.
-- Upgrading from 2.0.0-alpha.12 or older: servers save their files in parts and send only what changed (D-0323). STATIC
-  servers do so every 30 minutes while they run (`controller.pods.staticSaveInterval`) and when they stop, for which
-  they get up to 10 minutes (`controller.pods.staticTerminationGracePeriod`):
-  - Draining a node, or a restart or rollout of such a group, can take that much longer.
-  - A save made while the server runs becomes the group's active version, so it replaces an upload you made meanwhile.
-    Change such a group's template while its server is stopped.
-  - Servers that started before the upgrade still send one archive, and save nothing until they stop.
-  - For the moment the files are read, the server does not save its worlds. A plugin that switches a world's saving off for
-    itself, as some do for lobbies, finds it on again afterwards.
-  - The two helpers in a STATIC server's pod may use up to 512Mi each, but ask for no more than before.
-  - An install with its own `backup.templates.resources` gives the copy at least 512Mi.
 - Upgrading a k3s install (`deploy/k3s/install.sh`) from 2.0.0-alpha.10 or older: Traefik's and the load balancer's
   Services no longer open node ports, which answered from the internet past `ufw` (D-0290). Kubernetes keeps the ports
   a Service already has, so close them once, after the upgrade:
@@ -187,3 +144,67 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
   that the installer applies, never a chart value (D-0188). A release installed before that kept the seed in its
   values, so Helm's release history (`sh.helm.release.v1.ogcloud.*` in the release namespace) still holds it until
   those revisions roll out of the history; delete the old revisions once the upgrade has converged.
+
+## From 2.0.0-alpha.12 or older
+
+This step changes more than most, and there is no way back from it: the older release's chart cannot restore to the moment
+before its migrations ran (D-0336).
+
+### Before it
+
+- The chart refuses values it does not know, which it ignored before, and times in `retention` without a unit. The switches
+  for an external PostgreSQL, Kafka or Valkey, which never worked, are gone (D-0334), and so is `retention.staleCredentials`,
+  which nothing read.
+- Every entry of `allowedImagePrefixes` ends in `/`, `:` or `@`, so `ghcr.io/me` no longer lets in `ghcr.io/someone-else`'s
+  images. The chart refuses an entry without; write `ghcr.io/me/`.
+- Groups with an image pull secret start only once `allowedPullSecrets` names it (D-0327).
+- An install with a `backup.schedule` or `backup.templates.schedule` of its own also sets the `maxAge` beside it, to more than
+  the time between two runs, and one with its own `backup.templates.resources` gives the copy at least 512Mi: templates are
+  copied every hour now, and failed or missing backups are reported ([backups](backups.md), D-0336).
+- With the default `networkPolicies.platformNamespaces`, the namespaces of cert-manager, Traefik, the operators and the
+  monitoring stack let in and out only what OgCloud's parts need (D-0337). Set it to `false` where other software uses them.
+- An owner whose only second factor is a passkey on a device that checks no PIN, fingerprint or the like adds an
+  authenticator: such a passkey no longer signs in (D-0329).
+- Look through the ranks for permissions such as `essentials.*` and ones with capitals. They granted nothing or not
+  everything before, and do now (D-0326).
+
+### While it runs
+
+- Every player is disconnected once, since the old load balancer does not wait for them yet.
+- Migration V8 renames the proxies' runtime profile from `velocity-4.3.0` to `velocity` (D-0338). The new gateway no longer
+  knows the proxies that already run, so they lose their connection to it and are replaced; nobody can join for two or three
+  minutes. The new proxies need their plugins stored anew, for which the controller has to reach Modrinth, and GeyserMC with
+  Bedrock on.
+- Migration V9 turns stored tokens into hashes (D-0329). Whoever renews their login at an API pod of the old release
+  meanwhile, or signs in there, signs in once more.
+- Servers that started before the upgrade send one archive when they stop, and save nothing until then.
+
+### After it
+
+- Look at the proxy group. If the old controller tried to replace its proxies, their failures may have paused the group;
+  resume it on its page. So for a group whose pull secret was missing.
+- Reload the dashboard in tabs that were open.
+- Servers save their files in parts and send only what changed (D-0323). STATIC servers do so every 30 minutes while they run
+  (`controller.pods.staticSaveInterval`) and when they stop, for which they get up to 10 minutes
+  (`controller.pods.staticTerminationGracePeriod`):
+  - Draining a node, or a restart or rollout of such a group, can take that much longer.
+  - A save made while the server runs becomes the group's active version, so it replaces an upload you made meanwhile.
+    Change such a group's template while its server is stopped.
+  - For the moment the files are read, the server does not save its worlds. A plugin that switches a world's saving off for
+    itself, as some do for lobbies, finds it on again afterwards.
+  - The two helpers in a STATIC server's pod may use up to 512Mi each, but ask for no more than before.
+- A STATIC group's volume carries no note yet that its files were saved, so its next server keeps the files even if another
+  template was chosen meanwhile (D-0320), and what it saves when it stops becomes the active version. Choose the other
+  template again after that.
+- A second login with the same account ends the first (D-0325), and Paper and Folia servers no longer pause while they are
+  empty (D-0326).
+- A group keeps what the API no longer takes until its next edit, which is refused with the reason: JVM flags other than for
+  memory, garbage collection and a few named `-D` settings (D-0328), more than 1,000 servers, waiting times of more than a
+  day, thresholds with more than three decimals.
+- The Users page shows each user's last sign-in, counted from this upgrade on.
+- Scripts:
+  - Those that create proxy groups name the profile `velocity`.
+  - Those that save NPCs or OAuth clients send the `version` they read, as for groups; a stale one answers 409 (D-0331).
+  - One's own password is changed through `PUT /api/v1/me/password`, with the current one, and no longer through
+    `PUT /api/v1/users/{id}/password`.
+  - Audit entries lose `summary` (`metadata` says more now), scaling entries `details`, and runtime profiles `protocol`.

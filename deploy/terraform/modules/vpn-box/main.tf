@@ -1,6 +1,6 @@
 # OgCloud's WireGuard box (D-0045), after madstack's vpn-box. Peers dial in and leave through the box's address, so
 # the cluster's firewalls trust that one /32, and its SNI proxy is the only way into the private admin load balancer.
-# The runbook is docs/runbooks/vpn.md.
+# `ogcloud-vpn-peer` on the box adds, lists and removes peers.
 
 locals {
   private_ip = cidrhost(var.network.subnet, 2)
@@ -76,7 +76,7 @@ resource "hcloud_server" "box" {
 
   lifecycle {
     # cloud-init runs once and the box makes its keys on first boot; a new user_data would replace the box and every
-    # peer with it. Peers, the forward list and the proxied names are edited on the box (docs/runbooks/vpn.md).
+    # peer with it. Peers, the forward list and the proxied names are edited on the box.
     ignore_changes = [user_data, ssh_keys]
   }
 }

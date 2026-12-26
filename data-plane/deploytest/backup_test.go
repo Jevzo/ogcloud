@@ -145,7 +145,7 @@ func TestARestoreRecoversPostgresAndThenTheTemplates(t *testing.T) {
 	}
 	// The cleanup waits by that name too, for the controller to look through what came back.
 	config := str(objects.find(t, "ConfigMap", "ogcloud-controller"), "data", "application.yaml")
-	if !strings.Contains(config, `restored-as: "ogcloud-postgres-2"`) {
+	if !strings.Contains(config, "restored-as: ogcloud-postgres-2") {
 		t.Errorf("the controller does not know that its cluster was restored: %s", config)
 	}
 	weight := func(o object) int {
