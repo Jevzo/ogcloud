@@ -249,14 +249,15 @@ management:
 {{- end }}
 {{- end -}}
 
-{{/* Probes of the Spring services' actuator on their management port (D-0190); the JVM gets 150 s to start. */}}
+{{/* Probes of the Spring services' actuator on their management port (D-0190); (dict "startSeconds" 150) is what the
+service gets to start. */}}
 {{- define "ogcloud.springProbes" -}}
 startupProbe:
   httpGet:
     path: /actuator/health/liveness
     port: admin
   periodSeconds: 5
-  failureThreshold: 30
+  failureThreshold: {{ div .startSeconds 5 }}
 livenessProbe:
   httpGet:
     path: /actuator/health/liveness

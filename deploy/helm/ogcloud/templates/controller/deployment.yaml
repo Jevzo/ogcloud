@@ -37,7 +37,7 @@ spec:
               containerPort: 8081
             - name: grpc
               containerPort: 9090
-          {{- include "ogcloud.springProbes" . | nindent 10 }}
+          {{- include "ogcloud.springProbes" (dict "startSeconds" 150) | nindent 10 }}
           {{- include "ogcloud.preStop" . | nindent 10 }}
           securityContext:
             {{- include "ogcloud.containerSecurity" . | nindent 12 }}

@@ -42,7 +42,8 @@ spec:
             # Probes and Prometheus only (D-0190).
             - name: admin
               containerPort: 8081
-          {{- include "ogcloud.springProbes" . | nindent 10 }}
+          {{- /* It migrates the database first, and a migration that is stopped halfway starts from the beginning. */}}
+          {{- include "ogcloud.springProbes" (dict "startSeconds" 1800) | nindent 10 }}
           {{- include "ogcloud.preStop" . | nindent 10 }}
           securityContext:
             {{- include "ogcloud.containerSecurity" . | nindent 12 }}

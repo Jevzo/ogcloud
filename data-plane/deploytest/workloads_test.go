@@ -247,6 +247,16 @@ func TestProbesNameOnlyTheirContainersPorts(t *testing.T) {
 	}
 }
 
+// A migration that is cut off starts over with the next pod, so an API that is killed for it never comes up.
+func TestTheAPIHasTimeToMigrateItsDatabase(t *testing.T) {
+	api := firstContainer(t, render(t, hetznerValues).find(t, "Deployment", "ogcloud-api"))
+	period, _ := get(api, "startupProbe", "periodSeconds").(int)
+	attempts, _ := get(api, "startupProbe", "failureThreshold").(int)
+	if seconds := period * attempts; seconds < 1800 {
+		t.Errorf("the API gets %d s to start, want half an hour", seconds)
+	}
+}
+
 // cert-manager writes PKCS#1 or SEC1 keys by default, which Java's PEM keystores, Kafka's among them, refuse.
 func TestEveryCertificateKeyIsPKCS8(t *testing.T) {
 	for _, values := range valueSets(t) {
