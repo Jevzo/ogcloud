@@ -177,6 +177,7 @@
             }
           }
         },
+        "platformNamespaces": { "type": "boolean" },
         "externalS3Cidrs": { "type": "array", "items": { "type": "string" } },
         "mojang": { "type": "boolean" }
       }

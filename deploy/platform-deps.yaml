@@ -79,6 +79,9 @@ charts:
     names:
       hetzner: ogcloud-traefik
     values:
+      # Its network policy keeps it from asking for newer versions, which Renovate does (D-0337).
+      global:
+        checkNewVersion: false
       # OgCloud routes through Gateway API only, so Traefik's own CRDs, which its chart cannot upgrade, stay unused.
       providers:
         kubernetesIngress:
@@ -379,6 +382,9 @@ charts:
       deploymentMode: Monolithic
       loki:
         auth_enabled: false
+        # Usage statistics for Grafana Labs, which the network policy stops anyway (D-0337); so for Alloy and Tempo.
+        analytics:
+          reporting_enabled: false
         commonConfig:
           replication_factor: 1
         storage:
@@ -453,6 +459,7 @@ charts:
         tolerations:
           - operator: Exists
       alloy:
+        enableReporting: false
         resources:
           requests:
             memory: 320Mi
@@ -529,6 +536,7 @@ charts:
     version: 3.2.2
     values:
       tempo:
+        reportingEnabled: false
         retention: 168h
         resources:
           requests:

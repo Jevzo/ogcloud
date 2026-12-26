@@ -1,0 +1,132 @@
+{{- /*
+The namespaces of what OgCloud runs on (deploy/platform-deps.yaml) deny by default too (D-0337). Their pods reach each
+other, the API server and DNS, and beyond that only what is named here. An admission webhook's port is open to every
+address, since the API server calls it from its node.
+*/}}
+{{- $np := .Values.networkPolicies }}
+{{- if $np.platformNamespaces }}
+{{- $certManager := .Values.certManager.namespace }}
+---
+{{ include "ogcloud.np.closed" (dict "root" . "namespace" $certManager) }}
+    {{- include "ogcloud.np.anyone" (list 10250 6443) | nindent 4 }}
+  egress:
+    {{- include "ogcloud.np.closedEgress" . | nindent 4 }}
+    {{- if ne (include "ogcloud.publicIssuerRef" . | fromYaml).name "ogcloud-internal" }}
+    {{- /* Let's Encrypt and the DNS provider's API; before it asks for a certificate, cert-manager looks its DNS-01
+    record up at the zone's own name servers. */}}
+    - to:
+        {{- include "ogcloud.np.public" . | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 443}
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    {{- end }}
+---
+{{ include "ogcloud.np.closed" (dict "root" . "namespace" $np.namespaces.strimzi) }}
+  egress:
+    {{- include "ogcloud.np.closedEgress" . | nindent 4 }}
+    - to:
+        {{- include "ogcloud.np.releasePods" (dict "root" . "label" (printf "strimzi.io/cluster: %s" .Values.kafka.clusterName)) | nindent 8 }}
+---
+{{ include "ogcloud.np.closed" (dict "root" . "namespace" $np.namespaces.cloudnativePg) }}
+    {{- include "ogcloud.np.anyone" (list 9443) | nindent 4 }}
+  egress:
+    {{- include "ogcloud.np.closedEgress" . | nindent 4 }}
+    - to:
+        {{- include "ogcloud.np.releasePods" (dict "root" . "label" "cnpg.io/cluster: ogcloud-postgres") | nindent 8 }}
+---
+{{ include "ogcloud.np.closed" (dict "root" . "namespace" $np.namespaces.secretsOperator) }}
+  egress:
+    {{- include "ogcloud.np.closedEgress" . | nindent 4 }}
+    - to:
+        {{- include "ogcloud.np.releasePods" (dict "root" . "label" "app.kubernetes.io/component: infisical") | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 8443}
+---
+{{ include "ogcloud.np.closed" (dict "root" . "namespace" $np.namespaces.traefik) }}
+    {{- include "ogcloud.np.anyone" (list .Values.edge.ports.http .Values.edge.ports.https .Values.admin.gateway.port) | nindent 4 }}
+  egress:
+    {{- include "ogcloud.np.closedEgress" . | nindent 4 }}
+    - to:
+        {{- include "ogcloud.np.releasePods" (dict "root" . "label" "app.kubernetes.io/component: api") | nindent 8 }}
+        {{- include "ogcloud.np.releasePods" (dict "root" . "label" "app.kubernetes.io/component: web") | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 8080}
+    {{- if .Values.admin.gateway.enabled }}
+    - to:
+        {{- include "ogcloud.np.releasePods" (dict "root" . "label" "app.kubernetes.io/component: infisical") | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 8443}
+    {{- end }}
+    {{- if .Values.monitoring.enabled }}
+    - to:
+        {{- include "ogcloud.np.namespace" $np.namespaces.monitoring | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 3000}
+    {{- end }}
+{{- if .Values.monitoring.enabled }}
+---
+{{ include "ogcloud.np.closed" (dict "root" . "namespace" $np.namespaces.monitoring) }}
+    {{- include "ogcloud.np.anyone" (list 10250) | nindent 4 }}
+    {{- /* The services' traces into Tempo, and people to Grafana. */}}
+    - from:
+        {{- include "ogcloud.np.namespace" .Release.Namespace | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 4318}
+    - from:
+        {{- include "ogcloud.np.namespace" $np.namespaces.traefik | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 3000}
+  egress:
+    {{- include "ogcloud.np.closedEgress" . | nindent 4 }}
+---
+{{- /* Prometheus scrapes OgCloud's metrics ports, CoreDNS, and every node's kubelet and node exporter. */}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ogcloud-prometheus
+  namespace: {{ $np.namespaces.monitoring }}
+  labels:
+    {{- include "ogcloud.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: prometheus
+  policyTypes: [Egress]
+  egress:
+    - to:
+        {{- include "ogcloud.np.namespace" .Release.Namespace | nindent 8 }}
+    - to:
+        {{- include "ogcloud.np.coreDns" . | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 9153}
+    - to:
+        {{- include "ogcloud.np.cidrs" $np.apiServer.cidrs | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 10250}
+        - {protocol: TCP, port: 9100}
+---
+{{- /* Grafana signs people in at the public origin, which leads through Traefik here or a load balancer outside. */}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ogcloud-grafana
+  namespace: {{ $np.namespaces.monitoring }}
+  labels:
+    {{- include "ogcloud.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: grafana
+  policyTypes: [Egress]
+  egress:
+    - to:
+        {{- include "ogcloud.np.namespace" $np.namespaces.traefik | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: {{ .Values.edge.ports.https }}}
+    - to:
+        {{- include "ogcloud.np.public" . | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 443}
+{{- end }}
+{{- end }}

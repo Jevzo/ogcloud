@@ -15,7 +15,8 @@ namespaces:
 # node leaves a majority, and the services leave a dead node after 1 minute instead of 5.
 platformNodes: 1
 
-# Ordered platform > proxies > default group > game (D-0056).
+# Ordered platform > proxies > default group > game (D-0056). Kubernetes never changes the value of a class that exists,
+# so these are fixed with the first install.
 priorityClasses:
   platform:
     name: ogcloud-platform
@@ -182,8 +183,6 @@ seaweedfs:
         cpu: 100m
         memory: 256Mi
       limits:
-        # Unset the subchart's CPU limit, as for every other workload.
-        cpu: null
         memory: 1Gi
 
 # NetworkPolicies (D-0154): everything is denied unless a workload uses it.
@@ -195,7 +194,10 @@ networkPolicies:
     strimzi: strimzi
     cloudnativePg: cnpg-system
     secretsOperator: infisical-operator
-  # Where the Kubernetes API server answers; narrow the CIDRs where its addresses are known.
+  # Closes those namespaces and cert-manager's too: their pods reach only what OgCloud needs them for (D-0337). Turn it
+  # off where other software uses them as well.
+  platformNamespaces: true
+  # Where the Kubernetes API server answers, and with monitoring the nodes too; narrow the CIDRs to those addresses.
   apiServer:
     cidrs: [0.0.0.0/0, "::/0"]
     ports: [443, 6443]

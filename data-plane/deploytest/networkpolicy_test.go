@@ -129,9 +129,10 @@ func TestNetworkPoliciesAllowOnlyWhatEachWorkloadUses(t *testing.T) {
 		tcp(bootstrapJob, infisicalPod, 8443, true, "bootstrap sets up Infisical"),
 		tcp(bootstrapJob, privateHost, 443, true, "bootstrap writes the root Secrets"),
 		tcp(intruder, infisicalPod, 8443, false, "Infisical is no one else's"),
+		tcp(traefik, infisicalPod, 8443, false, "without the internal Gateway nothing routes to Infisical"),
 		tcp(intruder, controller, 9090, false, "only the gateway calls the controller"),
 		tcp(intruder, gateway, 9443, false, "only game pods hold gateway sessions"),
-		// Port 443 to anywhere stays open to the API server until Terraform names its addresses (T-0802).
+		// Port 443 to anywhere stays open to the API server where its address is not known, as on minikube.
 		tcp(gateway, internet, 80, false, "the gateway calls nothing outside"),
 		tcp(loadbalancer, internet, 443, false, "the load balancer calls nothing outside"),
 	}
@@ -164,6 +165,80 @@ func TestNetworkPoliciesAllowOnlyWhatEachWorkloadUses(t *testing.T) {
 	} {
 		if got := monitored.allows(t, f.from, f.to, f.port, f.protocol); got != f.allowed {
 			t.Errorf("hetzner: %s -> %s :%d allowed %v, want %v: %s", describe(f.from), describe(f.to), f.port, got, f.allowed, f.why)
+		}
+	}
+}
+
+// What OgCloud runs on is closed too (D-0337): a pod there reaches its own namespace, the API server and what its job
+// needs, and nothing else.
+func TestThePlatformsOwnNamespacesDenyByDefault(t *testing.T) {
+	var (
+		certManager  = pod("cert-manager", "app.kubernetes.io/name", "cert-manager")
+		trustManager = pod("cert-manager", "app.kubernetes.io/name", "trust-manager")
+		strimzi      = pod("strimzi", "name", "strimzi-cluster-operator")
+		cloudNative  = pod("cnpg-system", "app.kubernetes.io/name", "cloudnative-pg")
+		barman       = pod("cnpg-system", "app.kubernetes.io/name", "plugin-barman-cloud")
+		grafana      = pod("monitoring", "app.kubernetes.io/name", "grafana")
+		loki         = pod("monitoring", "app.kubernetes.io/name", "loki")
+		alloy        = pod("monitoring", "app.kubernetes.io/name", "alloy")
+		kafka        = pod(namespace, "strimzi.io/cluster", "ogcloud")
+		// A control plane in Hetzner's private network, which runs the API server and a kubelet.
+		controlPlane = endpoint{ip: "10.80.0.2"}
+		metadata     = endpoint{ip: "169.254.169.254"}
+	)
+	objects := render(t, hetznerValues)
+	for _, f := range []flow{
+		tcp(controlPlane, certManager, 10250, true, "the API server calls the webhook"),
+		tcp(certManager, controlPlane, 6443, true, "cert-manager writes certificates' Secrets"),
+		tcp(certManager, internet, 443, true, "Let's Encrypt and Cloudflare"),
+		{certManager, internet, 53, "UDP", true, "the DNS-01 record is looked up at the zone's own name servers"},
+		tcp(certManager, postgresPod, 5432, false, "cert-manager needs none of OgCloud's stores"),
+		tcp(trustManager, seaweed, 8333, false, "trust-manager only copies a ConfigMap"),
+		tcp(strimzi, postgresPod, 5432, false, "Strimzi has nothing to do with PostgreSQL"),
+		tcp(strimzi, internet, 443, false, "Strimzi calls nothing outside"),
+		tcp(cloudNative, postgresPod, 8000, true, "CloudNativePG asks the instances for their state"),
+		tcp(cloudNative, barman, 9090, true, "CloudNativePG calls its backup plugin"),
+		tcp(cloudNative, internet, 443, false, "CloudNativePG calls nothing outside"),
+		tcp(secretsOperator, infisicalPod, 8443, true, "the Secrets Operator syncs from Infisical"),
+		tcp(secretsOperator, api, 8080, false, "the Secrets Operator talks to Infisical alone"),
+		tcp(internet, traefik, 8443, true, "browsers reach the dashboard"),
+		tcp(internet, traefik, 8080, false, "Traefik's own API is nobody's"),
+		tcp(traefik, api, 8080, true, "Traefik serves the API"),
+		tcp(traefik, web, 8080, true, "Traefik serves the dashboard"),
+		tcp(traefik, infisicalPod, 8443, true, "the internal Gateway leads to Infisical"),
+		tcp(traefik, grafana, 3000, true, "the internal Gateway leads to Grafana"),
+		tcp(traefik, loki, 3100, false, "Loki takes any request, so only monitoring reaches it"),
+		tcp(traefik, internet, 443, false, "Traefik calls nothing outside"),
+		tcp(alloy, loki, 3100, true, "Alloy ships the logs"),
+		tcp(intruder, loki, 3100, false, "Loki takes any request, so only monitoring reaches it"),
+		tcp(api, loki, 3100, false, "the services send traces, and Alloy fetches their logs"),
+		tcp(prometheus, controlPlane, 10250, true, "Prometheus scrapes the kubelets"),
+		tcp(prometheus, controlPlane, 9100, true, "Prometheus scrapes the nodes"),
+		tcp(prometheus, coreDNS, 9153, true, "Prometheus scrapes CoreDNS"),
+		tcp(prometheus, postgresPod, 9187, true, "Prometheus scrapes PostgreSQL"),
+		tcp(prometheus, internet, 443, false, "Prometheus calls nothing outside"),
+		tcp(grafana, internet, 443, true, "Grafana signs people in at the public origin"),
+		tcp(grafana, traefik, 8443, true, "which may lead straight to Traefik"),
+		tcp(grafana, metadata, 80, false, "the metadata service holds the nodes' secrets"),
+		tcp(grafana, controlPlane, 10250, false, "only Prometheus reads the kubelets"),
+		tcp(grafana, api, 8081, false, "Grafana reads metrics from Prometheus"),
+	} {
+		if got := objects.allows(t, f.from, f.to, f.port, f.protocol); got != f.allowed {
+			t.Errorf("%s -> %s :%d allowed %v, want %v: %s", describe(f.from), describe(f.to), f.port, got, f.allowed, f.why)
+		}
+	}
+
+	// Strimzi lets itself in to Kafka with a policy of its own.
+	if !objects.direction(t, strimzi, "Egress", "egress", "to", kafka, 9091, "TCP") {
+		t.Error("Strimzi cannot administer the brokers")
+	}
+	if render(t, minikubeValues).allows(t, certManager, internet, 53, "UDP") {
+		t.Error("with certificates of OgCloud's own, cert-manager asks nobody outside")
+	}
+	shared := render(t, hetznerValues, valuesFile(t, "networkPolicies: {platformNamespaces: false}\n"))
+	for _, policy := range shared.all("NetworkPolicy") {
+		if ns := str(policy, "metadata", "namespace"); ns != namespace && ns != "ogcloud-servers" {
+			t.Errorf("a policy closes %s, which others use too", ns)
 		}
 	}
 }

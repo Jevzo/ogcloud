@@ -35,6 +35,12 @@ loadbalancer:
   replicas: 1
   service:
     type: NodePort
+seaweedfs:
+  allInOne:
+    resources:
+      limits:
+        # No CPU limit, as for every other workload. Only a values file can unset the subchart's.
+        cpu: null
 edge:
   tls:
     issuer:

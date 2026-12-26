@@ -14,6 +14,9 @@ for what arrives between two checks and for Kafka's own topics.
 {{- if lt $segment 2097152 }}
 {{- fail (printf "kafka.nodes.storage: %s is too small for %s partitions" $kafka.nodes.storage (include "ogcloud.kafkaPartitions" .)) }}
 {{- end }}
+{{- if gt (int $kafka.replicationFactor) (int $kafka.nodes.replicas) }}
+{{- fail (printf "kafka.replicationFactor: %v copies of every partition need as many brokers, but kafka.nodes.replicas is %v" $kafka.replicationFactor $kafka.nodes.replicas) }}
+{{- end }}
 {{- $brokers := printf "%s-kafka-brokers.%s.svc" $kafka.clusterName .Release.Namespace }}
 {{ include "ogcloud.internalCertificate" (dict "root" . "name" "ogcloud-kafka-tls"
   "labels" (dict "root" . "component" "kafka") "services" (list (printf "%s-kafka-bootstrap" $kafka.clusterName))

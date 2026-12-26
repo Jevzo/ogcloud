@@ -76,6 +76,18 @@ func TestPlatformPodsRunRestrictedWithResources(t *testing.T) {
 	}
 }
 
+// A CPU limit slows a pod down while the node has time to spare, so none is set; SeaweedFS's chart brings one.
+func TestNoPlatformPodHasACPULimit(t *testing.T) {
+	for _, workload := range render(t, minikubeValues, k3sValues).workloads() {
+		containers, _ := workload.podSpec()["containers"].([]any)
+		for _, container := range containers {
+			if limit := get(container, "resources", "limits", "cpu"); limit != nil {
+				t.Errorf("%s %s may use only %v CPUs", workload.kind(), workload.name(), limit)
+			}
+		}
+	}
+}
+
 // The operators make these pods; a container without a request is the first to go on a full node (D-0299).
 func TestTheOperatorsPodsRequestMemory(t *testing.T) {
 	objects := render(t, minikubeValues)

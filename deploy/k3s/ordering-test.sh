@@ -29,12 +29,20 @@ k3d_cluster "$cluster"
 k3d_images "$cluster"
 
 # The origin carries the port the suite reaches Traefik on, so the dashboard's registered callback matches.
-OGCLOUD_TAG=$tag OGCLOUD_PUBLIC_ORIGIN=https://ogcloud.localhost:8443 OGCLOUD_PROXY_ONLINE_MODE=false \
-  OGCLOUD_VALUES="$k3d_values $PWD/deploy/k3s/bedrock.yaml" deploy/k3s/install.sh
+install_ogcloud() {
+  OGCLOUD_TAG=$tag OGCLOUD_PUBLIC_ORIGIN=https://ogcloud.localhost:8443 OGCLOUD_PROXY_ONLINE_MODE=false \
+    OGCLOUD_VALUES="$k3d_values $PWD/deploy/k3s/bedrock.yaml" deploy/k3s/install.sh
+}
+install_ogcloud
 
-# The same documents again, as every later Terraform apply sends them: nothing that k3s rewrote may conflict.
-kubectl apply --server-side -f "$work/manifest.yaml" >/dev/null
-echo "The documents apply again without conflicts"
+# The same documents again, as every later Terraform apply sends them: nothing that k3s rewrote may conflict, and no
+# chart may count as changed.
+install_ogcloud
+if [ -s "$work/changed.txt" ]; then
+  echo "Installing the same again would upgrade: $(paste -sd ' ' "$work/changed.txt")" >&2
+  exit 1
+fi
+echo "The documents apply again without conflicts or changes"
 
 # A pod keeps the priority it got when it was created, so a chart that came before the class would show here (D-0299).
 proxies=$(kubectl get priorityclass ogcloud-proxy -o jsonpath='{.value}')

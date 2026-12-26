@@ -27,18 +27,25 @@ diagnose() {
     fi
   done
 }
-diagnose_on_failure() {
+finish() {
   local status=$?
+  # They hold the seed, which must not outlive bootstrap's import (D-0188).
+  rm -f "$work"/render.tfstate* "$work/manifest.yaml" "$work/cloudflare-seed.yaml"
   if [ "$status" -ne 0 ]; then
     diagnose
   fi
   exit "$status"
 }
-trap diagnose_on_failure EXIT
+trap finish EXIT
+
+# shellcheck source=deploy/k3s/converged.sh
+source deploy/k3s/converged.sh
 
 rm -f "$work"/ogcloud-*.tgz
 helm package deploy/helm/ogcloud --destination "$work" >/dev/null
 chart_archive=$(ls "$work"/ogcloud-*.tgz)
+
+api_server=$(api_server_cidrs | paste -sd , -)
 
 umask 077
 cat > "$work/install.yaml" <<EOF
@@ -52,6 +59,9 @@ minecraft:
   proxyOnlineMode: ${OGCLOUD_PROXY_ONLINE_MODE:-true}
 monitoring:
   enabled: ${OGCLOUD_MONITORING:-false}
+networkPolicies:
+  apiServer:
+    cidrs: [${api_server:?the cluster names no address of its API server}]
 EOF
 if [ -n "${OGCLOUD_GRAFANA_HOST:-}" ]; then
   printf 'admin:\n  grafana:\n    publicHost: %s\n' "$OGCLOUD_GRAFANA_HOST" >> "$work/install.yaml"
@@ -65,7 +75,7 @@ fi
 
 values_files="\"$PWD/deploy/helm/ogcloud/ci/minikube.yaml\",\"$PWD/deploy/k3s/values.yaml\",\"$PWD/$work/install.yaml\""
 seed_files="\"$PWD/$work/seed.yaml\""
-rm -f "$work/letsencrypt.yaml" "$work/cloudflare-seed.yaml"
+rm -f "$work/letsencrypt.yaml"
 if [ -n "${OGCLOUD_CLOUDFLARE_API_TOKEN:-}" ]; then
   printf 'edge:\n  tls:\n    letsEncrypt:\n      enabled: true\n' > "$work/letsencrypt.yaml"
   printf 'CLOUDFLARE_API_TOKEN: %s\n' "$OGCLOUD_CLOUDFLARE_API_TOKEN" > "$work/cloudflare-seed.yaml"
@@ -82,8 +92,6 @@ terraform -chdir=deploy/terraform/render init -input=false >/dev/null
 terraform -chdir=deploy/terraform/render apply -input=false -auto-approve -state="$PWD/$work/render.tfstate" \
   -var target=k3s -var "monitoring=${OGCLOUD_MONITORING:-false}" -var "chart_archive=$PWD/$chart_archive" \
   -var "values_files=[$values_files]" -var "seed_files=[$seed_files]" >/dev/null
-# The rendered manifest holds the token as well; the file of it alone is not needed after the render.
-rm -f "$work/cloudflare-seed.yaml"
 terraform -chdir=deploy/terraform/render output -state="$PWD/$work/render.tfstate" -raw crds > "$work/crds.yaml"
 terraform -chdir=deploy/terraform/render output -state="$PWD/$work/render.tfstate" -raw manifest > "$work/manifest.yaml"
 
@@ -125,9 +133,6 @@ kubectl -n kube-system get jobs -o go-template='{{range .items}}{{.metadata.name
 # annotation client-side apply keeps.
 kubectl apply --server-side --force-conflicts -f "$work/crds.yaml" >/dev/null
 kubectl apply --server-side -f "$work/manifest.yaml" >/dev/null
-
-# shellcheck source=deploy/k3s/converged.sh
-source deploy/k3s/converged.sh
 
 for chart in $(kubectl -n kube-system get helmcharts -o jsonpath='{.items[*].metadata.name}'); do
   until installed "$chart"; do

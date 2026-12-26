@@ -251,7 +251,9 @@ spec:
         {{- include "ogcloud.np.component" (dict "root" . "component" "bootstrap") | nindent 8 }}
         {{- include "ogcloud.np.component" (dict "root" . "component" "controller") | nindent 8 }}
         {{- include "ogcloud.np.namespace" $np.namespaces.secretsOperator | nindent 8 }}
+        {{- if .Values.admin.gateway.enabled }}
         {{- include "ogcloud.np.namespace" $np.namespaces.traefik | nindent 8 }}
+        {{- end }}
       ports:
         - {protocol: TCP, port: 8443}
   egress:
@@ -425,7 +427,6 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: seaweedfs
-    {{- include "ogcloud.np.metrics" (dict "root" . "port" 9324) | nindent 4 }}
   egress:
     {{- include "ogcloud.np.dns" . | nindent 4 }}
     - to:

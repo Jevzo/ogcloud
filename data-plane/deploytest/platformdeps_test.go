@@ -218,6 +218,7 @@ func TestEveryPlatformChartRendersWithItsValues(t *testing.T) {
 		t.Skipf("set %s=true; it downloads every chart in platform-deps.yaml", renderPlatformChartsEnv)
 	}
 	deps := loadPlatformDeps(t)
+	policies := render(t, hetznerValues)
 	cache := filepath.Join("..", "..", "build", "charts")
 	// images/upstream-report.sh reads the images from here.
 	manifests := filepath.Join(cache, "rendered")
@@ -267,6 +268,11 @@ func TestEveryPlatformChartRendersWithItsValues(t *testing.T) {
 						t.Errorf("the alert %s never stops, since k3s shows no such component", alert)
 					}
 				}
+				for _, webhook := range objects.webhooks(t, chart.Namespace) {
+					if !policies.allows(t, endpoint{ip: "10.80.0.2"}, webhook.pod, webhook.port, "TCP") {
+						t.Errorf("the API server cannot call the webhook on :%d, so nothing it checks can be saved (D-0337)", webhook.port)
+					}
+				}
 				for _, role := range objects.readersOfEverySecret() {
 					if !slices.Contains(readEverySecret[chart.Name], role) {
 						t.Errorf("ClusterRole %s may read every Secret, Infisical's root key and the signing keys included", role)
@@ -275,6 +281,50 @@ func TestEveryPlatformChartRendersWithItsValues(t *testing.T) {
 			}
 		})
 	}
+}
+
+type webhook struct {
+	pod  endpoint
+	port int
+}
+
+// webhooks finds the pods and ports that the chart's admission webhooks lead the API server to.
+func (r rendered) webhooks(t *testing.T, namespace string) []webhook {
+	t.Helper()
+	var found []webhook
+	for _, configuration := range append(r.all("ValidatingWebhookConfiguration"), r.all("MutatingWebhookConfiguration")...) {
+		hooks, _ := get(configuration, "webhooks").([]any)
+		for _, hook := range hooks {
+			service := r.find(t, "Service", str(hook, "clientConfig", "service", "name"))
+			ports, _ := get(service, "spec", "ports").([]any)
+			target := get(ports[0], "targetPort")
+			selector, _ := get(service, "spec", "selector").(map[string]any)
+			for _, deployment := range r.all("Deployment") {
+				labels, _ := get(deployment, "spec", "template", "metadata", "labels").(map[string]any)
+				pod := endpoint{namespace: namespace, labels: map[string]string{}}
+				for key, value := range labels {
+					pod.labels[key], _ = value.(string)
+				}
+				if !labelsMatch(selector, pod.labels) {
+					continue
+				}
+				containers, _ := deployment.podSpec()["containers"].([]any)
+				for _, container := range containers {
+					open, _ := get(container, "ports").([]any)
+					for _, port := range open {
+						number, _ := get(port, "containerPort").(int)
+						if target == number || target == str(port, "name") {
+							found = append(found, webhook{pod, number})
+						}
+					}
+				}
+			}
+		}
+	}
+	if len(found) == 0 && len(r.all("ValidatingWebhookConfiguration")) > 0 {
+		t.Error("the chart has webhooks, but no pod that serves them was found")
+	}
+	return found
 }
 
 // withoutMemoryRequest names the long-running containers that do not say how much memory they take.
