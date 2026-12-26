@@ -20,7 +20,7 @@ const (
 	// partsAtOnce are copied side by side, each held in memory.
 	partsAtOnce = 8
 	// passes is how often a group's parts are looked through: once more after every one that copied something, since
-	// a cleanup may take what no version named until then.
+	// a cleanup may take what no version named until then, or that failed.
 	passes = 3
 )
 
@@ -81,6 +81,8 @@ func (c copier) copyLists(ctx context.Context, group string, lists []string, mis
 			changed, err := c.copyList(ctx, list, held, lacking)
 			if err != nil {
 				failures = append(failures, err)
+				// What it stored stays, so another pass has less to do.
+				again = true
 				continue
 			}
 			if changed && lacking {
@@ -173,11 +175,16 @@ func (t Templates) backgroundSaves(ctx context.Context, source, copies []Object)
 }
 
 // pruneParts deletes the parts that no list of theirs names any more, in the groups that just lost a version and in
-// those that have none left.
-func (t Templates) pruneParts(ctx context.Context, pruned []string) error {
+// those that have none left. It leaves a group alone while one of its lists in source has no copy: the parts copied for
+// that one so far would go, and the first copy of a large world never be done.
+func (t Templates) pruneParts(ctx context.Context, source []Object, pruned []string) error {
 	left, err := t.Target.List(ctx, templateobjects.Prefix)
 	if err != nil {
 		return err
+	}
+	unfinished := map[string]bool{}
+	for _, key := range Missing(source, left) {
+		unfinished[groupOf(key)] = unfinished[groupOf(key)] || isList(key)
 	}
 	lists := map[string][]string{}
 	for _, copied := range left {
@@ -191,7 +198,7 @@ func (t Templates) pruneParts(ctx context.Context, pruned []string) error {
 	}
 	for _, group := range groups {
 		lost := slices.ContainsFunc(pruned, func(key string) bool { return groupOf(key) == group })
-		if !lost && len(lists[group]) > 0 {
+		if unfinished[group] || !lost && len(lists[group]) > 0 {
 			continue
 		}
 		if err := t.prunePartsOf(ctx, group, lists[group]); err != nil {

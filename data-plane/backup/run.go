@@ -58,10 +58,10 @@ func (t Templates) BackUp(ctx context.Context, now time.Time, retention time.Dur
 	if err != nil {
 		return result, errors.Join(copyErr, err)
 	}
-	return result, errors.Join(copyErr, t.prune(ctx, PlanPrune(source, copies, marks, background, now, retention), &result))
+	return result, errors.Join(copyErr, t.prune(ctx, source, PlanPrune(source, copies, marks, background, now, retention), &result))
 }
 
-func (t Templates) prune(ctx context.Context, plan Plan, result *Result) error {
+func (t Templates) prune(ctx context.Context, source []Object, plan Plan, result *Result) error {
 	if err := t.Target.putEmpty(ctx, markKeys(plan.Mark)); err != nil {
 		return err
 	}
@@ -74,7 +74,7 @@ func (t Templates) prune(ctx context.Context, plan Plan, result *Result) error {
 	if err := t.Target.delete(ctx, markKeys(slices.Concat(plan.Prune, plan.Unmark))); err != nil {
 		return err
 	}
-	return t.pruneParts(ctx, plan.Prune)
+	return t.pruneParts(ctx, source, plan.Prune)
 }
 
 // Restore copies back what the data bucket lacks of the copied versions. Its mark there tells the controller to look for

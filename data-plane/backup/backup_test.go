@@ -255,12 +255,18 @@ func noListWithoutItsParts(t *testing.T, data, target *Bucket) {
 	if err := data.delete(ctx, []string{lost}); err != nil {
 		t.Fatal(err)
 	}
+	// An earlier run got this far.
+	storePart(t, target, "smp", "world")
 
 	if _, err := templates(data, target).BackUp(ctx, time.Now(), time.Hour); err == nil || !strings.Contains(err.Error(), lost) {
 		t.Errorf("error = %v, want it to name the part that is missing", err)
 	}
 	if _, err := target.read(ctx, key, 1<<20); !errors.Is(err, errNotStored) {
 		t.Errorf("the list was copied without its parts: %v", err)
+	}
+	// A world of many parts would never get its first copy if every run that fails threw away what is copied.
+	if copied, err := partsOf(ctx, target, "smp"); err != nil || !copied[templateparts.SumOf([]byte("world"))] {
+		t.Errorf("the target holds %v, %v; want the part copied before", copied, err)
 	}
 
 	storePart(t, data, "smp", "players")
