@@ -104,6 +104,14 @@ func TestUpdatePlugins(t *testing.T) {
 	}
 }
 
+func TestUpdatePluginsRefusesAPlatformWithoutAKnownLoader(t *testing.T) {
+	unknown := strings.Replace(pinned, "[velocity]", "[velocity, sponge]", 1)
+
+	if _, _, err := UpdatePlugins(context.Background(), []byte(unknown), fakeReleases{}); err == nil || !strings.Contains(err.Error(), "sponge") {
+		t.Errorf("err = %v, want one naming sponge", err)
+	}
+}
+
 func TestUpdatePluginsRejectsAnEmptyFile(t *testing.T) {
 	if _, _, err := UpdatePlugins(context.Background(), nil, fakeReleases{}); err == nil {
 		t.Error("an empty catalog was accepted")
@@ -116,10 +124,13 @@ func TestModrinthReleasesPicksTheNewestStableRelease(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
+		// Oldest first, and a newest one for other loaders: neither the order nor the filter is Modrinth's promise.
 		_, _ = w.Write([]byte(`[
-			{"version_number": "5.14.0-beta", "version_type": "beta", "date_published": "2026-12-01T00:00:00.5Z", "files": [{"url": "https://cdn.modrinth.com/beta.jar", "primary": true, "hashes": {"sha512": "x"}}]},
-			{"version_number": "5.13.1", "version_type": "release", "date_published": "2026-12-20T10:00:00.5Z", "files": [{"url": "https://cdn.modrinth.com/young.jar", "primary": true, "hashes": {"sha512": "z"}}]},
-			{"version_number": "5.13.0", "version_type": "release", "date_published": "2026-12-17T10:00:00.5Z", "files": [{"url": "https://cdn.modrinth.com/stable.jar", "primary": true, "hashes": {"sha512": "y"}}]}
+			{"version_number": "5.12.1", "version_type": "release", "loaders": ["velocity"], "date_published": "2026-12-11T00:00:00Z", "files": [{"url": "https://cdn.modrinth.com/old.jar", "primary": true, "hashes": {"sha512": "o"}}]},
+			{"version_number": "5.13.0-paper", "version_type": "release", "loaders": ["paper"], "date_published": "2026-12-17T11:00:00Z", "files": [{"url": "https://cdn.modrinth.com/paper.jar", "primary": true, "hashes": {"sha512": "p"}}]},
+			{"version_number": "5.14.0-beta", "version_type": "beta", "loaders": ["velocity"], "date_published": "2026-12-01T00:00:00.5Z", "files": [{"url": "https://cdn.modrinth.com/beta.jar", "primary": true, "hashes": {"sha512": "x"}}]},
+			{"version_number": "5.13.1", "version_type": "release", "loaders": ["velocity"], "date_published": "2026-12-20T10:00:00.5Z", "files": [{"url": "https://cdn.modrinth.com/young.jar", "primary": true, "hashes": {"sha512": "z"}}]},
+			{"version_number": "5.13.0", "version_type": "release", "loaders": ["velocity", "waterfall"], "date_published": "2026-12-17T10:00:00.5Z", "files": [{"url": "https://cdn.modrinth.com/stable.jar", "primary": true, "hashes": {"sha512": "y"}}]}
 		]`))
 	}))
 	defer server.Close()

@@ -23,6 +23,8 @@ const (
 	packetPing            = 0x01
 	packetLoginDisconnect = 0x00
 
+	portBytes = 2
+
 	nextStatus = 1
 	nextLogin  = 2
 	// Clients sent here by a server's transfer packet (1.20.5+) log in as usual.
@@ -41,8 +43,6 @@ var (
 // Handshake is the first packet of every connection.
 type Handshake struct {
 	Protocol  int32
-	Host      string
-	Port      uint16
 	NextState int32
 }
 
@@ -105,19 +105,19 @@ func parseHandshake(payload []byte) (Handshake, error) {
 		return Handshake{}, fmt.Errorf("%w: protocol: %w", errMalformed, err)
 	}
 	hostLength, err := readVarInt(r)
-	if err != nil || hostLength < 0 || hostLength > maxHostBytes || r.remaining() < int(hostLength)+2 {
+	if err != nil || hostLength < 0 || hostLength > maxHostBytes || r.remaining() < int(hostLength)+portBytes {
 		return Handshake{}, fmt.Errorf("%w: host", errMalformed)
 	}
 	host := r.take(int(hostLength))
 	if !utf8.Valid(host) || utf8.RuneCount(host) > maxHostChars {
 		return Handshake{}, fmt.Errorf("%w: host", errMalformed)
 	}
-	port := r.take(2)
+	r.take(portBytes)
 	next, err := readVarInt(r)
 	if err != nil || r.remaining() != 0 {
 		return Handshake{}, fmt.Errorf("%w: next state", errMalformed)
 	}
-	return Handshake{Protocol: protocol, Host: string(host), Port: uint16(port[0])<<8 | uint16(port[1]), NextState: next}, nil
+	return Handshake{Protocol: protocol, NextState: next}, nil
 }
 
 // writePacket sends one uncompressed packet.

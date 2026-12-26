@@ -22,6 +22,7 @@ func TestValidate(t *testing.T) {
 		{"unknown type", "feature: add autoscaler", "not a Conventional Commit"},
 		{"uppercase scope", "feat(API): add autoscaler", "not a Conventional Commit"},
 		{"too long", "feat: " + strings.Repeat("a", 67), "max 72"},
+		{"72 letters, some of two bytes", "feat: " + strings.Repeat("ü", 66), ""},
 		{"co-author claude", "feat: x\n\nCo-Authored-By: Claude Opus <noreply@anthropic.com>", "AI attribution"},
 		{"session link", "feat: x\n\nClaude-Session: https://claude.ai/code/session_1", "AI attribution"},
 		{"generated footer", "feat: x\n\nGenerated with [Claude Code](https://claude.com/claude-code)", "AI attribution"},

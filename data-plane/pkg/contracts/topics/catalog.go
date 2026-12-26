@@ -66,12 +66,8 @@ func Parse(data []byte) (Catalog, error) {
 	return catalog, nil
 }
 
-// Resolve validates the catalog and returns every topic, including dead-letter topics,
-// in declaration order.
-func (c Catalog) Resolve() ([]Topic, error) {
-	if err := c.validate(); err != nil {
-		return nil, err
-	}
+// Resolve returns every topic of a valid catalog, including dead-letter topics, in declaration order.
+func (c Catalog) Resolve() []Topic {
 	var resolved []Topic
 	for _, spec := range c.Topics {
 		topic := Topic{
@@ -95,10 +91,11 @@ func (c Catalog) Resolve() ([]Topic, error) {
 			})
 		}
 	}
-	return resolved, nil
+	return resolved
 }
 
-func (c Catalog) validate() error {
+// Validate checks the defaults and every topic.
+func (c Catalog) Validate() error {
 	var problems []error
 	if c.Defaults.Partitions <= 0 {
 		problems = append(problems, errors.New("defaults.partitions must be positive"))

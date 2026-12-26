@@ -4,7 +4,7 @@ package io.ogwars.cloud.contracts
 /** Limits of live channels, shared by the gateway and the node integrations. */
 object LiveChannelLimits {
     /** Valid channel names. */
-    const val CHANNEL_PATTERN = "^[a-z0-9._:-]{1,64}$"
+    const val CHANNEL_PATTERN = "^[a-z0-9._:-]{1,64}\$"
     /** The most channels one session may subscribe to. */
     const val MAX_SUBSCRIPTIONS = 64
     const val MAX_PAYLOAD_BYTES = 65536

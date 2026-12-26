@@ -110,7 +110,7 @@ func (l *Loader) load(ctx context.Context) error {
 	paths := make([]string, 0, len(assets.GetArtifacts()))
 	for _, artifact := range assets.GetArtifacts() {
 		name := path.Clean(artifact.GetPath())
-		if !fs.ValidPath(name) || name == "." || strings.HasPrefix(name, stateDir) {
+		if !fs.ValidPath(name) || name == "." || strings.SplitN(name, "/", 2)[0] == stateDir {
 			return fmt.Errorf("%w: bundle path %q", ErrUnsafe, artifact.GetPath())
 		}
 		if err := install(ctx, l.HTTP, l.Data, name, artifact.GetDownload()); err != nil {

@@ -141,6 +141,7 @@ func TestFillBuildsTakesTheNewestStableBuild(t *testing.T) {
 			return
 		}
 		_, _ = w.Write([]byte(`[
+			{"id": 239, "time": "2026-11-30T10:00:00Z", "channel": "STABLE", "commits": [{"sha": "old"}], "downloads": {"server:default": {"url": "https://x/239.jar", "checksums": {"sha256": "o"}}}},
 			{"id": 242, "time": "2026-12-20T10:00:00Z", "channel": "STABLE", "commits": [{"sha": "young"}], "downloads": {"server:default": {"url": "https://x/242.jar", "checksums": {"sha256": "y"}}}},
 			{"id": 241, "time": "2026-12-01T10:00:00Z", "channel": "BETA", "commits": [{"sha": "beta"}], "downloads": {"server:default": {"url": "https://x/241.jar", "checksums": {"sha256": "b"}}}},
 			{"id": 240, "time": "2026-12-01T10:00:00Z", "channel": "STABLE", "commits": [{"sha": "abc"}], "downloads": {"server:default": {"url": "https://x/240.jar", "checksums": {"sha256": "s"}}}}
@@ -155,7 +156,7 @@ func TestFillBuildsTakesTheNewestStableBuild(t *testing.T) {
 	if kept, err := latest("2026-12-18", ServerJar{URL: "https://x/242.jar"}); err != nil || kept.Build != 242 {
 		t.Errorf("a young build pinned by hand: %+v, %v; want it kept", kept, err)
 	}
-	if _, err := latest("2026-11-30", ServerJar{}); !errors.Is(err, ErrTooNew) {
+	if _, err := latest("2026-11-29", ServerJar{}); !errors.Is(err, ErrTooNew) {
 		t.Errorf("only young builds: %v, want ErrTooNew", err)
 	}
 	got, err := latest("2026-12-18", ServerJar{})

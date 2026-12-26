@@ -18,6 +18,7 @@ func TestRenderersMatchGoldenFiles(t *testing.T) {
 			{Name: "serverId", Value: "cloud.ogwars.io/server-id"},
 			{Name: "role", Value: "cloud.ogwars.io/role", Doc: "backend or proxy."},
 			{Name: "maxPods", Type: "int", Value: "64"},
+			{Name: "price", Value: "$pod"},
 		},
 	}
 	goSource, err := RenderGo("podlabels", "contracts/pod-labels.yaml", catalog)

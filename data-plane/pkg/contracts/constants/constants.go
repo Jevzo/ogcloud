@@ -32,7 +32,7 @@ type Constant struct {
 
 const typeInt = "int"
 
-// literal is the value as Go and Kotlin both write it.
+// literal is the value as Go writes it, and Kotlin but for its templates.
 func (c Constant) literal() string {
 	if c.Type == typeInt {
 		return c.Value
@@ -110,7 +110,7 @@ func RenderKotlin(packageName, source string, c *Catalog) []byte {
 		if constant.Doc != "" {
 			fmt.Fprintf(&b, "    /** %s */\n", constant.Doc)
 		}
-		fmt.Fprintf(&b, "    const val %s = %s\n", naming.UpperSnake(constant.Name), constant.literal())
+		fmt.Fprintf(&b, "    const val %s = %s\n", naming.UpperSnake(constant.Name), strings.ReplaceAll(constant.literal(), "$", `\$`))
 	}
 	b.WriteString("}\n")
 	return []byte(b.String())

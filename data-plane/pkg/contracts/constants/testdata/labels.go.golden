@@ -8,4 +8,5 @@ const (
 	// Role backend or proxy.
 	Role    = "cloud.ogwars.io/role"
 	MaxPods = 64
+	Price   = "$pod"
 )

@@ -160,8 +160,8 @@ func (t TTL) Parsed() (time.Duration, error) {
 	if err != nil {
 		return 0, fmt.Errorf("parse duration %q: %w", t.Duration, err)
 	}
-	if duration <= 0 {
-		return 0, fmt.Errorf("duration %q must be positive", t.Duration)
+	if duration <= 0 || duration%time.Second != 0 {
+		return 0, fmt.Errorf("duration %q must be a positive number of whole seconds", t.Duration)
 	}
 	return duration, nil
 }
