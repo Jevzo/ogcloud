@@ -26,6 +26,8 @@ import io.ogwars.cloud.domain.store.TemplateVersionStore
 import io.ogwars.cloud.domain.store.UnsavedWorldStore
 import io.ogwars.cloud.domain.template.PackKeys
 import io.ogwars.cloud.domain.template.TemplateKeys
+import io.ogwars.cloud.domain.template.TemplateObjects
+import io.ogwars.cloud.storage.SavedTemplates
 import io.micrometer.core.instrument.Counter
 import io.micrometer.core.instrument.MeterRegistry
 import org.slf4j.LoggerFactory
@@ -58,6 +60,7 @@ class CleanupLoop(
 ) : LeaderLoop {
     private val log = LoggerFactory.getLogger(javaClass)
     private val policy = RetentionPolicy(properties.retention)
+    private val saved = SavedTemplates(objects)
 
     override val name = "cleanup"
     override val interval: Duration get() = properties.interval
@@ -69,6 +72,7 @@ class CleanupLoop(
         category("deleted-groups") { deletedGroups(now) }
         category("runtime-objects") { runtimeObjects(now) }
         category("template-objects") { templateObjects(now) }
+        category("template-parts") { templateParts(now) }
         category("staged-packs") { stagedPacks(now) }
         category("volume-claims") { orphanVolumeClaims() }
         category("multipart-uploads") {
@@ -131,7 +135,7 @@ class CleanupLoop(
         listOf(ReadModelKind.GROUP, ReadModelKind.ACTIVE_TEMPLATE, ReadModelKind.NPCS_BY_GROUP).forEach {
             readModels.delete(it, id.value)
         }
-        log.info("Purged group {} and {} template archives", id, objectKeys.size)
+        log.info("Purged group {} and {} template versions", id, objectKeys.size)
         return true
     }
 
@@ -166,7 +170,7 @@ class CleanupLoop(
             .orEmpty()
             .map { it.objectKey }
 
-    /** Archives no template version points at, e.g. uploads that were never registered. */
+    /** Archives and lists no template version points at, e.g. uploads that were never registered. */
     private fun templateObjects(now: Instant): Int {
         // Listed first, so a group created meanwhile is known by the time its archives are judged.
         val stored = objects.list(TemplateKeys.PREFIX)
@@ -183,6 +187,59 @@ class CleanupLoop(
             }
         return deleteObjects(orphans.map { it.key })
     }
+
+    /** Parts that no stored list names (D-0323), also those of groups that no longer exist. */
+    private fun templateParts(now: Instant): Int {
+        val broken = mutableListOf<Exception>()
+        val deleted =
+            objects.foldersIn(TemplateObjects.PARTS_PREFIX).sumOf { group ->
+                try {
+                    unnamedParts(GroupId(group), now)
+                } catch (e: Exception) {
+                    // Without one of its lists nobody knows which parts a group needs; the others still get their turn.
+                    broken += IllegalStateException("The parts of group $group stay: ${e.message}", e)
+                    0
+                }
+            }
+        broken.firstOrNull()?.let { first -> throw first.also { broken.drop(1).forEach(it::addSuppressed) } }
+        return deleted
+    }
+
+    private fun unnamedParts(
+        groupId: GroupId,
+        now: Instant,
+    ): Int {
+        val lists = listsOf(groupId)
+        val named = lists.flatMapTo(HashSet()) { saved.partsNamedIn(groupId, it) }
+        val unnamed =
+            objects
+                .list(TemplateKeys.partsOf(groupId))
+                .filter { it.key !in named && it.lastModified.isBefore(now.minus(properties.orphanGrace)) }
+                .map { it.key }
+        if (properties.dryRun) return unnamed.size
+        return unnamed.chunked(PARTS_AT_ONCE).sumOf { keys -> deleteParts(groupId, lists, keys) }
+    }
+
+    /** Alone with the group, so no save counts on a part that goes; a list stored since then may name any of them. */
+    private fun deleteParts(
+        groupId: GroupId,
+        lists: Set<String>,
+        keys: List<String>,
+    ): Int =
+        templates.exclusively(groupId) {
+            if (lists.containsAll(listsOf(groupId))) {
+                objects.deleteAll(keys)
+                keys.size
+            } else {
+                0
+            }
+        }
+
+    private fun listsOf(groupId: GroupId): Set<String> =
+        objects
+            .list(TemplateKeys.versionsOf(groupId))
+            .map { it.key }
+            .filterTo(HashSet()) { it.endsWith(TemplateObjects.MANIFEST_SUFFIX) }
 
     /** Uploaded modpacks no import job waits for: refused ones, and uploads whose job was never created (D-0273). */
     private fun stagedPacks(now: Instant): Int {
@@ -249,6 +306,9 @@ class CleanupLoop(
 
     private companion object {
         const val RUNTIME_PREFIX = "runtime/"
+
+        /** Deleted within seconds, while a save of the group waits. */
+        const val PARTS_AT_ONCE = 1000
         const val DELETED_METRIC = "ogcloud.controller.cleanup.deleted"
         const val FAILURES_METRIC = "ogcloud.controller.cleanup.failures"
     }

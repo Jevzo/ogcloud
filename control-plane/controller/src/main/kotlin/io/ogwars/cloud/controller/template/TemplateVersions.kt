@@ -20,14 +20,21 @@ import io.ogwars.cloud.domain.template.TemplateKeys
 import io.ogwars.cloud.domain.template.TemplatePromotion
 import io.ogwars.cloud.domain.template.TemplateSource
 import io.ogwars.cloud.domain.template.TemplateVersion
+import io.ogwars.cloud.storage.SavedTemplates
 import org.springframework.stereotype.Component
 import java.time.Clock
 import java.util.UUID
+import java.util.concurrent.Semaphore
 
 data class RegisteredVersion(
     val id: UUID,
     val promoted: Boolean,
 )
+
+/** The list was stored, but parts it names are not, as after a cleanup in the same moment; the agent sends them again. */
+class PartsMissingException(
+    message: String,
+) : RuntimeException(message)
 
 /**
  * Template versions are immutable (D-0042): a push adds one, STATIC groups start from it at once, and the API
@@ -46,6 +53,10 @@ class TemplateVersions(
     private val clock: Clock,
 ) {
     private val promotion = TemplatePromotion(groups)
+    private val saved = SavedTemplates(objects)
+
+    /** The list and the parts of a world of a terabyte take about 100 MB of memory while they are compared. */
+    private val comparing = Semaphore(COMPARED_AT_ONCE, true)
 
     /**
      * A template agent's finished upload; [serverId] comes from its authenticated session. A STATIC server pushes
@@ -72,8 +83,7 @@ class TemplateVersions(
                 resume(group, known)
             } else {
                 requireUploaded(objectKey, sizeBytes)
-                add(
-                    group,
+                val archive =
                     TemplateVersion(
                         ids.next(),
                         group.id,
@@ -83,12 +93,30 @@ class TemplateVersions(
                         TemplateSource.PUSH,
                         AGENT,
                         clock.instant(),
-                    ),
-                )
+                    )
+                add(group, if (archive.isInParts) inParts(archive) else archive)
             }
         // What the group's volume held is stored now (D-0320).
         unsaved.clear(groupId)
         return registered
+    }
+
+    /** What the list says of [version], once every part it names is there. */
+    private fun inParts(version: TemplateVersion): TemplateVersion {
+        comparing.acquire()
+        try {
+            val template = saved.read(version.objectKey, version.sha256)
+            // A cleanup that looked before this list was stored ends first; any later one sees it and spares its parts.
+            templates.exclusively(version.groupId) {}
+            val missing = saved.missingParts(version.groupId, template)
+            if (missing > 0) throw PartsMissingException("$missing parts of ${version.objectKey} are not stored")
+            return version.copy(
+                sizeBytes = template.sizeBytes,
+                source = if (template.background) TemplateSource.BACKGROUND else TemplateSource.PUSH,
+            )
+        } finally {
+            comparing.release()
+        }
     }
 
     /** The pod only says that it uploaded something, and a STATIC group would start from it at once. */
@@ -158,12 +186,13 @@ class TemplateVersions(
             active
                 .setObjectKey(version.objectKey)
                 .setSha256(version.sha256)
-                .setSizeBytes(version.sizeBytes)
+            if (!version.isInParts) active.setSizeBytes(version.sizeBytes)
         }
         readModels.write(ReadModelKind.ACTIVE_TEMPLATE, group.id.value, active.build().toByteArray(), how)
     }
 
     private companion object {
         val AGENT = Actor.system("template-agent")
+        const val COMPARED_AT_ONCE = 2
     }
 }

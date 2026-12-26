@@ -8,7 +8,6 @@ import io.ogwars.cloud.controller.config.CleanupProperties
 import io.ogwars.cloud.controller.config.PodProperties
 import io.ogwars.cloud.controller.kube.PodSpecBuilder
 import io.ogwars.cloud.controller.lifecycle.LifecycleFixture
-import io.ogwars.cloud.controller.runtime.InMemoryObjectStore
 import io.ogwars.cloud.controller.runtime.InMemoryRuntimeArtifactStore
 import io.ogwars.cloud.controller.template.InMemoryTemplateVersionStore
 import io.ogwars.cloud.domain.audit.Actor
@@ -22,6 +21,7 @@ import io.ogwars.cloud.domain.retention.RetentionKind
 import io.ogwars.cloud.domain.runtime.RuntimeArtifact
 import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.GroupStore
+import io.ogwars.cloud.domain.store.InMemoryObjectStore
 import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.store.RetentionStore
 import io.ogwars.cloud.domain.store.TemplateVersionStore
@@ -32,6 +32,9 @@ import io.ogwars.cloud.livestate.ValkeyReadModelStore
 import io.ogwars.cloud.persistence.JdbcJobStore
 import io.ogwars.cloud.persistence.JsonCodec
 import io.ogwars.cloud.persistence.TestDatabase
+import io.ogwars.cloud.storage.SavedInParts
+import io.ogwars.cloud.storage.saveInParts
+import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
@@ -213,6 +216,49 @@ class CleanupLoopTest {
     }
 
     @Test
+    fun `a part goes once no stored list names it, whether its version has a record yet or not`() {
+        val kept = saved(smp.id, mapOf("world" to "the same start, then this"))
+        val gone = saved(smp.id, mapOf("world" to "the same start, then something else"))
+        val ofNobody = saved(GroupId("ghost"), mapOf("world" to "left behind"))
+        listOf(gone, ofNobody).forEach { objects.delete(it.objectKey) }
+        objects.now = f.clock.instant()
+        val fresh = saved(smp.id, mapOf("world" to "sent a moment ago")).also { objects.delete(it.objectKey) }
+        // Its list is stored, the controller has not heard of it: a day later it goes, and its parts the next time.
+        val unregistered = saved(bedwars.id, mapOf("world" to "about to be registered"))
+
+        loop().runOnce()
+
+        objects.objects.keys shouldContainExactlyInAnyOrder
+            (kept.parts + fresh.parts + unregistered.parts).toSet() + kept.objectKey + unregistered.objectKey
+    }
+
+    @Test
+    fun `a part stays when a save that may name it came in just before it went`() {
+        val old = saved(smp.id, mapOf("world" to "left by an older save"))
+        objects.delete(old.objectKey)
+        lateinit var newer: SavedInParts
+        templates.beforeExclusively = { newer = objects.saveInParts(smp.id, mapOf("world" to "left by an older save")) }
+        objects.now = f.clock.instant()
+
+        loop().runOnce()
+
+        newer.parts.shouldContainAll(old.parts)
+        objects.objects.keys shouldContainAll old.parts
+    }
+
+    @Test
+    fun `parts stay while one of their group's lists cannot be read, and the others' go`() {
+        val unreadable = saved(smp.id, mapOf("world" to "nobody knows"))
+        objects.upload(unreadable.objectKey, "not a list".byteInputStream())
+        val ofNobody = saved(GroupId("ghost"), mapOf("world" to "left behind"))
+        objects.delete(ofNobody.objectKey)
+
+        loop().runOnce()
+
+        objects.objects.keys shouldBe unreadable.parts.toSet() + unreadable.objectKey
+    }
+
+    @Test
     fun `staged modpacks go once no import waits for them`() {
         val importing = UUID.randomUUID()
         val refused = UUID.randomUUID()
@@ -337,22 +383,33 @@ class CleanupLoopTest {
         groupId: GroupId,
         age: Duration,
     ): TemplateVersion {
-        val id = UUID.randomUUID()
-        val version =
-            TemplateVersion(
-                id,
-                groupId,
-                "templates/$groupId/$id.tar.gz",
-                "a".repeat(64),
-                1,
-                TemplateSource.UPLOAD,
-                ADMIN,
-                f.clock.instant().minus(age),
-            )
-        templates.add(version)
-        objects.upload(version.objectKey, "archive".byteInputStream())
-        return version
+        val key = "templates/$groupId/${UUID.randomUUID()}.tar.gz"
+        objects.upload(key, "archive".byteInputStream())
+        return version(groupId, key, age).also(templates::add)
     }
+
+    private fun saved(
+        groupId: GroupId,
+        files: Map<String, String>,
+    ): SavedInParts =
+        objects.saveInParts(groupId, files).also {
+            if (objects.now < f.clock.instant()) templates.add(version(groupId, it.objectKey, Duration.ofDays(1)))
+        }
+
+    private fun version(
+        groupId: GroupId,
+        objectKey: String,
+        age: Duration,
+    ) = TemplateVersion(
+        UUID.randomUUID(),
+        groupId,
+        objectKey,
+        "a".repeat(64),
+        1,
+        TemplateSource.UPLOAD,
+        ADMIN,
+        f.clock.instant().minus(age),
+    )
 
     /** Pretends [pending] old records per kind exist and records each batch it deletes. */
     private class FakeRetentionStore(

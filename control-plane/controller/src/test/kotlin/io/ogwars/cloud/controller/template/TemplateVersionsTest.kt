@@ -4,11 +4,13 @@ import io.ogwars.cloud.contracts.internal.v1.ActiveTemplate
 import io.ogwars.cloud.controller.TestValkey
 import io.ogwars.cloud.controller.lifecycle.LifecycleFixture
 import io.ogwars.cloud.controller.lifecycle.PodEnd
-import io.ogwars.cloud.controller.runtime.InMemoryObjectStore
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
+import io.ogwars.cloud.domain.store.InMemoryObjectStore
 import io.ogwars.cloud.domain.store.ReadModelKind
+import io.ogwars.cloud.domain.template.TemplateSource
 import io.ogwars.cloud.livestate.ValkeyReadModelStore
+import io.ogwars.cloud.storage.saveInParts
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -121,6 +123,54 @@ class TemplateVersionsTest {
     }
 
     @Test
+    fun `a save in parts counts with the size of its files, and as what its list says`() {
+        val server = f.request(smp)
+        val pushed = objects.saveInParts(smp.id, WORLD)
+        val background = objects.saveInParts(smp.id, WORLD + ("ops.json" to "[]"), background = true)
+
+        val first = versions.register(server, pushed.objectKey, pushed.sha256, pushed.listBytes)
+        val second = versions.register(server, background.objectKey, background.sha256, background.listBytes)
+
+        store.find(first.id)?.let { it.sizeBytes to it.source } shouldBe (WORLD_SIZE to TemplateSource.PUSH)
+        store.find(second.id)?.let { it.sizeBytes to it.source } shouldBe (WORLD_SIZE + 2 to TemplateSource.BACKGROUND)
+        second.promoted shouldBe true
+        ActiveTemplate.parseFrom(readModels.get(ReadModelKind.ACTIVE_TEMPLATE, "smp")) shouldBe
+            ActiveTemplate
+                .newBuilder()
+                .setGroupId("smp")
+                .setObjectKey(background.objectKey)
+                .setSha256(background.sha256)
+                .build()
+    }
+
+    @Test
+    fun `a save whose part went in a cleanup just before is refused, so that the agent sends it again`() {
+        val server = f.request(smp)
+        val save = objects.saveInParts(smp.id, WORLD)
+        store.beforeExclusively = { objects.delete(save.parts[1]) }
+
+        shouldThrow<PartsMissingException> {
+            versions.register(server, save.objectKey, save.sha256, save.listBytes)
+        }.message shouldBe "1 parts of ${save.objectKey} are not stored"
+
+        store.findByGroup(smp.id) shouldBe emptyList()
+    }
+
+    @Test
+    fun `a list that is another one, or that no server can be made of, is refused`() {
+        val server = f.request(smp)
+        val save = objects.saveInParts(smp.id, WORLD)
+        val outside = objects.saveInParts(smp.id, mapOf("../../etc/passwd" to "root"))
+
+        shouldThrow<IllegalArgumentException> { versions.register(server, save.objectKey, SHA, save.listBytes) }
+        shouldThrow<IllegalArgumentException> {
+            versions.register(server, outside.objectKey, outside.sha256, outside.listBytes)
+        }
+
+        store.findByGroup(smp.id) shouldBe emptyList()
+    }
+
+    @Test
     fun `a group without a template still has a read model, without an object key`() {
         versions.publishActive(bedwars)
 
@@ -159,5 +209,7 @@ class TemplateVersionsTest {
     private companion object {
         val SHA = "a".repeat(64)
         const val SIZE = 16L
+        val WORLD = mapOf("server.properties" to "motd=Hi", "world/level.dat" to "a level of some length")
+        val WORLD_SIZE = WORLD.values.sumOf { it.length }.toLong()
     }
 }
