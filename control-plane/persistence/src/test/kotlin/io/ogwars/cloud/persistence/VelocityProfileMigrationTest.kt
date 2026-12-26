@@ -36,9 +36,9 @@ class VelocityProfileMigrationTest {
             migrate(dataSource)
 
             jdbc
-                .sql("select id, profile_id from groups order by id")
-                .query { row, _ -> row.getString(1) to row.getString(2) }
-                .list() shouldBe listOf("lobby" to "paper-26.3", "old" to "velocity", "proxy" to "velocity")
+                .sql("select id || ' ' || profile_id || ' ' || version from groups order by id")
+                .query(String::class.java)
+                .list() shouldBe listOf("lobby paper-26.3 0", "old velocity 1", "proxy velocity 1")
             jdbc.sql("select profile_id from runtime_artifacts").query(String::class.java).list() shouldBe
                 listOf("paper-26.3")
         }
