@@ -95,6 +95,8 @@ func TestTemplatesAreCopiedEveryHour(t *testing.T) {
 		"OGCLOUD_BACKUP_S3_BUCKET":          "ogcloud-backups",
 		"OGCLOUD_S3_ACCESS_KEY_FILE":        "/var/run/secrets/ogcloud/secrets/s3-access-key",
 		"OGCLOUD_BACKUP_S3_SECRET_KEY_FILE": "/var/run/secrets/ogcloud/secrets/backup-secret-key",
+		// Four fifths of its 512Mi: told all of it, Go comes so close that the kernel kills it.
+		"GOMEMLIMIT": "429496729",
 	} {
 		if env[name] != want {
 			t.Errorf("%s = %q, want %q", name, env[name], want)

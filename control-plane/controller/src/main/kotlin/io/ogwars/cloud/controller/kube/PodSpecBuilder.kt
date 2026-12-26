@@ -227,7 +227,7 @@ class PodSpecBuilder(
             .withEnv(
                 // The loader asks the gateway for the template (D-0081) and applies the profile's overlays (D-0119).
                 loaderEnv(server) + EnvVar(PodEnv.PROFILE_ID, profile.id, null),
-            ).withResources(SIDECAR_RESOURCES)
+            ).withResources(sidecarMemory(server).resources())
             .withSecurityContext(restricted())
             .withVolumeMounts(
                 mount(DATA_VOLUME, PodLayout.DATA_PATH),
@@ -248,7 +248,7 @@ class PodSpecBuilder(
                     EnvVar(PodEnv.PUSH_ON_SHUTDOWN, (server.groupType == GroupType.STATIC).toString(), null) +
                     seconds(PodEnv.PUSH_TIMEOUT, settings.pushTimeout(server.groupType)) +
                     listOfNotNull(saveInterval(server)),
-            ).withResources(SIDECAR_RESOURCES)
+            ).withResources(sidecarMemory(server).resources())
             .withSecurityContext(restricted())
             .withVolumeMounts(
                 mount(DATA_VOLUME, PodLayout.DATA_PATH),
@@ -329,7 +329,10 @@ class PodSpecBuilder(
     private fun loaderEnv(server: Server): List<EnvVar> =
         identityEnv(server) +
             EnvVar(PodEnv.LOADER_LOG_LEVEL, settings.loaderLogLevel, null) +
-            EnvVar(GO_MEMORY_LIMIT, SIDECAR_HEAP, null)
+            EnvVar(GO_MEMORY_LIMIT, sidecarMemory(server).heap, null)
+
+    /** The names of all parts of a world are in memory, 260,000 for a terabyte (D-0323); only STATIC servers grow so large. */
+    private fun sidecarMemory(server: Server) = if (server.groupType == GroupType.STATIC) SidecarMemory.WORLD else SidecarMemory.TEMPLATE
 
     private fun identityEnv(server: Server): List<EnvVar> =
         listOf(
@@ -399,12 +402,21 @@ class PodSpecBuilder(
 
         // Go's own variable. Several parts of a world are in memory at once, and Go takes more than it needs unless told.
         private const val GO_MEMORY_LIMIT = "GOMEMLIMIT"
-        private const val SIDECAR_HEAP = "200MiB"
+    }
 
-        private val SIDECAR_RESOURCES =
+    /** What the loader and the agent may use, and how much of it Go keeps to by itself. */
+    private enum class SidecarMemory(
+        val limit: String,
+        val heap: String,
+    ) {
+        TEMPLATE("256Mi", "200MiB"),
+        WORLD("512Mi", "400MiB"),
+        ;
+
+        fun resources(): ResourceRequirements =
             ResourceRequirementsBuilder()
                 .withRequests<String, Quantity>(mapOf("memory" to Quantity("64Mi"), "cpu" to Quantity("50m")))
-                .withLimits<String, Quantity>(mapOf("memory" to Quantity("256Mi")))
+                .withLimits<String, Quantity>(mapOf("memory" to Quantity(limit)))
                 .build()
     }
 }

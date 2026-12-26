@@ -100,14 +100,14 @@ spec:
     - name: "OGCLOUD_LOG_LEVEL"
       value: "info"
     - name: "GOMEMLIMIT"
-      value: "200MiB"
+      value: "400MiB"
     - name: "OGCLOUD_PROFILE_ID"
       value: "paper-26.3"
     image: "ghcr.io/jevzo/ogcloud/template-loader:2.0.0"
     name: "template-loader"
     resources:
       limits:
-        memory: "256Mi"
+        memory: "512Mi"
       requests:
         memory: "64Mi"
         cpu: "50m"
@@ -142,7 +142,7 @@ spec:
     - name: "OGCLOUD_LOG_LEVEL"
       value: "info"
     - name: "GOMEMLIMIT"
-      value: "200MiB"
+      value: "400MiB"
     - name: "OGCLOUD_PUSH_ON_SHUTDOWN"
       value: "true"
     - name: "OGCLOUD_PUSH_TIMEOUT"
@@ -153,7 +153,7 @@ spec:
     name: "template-agent"
     resources:
       limits:
-        memory: "256Mi"
+        memory: "512Mi"
       requests:
         memory: "64Mi"
         cpu: "50m"

@@ -503,6 +503,11 @@ same data again and dies again. The rest is for connections and for rewriting it
 {{- div (mul (include "ogcloud.bytes" . | int64) 3) 4 }}
 {{- end -}}
 
+{{/* What a Go process keeps to within a memory limit: four fifths of it, since not all it uses counts towards that. */}}
+{{- define "ogcloud.goMemoryLimit" -}}
+{{- div (mul (include "ogcloud.bytes" . | int64) 4) 5 }}
+{{- end -}}
+
 {{/* A size such as 20Gi in bytes. */}}
 {{- define "ogcloud.bytes" -}}
 {{- $units := dict "Mi" 1048576 "Gi" 1073741824 "Ti" 1099511627776 }}

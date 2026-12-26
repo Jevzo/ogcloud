@@ -418,8 +418,8 @@ backup:
         cpu: 50m
         memory: 64Mi
       limits:
-        # Eight parts of a world are copied at once (D-0323); raise it for worlds of terabytes.
-        memory: 256Mi
+        # Eight parts of a world are copied at once, beside the names of all its parts (D-0323).
+        memory: 512Mi
     # Unset ones keep the command's defaults: logLevel (info), timeout (2h) for one run.
     settings: {}
 
