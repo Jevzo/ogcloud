@@ -108,15 +108,16 @@ class RollingRestart(
         private val label = "phase ${phase + 1}"
 
         fun startPhase(groupIds: List<GroupId>): RollResult {
-            val current =
-                groupIds
-                    .flatMap(servers::listByGroup)
-                    .map { it.value }
-                    .filter { it.state != ServerState.STOPPING }
+            // The pods first: a server that starts meanwhile has its record by the time the records are read.
+            val running = groupIds.flatMap { group -> withPods(group).map { entry(group.value, it) } }
+            val recorded = groupIds.flatMap(servers::listByGroup).map { it.value }
+            val unrecorded = running - recorded.map { entry(it.groupId.value, it.id) }.toSet()
+            val current = recorded.filter { it.state != ServerState.STOPPING }
             val (leaving, staying) = current.partition { options.graceful && it.state == ServerState.DRAINING }
             // They need no replacement; stopping them again keeps the autoscaler from bringing them back afterwards.
             stopEach(leaving.map { it.id })
-            return nextBatch(state + (QUEUE to staying.map { entry(it.groupId.value, it.id) }.joinedList()))
+            val queue = staying.map { entry(it.groupId.value, it.id) } + unrecorded
+            return nextBatch(state + (QUEUE to queue.joinedList()))
         }
 
         /** The replacement ids are saved before any is requested, so a repeated step requests the same servers. */
@@ -155,7 +156,7 @@ class RollingRestart(
             val paused = pending.filter { failures.isPaused(GroupId(groupOf(it))) }
             if (paused.isNotEmpty()) return giveUp(paused, "did not start: they keep failing, so the group is paused")
             val records = pending.associateWith { servers.get(idOf(it))?.value }
-            val gone = pending.filter { records[it] == null }
+            val gone = pending.filter { records[it] == null }.let { it - unrecorded(it).toSet() }
             if (gone.isNotEmpty()) return giveUp(gone, "did not start: they ended before they ran")
             val starting = pending.filterNot { records[it]?.let(::hasRun) == true }
             // What ran once did start, however soon it ends again.
@@ -207,13 +208,16 @@ class RollingRestart(
         /** Those whose record was lost while their pod runs on. The reconciler brings it back, so that they can be stopped. */
         private fun unrecorded(entries: List<String>): List<String> =
             entries.groupBy(::groupOf).flatMap { (group, ofGroup) ->
-                val running =
-                    pods
-                        .unrecorded(GroupId(group), emptySet())
-                        .filter { it.metadata.deletionTimestamp == null }
-                        .mapNotNull(PodObservation::serverId)
+                val running = withPods(GroupId(group))
                 ofGroup.filter { idOf(it) in running }
             }
+
+        /** The servers of [groupId] whose pods run and are to go on, recorded or not. */
+        private fun withPods(groupId: GroupId): List<UUID> =
+            pods
+                .unrecorded(groupId, emptySet())
+                .filter { it.metadata.deletionTimestamp == null }
+                .mapNotNull(PodObservation::serverId)
 
         /** Fetching a large world may take hours, and the deadline sweeper ends a server that does not (D-0323). */
         private fun mayLoad(server: Server) =
@@ -260,7 +264,10 @@ class RollingRestart(
 
         private fun nextBatch(state: Map<String, String>): RollResult {
             // The queue is as old as the phase, and servers that ended since need no replacement any more.
-            val queue = state.list(QUEUE).filter(::needsReplacing)
+            val waiting = state.list(QUEUE)
+            val records = waiting.associateWith { servers.get(idOf(it))?.value }
+            val unrecorded = unrecorded(waiting.filter { records[it] == null })
+            val queue = waiting.filter { records[it]?.let(::needsReplacing) ?: (it in unrecorded) }
             if (queue.isEmpty()) {
                 return RollResult.Running(
                     state.filterKeys { it == BROKEN } + mapOf(PHASE to (phase + 1).toString(), STAGE to START),
@@ -280,8 +287,7 @@ class RollingRestart(
             return running(next, "$label: ${counted(batch.size, "server")} next")
         }
 
-        private fun needsReplacing(entry: String): Boolean {
-            val server = servers.get(idOf(entry))?.value ?: return false
+        private fun needsReplacing(server: Server): Boolean {
             val leaves = options.graceful && server.state == ServerState.DRAINING
             return !leaves && server.state != ServerState.STOPPING && server.state != ServerState.STOPPED
         }
