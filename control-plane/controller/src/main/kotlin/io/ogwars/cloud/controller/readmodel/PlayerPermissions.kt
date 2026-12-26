@@ -26,11 +26,7 @@ class PlayerPermissions(
     }
 
     fun publish(player: Player) {
-        readModels.put(
-            ReadModelKind.PLAYER_PROFILE,
-            player.uuid.toString(),
-            ReadModelMessages.playerProfile(player).toByteArray(),
-        )
+        readModels.writeProfile(ReadModelMessages.playerProfile(player))
         if (updateSession(
                 player,
             )
