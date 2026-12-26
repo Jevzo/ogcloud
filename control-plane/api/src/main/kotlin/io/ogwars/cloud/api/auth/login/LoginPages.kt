@@ -102,11 +102,12 @@ class LoginPages(
         const val ASSETS = "/login/assets/**"
 
         /**
-         * How a refused step comes back to its page: what was entered is wrong, the account has to wait (D-0293), or
-         * the page outlived its login session (D-0220).
+         * How a refused step comes back to its page: what was entered is wrong, the account (D-0293) or the address
+         * has to wait, or the page outlived its login session (D-0220).
          */
         const val REFUSED = "error"
         const val HELD_BACK = "error=wait"
+        const val LIMITED = "error=limited"
         const val EXPIRED = "error=expired"
         const val CONTENT_SECURITY_POLICY = "Content-Security-Policy"
         private const val INDEX = "index.html"

@@ -40,4 +40,6 @@ object JobKinds {
 
     /** Jobs that replace servers; only one runs at a time, the rest wait queued. */
     val EXCLUSIVE = setOf(GROUP_RESTART, NETWORK_RESTART, FORWARDING_ROTATE, BUNDLE_ROLLOUT)
+
+    val ALL = EXCLUSIVE + setOf(GROUP_DELETE, TEMPLATE_IMPORT)
 }

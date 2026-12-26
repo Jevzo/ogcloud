@@ -90,11 +90,10 @@ class JobManagement(
         before: UUID?,
         limit: Int,
     ): Page<Job> {
-        val page = Cursors.page(jobs.list(before, limit + 1), limit) { it.id }
-        return Page(page.items.filter(::visible), page.nextCursor)
+        val permissions = callerPermissions()
+        val visible = JobKinds.ALL.filterTo(mutableSetOf()) { readPermission(it).scope in permissions }
+        return Cursors.page(jobs.list(visible, before, limit + 1), limit) { it.id }
     }
-
-    private fun visible(job: Job) = readPermission(job.kind).scope in callerPermissions()
 
     companion object {
         /** Jobs belong to the area that started them (D-0092). */

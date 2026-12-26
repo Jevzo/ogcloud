@@ -62,9 +62,12 @@ class JobsLogsArtifactsTest(
     fun `jobs are listed newest first in pages`() {
         val ids = (1L..3L).map { UUID(0x0192d2c1_0000_7000L, it) }
         ids.forEach { jobs.create(job(JobState.SUCCEEDED).copy(id = it)) }
+        jobs.create(job(JobState.SUCCEEDED).copy(id = UUID(0x0192d2c1_0000_7000L, 4), kind = "template.import"))
+        val kinds = setOf("group-restart")
 
-        jobs.list(before = null, limit = 2).map { it.id } shouldContainExactly ids.reversed().take(2)
-        jobs.list(before = ids[1], limit = 2).map { it.id } shouldContainExactly listOf(ids[0])
+        jobs.list(kinds, before = null, limit = 2).map { it.id } shouldContainExactly ids.reversed().take(2)
+        jobs.list(kinds, before = ids[1], limit = 2).map { it.id } shouldContainExactly listOf(ids[0])
+        jobs.list(emptySet(), before = null, limit = 2) shouldBe emptyList()
     }
 
     @Test

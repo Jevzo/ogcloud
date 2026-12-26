@@ -175,6 +175,9 @@ class Transfers(
     private fun destination(request: TransferRequest): TransferDestination {
         val given = listOfNotNull(request.serverId, request.groupId, request.kickMessage)
         require(given.size == 1) { "Give exactly one of serverId, groupId and kickMessage" }
+        require(
+            request.routingStrategy == null || request.groupId != null,
+        ) { "routingStrategy picks a server of a groupId" }
         return when {
             request.serverId != null -> {
                 val server = servers.get(request.serverId)

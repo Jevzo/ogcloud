@@ -4,6 +4,7 @@ import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.events.Announcements
 import io.ogwars.cloud.api.web.Requires
+import io.ogwars.cloud.api.web.orLeftOut
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.group.GroupId
@@ -190,7 +191,7 @@ class NpcController(
     @GetMapping
     fun list(
         @RequestParam groupId: String?,
-    ): List<NpcView> = npcs.list(groupId?.let(::GroupId)).map { it.toView() }
+    ): List<NpcView> = npcs.list(groupId.orLeftOut()?.let(::GroupId)).map { it.toView() }
 
     @Requires(ApiPermission.NPCS_READ)
     @GetMapping("/{id}")

@@ -5,6 +5,7 @@ import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.web.Cursors
 import io.ogwars.cloud.api.web.Page
 import io.ogwars.cloud.api.web.Requires
+import io.ogwars.cloud.api.web.orLeftOut
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.session.OnlineFilter
@@ -36,7 +37,7 @@ class ServerController(
     fun list(
         @RequestParam groupId: String?,
         @RequestParam state: ServerState?,
-    ): List<ServerView> = servers.list(groupId?.let(::GroupId), state).map { it.toView() }
+    ): List<ServerView> = servers.list(groupId.orLeftOut()?.let(::GroupId), state).map { it.toView() }
 
     @Requires(ApiPermission.SERVERS_READ)
     @GetMapping("/{id}")

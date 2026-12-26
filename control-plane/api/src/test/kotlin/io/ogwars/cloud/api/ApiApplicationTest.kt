@@ -61,6 +61,34 @@ class ApiApplicationTest(
     }
 
     @Test
+    fun `a body that cannot be read is answered with what is wrong and where`() {
+        listOf(
+            """{"name": "a", "count": 1, "kind": "LEFT", "parts": [{"size": 1}, {"size": 2}]}""" to null,
+            """{"name": "a", "count": 1, "kind": "LEFT", "parts": [{"size": 1}, {}]}""" to
+                "parts[1].size is missing or has the wrong type",
+            """{"name": null, "count": 1, "kind": "LEFT", "parts": []}""" to "name is required",
+            """{"name": "a", "count": 1, "kind": "UP", "parts": []}""" to "kind must be one of LEFT, RIGHT",
+            """{"name": "a", "count": "x", "kind": "LEFT", "parts": []}""" to "count has the wrong type or format",
+            """{"name": "a", "count": -1, "kind": "LEFT", "parts": []}""" to "The body: count must not be negative",
+            "[]" to "The body is missing or has the wrong type",
+            "{\n\"name\": }" to "The body is not valid JSON at line 2",
+            "" to "The request needs a body",
+        ).forEach { (body, problem) ->
+            val answer = oauth.postJson("/api/v1/probes/bodies", token, body)
+            if (problem == null) answer.statusCode() shouldBe OK else oauth.json(answer)["detail"] shouldBe problem
+        }
+    }
+
+    @Test
+    fun `a failure nobody expected is a problem detail too`() {
+        val answer = oauth.getWithToken("/api/v1/probes/broken", token)
+
+        answer.statusCode() shouldBe SERVER_ERROR
+        answer.headers().firstValue("Content-Type").orElse("") shouldBe "application/problem+json"
+        oauth.json(answer) shouldBe mapOf("status" to SERVER_ERROR, "title" to "Internal Server Error")
+    }
+
+    @Test
     fun `forwarded client addresses are honoured only from a trusted proxy`() {
         // The test talks to the API from 127.0.0.1, which is trusted like the Gateway.
         val request =
@@ -102,6 +130,7 @@ class ApiApplicationTest(
     }
 
     private companion object {
+        const val SERVER_ERROR = 500
         const val SERVICE_UNAVAILABLE = 503
         const val OK = 200
         const val ACCEPTED = 202

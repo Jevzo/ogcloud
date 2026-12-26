@@ -10,6 +10,7 @@ import io.ogwars.cloud.domain.group.ScalingPolicy
 import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.DeletedGroup
 import io.ogwars.cloud.domain.store.GroupStore
+import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.domain.store.StaleUpdateException
 import io.ogwars.cloud.domain.store.TemplateVersionStore
 import io.ogwars.cloud.domain.template.TemplateSource
@@ -75,11 +76,12 @@ class GroupStoreTest(
         groups.create(lobby)
 
         groups.restore(lobby.id) shouldBe false
+        val created = groups.find(lobby.id)?.revision ?: error("missing")
         groups.softDelete(lobby.id, NOW) shouldBe true
         groups.softDelete(lobby.id, NOW) shouldBe false
         groups.findAll().shouldBeEmpty()
         groups.deletedBefore(NOW.plusSeconds(1)) shouldContainExactly listOf(lobby.id)
-        groups.findDeleted() shouldContainExactly listOf(DeletedGroup(lobby, NOW))
+        groups.findDeleted() shouldContainExactly listOf(DeletedGroup(Revisioned(lobby, created + 1), NOW))
         groups.allIds() shouldContainExactly setOf(lobby.id)
 
         groups.restore(lobby.id) shouldBe true

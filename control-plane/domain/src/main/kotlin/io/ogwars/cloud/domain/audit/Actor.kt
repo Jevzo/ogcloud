@@ -21,6 +21,8 @@ data class Actor(
     override fun toString(): String = "${type.name.lowercase()}:$id"
 
     companion object {
+        private val FORMS = ActorType.entries.joinToString { "${it.name.lowercase()}:<id>" }
+
         /** Actors that are people, whose ids an erasure replaces (D-0049). */
         val PERSON_TYPES = setOf(ActorType.USER, ActorType.PLAYER)
 
@@ -28,8 +30,9 @@ data class Actor(
 
         /** Reverses [toString], e.g. "user:0192…". */
         fun parse(text: String): Actor {
-            val (type, id) = text.split(':', limit = 2).also { require(it.size == 2) { "Invalid actor '$text'" } }
-            return Actor(ActorType.valueOf(type.uppercase()), id)
+            val type = ActorType.entries.find { it.name.equals(text.substringBefore(':', ""), ignoreCase = true) }
+            requireNotNull(type) { "Invalid actor '$text': it is one of $FORMS" }
+            return Actor(type, text.substringAfter(':'))
         }
     }
 }

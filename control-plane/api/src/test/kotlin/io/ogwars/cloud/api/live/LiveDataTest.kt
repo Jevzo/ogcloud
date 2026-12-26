@@ -190,6 +190,27 @@ class LiveDataTest(
     }
 
     @Test
+    fun `a routing strategy without a group to route in is refused`() {
+        val from = server(group = groupId, id = UUID.randomUUID())
+        val to = server(group = groupId, id = UUID.randomUUID())
+        listOf(from, to).forEach(servers::create)
+        val request =
+            transfer(groupId) + mapOf("serverId" to to.id, "groupId" to null, "routingStrategy" to "BALANCED")
+
+        val refused = oauth.call("POST", "$SERVERS/${from.id}/transfer-all", admin, request)
+
+        refused.statusCode() shouldBe BAD_REQUEST
+        oauth.json(refused)["detail"] shouldBe "routingStrategy picks a server of a groupId"
+    }
+
+    @Test
+    fun `an empty filter filters nothing`() {
+        listOf(SERVERS, "/api/v1/npcs", "/api/v1/logs/scaling", "/api/v1/overview/history").forEach {
+            oauth.call("GET", "$it?groupId=", admin).statusCode() shouldBe OK
+        }
+    }
+
+    @Test
     fun `nobody is moved onto a proxy`() {
         val player = UUID.randomUUID()
         online(player, "Proxied${player.toString().take(6)}")

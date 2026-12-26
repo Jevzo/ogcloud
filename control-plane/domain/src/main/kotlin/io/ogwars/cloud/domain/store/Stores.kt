@@ -23,7 +23,7 @@ import java.util.UUID
 
 /** A soft-deleted group, restorable until its purge (D-0043). */
 data class DeletedGroup(
-    val group: Group,
+    val group: Revisioned<Group>,
     val deletedAt: Instant,
 )
 
@@ -208,8 +208,9 @@ interface JobStore {
     /** Queued and running jobs, oldest first, for a new leader to resume. */
     fun findActive(): List<Job>
 
-    /** Newest first, starting below [before]; ids are UUIDv7, so this is creation order (D-0064). */
+    /** Those of [kinds], newest first, starting below [before]; ids are UUIDv7, so this is creation order (D-0064). */
     fun list(
+        kinds: Set<String>,
         before: UUID?,
         limit: Int,
     ): List<Job>

@@ -10,6 +10,9 @@ data class Page<T>(
     val nextCursor: String?,
 )
 
+/** An empty query parameter filters nothing, as if it were left out. */
+fun String?.orLeftOut(): String? = this?.ifBlank { null }
+
 /** Opaque keyset cursors over a UUID key, so pages stay stable while rows come and go. */
 object Cursors {
     const val DEFAULT_LIMIT = 50

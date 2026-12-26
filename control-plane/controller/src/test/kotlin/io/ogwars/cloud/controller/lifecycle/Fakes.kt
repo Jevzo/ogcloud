@@ -203,7 +203,7 @@ class InMemoryGroupStore(
         deleted.values
             .sortedBy {
                 it.second
-            }.map { DeletedGroup(it.first.value, it.second) }
+            }.map { DeletedGroup(it.first, it.second) }
 
     override fun deletedBefore(cutoff: Instant): List<GroupId> =
         deleted

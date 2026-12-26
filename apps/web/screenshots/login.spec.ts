@@ -9,6 +9,7 @@ const PAGES = [
   ["credentials", "?step=credentials"],
   ["credentials-error", "?step=credentials&error"],
   ["credentials-wait", "?step=credentials&error=wait"],
+  ["credentials-limited", "?step=credentials&error=limited"],
   ["credentials-expired", "?step=credentials&error=expired"],
   ["totp", "?step=totp"],
   ["passkey", "?step=passkey"],
