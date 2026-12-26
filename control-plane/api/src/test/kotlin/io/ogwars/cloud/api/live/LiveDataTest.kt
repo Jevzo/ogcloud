@@ -149,7 +149,9 @@ class LiveDataTest(
         val onServer = oauth.json(oauth.call("GET", "$PLAYERS?serverId=$server&limit=10", admin))
 
         (first["items"] as List<*>).size shouldBe 1
-        (known["items"] as List<*>).map { (it as Map<*, *>)["uuid"] } shouldContainExactly listOf(ids[1].toString())
+        val knownPlayer = (known["items"] as List<*>).single() as Map<*, *>
+        knownPlayer["uuid"] shouldBe ids[1].toString()
+        (knownPlayer["session"] as Map<*, *>)["serverId"] shouldBe server.toString()
         // Online players are searched by name too, ignoring case (D-0223).
         (searched["items"] as List<*>).map { (it as Map<*, *>)["uuid"] } shouldContainExactly
             listOf(ids[2].toString())

@@ -135,7 +135,11 @@ class LivePlayers(
         namePrefix: String?,
         after: UUID?,
         limit: Int,
-    ): Page<Player> = Cursors.page(players.list(namePrefix, after, limit + 1), limit) { it.uuid }
+    ): Page<Pair<Player, PlayerSession?>> {
+        val page = Cursors.page(players.list(namePrefix, after, limit + 1), limit) { it.uuid }
+        val online = sessions.findAll(page.items.map { it.uuid })
+        return Page(page.items.map { it to online[it.uuid] }, page.nextCursor)
+    }
 
     fun get(uuid: UUID): Pair<Player, PlayerSession?> {
         val player = players.find(uuid) ?: throw NoSuchElementException("Player $uuid was never seen")

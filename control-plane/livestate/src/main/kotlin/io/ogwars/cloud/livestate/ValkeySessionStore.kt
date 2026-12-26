@@ -42,6 +42,9 @@ class ValkeySessionStore(
             Revisioned(RecordCodec.decodeSession(ValkeyKeys.session(playerUuid), data), revision)
         }
 
+    override fun findAll(playerUuids: Collection<UUID>): Map<UUID, PlayerSession> =
+        readable(playerUuids).associateBy { it.playerUuid }
+
     override fun findByName(name: String): Revisioned<PlayerSession>? =
         valkey
             .sync()
@@ -109,13 +112,17 @@ class ValkeySessionStore(
         val sessions = mutableListOf<PlayerSession>()
         // Fetched in chunks, so a few expired sessions do not shorten the page.
         for (chunk in candidates.chunked(limit)) {
-            val keys = chunk.map(ValkeyKeys::session)
-            valkey.readRecords(keys).zip(keys).forEach { (record, key) ->
-                val session = record?.let { log.skipUnreadable(key) { RecordCodec.decodeSession(key, it.second) } }
-                if (session != null && sessions.size < limit && filter.keeps(session)) sessions += session
-            }
+            sessions += readable(chunk).filter(filter::keeps).take(limit - sessions.size)
             if (sessions.size == limit) break
         }
         return sessions
+    }
+
+    private fun readable(playerUuids: Collection<UUID>): List<PlayerSession> {
+        val keys = playerUuids.map(ValkeyKeys::session)
+        if (keys.isEmpty()) return emptyList()
+        return valkey.readRecords(keys).zip(keys).mapNotNull { (record, key) ->
+            record?.let { log.skipUnreadable(key) { RecordCodec.decodeSession(key, it.second) } }
+        }
     }
 }

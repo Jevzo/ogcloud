@@ -154,7 +154,7 @@ class PlayerController(
         @RequestParam limit: Int?,
     ): Page<PlayerView> {
         val page = players.known(name, cursor?.let(Cursors::decode), Cursors.limit(limit))
-        return Page(page.items.map { it.toView(session = null) }, page.nextCursor)
+        return Page(page.items.map { (player, session) -> player.toView(session) }, page.nextCursor)
     }
 
     @Requires(ApiPermission.PLAYERS_READ)

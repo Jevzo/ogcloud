@@ -53,6 +53,9 @@ interface SessionStore {
 
     fun get(playerUuid: UUID): Revisioned<PlayerSession>?
 
+    /** The sessions of those among [playerUuids] who are online. */
+    fun findAll(playerUuids: Collection<UUID>): Map<UUID, PlayerSession>
+
     fun findByName(name: String): Revisioned<PlayerSession>?
 
     fun compareAndSet(

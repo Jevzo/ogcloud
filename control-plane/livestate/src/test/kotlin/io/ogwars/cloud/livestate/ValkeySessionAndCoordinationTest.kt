@@ -158,6 +158,14 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
     }
 
     @Test
+    fun `the sessions of several players are read at once, without those who are offline`() {
+        sessions.put(session(alice, "Alice"))
+
+        sessions.findAll(listOf(alice, bob)).mapValues { it.value.playerName } shouldBe mapOf(alice to "Alice")
+        sessions.findAll(emptyList()) shouldBe emptyMap()
+    }
+
+    @Test
     fun `online players are found by a name prefix, ignoring case, in pages`() {
         val alfred = UUID(1, 4)
         listOf(session(alice, "Alice"), session(bob, "Bob"), session(alfred, "Alfred")).forEach(sessions::put)

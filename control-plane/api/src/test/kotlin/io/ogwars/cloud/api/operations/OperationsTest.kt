@@ -15,6 +15,7 @@ import io.ogwars.cloud.domain.problem.PlatformProblem
 import io.ogwars.cloud.domain.scaling.ScalingAction
 import io.ogwars.cloud.domain.scaling.ScalingLogEntry
 import io.ogwars.cloud.domain.scaling.ScalingReason
+import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.server.server
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.LoadHistoryStore
@@ -217,6 +218,25 @@ class OperationsTest(
                 ?.scaling
                 ?.playersPerServer
         (overview["serversByState"] as Map<*, *>).keys shouldContain "RUNNING"
+    }
+
+    @Test
+    fun `players on servers that are being replaced fit the capacity`() {
+        val groupId = newGroup()
+        listOf(ServerState.DRAINING, ServerState.STOPPING, ServerState.STARTING).forEach { state ->
+            servers.create(server(state, group = groupId, id = UUID.randomUUID()))
+        }
+
+        val overview = oauth.json(oauth.call("GET", OVERVIEW, admin))
+
+        val perServer =
+            groups
+                .find(GroupId(groupId))
+                ?.value
+                ?.scaling
+                ?.playersPerServer ?: 0
+        val row = (overview["groups"] as List<*>).map { it as Map<*, *> }.single { it["id"] == groupId }
+        row["capacity"] shouldBe 2 * perServer
     }
 
     @Test
