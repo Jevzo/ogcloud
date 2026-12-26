@@ -142,6 +142,7 @@ It comes to Maven Central as `io.ogwars.cloud:ogcloud-sdk` with 2.0. Until then,
 - [x] Folia, Fabric and NeoForge servers
 - [x] Modpack import from Modrinth and CurseForge server packs
 - [x] Bedrock players, tested with an automated client
+- [x] World saves that send only what changed, every 30 minutes while a server runs
 
 **In progress**
 - [ ] Bedrock with a real device and Xbox sign-in
