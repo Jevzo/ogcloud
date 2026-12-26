@@ -677,11 +677,6 @@ spec:
           name: ogcloud.live.channel
           patternType: literal
         operations: [Read, Describe]
-      - resource:
-          type: group
-          name: ogcloud-gateway
-          patternType: prefix
-        operations: [Read]
 ---
 apiVersion: kafka.strimzi.io/v1
 kind: KafkaUser
@@ -711,8 +706,3 @@ spec:
           name: ogcloud.node.broadcast
           patternType: literal
         operations: [Read, Describe]
-      - resource:
-          type: group
-          name: ogcloud-loadbalancer
-          patternType: prefix
-        operations: [Read]

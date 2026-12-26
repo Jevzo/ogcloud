@@ -12,7 +12,8 @@ import (
 var update = flag.Bool("update", false, "rewrite golden files")
 
 func TestRenderersMatchGoldenFiles(t *testing.T) {
-	topics := resolveFixture(t)
+	catalog := parseFixture(t)
+	topics := catalog.Resolve()
 	goSource, err := RenderGo("topics", topics)
 	if err != nil {
 		t.Fatalf("RenderGo: %v", err)
@@ -24,7 +25,7 @@ func TestRenderersMatchGoldenFiles(t *testing.T) {
 	}{
 		{"topics.go.golden", goSource},
 		{"KafkaTopics.kt.golden", RenderKotlin("io.ogwars.cloud.messaging", topics)},
-		{"strimzi.yaml.golden", RenderStrimzi(topics)},
+		{"strimzi.yaml.golden", RenderStrimzi(topics, catalog.ConsumerGroups)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.golden, func(t *testing.T) {
@@ -46,7 +47,7 @@ func TestRenderersMatchGoldenFiles(t *testing.T) {
 }
 
 func TestResolveAppliesDefaultsAndExpandsDeadLetters(t *testing.T) {
-	topics := resolveFixture(t)
+	topics := parseFixture(t).Resolve()
 
 	if len(topics) != 3 {
 		t.Fatalf("got %d topics, want 3", len(topics))
@@ -80,6 +81,7 @@ func TestResolveRejectsInvalidCatalogs(t *testing.T) {
 		{"bad service", valid + "  - {name: ogcloud.a, " + msg + "key: id, producers: [Api], consumers: [b]}", `service "Api"`},
 		{"bad message", valid + "  - {name: ogcloud.a, message: ServerCommand, key: id, producers: [a], consumers: [b]}", "fully qualified Protobuf message"},
 		{"no defaults", "topics:\n  - {name: ogcloud.a, " + msg + "key: id, producers: [a], consumers: [b]}", "defaults.partitions must be positive"},
+		{"idle consumer group", "consumerGroups: [a]\n" + valid + "  - {name: ogcloud.a, " + msg + "key: id, producers: [a], consumers: [b]}", "a consumes no topic"},
 		{"dlt without retention", "defaults: {partitions: 3, retention: 1d}\ntopics:\n  - {name: ogcloud.a, " + msg + "key: id, producers: [a], consumers: [b], deadLetter: true}", "deadLetterRetention must be positive"},
 	}
 	for _, tt := range tests {
@@ -125,7 +127,7 @@ func TestParseRetention(t *testing.T) {
 	}
 }
 
-func resolveFixture(t *testing.T) []Topic {
+func parseFixture(t *testing.T) Catalog {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("testdata", "topics.yaml"))
 	if err != nil {
@@ -138,5 +140,5 @@ func resolveFixture(t *testing.T) []Topic {
 	if err := catalog.Validate(); err != nil {
 		t.Fatalf("Validate: %v", err)
 	}
-	return catalog.Resolve()
+	return catalog
 }

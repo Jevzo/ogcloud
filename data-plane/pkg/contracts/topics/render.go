@@ -63,8 +63,9 @@ func deadLettered(topics []Topic) []string {
 }
 
 // RenderStrimzi writes a Helm template with one KafkaTopic per topic and one KafkaUser per
-// service, whose ACLs allow exactly the topics it produces to or consumes from.
-func RenderStrimzi(topics []Topic) []byte {
+// service, whose ACLs allow exactly the topics it produces to or consumes from, and consumer groups
+// only to the services that use them.
+func RenderStrimzi(topics []Topic, consumerGroups []string) []byte {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s\n", generatedHeader)
 	partitions := 0
@@ -91,12 +92,12 @@ spec:
 `, topic.Name, topic.Name, topic.Partitions, topic.Retention.Milliseconds())
 	}
 	for _, service := range services(topics) {
-		writeUser(&b, service, topics)
+		writeUser(&b, service, topics, slices.Contains(consumerGroups, service))
 	}
 	return []byte(b.String())
 }
 
-func writeUser(b *strings.Builder, service string, topics []Topic) {
+func writeUser(b *strings.Builder, service string, topics []Topic, consumerGroups bool) {
 	fmt.Fprintf(b, `---
 apiVersion: kafka.strimzi.io/v1
 kind: KafkaUser
@@ -125,8 +126,8 @@ spec:
 			writeACL(b, "topic", topic.Name, "literal", "Read", "Describe")
 		}
 	}
-	if consumesAny(service, topics) {
-		// Prefix match: replicas use per-pod groups (ogcloud-<service>-<pod>) for broadcast topics.
+	if consumerGroups {
+		// Prefix match: a service has one group per topic, and the API one per replica for its live events.
 		writeACL(b, "group", "ogcloud-"+service, "prefix", "Read")
 	}
 }
@@ -148,10 +149,6 @@ func services(topics []Topic) []string {
 	}
 	slices.Sort(all)
 	return slices.Compact(all)
-}
-
-func consumesAny(service string, topics []Topic) bool {
-	return slices.ContainsFunc(topics, func(t Topic) bool { return slices.Contains(t.Consumers, service) })
 }
 
 func nameParts(name string) []string {

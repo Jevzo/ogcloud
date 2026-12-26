@@ -6,6 +6,9 @@ defaults:
   retention: 7d
   deadLetterRetention: 14d
 
+# Services that read through consumer groups. Each replica of the others reads every record from its own start on.
+consumerGroups: [api, controller]
+
 topics:
   # The controller runs every command except push_template, which the gateway holding the
   # server's template agent delivers (D-0081).

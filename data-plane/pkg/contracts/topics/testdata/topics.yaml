@@ -2,6 +2,7 @@ defaults:
   partitions: 12
   retention: 7d
   deadLetterRetention: 14d
+consumerGroups: [controller]
 topics:
   - name: ogcloud.server.lifecycle
     message: ogcloud.events.v1.ServerLifecycleChanged

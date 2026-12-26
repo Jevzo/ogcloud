@@ -100,7 +100,7 @@ func runTopics(args []string) error {
 		}
 	}
 	if *strimziOut != "" {
-		if err := write(*strimziOut, topics.RenderStrimzi(resolved)); err != nil {
+		if err := write(*strimziOut, topics.RenderStrimzi(resolved, catalog.ConsumerGroups)); err != nil {
 			return err
 		}
 	}

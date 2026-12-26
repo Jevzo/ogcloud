@@ -110,11 +110,6 @@ spec:
           name: ogcloud.player.connect
           patternType: literal
         operations: [Write, Describe]
-      - resource:
-          type: group
-          name: ogcloud-gateway
-          patternType: prefix
-        operations: [Read]
 ---
 apiVersion: kafka.strimzi.io/v1
 kind: KafkaUser
@@ -139,8 +134,3 @@ spec:
           name: ogcloud.server.lifecycle
           patternType: literal
         operations: [Read, Describe]
-      - resource:
-          type: group
-          name: ogcloud-loadbalancer
-          patternType: prefix
-        operations: [Read]

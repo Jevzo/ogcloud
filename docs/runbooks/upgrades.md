@@ -150,6 +150,9 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
 This step changes more than most, and there is no way back from it: the older release's chart cannot restore to the moment
 before its migrations ran (D-0336).
 
+Upgrade to 2.0.0-alpha.13 first and to a later release from there. Later ones take away Kafka rights and database columns that
+the pods of 2.0.0-alpha.12 still use until they are replaced.
+
 ### Before it
 
 - The chart refuses values it does not know, which it ignored before, and times in `retention` without a unit. The switches

@@ -23,7 +23,9 @@ var (
 // Catalog is the parsed topics.yaml.
 type Catalog struct {
 	Defaults Defaults `yaml:"defaults"`
-	Topics   []Spec   `yaml:"topics"`
+	// ConsumerGroups are the services that read with consumer groups; only they get the right to.
+	ConsumerGroups []string `yaml:"consumerGroups"`
+	Topics         []Spec   `yaml:"topics"`
 }
 
 // Defaults apply to every topic that does not set its own value.
@@ -109,6 +111,11 @@ func (c Catalog) Validate() error {
 	seen := map[string]bool{}
 	for i, spec := range c.Topics {
 		problems = append(problems, spec.validate(i, seen)...)
+	}
+	for _, service := range c.ConsumerGroups {
+		if !slices.ContainsFunc(c.Topics, func(s Spec) bool { return slices.Contains(s.Consumers, service) }) {
+			problems = append(problems, fmt.Errorf("consumerGroups: %s consumes no topic", service))
+		}
 	}
 	return errors.Join(problems...)
 }
