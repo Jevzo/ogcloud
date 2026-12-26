@@ -1,25 +1,17 @@
 import {
   getNetworkGetQueryKey,
   getOverviewGetQueryKey,
-  useNetworkGetHook,
-  useNetworkUpdateHook,
+  useNetworkSetMaintenanceHook,
 } from "@ogcloud/api-client/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invalidatePaths } from "../../queries.ts";
 
-/** Turns network maintenance on or off, writing against the settings' current version (D-0069). */
+/** Turns network maintenance on or off and leaves every other setting alone (D-0331). */
 export function useNetworkMaintenance() {
-  const read = useNetworkGetHook();
-  const update = useNetworkUpdateHook();
+  const setMaintenance = useNetworkSetMaintenanceHook();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (maintenance: boolean) => {
-      const { data } = await read();
-      await update({
-        settings: { ...data.settings, maintenance },
-        version: data.version,
-      });
-    },
+    mutationFn: (enabled: boolean) => setMaintenance({ enabled }),
     onSettled: () =>
       invalidatePaths(client, [
         getNetworkGetQueryKey()[0],

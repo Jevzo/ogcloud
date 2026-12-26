@@ -103,6 +103,14 @@ class InMemoryPlayerStore : PlayerStore {
         .sortedBy { it.uuid }
         .take(limit)
 
+    override fun search(
+        namePrefix: String,
+        limit: Int,
+    ) = players.values
+        .filter { it.name.startsWith(namePrefix, ignoreCase = true) }
+        .sortedWith(compareBy({ !it.name.equals(namePrefix, ignoreCase = true) }, { -it.lastSeenAt.toEpochMilli() }))
+        .take(limit)
+
     override fun recordSeen(
         uuid: UUID,
         name: String,

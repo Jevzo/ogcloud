@@ -7,6 +7,7 @@ import io.ogwars.cloud.domain.common.KubernetesQuantity
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.GroupType
+import io.ogwars.cloud.domain.group.JvmFlags
 import io.ogwars.cloud.domain.job.Job
 import io.ogwars.cloud.domain.job.JobKinds
 import io.ogwars.cloud.domain.runtime.ProfileRole
@@ -26,6 +27,8 @@ import java.time.Clock
 data class GroupProperties(
     /** Custom server images must start with one of these; the controller enforces the same list. */
     val allowedImagePrefixes: List<String> = emptyList(),
+    /** The Secrets such an image may be pulled with, enforced by the controller too. */
+    val allowedPullSecrets: Set<String> = emptySet(),
 )
 
 /** Groups: committed to PostgreSQL, then announced for the controller's read models (D-0100). */
@@ -70,12 +73,15 @@ class GroupManagement(
         return get(id)
     }
 
-    /** Turns a group's maintenance on or off, e.g. for an in-game admin (D-0132); other edits meanwhile stay. */
+    /**
+     * Turns only a group's maintenance on or off (D-0132, D-0331). Its other settings are not checked again, so a
+     * group saved under older rules can still be closed and opened, and other edits meanwhile stay.
+     */
     fun setMaintenance(
         actor: Actor,
         id: GroupId,
         enabled: Boolean,
-    ) {
+    ): Revisioned<Group> {
         retryOnStale(MAINTENANCE_ATTEMPTS) {
             val current = get(id)
             if (current.value.maintenance != enabled) {
@@ -83,6 +89,7 @@ class GroupManagement(
                 announcements.group(actor, id)
             }
         } ?: throw ConflictException("Group $id kept changing; try again")
+        return get(id)
     }
 
     /**
@@ -145,7 +152,11 @@ class GroupManagement(
             require(properties.allowedImagePrefixes.any(override.image::startsWith)) {
                 "Image ${override.image} is not allowed; allowed prefixes: ${properties.allowedImagePrefixes}"
             }
+            require(override.pullSecretRef == null || override.pullSecretRef in properties.allowedPullSecrets) {
+                "Pull secret ${override.pullSecretRef} is not allowed; allowed secrets: ${properties.allowedPullSecrets}"
+            }
         }
+        JvmFlags.check(group.jvmFlags)
         val memoryLimit = checkResources(group)
         // Stored groups below a minimum still load; only new settings must meet it (D-0177).
         profile.minimumMemoryBytes?.let { minimum ->

@@ -30,7 +30,7 @@ class SessionScopeTest(
     private val testUsers = TestUsers(users, passwords)
 
     @Test
-    fun `API calls carrying the session cookie leave the login session as it was`() {
+    fun `API calls and token requests carrying the session cookie leave the login session as it was`() {
         val user = testUsers.create()
         val verifier = "verifier-${UUID.randomUUID()}-${UUID.randomUUID()}"
         val browser = oauth.signInBrowser(FirstPartyClients.WEB, CALLBACK, user.username, TestUsers.PASSWORD, verifier)
@@ -38,6 +38,8 @@ class SessionScopeTest(
         val before = sessions.findById(browser.sessionId)?.lastAccessedTime.shouldNotBeNull()
 
         browser.call("/api/v1/me", token.accessToken).statusCode() shouldBe OK
+        val refreshed = browser.refresh(token.refreshToken.shouldNotBeNull())
+        browser.revoke(oauth.tokens(refreshed).refreshToken.shouldNotBeNull()).statusCode() shouldBe OK
 
         sessions.findById(browser.sessionId)?.lastAccessedTime shouldBe before
     }

@@ -5,28 +5,38 @@ import io.ogwars.cloud.api.auth.mfa.EnrollmentGate
 import io.ogwars.cloud.api.auth.mfa.MfaEndpoints
 import io.ogwars.cloud.api.auth.mfa.MfaGate
 import io.ogwars.cloud.api.auth.mfa.MfaRequirements
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
+import org.springframework.cache.support.NoOpCache
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.core.annotation.Order
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
+import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.config.Customizer
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configurers.oauth2.server.authorization.OAuth2AuthorizationServerConfigurer
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.oauth2.core.OAuth2Token
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationServerMetadataClaimNames
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2RefreshTokenAuthenticationProvider
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2TokenSingleUseRegistry
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.access.AccessDeniedHandlerImpl
 import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler
 import org.springframework.security.web.authentication.HttpMessageConverterAuthenticationSuccessHandler
+import org.springframework.security.web.authentication.HttpStatusEntryPoint
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler
 import org.springframework.security.web.context.SecurityContextHolderFilter
+import org.springframework.security.web.csrf.CsrfException
 import org.springframework.security.web.savedrequest.CookieRequestCache
 import org.springframework.security.web.savedrequest.RequestCache
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
@@ -34,7 +44,10 @@ import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher
 import org.springframework.security.web.util.matcher.OrRequestMatcher
 import org.springframework.security.web.webauthn.authentication.WebAuthnAuthenticationFilter
 
-/** Three chains: the authorization server, the bearer-token API, and the login pages (D-0098, D-0083). */
+/**
+ * Three chains: the authorization server, the bearer-token API, and the login pages (D-0098, D-0083); one more in front
+ * turns off what Spring serves and nobody uses.
+ */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
     /**
@@ -55,6 +68,25 @@ class SecurityConfiguration {
         }
     }
 
+    /** None of OgCloud's clients uses them, and each checks a client's secret for whoever asks. */
+    @Bean
+    @Order(0)
+    fun unusedEndpoints(
+        http: HttpSecurity,
+        settings: AuthorizationServerSettings,
+    ): SecurityFilterChain =
+        http
+            .securityMatcher(
+                settings.tokenIntrospectionEndpoint,
+                settings.pushedAuthorizationRequestEndpoint,
+                settings.deviceAuthorizationEndpoint,
+                settings.deviceVerificationEndpoint,
+            ).authorizeHttpRequests { it.anyRequest().denyAll() }
+            .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
+            .csrf { it.disable() }
+            .exceptionHandling { it.authenticationEntryPoint(HttpStatusEntryPoint(HttpStatus.NOT_FOUND)) }
+            .build()
+
     @Bean
     @Order(1)
     fun authorizationServerChain(
@@ -72,7 +104,24 @@ class SecurityConfiguration {
             .securityMatcher(authorizationServer.endpointsMatcher)
             .with(authorizationServer) { server ->
                 server.tokenGenerator(tokens)
-                server.oidc(Customizer.withDefaults())
+                server.oidc { oidc ->
+                    oidc.providerConfigurationEndpoint { endpoint ->
+                        endpoint.providerConfigurationCustomizer { it.claims(::withoutUnusedEndpoints) }
+                    }
+                }
+                server.authorizationServerMetadataEndpoint { endpoint ->
+                    endpoint.authorizationServerMetadataCustomizer { it.claims(::withoutUnusedEndpoints) }
+                }
+                server.tokenEndpoint { endpoint ->
+                    endpoint.authenticationProviders { providers ->
+                        // Spring's own guard against reuse ends a login whose token is presented twice at once, which a
+                        // reloaded page does; RefreshTokenRotation decides instead, with its grace (D-0312).
+                        providers
+                            .filterIsInstance<OAuth2RefreshTokenAuthenticationProvider>()
+                            .single()
+                            .setTokenSingleUseRegistry(OAuth2TokenSingleUseRegistry(NoOpCache("refresh-tokens")))
+                    }
+                }
                 server.clientAuthentication { authentication ->
                     authentication.authenticationConverter(
                         PublicClientTokenRequests(
@@ -121,7 +170,6 @@ class SecurityConfiguration {
     @Order(3)
     fun loginChain(
         http: HttpSecurity,
-        properties: AuthProperties,
         mfa: MfaRequirements,
         resumed: RequestCache,
     ): SecurityFilterChain {
@@ -152,19 +200,20 @@ class SecurityConfiguration {
                 MfaGate(paths.matcher(HttpMethod.GET, LoginPages.ADD_PASSKEY_PAGE), mfa, resumed),
                 SecurityContextHolderFilter::class.java,
             ).formLogin { it.loginPage(LoginPages.LOGIN_PAGE).failureHandler(backToTheLoginPage()).permitAll() }
+            .exceptionHandling { it.accessDeniedHandler(::expiredPage) }
             // Spring's /logout reaches the web app, not the API (D-0098); the dashboard posts this one (D-0227).
             .logout {
                 it.logoutRequestMatcher(paths.matcher(HttpMethod.POST, LoginPages.LOGOUT_PATH))
                 it.logoutSuccessHandler(HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT))
             }
-            // Passkeys belong to the public origin (D-0085, D-0098); the login pages register them (D-0212).
-            .webAuthn {
-                it.rpName(RELYING_PARTY)
-                it.rpId(properties.issuer.host)
-                it.allowedOrigins(properties.issuer.toString())
-                it.disableDefaultRegistrationPage(true)
-            }.build()
+            // The login pages register passkeys (D-0212).
+            .webAuthn { it.disableDefaultRegistrationPage(true) }
+            .build()
             .also { chain -> resumeAfterPasskeys(chain, resumed) }
+    }
+
+    private fun withoutUnusedEndpoints(claims: MutableMap<String, Any>) {
+        claims.keys.removeAll { name -> UNUSED_ENDPOINTS.any(name::startsWith) }
     }
 
     /** Spring's passkey sign-in looks for the resumed request in the session, whatever the chain uses. */
@@ -183,6 +232,17 @@ class SecurityConfiguration {
             )
         }
 
+    /** A page's form whose token is no longer good starts over; its scripts get the status and read a new token. */
+    private fun expiredPage(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+        denied: AccessDeniedException,
+    ) = if (denied is CsrfException && FORMS.matches(request)) {
+        response.sendRedirect("${LoginPages.LOGIN_PAGE}?${LoginPages.EXPIRED}")
+    } else {
+        REFUSAL.handle(request, response, denied)
+    }
+
     /** The access token's permissions become authorities without a prefix, e.g. `groups:write` (D-0092). */
     @Bean
     fun jwtAuthenticationConverter(): JwtAuthenticationConverter =
@@ -197,6 +257,15 @@ class SecurityConfiguration {
 
     private companion object {
         const val API_PATHS = "/api"
-        const val RELYING_PARTY = "OgCloud"
+        val REFUSAL = AccessDeniedHandlerImpl()
+
+        // Browsers name HTML when they send a form; a script that names nothing takes anything.
+        val FORMS = MediaTypeRequestMatcher(MediaType.TEXT_HTML).apply { setIgnoredMediaTypes(setOf(MediaType.ALL)) }
+        val UNUSED_ENDPOINTS =
+            listOf(
+                OAuth2AuthorizationServerMetadataClaimNames.INTROSPECTION_ENDPOINT,
+                OAuth2AuthorizationServerMetadataClaimNames.PUSHED_AUTHORIZATION_REQUEST_ENDPOINT,
+                OAuth2AuthorizationServerMetadataClaimNames.DEVICE_AUTHORIZATION_ENDPOINT,
+            )
     }
 }

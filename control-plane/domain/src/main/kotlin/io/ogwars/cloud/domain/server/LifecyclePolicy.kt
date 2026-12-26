@@ -109,34 +109,47 @@ class LifecyclePolicy(
         }
     }
 
-    /** v1 behaviour: an empty server, or a group without drain timeout, stops at once. */
+    /** An empty server, or one of a group without drain timeout, stops at once; a draining one goes on draining. */
     fun drainAction(
         server: Server,
         group: Group,
     ): DrainAction =
         when {
+            server.state == ServerState.DRAINING -> DrainAction.DRAIN
             server.state != ServerState.RUNNING -> DrainAction.IGNORE
             server.players == 0 || group.drainTimeout.isZero -> DrainAction.STOP_NOW
-            else -> DrainAction.START_DRAINING
+            else -> DrainAction.DRAIN
         }
 
     /** A graceful stop drains running servers and stops ones that never got players. */
     fun gracefulStopAction(server: Server): GracefulStopAction =
         when {
-            server.state == ServerState.RUNNING -> GracefulStopAction.DRAIN
+            server.state == ServerState.RUNNING || server.state == ServerState.DRAINING -> GracefulStopAction.DRAIN
             server.state.isPending -> GracefulStopAction.STOP_NOW
             else -> GracefulStopAction.IGNORE
         }
 
+    /** What a reported game state does; one that comes too early arrives again with every heartbeat. */
     fun gameStateAction(
         server: Server,
         newState: GameState,
-    ): GameStateAction =
-        when {
-            server.groupType != GroupType.DYNAMIC || server.state != ServerState.RUNNING -> GameStateAction.IGNORE
-            newState == GameState.ENDING -> GameStateAction.END_GAME
-            else -> GameStateAction.UPDATE
+    ): GameStateAction {
+        val live = server.state == ServerState.RUNNING || server.state == ServerState.DRAINING
+        return when {
+            server.groupType != GroupType.DYNAMIC -> GameStateAction.IGNORE
+            newState == GameState.ENDING -> if (live) GameStateAction.END_GAME else GameStateAction.IGNORE
+            live || server.state == ServerState.STARTING -> GameStateAction.UPDATE
+            else -> GameStateAction.IGNORE
         }
+    }
+
+    /** Whether a heartbeat's game state asks for more than the record shows; a RUNNING server never got its end. */
+    fun isNews(
+        server: Server,
+        reported: GameState,
+    ): Boolean =
+        gameStateAction(server, reported) != GameStateAction.IGNORE &&
+            (reported != server.gameState || (reported == GameState.ENDING && server.state == ServerState.RUNNING))
 
     fun transferTarget(
         server: Server,
@@ -219,7 +232,7 @@ class LifecyclePolicy(
         }
 }
 
-enum class DrainAction { IGNORE, STOP_NOW, START_DRAINING }
+enum class DrainAction { IGNORE, STOP_NOW, DRAIN }
 
 enum class GracefulStopAction { IGNORE, DRAIN, STOP_NOW }
 

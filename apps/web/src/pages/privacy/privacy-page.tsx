@@ -102,7 +102,7 @@ function FindCard({ privacy }: { privacy: Privacy }) {
               detail: user.email,
             }));
   const search = kind === "player" ? players : users;
-  const failure = needle === "" ? undefined : loadFailure(search);
+  const failure = needle === "" ? undefined : loadFailure(search, t);
   const label =
     kind === "player" ? t("privacy.findPlayer") : t("privacy.findUser");
 
@@ -217,7 +217,7 @@ function RecentCard() {
       empty={t("privacy.recent.empty")}
       section="audit"
       loading={audit.isPending}
-      failure={loadFailure(audit)}
+      failure={loadFailure(audit, t)}
     >
       {entries.map((entry) => (
         <RecentItem key={entry.id} entry={entry} />

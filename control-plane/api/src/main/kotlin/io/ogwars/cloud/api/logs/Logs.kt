@@ -28,7 +28,7 @@ data class AuditEntryView(
     val action: String,
     val targetType: String,
     val targetId: String,
-    val summary: String,
+    /** The changed fields, or what a command or a move said beside its target (D-0330). */
     val metadata: Map<String, String>,
 )
 
@@ -39,13 +39,11 @@ data class ScalingLogView(
     val action: ScalingAction,
     val serverId: UUID?,
     val reason: ScalingReason,
-    val details: String,
 )
 
-fun ScalingLogEntry.toView() = ScalingLogView(id, occurredAt, groupId.value, action, serverId, reason, details)
+fun ScalingLogEntry.toView() = ScalingLogView(id, occurredAt, groupId.value, action, serverId, reason)
 
-fun AuditEntry.toView() =
-    AuditEntryView(id, occurredAt, actor.toString(), action, targetType, targetId, summary, metadata)
+fun AuditEntry.toView() = AuditEntryView(id, occurredAt, actor.toString(), action, targetType, targetId, metadata)
 
 /** The audit and scaling logs, newest first (D-0104); retention trims them (D-0043). */
 @RestController

@@ -1,4 +1,5 @@
 import type { LoginCsrf } from "@ogcloud/api-client";
+import { HttpStatus } from "../http.ts";
 
 // Spring Security's WebAuthn endpoints (D-0085) and the JSON they exchange, as its own login script sends it.
 const AUTHENTICATE_OPTIONS = "/webauthn/authenticate/options";
@@ -38,8 +39,9 @@ async function post<T>(
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   if (!response.ok) {
+    // Spring refuses a form token whose login session is over with a 403.
     throw new PasskeyError(
-      "unreachable",
+      response.status === HttpStatus.FORBIDDEN ? "expired" : "unreachable",
       `${path} answered ${response.status}`,
     );
   }
@@ -47,7 +49,8 @@ async function post<T>(
 }
 
 /** Why a passkey step failed, in words the login catalog has (D-0050). */
-export type PasskeyProblem = "cancelled" | "exists" | "refused" | "unreachable";
+export type PasskeyProblem =
+  "cancelled" | "exists" | "expired" | "refused" | "unreachable";
 
 export class PasskeyError extends Error {
   readonly problem: PasskeyProblem;

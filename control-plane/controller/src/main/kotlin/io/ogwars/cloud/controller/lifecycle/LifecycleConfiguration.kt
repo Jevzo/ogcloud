@@ -17,7 +17,8 @@ class LifecycleConfiguration {
     fun lifecyclePolicy(properties: LifecycleProperties) = LifecyclePolicy(properties.timeouts)
 
     @Bean
-    fun crashLoopPolicy(properties: LifecycleProperties) = CrashLoopPolicy(properties.crashLoop)
+    fun crashLoopPolicy(properties: LifecycleProperties) =
+        CrashLoopPolicy(properties.crashLoop, properties.crashLoop.windowFor(properties.timeouts.starting))
 
     @Bean
     fun autoscaler() = Autoscaler()

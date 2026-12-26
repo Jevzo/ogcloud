@@ -33,6 +33,8 @@ const (
 	newBurst         = 20
 	dialTimeout      = 3 * time.Second
 	refreshInterval  = 2 * time.Second
+	// How long players keep their connection through a load balancer that was told to stop (D-0321).
+	drainTimeout = time.Hour
 )
 
 type settings struct {
@@ -40,6 +42,7 @@ type settings struct {
 	trusted []netip.Prefix
 	bedrock bedrockSettings
 	refresh time.Duration
+	drain   time.Duration
 	kafka   kafka.Settings
 	valkey  valkey.Settings
 	options loadbalancer.Options
@@ -69,6 +72,7 @@ func load(env *config.Source) (settings, error) {
 	s := settings{
 		listen:  env.String("OGCLOUD_LB_LISTEN", ":25565"),
 		refresh: env.Duration("OGCLOUD_LB_REFRESH_INTERVAL", refreshInterval),
+		drain:   env.Duration("OGCLOUD_LB_DRAIN_TIMEOUT", drainTimeout),
 		kafka:   kafka.FromConfig(env, clientID, clientTLS),
 		valkey:  valkey.FromConfig(env, clientTLS),
 		options: loadbalancer.Options{
@@ -100,7 +104,27 @@ func load(env *config.Source) (settings, error) {
 	return s, env.Err()
 }
 
+// serve takes new connections until it is told to stop, and lets those it has end by themselves.
 func serve(ctx context.Context, s settings, env service.Env) error {
+	pool := loadbalancer.NewPool()
+	metrics := loadbalancer.NewMetrics(env.Registry)
+	server, err := loadbalancer.NewServer(pool, s.options, metrics, env.Logger, time.Now)
+	if err != nil {
+		return err
+	}
+	if err := s.accept(ctx, server, pool, metrics, env); err != nil {
+		return err
+	}
+	env.Readiness.Set(false)
+	env.Logger.Info("no new connections; waiting for the open ones to end", "longest", s.drain)
+	draining, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.drain)
+	defer cancel()
+	server.Drain(draining)
+	return nil
+}
+
+// accept runs everything that new connections need, until ctx ends or a part of it fails.
+func (s settings) accept(ctx context.Context, server *loadbalancer.Server, pool *loadbalancer.Pool, metrics *loadbalancer.Metrics, env service.Env) error {
 	logger := env.Logger
 	s.kafka.Logger, s.valkey.Logger = logger, logger
 	store, err := valkey.Connect(s.valkey)
@@ -112,20 +136,14 @@ func serve(ctx context.Context, s settings, env service.Env) error {
 	if err != nil {
 		return err
 	}
-	metrics := loadbalancer.NewMetrics(env.Registry)
-	pool := loadbalancer.NewPool()
 	refresher := loadbalancer.NewRefresher(store, pool, metrics, logger)
 	if err := refresher.Refresh(ctx); err != nil {
-		return err
-	}
-	server, err := loadbalancer.NewServer(pool, s.options, metrics, logger, time.Now)
-	if err != nil {
 		return err
 	}
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	served, err := s.listenAll(ctx, server, logger)
+	served, ports, err := s.listenAll(ctx, server, logger)
 	if err != nil {
 		return err
 	}
@@ -137,57 +155,60 @@ func serve(ctx context.Context, s settings, env service.Env) error {
 	env.Readiness.Set(true)
 	logger.Info("serving", "address", s.listen, "bedrock", s.bedrock.listen)
 
-	select {
-	case err := <-served:
-		return err
-	case err := <-consumed:
-		if ctx.Err() != nil {
-			return nil
+	for ports > 0 {
+		select {
+		case err := <-served:
+			if err != nil || ctx.Err() == nil {
+				return err
+			}
+			ports--
+		case err := <-consumed:
+			if ctx.Err() == nil {
+				return fmt.Errorf("kafka broadcast: %w", err)
+			}
+			consumed = nil
 		}
-		return fmt.Errorf("kafka broadcast: %w", err)
-	case <-ctx.Done():
-		return nil
 	}
+	return nil
 }
 
-// listenAll opens every port and serves it in the background; the channel gets the first port's end.
-func (s settings) listenAll(ctx context.Context, server *loadbalancer.Server, logger *slog.Logger) (<-chan error, error) {
+// listenAll opens every port and serves it in the background; the channel gets the end of each.
+func (s settings) listenAll(ctx context.Context, server *loadbalancer.Server, logger *slog.Logger) (<-chan error, int, error) {
 	type port struct {
 		listener net.Listener
 		serve    func(net.Listener) error
 	}
 	java, err := s.open(ctx, s.listen, loadbalancer.ProxyPolicy(s.trusted))
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	serveJava := func(listener net.Listener) error { return server.Serve(ctx, listener) }
-	ports := []port{{java, serveJava}}
+	ports := []port{{java, func(listener net.Listener) error { return server.Serve(ctx, listener) }}}
 	if s.bedrock.listen != "" {
 		joins, err := s.open(ctx, s.bedrock.listen, loadbalancer.ProxyPolicy(s.trusted))
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		internal, err := s.open(ctx, s.bedrock.internalListen, loadbalancer.RequireProxyHeader)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		geysers, err := loadbalancer.GeysersBehind(s.bedrock.geysers, net.DefaultResolver.LookupHost)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		target := loadbalancer.Bedrock{Geysers: geysers}
 		if s.bedrock.certFile != "" {
 			target.TLS = tlsfiles.PublicServer(s.bedrock.certFile, s.bedrock.keyFile, logger)
 		}
-		ports = append(ports, port{internal, serveJava}, port{joins, func(listener net.Listener) error {
-			return server.ServeBedrock(ctx, listener, target)
-		}})
+		ports = append(ports,
+			port{internal, func(listener net.Listener) error { return server.ServeGeyser(ctx, listener) }},
+			port{joins, func(listener net.Listener) error { return server.ServeBedrock(ctx, listener, target) }})
 	}
 	served := make(chan error, len(ports))
 	for _, p := range ports {
 		go func() { served <- p.serve(p.listener) }()
 	}
-	return served, nil
+	return served, len(ports), nil
 }
 
 func (s settings) open(ctx context.Context, address string, policy proxyproto.ConnPolicyFunc) (net.Listener, error) {

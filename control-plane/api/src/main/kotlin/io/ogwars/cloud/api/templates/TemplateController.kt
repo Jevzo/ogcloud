@@ -1,5 +1,6 @@
 package io.ogwars.cloud.api.templates
 
+import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.domain.group.GroupId
@@ -49,6 +50,7 @@ private fun TemplateVersion.toView(activeId: UUID?) =
 class TemplateController(
     private val templates: Templates,
     private val actors: CurrentActor,
+    private val notes: AuditNotes,
 ) {
     @Requires(ApiPermission.TEMPLATES_READ)
     @GetMapping
@@ -70,6 +72,7 @@ class TemplateController(
     ): TemplateVersionView {
         val group = GroupId(groupId)
         val version = templates.upload(actors.current(), group, request.inputStream, request.contentLengthLong)
+        notes.details(mapOf(VERSION_ID to version.id.toString()))
         return version.toView(templates.list(group).first.activeTemplateVersionId)
     }
 
@@ -91,8 +94,10 @@ class TemplateController(
     fun promote(
         @PathVariable groupId: String,
         @RequestBody request: PromoteRequest,
-    ): TemplateVersionView =
-        templates.promote(actors.current(), GroupId(groupId), request.versionId).toView(request.versionId)
+    ): TemplateVersionView {
+        notes.details(mapOf(VERSION_ID to request.versionId.toString()))
+        return templates.promote(actors.current(), GroupId(groupId), request.versionId).toView(request.versionId)
+    }
 
     @Requires(ApiPermission.TEMPLATES_WRITE)
     @DeleteMapping("/{versionId}")
@@ -106,3 +111,6 @@ class TemplateController(
         const val GZIP = "application/gzip"
     }
 }
+
+/** A template version in an audit entry whose target is the group. */
+internal const val VERSION_ID = "versionId"

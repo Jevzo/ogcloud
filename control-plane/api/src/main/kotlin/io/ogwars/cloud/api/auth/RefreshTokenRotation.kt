@@ -38,11 +38,17 @@ class RefreshTokenRotation(
         }
         val previous = delegate.findById(authorization.id)?.refreshToken?.token
         val expiresAt = previous?.expiresAt
-        if (expiresAt != null && previous.tokenValue != authorization.refreshToken?.token?.tokenValue) {
+        val hash = previous?.tokenValue?.let(HashedTokens::hashOf)
+        val next =
+            authorization.refreshToken
+                ?.token
+                ?.tokenValue
+                ?.let(HashedTokens::hashOf)
+        if (hash != null && expiresAt != null && hash != next) {
             val now = clock.instant()
             val remaining = Duration.between(now, expiresAt)
             if (remaining.isPositive) {
-                rotated.remember(sha256Hex(previous.tokenValue), RotatedToken(authorization.id, now), remaining)
+                rotated.remember(hash, RotatedToken(authorization.id, now), remaining)
             }
         }
         delegate.save(authorization)

@@ -1,11 +1,10 @@
-import { ApiError } from "@ogcloud/api-client";
 import {
   type ApiConnection,
   ApiConnectionContext,
   useSetupComplete,
   useSetupStatus,
 } from "@ogcloud/api-client/react";
-import { Button, CopyField, Field, Input, Note } from "@ogcloud/ui";
+import { Button, CopyField, Input, Note } from "@ogcloud/ui";
 import { useNavigate } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import {
@@ -15,12 +14,13 @@ import {
   ShieldCheck,
   TriangleAlert,
 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useFailureToast } from "../../errors.ts";
+import { CheckedField, CheckedForm, useCheck } from "../../check.tsx";
+import { refusalOf, useFailureToast } from "../../errors.ts";
 import { HttpStatus, statusOf } from "../../http.ts";
 import { useSession } from "../../session-context.ts";
-import { isValidPassword } from "../users/new-password-field.tsx";
+import { passwordProblem } from "../users/new-password-field.tsx";
 import {
   SetupFrame,
   type SetupStep,
@@ -131,12 +131,12 @@ function TokenStep({
   onNext: () => void;
 }) {
   const { t } = useTranslation("web");
-  const next = (event: FormEvent) => {
-    event.preventDefault();
-    onNext();
-  };
+  const check = useCheck(
+    { token: token === "" ? t("forms.required") : undefined },
+    onNext,
+  );
   return (
-    <form className="flex flex-col gap-4" onSubmit={next}>
+    <CheckedForm check={check} className="flex flex-col gap-4">
       <StepHeading
         title={t("setup.token.title")}
         description={t("setup.token.description")}
@@ -153,7 +153,7 @@ function TokenStep({
           {t("setup.token.infisical")}
         </span>
       </div>
-      <Field label={t("setup.token.label")}>
+      <CheckedField name="token" label={t("setup.token.label")}>
         {(control) => (
           <Input
             {...control}
@@ -164,18 +164,13 @@ function TokenStep({
             onChange={(event) => onToken(event.target.value.trim())}
           />
         )}
-      </Field>
+      </CheckedField>
       <StepActions>
-        <Button
-          type="submit"
-          kind="primary"
-          icon={KeyRound}
-          disabled={token === ""}
-        >
+        <Button type="submit" kind="primary" icon={KeyRound}>
           {t("setup.next")}
         </Button>
       </StepActions>
-    </form>
+    </CheckedForm>
   );
 }
 
@@ -196,16 +191,11 @@ function OwnerStep({
   const [password, setPassword] = useState("");
   const [repeated, setRepeated] = useState("");
   const complete = useSetupComplete();
-  const mismatch = repeated !== "" && repeated !== password;
-  const ready =
-    username.trim() !== "" &&
-    email.includes("@") &&
-    isValidPassword(password) &&
-    repeated === password;
+  const mismatch =
+    repeated === password ? undefined : t("account.password.mismatch");
   const problem = ownerProblem(complete.error, t);
 
-  const create = (event: FormEvent) => {
-    event.preventDefault();
+  const create = () =>
     complete.mutate(
       {
         data: {
@@ -222,10 +212,18 @@ function OwnerStep({
         },
       },
     );
-  };
+  const check = useCheck(
+    {
+      username: username.trim() === "" ? t("forms.required") : undefined,
+      email: email.includes("@") ? undefined : t("forms.email"),
+      password: passwordProblem(password, t),
+      repeated: mismatch,
+    },
+    create,
+  );
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={create}>
+    <CheckedForm check={check} className="flex flex-col gap-4">
       <StepHeading
         title={t("setup.owner.title")}
         description={t("setup.owner.description")}
@@ -236,7 +234,7 @@ function OwnerStep({
         </Note>
       )}
       <div className="grid grid-cols-2 gap-4">
-        <Field label={t("users.form.username")}>
+        <CheckedField name="username" label={t("users.form.username")}>
           {(control) => (
             <Input
               {...control}
@@ -246,8 +244,8 @@ function OwnerStep({
               onChange={(event) => setUsername(event.target.value)}
             />
           )}
-        </Field>
-        <Field label={t("users.form.email")}>
+        </CheckedField>
+        <CheckedField name="email" label={t("users.form.email")}>
           {(control) => (
             <Input
               {...control}
@@ -257,8 +255,9 @@ function OwnerStep({
               onChange={(event) => setEmail(event.target.value)}
             />
           )}
-        </Field>
-        <Field
+        </CheckedField>
+        <CheckedField
+          name="password"
           label={t("account.password.new")}
           hint={t("users.password.hint")}
         >
@@ -271,10 +270,11 @@ function OwnerStep({
               onChange={(event) => setPassword(event.target.value)}
             />
           )}
-        </Field>
-        <Field
+        </CheckedField>
+        <CheckedField
+          name="repeated"
           label={t("account.password.repeat")}
-          error={mismatch ? t("account.password.mismatch") : undefined}
+          error={repeated === "" ? undefined : mismatch}
         >
           {(control) => (
             <Input
@@ -285,33 +285,24 @@ function OwnerStep({
               onChange={(event) => setRepeated(event.target.value)}
             />
           )}
-        </Field>
+        </CheckedField>
       </div>
       <StepActions>
         <Button kind="ghost" onClick={onBack}>
           {t("setup.back")}
         </Button>
-        <Button
-          type="submit"
-          kind="primary"
-          disabled={!ready}
-          loading={complete.isPending}
-        >
+        <Button type="submit" kind="primary" loading={complete.isPending}>
           {t("setup.owner.submit")}
         </Button>
       </StepActions>
-    </form>
+    </CheckedForm>
   );
 }
 
 /** Why creating the owner failed; a refused token sends the user back to that step instead. */
 function ownerProblem(error: unknown, t: TFunction<"web">): string | null {
-  if (!(error instanceof Error)) return null;
-  if (!(error instanceof ApiError)) return t("errors.action");
-  if (error.status === HttpStatus.FORBIDDEN) return null;
-  if (error.status === HttpStatus.CONFLICT)
-    return error.problem?.detail ?? t("setup.owner.taken");
-  return error.problem?.detail ?? t("errors.action");
+  if (error === null || statusOf(error) === HttpStatus.FORBIDDEN) return null;
+  return refusalOf(error, t);
 }
 
 function SignInStep() {

@@ -15,4 +15,6 @@ data class PlayerSession(
     val connectedAt: Instant,
     /** When [serverId] last changed; null while it dates from [connectedAt]. */
     val serverSince: Instant? = null,
+    /** Other proxies that may still hold an earlier login, which ends once this one is in (D-0325). */
+    val replacedProxyIds: Set<UUID> = emptySet(),
 )

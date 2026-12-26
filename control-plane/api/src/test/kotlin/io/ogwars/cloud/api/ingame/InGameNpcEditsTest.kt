@@ -57,8 +57,12 @@ class InGameNpcEditsTest(
             eventually(WAIT) {
                 npcs.find(id) shouldBe null
                 // Audited right after each change, so wait for the entries too.
-                audit.about(admin.toString()).map { it.action } shouldContainExactlyInAnyOrder
-                    listOf("POST $NPCS_PATH", "PUT $NPCS_PATH/{id}", "DELETE $NPCS_PATH/{id}")
+                audit.about(admin.toString()).map { it.action to it.metadata } shouldContainExactlyInAnyOrder
+                    listOf(
+                        "POST $NPCS_PATH" to emptyMap(),
+                        "PUT $NPCS_PATH/{id}" to mapOf("title" to "Shop → Shop 2"),
+                        "DELETE $NPCS_PATH/{id}" to emptyMap(),
+                    )
             }
         }
     }

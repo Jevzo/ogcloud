@@ -3,6 +3,7 @@ import { useServerList } from "@ogcloud/api-client/react";
 import {
   Button,
   Card,
+  cn,
   columnsFor,
   DataTable,
   EmptyState,
@@ -16,6 +17,7 @@ import { Plus, Server, SquareTerminal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
+import { RECORD_LINK } from "../../columns.tsx";
 import { loadFailure } from "../../errors.ts";
 import { Load } from "../../load.tsx";
 import { placeholderServer } from "../../placeholders.ts";
@@ -73,7 +75,7 @@ export function ServersPage() {
           <Link
             to="/servers/$serverId"
             params={{ serverId: cell.row.original.id }}
-            className="font-label font-mono hover:underline"
+            className={cn(RECORD_LINK, "font-mono")}
           >
             {cell.getValue()}
           </Link>
@@ -171,7 +173,7 @@ export function ServersPage() {
         <DataTable
           label={t("nav.servers")}
           data={shown}
-          failure={loadFailure(servers)}
+          failure={loadFailure(servers, t)}
           columns={serverColumns}
           getRowId={(server) => server.id}
           placeholder={placeholderServer}

@@ -20,6 +20,7 @@ import {
   Loading,
   Note,
   PageHeader,
+  type TableFailure,
   Tabs,
   TimeSeriesChart,
   Value,
@@ -65,6 +66,7 @@ import { RequestServerDialog } from "../servers/request-server-dialog.tsx";
 import { useGroupActions } from "./group-actions.tsx";
 import { GroupSettingsFields } from "./group-settings-fields.tsx";
 import { GroupStatusBadge } from "./group-status.tsx";
+import { useMaintenanceEffect } from "./maintenance-effect.ts";
 import { TemplatesPanel } from "./templates-panel.tsx";
 
 const LIVE_REFRESH_MS = 10_000;
@@ -134,6 +136,9 @@ function GroupEditor({ view }: { view: GroupView }) {
   const actions = useGroupActions({
     onDeleted: () => void navigate({ to: "/groups" }),
   });
+  const effect = useMaintenanceEffect(
+    view.settings.maintenance ? view : undefined,
+  );
   const [requesting, setRequesting] = useState(false);
   const { section } = useSearch({ from: "/app/groups/$groupId" });
   // Only opens on the tab: writing it back would count as leaving, which unsaved settings question.
@@ -162,7 +167,7 @@ function GroupEditor({ view }: { view: GroupView }) {
             label: t("groups.actions.delete"),
             icon: Trash2,
             danger: true,
-            onSelect: () => actions.request("delete", view.id),
+            onSelect: () => actions.request("delete", view),
           },
         ],
       ]
@@ -179,7 +184,7 @@ function GroupEditor({ view }: { view: GroupView }) {
             {canWrite && view.settings.maintenance ? (
               <Button
                 icon={RotateCw}
-                onClick={() => actions.request("restart", view.id)}
+                onClick={() => actions.request("restart", view)}
               >
                 {t("groups.actions.restart")}
               </Button>
@@ -188,7 +193,7 @@ function GroupEditor({ view }: { view: GroupView }) {
               <Button
                 icon={Construction}
                 data-skeleton=""
-                onClick={() => actions.request("startMaintenance", view.id)}
+                onClick={() => actions.request("startMaintenance", view)}
               >
                 {t("groups.actions.startMaintenance")}
               </Button>
@@ -215,14 +220,14 @@ function GroupEditor({ view }: { view: GroupView }) {
               <Button
                 size="sm"
                 icon={Play}
-                onClick={() => actions.request("endMaintenance", view.id)}
+                onClick={() => actions.request("endMaintenance", view)}
               >
                 {t("groups.actions.endMaintenance")}
               </Button>
             ) : undefined
           }
         >
-          {t("groups.detail.maintenance")}
+          {t(`groups.detail.maintenance.${effect}`)}
         </Note>
       ) : null}
       {live?.saveFailed === true ? (
@@ -247,7 +252,11 @@ function GroupEditor({ view }: { view: GroupView }) {
                 saving={saving}
                 aside={
                   canSeeLoad ? (
-                    <LivePanel groupId={view.id} live={live} />
+                    <LivePanel
+                      groupId={view.id}
+                      live={live}
+                      failure={loadFailure(overview, t)}
+                    />
                   ) : (
                     <Note tone="info" icon={Info}>
                       {t("groups.detail.liveHidden")}
@@ -304,9 +313,12 @@ function GroupEditor({ view }: { view: GroupView }) {
 function LivePanel({
   groupId,
   live,
+  failure: liveFailure,
 }: {
   groupId: string;
   live: GroupOverview | undefined;
+  /** Why the live numbers did not come, if they did not. */
+  failure: TableFailure | undefined;
 }) {
   const { t } = useTranslation("web");
   const format = useFormat();
@@ -322,7 +334,7 @@ function LivePanel({
   }));
   // Only real samples make a baseline; the placeholders exist to draw the chart's skeleton.
   const hourAgo = sampleHourAgo(history.data?.data.points ?? [], now);
-  const failure = loadFailure(history);
+  const failure = loadFailure(history, t);
   const load = live ?? placeholderGroupOverview;
   const delta = (change: number | undefined): KpiDelta | undefined =>
     change === undefined
@@ -335,37 +347,43 @@ function LivePanel({
 
   return (
     <>
-      <Loading when={live === undefined}>
-        <div className="grid grid-cols-2 gap-6">
-          <KpiTile
-            label={t("groups.columns.servers")}
-            value={load.running}
-            format={format.number}
-            caption={
-              load.pending > 0
-                ? t("groups.starting", { count: load.pending })
-                : undefined
-            }
-            delta={delta(
-              hourAgo === undefined
-                ? undefined
-                : load.running - hourAgo.running,
-            )}
-          />
-          <KpiTile
-            label={t("groups.columns.players")}
-            value={load.players}
-            format={format.number}
-            caption={t("groups.limit", { max: format.number(load.capacity) })}
-            delta={delta(
-              hourAgo === undefined
-                ? undefined
-                : load.players - hourAgo.players,
-            )}
-            warn={load.capacity > 0 && load.players / load.capacity >= FULL_AT}
-          />
-        </div>
-      </Loading>
+      {live === undefined && liveFailure !== undefined ? (
+        <LoadFailed failure={liveFailure} />
+      ) : (
+        <Loading when={live === undefined}>
+          <div className="grid grid-cols-2 gap-6">
+            <KpiTile
+              label={t("groups.columns.servers")}
+              value={load.running}
+              format={format.number}
+              caption={
+                load.pending > 0
+                  ? t("groups.starting", { count: load.pending })
+                  : undefined
+              }
+              delta={delta(
+                hourAgo === undefined
+                  ? undefined
+                  : load.running - hourAgo.running,
+              )}
+            />
+            <KpiTile
+              label={t("groups.columns.players")}
+              value={load.players}
+              format={format.number}
+              caption={t("groups.limit", { max: format.number(load.capacity) })}
+              delta={delta(
+                hourAgo === undefined
+                  ? undefined
+                  : load.players - hourAgo.players,
+              )}
+              warn={
+                load.capacity > 0 && load.players / load.capacity >= FULL_AT
+              }
+            />
+          </div>
+        </Loading>
+      )}
       <Card title={t("groups.detail.chartTitle")}>
         {failure !== undefined && history.data === undefined ? (
           <LoadFailed failure={failure} />

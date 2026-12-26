@@ -7,6 +7,9 @@ import java.util.UUID
 object TemplateKeys {
     /** Every template object starts with this. */
     const val PREFIX = TemplateObjects.PREFIX
+
+    /** There while a restore's archives still have to be compared with the versions (D-0336). */
+    const val RESTORED_MARK = TemplateObjects.RESTORED_MARK
     private const val ARCHIVE = TemplateObjects.ARCHIVE_SUFFIX
 
     fun of(

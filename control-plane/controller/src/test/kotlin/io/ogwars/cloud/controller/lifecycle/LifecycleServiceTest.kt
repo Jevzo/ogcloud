@@ -97,13 +97,30 @@ class LifecycleServiceTest {
     }
 
     @Test
-    fun `an undrained server runs again`() {
+    fun `a server the autoscaler drains can come back`() {
         val id = running(players = 4)
-        lifecycle.drain(id, ACTOR, "test")
+        lifecycle.drain(id, ACTOR, "scale down", scaledDown = true)
+        f.server(id).scaledDown shouldBe true
 
         lifecycle.undrain(id, ACTOR, "load")
 
-        servers.get(id)?.value?.state shouldBe ServerState.RUNNING
+        f.state(id) shouldBe ServerState.RUNNING
+        f.server(id).scaledDown shouldBe false
+    }
+
+    @Test
+    fun `a server that somebody stops never comes back, not even one the autoscaler drained before (D-0324)`() {
+        val stopped = running(players = 4)
+        val both = running(players = 4)
+        lifecycle.drain(both, ACTOR, "scale down", scaledDown = true)
+
+        listOf(stopped, both).forEach { lifecycle.stop(it, ACTOR, "admin") }
+        lifecycle.drain(both, ACTOR, "scale down", scaledDown = true)
+        listOf(stopped, both).forEach { lifecycle.undrain(it, ACTOR, "load") }
+
+        listOf(stopped, both).map(f::state) shouldContainExactly List(2) { ServerState.DRAINING }
+        // Taking over the drain is no change anybody has to hear of.
+        events.transitions.count { it.second == ServerState.DRAINING } shouldBe 2
     }
 
     @Test
@@ -137,11 +154,7 @@ class LifecycleServiceTest {
 
     @Test
     fun `failed starts pause the group after five failures`() {
-        repeat(properties.crashLoop.pauseAfter) {
-            val id = request()
-            lifecycle.podCreated(id)
-            lifecycle.podEnded(id, PodEnd.FAILED, "container failed")
-        }
+        repeat(properties.crashLoop.pauseAfter) { failedStart() }
 
         failures.isPaused(lobby.id) shouldBe true
         events.pausedGroups shouldContainExactly listOf(lobby.id)
@@ -158,6 +171,28 @@ class LifecycleServiceTest {
         }
 
         failures.isPaused(lobby.id) shouldBe true
+    }
+
+    @Test
+    fun `a server that starts ends the group's row of failures`() {
+        repeat(properties.crashLoop.pauseAfter - 1) { failedStart() }
+        running()
+        failures.failures(lobby.id) shouldBe emptyList()
+
+        repeat(properties.crashLoop.pauseAfter - 1) { failedStart() }
+
+        failures.isPaused(lobby.id) shouldBe false
+    }
+
+    @Test
+    fun `starts that Kubernetes ended do not count as crashes (D-0324)`() {
+        repeat(properties.crashLoop.pauseAfter) {
+            val id = request()
+            lifecycle.podCreated(id)
+            lifecycle.podEnded(id, PodEnd.STOPPED, "Evicted")
+        }
+
+        failures.failures(lobby.id) shouldBe emptyList()
     }
 
     @Test
@@ -216,6 +251,12 @@ class LifecycleServiceTest {
     }
 
     private fun request(): UUID = f.request(lobby)
+
+    private fun failedStart() {
+        val id = request()
+        lifecycle.podCreated(id)
+        lifecycle.podEnded(id, PodEnd.FAILED, "container failed")
+    }
 
     private fun running(players: Int = 0): UUID {
         val id = request()

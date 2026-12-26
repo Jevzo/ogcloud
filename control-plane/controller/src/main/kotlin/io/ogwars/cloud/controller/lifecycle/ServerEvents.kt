@@ -2,6 +2,7 @@ package io.ogwars.cloud.controller.lifecycle
 
 import io.ogwars.cloud.contracts.events.v1.AlertRaised
 import io.ogwars.cloud.contracts.events.v1.AlertSeverity
+import io.ogwars.cloud.contracts.events.v1.ReplacedLogin
 import io.ogwars.cloud.contracts.events.v1.ScalingDecided
 import io.ogwars.cloud.contracts.events.v1.ServerLifecycleChanged
 import io.ogwars.cloud.contracts.events.v1.TransferRequested
@@ -29,6 +30,12 @@ interface ServerEvents {
         fromServer: UUID,
         target: TransferTarget,
         reason: String,
+    )
+
+    /** Ends a player's connection to [proxy], since they logged in again on another one (D-0325). */
+    fun loginReplaced(
+        player: UUID,
+        proxy: UUID,
     )
 
     fun crashLoopPaused(
@@ -101,6 +108,20 @@ class KafkaServerEvents(
                 }.build()
         // Waits, so the sweeper only marks a transfer as done once Kafka has it.
         publisher.publishAndWait(KafkaTopics.PLAYER_TRANSFER, fromServer.toString(), event)
+    }
+
+    override fun loginReplaced(
+        player: UUID,
+        proxy: UUID,
+    ) {
+        val event =
+            TransferRequested
+                .newBuilder()
+                .setMetadata(metadata.create(SYSTEM))
+                .setReplacedLogin(
+                    ReplacedLogin.newBuilder().setPlayerUuid(player.toString()).setProxyId(proxy.toString()),
+                ).build()
+        publisher.publish(KafkaTopics.PLAYER_TRANSFER, player.toString(), event)
     }
 
     override fun crashLoopPaused(

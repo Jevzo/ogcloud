@@ -10,6 +10,7 @@ import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.server.ServerState
 import io.fabric8.kubernetes.api.model.Pod
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
@@ -84,16 +85,40 @@ class ProvisionerTest {
     }
 
     @Test
-    fun `stops servers of a deleted group and servers it cannot build`() {
+    fun `stops servers of a deleted group`() {
         val f = fixture()
         val orphan = f.request(group(id = "gone"))
         f.removeGroup(group(id = "gone").id)
-        val unknownProfile = f.request(lobby.copy(profileId = "paper-0.1"))
 
         f.provisioner().runOnce()
 
         f.state(orphan) shouldBe ServerState.STOPPING
-        f.state(unknownProfile) shouldBe ServerState.STOPPING
+    }
+
+    @Test
+    fun `a group whose pods can never be built is paused, not asked for ever (D-0324)`() {
+        val f = fixture()
+        val invalid =
+            object : PodGateway by f.pods {
+                override fun create(pod: Pod): Unit =
+                    throw PodRefusedException(
+                        "spec.containers[0]: Invalid value",
+                        IllegalStateException(),
+                        forGood = true,
+                    )
+            }
+        val unknownProfile = f.request(lobby.copy(profileId = "paper-0.1"))
+        val refused = f.request(arena)
+
+        f.provisioner(invalid).runOnce()
+
+        listOf(unknownProfile, refused).map(f::state) shouldContainExactly listOf(null, null)
+        listOf(lobby, arena).map { f.failures.failures(it.id).size } shouldContainExactly listOf(1, 1)
+        f.events.transitions.map { it.third } shouldContainAll
+            listOf(
+                "cannot be built: Unknown runtime profile paper-0.1",
+                "cannot be built: spec.containers[0]: Invalid value",
+            )
     }
 
     @Test

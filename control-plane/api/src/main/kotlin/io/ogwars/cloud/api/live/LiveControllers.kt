@@ -1,5 +1,6 @@
 package io.ogwars.cloud.api.live
 
+import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.web.Cursors
 import io.ogwars.cloud.api.web.Page
@@ -28,6 +29,7 @@ class ServerController(
     private val servers: LiveServers,
     private val transfers: Transfers,
     private val actors: CurrentActor,
+    private val notes: AuditNotes,
 ) {
     @Requires(ApiPermission.SERVERS_READ)
     @GetMapping
@@ -47,7 +49,12 @@ class ServerController(
     @ResponseStatus(HttpStatus.ACCEPTED)
     fun request(
         @RequestBody request: RequestServerRequest,
-    ): RequestedServer = RequestedServer(servers.request(actors.current(), GroupId(request.groupId)))
+    ): RequestedServer {
+        val id = servers.request(actors.current(), GroupId(request.groupId))
+        notes.target(id)
+        notes.details(mapOf("groupId" to request.groupId))
+        return RequestedServer(id)
+    }
 
     /** Graceful: a running server drains first. */
     @Requires(ApiPermission.SERVERS_COMMAND)
@@ -78,7 +85,10 @@ class ServerController(
     fun transferAll(
         @PathVariable id: UUID,
         @RequestBody request: TransferRequest,
-    ) = transfers.everyoneOn(actors.current(), id, request)
+    ) {
+        notes.details(request.auditDetails())
+        transfers.everyoneOn(actors.current(), id, request)
+    }
 }
 
 @RestController
@@ -86,13 +96,22 @@ class ServerController(
 class CommandController(
     private val servers: LiveServers,
     private val actors: CurrentActor,
+    private val notes: AuditNotes,
 ) {
     @Requires(ApiPermission.SERVERS_COMMAND)
     @PostMapping
     @ResponseStatus(HttpStatus.ACCEPTED)
     fun run(
         @RequestBody request: ConsoleCommandRequest,
-    ) = servers.console(actors.current(), request.target, request.id, request.command)
+    ) {
+        val line = servers.console(actors.current(), request.target, request.id, request.command)
+        when (request.target) {
+            CommandTarget.ALL -> notes.target("all")
+            CommandTarget.SERVER -> notes.target(request.id.orEmpty(), "servers")
+            CommandTarget.GROUP -> notes.target(request.id.orEmpty(), "groups")
+        }
+        notes.details(mapOf("command" to line))
+    }
 }
 
 @RestController
@@ -101,6 +120,7 @@ class PlayerController(
     private val players: LivePlayers,
     private val transfers: Transfers,
     private val actors: CurrentActor,
+    private val notes: AuditNotes,
 ) {
     /**
      * Online players, ordered by uuid so the cursor stays valid while people come and go; [name] narrows by prefix,
@@ -149,7 +169,10 @@ class PlayerController(
     fun transfer(
         @PathVariable uuid: UUID,
         @RequestBody request: TransferRequest,
-    ) = transfers.player(actors.current(), uuid, request)
+    ) {
+        notes.details(request.auditDetails())
+        transfers.player(actors.current(), uuid, request)
+    }
 }
 
 @RestController

@@ -76,6 +76,22 @@ func TestPlatformPodsRunRestrictedWithResources(t *testing.T) {
 	}
 }
 
+// The operators make these pods; a container without a request is the first to go on a full node (D-0299).
+func TestTheOperatorsPodsRequestMemory(t *testing.T) {
+	objects := render(t, minikubeValues)
+	kafka := objects.find(t, "Kafka", "ogcloud")
+	for name, spec := range map[string]any{
+		"Kafka's nodes":            get(objects.find(t, "KafkaNodePool", "nodes"), "spec"),
+		"Strimzi's topic operator": get(kafka, "spec", "entityOperator", "topicOperator"),
+		"Strimzi's user operator":  get(kafka, "spec", "entityOperator", "userOperator"),
+		"PostgreSQL":               get(objects.find(t, "Cluster", "ogcloud-postgres"), "spec"),
+	} {
+		if get(spec, "resources", "requests", "memory") == nil {
+			t.Errorf("%s requests no memory", name)
+		}
+	}
+}
+
 func checkContainer(t *testing.T, where string, container any, long bool) {
 	t.Helper()
 	security := get(container, "securityContext")
@@ -311,6 +327,27 @@ func TestTheLoadBalancerTakesOnlyTheLimitsItIsGiven(t *testing.T) {
 		"OGCLOUD_LB_MAX_OPEN_PER_IP": "1000", "OGCLOUD_LB_NEW_BURST": "500",
 	}) {
 		t.Errorf("raised limits = %v", set)
+	}
+}
+
+func TestAReplacedLoadBalancerKeepsItsPlayers(t *testing.T) {
+	half := valuesFile(t, "loadbalancer: {drainSeconds: 1800}\n")
+	for _, tt := range []struct {
+		values []string
+		drain  string
+		grace  int
+	}{{[]string{hetznerValues}, "3600s", 3645}, {[]string{hetznerValues, half}, "1800s", 1845}} {
+		objects := render(t, tt.values...)
+		// Beside the players' time it needs what every service gets to stop, or it is killed before their time is up.
+		if grace, _ := objects.find(t, "Deployment", "ogcloud-loadbalancer").podSpec()["terminationGracePeriodSeconds"].(int); grace != tt.grace {
+			t.Errorf("killed after %d seconds, want %d", grace, tt.grace)
+		}
+		if got := loadBalancerEnv(t, objects)["OGCLOUD_LB_DRAIN_TIMEOUT"]; got != tt.drain {
+			t.Errorf("keeps players for %q, want %s", got, tt.drain)
+		}
+		if grace, _ := objects.find(t, "Deployment", "ogcloud-gateway").podSpec()["terminationGracePeriodSeconds"].(int); grace != 45 {
+			t.Errorf("the gateway may take %d seconds to stop, want 45", grace)
+		}
 	}
 }
 

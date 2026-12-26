@@ -6,6 +6,9 @@
 # calls the chart's release something else there. Entries with `when: monitoring` install only with the monitoring toggle (D-0025): off on minikube by default, on for Hetzner. A manifest that
 # `follows` a chart holds the CRDs that chart keeps in crds/, which helm upgrade never changes (D-0171); bump the
 # manifest (url, sha256, follows.version) with the chart, which a test enforces.
+#
+# Every container requests the memory it takes, a little above what the test server showed: on a node that runs out, one
+# that uses more than its request goes before any game server that does not, whatever its priority (D-0299).
 
 # Every install target: Tilt's minikube, k3s clusters Terraform does not provision (the k3d tests, the test server),
 # and Hetzner (T-0802). The installers refuse any other, so a mistyped one cannot drop its values.
@@ -42,6 +45,17 @@ charts:
     values:
       crds:
         enabled: true
+      resources:
+        requests:
+          memory: 96Mi
+      webhook:
+        resources:
+          requests:
+            memory: 64Mi
+      cainjector:
+        resources:
+          requests:
+            memory: 96Mi
 
   # Copies the internal CA into OgCloud's namespaces (D-0147); its trust namespace is cert-manager's.
   - name: trust-manager
@@ -52,6 +66,9 @@ charts:
     values:
       secretTargets:
         enabled: false
+      resources:
+        requests:
+          memory: 64Mi
 
   - name: traefik
     namespace: traefik
@@ -118,6 +135,30 @@ charts:
             allocateLoadBalancerNodePorts: false
             externalTrafficPolicy: Local
       hetzner:
+        # Two on different nodes, since the dashboard, the API and every sign-in pass through them (D-0337).
+        deployment:
+          replicas: 2
+        podDisruptionBudget:
+          enabled: true
+          maxUnavailable: 1
+        topologySpreadConstraints:
+          - maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: DoNotSchedule
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: traefik
+            matchLabelKeys: [pod-template-hash]
+        # Kubernetes waits 5 minutes by default before it replaces the pod of a dead node.
+        tolerations:
+          - key: node.kubernetes.io/not-ready
+            operator: Exists
+            effect: NoExecute
+            tolerationSeconds: 60
+          - key: node.kubernetes.io/unreachable
+            operator: Exists
+            effect: NoExecute
+            tolerationSeconds: 60
         service:
           # Traefik believes PROXY headers by their sender's address, which the default policy would rewrite.
           spec:
@@ -157,6 +198,10 @@ charts:
     repository: https://cloudnative-pg.github.io/charts
     chart: cloudnative-pg
     version: 0.30.0
+    values:
+      resources:
+        requests:
+          memory: 128Mi
 
   # PostgreSQL's backups into the backup target (D-0166); it needs CloudNativePG's CRDs and cert-manager.
   - name: barman-cloud
@@ -164,6 +209,10 @@ charts:
     repository: https://cloudnative-pg.github.io/charts
     chart: plugin-barman-cloud
     version: 0.9.0
+    values:
+      resources:
+        requests:
+          memory: 96Mi
 
   - name: infisical-secrets-operator
     namespace: infisical-operator
@@ -182,9 +231,24 @@ charts:
       # manifest, so installing them conflicts with it.
       crds:
         enabled: false
-      # Monitors of every namespace count, OgCloud's PodMonitors included (T-0603).
+      # k3s runs these inside its own process and minikube keeps their metrics to itself, so their alerts never stop.
+      kubeControllerManager:
+        enabled: false
+      kubeEtcd:
+        enabled: false
+      kubeProxy:
+        enabled: false
+      kubeScheduler:
+        enabled: false
+      # Monitors and rules of every namespace count, OgCloud's included (T-0603).
       prometheus:
         prometheusSpec:
+          resources:
+            requests:
+              memory: 1Gi
+            limits:
+              memory: 4Gi
+          ruleSelectorNilUsesHelmValues: false
           serviceMonitorSelectorNilUsesHelmValues: false
           podMonitorSelectorNilUsesHelmValues: false
           retention: 15d
@@ -197,6 +261,18 @@ charts:
                 resources:
                   requests:
                     storage: 15Gi
+      prometheusOperator:
+        resources:
+          requests:
+            memory: 96Mi
+        prometheusConfigReloader:
+          resources:
+            requests:
+              memory: 32Mi
+      prometheus-node-exporter:
+        resources:
+          requests:
+            memory: 32Mi
       # Grafana loads every namespace's dashboard ConfigMaps, OgCloud's included, and signs in through OgCloud
       # with the environment OgCloud's chart syncs into this namespace (D-0153); without it, its own login.
       grafana:
@@ -211,7 +287,13 @@ charts:
         # brings one for ConfigMaps, which is all the sidecars look for.
         rbac:
           create: false
+        resources:
+          requests:
+            memory: 512Mi
         sidecar:
+          resources:
+            requests:
+              memory: 96Mi
           dashboards:
             searchNamespace: ALL
             resource: configmap
@@ -232,6 +314,9 @@ charts:
             url: http://tempo.monitoring.svc:3200
       # The chart's defaults without Secrets, which no dashboard or alert counts.
       kube-state-metrics:
+        resources:
+          requests:
+            memory: 96Mi
         collectors:
           - certificatesigningrequests
           - configmaps
@@ -314,6 +399,11 @@ charts:
           delete_request_store: filesystem
       singleBinary:
         replicas: 1
+        resources:
+          requests:
+            memory: 256Mi
+          limits:
+            memory: 2Gi
       read:
         replicas: 0
       write:
@@ -363,6 +453,9 @@ charts:
         tolerations:
           - operator: Exists
       alloy:
+        resources:
+          requests:
+            memory: 320Mi
         mounts:
           varlog: true
         configMap:
@@ -437,6 +530,11 @@ charts:
     values:
       tempo:
         retention: 168h
+        resources:
+          requests:
+            memory: 256Mi
+          limits:
+            memory: 2Gi
       persistence:
         enabled: true
         size: 10Gi

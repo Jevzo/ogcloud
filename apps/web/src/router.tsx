@@ -16,12 +16,12 @@ import { ClientsPage } from "./pages/clients/clients-page.tsx";
 import { GroupCreatePage } from "./pages/groups/group-create-page.tsx";
 import { GroupPage, groupSearch } from "./pages/groups/group-page.tsx";
 import { GroupsPage } from "./pages/groups/groups-page.tsx";
+import { Home } from "./pages/home.tsx";
 import { NetworkPage } from "./pages/network/network-page.tsx";
 import { NotFound } from "./pages/not-found.tsx";
 import { NpcCreatePage } from "./pages/npcs/npc-create-page.tsx";
 import { NpcPage } from "./pages/npcs/npc-page.tsx";
 import { NpcsPage } from "./pages/npcs/npcs-page.tsx";
-import { OverviewPage } from "./pages/overview/overview-page.tsx";
 import { PermissionGroupPage } from "./pages/permissions/permission-group-page.tsx";
 import { PermissionGroupsPage } from "./pages/permissions/permission-groups-page.tsx";
 import { PlayerPage } from "./pages/players/player-page.tsx";
@@ -58,7 +58,7 @@ const app = createRoute({
 const overview = createRoute({
   getParentRoute: () => app,
   path: "/",
-  component: OverviewPage,
+  component: Home,
 });
 const servers = createRoute({
   getParentRoute: () => app,

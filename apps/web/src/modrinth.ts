@@ -1,6 +1,7 @@
 import type { RuntimeProfileView } from "@ogcloud/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
+import { ModrinthUnavailable, send, Unreachable } from "./http.ts";
 
 // Modrinth's public API, read from the browser (D-0268). The CSP in images/platform/web/Caddyfile names this origin.
 const API = "https://api.modrinth.com/v2";
@@ -37,12 +38,14 @@ async function read<T>(
   query: Record<string, string>,
   signal: AbortSignal,
 ): Promise<T> {
-  const response = await fetch(`${API}${path}?${new URLSearchParams(query)}`, {
+  const response = await send(`${API}${path}?${new URLSearchParams(query)}`, {
     signal,
     credentials: "omit",
     referrerPolicy: "no-referrer",
+  }).catch((error: unknown) => {
+    throw error instanceof Unreachable ? new ModrinthUnavailable(error) : error;
   });
-  if (!response.ok) throw new Error(`Modrinth answered ${response.status}`);
+  if (!response.ok) throw new ModrinthUnavailable(response.status);
   return schema.parse(await response.json());
 }
 

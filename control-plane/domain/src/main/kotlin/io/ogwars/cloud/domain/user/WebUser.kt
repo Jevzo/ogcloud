@@ -14,6 +14,8 @@ data class WebUser(
     val createdAt: Instant,
     val linkedPlayerUuid: UUID? = null,
     val enabled: Boolean = true,
+    /** When they last signed in to an app; null before the first time. */
+    val lastLoginAt: Instant? = null,
 ) {
     init {
         require(username.length in USERNAME_LENGTH) {

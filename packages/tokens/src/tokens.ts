@@ -298,6 +298,8 @@ export const effects = {
 } as const;
 
 export const layout = {
+  /** What every spacing step counts in, whatever text size the browser is set to (D-0332). */
+  spacingUnit: 4,
   sidebarWidth: 248,
   headerHeight: 56,
   /** The sign-in pages' card, and the setup wizard with its steps beside it. */

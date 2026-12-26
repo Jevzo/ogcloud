@@ -14,6 +14,8 @@ export interface PendingSignIn {
   verifier: string;
   state: string;
   returnTo: string;
+  /** Whether it follows a callback that answered another tab's sign-in. */
+  repeated: boolean;
 }
 
 export interface PendingStore {

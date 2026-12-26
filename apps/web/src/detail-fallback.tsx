@@ -1,6 +1,7 @@
 import { EmptyState } from "@ogcloud/ui";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { messageOf } from "./errors.ts";
 import { HttpStatus, statusOf } from "./http.ts";
 
@@ -37,12 +38,13 @@ export function DetailFallback({
   failedTitle,
   back,
 }: DetailFallbackProps) {
+  const { t } = useTranslation("web");
   const gone = missing || statusOf(error) === HttpStatus.NOT_FOUND;
   return (
     <EmptyState
       icon={icon}
       title={gone ? goneTitle : failedTitle}
-      description={gone ? goneDescription : messageOf(error)}
+      description={gone ? goneDescription : messageOf(error, t)}
       action={back}
     />
   );

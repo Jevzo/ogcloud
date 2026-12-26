@@ -5,6 +5,10 @@ import io.ogwars.cloud.apitest.KafkaProbe
 import io.ogwars.cloud.apitest.OAuthHttp
 import io.ogwars.cloud.apitest.TestUsers
 import io.ogwars.cloud.contracts.events.v1.ConfigChanged
+import io.ogwars.cloud.domain.group.GroupType
+import io.ogwars.cloud.domain.group.ResourceSpec
+import io.ogwars.cloud.domain.group.group
+import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.ApiPermission
 import io.ogwars.cloud.domain.user.BuiltInRole
@@ -26,6 +30,7 @@ class GroupAdministrationTest(
     @LocalServerPort port: Int,
     @Autowired users: WebUserStore,
     @Autowired passwords: PasswordEncoder,
+    @Autowired private val groups: GroupStore,
     @Value("\${ogcloud.kafka.bootstrap-servers}") private val kafka: String,
 ) {
     private val oauth = OAuthHttp(port)
@@ -61,13 +66,31 @@ class GroupAdministrationTest(
         oauth.call("POST", GROUPS, admin, create("Not A Label")).statusCode() shouldBe BAD_REQUEST
         val foreignImage = create(groupId(), image = "docker.io/evil/paper:latest")
         oauth.call("POST", GROUPS, admin, foreignImage).statusCode() shouldBe BAD_REQUEST
-        val quotedFlags =
-            mapOf(
-                "id" to groupId(),
-                "type" to "DYNAMIC",
-                "settings" to settings() + ("jvmFlags" to "-Dmotd='hello world'"),
+        listOf("-Dfile.encoding='UTF 8'", "-Dmojang.sessionserver=https://attacker.example").forEach { flags ->
+            val group =
+                mapOf("id" to groupId(), "type" to "DYNAMIC", "settings" to settings() + ("jvmFlags" to flags))
+            oauth.call("POST", GROUPS, admin, group).statusCode() shouldBe BAD_REQUEST
+        }
+    }
+
+    @Test
+    fun `an own image may be pulled only with a secret the operator allows (D-0327)`() {
+        val image = "registry.example.com/paper:custom"
+
+        val refused =
+            oauth.call(
+                "POST",
+                GROUPS,
+                admin,
+                create(groupId(), image = image, pullSecret = "ogcloud-forwarding"),
             )
-        oauth.call("POST", GROUPS, admin, quotedFlags).statusCode() shouldBe BAD_REQUEST
+
+        refused.statusCode() shouldBe BAD_REQUEST
+        refused.body() shouldContain "Pull secret ogcloud-forwarding is not allowed"
+        listOf("registry-login", null).forEach { secret ->
+            val group = create(groupId(), image = image, pullSecret = secret)
+            oauth.call("POST", GROUPS, admin, group).statusCode() shouldBe CREATED
+        }
     }
 
     @Test
@@ -179,6 +202,22 @@ class GroupAdministrationTest(
         job["payload"] shouldBe mapOf("groupId" to id, "batchSize" to "2")
     }
 
+    // Its limit was fine when it was saved; the full update refuses it since D-0282.
+    @Test
+    fun `maintenance switches although the group's other settings are no longer allowed`() {
+        val id = groupId()
+        val resources = ResourceSpec("512Mi", "512Mi", "500m", null)
+        groups.create(group(id = id, type = GroupType.PROXY).copy(resources = resources))
+
+        val closed = oauth.call("PUT", "$GROUPS/$id/maintenance", admin, mapOf("enabled" to true))
+
+        closed.statusCode() shouldBe OK
+        (oauth.json(closed)["settings"] as Map<*, *>)["maintenance"] shouldBe true
+        oauth.call("PUT", "$GROUPS/$id/maintenance", admin, mapOf("enabled" to false)).statusCode() shouldBe OK
+        oauth.call("PUT", "$GROUPS/nowhere/maintenance", admin, mapOf("enabled" to true)).statusCode() shouldBe
+            NOT_FOUND
+    }
+
     @Test
     fun `viewers read groups and their jobs but change nothing`() {
         val viewer = testUsers.token(testUsers.create(BuiltInRole.VIEWER.id))
@@ -188,6 +227,7 @@ class GroupAdministrationTest(
 
         oauth.call("GET", GROUPS, viewer).statusCode() shouldBe OK
         oauth.call("POST", GROUPS, viewer, create(groupId())).statusCode() shouldBe FORBIDDEN
+        oauth.call("PUT", "$GROUPS/$id/maintenance", viewer, mapOf("enabled" to true)).statusCode() shouldBe FORBIDDEN
         oauth.jobIds(viewer) shouldContain job["id"]
         val networkOnly = testUsers.token(testUsers.create(BuiltInRole.ADMIN.id), listOf(ApiPermission.NETWORK_READ))
         oauth.jobIds(networkOnly) shouldNotContain job["id"]
@@ -211,11 +251,18 @@ class GroupAdministrationTest(
         type: String = "DYNAMIC",
         profileId: String = PAPER,
         image: String? = null,
+        pullSecret: String? = null,
         storageSize: String? = null,
     ) = mapOf(
         "id" to id,
         "type" to type,
-        "settings" to settings(profileId = profileId, image = image, storageSize = storageSize),
+        "settings" to
+            settings(
+                profileId = profileId,
+                image = image,
+                pullSecret = pullSecret,
+                storageSize = storageSize,
+            ),
     )
 
     private fun update(
@@ -228,6 +275,7 @@ class GroupAdministrationTest(
         maintenance: Boolean = false,
         profileId: String = PAPER,
         image: String? = null,
+        pullSecret: String? = null,
         storageSize: String? = null,
     ) = mapOf(
         "profileId" to profileId,
@@ -245,7 +293,7 @@ class GroupAdministrationTest(
         "resources" to
             mapOf("memoryRequest" to "1Gi", "memoryLimit" to "2Gi", "cpuRequest" to "500m", "cpuLimit" to null),
         "jvmFlags" to "",
-        "image" to image?.let { mapOf("image" to it, "pullSecretRef" to null) },
+        "image" to image?.let { mapOf("image" to it, "pullSecretRef" to pullSecret) },
         "storageSize" to storageSize,
     )
 

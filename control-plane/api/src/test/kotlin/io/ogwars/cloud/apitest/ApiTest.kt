@@ -48,6 +48,8 @@ const val TEST_GRAFANA_SECRET = "grafana-test-secret"
         "ogcloud.rate-limits.api.capacity=$UNLIMITED",
         "ogcloud.rate-limits.api.per-minute=$UNLIMITED",
         "ogcloud.templates.max-upload-size=$TEST_MAX_UPLOAD",
+        "ogcloud.groups.allowed-image-prefixes=registry.example.com/",
+        "ogcloud.groups.allowed-pull-secrets=registry-login",
         "ogcloud.auth.clients.grafana.redirect-uri=$TEST_GRAFANA_REDIRECT",
         "ogcloud.auth.clients.grafana.client-secret=$TEST_GRAFANA_SECRET",
         // The committed contract is rendered from the served one, which running installs leave off (D-0241).

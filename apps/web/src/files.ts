@@ -1,5 +1,6 @@
 import { ApiError, problemIn } from "@ogcloud/api-client";
 import { type ApiConnection, callOptions } from "@ogcloud/api-client/react";
+import { send, Unreachable } from "./http.ts";
 
 /**
  * Sends a file as a request body and reports how much went out; fetch cannot report upload progress, so this uses
@@ -24,8 +25,7 @@ export async function uploadWithProgress<T>(
     request.setRequestHeader("Content-Type", contentType);
     request.upload.onprogress = (event) =>
       onProgress(event.loaded, event.total);
-    request.onerror = () =>
-      reject(new Error(`POST ${path} failed before an answer`));
+    request.onerror = () => reject(new Unreachable(`POST ${path}`));
     request.onabort = () => reject(new Error(`POST ${path} was cancelled`));
     request.onload = () => {
       const text = request.responseText;
@@ -57,7 +57,7 @@ export async function downloadFile(
   filename: string,
 ): Promise<void> {
   const call = await callOptions(connection);
-  const response = await fetch(`${call.origin ?? ""}${path}`, {
+  const response = await send(`${call.origin ?? ""}${path}`, {
     headers:
       call.token === undefined ? {} : { Authorization: `Bearer ${call.token}` },
   });

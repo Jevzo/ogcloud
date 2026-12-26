@@ -7,6 +7,7 @@
   "credentials": {
     "description": "Manage your network's servers, players and settings.",
     "error": "That username and password do not match.",
+    "expired": "This page was open for too long. Sign in again.",
     "passkey": "Sign in with a passkey",
     "password": "Password",
     "submit": "Sign in",
@@ -41,6 +42,7 @@
   "problems": {
     "cancelled": "the browser's passkey prompt was closed or timed out",
     "exists": "this device already holds a passkey for this account",
+    "expired": "this page was open for too long; try again",
     "refused": "the server did not accept it",
     "unreachable": "OgCloud could not be reached; try again"
   },
@@ -48,6 +50,7 @@
     "code": "Code",
     "description": "Open your authenticator app and enter the code it shows for OgCloud.",
     "error": "That code did not work. Enter the one your app shows now.",
+    "expired": "This page was open for too long. Enter the code your app shows now.",
     "submit": "Continue",
     "title": "Enter your code",
     "wait": "Too many wrong codes. Wait a minute, then enter the one your app shows."

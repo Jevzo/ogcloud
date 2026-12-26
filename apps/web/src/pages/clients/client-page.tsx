@@ -17,13 +17,12 @@ import {
   Card,
   ConfirmDialog,
   Loading,
-  Note,
   PageHeader,
   Value,
 } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { AppWindow, Bot, KeyRound, Lock } from "lucide-react";
+import { AppWindow, Bot, KeyRound } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -144,6 +143,11 @@ function ClientEditor({ client }: { client: OAuthClientView }) {
       <EditorForm
         form={form}
         canWrite={canWrite}
+        readOnlyNote={
+          client.firstParty
+            ? t("clients.detail.firstPartyNote")
+            : t("clients.detail.ownerOnly")
+        }
         changes={changes}
         saving={saving}
         aside={
@@ -154,15 +158,6 @@ function ClientEditor({ client }: { client: OAuthClientView }) {
           />
         }
       >
-        {client.firstParty ? (
-          <Note tone="info" icon={Lock}>
-            {t("clients.detail.firstPartyNote")}
-          </Note>
-        ) : isOwner ? null : (
-          <Note tone="info" icon={Lock}>
-            {t("clients.detail.ownerOnly")}
-          </Note>
-        )}
         <Card title={t("clients.form.basics")}>
           <form.AppField name="settings.name">
             {(field) => <field.TextField label={t("clients.form.name")} />}

@@ -1,20 +1,59 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "OgCloud chart values",
-  "description": "Checks the values operators set; a typo in a top-level key fails instead of being ignored.",
+  "description": "Checks the values operators set; a mistyped key fails instead of being ignored.",
   "type": "object",
   "additionalProperties": false,
   "required": ["publicOrigin", "minecraft"],
   "properties": {
-    "image": { "type": "object" },
-    "namespaces": { "type": "object" },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "registry": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string" },
+        "pullPolicy": { "enum": ["Always", "IfNotPresent", "Never"] }
+      }
+    },
+    "namespaces": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "servers": { "type": "string", "minLength": 1 } }
+    },
     "platformNodes": {
       "description": "The nodes that may run the platform; from three on, a majority of each store survives losing one.",
       "type": "integer",
       "minimum": 1
     },
-    "priorityClasses": { "type": "object" },
-    "servers": { "type": "object" },
+    "priorityClasses": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "platform": { "$ref": "#/definitions/priorityClass" },
+        "proxy": { "$ref": "#/definitions/priorityClass" },
+        "defaultGroup": { "$ref": "#/definitions/priorityClass" },
+        "game": { "$ref": "#/definitions/priorityClass" }
+      }
+    },
+    "servers": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "quota": {
+          "description": "The game namespace's ResourceQuota: Kubernetes' own names, such as requests.memory.",
+          "type": "object",
+          "additionalProperties": { "$ref": "#/definitions/quantity" }
+        },
+        "containerDefaults": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "defaultRequest": { "$ref": "#/definitions/quantities" },
+            "default": { "$ref": "#/definitions/quantities" }
+          }
+        }
+      }
+    },
     "publicOrigin": {
       "description": "The one public origin of the dashboard and the API (D-0098), e.g. https://cloud.example.com.",
       "type": "string",
@@ -39,32 +78,92 @@
       "type": "array",
       "items": { "type": "string", "minLength": 1 }
     },
-    "postgres": { "$ref": "#/definitions/dependency" },
-    "kafka": { "$ref": "#/definitions/dependency" },
+    "allowedPullSecrets": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "postgres": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "database": { "type": "string", "minLength": 1 },
+        "image": { "type": "string", "minLength": 1 },
+        "instances": { "type": "integer", "minimum": 1 },
+        "storage": { "$ref": "#/definitions/storage" },
+        "resources": { "$ref": "#/definitions/resources" }
+      }
+    },
+    "kafka": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "clusterName": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "replicationFactor": { "type": "integer", "minimum": 1 },
+        "nodes": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "replicas": { "type": "integer", "minimum": 1 },
+            "storage": { "$ref": "#/definitions/quantity" },
+            "storageClass": { "type": "string" },
+            "resources": { "$ref": "#/definitions/resources" }
+          }
+        },
+        "entityOperator": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "resources": { "$ref": "#/definitions/resources" } }
+        }
+      }
+    },
     "valkey": {
-      "allOf": [
-        { "$ref": "#/definitions/dependency" },
-        { "properties": { "sentinel": { "type": "boolean" } } }
-      ]
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sentinel": { "type": "boolean" },
+        "image": { "type": "string", "minLength": 1 },
+        "storage": { "$ref": "#/definitions/storage" },
+        "resources": { "$ref": "#/definitions/resources" }
+      }
     },
     "s3": {
-      "allOf": [
-        { "$ref": "#/definitions/dependency" },
-        {
-          "properties": {
-            "pathStyle": { "type": "boolean" },
-            "bucket": { "type": "string", "minLength": 3 }
-          }
+      "description": "SeaweedFS in the cluster, or an external endpoint (D-0010).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "inCluster": { "type": "boolean" },
+        "endpoint": { "type": "string", "pattern": "^(https?://.+)?$" },
+        "region": { "type": "string" },
+        "bucket": { "type": "string", "minLength": 3 },
+        "pathStyle": { "type": "boolean" },
+        "bucketJob": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "resources": { "$ref": "#/definitions/resources" } }
         }
-      ]
+      }
     },
     "global": { "type": "object" },
     "seaweedfs": { "type": "object" },
     "networkPolicies": {
       "type": "object",
+      "additionalProperties": false,
       "properties": {
+        "namespaces": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "traefik": { "type": "string", "minLength": 1 },
+            "monitoring": { "type": "string", "minLength": 1 },
+            "strimzi": { "type": "string", "minLength": 1 },
+            "cloudnativePg": { "type": "string", "minLength": 1 },
+            "secretsOperator": { "type": "string", "minLength": 1 }
+          }
+        },
         "apiServer": {
           "type": "object",
+          "additionalProperties": false,
           "properties": {
             "cidrs": {
               "type": "array",
@@ -77,11 +176,6 @@
               "items": { "type": "integer" }
             }
           }
-        },
-        "externalCidrs": {
-          "type": "array",
-          "minItems": 1,
-          "items": { "type": "string" }
         },
         "externalS3Cidrs": { "type": "array", "items": { "type": "string" } },
         "mojang": { "type": "boolean" }
@@ -98,16 +192,88 @@
     },
     "infisical": {
       "type": "object",
-      "properties": { "replicas": { "type": "integer", "minimum": 1 } }
+      "additionalProperties": false,
+      "properties": {
+        "image": { "type": "string", "minLength": 1 },
+        "ghostunnelImage": { "type": "string", "minLength": 1 },
+        "replicas": { "type": "integer", "minimum": 1 },
+        "siteUrl": { "type": "string" },
+        "heapMegabytes": { "type": "integer", "minimum": 1 },
+        "resources": { "$ref": "#/definitions/resources" },
+        "valkey": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "storage": { "$ref": "#/definitions/storage" },
+            "resources": { "$ref": "#/definitions/resources" }
+          }
+        },
+        "kubernetesHost": { "type": "string", "pattern": "^https://" },
+        "organization": { "type": "string", "minLength": 1 },
+        "project": { "type": "string", "minLength": 1 },
+        "forwardingProject": { "type": "string", "minLength": 1 },
+        "environment": { "type": "string", "minLength": 1 },
+        "refreshInterval": { "$ref": "#/definitions/duration" }
+      }
     },
-    "certManager": { "type": "object" },
-    "api": { "type": "object" },
-    "web": { "type": "object" },
+    "certManager": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "namespace": { "type": "string", "minLength": 1 } }
+    },
+    "api": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "replicas": { "$ref": "#/definitions/replicas" },
+        "resources": { "$ref": "#/definitions/resources" },
+        "trustedProxies": { "type": "string" },
+        "templates": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxUploadSize": { "$ref": "#/definitions/dataSize" }
+          }
+        },
+        "config": { "$ref": "#/definitions/springConfig" },
+        "keys": {
+          "description": "Key ids, the one in use first (D-0330).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "signing": { "$ref": "#/definitions/keyIds" },
+            "totp": { "$ref": "#/definitions/keyIds" }
+          }
+        }
+      }
+    },
+    "web": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "replicas": { "$ref": "#/definitions/replicas" },
+        "resources": { "$ref": "#/definitions/resources" }
+      }
+    },
     "controller": {
       "type": "object",
+      "additionalProperties": false,
       "properties": {
+        "replicas": { "$ref": "#/definitions/replicas" },
+        "resources": { "$ref": "#/definitions/resources" },
+        "pods": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "staticStorageSize": { "$ref": "#/definitions/quantity" },
+            "staticStorageClass": { "type": "string" },
+            "gamePool": { "$ref": "#/definitions/nodePool" }
+          }
+        },
+        "config": { "$ref": "#/definitions/springConfig" },
         "lifecycle": {
           "type": "object",
+          "additionalProperties": false,
           "properties": {
             "timeouts": {
               "description": "Durations such as 90s or 5m (D-0179).",
@@ -126,23 +292,34 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "maxSize": {
-              "description": "A size such as 8GB or 500MB (D-0273).",
-              "type": "string",
-              "pattern": "^[0-9]+(KB|MB|GB)$"
-            },
+            "maxSize": { "$ref": "#/definitions/dataSize" },
             "maxFiles": { "type": "integer", "minimum": 1 }
           }
         }
       }
     },
-    "gateway": { "type": "object" },
+    "gateway": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "replicas": { "$ref": "#/definitions/replicas" },
+        "resources": { "$ref": "#/definitions/resources" }
+      }
+    },
     "loadbalancer": {
       "type": "object",
+      "additionalProperties": false,
       "properties": {
+        "replicas": { "$ref": "#/definitions/replicas" },
+        "resources": { "$ref": "#/definitions/resources" },
+        "trustedProxies": { "type": "array", "items": { "type": "string" } },
         "service": {
           "type": "object",
+          "additionalProperties": false,
           "properties": {
+            "type": { "enum": ["ClusterIP", "NodePort", "LoadBalancer"] },
+            "annotations": { "$ref": "#/definitions/annotations" },
+            "sourceRanges": { "type": "array", "items": { "type": "string" } },
             "allocateNodePorts": { "type": "boolean" },
             "externalTrafficPolicy": { "enum": ["", "Cluster", "Local"] }
           }
@@ -156,7 +333,8 @@
             "newPerSecond": { "type": "integer", "minimum": 1 },
             "newBurst": { "type": "integer", "minimum": 1 }
           }
-        }
+        },
+        "drainSeconds": { "type": "integer", "minimum": 0 }
       }
     },
     "bedrock": {
@@ -178,29 +356,75 @@
         "nodePort": { "type": "integer", "minimum": 30000, "maximum": 32767 },
         "replicas": { "type": "integer", "minimum": 1 },
         "serverName": { "type": "string" },
-        "nodePool": {
-          "type": ["object", "null"],
-          "additionalProperties": false,
-          "required": ["nodeLabel", "nodeLabelValue", "taintKey", "taintValue"],
-          "properties": {
-            "nodeLabel": { "type": "string" },
-            "nodeLabelValue": { "type": "string" },
-            "taintKey": { "type": "string" },
-            "taintValue": { "type": "string" }
-          }
-        },
-        "resources": { "type": "object" },
+        "nodePool": { "$ref": "#/definitions/nodePool" },
+        "resources": { "$ref": "#/definitions/resources" },
         "geyser": { "$ref": "#/definitions/bedrockBuild" },
         "floodgate": { "$ref": "#/definitions/bedrockBuild" }
       }
     },
-    "retention": { "type": "object" },
-    "edge": { "type": "object" },
+    "retention": {
+      "description": "How long data is kept (D-0043). A number without a unit would count milliseconds.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dryRun": { "type": "boolean" },
+        "templateVersionsToKeep": { "type": "integer", "minimum": 0 },
+        "deletedGroupGrace": { "$ref": "#/definitions/duration" },
+        "auditLog": { "$ref": "#/definitions/duration" },
+        "scalingLog": { "$ref": "#/definitions/duration" },
+        "finishedJobs": { "$ref": "#/definitions/duration" },
+        "staleCredentials": { "$ref": "#/definitions/duration" },
+        "backups": {
+          "description": "Days, such as 14d.",
+          "type": "string",
+          "pattern": "^[1-9][0-9]*d$"
+        },
+        "jobTtlSeconds": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "gatewayClassName": { "type": "string", "minLength": 1 },
+        "ports": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "http": { "type": "integer" },
+            "https": { "type": "integer" }
+          }
+        },
+        "tls": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "issuer": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": { "enum": ["ClusterIssuer", "Issuer"] },
+                "name": { "type": "string" }
+              }
+            },
+            "letsEncrypt": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "server": { "type": "string", "pattern": "^https://" },
+                "email": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
     "bootstrap": {
       "description": "The bootstrap Jobs' resources; the seed is a Secret the installer applies, never a value (D-0188).",
       "type": "object",
       "properties": {
-        "resources": { "type": "object" },
+        "resources": { "$ref": "#/definitions/resources" },
         "seedChecksum": {
           "description": "The seed Secret's hash, set by the installer.",
           "type": "string"
@@ -232,6 +456,7 @@
           "description": "CloudNativePG's six-field cron, seconds first.",
           "type": "string"
         },
+        "maxAge": { "$ref": "#/definitions/duration" },
         "s3": {
           "type": "object",
           "additionalProperties": false,
@@ -249,16 +474,19 @@
           "additionalProperties": false,
           "properties": {
             "schedule": { "type": "string" },
-            "resources": { "type": "object" }
+            "maxAge": { "$ref": "#/definitions/duration" },
+            "resources": { "$ref": "#/definitions/resources" }
           }
         }
       }
     },
     "admin": {
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "gateway": {
           "type": "object",
+          "additionalProperties": false,
           "properties": {
             "enabled": { "type": "boolean" },
             "port": { "type": "integer" },
@@ -268,6 +496,7 @@
         },
         "grafana": {
           "type": "object",
+          "additionalProperties": false,
           "properties": {
             "service": { "type": "string" },
             "port": { "type": "integer" },
@@ -278,10 +507,79 @@
     }
   },
   "definitions": {
-    "dependency": {
-      "description": "In the cluster, or an external endpoint (D-0021).",
+    "annotations": {
       "type": "object",
-      "properties": { "inCluster": { "type": "boolean" } }
+      "additionalProperties": { "type": "string" }
+    },
+    "springConfig": {
+      "description": "Any Spring properties, merged over the chart's own.",
+      "type": "object"
+    },
+    "replicas": { "type": "integer", "minimum": 0 },
+    "duration": {
+      "description": "Such as 90s, 5m, 12h or 7d.",
+      "type": "string",
+      "pattern": "^[1-9][0-9]*[smhd]$"
+    },
+    "dataSize": {
+      "description": "Such as 500MB or 8GB.",
+      "type": "string",
+      "pattern": "^[0-9]+(KB|MB|GB)$"
+    },
+    "quantity": {
+      "description": "Kubernetes' own, such as 500m or 2Gi.",
+      "type": ["string", "number"],
+      "pattern": "^[0-9]+(\\.[0-9]+)?(m|k|M|G|T|P|Ki|Mi|Gi|Ti|Pi)?$"
+    },
+    "quantities": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cpu": { "$ref": "#/definitions/quantity" },
+        "memory": { "$ref": "#/definitions/quantity" },
+        "ephemeral-storage": { "$ref": "#/definitions/quantity" }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requests": { "$ref": "#/definitions/quantities" },
+        "limits": { "$ref": "#/definitions/quantities" }
+      }
+    },
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "size": { "$ref": "#/definitions/quantity" },
+        "storageClass": { "type": "string" }
+      }
+    },
+    "priorityClass": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "value": { "type": "integer" }
+      }
+    },
+    "nodePool": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["nodeLabel", "nodeLabelValue", "taintKey", "taintValue"],
+      "properties": {
+        "nodeLabel": { "type": "string" },
+        "nodeLabelValue": { "type": "string" },
+        "taintKey": { "type": "string" },
+        "taintValue": { "type": "string" }
+      }
+    },
+    "keyIds": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^k[1-9][0-9]*$" }
     },
     "bedrockBuild": {
       "description": "A build in place of this release's (D-0284); needs both.",

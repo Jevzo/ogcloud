@@ -28,6 +28,7 @@ message PlayerConnected {
 message PlayerSwitched {
   string from_server_id = 1;
   string to_server_id = 2;
+  string proxy_id = 3;
 }
 
 message PlayerDisconnected {
@@ -41,6 +42,8 @@ message TransferRequested {
     string player_uuid = 2;
     // Every player on this server.
     string from_server_id = 3;
+    // A connection to end, without a destination.
+    ReplacedLogin replaced_login = 9;
   }
   oneof destination {
     string server_id = 4;
@@ -51,6 +54,13 @@ message TransferRequested {
   // Unset uses the network's routing strategy.
   RoutingStrategy routing_strategy = 7;
   string reason = 8;
+}
+
+// The older connection of a player who logged in again on another proxy (D-0325). Their session names the new proxy, so
+// this names the old one.
+message ReplacedLogin {
+  string player_uuid = 1;
+  string proxy_id = 2;
 }
 
 // Topic ogcloud.account.link, key player_uuid. Show a web-account link code in game.

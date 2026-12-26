@@ -116,7 +116,8 @@ class LifecyclePolicyTest {
     fun `drain stops at once when empty or when the group has no drain timeout`() {
         policy.drainAction(server(players = 0), dynamicGroup) shouldBe DrainAction.STOP_NOW
         policy.drainAction(server(players = 4), group(drainTimeout = Duration.ZERO)) shouldBe DrainAction.STOP_NOW
-        policy.drainAction(server(players = 4), dynamicGroup) shouldBe DrainAction.START_DRAINING
+        policy.drainAction(server(players = 4), dynamicGroup) shouldBe DrainAction.DRAIN
+        policy.drainAction(server(state = ServerState.DRAINING), dynamicGroup) shouldBe DrainAction.DRAIN
         policy.drainAction(server(state = ServerState.STARTING, players = 4), dynamicGroup) shouldBe DrainAction.IGNORE
     }
 
@@ -124,15 +125,35 @@ class LifecyclePolicyTest {
     fun `graceful stop drains running servers and stops pending ones`() {
         policy.gracefulStopAction(server()) shouldBe GracefulStopAction.DRAIN
         policy.gracefulStopAction(server(state = ServerState.PREPARING)) shouldBe GracefulStopAction.STOP_NOW
-        policy.gracefulStopAction(server(state = ServerState.DRAINING)) shouldBe GracefulStopAction.IGNORE
+        policy.gracefulStopAction(server(state = ServerState.DRAINING)) shouldBe GracefulStopAction.DRAIN
+        policy.gracefulStopAction(server(state = ServerState.STOPPING)) shouldBe GracefulStopAction.IGNORE
     }
 
     @Test
-    fun `game states apply only to running dynamic servers, and ENDING ends the game`() {
-        policy.gameStateAction(server(), GameState.INGAME) shouldBe GameStateAction.UPDATE
-        policy.gameStateAction(server(), GameState.ENDING) shouldBe GameStateAction.END_GAME
+    fun `a dynamic server's game state counts from its start until it is gone`() {
+        listOf(ServerState.STARTING, ServerState.RUNNING, ServerState.DRAINING).forEach { state ->
+            policy.gameStateAction(server(state = state), GameState.INGAME) shouldBe GameStateAction.UPDATE
+        }
+        policy.gameStateAction(server(state = ServerState.STOPPING), GameState.INGAME) shouldBe GameStateAction.IGNORE
         policy.gameStateAction(server(groupType = GroupType.STATIC), GameState.INGAME) shouldBe GameStateAction.IGNORE
-        policy.gameStateAction(server(state = ServerState.STARTING), GameState.INGAME) shouldBe GameStateAction.IGNORE
+    }
+
+    @Test
+    fun `ENDING ends the game of a server that has players, draining or not`() {
+        policy.gameStateAction(server(), GameState.ENDING) shouldBe GameStateAction.END_GAME
+        policy.gameStateAction(server(state = ServerState.DRAINING), GameState.ENDING) shouldBe GameStateAction.END_GAME
+        // Its next heartbeat makes it RUNNING and brings the state again.
+        policy.gameStateAction(server(state = ServerState.STARTING), GameState.ENDING) shouldBe GameStateAction.IGNORE
+    }
+
+    @Test
+    fun `a heartbeat's game state is news until the record and its state follow it`() {
+        policy.isNews(server(), GameState.INGAME) shouldBe true
+        policy.isNews(server(), GameState.LOBBY) shouldBe false
+        policy.isNews(server(groupType = GroupType.STATIC), GameState.LOBBY) shouldBe false
+        policy.isNews(server(gameState = GameState.ENDING), GameState.ENDING) shouldBe true
+        policy.isNews(server(state = ServerState.DRAINING, gameState = GameState.ENDING), GameState.ENDING) shouldBe
+            false
     }
 
     @Test

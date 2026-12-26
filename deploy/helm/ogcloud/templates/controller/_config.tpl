@@ -18,6 +18,7 @@ ogcloud:
       gateway-address: ogcloud-gateway.{{ .Release.Namespace }}.svc:9443
       namespace: {{ include "ogcloud.serversNamespace" . }}
       allowed-image-prefixes: {{ toJson .Values.allowedImagePrefixes }}
+      allowed-pull-secrets: {{ toJson .Values.allowedPullSecrets }}
       static-storage-size: {{ $pods.staticStorageSize }}
       {{- with $pods.staticStorageClass }}
       static-storage-class: {{ . }}
@@ -54,6 +55,11 @@ ogcloud:
         {{ kebabcase $key }}: {{ $value | quote }}
         {{- end }}
     {{- end }}
+    # Watches that they succeed (D-0336).
+    backups:
+      enabled: {{ .Values.backup.enabled }}
+      database-max-age: {{ .Values.backup.maxAge }}
+      templates-max-age: {{ .Values.backup.templates.maxAge }}
     # Rotates the forwarding tokens in their own project (D-0078, D-0152).
     infisical:
       url: {{ include "ogcloud.infisicalUrl" . }}

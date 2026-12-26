@@ -6,6 +6,7 @@ import io.ogwars.cloud.contracts.events.v1.GroupUpdated
 import io.ogwars.cloud.contracts.events.v1.LinkCodeIssued
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
+import io.ogwars.cloud.contracts.events.v1.ReplacedLogin
 import io.ogwars.cloud.contracts.events.v1.ServerLifecycleChanged
 import io.ogwars.cloud.contracts.events.v1.ServerState
 import io.ogwars.cloud.contracts.events.v1.TransferRequested
@@ -157,7 +158,7 @@ class ProxyRuntimeTest {
     }
 
     @Test
-    fun `a login that never completes forgets its rank and reports nothing`() {
+    fun `a login that never completes forgets its rank and its session`() {
         queries.login =
             ResolveLoginResponse
                 .newBuilder()
@@ -166,10 +167,50 @@ class ProxyRuntimeTest {
                 .build()
         runtime.login(steve, "Steve", 47, "1.2.3.4") { false }.join()
 
-        runtime.loginAbandoned(steve)
+        runtime.left(steve)
 
         runtime.permissions.rank(steve) shouldBe null
-        session.sent.none { it.hasPlayerActivity() } shouldBe true
+        // The controller opened a session for the login.
+        session.sent
+            .single()
+            .playerActivity
+            .hasDisconnected() shouldBe true
+    }
+
+    @Test
+    fun `maintenance of this proxy's own group takes only logins with the bypass`() {
+        queries.login =
+            ResolveLoginResponse
+                .newBuilder()
+                .setAllowed(true)
+                .setProfile(profile(steve))
+                .build()
+        session.listener.broadcast(maintenance("proxy"))
+
+        runtime.login(steve, "Steve", 47, "1.2.3.4") { false }.join() shouldBe
+            LoginDecision.Denied(messages.text(Message.KICK_GROUP_MAINTENANCE))
+        // Only the rank, which comes with the login, says whether the player holds the bypass.
+        runtime
+            .login(steve, "Steve", 47, "1.2.3.4") { runtime.permissions.rank(steve) != null }
+            .join() shouldBe LoginDecision.Allowed
+    }
+
+    @Test
+    fun `a newer login elsewhere ends the player's connection here`() {
+        val again = transfer { setReplacedLogin(ReplacedLogin.newBuilder().setPlayerUuid(steve.toString())) }
+
+        session.listener
+            .deliver(again)
+            .join()
+            .success shouldBe true
+        platform.kicks shouldContainExactly listOf(steve to messages.text(Message.KICK_OTHER_LOGIN))
+
+        platform.players.clear()
+        session.listener
+            .deliver(again)
+            .join()
+            .success shouldBe true
+        platform.kicks.size shouldBe 1
     }
 
     @Test
@@ -304,7 +345,15 @@ class ProxyRuntimeTest {
             .refused(player, "l-7")
             .shouldBeInstanceOf<Route.To>()
             .backend.id shouldBe "l-8"
-        runtime.refused(player, "gone") shouldBe Route.NoRoom
+    }
+
+    @Test
+    fun `a player whom a whole group turned away mid-switch goes to the default group`() {
+        val backend = { route: Route -> route.shouldBeInstanceOf<Route.To>().backend.id }
+
+        backend(runtime.refused(steve, "b-1")) shouldBe "l-1"
+        backend(runtime.refused(steve, "gone")) shouldBe "l-1"
+        runtime.refused(steve, "l-1") shouldBe Route.NoRoom
     }
 
     // An empty server that is stopping has the fewest players, so the usual pick would be the same one again.
@@ -453,24 +502,50 @@ class ProxyRuntimeTest {
         session.listener
             .deliver(steveToBedwars)
             .join()
-            .success shouldBe true
+            .success shouldBe false
 
-        platform.connects shouldContainExactly listOf(steve to "l-1")
+        platform.connects shouldBe emptyList()
+        platform.messages.last() shouldBe (steve to messages.text(Message.SWITCH_GROUP_MAINTENANCE))
+        runtime.mayEnter(steve, "b-1") shouldBe false
+        runtime.mayEnter(admin, "b-1") shouldBe true
+        runtime.mayEnter(steve, "l-1") shouldBe true
     }
 
     @Test
-    fun `a full proxy turns players away before asking anyone`() {
-        repeat(MAX_PLAYERS) { platform.players += OnlinePlayer(UUID.randomUUID(), "p$it", null) }
+    fun `a full proxy turns players away before asking anyone, but not one who logs in again`() {
+        repeat(MAX_PLAYERS - 2) { platform.players += OnlinePlayer(UUID.randomUUID(), "p$it", null) }
 
         runtime.login(UUID.randomUUID(), "Late", 47, "1.2.3.4") { false }.join() shouldBe
             LoginDecision.Denied(messages.text(Message.KICK_PROXY_FULL))
+        runtime.login(steve, "Steve", 47, "1.2.3.4") { false }.join() shouldBe
+            LoginDecision.Denied(messages.text(Message.KICK_LOGIN_FAILED))
+    }
+
+    @Test
+    fun `the network's players are the other proxies' and this one's own, counted live`() {
+        fun proxy(
+            id: String,
+            players: Int,
+        ) = server(id, "proxy")
+            .toBuilder()
+            .setGroupType(GroupType.GROUP_TYPE_PROXY)
+            .setPlayers(players)
+            .build()
+        queries.servers += listOf(proxy("p-1", 7), proxy("p-2", 30), server("l-1", "lobby"), server("b-1", "bedwars"))
+
+        scheduler.runAll()
+
+        runtime.networkPlayers shouldBe 32
     }
 
     @Test
     fun `players are reported as they join, switch and leave`() {
         runtime.joined(steve, "Steve", 47)
+        runtime.isMoving(steve) shouldBe false
         runtime.switched(steve, null, "l-1")
+        runtime.isMoving(steve) shouldBe true
         runtime.left(steve)
+        runtime.isMoving(steve) shouldBe false
 
         session.sent.map { it.playerActivity.activityCase.name } shouldContainExactly
             listOf("CONNECTED", "SWITCHED", "DISCONNECTED")
@@ -605,6 +680,22 @@ class ProxyRuntimeTest {
 
         runtime.network.inMaintenance("bedwars") shouldBe false
         runtime.network.inMaintenance("arena") shouldBe true
+    }
+
+    @Test
+    fun `a group that closed while the proxy was away is emptied once`() {
+        val closed = server("b-1", "bedwars").toBuilder().setGroupMaintenance(true)
+        val welcome =
+            Welcome
+                .newBuilder()
+                .setNetworkSettings(NetworkSettingsUpdated.newBuilder().setVersion(1).setDefaultGroupId("lobby"))
+                .addServers(server("l-1", "lobby"))
+                .addServers(closed)
+                .build()
+        repeat(2) { session.listener.welcomed(welcome) }
+
+        platform.connects shouldContainExactly listOf(steve to "l-1")
+        platform.messages.map { it.first } shouldContainExactly listOf(admin)
     }
 
     @Test

@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://github.com/Jevzo/ogcloud/releases"><img alt="Newest release" src="https://img.shields.io/github/v/release/Jevzo/ogcloud?include_prereleases&filter=v2.*&label=release"></a>
   <a href="https://github.com/Jevzo/ogcloud/actions/workflows/ci.yml?query=branch%3Av2"><img alt="CI on v2" src="https://github.com/Jevzo/ogcloud/actions/workflows/ci.yml/badge.svg?branch=v2"></a>
+  <a href="https://github.com/Jevzo/ogcloud/actions/workflows/heavy.yml?query=branch%3Av2"><img alt="Heavy tests on v2" src="https://github.com/Jevzo/ogcloud/actions/workflows/heavy.yml/badge.svg?branch=v2"></a>
 </p>
 
 > **Status: alpha.** OgCloud 2 is a rewrite from scratch on the `v2` branch, released as `2.0.0-alpha.N`. A public
@@ -45,8 +46,8 @@
   of personal data.
 - Game servers hold no database, Kafka or storage passwords; plugins only talk to a gateway. Secrets live in a
   self-hosted Infisical.
-- Optional metrics, logs and traces in Grafana, optional daily backups to a bucket of your own with a tested restore,
-  and automatic cleanup of old data.
+- Optional metrics, logs, traces and alerts in Grafana, [optional backups](docs/runbooks/backups.md) to a bucket of your
+  own with a tested restore, and automatic cleanup of old data.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-network-dark.png">
@@ -101,7 +102,8 @@ A step-by-step guide comes with the documentation site. Until then:
   the admin tools off the internet.
 - **A single k3s server:** [`deploy/k3s/install.sh`](deploy/k3s/install.sh) installs from this checkout with images built
   on that server. The test network runs this way.
-- **Upgrades:** [the runbook](docs/runbooks/upgrades.md) lists what each version needs.
+- **Upgrades:** [the runbook](docs/runbooks/upgrades.md) lists what each version needs; on Hetzner,
+  [another one](docs/runbooks/hetzner.md) upgrades Kubernetes and removes a cluster.
 
 > **The Hetzner setup is not tested live yet.** To save costs it has not been applied to a real Hetzner project, only
 > checked offline: `terraform test` with mock providers, `terraform validate`, chart render tests, and the VPN box's

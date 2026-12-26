@@ -171,7 +171,7 @@ export function AuditTab() {
         <DataTable
           label={t("activity.tabs.audit")}
           data={audit.items}
-          failure={loadFailure(audit)}
+          failure={loadFailure(audit, t)}
           columns={auditColumns}
           getRowId={(entry) => entry.id}
           placeholder={placeholderAudit}
@@ -212,7 +212,6 @@ function AuditDrawer({
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={<span className="font-mono">{entry.action}</span>}
     >
-      {entry.summary === "" ? null : <p>{entry.summary}</p>}
       <Details>
         <DetailRow label={t("activity.audit.when")}>
           <Ago at={entry.occurredAt} className="" />

@@ -150,7 +150,6 @@ export const placeholderScaling: ScalingLogView = {
   action: "START",
   serverId: null,
   reason: "MIN_ONLINE",
-  details: "",
 };
 
 export const placeholderAudit: AuditEntryView = {
@@ -160,7 +159,6 @@ export const placeholderAudit: AuditEntryView = {
   action: "PUT /api/v1/groups/{id}",
   targetType: "groups",
   targetId: "lobby",
-  summary: "",
   metadata: {},
 };
 
@@ -187,6 +185,7 @@ export const placeholderUser: UserView = {
   linkedPlayerUuid: null,
   linkedPlayerName: null,
   createdAt: AT,
+  lastLoginAt: AT,
   version: 0,
 };
 
@@ -240,6 +239,7 @@ export const placeholderOverview: OverviewView = {
     { ...placeholderGroupOverview, id: "proxy" },
   ],
   recentScaling: placeholderRows(placeholderScaling, 2),
+  problems: [],
 };
 
 export const placeholderNetwork: NetworkSettingsView = {

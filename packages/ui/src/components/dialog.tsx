@@ -1,7 +1,8 @@
 import { Dialog as Primitive } from "radix-ui";
-import { type ReactNode, useId, useState } from "react";
+import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../lib/cn.ts";
+import { useReturnFocus } from "../lib/return-focus.ts";
 import { Button } from "./button.tsx";
 import { Input } from "./input.tsx";
 
@@ -16,6 +17,8 @@ interface DialogProps {
   className?: string | undefined;
   /** False keeps Escape and clicks outside from closing it, e.g. while it shows something only once. */
   dismissible?: boolean;
+  /** Makes the dialog a form, which the footer's submit button and Enter in a field send. */
+  onSubmit?: (() => void) | undefined;
 }
 
 // Radix closes on Escape and outside clicks unless their events are stopped.
@@ -30,12 +33,32 @@ export function Dialog({
   footer,
   className,
   dismissible = true,
+  onSubmit,
 }: DialogProps) {
+  const returnFocus = useReturnFocus(open);
+  const content = (
+    <>
+      {/* Long content scrolls between the title and the actions; the padding keeps focus rings unclipped. */}
+      {children == null ? null : (
+        <div className="-mx-5 -my-1 flex min-h-0 flex-col gap-3 overflow-y-auto px-5 py-1">
+          {children}
+        </div>
+      )}
+      <div className="flex justify-end gap-2 pt-2">{footer}</div>
+    </>
+  );
+  // React passes events on to the component around the dialog, whose own form must not be sent too.
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    onSubmit?.();
+  };
   return (
     <Primitive.Root open={open} onOpenChange={onOpenChange}>
       <Primitive.Portal>
         <Primitive.Overlay className="fixed inset-0 z-40 bg-scrim data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in" />
         <Primitive.Content
+          onCloseAutoFocus={returnFocus}
           {...(dismissible
             ? {}
             : { onEscapeKeyDown: stay, onInteractOutside: stay })}
@@ -50,13 +73,13 @@ export function Dialog({
               {description}
             </Primitive.Description>
           )}
-          {/* Long content scrolls between the title and the actions; the padding keeps focus rings unclipped. */}
-          {children == null ? null : (
-            <div className="-mx-5 -my-1 flex min-h-0 flex-col gap-3 overflow-y-auto px-5 py-1">
-              {children}
-            </div>
+          {onSubmit === undefined ? (
+            content
+          ) : (
+            <form noValidate onSubmit={submit} className="contents">
+              {content}
+            </form>
           )}
-          <div className="flex justify-end gap-2 pt-2">{footer}</div>
         </Primitive.Content>
       </Primitive.Portal>
     </Primitive.Root>
@@ -80,6 +103,35 @@ interface ConfirmDialogProps {
   onConfirm: () => Promise<void> | void;
 }
 
+/** The last step before something that cannot be undone or reaches the whole network: its name, typed (D-0210). */
+export function TypedName({
+  name,
+  value,
+  onChange,
+}: {
+  name: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { t } = useTranslation("ui");
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5 pt-1">
+      <label htmlFor={id} className="font-label">
+        {t("confirm.typeName", { name })}
+      </label>
+      <Input
+        id={id}
+        mono
+        autoComplete="off"
+        spellCheck={false}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
+  );
+}
+
 /** Confirms a destructive action; the dialog stays open, busy, until the action has finished. */
 export function ConfirmDialog({
   open,
@@ -93,7 +145,6 @@ export function ConfirmDialog({
   onConfirm,
 }: ConfirmDialogProps) {
   const { t } = useTranslation("ui");
-  const inputId = useId();
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const ready = !disabled && (typedName === undefined || typed === typedName);
@@ -120,6 +171,7 @@ export function ConfirmDialog({
       onOpenChange={close}
       title={title}
       description={description}
+      onSubmit={() => void (ready && !busy ? confirm() : undefined)}
       footer={
         <>
           <Button kind="secondary" onClick={() => close(false)} disabled={busy}>
@@ -127,7 +179,7 @@ export function ConfirmDialog({
           </Button>
           <Button
             kind={typedName === undefined ? "primary" : "danger"}
-            onClick={confirm}
+            type="submit"
             disabled={!ready}
             loading={busy}
           >
@@ -138,19 +190,7 @@ export function ConfirmDialog({
     >
       {children}
       {typedName === undefined ? null : (
-        <div className="flex flex-col gap-1.5 pt-1">
-          <label htmlFor={inputId} className="font-label">
-            {t("confirm.typeName", { name: typedName })}
-          </label>
-          <Input
-            id={inputId}
-            mono
-            autoComplete="off"
-            spellCheck={false}
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-          />
-        </div>
+        <TypedName name={typedName} value={typed} onChange={setTyped} />
       )}
     </Dialog>
   );

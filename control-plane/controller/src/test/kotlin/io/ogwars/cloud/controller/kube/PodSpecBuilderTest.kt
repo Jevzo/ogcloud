@@ -136,6 +136,26 @@ class PodSpecBuilderTest {
     }
 
     @Test
+    fun `an own image is pulled with its group's secret, if the operator allows it (D-0327)`() {
+        val image = "registry.example.com/paper:custom"
+        val settings = HETZNER.copy(allowedImagePrefixes = listOf(image), allowedPullSecrets = setOf("registry-login"))
+        val builder = PodSpecBuilder(settings, BedrockProperties())
+
+        fun pullSecrets(name: String?): List<String> {
+            val group = group(id = "custom").copy(imageOverride = ImageOverride(image, name))
+            val server = server(group = "custom", profileId = group.profileId)
+            return builder
+                .pod(server, group, profile(group.profileId), lobby)
+                .spec.imagePullSecrets
+                .map { it.name }
+        }
+
+        pullSecrets("registry-login") shouldBe listOf("registry-login")
+        pullSecrets(null).shouldBeEmpty()
+        shouldThrow<IllegalArgumentException> { pullSecrets("ogcloud-forwarding") }
+    }
+
+    @Test
     fun `a server is never built into another group's pod`() {
         shouldThrow<IllegalArgumentException> {
             builder.pod(server(group = "bedwars"), group(id = "skywars"), profile("paper-26.3"), lobby)

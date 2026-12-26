@@ -1,6 +1,8 @@
 package io.ogwars.cloud.api.network
 
+import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
+import io.ogwars.cloud.api.groups.MaintenanceRequest
 import io.ogwars.cloud.api.groups.RestartRequest
 import io.ogwars.cloud.api.jobs.JobView
 import io.ogwars.cloud.api.jobs.toView
@@ -109,6 +111,7 @@ const val NETWORK_PATH = "/api/v1/network"
 class NetworkController(
     private val network: NetworkManagement,
     private val actors: CurrentActor,
+    private val notes: AuditNotes,
 ) {
     @Requires(ApiPermission.NETWORK_READ)
     @GetMapping
@@ -118,7 +121,23 @@ class NetworkController(
     @PutMapping
     fun update(
         @RequestBody request: UpdateNetworkSettingsRequest,
-    ): NetworkSettingsView = network.update(actors.current(), request.version, request.settings.toDomain()).toView()
+    ): NetworkSettingsView {
+        val before = network.get().toView()
+        return network.update(actors.current(), request.version, request.settings.toDomain()).toView().also {
+            notes.changed(before.settings, it.settings)
+        }
+    }
+
+    @Requires(ApiPermission.NETWORK_WRITE)
+    @PutMapping("/maintenance")
+    fun setMaintenance(
+        @RequestBody request: MaintenanceRequest,
+    ): NetworkSettingsView {
+        val before = network.get().toView()
+        return network.setMaintenance(actors.current(), request.enabled).toView().also {
+            notes.changed(before.settings, it.settings)
+        }
+    }
 
     /** Owners only, checked in [NetworkManagement.acceptEula]. */
     @AnyCaller

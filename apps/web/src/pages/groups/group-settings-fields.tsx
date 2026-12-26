@@ -188,7 +188,11 @@ export const GroupSettingsFields = withFieldGroup({
               {(field) => (
                 <field.NumberField
                   label={t("groups.form.drainTimeout")}
-                  hint={t("groups.form.drainTimeoutHint")}
+                  hint={
+                    type === "PROXY"
+                      ? t("groups.form.drainTimeoutProxy")
+                      : t("groups.form.drainTimeoutHint")
+                  }
                   suffix={seconds}
                 />
               )}

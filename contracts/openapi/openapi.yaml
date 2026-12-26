@@ -351,6 +351,24 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/NetworkSettingsView"
+  /api/v1/network/maintenance:
+    put:
+      tags:
+      - network-controller
+      operationId: networkSetMaintenance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MaintenanceRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/NetworkSettingsView"
   /api/v1/me/password:
     put:
       tags:
@@ -466,6 +484,30 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/JobView"
+  /api/v1/groups/{id}/maintenance:
+    put:
+      tags:
+      - group-controller
+      operationId: groupSetMaintenance
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MaintenanceRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/GroupView"
   /api/v1/groups/{groupId}/templates/active:
     put:
       tags:
@@ -1831,6 +1873,11 @@ components:
         createdAt:
           type: string
           format: date-time
+        lastLoginAt:
+          type:
+          - string
+          - "null"
+          format: date-time
         version:
           type: integer
           format: int64
@@ -2190,6 +2237,13 @@ components:
       required:
       - settings
       - version
+    MaintenanceRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
     ChangePasswordRequest:
       type: object
       properties:
@@ -3083,8 +3137,6 @@ components:
           type: string
         targetId:
           type: string
-        summary:
-          type: string
         metadata:
           type: object
           additionalProperties:
@@ -3095,7 +3147,6 @@ components:
       - id
       - metadata
       - occurredAt
-      - summary
       - targetId
       - targetType
     UserExport:
@@ -3296,14 +3347,44 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ScalingLogView"
+        problems:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProblemView"
       required:
       - eulaAccepted
       - groups
       - maintenance
       - maxPlayers
       - playersOnline
+      - problems
       - recentScaling
       - serversByState
+    ProblemView:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - NO_LEADER
+          - HEARTBEATS_STALLED
+          - MESSAGES_LOST
+          - LOG_NOT_ARCHIVED
+          - DATABASE_NOT_BACKED_UP
+          - TEMPLATES_NOT_BACKED_UP
+          - TEMPLATES_GONE
+          - TEMPLATES_LOST
+        since:
+          type:
+          - string
+          - "null"
+          format: date-time
+        detail:
+          type:
+          - string
+          - "null"
+      required:
+      - kind
     ScalingLogView:
       type: object
       properties:
@@ -3334,11 +3415,8 @@ components:
           - LOAD
           - SCALE_DOWN
           - STATIC
-        details:
-          type: string
       required:
       - action
-      - details
       - groupId
       - id
       - occurredAt

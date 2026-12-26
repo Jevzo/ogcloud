@@ -1,10 +1,12 @@
 package io.ogwars.cloud.livestate
 
 import io.ogwars.cloud.domain.common.IdGenerator
+import io.ogwars.cloud.domain.common.OutageDetector
 import io.ogwars.cloud.domain.store.CrashFailureStore
 import io.ogwars.cloud.domain.store.LoadHistoryStore
 import io.ogwars.cloud.domain.store.LockManager
 import io.ogwars.cloud.domain.store.OneTimeStore
+import io.ogwars.cloud.domain.store.ProblemStore
 import io.ogwars.cloud.domain.store.RateLimiter
 import io.ogwars.cloud.domain.store.ReadModelStore
 import io.ogwars.cloud.domain.store.RotatedTokenStore
@@ -36,6 +38,9 @@ class LiveStateAutoConfiguration {
     fun valkeyConnection(client: RedisClient): ValkeyConnection = ValkeyConnections.open(client)
 
     @Bean
+    fun valkeyOutages(): OutageDetector = ValkeyOutages
+
+    @Bean
     fun serverStateStore(valkey: ValkeyConnection): ServerStateStore = ValkeyServerStateStore(valkey)
 
     @Bean
@@ -55,6 +60,9 @@ class LiveStateAutoConfiguration {
 
     @Bean
     fun unsavedWorldStore(valkey: ValkeyConnection): UnsavedWorldStore = ValkeyUnsavedWorldStore(valkey)
+
+    @Bean
+    fun problemStore(valkey: ValkeyConnection): ProblemStore = ValkeyProblemStore(valkey)
 
     @Bean
     fun readModelStore(valkey: ValkeyConnection): ReadModelStore = ValkeyReadModelStore(valkey)

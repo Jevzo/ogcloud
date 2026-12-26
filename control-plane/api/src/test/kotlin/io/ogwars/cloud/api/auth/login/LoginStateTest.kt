@@ -9,6 +9,7 @@ import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.BuiltInRole
 import io.ogwars.cloud.domain.user.WebUser
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldEndWith
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.web.server.LocalServerPort
@@ -54,5 +55,20 @@ class LoginStateTest(
         oauth.loginStep(password(testUsers.create(BuiltInRole.OWNER.id))) shouldBe LoginStep.ENROLMENT.name
     }
 
+    /** The page may have stood open for longer than its login session lives (D-0220). */
+    @Test
+    fun `a sign-in sent too late goes back to the page, while a script gets the status`() {
+        val (form, script) = oauth.signInTooLate()
+
+        form.statusCode() shouldBe FOUND
+        form.headers().firstValue("Location").orElse("") shouldEndWith "/login?error=expired"
+        script.statusCode() shouldBe FORBIDDEN
+    }
+
     private fun password(user: WebUser) = user.username to TestUsers.PASSWORD
+
+    private companion object {
+        const val FOUND = 302
+        const val FORBIDDEN = 403
+    }
 }

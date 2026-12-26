@@ -58,12 +58,12 @@ minecraft:
 # Image prefixes a group may run instead of its runtime profile's image; empty forbids overrides (T-0306).
 allowedImagePrefixes: []
 
-# The dependencies; this chart runs them in the cluster (T-0602) unless they point elsewhere.
+# Image pull Secrets such an image may name; the operator creates them in the game servers' namespace (D-0327).
+allowedPullSecrets: []
+
+# The dependencies, which this chart runs in the cluster; only S3 may be elsewhere (D-0334).
 postgres:
-  # On CloudNativePG in the cluster (D-0009, D-0021), or an external server at host and port.
-  inCluster: true
-  host: ogcloud-postgres-rw
-  port: 5432
+  # On CloudNativePG (D-0009).
   database: ogcloud
   # PostgreSQL 18 (D-0067), pinned by digest.
   image: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie@sha256:ab3f69f6704b134a409636e74c0f7f6c6550826511687d9ae720ff0488612da0
@@ -78,12 +78,10 @@ postgres:
     limits:
       memory: 1Gi
 kafka:
-  # On Strimzi in the cluster (D-0021), or an external Kafka at bootstrapServers.
-  inCluster: true
+  # On Strimzi (D-0021).
   clusterName: ogcloud
   # A Kafka the pinned Strimzi runs, the one the tests use (D-0113).
   version: 4.4.0
-  bootstrapServers: ogcloud-kafka-bootstrap:9093
   replicationFactor: 3
   # KRaft nodes, each controller and broker.
   nodes:
@@ -96,9 +94,14 @@ kafka:
         memory: 2Gi
       limits:
         memory: 2Gi
+  # Strimzi's topic and user operators, each.
+  entityOperator:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 320Mi
 valkey:
-  # In the cluster (D-0021): standalone, or a primary and two replicas behind Sentinel (D-0048).
-  inCluster: true
+  # Standalone, or a primary and two replicas behind Sentinel (D-0048).
   sentinel: false
   image: valkey/valkey:9.2.2@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
   storage:
@@ -110,9 +113,6 @@ valkey:
       memory: 256Mi
     limits:
       memory: 512Mi
-  # An external Valkey: host:port of the server, or of its Sentinels with sentinelMaster.
-  addresses: []
-  sentinelMaster: ""
 s3:
   # SeaweedFS in the cluster (D-0010), or an external S3 such as Hetzner Object Storage at endpoint, whose keys the
   # bootstrap seed brings as S3_ACCESS_KEY and S3_SECRET_KEY.
@@ -198,8 +198,6 @@ networkPolicies:
   apiServer:
     cidrs: [0.0.0.0/0, "::/0"]
     ports: [443, 6443]
-  # Addresses of external PostgreSQL, Kafka and Valkey (D-0021).
-  externalCidrs: [0.0.0.0/0, "::/0"]
   # Addresses of an external S3 endpoint, e.g. one in a private network. Empty, the pods that use S3 reach any public
   # address, since a public S3 such as Hetzner Object Storage has none fixed (D-0254). Always on the endpoint's port.
   externalS3Cidrs: []
@@ -267,6 +265,11 @@ api:
   trustedProxies: '10\.42\.\d{1,3}\.\d{1,3}'
   templates:
     maxUploadSize: 20GB
+  # The keys that sign tokens and encrypt stored authenticators: the first is in use, the others still work. Replace one
+  # in three upgrades: add it, put it first, remove the old one (docs/runbooks/key-rotation.md, D-0330).
+  keys:
+    signing: [k1]
+    totp: [k1]
   # More Spring properties for the API's application.yaml, e.g. rate limits.
   config: {}
 
@@ -339,6 +342,9 @@ loadbalancer:
   # default (D-0118). Unless clients keep their own addresses (externalTrafficPolicy, trustedProxies), they limit the
   # whole network.
   limits: {}
+  # A pod that is replaced takes nobody new and keeps its players for at most this long (D-0321). Draining a node waits
+  # for them too.
+  drainSeconds: 3600
 
 # Bedrock players (D-0283, D-0286). They join over TCP 19132 at the load balancer and play over UDP straight at a Geyser's
 # node; Geyser logs in to the proxies, where Floodgate knows its key. Turning it on or off replaces the proxies.
@@ -378,6 +384,8 @@ backup:
   serverName: ogcloud-postgres
   # CloudNativePG's six-field cron, seconds first: daily at 03:00.
   schedule: "0 0 3 * * *"
+  # The dashboard and Prometheus report a base backup older than this (D-0336); more than the schedule's distance.
+  maxAge: 2d
   s3:
     endpoint: ""
     region: ""
@@ -386,9 +394,10 @@ backup:
     cidrs: []
     port: 443
     pathStyle: false
-  # The template archives' daily copy, after PostgreSQL's base backup.
+  # The template archives' copy, every hour (D-0336), and how old the last one may be.
   templates:
-    schedule: "30 3 * * *"
+    schedule: "30 * * * *"
+    maxAge: 3h
     resources:
       requests:
         cpu: 50m

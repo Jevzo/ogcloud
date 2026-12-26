@@ -34,8 +34,9 @@ player to a Java account.
 
 Without `hostname`, players join over plain HTTP and confirm the server's key once.
 
-**Turning Bedrock on or off disconnects every player once:** the load balancer restarts for its new ports. The proxies'
-runtime bundle changes too, so the controller replaces every proxy through a rollout. Pick a quiet hour.
+**Turning Bedrock on or off replaces every proxy** through a rollout, since their runtime bundle changes, and the load
+balancer for its new ports. Both keep the players they have: an old proxy until its last player left, an old load balancer
+for at most an hour (`loadbalancer.drainSeconds`). Pick a quiet hour.
 
 A first install with Bedrock on, or a restore onto an empty bucket, starts its proxies only after Floodgate was downloaded
 from GeyserMC. While that fails, Java players cannot join either.

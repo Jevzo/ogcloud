@@ -27,7 +27,7 @@ export function SignInRulesCard() {
   const rules = useSignInRuleGet();
   const update = useSignInRuleUpdate();
   const [confirming, setConfirming] = useState(false);
-  const failure = loadFailure(rules);
+  const failure = loadFailure(rules, t);
 
   const save = (requireMinecraftLink: boolean) =>
     update.mutateAsync({ data: { requireMinecraftLink } }).then(() => {

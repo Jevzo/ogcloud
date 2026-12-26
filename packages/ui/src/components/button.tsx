@@ -10,7 +10,7 @@ export type ButtonSize = "sm" | "md" | "lg";
 const ICON_SIZES: Record<ButtonSize, number> = { sm: 15, md: 16, lg: 18 };
 
 const button = cva(
-  "inline-flex shrink-0 cursor-pointer select-none items-center justify-center whitespace-nowrap rounded-control border font-label disabled:cursor-not-allowed disabled:opacity-45 aria-busy:cursor-progress [&_svg]:shrink-0",
+  "inline-flex shrink-0 cursor-pointer select-none items-center justify-center whitespace-nowrap rounded-control border font-label disabled:cursor-not-allowed disabled:opacity-45 aria-busy:cursor-progress aria-busy:opacity-45 [&_svg]:shrink-0",
   {
     variants: {
       kind: {
@@ -44,7 +44,7 @@ const button = cva(
 
 interface CommonProps extends Omit<ComponentProps<"button">, "children"> {
   size?: ButtonSize;
-  /** Shows a spinner in place of the icon and keeps the button from being pressed again. */
+  /** Shows a spinner in place of the icon and ignores further presses, but keeps the focus. */
   loading?: boolean;
 }
 
@@ -75,7 +75,7 @@ export function Button(props: ButtonProps) {
     iconOnly = false,
     className,
     children,
-    disabled,
+    onClick,
     ...rest
   } = props;
   const glyph = loading ? (
@@ -91,7 +91,8 @@ export function Button(props: ButtonProps) {
     <button
       type="button"
       {...rest}
-      disabled={disabled === true || loading}
+      onClick={loading ? (event) => event.preventDefault() : onClick}
+      aria-disabled={loading || undefined}
       aria-busy={loading || undefined}
       aria-label={iconOnly ? (children as string) : rest["aria-label"]}
       className={cn(button({ kind, size, iconOnly }), className)}

@@ -28,7 +28,6 @@ spec:
     - port: {{ $scrape.port }}
       path: {{ $scrape.path }}
 {{- end }}
-{{- if .Values.postgres.inCluster }}
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
@@ -43,7 +42,79 @@ spec:
       cnpg.io/cluster: ogcloud-postgres
   podMetricsEndpoints:
     - port: metrics
-{{- end }}
+---
+{{- /*
+What an operator has to look at (D-0336); the dashboard's Activity shows the same. Prometheus finds the rules in every
+namespace. All loops but the hourly cleanup run at least every 5 minutes, so only one that keeps failing fails in every
+window.
+*/}}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ogcloud
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ogcloud.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: ogcloud
+      rules:
+        - alert: OgCloudNoLeader
+          expr: (max(ogcloud_controller_leader) or vector(0)) == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: No controller leads
+            description: Servers are neither started nor scaled nor given up until a controller takes over.
+        - alert: OgCloudLeaderWithoutWork
+          expr: sum(increase(ogcloud_controller_leader_service_failures_total[5m])) > 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: A controller leads, but cannot start its work
+            description: Servers are neither started nor scaled nor given up. The controller's log says what does not start.
+        - alert: OgCloudHeartbeatsStalled
+          # Counts up every few seconds of a stall, so this means two minutes of one: a restarted Kafka is back sooner.
+          expr: sum(increase(ogcloud_controller_heartbeats_stalled_total[2m])) > 0
+          for: 4m
+          labels:
+            severity: critical
+          annotations:
+            summary: No game server's heartbeat arrives
+            description: Kafka, Valkey or the gateway holds them up. No server is given up meanwhile.
+        - alert: OgCloudMessagesLost
+          expr: sum(increase(ogcloud_messaging_lost_records_total[15m])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: A command or an event was given up
+            description: Activity in the dashboard names its topic, and the API's or the controller's log says why.
+        - alert: OgCloudNodeEventsLost
+          expr: sum by (message) (increase(ogcloud_gateway_unpublished_events_total[5m])) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Events of game servers do not reach Kafka
+            description: The gateway could not publish {{ "{{ $labels.message }}" }} for minutes.
+        - alert: OgCloudLoopFailing
+          expr: sum by (loop) (increase(ogcloud_controller_loop_failures_total[15m])) > 0
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: Part of the controller's work keeps failing
+            description: The loop {{ "{{ $labels.loop }}" }} failed again and again for half an hour; the controller's log says why.
+        - alert: OgCloudBackupProblem
+          expr: max by (problem) (ogcloud_controller_backup_problem) == 1
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: Backups fail or stay away
+            description: docs/runbooks/backups.md says what {{ "{{ $labels.problem }}" }} means and what to do.
 {{- range $path, $_ := .Files.Glob "files/dashboards/*.json" }}
 ---
 apiVersion: v1

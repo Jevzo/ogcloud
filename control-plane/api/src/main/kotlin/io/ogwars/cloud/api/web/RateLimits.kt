@@ -32,7 +32,7 @@ import java.time.Duration
 data class RateLimitProperties(
     /** Sign-in, second factor, token, setup, passkey, password-change and Minecraft-link endpoints. */
     val auth: RateLimit = RateLimit(capacity = 20, perMinute = 10),
-    /** Token refreshes, which every page load and new tab of an app makes (D-0233). */
+    /** Token refreshes, which every page load and new tab of an app makes, and sign-outs (D-0233). */
     val refresh: RateLimit = RateLimit(capacity = 60, perMinute = 60),
     /** Loading the sign-in pages and their state, and whatever else may start a login session (D-0222). */
     val pages: RateLimit = RateLimit(capacity = 60, perMinute = 60),
@@ -115,6 +115,7 @@ class RateLimitFilter(
                 paths.matcher("/webauthn/**"),
                 paths.matcher("/oauth2/authorize"),
                 paths.matcher(HttpMethod.POST, "/oauth2/token"),
+                paths.matcher(HttpMethod.POST, "/oauth2/revoke"),
                 paths.matcher(HttpMethod.POST, "/api/v1/setup"),
                 paths.matcher("/api/v1/me/password"),
                 paths.matcher("/api/v1/me/totp/**"),
@@ -124,13 +125,18 @@ class RateLimitFilter(
             )
 
         /**
-         * An app's refresh presents a random rotating token, nothing to guess, so it has a looser bucket (D-0233). A
-         * request that brings a client secret stays strict: the secret is checked first and could be guessed.
+         * An app's refresh and sign-out present a random rotating token, nothing to guess, so they have a looser bucket
+         * (D-0233). A request that brings a client secret stays strict: the secret is checked first and could be guessed.
          */
         val REFRESH: RequestMatcher =
             AndRequestMatcher(
-                paths.matcher(HttpMethod.POST, "/oauth2/token"),
-                ParameterRequestMatcher("grant_type", "refresh_token"),
+                OrRequestMatcher(
+                    AndRequestMatcher(
+                        paths.matcher(HttpMethod.POST, "/oauth2/token"),
+                        ParameterRequestMatcher("grant_type", "refresh_token"),
+                    ),
+                    paths.matcher(HttpMethod.POST, "/oauth2/revoke"),
+                ),
                 RequestMatcher { it.getParameter("client_secret") == null && it.getHeader("Authorization") == null },
             )
 

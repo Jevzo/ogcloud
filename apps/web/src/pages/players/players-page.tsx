@@ -19,6 +19,7 @@ import { Users } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
+import { RECORD_LINK } from "../../columns.tsx";
 import { TYPING_PAUSE_MS, useDebounced } from "../../debounce.ts";
 import { DetailRow } from "../../details.tsx";
 import { loadFailure } from "../../errors.ts";
@@ -54,7 +55,7 @@ function nameColumn<T extends Named>(
       <Link
         to="/players/$playerId"
         params={{ playerId: cell.row.original.uuid }}
-        className="font-label hover:underline"
+        className={RECORD_LINK}
       >
         {cell.getValue()}
       </Link>
@@ -89,6 +90,7 @@ function PlayerTable<T extends Named>({
   emptyDescription,
   details,
 }: PlayerTableProps<T>) {
+  const { t } = useTranslation("web");
   // The drawer follows the list's refreshes and slides out once its player is gone.
   const [opened, setOpened] = useState<string | null>(null);
   const current = rows.find((row) => row.uuid === opened) ?? null;
@@ -98,7 +100,7 @@ function PlayerTable<T extends Named>({
       <DataTable
         label={label}
         data={rows}
-        failure={loadFailure(paged)}
+        failure={loadFailure(paged, t)}
         columns={columns}
         getRowId={(player) => player.uuid}
         placeholder={placeholder}

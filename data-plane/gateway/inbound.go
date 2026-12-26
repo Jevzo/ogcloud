@@ -162,6 +162,7 @@ func (s *Service) heartbeat(ctx context.Context, session *Session, heartbeat *no
 				Metadata: metadata, ServerId: serverID, NodeType: session.NodeType,
 				Players: heartbeat.GetPlayers(), MaxPlayers: heartbeat.GetMaxPlayers(), Tps: heartbeat.GetTps(),
 				Mspt: heartbeat.GetMspt(), MemoryUsedBytes: heartbeat.GetMemoryUsedBytes(), MemoryMaxBytes: heartbeat.GetMemoryMaxBytes(),
+				GameState: heartbeat.GetGameState(),
 			}
 		})
 }
@@ -182,6 +183,7 @@ func (s *Service) playerActivity(ctx context.Context, session *Session, report *
 		reported.Connected.ProxyId = session.Peer.ServerID
 		activity.Activity = &eventsv1.PlayerActivity_Connected{Connected: reported.Connected}
 	case *nodev1.PlayerActivityReport_Switched:
+		reported.Switched.ProxyId = session.Peer.ServerID
 		activity.Activity = &eventsv1.PlayerActivity_Switched{Switched: reported.Switched}
 	case *nodev1.PlayerActivityReport_Disconnected:
 		reported.Disconnected.ProxyId = session.Peer.ServerID

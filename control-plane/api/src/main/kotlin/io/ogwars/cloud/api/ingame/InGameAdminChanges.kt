@@ -7,6 +7,7 @@ import io.ogwars.cloud.api.network.NETWORK_PATH
 import io.ogwars.cloud.api.network.NetworkManagement
 import io.ogwars.cloud.api.permissions.PermissionGroups
 import io.ogwars.cloud.api.permissions.RANK_PATH
+import io.ogwars.cloud.api.permissions.auditDetails
 import io.ogwars.cloud.contracts.internal.v1.AdminChangeRequested
 import io.ogwars.cloud.contracts.internal.v1.AdminChangeRequested.ChangeCase
 import io.ogwars.cloud.contracts.toJavaDuration
@@ -48,20 +49,27 @@ class InGameAdminChanges(
                 ChangeCase.GROUP_MAINTENANCE -> {
                     val id = GroupId(change.groupMaintenance.groupId)
                     groups.setMaintenance(actor, id, change.groupMaintenance.enabled)
-                    trail.record(actor, "PUT $GROUPS_PATH/{id}", "groups", id.value)
+                    val details = maintenance(change.groupMaintenance.enabled)
+                    trail.record(actor, "PUT $GROUPS_PATH/{id}/maintenance", "groups", id.value, details)
                 }
 
                 ChangeCase.NETWORK_MAINTENANCE -> {
                     network.setMaintenance(actor, change.networkMaintenance.enabled)
-                    trail.record(actor, "PUT $NETWORK_PATH", "network", "")
+                    trail.record(
+                        actor,
+                        "PUT $NETWORK_PATH/maintenance",
+                        "network",
+                        "",
+                        maintenance(change.networkMaintenance.enabled),
+                    )
                 }
 
                 ChangeCase.RANK -> {
                     val rank = change.rank
                     val player = UUID.fromString(rank.playerUuid)
                     val duration = if (rank.hasDuration()) rank.duration.toJavaDuration() else null
-                    ranks.setRank(actor, player, rank.permissionGroupId, duration)
-                    trail.record(actor, "PUT $RANK_PATH", "players", player.toString())
+                    val set = ranks.setRank(actor, player, rank.permissionGroupId, duration)
+                    trail.record(actor, "PUT $RANK_PATH", "players", player.toString(), set.auditDetails())
                 }
 
                 ChangeCase.CHANGE_NOT_SET, null -> {
@@ -70,6 +78,8 @@ class InGameAdminChanges(
             }
         }
     }
+
+    private fun maintenance(enabled: Boolean) = mapOf("maintenance" to enabled.toString())
 
     private companion object {
         const val GROUP = "ogcloud-api-admin-changes"

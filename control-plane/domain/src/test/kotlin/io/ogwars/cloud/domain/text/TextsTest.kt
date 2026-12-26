@@ -4,6 +4,7 @@ import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.network.networkSettings
 import io.ogwars.cloud.domain.npc.Location
 import io.ogwars.cloud.domain.npc.Npc
+import io.ogwars.cloud.domain.npc.NpcSkin
 import io.ogwars.cloud.domain.permission.RankDisplay
 import io.ogwars.cloud.text.TextErrorCode
 import io.kotest.assertions.throwables.shouldThrow
@@ -77,11 +78,18 @@ class TextsTest {
 
     @Test
     fun `an NPC's title and subtitle take its group's live counts`() {
-        npc(title = "<yellow>{players} playing", subtitle = "{servers} servers").requireValidTexts()
-        shouldThrow<InvalidTextException> { npc(subtitle = "{name}").requireValidTexts() }.errors.keys shouldBe
+        npc(title = "<yellow>{players} playing", subtitle = "{servers} servers").requireValid()
+        shouldThrow<InvalidTextException> { npc(subtitle = "{name}").requireValid() }.errors.keys shouldBe
             setOf("subtitle")
-        shouldThrow<InvalidTextException> { npc(title = "</bold>").requireValidTexts() }.message shouldBe
+        shouldThrow<InvalidTextException> { npc(title = "</bold>").requireValid() }.message shouldBe
             "title: </bold> closes no open tag (at character 0)"
+    }
+
+    @Test
+    fun `an NPC's skin is no longer than clients read`() {
+        npc().copy(skin = NpcSkin("t".repeat(32_767), "s".repeat(1_024))).requireValid()
+        shouldThrow<IllegalArgumentException> { npc().copy(skin = NpcSkin("t".repeat(32_768), "s")).requireValid() }
+        shouldThrow<IllegalArgumentException> { npc().copy(skin = NpcSkin("t", "s".repeat(1_025))).requireValid() }
     }
 
     private fun npc(

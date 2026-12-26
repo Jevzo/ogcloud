@@ -202,6 +202,16 @@ class WebUserStoreTest(
     }
 
     @Test
+    fun `a sign-in is noted without a new version, and edits keep it`() {
+        users.create(user)
+
+        users.recordSignIn(user.id, NOW)
+        users.update(expectedVersion = 0, user.copy(username = "Renamed"))
+
+        users.find(user.id)?.value?.lastLoginAt shouldBe NOW
+    }
+
+    @Test
     fun `passwords are replaced`() {
         users.create(user)
 

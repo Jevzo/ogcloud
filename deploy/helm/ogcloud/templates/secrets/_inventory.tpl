@@ -6,8 +6,12 @@ recursive source per project serves every target. The forwarding tokens have a p
 {{- define "ogcloud.generatedSecrets" -}}
 - {path: /, name: API_SETUP_TOKEN, generate: base64url, bytes: 32}
 - {path: /, name: API_PSEUDONYM_KEY, generate: base64, bytes: 32}
-- {path: /, name: API_TOTP_KEY, generate: base64, bytes: 32}
-- {path: /, name: API_SIGNING_KEY, generate: rsa, bits: 3072}
+{{- range .Values.api.keys.totp }}
+- {path: /, name: {{ include "ogcloud.apiKeyName" (dict "name" "API_TOTP_KEY" "id" .) }}, generate: base64, bytes: 32}
+{{- end }}
+{{- range .Values.api.keys.signing }}
+- {path: /, name: {{ include "ogcloud.apiKeyName" (dict "name" "API_SIGNING_KEY" "id" .) }}, generate: rsa, bits: 3072}
+{{- end }}
 {{- range $service := list "api" "controller" }}
 - {path: /, name: POSTGRES_{{ upper $service }}_PASSWORD, generate: alnum, length: 40}
 {{- end }}
@@ -31,6 +35,11 @@ recursive source per project serves every target. The forwarding tokens have a p
 - {project: {{ .Values.infisical.forwardingProject }}, path: /, name: TOKENS, generate: alnum, length: 48}
 {{- end -}}
 
+{{/* A rotatable key's name in Infisical (D-0330); the first one, k1, predates the others and carries no id. */}}
+{{- define "ogcloud.apiKeyName" -}}
+{{ .name }}{{ if ne .id "k1" }}_{{ upper .id }}{{ end }}
+{{- end -}}
+
 {{/* Services with their own Valkey and Kafka users; names match the generated KafkaUsers (ogcloud-<service>). */}}
 {{- define "ogcloud.dependencyUsers" -}}
 - api
@@ -52,7 +61,9 @@ ogcloud-api-config:
     {{- end }}
     ogcloud.auth.setup-token: API_SETUP_TOKEN
     ogcloud.privacy.pseudonym-key: API_PSEUDONYM_KEY
-    ogcloud.auth.totp.keys.k1: API_TOTP_KEY
+    {{- range .Values.api.keys.totp }}
+    ogcloud.auth.totp.keys.{{ . }}: {{ include "ogcloud.apiKeyName" (dict "name" "API_TOTP_KEY" "id" .) }}
+    {{- end }}
     spring.datasource.password: POSTGRES_API_PASSWORD
     ogcloud.valkey.password: VALKEY_API_PASSWORD
     ogcloud.kafka.scram.password: KAFKA_API_PASSWORD
@@ -61,7 +72,9 @@ ogcloud-api-config:
 ogcloud-api-signing:
   namespace: {{ .Release.Namespace }}
   keys:
-    k1.pem: API_SIGNING_KEY
+    {{- range .Values.api.keys.signing }}
+    {{ . }}.pem: {{ include "ogcloud.apiKeyName" (dict "name" "API_SIGNING_KEY" "id" .) }}
+    {{- end }}
 ogcloud-controller-config:
   namespace: {{ .Release.Namespace }}
   keys:
@@ -117,7 +130,6 @@ ogcloud-geyser:
     key.pem: FLOODGATE_KEY
     identity.pem: GEYSER_IDENTITY
 {{- end }}
-{{- if .Values.valkey.inCluster }}
 ogcloud-valkey-users:
   namespace: {{ .Release.Namespace }}
   templates:
@@ -125,7 +137,6 @@ ogcloud-valkey-users:
       {{- range $service := include "ogcloud.dependencyUsers" . | fromYamlArray }}
       user ogcloud-{{ $service }} on >{{ printf "{{ .VALKEY_%s_PASSWORD.Value }}" (upper $service) }} {{ include "ogcloud.valkeyRules" $service }}
       {{- end }}
-{{- end }}
 {{- if include "ogcloud.grafanaSso" . }}
 {{- /* Grafana's sign-in through OgCloud (D-0153), as the environment its chart loads (deploy/platform-deps.yaml). */}}
 {{- $origin := .Values.publicOrigin }}

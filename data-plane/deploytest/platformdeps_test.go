@@ -219,6 +219,11 @@ func TestEveryPlatformChartRendersWithItsValues(t *testing.T) {
 	}
 	deps := loadPlatformDeps(t)
 	cache := filepath.Join("..", "..", "build", "charts")
+	// images/upstream-report.sh reads the images from here.
+	manifests := filepath.Join(cache, "rendered")
+	if err := errors.Join(os.RemoveAll(manifests), os.MkdirAll(manifests, 0o750)); err != nil {
+		t.Fatal(err)
+	}
 	for _, chart := range deps.Charts {
 		t.Run(chart.Name, func(t *testing.T) {
 			// A directory per pin: an archive is named after the chart's own name, which may differ from chart.Chart.
@@ -245,10 +250,22 @@ func TestEveryPlatformChartRendersWithItsValues(t *testing.T) {
 					}
 					args = append(args, "-f", writeYAML(t, values))
 				}
+				manifest := run(t, "helm", args...)
+				if err := os.WriteFile(filepath.Join(manifests, chart.Name+"-"+target+".yaml"), manifest, 0o600); err != nil {
+					t.Fatal(err)
+				}
+				objects := decodeRendered(t, manifest)
 				// A database without a volume starts empty with every new pod (D-0297).
-				objects := decodeRendered(t, run(t, "helm", args...))
 				if claim, ok := monitoringVolumes[chart.Name]; ok && get(objects.find(t, claim.kind, claim.name), claim.path...) == nil {
 					t.Errorf("%s %s keeps its data on no volume", claim.kind, claim.name)
+				}
+				for _, container := range objects.withoutMemoryRequest() {
+					t.Errorf("%s requests no memory, so on a full node it goes before the game servers (D-0299)", container)
+				}
+				for _, alert := range objects.alerts() {
+					if slices.Contains([]string{"KubeSchedulerDown", "KubeControllerManagerDown", "KubeProxyDown", "etcdMembersDown"}, alert) {
+						t.Errorf("the alert %s never stops, since k3s shows no such component", alert)
+					}
 				}
 				for _, role := range objects.readersOfEverySecret() {
 					if !slices.Contains(readEverySecret[chart.Name], role) {
@@ -258,6 +275,50 @@ func TestEveryPlatformChartRendersWithItsValues(t *testing.T) {
 			}
 		})
 	}
+}
+
+// withoutMemoryRequest names the long-running containers that do not say how much memory they take.
+func (r rendered) withoutMemoryRequest() []string {
+	type running struct {
+		name string
+		spec any
+	}
+	var all []running
+	for _, o := range r {
+		switch o.kind() {
+		case "Deployment", "StatefulSet", "DaemonSet":
+			containers, _ := o.podSpec()["containers"].([]any)
+			for _, container := range containers {
+				all = append(all, running{o.kind() + " " + o.name() + " " + str(container, "name"), container})
+			}
+		case "Prometheus":
+			all = append(all, running{o.kind() + " " + o.name(), o["spec"]})
+		}
+	}
+	var missing []string
+	for _, container := range all {
+		if get(container.spec, "resources", "requests", "memory") == nil {
+			missing = append(missing, container.name)
+		}
+	}
+	return missing
+}
+
+// alerts names every alert of the rendered PrometheusRules.
+func (r rendered) alerts() []string {
+	var names []string
+	for _, rule := range r.all("PrometheusRule") {
+		groups, _ := get(rule, "spec", "groups").([]any)
+		for _, group := range groups {
+			rules, _ := get(group, "rules").([]any)
+			for _, one := range rules {
+				if name := str(one, "alert"); name != "" {
+					names = append(names, name)
+				}
+			}
+		}
+	}
+	return names
 }
 
 // monitoringVolumes says where each monitoring database claims its volume, by chart.

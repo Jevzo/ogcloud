@@ -247,7 +247,7 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
                     href={MINECRAFT_EULA_URL}
                     target="_blank"
                     rel="noreferrer"
-                    className="self-start font-label text-accent text-small underline-offset-2 hover:underline"
+                    className="inline-flex min-h-6 items-center self-start font-label text-accent text-small underline-offset-2 hover:underline"
                   >
                     {t("network.eula.read")}
                   </a>

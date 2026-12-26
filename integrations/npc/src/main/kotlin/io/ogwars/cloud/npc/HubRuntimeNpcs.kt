@@ -3,6 +3,7 @@ package io.ogwars.cloud.npc
 import io.ogwars.cloud.sdk.NpcClick
 import io.ogwars.cloud.sdk.RuntimeNpc
 import io.ogwars.cloud.sdk.RuntimeNpcs
+import io.ogwars.cloud.text.SkinLimits
 import io.ogwars.cloud.text.TextField
 import java.util.Optional
 import java.util.UUID
@@ -60,6 +61,7 @@ class HubRuntimeNpcs(
             // Tag texts like stored titles, refused when invalid (D-0205).
             TextField.NPC_TITLE.require("Runtime NPC $id title", title)
             TextField.NPC_SUBTITLE.require("Runtime NPC $id subtitle", subtitle)
+            skin?.let { SkinLimits.require("Runtime NPC $id skin", it.texture, it.signature) }
             val handler = onClick
             hub.put(
                 NpcSpec(

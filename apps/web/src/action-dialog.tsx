@@ -1,6 +1,7 @@
 import { Button, Dialog } from "@ogcloud/ui";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { CheckedFields, type Problems, useCheck } from "./check.tsx";
 
 interface ActionDialogProps {
   open: boolean;
@@ -10,9 +11,10 @@ interface ActionDialogProps {
   description?: ReactNode;
   className?: string;
   submitLabel: string;
-  onSubmit?: () => void;
-  /** Submits this form instead of calling onSubmit. */
-  form?: string;
+  onSubmit: () => void;
+  /** What keeps it from acting, by CheckedField's name: pressing the button marks those fields. */
+  problems?: Problems;
+  /** Only while something it needs still loads, or a name must be typed; anything else is a problem. */
   disabled?: boolean;
   busy: boolean;
   kind?: "primary" | "danger";
@@ -28,13 +30,15 @@ export function ActionDialog({
   className,
   submitLabel,
   onSubmit,
-  form,
+  problems = {},
   disabled = false,
   busy,
   kind = "primary",
   children,
 }: ActionDialogProps) {
   const { t } = useTranslation("ui");
+  const check = useCheck(problems, onSubmit);
+  useOnOpen(open, check.reset);
   return (
     <Dialog
       open={open}
@@ -42,25 +46,19 @@ export function ActionDialog({
       title={title}
       description={description}
       className={className}
+      onSubmit={check.submit}
       footer={
         <>
           <Button kind="secondary" onClick={() => onOpenChange(false)}>
             {t("actions.cancel")}
           </Button>
-          <Button
-            kind={kind}
-            {...(form === undefined
-              ? { onClick: onSubmit }
-              : { type: "submit" as const, form })}
-            disabled={disabled}
-            loading={busy}
-          >
+          <Button kind={kind} type="submit" disabled={disabled} loading={busy}>
             {submitLabel}
           </Button>
         </>
       }
     >
-      {children}
+      <CheckedFields check={check}>{children}</CheckedFields>
     </Dialog>
   );
 }

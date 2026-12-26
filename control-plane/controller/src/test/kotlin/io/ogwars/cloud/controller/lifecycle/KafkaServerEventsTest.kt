@@ -10,6 +10,7 @@ import io.ogwars.cloud.domain.server.server
 import io.ogwars.cloud.messaging.EventMetadataFactory
 import io.ogwars.cloud.messaging.EventPublisher
 import com.google.protobuf.Message
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -18,6 +19,8 @@ import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
+import io.ogwars.cloud.contracts.events.v1.GroupType as EventGroupType
+import io.ogwars.cloud.contracts.events.v1.ServerState as EventServerState
 
 class KafkaServerEventsTest {
     private val sent = slot<Message>()
@@ -31,7 +34,10 @@ class KafkaServerEventsTest {
 
     @Test
     fun `lifecycle events carry what proxies register backends with`() {
-        val running = server(state = ServerState.RUNNING, profileId = "pandaspigot-1.8.8")
+        val profile = RuntimeProfile.find("pandaspigot-1.8.8").shouldNotBeNull()
+        val running =
+            server(state = ServerState.RUNNING, profileId = profile.id, players = 3)
+                .copy(host = "10.42.0.7", port = 25565, maxPlayers = 50)
 
         events.stateChanged(
             ServerChange(running.copy(state = ServerState.STARTING), running),
@@ -40,8 +46,23 @@ class KafkaServerEventsTest {
         )
 
         val event = sent.captured as ServerLifecycleChanged
-        event.displayName shouldBe running.displayName
-        event.protocol shouldBe RuntimeProfile.find("pandaspigot-1.8.8")?.protocol
+        event shouldBe
+            ServerLifecycleChanged
+                .newBuilder()
+                .setMetadata(event.metadata)
+                .setServerId(running.id.toString())
+                .setGroupId(running.groupId.value)
+                .setGroupType(EventGroupType.GROUP_TYPE_DYNAMIC)
+                .setProfileId(profile.id)
+                .setPreviousState(EventServerState.SERVER_STATE_STARTING)
+                .setState(EventServerState.SERVER_STATE_RUNNING)
+                .setHost("10.42.0.7")
+                .setPort(25565)
+                .setMaxPlayers(50)
+                .setReason("heartbeat")
+                .setDisplayName(running.displayName)
+                .setProtocol(profile.protocol)
+                .build()
     }
 
     @Test

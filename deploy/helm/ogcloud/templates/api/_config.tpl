@@ -19,13 +19,14 @@ ogcloud:
         redirect-uri: {{ include "ogcloud.grafanaUrl" . }}/login/generic_oauth
     {{- end }}
     signing:
-      active-key-id: k1
+      active-key-id: {{ first .Values.api.keys.signing }}
     totp:
-      active-key-id: k1
+      active-key-id: {{ first .Values.api.keys.totp }}
   minecraft:
     eula-accepted: {{ .Values.minecraft.eulaAccepted }}
   groups:
     allowed-image-prefixes: {{ toJson .Values.allowedImagePrefixes }}
+    allowed-pull-secrets: {{ toJson .Values.allowedPullSecrets }}
   templates:
     max-upload-size: {{ .Values.api.templates.maxUploadSize }}
   {{- include "ogcloud.springDependencies" (dict "root" . "user" "api") | nindent 2 }}

@@ -27,7 +27,12 @@ class ServiceAccountAuthInterceptor(
     ): ServerCall.Listener<Q> {
         if (call.methodDescriptor.serviceName == HealthGrpc.SERVICE_NAME) return next.startCall(call, headers)
         val token = headers.get(AUTHORIZATION)?.removePrefix(BEARER)?.takeIf { it.isNotBlank() }
-        val caller = token?.let(reviewer::username)
+        val caller =
+            try {
+                token?.let(reviewer::username)
+            } catch (e: TokenReviewUnavailableException) {
+                return reject(call, Status.UNAVAILABLE.withDescription(e.message).withCause(e))
+            }
         val denial =
             when {
                 caller == null -> {
@@ -44,8 +49,15 @@ class ServiceAccountAuthInterceptor(
                     return next.startCall(call, headers)
                 }
             }
-        log.warn("Rejected {} call: {}", call.methodDescriptor.fullMethodName, denial.description)
-        call.close(denial, Metadata())
+        return reject(call, denial)
+    }
+
+    private fun <Q, R> reject(
+        call: ServerCall<Q, R>,
+        status: Status,
+    ): ServerCall.Listener<Q> {
+        log.warn("Rejected {} call: {}", call.methodDescriptor.fullMethodName, status.description, status.cause)
+        call.close(status, Metadata())
         return object : ServerCall.Listener<Q>() {}
     }
 

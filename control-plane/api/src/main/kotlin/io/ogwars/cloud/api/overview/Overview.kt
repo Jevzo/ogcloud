@@ -7,11 +7,14 @@ import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.overview.GroupLoad
 import io.ogwars.cloud.domain.overview.LoadHistory
+import io.ogwars.cloud.domain.problem.PlatformProblem
+import io.ogwars.cloud.domain.problem.StandingProblem
 import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.store.CrashFailureStore
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.LoadHistoryStore
 import io.ogwars.cloud.domain.store.NetworkSettingsStore
+import io.ogwars.cloud.domain.store.ProblemStore
 import io.ogwars.cloud.domain.store.ScalingLogStore
 import io.ogwars.cloud.domain.store.ServerStateStore
 import io.ogwars.cloud.domain.store.SessionStore
@@ -22,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 
 data class GroupOverview(
@@ -40,6 +44,14 @@ data class GroupOverview(
     val capacity: Int,
 )
 
+/** Something that keeps the platform itself from working (D-0336). */
+data class ProblemView(
+    val kind: PlatformProblem,
+    val since: Instant?,
+    /** By [kind]: a topic, the groups concerned, why it fails, or when it last worked. */
+    val detail: String?,
+)
+
 data class OverviewView(
     val playersOnline: Int,
     val maxPlayers: Int,
@@ -48,6 +60,8 @@ data class OverviewView(
     val serversByState: Map<ServerState, Int>,
     val groups: List<GroupOverview>,
     val recentScaling: List<ScalingLogView>,
+    /** Those that stand right now. */
+    val problems: List<ProblemView>,
 )
 
 data class LoadPointView(
@@ -75,6 +89,7 @@ class OverviewController(
     private val unsaved: UnsavedWorldStore,
     private val scaling: ScalingLogStore,
     private val history: LoadHistoryStore,
+    private val problems: ProblemStore,
     private val clock: Clock,
 ) {
     @Requires(ApiPermission.OVERVIEW_READ)
@@ -106,7 +121,19 @@ class OverviewController(
                     )
                 },
             recentScaling = scaling.list(groupId = null, before = null, limit = RECENT_SCALING).map { it.toView() },
+            problems =
+                (listOfNotNull(noLeader()) + problems.standing()).map {
+                    ProblemView(it.problem, it.since, it.detail.ifEmpty { null })
+                },
         )
+    }
+
+    /** Whoever leads the controllers samples the load once a minute, so without samples nobody does. */
+    private fun noLeader(): StandingProblem? {
+        val now = clock.instant()
+        if (history.since(now.minus(LEADER_SILENCE)).isNotEmpty()) return null
+        val lastSeen = history.since(now.minus(LoadHistory.KEPT)).lastOrNull()?.at
+        return StandingProblem(PlatformProblem.NO_LEADER, lastSeen, detail = "")
     }
 
     /** The last 24 hours a minute apart (D-0213): the network's online players, or one group's, with running servers. */
@@ -132,5 +159,8 @@ class OverviewController(
 
     private companion object {
         const val RECENT_SCALING = 10
+
+        /** Three samples: a new leader takes over well within that. */
+        val LEADER_SILENCE: Duration = Duration.ofMinutes(3)
     }
 }

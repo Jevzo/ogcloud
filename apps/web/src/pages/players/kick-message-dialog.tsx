@@ -1,7 +1,8 @@
-import { ChatPreview, Field, PreviewFrame, TagTextField } from "@ogcloud/ui";
+import { ChatPreview, PreviewFrame, TagTextField } from "@ogcloud/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionDialog, useOnOpen } from "../../action-dialog.tsx";
+import { CheckedField } from "../../check.tsx";
 import { textProblem, useTextPreview } from "../../texts.ts";
 
 interface KickMessageDialogProps {
@@ -32,6 +33,7 @@ export function KickMessageDialog({
   const preview = useTextPreview("KICK_MESSAGE", message);
   const problems = preview.data?.errors ?? [];
   const first = problems[0];
+  const problem = first === undefined ? undefined : textProblem(t, first);
 
   return (
     <ActionDialog
@@ -41,13 +43,16 @@ export function KickMessageDialog({
       description={description}
       submitLabel={submitLabel}
       onSubmit={() => onKick(message)}
-      disabled={message.trim() === "" || problems.length > 0}
+      problems={{
+        message: message.trim() === "" ? t("forms.required") : problem,
+      }}
       busy={busy}
       kind="danger"
     >
-      <Field
+      <CheckedField
+        name="message"
         label={t("players.kick.message")}
-        error={first === undefined ? undefined : textProblem(t, first)}
+        error={problem}
       >
         {(control) => (
           <TagTextField
@@ -59,7 +64,7 @@ export function KickMessageDialog({
             recentColours={[]}
           />
         )}
-      </Field>
+      </CheckedField>
       {preview.data?.rendering == null || message === "" ? null : (
         <PreviewFrame label={t("players.kick.preview")}>
           <ChatPreview lines={[preview.data.rendering.modern]} />

@@ -6,20 +6,13 @@ import {
   useUserUpdate,
 } from "@ogcloud/api-client/react";
 import { UserUpdateBody } from "@ogcloud/api-client/zod";
-import {
-  Badge,
-  Button,
-  Card,
-  Loading,
-  Note,
-  PageHeader,
-  Value,
-} from "@ogcloud/ui";
+import { Badge, Button, Card, Loading, PageHeader, Value } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { KeyRound, Lock, LogOut, UserRound, Users } from "lucide-react";
+import { KeyRound, LogOut, UserRound, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
+import { Ago } from "../../ago.tsx";
 import { DetailFallback, isUnavailable } from "../../detail-fallback.tsx";
 import { DetailRow } from "../../details.tsx";
 import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
@@ -170,6 +163,7 @@ function UserEditor({ user }: { user: UserView }) {
       <EditorForm
         form={form}
         canWrite={canWrite}
+        readOnlyNote={isOwner(user) ? t("users.detail.ownerOnly") : undefined}
         changes={changes}
         saving={saving}
         aside={
@@ -187,16 +181,12 @@ function UserEditor({ user }: { user: UserView }) {
                 </span>
               )}
             </DetailRow>
+            <DetailRow label={t("users.columns.lastLogin")}>
+              <Ago at={user.lastLoginAt} className="" />
+            </DetailRow>
           </IdentityCard>
         }
       >
-        {canWrite ? null : (
-          <Note tone="info" icon={Lock}>
-            {isOwner(user)
-              ? t("users.detail.ownerOnly")
-              : t("users.detail.readOnly")}
-          </Note>
-        )}
         <Card title={t("users.detail.profile")}>
           <div className="flex flex-col gap-3">
             <form.AppField name="settings.username">

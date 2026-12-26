@@ -74,6 +74,18 @@ interface GroupRecordRepository : CrudRepository<GroupRecord, String> {
     @Query("update groups set deleted_at = null, version = version + 1 where id = :id and deleted_at is not null")
     fun restore(id: String): Int
 
+    @Modifying
+    @Query(
+        "update groups set active_template_version_id = :to, updated_at = :at, version = version + 1 " +
+            "where id = :id and active_template_version_id = :from",
+    )
+    fun replaceTemplate(
+        id: String,
+        from: UUID,
+        to: UUID,
+        at: Instant,
+    ): Int
+
     @Query("select * from groups where deleted_at is not null order by deleted_at")
     fun findAllDeleted(): List<GroupRecord>
 
@@ -136,6 +148,12 @@ class JdbcGroupStore(
     }
 
     override fun restore(id: GroupId): Boolean = records.restore(id.value) == 1
+
+    override fun replaceTemplate(
+        id: GroupId,
+        from: UUID,
+        to: UUID,
+    ): Boolean = records.replaceTemplate(id.value, from, to, clock.instant()) == 1
 
     override fun findDeleted(): List<DeletedGroup> =
         records.findAllDeleted().map {

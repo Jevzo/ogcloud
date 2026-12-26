@@ -35,6 +35,9 @@ mockbukkit = "4.134.1"
 packetevents = "2.15.1"
 adventure = "5.2.0"
 commons-compress = "1.28.0"
+# Newer than Kafka's client asks for: CVE-2026-106451 in lz4-java, CVE-2026-108106, -93451 and -93452 in snappy-java.
+lz4-java = "1.16.0"
+snappy-java = "1.1.10.12"
 # The oldest Gson a platform ships (PandaSpigot 1.8.8); node-core compiles against it, every platform provides it.
 gson = "2.8.0"
 viaversion-api = "5.13.2"
@@ -44,6 +47,8 @@ pandaspigot-api = { module = "com.hpfxd.pandaspigot:pandaspigot-api", version.re
 packetevents-api = { module = "com.github.retrooper:packetevents-api", version.ref = "packetevents" }
 adventure-api = { module = "net.kyori:adventure-api", version.ref = "adventure" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }
+lz4-java = { module = "at.yawk.lz4:lz4-java", version.ref = "lz4-java" }
+snappy-java = { module = "org.xerial.snappy:snappy-java", version.ref = "snappy-java" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper-api" }
 mockbukkit = { module = "org.mockbukkit.mockbukkit:mockbukkit-v26.3", version.ref = "mockbukkit" }

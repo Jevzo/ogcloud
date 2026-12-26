@@ -62,6 +62,18 @@ class WebImageTest {
         }
     }
 
+    // During a rollout a pod of the old release is asked for the new one's files; a kept 404 left the page blank for a year.
+    @Test
+    fun `an asset of another release is not found, and no browser remembers that`() {
+        web().use { web ->
+            val missing = get(web, "/assets/index-NEXT.js")
+
+            missing.statusCode() shouldBe NOT_FOUND
+            missing.headers().firstValue("Cache-Control").orElse("") shouldBe "no-store"
+            missing.headers().firstValue("X-Content-Type-Options").orElse("") shouldBe "nosniff"
+        }
+    }
+
     private fun web(): GenericContainer<*> =
         GenericContainer(DockerImageName.parse("${property("registry")}/web:${property("version")}"))
             .withExposedPorts(PORT)
@@ -90,6 +102,7 @@ class WebImageTest {
     private companion object {
         const val PORT = 8080
         const val OK = 200
+        const val NOT_FOUND = 404
         const val CSP = "Content-Security-Policy"
         val NONCE = Regex("'nonce-([^']+)'")
         val SCRIPT = Regex("""<script type="module" crossorigin src="([^"]+)">""")

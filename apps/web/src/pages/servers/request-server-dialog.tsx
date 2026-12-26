@@ -64,10 +64,13 @@ export function RequestServerDialog({
       description={t("servers.request.description")}
       submitLabel={t("servers.request.submit")}
       onSubmit={submit}
-      disabled={group === undefined}
+      problems={{
+        group: group === undefined ? t("forms.choose") : undefined,
+      }}
       busy={request.isPending}
     >
       <GroupSelectField
+        name="group"
         label={t("servers.request.group")}
         groupIds={groupIds}
         value={group}

@@ -43,7 +43,11 @@ type ServerRecord struct {
 	StartedAt       *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
 	LastHeartbeatAt *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=last_heartbeat_at,json=lastHeartbeatAt,proto3" json:"last_heartbeat_at,omitempty"`
 	// Short name shown to players, e.g. lobby-789abc.
-	DisplayName   string `protobuf:"bytes,14,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	DisplayName string `protobuf:"bytes,14,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	// When the server reported game_state; reports from before it are outdated.
+	GameStateAt *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=game_state_at,json=gameStateAt,proto3" json:"game_state_at,omitempty"`
+	// It drains because the autoscaler has too many, which alone may bring it back (D-0324).
+	ScaledDown    bool `protobuf:"varint,16,opt,name=scaled_down,json=scaledDown,proto3" json:"scaled_down,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -176,6 +180,20 @@ func (x *ServerRecord) GetDisplayName() string {
 	return ""
 }
 
+func (x *ServerRecord) GetGameStateAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.GameStateAt
+	}
+	return nil
+}
+
+func (x *ServerRecord) GetScaledDown() bool {
+	if x != nil {
+		return x.ScaledDown
+	}
+	return false
+}
+
 // Online player session (key "session:<uuid>", field "data").
 type PlayerSession struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
@@ -188,9 +206,11 @@ type PlayerSession struct {
 	RankVersion       uint64                 `protobuf:"varint,6,opt,name=rank_version,json=rankVersion,proto3" json:"rank_version,omitempty"`
 	ConnectedAt       *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=connected_at,json=connectedAt,proto3" json:"connected_at,omitempty"`
 	// When server_id last changed; unset while it dates from connected_at.
-	ServerSince   *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=server_since,json=serverSince,proto3" json:"server_since,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ServerSince *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=server_since,json=serverSince,proto3" json:"server_since,omitempty"`
+	// Other proxies that may still hold an earlier login of the player, which ends once this one is in (D-0325).
+	ReplacedProxyIds []string `protobuf:"bytes,9,rep,name=replaced_proxy_ids,json=replacedProxyIds,proto3" json:"replaced_proxy_ids,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *PlayerSession) Reset() {
@@ -275,6 +295,13 @@ func (x *PlayerSession) GetConnectedAt() *timestamppb.Timestamp {
 func (x *PlayerSession) GetServerSince() *timestamppb.Timestamp {
 	if x != nil {
 		return x.ServerSince
+	}
+	return nil
+}
+
+func (x *PlayerSession) GetReplacedProxyIds() []string {
+	if x != nil {
+		return x.ReplacedProxyIds
 	}
 	return nil
 }
@@ -415,7 +442,7 @@ var File_ogcloud_internal_v1_livestate_proto protoreflect.FileDescriptor
 
 const file_ogcloud_internal_v1_livestate_proto_rawDesc = "" +
 	"\n" +
-	"#ogcloud/internal/v1/livestate.proto\x12\x13ogcloud.internal.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eogcloud/events/v1/common.proto\"\xdb\x04\n" +
+	"#ogcloud/internal/v1/livestate.proto\x12\x13ogcloud.internal.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eogcloud/events/v1/common.proto\"\xbc\x05\n" +
 	"\fServerRecord\x12\x1b\n" +
 	"\tserver_id\x18\x01 \x01(\tR\bserverId\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12;\n" +
@@ -437,7 +464,10 @@ const file_ogcloud_internal_v1_livestate_proto_rawDesc = "" +
 	"\n" +
 	"started_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12F\n" +
 	"\x11last_heartbeat_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\x0flastHeartbeatAt\x12!\n" +
-	"\fdisplay_name\x18\x0e \x01(\tR\vdisplayName\"\xda\x02\n" +
+	"\fdisplay_name\x18\x0e \x01(\tR\vdisplayName\x12>\n" +
+	"\rgame_state_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vgameStateAt\x12\x1f\n" +
+	"\vscaled_down\x18\x10 \x01(\bR\n" +
+	"scaledDown\"\x88\x03\n" +
 	"\rPlayerSession\x12\x1f\n" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
 	"playerUuid\x12\x1f\n" +
@@ -448,7 +478,8 @@ const file_ogcloud_internal_v1_livestate_proto_rawDesc = "" +
 	"\x13permission_group_id\x18\x05 \x01(\tR\x11permissionGroupId\x12!\n" +
 	"\frank_version\x18\x06 \x01(\x04R\vrankVersion\x12=\n" +
 	"\fconnected_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vconnectedAt\x12=\n" +
-	"\fserver_since\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\vserverSince\"\x8a\x01\n" +
+	"\fserver_since\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\vserverSince\x12,\n" +
+	"\x12replaced_proxy_ids\x18\t \x03(\tR\x10replacedProxyIds\"\x8a\x01\n" +
 	"\n" +
 	"LoadSample\x12*\n" +
 	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x18\n" +
@@ -491,15 +522,16 @@ var file_ogcloud_internal_v1_livestate_proto_depIdxs = []int32{
 	7,  // 3: ogcloud.internal.v1.ServerRecord.game_state:type_name -> ogcloud.events.v1.GameState
 	6,  // 4: ogcloud.internal.v1.ServerRecord.started_at:type_name -> google.protobuf.Timestamp
 	6,  // 5: ogcloud.internal.v1.ServerRecord.last_heartbeat_at:type_name -> google.protobuf.Timestamp
-	6,  // 6: ogcloud.internal.v1.PlayerSession.connected_at:type_name -> google.protobuf.Timestamp
-	6,  // 7: ogcloud.internal.v1.PlayerSession.server_since:type_name -> google.protobuf.Timestamp
-	6,  // 8: ogcloud.internal.v1.LoadSample.at:type_name -> google.protobuf.Timestamp
-	3,  // 9: ogcloud.internal.v1.LoadSample.groups:type_name -> ogcloud.internal.v1.GroupLoad
-	10, // [10:10] is the sub-list for method output_type
-	10, // [10:10] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	6,  // 6: ogcloud.internal.v1.ServerRecord.game_state_at:type_name -> google.protobuf.Timestamp
+	6,  // 7: ogcloud.internal.v1.PlayerSession.connected_at:type_name -> google.protobuf.Timestamp
+	6,  // 8: ogcloud.internal.v1.PlayerSession.server_since:type_name -> google.protobuf.Timestamp
+	6,  // 9: ogcloud.internal.v1.LoadSample.at:type_name -> google.protobuf.Timestamp
+	3,  // 10: ogcloud.internal.v1.LoadSample.groups:type_name -> ogcloud.internal.v1.GroupLoad
+	11, // [11:11] is the sub-list for method output_type
+	11, // [11:11] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_internal_v1_livestate_proto_init() }

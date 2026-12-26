@@ -35,7 +35,7 @@ export {
   tableFeatureSet,
 } from "./components/data-table.tsx";
 export { DateTimePicker, PERMANENT } from "./components/date-time-picker.tsx";
-export { ConfirmDialog, Dialog } from "./components/dialog.tsx";
+export { ConfirmDialog, Dialog, TypedName } from "./components/dialog.tsx";
 export { Drawer } from "./components/drawer.tsx";
 export { Field, type FieldControl } from "./components/field.tsx";
 export { FileButton } from "./components/file-button.tsx";
@@ -85,4 +85,5 @@ export {
 } from "./game/previews.tsx";
 export { TagTextField, type TextProblem } from "./game/tag-text-field.tsx";
 export { cn } from "./lib/cn.ts";
+export { useReturnFocus } from "./lib/return-focus.ts";
 export { UiProvider } from "./provider.tsx";

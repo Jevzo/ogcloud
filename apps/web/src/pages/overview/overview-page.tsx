@@ -1,7 +1,6 @@
 import { useOverviewGet, useOverviewHistory } from "@ogcloud/api-client/react";
 import {
   Button,
-  Card,
   ConfirmDialog,
   Loading,
   Note,
@@ -12,7 +11,12 @@ import { Link } from "@tanstack/react-router";
 import { Construction, FileWarning, Play, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useConfirmFailure, useFailureToast } from "../../errors.ts";
+import {
+  loadFailure,
+  useConfirmFailure,
+  useFailureToast,
+} from "../../errors.ts";
+import { LoadFailed } from "../../load-failed.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderOverview } from "../../placeholders.ts";
 import { useGroupActions } from "../groups/group-actions.tsx";
@@ -41,16 +45,12 @@ export function OverviewPage() {
   });
   const groupActions = useGroupActions();
 
-  if (overview.data === undefined && overview.isError) {
+  const failure = loadFailure(overview, t);
+  if (overview.data === undefined && failure !== undefined) {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title={t("nav.overview")} />
-        <Card>
-          {t("errors.generic", {
-            detail:
-              overview.error instanceof Error ? overview.error.message : "",
-          })}
-        </Card>
+        <LoadFailed failure={failure} />
       </div>
     );
   }
@@ -98,7 +98,7 @@ export function OverviewPage() {
           <div className={COLUMN}>
             <PausedCard
               paused={data.groups.filter((group) => group.crashLoopPaused)}
-              onResume={(id) => groupActions.request("resume", id)}
+              onResume={(group) => groupActions.request("resume", group)}
             />
             <ScalingCard entries={data.recentScaling} />
           </div>

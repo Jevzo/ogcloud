@@ -74,6 +74,26 @@ class Reconciler(
         val alive = staying.associateBy { it.metadata.name }
         repeatLostStops(records, alive)
         keepEvictionInStep(records, alive)
+        leaveCordonedNodes(records, alive)
+    }
+
+    /**
+     * The pod watcher drains a node's servers when it sees the cordon. One that came while the leader changed, or before
+     * a server on the node began to run, shows only here.
+     */
+    private fun leaveCordonedNodes(
+        records: List<Server>,
+        alive: Map<String, Pod>,
+    ) {
+        val cordoned = pods.cordonedNodes()
+        records
+            .filter { it.state == ServerState.RUNNING || it.scaledDown }
+            .mapNotNull { server -> alive[server.podName]?.spec?.nodeName?.let { server to it } }
+            .filter { (_, node) -> node in cordoned }
+            .forEachGuarded({ (server, _), e -> failed("server ${server.id}", e) }) { (server, node) ->
+                lifecycle.drain(server.id, SYSTEM, "node $node is cordoned")
+                repaired(CORDON)
+            }
     }
 
     /**
@@ -196,6 +216,7 @@ class Reconciler(
         const val STOP_REPEATED = "stop-repeated"
         const val POD_LEAVING = "pod-leaving"
         const val FORCED_AWAY = "forced-away"
+        const val CORDON = "cordoned-node"
         val SYSTEM = Actor.system("controller")
     }
 }

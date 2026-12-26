@@ -1,6 +1,7 @@
 package io.ogwars.cloud.api.live
 
 import io.ogwars.cloud.api.web.callerPermissions
+import io.ogwars.cloud.domain.common.compactHex
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.ServerStateStore
@@ -34,22 +35,20 @@ class Search(
             .filter { term in it }
             .take(MAX_HITS)
 
-    // Pod names use the 32-character hex form of the id (D-0064).
-    private fun servers(term: String) =
-        servers
+    /** By the name everybody sees, the pod's name, or the start of the id, with or without its dashes. */
+    private fun servers(term: String): List<ServerView> {
+        val id = term.replace("-", "")
+        return servers
             .listAll()
             .map { it.value }
             .filter {
-                it.id
-                    .toString()
-                    .replace("-", "")
-                    .startsWith(term.replace("-", "")) ||
-                    "${it.groupId}-${it.id}".contains(term)
+                term in it.displayName || term in it.podName || (id.isNotEmpty() && it.id.compactHex().startsWith(id))
             }.take(MAX_HITS)
             .map { it.toView() }
+    }
 
     private fun players(term: String) =
-        players.list(term, after = null, limit = MAX_HITS).map {
+        players.search(term, MAX_HITS).map {
             PlayerSummary(
                 it.uuid,
                 it.name,

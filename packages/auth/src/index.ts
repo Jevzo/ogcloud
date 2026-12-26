@@ -3,6 +3,7 @@ export {
   type AuthConfig,
   type AuthDependencies,
   AuthSession,
+  OtherTabsSignIn,
   SignInRequired,
   type SignOutChannel,
   TokenRequestFailed,

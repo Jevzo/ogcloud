@@ -141,6 +141,31 @@ class AutoscalerTest {
             val lobbies = (1..3).map { server(players = 1, id = id(it)) }.toTypedArray()
             decide(lobby, *lobbies).shouldBeEmpty()
         }
+
+        @Test
+        fun `scaling down keeps enough empty lobbies that none start right after (D-0324)`() {
+            val busy = group(scaling = scaling(min = 1, max = 20, players = 50))
+            val full = (1..2).map { server(players = 50, id = id(it)) }
+            val empty = (3..10).map { server(id = id(it), startedAt = T0.plusSeconds(it.toLong())) }
+
+            // 100 players on 4 lobbies are a load of 0.5, below the middle of 0.3 and 0.8; on 3 it would be 0.67.
+            decide(busy, *(full + empty).toTypedArray()) shouldContainExactly
+                (10 downTo 5).map { Drain(id(it), SCALE_DOWN) }
+            decide(busy, *(full + empty.take(2)).toTypedArray()).shouldBeEmpty()
+        }
+
+        @Test
+        fun `servers on their way count as room, so a slow start brings one server and not one per cooldown`() {
+            val slow = group(scaling = scaling(min = 1, max = 10, players = 50))
+            val busy = server(players = 45, id = id(1))
+            val coming = server(state = ServerState.PREPARING, id = id(2))
+
+            decide(slow, busy) shouldContainExactly listOf(Start(LOAD))
+            decide(slow, busy, coming).shouldBeEmpty()
+            // Eight full ones are more than the one on its way can relieve.
+            val full = (3..10).map { server(players = 50, id = id(it)) }.toTypedArray()
+            decide(slow, *full, coming) shouldContainExactly listOf(Start(LOAD))
+        }
     }
 
     @Nested
@@ -156,7 +181,7 @@ class AutoscalerTest {
 
         @Test
         fun `minOnline undrains draining proxies before starting new ones`() {
-            val draining = proxy(2, players = 5, state = ServerState.DRAINING)
+            val draining = scaledDown(2, players = 5)
 
             decide(proxies, draining) shouldContainExactly listOf(Undrain(id(2), MIN_ONLINE), Start(MIN_ONLINE))
         }
@@ -164,7 +189,7 @@ class AutoscalerTest {
         @Test
         fun `minOnline start is all or nothing within maxInstances`() {
             val tight = group(type = GroupType.PROXY, id = "proxy", scaling = scaling(min = 3, max = 3, players = 100))
-            val draining = (1..2).map { proxy(it, state = ServerState.DRAINING) }.toTypedArray()
+            val draining = (1..2).map { scaledDown(it) }.toTypedArray()
 
             decide(tight, proxy(3), *draining) shouldContainExactly
                 listOf(Undrain(id(1), MIN_ONLINE), Undrain(id(2), MIN_ONLINE))
@@ -172,7 +197,7 @@ class AutoscalerTest {
 
         @Test
         fun `high load undrains first, otherwise starts`() {
-            decide(proxies, proxy(1, 90), proxy(2, 90), proxy(3, state = ServerState.DRAINING)) shouldContainExactly
+            decide(proxies, proxy(1, 90), proxy(2, 90), scaledDown(3)) shouldContainExactly
                 listOf(Undrain(id(3), LOAD))
             decide(proxies, proxy(1, 90), proxy(2, 90)) shouldContainExactly listOf(Start(LOAD))
         }
@@ -183,6 +208,39 @@ class AutoscalerTest {
                 listOf(Drain(id(2), SCALE_DOWN))
             decide(proxies, proxy(1, 0), proxy(2, 0)).shouldBeEmpty()
         }
+
+        @Test
+        fun `a proxy somebody else stops never comes back, a new one starts in its place (D-0324)`() {
+            val single =
+                group(type = GroupType.PROXY, id = "proxy", scaling = scaling(min = 1, max = 1, players = 100))
+            val stopped = proxy(1, players = 20, state = ServerState.DRAINING)
+
+            decide(single, stopped) shouldContainExactly listOf(Start(MIN_ONLINE))
+            decide(proxies, proxy(2, 90), proxy(3, 90), stopped) shouldContainExactly listOf(Start(LOAD))
+        }
+
+        @Test
+        fun `low load keeps a proxy whose players would fill the others`() {
+            val tight =
+                group(
+                    type = GroupType.PROXY,
+                    id = "proxy",
+                    scaling = scaling(min = 1, max = 4, players = 100, up = 0.5, down = 0.4),
+                )
+
+            decide(tight, proxy(1, 0), proxy(2, 75)).shouldBeEmpty()
+            decide(tight, proxy(1, 0), proxy(2, 40)) shouldContainExactly listOf(Drain(id(1), SCALE_DOWN))
+        }
+
+        @Test
+        fun `proxies on their way count as room`() {
+            decide(proxies, proxy(1, 90), proxy(2, 90), proxy(3, state = ServerState.STARTING)).shouldBeEmpty()
+        }
+
+        private fun scaledDown(
+            n: Int,
+            players: Int = 0,
+        ) = proxy(n, players, ServerState.DRAINING).copy(scaledDown = true)
     }
 
     @Nested

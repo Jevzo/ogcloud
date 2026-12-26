@@ -2,6 +2,7 @@ package deploytest
 
 import (
 	"fmt"
+	"os"
 	"reflect"
 	"slices"
 	"strconv"
@@ -46,6 +47,9 @@ func TestPostgresBacksUpIntoTheBackupTarget(t *testing.T) {
 	if str(schedule, "spec", "method") != "plugin" || str(schedule, "spec", "cluster", "name") != "ogcloud-postgres" {
 		t.Error("the daily backup does not run the plugin on ogcloud-postgres")
 	}
+	if get(schedule, "spec", "immediate") != true {
+		t.Error("a new install has no base backup until the first night, so its log alone restores nothing")
+	}
 	if fields := strings.Fields(str(schedule, "spec", "schedule")); len(fields) != 6 {
 		t.Errorf("the schedule has %d fields; CloudNativePG's cron has six, seconds first", len(fields))
 	}
@@ -61,9 +65,12 @@ func TestBackupsStayOffUnlessEnabled(t *testing.T) {
 	}
 }
 
-// The template copy runs daily with both buckets' credentials and the backups' retention in days (D-0166).
-func TestTemplatesAreCopiedDaily(t *testing.T) {
+// The template copy runs every hour (D-0336) with both buckets' credentials and the backups' retention in days (D-0166).
+func TestTemplatesAreCopiedEveryHour(t *testing.T) {
 	job := render(t, hetznerValues).find(t, "CronJob", "ogcloud-backup-templates")
+	if schedule := str(job, "spec", "schedule"); schedule != "30 * * * *" {
+		t.Errorf("the copy runs at %q, want every hour", schedule)
+	}
 	container := firstContainer(t, job)
 	if args := stringList(get(container, "args")); !slices.Equal(args, []string{"templates"}) {
 		t.Errorf("the job runs %v", args)
@@ -128,6 +135,12 @@ func TestARestoreRecoversPostgresAndThenTheTemplates(t *testing.T) {
 	if args := stringList(get(firstContainer(t, job), "args")); !slices.Equal(args, []string{"restore-templates"}) {
 		t.Errorf("the restore job runs %v", args)
 	}
+	// The copy waits for the restore by the name both know.
+	for _, pod := range []object{job, objects.find(t, "CronJob", "ogcloud-backup-templates")} {
+		if as := podEnv(t, firstContainer(t, pod), nil)["OGCLOUD_BACKUP_RESTORED_AS"]; as != "ogcloud-postgres-2" {
+			t.Errorf("%s restores as %q, want the new server's name", pod.name(), as)
+		}
+	}
 	weight := func(o object) int {
 		w, _ := strconv.Atoi(str(o, "metadata", "annotations", "helm.sh/hook-weight"))
 		return w
@@ -164,10 +177,9 @@ func TestFailedTemplateCopiesStayForInspection(t *testing.T) {
 	}
 }
 
-// Without the in-cluster PostgreSQL's ObjectStore, the template copy alone must still name its target.
-func TestTheTemplateCopyNeedsItsTarget(t *testing.T) {
+func TestBackupsNeedTheirTarget(t *testing.T) {
 	for _, field := range []string{"bucket", "endpoint"} {
-		_, err := helmTemplate(t, []string{hetznerValues}, "--set", "postgres.inCluster=false", "--set", "backup.s3."+field+"=")
+		_, err := helmTemplate(t, []string{hetznerValues}, "--set", "backup.s3."+field+"=")
 		if err == nil || !strings.Contains(err.Error(), "backup.s3."+field+" is required") {
 			t.Errorf("an empty backup.s3.%s rendered: %v", field, err)
 		}
@@ -205,6 +217,32 @@ func TestARestoreStopsAtItsTargetTime(t *testing.T) {
 	} {
 		if _, err := restore(args...); err == nil {
 			t.Errorf("%v renders, want it refused", args)
+		}
+	}
+}
+
+// The controller watches the backups the chart makes, by the names it gives them (D-0336).
+func TestTheControllerWatchesTheBackups(t *testing.T) {
+	watched := func(values string) map[string]any {
+		settings, _ := get(controllerSettings(t, render(t, values)), "ogcloud", "controller", "backups").(map[string]any)
+		return settings
+	}
+	if off := watched(minikubeValues); off["enabled"] != false {
+		t.Errorf("without backups the controller watches %v", off)
+	}
+	want := map[string]any{"enabled": true, "database-max-age": "2d", "templates-max-age": "3h"}
+	if on := watched(hetznerValues); !reflect.DeepEqual(on, want) {
+		t.Errorf("the controller watches %v, want %v", on, want)
+	}
+	source, err := os.ReadFile("../../control-plane/controller/src/main/kotlin/io/ogwars/cloud/controller/config/BackupProperties.kt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	objects := render(t, hetznerValues)
+	for kind, name := range map[string]string{"Cluster": "ogcloud-postgres", "CronJob": "ogcloud-backup-templates"} {
+		objects.find(t, kind, name)
+		if !strings.Contains(string(source), `"`+name+`"`) {
+			t.Errorf("the controller does not look for the %s %s", kind, name)
 		}
 	}
 }

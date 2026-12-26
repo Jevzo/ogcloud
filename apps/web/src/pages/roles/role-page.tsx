@@ -6,12 +6,13 @@ import {
   useRoleUpdate,
 } from "@ogcloud/api-client/react";
 import { RoleUpdateBody } from "@ogcloud/api-client/zod";
-import { Badge, Card, Loading, Note, PageHeader, Value } from "@ogcloud/ui";
+import { Badge, Card, Loading, PageHeader, Value } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { KeyRound, Lock } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
+import { RECORD_LINK } from "../../columns.tsx";
 import { useDeleteAction } from "../../delete-action.tsx";
 import { DetailFallback } from "../../detail-fallback.tsx";
 import { EditorForm, EditorPage, useListSave } from "../../editing.tsx";
@@ -121,19 +122,15 @@ function RoleEditor({ role }: { role: RoleView }) {
       <EditorForm
         form={form}
         canWrite={canWrite}
+        readOnlyNote={
+          role.builtIn
+            ? t("roles.detail.builtInNote")
+            : t("roles.detail.ownerOnly")
+        }
         changes={changes}
         saving={saving}
         aside={<MembersCard roleId={role.id} />}
       >
-        {role.builtIn ? (
-          <Note tone="info" icon={Lock}>
-            {t("roles.detail.builtInNote")}
-          </Note>
-        ) : isOwner ? null : (
-          <Note tone="info" icon={Lock}>
-            {t("roles.detail.ownerOnly")}
-          </Note>
-        )}
         <Card title={t("roles.form.basics")}>
           <form.AppField name="settings.name">
             {(field) => <field.TextField label={t("roles.form.name")} />}
@@ -160,7 +157,7 @@ function MembersCard({ roleId }: { roleId: string }) {
   const canRead = useCan("users:read");
   const users = useEveryUser(canRead);
   if (!canRead) return null;
-  const failure = loadFailure(users);
+  const failure = loadFailure(users, t);
   if (users.data === undefined && failure !== undefined)
     return <LoadFailed failure={failure} />;
   const members = (users.data ?? []).filter((user) => user.roleId === roleId);
@@ -178,7 +175,7 @@ function MembersCard({ roleId }: { roleId: string }) {
               <Link
                 to="/users/$userId"
                 params={{ userId: user.id }}
-                className="font-label hover:underline"
+                className={RECORD_LINK}
               >
                 {user.username}
               </Link>

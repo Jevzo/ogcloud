@@ -88,7 +88,7 @@ export function ScalingTab() {
         <DataTable
           label={t("activity.tabs.scaling")}
           data={scaling.items}
-          failure={loadFailure(scaling)}
+          failure={loadFailure(scaling, t)}
           columns={scalingColumns}
           getRowId={(entry) => entry.id}
           placeholder={placeholderScaling}

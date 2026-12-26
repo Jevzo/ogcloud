@@ -8,6 +8,7 @@ import io.ogwars.cloud.node.client.NodeSession
 import io.ogwars.cloud.node.client.SessionListener
 import io.ogwars.cloud.node.core.query.NodeQueries
 import io.ogwars.cloud.node.core.sdk.ServerApi
+import io.ogwars.cloud.node.core.sdk.toProto
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
 import io.ogwars.cloud.sdk.OgCloudServer
@@ -33,6 +34,7 @@ class ServerRuntime(
             platform.onlinePlayers().any { it.uuid == player }
         }
     override val api: OgCloudServer = server
+    override val gameState get() = server.gameState.toProto()
 
     fun joined(player: UUID) = loadRank(player)
 
@@ -42,10 +44,7 @@ class ServerRuntime(
     fun requestNpcChange(change: NpcChangeRequest.Builder): Boolean =
         session.send(SessionRequest.newBuilder().setNpcChange(change).build())
 
-    override fun welcomed(welcome: Welcome) {
-        server.announceGameState()
-        platform.welcomed()
-    }
+    override fun welcomed(welcome: Welcome) = platform.welcomed()
 
     override fun npcChanged(update: NpcUpdated) = platform.npcChanged(update)
 }

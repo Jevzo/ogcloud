@@ -99,7 +99,7 @@ class SignInGuard(
         val userId = account.userId ?: return
         background.execute {
             try {
-                trail.record(ACTOR, secret.failure, TARGET_TYPE, userId.toString())
+                trail.record(ACTOR, secret.failure, AccountEvents.TARGET_TYPE, userId.toString())
             } catch (e: RuntimeException) {
                 log.error("Could not record '{}' for user {}", secret.failure, userId, e)
             }
@@ -109,7 +109,6 @@ class SignInGuard(
     private companion object {
         /** Whoever tried is unknown. */
         val ACTOR = Actor.system("sign-in")
-        const val TARGET_TYPE = "users"
     }
 }
 

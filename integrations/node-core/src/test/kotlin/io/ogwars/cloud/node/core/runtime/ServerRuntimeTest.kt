@@ -95,15 +95,34 @@ class ServerRuntimeTest {
     }
 
     @Test
-    fun `the game state reaches the gateway now and after every welcome`() {
+    fun `lookups that cannot be answered fail with the SDK's own exception`() {
+        queries.down = true
+
+        listOf(
+            { api.servers() },
+            { api.servers("lobby") },
+            { api.server("s-2") },
+            { api.findPlayer(steve) },
+            { api.findPlayer("Steve") },
+        ).forEach { lookup ->
+            shouldThrow<CompletionException> { lookup().join() }
+                .cause
+                .shouldBeInstanceOf<OgCloudException>()
+                .message shouldBe messages.text(Message.ERROR_UNAVAILABLE).toPlain()
+        }
+    }
+
+    @Test
+    fun `the game state reaches the gateway now and with every heartbeat`() {
         api.gameState = GameState.INGAME
-        session.listener.welcomed(Welcome.getDefaultInstance())
+        scheduler.runAll()
 
         session.sent
             .filter { it.hasGameState() }
-            .map { it.gameState.gameState.name }
-            .takeLast(2) shouldContainExactly
-            listOf("GAME_STATE_INGAME", "GAME_STATE_INGAME")
+            .map { it.gameState.gameState.name } shouldContainExactly listOf("GAME_STATE_INGAME")
+        session.sent
+            .last { it.hasHeartbeat() }
+            .heartbeat.gameState.name shouldBe "GAME_STATE_INGAME"
     }
 
     @Test

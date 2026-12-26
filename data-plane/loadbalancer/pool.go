@@ -3,8 +3,10 @@ package loadbalancer
 import (
 	"errors"
 	"net"
+	"slices"
 	"strconv"
 	"sync"
+	"time"
 
 	eventsv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/events/v1"
 	internalv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1"
@@ -12,22 +14,54 @@ import (
 
 var errNoProxy = errors.New("no running proxy with room")
 
+const (
+	// A heartbeat counts the players who logged in at least this long before it.
+	loginTakes = 3 * time.Second
+	// A login counts no longer than this, whatever the clocks say.
+	loginCounts = 15 * time.Second
+	// A proxy that did not answer is left out for this long; its record says it runs until its heartbeats are missed.
+	unreachableFor = 10 * time.Second
+)
+
 type proxy struct {
 	id      string
 	address string
 	players uint32
 	max     uint32
-	// Logins sent since the record was read, so a burst does not all land on one proxy.
-	pending uint32
+	// When players was true.
+	countedAt time.Time
+	*memory
 }
+
+// memory is what the pool itself learned about a proxy, which no record holds.
+type memory struct {
+	// When logins were sent that the records do not count yet, oldest first, so a burst does not all land on one proxy.
+	sent             []time.Time
+	unreachableUntil time.Time
+}
+
+// Pick is the proxy selected for one login, which counts as one of its players until a heartbeat does or it ended.
+type Pick struct {
+	id, address string
+	at          time.Time
+	proxy       *memory
+}
+
+// used is the players the proxy has or is about to have.
+func (p *proxy) used() uint32 { return p.players + uint32(len(p.sent)) } //nolint:gosec // G115: a few hundred at most.
 
 // fill is the share of the proxy in use; a proxy that has not reported its capacity yet counts its players.
-func (p *proxy) fill() float64 {
-	return float64(p.players+p.pending) / float64(max(p.max, 1))
-}
+func (p *proxy) fill() float64 { return float64(p.used()) / float64(max(p.max, 1)) }
 
 // full is never true before the proxy reported its capacity.
-func (p *proxy) full() bool { return p.max > 0 && p.players+p.pending >= p.max }
+func (p *proxy) full() bool { return p.max > 0 && p.used() >= p.max }
+
+// settle forgets the logins that the record counts by now.
+func (p *proxy) settle(now time.Time) {
+	p.sent = slices.DeleteFunc(p.sent, func(at time.Time) bool {
+		return !p.countedAt.Before(at.Add(loginTakes)) || now.Sub(at) >= loginCounts
+	})
+}
 
 // Pool holds the proxies that may take logins and the network's state for status pings.
 type Pool struct {
@@ -72,14 +106,21 @@ func (p *Pool) Update(since uint64, records []*internalv1.ServerRecord, network 
 		}
 		proxies = append(proxies, &proxy{
 			id: record.GetServerId(), address: net.JoinHostPort(record.GetHost(), strconv.FormatUint(uint64(record.GetPort()), 10)),
-			players: record.GetPlayers(), max: record.GetMaxPlayers(),
+			players: record.GetPlayers(), max: record.GetMaxPlayers(), countedAt: record.GetLastHeartbeatAt().AsTime(),
 		})
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	known := map[string]*memory{}
+	for _, former := range p.proxies {
+		known[former.id] = former.memory
+	}
 	kept := proxies[:0]
 	for _, candidate := range proxies {
 		if left, removed := p.removed[candidate.id]; !removed || left <= since {
+			if candidate.memory = known[candidate.id]; candidate.memory == nil {
+				candidate.memory = &memory{}
+			}
 			kept = append(kept, candidate)
 		}
 	}
@@ -133,18 +174,27 @@ func (p *Pool) Status() (network *eventsv1.NetworkSettingsUpdated, online uint32
 	return p.network, p.online, p.favicon
 }
 
-// Select picks a proxy with room by the network's routing strategy: round robin, or the least filled.
-func (p *Pool) Select() (id, address string, err error) {
+// Select picks a proxy with room by the network's routing strategy: round robin, or the least filled. Those in tried are
+// out; one that recently did not answer is only taken when no other is left.
+func (p *Pool) Select(now time.Time, tried ...string) (*Pick, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	var open []*proxy
+	var open, silent []*proxy
 	for _, candidate := range p.proxies {
-		if !candidate.full() {
+		candidate.settle(now)
+		switch {
+		case candidate.full() || slices.Contains(tried, candidate.id):
+		case now.Before(candidate.unreachableUntil):
+			silent = append(silent, candidate)
+		default:
 			open = append(open, candidate)
 		}
 	}
 	if len(open) == 0 {
-		return "", "", errNoProxy
+		open = silent
+	}
+	if len(open) == 0 {
+		return nil, errNoProxy
 	}
 	chosen := open[0]
 	if p.network.GetRoutingStrategy() == eventsv1.RoutingStrategy_ROUTING_STRATEGY_ROUND_ROBIN {
@@ -157,6 +207,23 @@ func (p *Pool) Select() (id, address string, err error) {
 			}
 		}
 	}
-	chosen.pending++
-	return chosen.id, chosen.address, nil
+	chosen.sent = append(chosen.sent, now)
+	return &Pick{id: chosen.id, address: chosen.address, at: now, proxy: chosen.memory}, nil
+}
+
+// Ended gives the login's place back, or logins that are dropped at once would fill a proxy that nobody is on.
+func (p *Pool) Ended(login *Pick) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if i := slices.Index(login.proxy.sent, login.at); i >= 0 {
+		login.proxy.sent = slices.Delete(login.proxy.sent, i, i+1)
+	}
+}
+
+// Unreachable leaves a proxy out for a while after it did not take the login it was selected for.
+func (p *Pool) Unreachable(login *Pick, now time.Time) {
+	p.Ended(login)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	login.proxy.unreachableUntil = now.Add(unreachableFor)
 }

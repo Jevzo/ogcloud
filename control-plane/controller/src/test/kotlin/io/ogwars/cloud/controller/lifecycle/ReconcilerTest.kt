@@ -229,7 +229,8 @@ class ReconcilerTest {
                     f.events.stateChanged(change, actor, reason)
                 }
             }
-        val lifecycle = LifecycleService(f.servers, f.groupStore, f.pods, events, f.breaker, f.policy, f.clock)
+        val lifecycle =
+            LifecycleService(f.servers, f.groupStore, f.network, f.pods, events, f.breaker, f.policy, f.clock)
 
         reconciler(lifecycle).runOnce()
 
@@ -251,6 +252,26 @@ class ReconcilerTest {
         f.lifecycle.heartbeat(id, players = 0, maxPlayers = 50, at = f.clock.instant().plusSeconds(2))
         reconciler.runOnce()
         annotation() shouldBe "true"
+    }
+
+    @Test
+    fun `servers on a node that was cordoned unseen drain`() {
+        val id = running(lobby)
+        f.lifecycle.heartbeat(id, players = 3, maxPlayers = 50, at = f.clock.instant())
+        val pod = createPod(lobby, id)
+        val node = runBlocking { eventually(TIMEOUT) { checkNotNull(livePod(pod).spec.nodeName) } }
+        TestCluster.setUnschedulable(client, node, true)
+
+        try {
+            reconciler.runOnce()
+        } finally {
+            TestCluster.setUnschedulable(client, node, false)
+        }
+
+        f.state(id) shouldBe ServerState.DRAINING
+        f.events.transitions
+            .last()
+            .third shouldBe "node $node is cordoned"
     }
 
     @Test

@@ -3,6 +3,7 @@ import { getRouteApi } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAlerts } from "../../alerts.ts";
+import { useProblems } from "../../problems.ts";
 import { AlertsTab } from "./alerts-tab.tsx";
 import { AuditTab } from "./audit-tab.tsx";
 import { JobsTab } from "./jobs-tab.tsx";
@@ -26,11 +27,11 @@ const route = getRouteApi("/app/activity");
 /** What happened on the network: changes, scaling decisions, long operations and alerts. */
 export function ActivityPage() {
   const { t } = useTranslation("web");
-  const { unseen } = useAlerts();
+  const waiting = useAlerts().unseen + useProblems().length;
   const navigate = route.useNavigate();
   const opened = route.useSearch().section;
   const [section, setSection] = useState<ActivitySection>(
-    opened ?? (unseen > 0 ? "alerts" : "audit"),
+    opened ?? (waiting > 0 ? "alerts" : "audit"),
   );
   // The URL follows the tab, so a reload stays on it; replaced, so tabs add no history entries.
   const show = (next: ActivitySection) => {
@@ -63,8 +64,8 @@ export function ActivityPage() {
           {
             value: "alerts",
             label:
-              unseen > 0
-                ? t("activity.tabs.alertsNew", { count: unseen })
+              waiting > 0
+                ? t("activity.tabs.alertsWaiting", { count: waiting })
                 : t("activity.tabs.alerts"),
             content: <AlertsTab />,
           },

@@ -83,13 +83,9 @@ cat > "$work/backup-seed.yaml" <<EOF
 BACKUP_S3_ACCESS_KEY: $access_key
 BACKUP_S3_SECRET_KEY: $secret_key
 EOF
-# The restored cluster archives under a name of its own, so it never writes over the backup it came from.
-cat > "$work/restore.yaml" <<EOF
-restore:
-  fromServer: ogcloud-postgres
-backup:
-  serverName: ogcloud-postgres-restored
-EOF
+postgres() {
+  kubectl -n ogcloud exec ogcloud-postgres-1 --container postgres -- psql --no-psqlrc --tuples-only --no-align --command "$1"
+}
 
 install() {
   OGCLOUD_TAG=$tag OGCLOUD_PUBLIC_ORIGIN=https://ogcloud.localhost:8443 OGCLOUD_PROXY_ONLINE_MODE=false \
@@ -107,6 +103,11 @@ e2e run restore snapshot
 
 kubectl -n ogcloud wait --for=jsonpath='{.status.conditions[?(@.type=="ContinuousArchiving")].status}'=True \
   cluster.postgresql.cnpg.io/ogcloud-postgres --timeout=10m
+# The templates are copied first, and never again: what comes later is in the database's backup alone (D-0336).
+kubectl -n ogcloud patch cronjob ogcloud-backup-templates --patch '{"spec":{"suspend":true}}'
+kubectl -n ogcloud create job --from=cronjob/ogcloud-backup-templates restore-drill-templates
+kubectl -n ogcloud wait --for=condition=Complete job/restore-drill-templates --timeout=15m
+e2e run restore outrun
 kubectl -n ogcloud apply --filename - <<EOF
 apiVersion: postgresql.cnpg.io/v1
 kind: Backup
@@ -119,9 +120,29 @@ spec:
   pluginConfiguration:
     name: barman-cloud.cloudnative-pg.io
 EOF
-kubectl -n ogcloud create job --from=cronjob/ogcloud-backup-templates restore-drill-templates
 kubectl -n ogcloud wait --for=jsonpath='{.status.phase}'=completed backup/restore-drill --timeout=15m
-kubectl -n ogcloud wait --for=condition=Complete job/restore-drill-templates --timeout=15m
+
+# What happens from here on is not restored (D-0336). The time is PostgreSQL's own, as its commits' times are.
+target_time=$(postgres "select to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')")
+e2e run restore regret
+# A restore stops at the first commit past its time, so the log that holds one has to be in the backup.
+segment=$(postgres "select pg_walfile_name(pg_switch_wal())")
+deadline=$((SECONDS + 300))
+until [ "$(postgres "select coalesce(last_archived_wal >= '$segment', false) from pg_stat_archiver")" = t ]; do
+  if [ "$SECONDS" -ge "$deadline" ]; then
+    echo "PostgreSQL did not archive $segment within 300s" >&2
+    exit 1
+  fi
+  sleep 2
+done
+# The restored cluster archives under a name of its own, so it never writes over the backup it came from.
+cat > "$work/restore.yaml" <<EOF
+restore:
+  fromServer: ogcloud-postgres
+  targetTime: "$target_time"
+backup:
+  serverName: ogcloud-postgres-restored
+EOF
 OGCLOUD_NAMESPACE=ogcloud deploy/backup/root-key.sh export "$work/root-key.yaml"
 
 echo "== The restored cluster"
@@ -130,6 +151,7 @@ k3d_cluster "$cluster" "$network"
 k3d_images "$cluster"
 OGCLOUD_NAMESPACE=ogcloud deploy/backup/root-key.sh import "$work/root-key.yaml"
 install "$PWD/$work/backup.yaml" "$PWD/$work/restore.yaml"
+e2e run restore settle
 e2e run restore verify
 e2e exec node --test src/scenarios/joins.test.ts
 echo "The restore drill passed"

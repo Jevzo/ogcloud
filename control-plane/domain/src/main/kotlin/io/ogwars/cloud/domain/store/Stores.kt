@@ -51,6 +51,13 @@ interface GroupStore {
     /** False if no deleted group has [id]. */
     fun restore(id: GroupId): Boolean
 
+    /** Makes [to] the template of a group, deleted or not, that starts from [from]; false if it does not. */
+    fun replaceTemplate(
+        id: GroupId,
+        from: UUID,
+        to: UUID,
+    ): Boolean
+
     /** Every soft-deleted group, whatever its deletion time, oldest deletion first. */
     fun findDeleted(): List<DeletedGroup>
 
@@ -121,6 +128,12 @@ interface PlayerStore {
     fun list(
         namePrefix: String?,
         after: UUID?,
+        limit: Int,
+    ): List<Player>
+
+    /** Players whose name starts with [namePrefix], ignoring case: the one called just that first, then who came last. */
+    fun search(
+        namePrefix: String,
         limit: Int,
     ): List<Player>
 
@@ -202,16 +215,26 @@ interface AuditLogStore {
         limit: Int,
     ): List<AuditEntry>
 
-    /** Every entry a user or player [identifier] caused or was the target of, newest first (D-0049). */
-    fun about(identifier: String): List<AuditEntry>
+    /**
+     * Every entry a user or player [identifier] caused, was the target of or is mentioned in, also by one of their
+     * [names], newest first (D-0049, D-0330).
+     */
+    fun about(
+        identifier: String,
+        names: Set<String> = emptySet(),
+    ): List<AuditEntry>
 }
 
 /** Records that outlive an erasure: audit entries, job and template authors (D-0049). */
 interface PseudonymStore {
-    /** Replaces the user or player [identifier] with [pseudonym]; returns how many records changed. */
+    /**
+     * Replaces the user or player [identifier] with [pseudonym], and their [names] in what audit entries hold (D-0330);
+     * returns how many records changed.
+     */
     fun pseudonymise(
         identifier: String,
         pseudonym: String,
+        names: Set<String> = emptySet(),
     ): Int
 }
 
@@ -324,6 +347,12 @@ interface WebUserStore {
         passwordHash: String,
     )
 
+    /** Notes when the user last signed in, which is no change to the account's version. */
+    fun recordSignIn(
+        id: UUID,
+        at: Instant,
+    )
+
     /** Throws [ConflictException] for the last enabled owner. */
     fun delete(id: UUID)
 }
@@ -377,6 +406,19 @@ interface TotpStore {
         userId: UUID,
         at: Instant,
         step: Long,
+    ): Boolean
+
+    /** The keys stored secrets are encrypted under. */
+    fun keyIds(): Set<String>
+
+    /** Every enrollment whose secret is encrypted under another key than [keyId]. */
+    fun notUnder(keyId: String): List<StoredTotp>
+
+    /** Replaces the encrypted secret of [stored]; false when the enrollment was removed or started anew meanwhile. */
+    fun reseal(
+        stored: StoredTotp,
+        keyId: String,
+        encryptedSecret: ByteArray,
     ): Boolean
 
     /** Records [step] as used if it is newer than the last one; false for a replayed code. */

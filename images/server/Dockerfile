@@ -2,8 +2,9 @@
 # images/docker-bake.json, generated from contracts/runtime-profiles.yaml, picks the stage and passes the pinned jar and
 # JVM flags.
 
-# Temurin's JRE on Ubuntu; its shell runs the entrypoint (D-0128).
+# Temurin's JRE on Ubuntu; its shell runs the entrypoint (D-0128). Ubuntu's fixes come sooner than a new base image does.
 FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:e1f573688f5faf6da5726c0edc3a52bfd8b160f512532ba3aa5a37a79d5c9ffb AS base
+RUN apt-get update && apt-get upgrade --yes --no-install-recommends && rm -rf /var/lib/apt/lists/*
 ARG SERVER_URL
 ARG SERVER_SHA256
 ARG SERVER_SOURCE

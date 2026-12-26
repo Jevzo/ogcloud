@@ -9,7 +9,7 @@ import { Link2, RotateCcw } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import mascot from "../assets/mascot-256.png";
-import { problemOf } from "../errors.ts";
+import { refusalOf } from "../errors.ts";
 import { HttpStatus, statusOf } from "../http.ts";
 import { useSession } from "../session-context.ts";
 
@@ -78,7 +78,7 @@ export function LinkFlow() {
       ? undefined
       : statusOf(request.error) === HttpStatus.NOT_FOUND
         ? t("link.offline", { name: name.trim() })
-        : (problemOf(request.error) ?? t("errors.action"));
+        : refusalOf(request.error, t);
   // A wrong or expired code answers 400 and is gone (D-0106); anything else is not the code's fault.
   const confirmError =
     confirm.error === null
@@ -87,7 +87,7 @@ export function LinkFlow() {
         ? t("link.wrongCode")
         : statusOf(confirm.error) === HttpStatus.CONFLICT
           ? t("link.taken")
-          : (problemOf(confirm.error) ?? t("errors.action"));
+          : refusalOf(confirm.error, t);
 
   return sentTo === null ? (
     <form onSubmit={send} className="flex flex-col gap-3">

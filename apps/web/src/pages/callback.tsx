@@ -1,8 +1,10 @@
+import { OtherTabsSignIn, SignInRequired } from "@ogcloud/auth";
 import { Button, Card } from "@ogcloud/ui";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { signIn } from "../auth.ts";
+import { repeatSignIn, signIn } from "../auth.ts";
+import { messageOf } from "../errors.ts";
 import { useSession } from "../session-context.ts";
 
 /** Where the API's login pages send the browser back with a code (D-0212). */
@@ -17,12 +19,23 @@ export function Callback() {
     // StrictMode runs effects twice in development; the code may be exchanged only once.
     if (session === null || started.current) return;
     started.current = true;
-    session.completeSignIn(new URL(window.location.href)).then(
-      (returnTo) => router.history.replace(returnTo),
-      (error: unknown) =>
-        setFailure(error instanceof Error ? error.message : String(error)),
-    );
-  }, [session, router]);
+    session
+      .completeSignIn(new URL(window.location.href))
+      .then(
+        (returnTo) => router.history.replace(returnTo),
+        (error: unknown) => {
+          if (error instanceof OtherTabsSignIn)
+            return repeatSignIn(session, error.returnTo);
+          throw error;
+        },
+      )
+      // The auth package says best itself why a sign-in was turned down.
+      .catch((error: unknown) =>
+        setFailure(
+          error instanceof SignInRequired ? error.message : messageOf(error, t),
+        ),
+      );
+  }, [session, router, t]);
 
   return (
     <main className="grid min-h-screen place-items-center p-6">

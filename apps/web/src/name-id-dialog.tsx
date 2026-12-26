@@ -1,6 +1,8 @@
-import { Field, Input, useToast } from "@ogcloud/ui";
+import { Input, useToast } from "@ogcloud/ui";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ActionDialog, useOnOpen } from "./action-dialog.tsx";
+import { CheckedField } from "./check.tsx";
 import { useFailureToast } from "./errors.ts";
 
 interface NameIdDialogProps {
@@ -37,6 +39,7 @@ export function NameIdDialog({
   done,
   onCreated,
 }: NameIdDialogProps) {
+  const { t } = useTranslation("web");
   const toast = useToast();
   const failed = useFailureToast();
   const [id, setId] = useState("");
@@ -65,10 +68,18 @@ export function NameIdDialog({
       description={description}
       submitLabel={submitLabel}
       onSubmit={submit}
-      disabled={!idField.schema.safeParse(id).success || name.trim() === ""}
+      problems={{
+        name: name.trim() === "" ? t("forms.required") : undefined,
+        id:
+          id === ""
+            ? t("forms.required")
+            : idField.schema.safeParse(id).success
+              ? undefined
+              : t("forms.invalid"),
+      }}
       busy={busy}
     >
-      <Field label={nameField.label}>
+      <CheckedField name="name" label={nameField.label}>
         {(control) => (
           <Input
             {...control}
@@ -77,8 +88,8 @@ export function NameIdDialog({
             onChange={(event) => setName(event.target.value)}
           />
         )}
-      </Field>
-      <Field label={idField.label} hint={idField.hint}>
+      </CheckedField>
+      <CheckedField name="id" label={idField.label} hint={idField.hint}>
         {(control) => (
           <Input
             {...control}
@@ -88,7 +99,7 @@ export function NameIdDialog({
             onChange={(event) => setId(event.target.value)}
           />
         )}
-      </Field>
+      </CheckedField>
     </ActionDialog>
   );
 }

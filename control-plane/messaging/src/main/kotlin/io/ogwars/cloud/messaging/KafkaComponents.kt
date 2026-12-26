@@ -1,8 +1,11 @@
 package io.ogwars.cloud.messaging
 
+import io.ogwars.cloud.domain.common.OutageDetector
+import io.ogwars.cloud.domain.common.isOutage
 import com.google.protobuf.InvalidProtocolBufferException
 import com.google.protobuf.Message
 import com.google.protobuf.Parser
+import org.apache.kafka.clients.consumer.Consumer
 import org.apache.kafka.clients.consumer.ConsumerConfig
 import org.apache.kafka.clients.consumer.ConsumerRecord
 import org.apache.kafka.clients.producer.ProducerConfig
@@ -10,6 +13,7 @@ import org.apache.kafka.clients.producer.ProducerRecord
 import org.apache.kafka.clients.producer.RecordMetadata
 import org.apache.kafka.common.TopicPartition
 import org.apache.kafka.common.errors.AuthenticationException
+import org.apache.kafka.common.errors.RetriableException
 import org.apache.kafka.common.errors.TimeoutException
 import org.apache.kafka.common.serialization.ByteArrayDeserializer
 import org.apache.kafka.common.serialization.ByteArraySerializer
@@ -25,10 +29,12 @@ import org.springframework.kafka.listener.ContainerProperties
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer
 import org.springframework.kafka.listener.DefaultErrorHandler
 import org.springframework.kafka.listener.ListenerExecutionFailedException
+import org.springframework.kafka.listener.MessageListenerContainer
 import org.springframework.kafka.listener.RetryListener
 import org.springframework.kafka.support.ProducerListener
 import org.springframework.util.backoff.ExponentialBackOff
 import org.springframework.util.backoff.FixedBackOff
+import java.io.IOException
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -103,7 +109,7 @@ internal class ProducerRecovery(
 data class RetryPolicy(
     val initialInterval: Duration = Duration.ofSeconds(1),
     val multiplier: Double = 2.0,
-    /** Attempts before a record is dead-lettered; topics without a dead-letter topic retry until they succeed. */
+    /** Attempts before a record is dead-lettered, outages aside; topics without a dead-letter topic never give up. */
     val maxAttempts: Int = 4,
     val maxInterval: Duration = Duration.ofSeconds(30),
 )
@@ -124,7 +130,19 @@ private fun logFailedAttempt(failure: FailedAttempt) {
 
 // Spring Kafka wraps what the listener threw.
 private fun listenersOwn(error: Exception?): Exception? =
-    if (error is ListenerExecutionFailedException) error.cause as? Exception ?: error else error
+    if (error is ListenerExecutionFailedException || error is Outage) {
+        listenersOwn(error.cause as? Exception) ?: error
+    } else {
+        error
+    }
+
+/**
+ * A failure that an outage caused. Spring Kafka decides anew how often to retry a record only when the class of its
+ * failure changes, and a client may throw one class for an outage and for everything else.
+ */
+private class Outage(
+    cause: Exception,
+) : RuntimeException("A dependency does not answer", cause)
 
 /** A delivery of a record that its listener failed; [attempt] counts from 1, and Spring Kafka may omit [error]. */
 class FailedAttempt(
@@ -134,14 +152,18 @@ class FailedAttempt(
 )
 
 /**
- * Builds producers and listener containers with OgCloud's delivery guarantees. [failed] hears every failed delivery
- * that will be retried, which for topics without a dead-letter topic may be forever; it logs them by default.
+ * Builds producers and listener containers with OgCloud's delivery guarantees. [lost] hears the topic of every record a
+ * listener gives up on. [failed] hears every failed delivery that will be retried, which for topics without a
+ * dead-letter topic may be forever; it logs them by default.
  */
 class KafkaComponents(
     private val settings: KafkaSettings,
+    dependencies: List<OutageDetector> = emptyList(),
+    private val lost: (String) -> Unit = {},
     private val failed: (FailedAttempt) -> Unit = ::logFailedAttempt,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
+    private val outages = dependencies + OutageDetector { it is IOException || it is RetriableException }
 
     fun template(): KafkaTemplate<String, ByteArray> {
         val properties =
@@ -161,9 +183,9 @@ class KafkaComponents(
     }
 
     /**
-     * Listener containers for one consumer group. Failed records are retried with backoff and then parked in
-     * `<topic>.dlt`. Topics without one retry until the dependency recovers, so an outage never drops records;
-     * only non-retryable records are logged and skipped there.
+     * Listener containers for one consumer group. A record that meets an outage waits for its end, however long that
+     * takes (D-0327). Any other failure is retried with backoff and then parked in `<topic>.dlt`; topics without one
+     * retry it for ever, and only log and skip non-retryable records.
      */
     fun listenerContainerFactory(
         groupId: String,
@@ -253,17 +275,35 @@ class KafkaComponents(
                         error,
                     )
                 }
+                lost(record.topic())
             }
-        return DefaultErrorHandler(recoverer, backOff(retry, retry.maxAttempts)).apply {
+        val handler =
+            object : DefaultErrorHandler(recoverer, backOff(retry, retry.maxAttempts)) {
+                override fun handleRemaining(
+                    thrownException: Exception,
+                    records: List<ConsumerRecord<*, *>>,
+                    consumer: Consumer<*, *>,
+                    container: MessageListenerContainer,
+                ) = super.handleRemaining(marked(thrownException), records, consumer, container)
+            }
+        return handler.apply {
             addNotRetryableExceptions(NonRetryableEventException::class.java)
             setRetryListeners(
                 RetryListener { record, error, attempt -> failed(FailedAttempt(record, listenersOwn(error), attempt)) },
             )
-            setBackOffFunction { record, _ ->
-                if (record.topic() in KafkaTopics.DEAD_LETTERED) null else backOff(retry, attempts = null)
+            setBackOffFunction { record, error ->
+                val givesUp = record.topic() in KafkaTopics.DEAD_LETTERED && error !is Outage
+                if (givesUp) null else backOff(retry, attempts = null)
             }
         }
     }
+
+    private fun marked(thrown: Exception): Exception =
+        if (outages.isOutage(thrown)) {
+            ListenerExecutionFailedException(thrown.message.orEmpty(), Outage(listenersOwn(thrown) ?: thrown))
+        } else {
+            thrown
+        }
 
     /** [attempts] counts the first delivery; null retries without limit. */
     private fun backOff(

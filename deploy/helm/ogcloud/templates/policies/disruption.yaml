@@ -9,7 +9,7 @@ their own budgets.
   "gateway" .Values.gateway.replicas
   "loadbalancer" .Values.loadbalancer.replicas
   "infisical" .Values.infisical.replicas }}
-{{- if and .Values.valkey.inCluster .Values.valkey.sentinel }}
+{{- if .Values.valkey.sentinel }}
 {{- $_ := set $workloads "valkey" 3 }}
 {{- end }}
 {{- if .Values.bedrock.enabled }}

@@ -1,5 +1,6 @@
 import type { SearchResult } from "@ogcloud/api-client";
 import { useSearchFind } from "@ogcloud/api-client/react";
+import { useReturnFocus } from "@ogcloud/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { Command } from "cmdk";
 import { Layers, Search, Server, UserRound } from "lucide-react";
@@ -35,6 +36,7 @@ export function CommandPalette({
 }: CommandPaletteProps) {
   const { t } = useTranslation("web");
   const navigate = useNavigate();
+  const returnFocus = useReturnFocus(open);
   const [query, setQuery] = useState("");
   const typed = query.trim();
   const deferred = useDeferredValue(typed);
@@ -101,6 +103,7 @@ export function CommandPalette({
         <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in" />
         <Dialog.Content
           aria-describedby={undefined}
+          onCloseAutoFocus={returnFocus}
           className="fixed top-[12vh] left-1/2 z-50 w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 glass overflow-hidden rounded-popover border border-border shadow-overlay data-[state=closed]:animate-palette-out data-[state=open]:animate-palette-in"
         >
           <Dialog.Title className="sr-only">

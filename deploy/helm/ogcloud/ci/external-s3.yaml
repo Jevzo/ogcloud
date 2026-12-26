@@ -1,0 +1,13 @@
+# An external S3 with addresses of its own, such as one in a private network (D-0254).
+publicOrigin: https://cloud.example.com
+minecraft:
+  eulaAccepted: true
+s3:
+  inCluster: false
+  endpoint: https://s3.example.com
+networkPolicies:
+  externalS3Cidrs: [198.51.100.20/32]
+edge:
+  tls:
+    issuer:
+      name: letsencrypt

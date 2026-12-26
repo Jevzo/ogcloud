@@ -1,6 +1,5 @@
 package io.ogwars.cloud.controller.lifecycle
 
-import io.ogwars.cloud.controller.config.LifecycleProperties
 import io.ogwars.cloud.domain.crashloop.CrashLoopPolicy
 import io.ogwars.cloud.domain.crashloop.CrashLoopStatus
 import io.ogwars.cloud.domain.group.GroupId
@@ -15,7 +14,6 @@ import java.util.UUID
 class CrashLoopBreaker(
     private val failures: CrashFailureStore,
     private val policy: CrashLoopPolicy,
-    private val properties: LifecycleProperties,
     private val events: ServerEvents,
     private val clock: Clock,
 ) {
@@ -25,9 +23,12 @@ class CrashLoopBreaker(
         groupId: GroupId,
         serverId: UUID,
     ) {
-        failures.record(groupId, serverId, clock.instant(), properties.crashLoop.window)
+        failures.record(groupId, serverId, clock.instant(), policy.window)
         status(groupId)
     }
+
+    /** A server of the group runs, so its failures before were no crash loop. */
+    fun started(groupId: GroupId) = failures.forget(groupId)
 
     /** The group's state; reaching the threshold latches the pause and raises an alert once. */
     fun status(groupId: GroupId): CrashLoopStatus {

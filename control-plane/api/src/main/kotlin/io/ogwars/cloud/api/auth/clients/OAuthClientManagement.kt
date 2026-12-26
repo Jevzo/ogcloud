@@ -61,6 +61,8 @@ class OAuthClientManagement(
             .list()
             .mapNotNull { clients.findByClientId(it)?.toView() }
 
+    fun get(clientId: String): OAuthClientView = machine(clientId).toView()
+
     fun create(
         actor: Actor,
         name: String,

@@ -1,5 +1,6 @@
 package io.ogwars.cloud.api.live
 
+import io.ogwars.cloud.api.audit.AuditTrail
 import io.ogwars.cloud.api.events.Commands
 import io.ogwars.cloud.api.events.TransferDestination
 import io.ogwars.cloud.api.web.Cursors
@@ -73,15 +74,19 @@ class LiveServers(
         id: UUID,
     ) = commands.pushTemplate(actor, get(id).id)
 
-    /** Runs a console command on every node, one server or every server of a group. */
+    /** Runs a console command on every node, one server or every server of a group; returns the line as it was sent. */
     fun console(
         actor: Actor,
         target: CommandTarget,
         id: String?,
         command: String,
-    ) {
+    ): String {
         val line = command.trim().removePrefix("/")
         require(line.isNotBlank()) { "The command is empty" }
+        require(line.length <= AuditTrail.MAX_DETAIL) {
+            "The command is longer than ${AuditTrail.MAX_DETAIL} characters"
+        }
+        require(line.none(Char::isISOControl)) { "The command holds control characters" }
         when (target) {
             CommandTarget.ALL -> {
                 commands.console(actor, { setAll(true) }, KafkaKeys.ALL_NODES, line)
@@ -101,6 +106,7 @@ class LiveServers(
                 commands.console(actor, { setGroupId(group.value) }, group.value, line)
             }
         }
+        return line
     }
 
     private companion object {

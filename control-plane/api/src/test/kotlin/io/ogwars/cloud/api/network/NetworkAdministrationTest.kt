@@ -131,12 +131,12 @@ class NetworkAdministrationTest(
         rotation.statusCode() shouldBe ACCEPTED
         oauth.json(rotation)["kind"] shouldBe "forwarding.rotate"
 
-        oauth.call("PUT", NETWORK, admin, update(mapOf("maintenance" to true))).statusCode() shouldBe OK
+        maintenance(true) shouldBe true
         try {
             oauth.json(oauth.call("POST", "$NETWORK/restart", admin, mapOf("batchSize" to null)))["kind"] shouldBe
                 "network.restart"
         } finally {
-            oauth.call("PUT", NETWORK, admin, update(mapOf("maintenance" to false)))
+            maintenance(false) shouldBe false
         }
     }
 
@@ -147,6 +147,13 @@ class NetworkAdministrationTest(
 
         oauth.call("GET", NETWORK, moderator).statusCode() shouldBe FORBIDDEN
         oauth.call("GET", NETWORK, reader).statusCode() shouldBe OK
+    }
+
+    /** Switches only network maintenance and answers what the settings then say. */
+    private fun maintenance(enabled: Boolean): Any? {
+        val switched = oauth.call("PUT", "$NETWORK/maintenance", admin, mapOf("enabled" to enabled))
+        switched.statusCode() shouldBe OK
+        return (oauth.json(switched)["settings"] as Map<*, *>)["maintenance"]
     }
 
     private fun fields(): Map<*, *> = oauth.json(oauth.call("GET", NETWORK, admin))["settings"] as Map<*, *>

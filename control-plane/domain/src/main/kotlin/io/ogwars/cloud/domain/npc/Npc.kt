@@ -4,6 +4,7 @@ import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.network.RoutingStrategy
 import io.ogwars.cloud.domain.text.FieldText
 import io.ogwars.cloud.domain.text.requireTexts
+import io.ogwars.cloud.text.SkinLimits
 import io.ogwars.cloud.text.TextField
 import java.util.UUID
 
@@ -41,10 +42,12 @@ data class Npc(
     val leftClick: NpcAction? = null,
     val rightClick: NpcAction? = null,
 ) {
-    /** Refuses texts their fields may not hold, before the NPC is saved (D-0205). */
-    fun requireValidTexts() =
+    /** Refuses what players could not be shown, before the NPC is saved: its texts (D-0205) and its skin. */
+    fun requireValid() {
         requireTexts(
             FieldText("title", TextField.NPC_TITLE, title),
             FieldText("subtitle", TextField.NPC_SUBTITLE, subtitle),
         )
+        skin?.let { SkinLimits.require("Skin", it.texture, it.signature) }
+    }
 }

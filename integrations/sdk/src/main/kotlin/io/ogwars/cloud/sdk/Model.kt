@@ -29,11 +29,3 @@ interface PlayerLocation {
     /** Empty until the player reached a server. */
     val serverId: Optional<String>
 }
-
-enum class GroupType { DYNAMIC, STATIC, PROXY }
-
-enum class ServerState { REQUESTED, PREPARING, STARTING, RUNNING, DRAINING, STOPPING, STOPPED }
-
-enum class GameState { LOBBY, INGAME, ENDING }
-
-enum class RoutingStrategy { LEAST_FILLED, MOST_FILLED, BALANCED, ROUND_ROBIN }

@@ -125,7 +125,7 @@ export function NpcsPage() {
         <DataTable
           label={t("nav.npcs")}
           data={npcs.data?.data ?? []}
-          failure={loadFailure(npcs)}
+          failure={loadFailure(npcs, t)}
           columns={npcColumns}
           getRowId={(npc) => npc.id}
           placeholder={placeholderNpc}

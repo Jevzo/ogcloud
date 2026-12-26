@@ -188,6 +188,10 @@ func TestNodesKickOnlyWhomTheirNodeTypeMayAndNeverMoveAWholeServer(t *testing.T)
 		Subject: &eventsv1.TransferRequested_FromServerId{FromServerId: "s-lobby"}, Destination: &eventsv1.TransferRequested_GroupId{GroupId: "lobby"},
 	}}}
 
+	// Only the controller knows of a newer login.
+	send(t, proxy, &nodev1.SessionRequest{Message: &nodev1.SessionRequest_Transfer{Transfer: &eventsv1.TransferRequested{
+		Subject: &eventsv1.TransferRequested_ReplacedLogin{ReplacedLogin: &eventsv1.ReplacedLogin{PlayerUuid: visitorUUID, ProxyId: "s-other-proxy"}},
+	}}})
 	// A proxy kicks anyone, also a player on another proxy; a backend only the player on it.
 	send(t, proxy, kick(visitorUUID))
 	send(t, proxy, kick(adminUUID))

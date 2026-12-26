@@ -12,10 +12,13 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
+import java.util.UUID
 
 /**
  * Advances every active job by one step per tick on the leader. Each write is fenced by the job's version, so a
- * deposed leader cannot overwrite the new leader's progress (D-0069).
+ * deposed leader cannot overwrite the new leader's progress (D-0069). A step that keeps failing is tried again for a
+ * while, with the reason in the job's message, and then ends the job, so it does not hold up the others for ever.
  */
 @Component
 class JobRunner(
@@ -28,49 +31,80 @@ class JobRunner(
     private val log = LoggerFactory.getLogger(javaClass)
     private val handlers = handlers.associateBy { it.kind }
 
+    /** When each job whose last step failed is tried again; only the leader's loop uses it. */
+    private val retryAt = mutableMapOf<UUID, Instant>()
+
     override val name = NAME
     override val interval: Duration = Duration.ofSeconds(INTERVAL_SECONDS)
 
     override fun runOnce() {
         val active = jobs.findActive()
-        var exclusiveRunning = active.any { it.kind in JobKinds.EXCLUSIVE && it.state == JobState.RUNNING }
+        retryAt.keys.retainAll(active.mapTo(HashSet()) { it.id })
+        var exclusiveRunning = active.any(::holdsUpOthers)
         active.forEach { job ->
             if (job.kind in JobKinds.EXCLUSIVE && job.state == JobState.QUEUED) {
                 if (exclusiveRunning) return@forEach
                 exclusiveRunning = true
             }
-            advanceGuarded(job)
+            if (retryAt[job.id]?.isAfter(clock.instant()) != true) advanceGuarded(job)
         }
     }
 
-    private fun advanceGuarded(job: Job) {
+    private fun holdsUpOthers(job: Job) =
+        job.kind in JobKinds.EXCLUSIVE && job.state == JobState.RUNNING &&
+            handlers[job.kind]?.holdsUpOthers(job) != false
+
+    private fun advanceGuarded(queued: Job) {
+        var job = queued
         try {
+            if (queued.state == JobState.QUEUED) job = start(queued)
             advance(job)
+            retryAt -= job.id
         } catch (e: StaleUpdateException) {
             log.warn("Job {} was changed by another leader; leaving it", job.id, e)
         } catch (e: Exception) {
-            // Transient failures (a store briefly down) are retried next tick; handlers fail jobs that cannot succeed.
-            log.error("Step of job {} ({}) failed; retrying", job.id, job.kind, e)
+            log.error("Step of job {} ({}) failed", job.id, job.kind, e)
             Counter
                 .builder(FAILURES_METRIC)
                 .tag("kind", job.kind)
                 .register(meters)
                 .increment()
+            retryAt[job.id] = clock.instant() + RETRY_PAUSE
+            if (job.state == JobState.RUNNING) report(job, e)
         }
     }
 
-    private fun advance(queued: Job) {
+    /** Says in the job why it does not go on, and ends it when that has been so for too long. */
+    private fun report(
+        job: Job,
+        failure: Exception,
+    ) {
         val now = clock.instant()
-        val job =
-            if (queued.state ==
-                JobState.QUEUED
-            ) {
-                save(queued, queued.copy(state = JobState.RUNNING, startedAt = now, message = "started"))
+        val since = job.progress[FAILING_SINCE]?.let { Instant.ofEpochMilli(it.toLong()) } ?: now
+        val reason = (failure.message ?: failure.javaClass.simpleName).take(MAX_REASON)
+        val reported =
+            if (Duration.between(since, now) >= GIVE_UP_AFTER) {
+                job.copy(state = JobState.FAILED, finishedAt = now, message = reason)
             } else {
-                queued
+                val progress = job.progress + (FAILING_SINCE to since.toEpochMilli().toString())
+                job.copy(progress = progress, message = "$reason; trying again")
             }
-        val handler = handlers[job.kind]
-        val step = handler?.step(job) ?: JobStep.Failed("Unknown job kind ${job.kind}")
+        try {
+            if (reported != job) save(job, reported)
+        } catch (e: Exception) {
+            // The database is away as well, probably; the next failure is reported instead.
+            log.warn("Could not record why job {} failed", job.id, e)
+        }
+    }
+
+    private fun start(queued: Job): Job =
+        save(queued, queued.copy(state = JobState.RUNNING, startedAt = clock.instant(), message = "started"))
+
+    private fun advance(job: Job) {
+        val now = clock.instant()
+        val step =
+            handlers[job.kind]?.step(job.copy(progress = job.progress - FAILING_SINCE))
+                ?: JobStep.Failed("Unknown job kind ${job.kind}")
         val next =
             when (step) {
                 is JobStep.Continue -> {
@@ -115,6 +149,12 @@ class JobRunner(
     companion object {
         const val NAME = "job-runner"
         private const val INTERVAL_SECONDS = 2L
+        private const val FAILING_SINCE = "failing-since"
+        private const val MAX_REASON = 300
+
+        /** Some steps wait out several HTTP timeouts, and every job shares this one loop. */
+        private val RETRY_PAUSE: Duration = Duration.ofSeconds(30)
+        private val GIVE_UP_AFTER: Duration = Duration.ofHours(1)
         private const val FAILURES_METRIC = "ogcloud.controller.job.step.failures"
     }
 }

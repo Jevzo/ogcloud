@@ -333,6 +333,39 @@ class ConfigChangedHandlerTest {
     }
 
     @Test
+    fun `a group created while a resync runs keeps its read models`() {
+        val arena = group(id = "arena")
+        val racing =
+            object : GroupStore by f.groupStore {
+                override fun findAll() =
+                    f.groupStore.findAll().also {
+                        if (f.groupStore.find(arena.id) == null) {
+                            f.groupStore.create(arena)
+                            sync.group(arena.id)
+                        }
+                    }
+            }
+        val resync =
+            ReadModelSync(
+                racing,
+                f.network,
+                permissionGroups,
+                npcs,
+                readModels,
+                broadcasts,
+                permissions,
+                sessions,
+                templates,
+            )
+
+        resync.resyncAll()
+
+        readModels.get(ReadModelKind.GROUP, "arena").shouldNotBeNull()
+        readModels.get(ReadModelKind.ACTIVE_TEMPLATE, "arena").shouldNotBeNull()
+        broadcasts.sent.none { it.group.groupId == "arena" && it.group.deleted } shouldBe true
+    }
+
+    @Test
     fun `a resync broadcasts NPCs that changed while an announcement was lost`() {
         sync.resyncAll()
         broadcasts.sent.clear()

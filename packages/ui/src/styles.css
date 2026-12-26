@@ -114,10 +114,14 @@
     background-color: var(--og-page);
     color: var(--og-text);
     font-family: var(--font-sans);
-    font-size: var(--text-body);
-    line-height: var(--text-body--line-height);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+  }
+
+  /* Not on html, or a rem would be the text's 14 px and every width in rem smaller than it says (D-0332). */
+  body {
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
   }
 
   ::selection {
@@ -132,6 +136,12 @@
     --tw-ring-offset-shadow: var(--og-shadow-glow);
     box-shadow: var(--og-shadow-glow);
   }
+}
+
+/* A form its reader may not change keeps its values as readable as elsewhere: they are what it is opened for. */
+[data-readonly] :is(input, textarea, [role="combobox"], [role="switch"], [role="checkbox"]):disabled {
+  color: var(--og-text);
+  opacity: 1;
 }
 
 /*

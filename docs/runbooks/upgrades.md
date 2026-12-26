@@ -83,6 +83,10 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
 
 - The API runs the Flyway migrations when it starts (D-0009). A new controller stays unready, reads no events
   and does not campaign to lead until the schema has the version it was built for, so it never runs against an old schema.
+- Every release, and every changed password of the load balancer, replaces its pods. An old one takes nobody new and
+  keeps its players for at most an hour, which `loadbalancer.drainSeconds` sets (D-0321); whoever still plays then is
+  disconnected. Until then the pod shows as `Terminating`, and draining its node (`kubectl drain`, kured) waits for it.
+  Upgrading from 2.0.0-alpha.12 or older disconnects every player once, since the old load balancer does not wait yet.
 - Every release brings new plugins, whose version is the release's, so the controller replaces each profile's servers
   through a rollout job (D-0079); the replacements also run the release's server images.
 - Upgrading from 2.0.0-alpha.1 or older moves every in-game text from `&` colour codes to the tag format (D-0200,
@@ -123,6 +127,25 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
 - Upgrading from 2.0.0-alpha.12 or older: a STATIC group's volume carries no note yet that its files were saved, so its
   next server keeps the files even if another template was chosen meanwhile (D-0320), and what it saves when it stops
   becomes the active version. Choose the other template again after that.
+- Upgrading from 2.0.0-alpha.12 or older changes how people sign in (D-0329):
+  - The API stores access and refresh tokens as hashes; migration V9 converts the stored ones. Whoever renews their
+    login at an API pod of the old release during the rollout, or signs in there, signs in once more.
+  - A passkey works only on a device that checks a PIN, a fingerprint or the like. An owner whose only second factor is a
+    key without one should add an authenticator before the upgrade.
+  - The Users page shows each user's last sign-in, counted from this upgrade on.
+  - Nobody resets their own password through `PUT /api/v1/users/{id}/password`; that is
+    `PUT /api/v1/me/password`, with the current one.
+- Upgrading from 2.0.0-alpha.12 or older: migration V10 drops two log columns nothing ever filled. Until the new pods
+  replace the old ones, the old ones' audit and scaling entries fail to save, for a minute or two.
+- Upgrading from 2.0.0-alpha.12 or older: a group's JVM flags may only set memory, garbage collection and a few named `-D`
+  settings (D-0328). An existing group with another flag keeps it until its next edit, which the API refuses with the
+  flag's name.
+- Upgrading from 2.0.0-alpha.12 or older: the chart refuses values it does not know, which it ignored before, and times in
+  `retention` without a unit. The switches for an external PostgreSQL, Kafka or Valkey, which never worked, are gone (D-0334).
+- Upgrading from 2.0.0-alpha.12 or older: with backups on, the templates are copied every hour instead of once a day, and
+  the dashboard and Prometheus say when a backup fails or stays away ([backups](backups.md), D-0336). An install with a
+  `backup.schedule` or `backup.templates.schedule` of its own also sets the `maxAge` beside it, to more than the time
+  between two runs.
 - Upgrading a k3s install (`deploy/k3s/install.sh`) from 2.0.0-alpha.10 or older: Traefik's and the load balancer's
   Services no longer open node ports, which answered from the internet past `ufw` (D-0290). Kubernetes keeps the ports
   a Service already has, so close them once, after the upgrade:
@@ -140,7 +163,7 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
 - Rolling the chart back with Helm is safe only if no migration ran. Otherwise, restore the backup from above into a fresh
   install, as the restore drill does (`mise run test:restore`), with `restore.targetTime` set to the time you noted (D-0336).
   Without it PostgreSQL replays everything up to the last moment, the migration included. The templates come back from
-  their own copies, as they were last.
+  their own copies, as they were last. [The backup runbook](backups.md) has the steps.
 - The seed (Infisical's first admin, the Cloudflare token, the backup target's keys) is the Secret `ogcloud-seed`
   that the installer applies, never a chart value (D-0188). A release installed before that kept the seed in its
   values, so Helm's release history (`sh.helm.release.v1.ogcloud.*` in the release namespace) still holds it until

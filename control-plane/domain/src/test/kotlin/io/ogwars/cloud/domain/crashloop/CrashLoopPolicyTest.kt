@@ -11,7 +11,7 @@ class CrashLoopPolicyTest {
     @Test
     fun `no recent failures is healthy`() {
         policy.status(emptyList(), pausedByLatch = false, now = T0) shouldBe CrashLoopStatus.Healthy
-        policy.status(listOf(T0.minus(Duration.ofMinutes(11))), pausedByLatch = false, now = T0) shouldBe
+        policy.status(listOf(T0.minus(policy.window).minusSeconds(1)), pausedByLatch = false, now = T0) shouldBe
             CrashLoopStatus.Healthy
     }
 
@@ -25,10 +25,17 @@ class CrashLoopPolicyTest {
     }
 
     @Test
-    fun `five failures within ten minutes ask for a pause`() {
-        val failures = (0L..4L).map { T0.minus(Duration.ofMinutes(it * 2)) }
+    fun `five failures within the window ask for a pause`() {
+        val failures = (0L..4L).map { T0.minus(Duration.ofMinutes(it * 6)) }
 
         policy.status(failures, pausedByLatch = false, now = T0) shouldBe CrashLoopStatus.PauseNow
+    }
+
+    @Test
+    fun `the window holds as many starts that hang until their deadline as pause a group`() {
+        // Five times 5 minutes, and the waits of 15, 30, 60, 120 and 240 seconds after each.
+        CrashLoopSettings().windowFor(Duration.ofMinutes(5)) shouldBe Duration.ofMinutes(25).plusSeconds(465)
+        CrashLoopSettings(pauseAfter = 1).windowFor(Duration.ofSeconds(10)) shouldBe Duration.ofSeconds(25)
     }
 
     @Test

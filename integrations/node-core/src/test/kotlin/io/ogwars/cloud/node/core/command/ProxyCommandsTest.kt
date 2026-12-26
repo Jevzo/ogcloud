@@ -208,4 +208,21 @@ class ProxyCommandsTest {
         request.command.groupId shouldBe "bedwars"
         request.command.command shouldBe "say hello"
     }
+
+    @Test
+    fun `console commands find a server by its name and refuse targets that do not exist`() {
+        run("command server LOBBY-789abc say hello")
+        run("command server nowhere say hello")
+        run("command group nowhere say hello")
+
+        session.sent
+            .single { it.hasNodeCommand() }
+            .nodeCommand.command.serverId shouldBe "s-1"
+        admin.replies shouldBe
+            listOf(
+                said(Message.COMMAND_SENT, "command" to "say hello", "target" to "lobby-789abc"),
+                said(Message.SERVER_NOT_FOUND, "server" to "nowhere"),
+                said(Message.GROUP_NOT_FOUND, "group" to "nowhere"),
+            )
+    }
 }

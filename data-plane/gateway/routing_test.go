@@ -117,6 +117,11 @@ func TestEachRecordReachesOnlyTheSessionsThatNeedIt(t *testing.T) {
 			[]string{"proxy-1"}},
 		{"server transfer", kafkatopics.PlayerTransfer, &eventsv1.TransferRequested{Subject: &eventsv1.TransferRequested_FromServerId{FromServerId: "lobby-1"}},
 			[]string{"proxy-1", "proxy-2"}},
+		// The player's session names proxy-1, where they logged in again.
+		{"replaced login", kafkatopics.PlayerTransfer, &eventsv1.TransferRequested{Subject: &eventsv1.TransferRequested_ReplacedLogin{ReplacedLogin: &eventsv1.ReplacedLogin{PlayerUuid: playerUUID, ProxyId: "proxy-2"}}},
+			[]string{"proxy-2"}},
+		{"login replaced on a proxy that is gone", kafkatopics.PlayerTransfer, &eventsv1.TransferRequested{Subject: &eventsv1.TransferRequested_ReplacedLogin{ReplacedLogin: &eventsv1.ReplacedLogin{PlayerUuid: playerUUID, ProxyId: "proxy-9"}}},
+			nil},
 		{"link code", kafkatopics.AccountLink, &eventsv1.LinkCodeIssued{PlayerUuid: playerUUID, Code: "123456"},
 			[]string{"proxy-1"}},
 		{"template push", kafkatopics.ServerCommand, &eventsv1.ServerCommand{ServerId: "lobby-1", Command: &eventsv1.ServerCommand_PushTemplate{PushTemplate: &eventsv1.PushTemplate{}}},

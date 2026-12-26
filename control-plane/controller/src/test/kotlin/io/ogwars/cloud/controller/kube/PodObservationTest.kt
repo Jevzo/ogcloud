@@ -6,6 +6,7 @@ import io.fabric8.kubernetes.api.model.ContainerStateBuilder
 import io.fabric8.kubernetes.api.model.ContainerStatusBuilder
 import io.fabric8.kubernetes.api.model.Pod
 import io.fabric8.kubernetes.api.model.PodBuilder
+import io.fabric8.kubernetes.api.model.PodConditionBuilder
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.util.UUID
@@ -46,6 +47,41 @@ class PodObservationTest {
     fun `an exit names Kubernetes' reason, so an out-of-memory kill shows`() {
         PodObservation.of(pod("Running", exitCode = 137, reason = "OOMKilled")) shouldBe
             PodObservation.Ended(id, PodEnd.FAILED, "server exited with 137 (OOMKilled)")
+    }
+
+    @Test
+    fun `a pod that Kubernetes ended is no crash, whatever its containers say (D-0324)`() {
+        val evicted = pod("Failed", exitCode = 137)
+        evicted.status.reason = "Evicted"
+        evicted.status.message = "The node was low on resource: memory."
+        val preempted = pod("Running", exitCode = 143).apply { metadata.deletionTimestamp = "2026-10-26T12:00:00Z" }
+
+        PodObservation.of(evicted) shouldBe
+            PodObservation.Ended(id, PodEnd.STOPPED, "Evicted: The node was low on resource: memory.")
+        PodObservation.of(preempted) shouldBe
+            PodObservation.Ended(id, PodEnd.STOPPED, "server exited with 143, its pod was being deleted")
+    }
+
+    @Test
+    fun `a pod that waits says for what`() {
+        val unscheduled = pod("Pending")
+        unscheduled.status.conditions =
+            listOf(
+                PodConditionBuilder()
+                    .withType("PodScheduled")
+                    .withStatus("False")
+                    .withReason("Unschedulable")
+                    .withMessage("0/3 nodes are available: 3 Insufficient memory.")
+                    .build(),
+            )
+
+        PodObservation.waitingFor(unscheduled) shouldBe "Unschedulable: 0/3 nodes are available: 3 Insufficient memory."
+        PodObservation.waitingFor(
+            pod("Pending", loader = waiting("ImagePullBackOff", "Back-off pulling image")),
+        ) shouldBe
+            "ImagePullBackOff: Back-off pulling image"
+        PodObservation.waitingFor(pod("Pending", loader = waiting("PodInitializing", null))) shouldBe null
+        PodObservation.waitingFor(pod("Pending", loader = running())) shouldBe null
     }
 
     @Test
@@ -94,6 +130,16 @@ class PodObservationTest {
     private fun Pod.typed(type: String) = apply { metadata.labels[PodLabels.GROUP_TYPE] = type }
 
     private fun running() = ContainerStateBuilder().withNewRunning().endRunning().build()
+
+    private fun waiting(
+        reason: String,
+        message: String?,
+    ) = ContainerStateBuilder()
+        .withNewWaiting()
+        .withReason(reason)
+        .withMessage(message)
+        .endWaiting()
+        .build()
 
     private fun terminated(
         exitCode: Int,

@@ -3,6 +3,7 @@ package io.ogwars.cloud.persistence
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.audit.ActorType
 import io.ogwars.cloud.domain.audit.AuditEntry
+import io.ogwars.cloud.domain.audit.AuditFilter
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.job.Job
 import io.ogwars.cloud.domain.job.JobState
@@ -83,6 +84,29 @@ class PrivacyStoreTest(
     }
 
     @Test
+    fun `a person's id and names go from what entries hold, and only theirs (D-0330)`() {
+        val command = entry(UUID(0x0192d2c1_0000_7000L, 5), Actor.system("test"), "", "op Nova_7 and Nova_70")
+        val linked = entry(UUID(0x0192d2c1_0000_7000L, 6), Actor.system("test"), "", "link $person")
+        val other = entry(UUID(0x0192d2c1_0000_7000L, 7), Actor.system("test"), "", "op Nova_70")
+        listOf(command, linked, other).forEach(audit::append)
+
+        audit.about(person, setOf("nova_7")).map { it.id } shouldContainExactly listOf(linked.id, command.id)
+        pseudonyms.pseudonymise(person, "erased-2", setOf("nova_7")) shouldBe 2
+
+        audit.about(person, setOf("nova_7")) shouldBe emptyList()
+        val held =
+            audit
+                .list(
+                    AuditFilter.NONE,
+                    before = null,
+                    limit = 100,
+                ).associate { it.id to it.metadata["command"] }
+        held[command.id] shouldBe "op erased-2 and Nova_70"
+        held[linked.id] shouldBe "link erased-2"
+        held[other.id] shouldBe "op Nova_70"
+    }
+
+    @Test
     fun `deleting a player clears the link of the user who held it`() {
         val uuid = UUID.randomUUID()
         players.recordSeen(uuid, "Erased", NOW, PlayerRank(uuid, "default", null))
@@ -109,7 +133,8 @@ class PrivacyStoreTest(
         id: UUID,
         actor: Actor,
         target: String,
-    ) = AuditEntry(id, NOW, actor, "POST /x", "x", target)
+        command: String? = null,
+    ) = AuditEntry(id, NOW, actor, "POST /x", "x", target, command?.let { mapOf("command" to it) }.orEmpty())
 
     private fun job() =
         Job(

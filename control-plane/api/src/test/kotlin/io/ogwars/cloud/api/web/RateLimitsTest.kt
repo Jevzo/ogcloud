@@ -34,18 +34,38 @@ class RateLimitsTest(
         signIn("198.51.100.${host + 1}").statusCode() shouldNotBe TOO_MANY_REQUESTS
     }
 
-    private fun signIn(client: String): HttpResponse<String> =
+    /** Checking one costs a bcrypt hash, and it can be guessed; an app signs out without one (D-0233). */
+    @Test
+    fun `client secrets count as sign-ins wherever they are checked`() {
+        val client = "203.0.113.${Random.nextInt(1, LAST_HOST)}"
+        val secret = "client_id=ogcloud-grafana&client_secret=guess&token=x"
+
+        val statuses = (1..3).map { post("/oauth2/revoke", client, secret).statusCode() }
+
+        statuses shouldBe listOf(UNAUTHORIZED, UNAUTHORIZED, TOO_MANY_REQUESTS)
+        post("/oauth2/revoke", client, "client_id=ogcloud-web&token=x").statusCode() shouldBe OK
+    }
+
+    private fun signIn(client: String) = post("/login", client, "username=nobody&password=wrong")
+
+    private fun post(
+        path: String,
+        client: String,
+        form: String,
+    ): HttpResponse<String> =
         http.send(
             HttpRequest
-                .newBuilder(URI("http://localhost:$port/login"))
+                .newBuilder(URI("http://localhost:$port$path"))
                 .header("X-Forwarded-For", client)
                 .header("Content-Type", "application/x-www-form-urlencoded")
-                .POST(HttpRequest.BodyPublishers.ofString("username=nobody&password=wrong"))
+                .POST(HttpRequest.BodyPublishers.ofString(form))
                 .build(),
             HttpResponse.BodyHandlers.ofString(),
         )
 
     private companion object {
+        const val OK = 200
+        const val UNAUTHORIZED = 401
         const val TOO_MANY_REQUESTS = 429
         const val LAST_HOST = 254
     }

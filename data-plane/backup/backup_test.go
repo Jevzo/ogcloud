@@ -14,6 +14,7 @@ import (
 
 	"github.com/jevzo/ogcloud/data-plane/internal/tests3"
 	"github.com/jevzo/ogcloud/data-plane/pkg/objects"
+	"github.com/jevzo/ogcloud/data-plane/pkg/templateobjects"
 )
 
 const targetBucket = "ogcloud-backup-test"
@@ -56,6 +57,26 @@ func read(t *testing.T, client *s3.Client, bucket, key string) []byte {
 		t.Fatalf("read %s: %v", key, err)
 	}
 	return content
+}
+
+// Its bucket is still empty then, which looks like one that lost everything (D-0298).
+func TestACopyWaitsUntilItsClusterIsRestored(t *testing.T) {
+	data, target, _ := buckets(t)
+	soon, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	// Another cluster's restore, whose name only begins the same.
+	if _, err := Restore(context.Background(), target, data, "ogcloud-22"); err != nil {
+		t.Fatal(err)
+	}
+	if err := AwaitRestore(soon, target, "ogcloud-2", 10*time.Millisecond); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("before its restore: %v, want it to wait", err)
+	}
+	if _, err := Restore(context.Background(), target, data, "ogcloud-2"); err != nil {
+		t.Fatal(err)
+	}
+	if err := AwaitRestore(context.Background(), target, "ogcloud-2", time.Hour); err != nil {
+		t.Error(err)
+	}
 }
 
 func TestBackUpCopiesTemplatesPrunesCopiesLongGoneAndRestores(t *testing.T) {
@@ -115,11 +136,14 @@ func TestBackUpCopiesTemplatesPrunesCopiesLongGoneAndRestores(t *testing.T) {
 	if !bytes.Equal(read(t, client, targetBucket, "templates/lobby/new.tar.gz"), replacement) {
 		t.Error("the new archive was not backed up")
 	}
-	restored, err := Restore(ctx, target, data)
+	restored, err := Restore(ctx, target, data, "ogcloud-2")
 	if err != nil || restored.Copied != 1 {
 		t.Fatalf("restore: %+v, %v", restored, err)
 	}
 	if !bytes.Equal(read(t, client, tests3.Bucket, "templates/lobby/large.tar.gz"), large) {
 		t.Error("the restored archive differs from the backup")
+	}
+	if marks, _ := data.List(ctx, templateobjects.RestoredMark); len(marks) != 1 {
+		t.Errorf("the restore left %v for the controller, want its mark", marks)
 	}
 }

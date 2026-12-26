@@ -1,6 +1,6 @@
 package io.ogwars.cloud.node.core.runtime
 
-import io.ogwars.cloud.contracts.events.v1.GroupUpdated
+import io.ogwars.cloud.contracts.events.v1.GameState
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
 import io.ogwars.cloud.contracts.events.v1.NpcUpdated
@@ -107,6 +107,9 @@ abstract class NodeRuntime(
         tasks += scheduler.scheduleAtFixedRate(guarded, interval.toMillis(), interval.toMillis(), TimeUnit.MILLISECONDS)
     }
 
+    /** The state of the game a backend runs; every heartbeat carries it (D-0326). */
+    protected open val gameState: GameState get() = GameState.GAME_STATE_UNSPECIFIED
+
     protected open fun startTasks() = Unit
 
     protected abstract fun welcomed(welcome: Welcome)
@@ -116,10 +119,7 @@ abstract class NodeRuntime(
     /** [before] is what the node held until now. */
     protected open fun settingsChanged(before: NetworkSettingsUpdated) = platform.settingsChanged(network.settings)
 
-    protected open fun groupChanged(
-        update: GroupUpdated,
-        wasInMaintenance: Boolean,
-    ) = Unit
+    protected open fun groupChanged(groupId: String) = Unit
 
     protected open fun npcChanged(update: NpcUpdated) = Unit
 
@@ -150,6 +150,7 @@ abstract class NodeRuntime(
                 .setMspt(sample.mspt)
                 .setMemoryUsedBytes(sample.memoryUsedBytes)
                 .setMemoryMaxBytes(sample.memoryMaxBytes)
+                .setGameState(gameState)
         session.send(SessionRequest.newBuilder().setHeartbeat(heartbeat).build())
     }
 
@@ -161,8 +162,7 @@ abstract class NodeRuntime(
             }
 
             NodeBroadcast.UpdateCase.GROUP -> {
-                val wasInMaintenance = network.inMaintenance(event.group.groupId)
-                if (network.update(event.group)) groupChanged(event.group, wasInMaintenance)
+                if (network.update(event.group)) groupChanged(event.group.groupId)
             }
 
             NodeBroadcast.UpdateCase.PERMISSION_GROUP -> {

@@ -25,6 +25,13 @@ internal fun ValkeyConnection.evalLong(
     vararg args: ByteArray,
 ): Long = sync().eval<Long>(script.trimIndent(), ScriptOutputType.INTEGER, keys.toTypedArray(), *args)
 
+/** Runs a script that returns a record's data, null when it returns false. */
+internal fun ValkeyConnection.evalData(
+    script: String,
+    keys: List<String>,
+    vararg args: ByteArray,
+): ByteArray? = sync().eval<ByteArray?>(script.trimIndent(), ScriptOutputType.VALUE, keys.toTypedArray(), *args)
+
 /** Loads `rev` and `data` of many hashes in one pipelined round trip; missing records map to null. */
 internal fun ValkeyConnection.readRecords(keys: List<String>): List<Pair<Long, ByteArray>?> {
     val pending = keys.map { async().hmget(it, ValkeyKeys.FIELD_REVISION, ValkeyKeys.FIELD_DATA) }

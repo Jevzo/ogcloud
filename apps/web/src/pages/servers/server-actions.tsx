@@ -148,7 +148,11 @@ export function useServerActions(): {
           open={isOpen("stop")}
           onOpenChange={close}
           title={t("servers.confirm.stopTitle", { name })}
-          description={t("servers.confirm.stopDescription")}
+          description={
+            server.groupType === "PROXY"
+              ? t("servers.confirm.stopProxy")
+              : t("servers.confirm.stopDescription")
+          }
           confirmLabel={t("servers.actions.stop")}
           onConfirm={() =>
             confirmed(t("servers.actions.stopping", { name }))(

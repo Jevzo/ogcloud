@@ -78,8 +78,9 @@ class BackendListenersTest {
         val accepted = PlayerHandshakeEvent(handshake(player, "known"), "10.0.0.5", false)
         val forged = PlayerHandshakeEvent(handshake(player, "forged"), "10.0.0.5", false)
 
-        listeners.onHandshake(accepted)
-        listeners.onHandshake(forged)
+        // Through the server, which finds the listener by its annotation: without it every login would pass.
+        server.pluginManager.registerEvents(listeners, MockBukkit.createMockPlugin())
+        listOf(accepted, forged).forEach { server.scheduler.executeAsyncEvent(it).get() }
 
         // The server uses the event's data only while it is not cancelled; otherwise it parses the raw
         // handshake itself, token included.

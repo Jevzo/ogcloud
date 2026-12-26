@@ -6,6 +6,7 @@ import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.GroupType
+import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.store.CrashFailureStore
 import io.ogwars.cloud.domain.store.GroupStore
@@ -103,16 +104,15 @@ class RollingRestart(
         private val label = "phase ${phase + 1}"
 
         fun startPhase(groupIds: List<GroupId>): RollResult {
-            val queue =
-                groupIds.flatMap { groupId ->
-                    servers
-                        .listByGroup(
-                            groupId,
-                        ).map { it.value }
-                        .filter { it.state != ServerState.STOPPING }
-                        .map { entry(groupId.value, it.id) }
-                }
-            return nextBatch(state + (QUEUE to queue.joinedList()))
+            val current =
+                groupIds
+                    .flatMap(servers::listByGroup)
+                    .map { it.value }
+                    .filter { it.state != ServerState.STOPPING }
+            val (leaving, staying) = current.partition { options.graceful && it.state == ServerState.DRAINING }
+            // They need no replacement; stopping them again keeps the autoscaler from bringing them back afterwards.
+            stopEach(leaving.map { it.id })
+            return nextBatch(state + (QUEUE to staying.map { entry(it.groupId.value, it.id) }.joinedList()))
         }
 
         /** The replacement ids are saved before any is requested, so a repeated step requests the same servers. */
@@ -163,9 +163,14 @@ class RollingRestart(
         }
 
         fun waitForOldGone(): RollResult {
-            val remaining = state.list(BATCH).map(::idOf).mapNotNull { servers.get(it)?.value }
-            if (remaining.isEmpty()) return advance(state, WAIT_OLD, "$label: old servers stopped")
-            // An autoscaler tick that began before the roll may have brought a draining server back; it has to go again.
+            val remaining =
+                state
+                    .list(BATCH)
+                    .map(::idOf)
+                    .mapNotNull { servers.get(it)?.value }
+                    .filterNot(::isLeft)
+            if (remaining.isEmpty()) return advance(state, WAIT_OLD, "$label: old servers replaced")
+            // A Valkey failover may have lost the stop.
             stopEach(remaining.filter { it.state == ServerState.RUNNING }.map { it.id })
             val limit = if (options.graceful) GRACEFUL_STOP_TIMEOUT else STOP_TIMEOUT
             if (waited() > limit) {
@@ -173,6 +178,10 @@ class RollingRestart(
             }
             return running(state, "$label: waiting for ${remaining.size} old servers to stop")
         }
+
+        /** A proxy that takes no new players is done with, however long its last ones stay on it (D-0322). */
+        private fun isLeft(server: Server) =
+            options.graceful && server.groupType == GroupType.PROXY && server.state != ServerState.RUNNING
 
         /** The groups of [entries] cannot be replaced: the roll fails, or drops all they have left and goes on. */
         private fun giveUp(
@@ -289,7 +298,7 @@ class RollingRestart(
 
         val STOP_TIMEOUT: Duration = Duration.ofMinutes(10)
 
-        /** Proxies only stop once their players left; a roll that waits longer fails instead of blocking all others. */
+        /** Beyond any group's drain timeout, after which its players are moved. */
         val GRACEFUL_STOP_TIMEOUT: Duration = Duration.ofHours(2)
     }
 }

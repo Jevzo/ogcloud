@@ -44,7 +44,12 @@ class InMemoryObjectStore(
         objects.remove(key)
     }
 
-    override fun abortStaleUploads(cutoff: Instant): Int = 0
+    var abortedBefore: Instant? = null
+
+    override fun abortStaleUploads(cutoff: Instant): Int {
+        abortedBefore = cutoff
+        return 0
+    }
 }
 
 class InMemoryRuntimeArtifactStore : RuntimeArtifactStore {

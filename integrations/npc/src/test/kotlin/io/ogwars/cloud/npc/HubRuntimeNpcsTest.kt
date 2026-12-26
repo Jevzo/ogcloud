@@ -70,12 +70,21 @@ class HubRuntimeNpcsTest {
     }
 
     @Test
-    fun `an invalid title or subtitle is refused before the NPC spawns`() {
+    fun `an invalid title, subtitle or skin is refused before the NPC spawns`() {
         val builder = npcs.create("bad").location("world", 0.0, 64.0, 0.0, 0f, 0f)
 
         shouldThrow<IllegalArgumentException> { builder.title("<frog>Shop").spawn() }.message shouldBe
             "Runtime NPC bad title: unknown tag <frog> (at character 0)"
         shouldThrow<IllegalArgumentException> { builder.title("ok").subtitle("§cRed").spawn() }
+        // A longer one would disconnect every player who comes near.
+        shouldThrow<IllegalArgumentException> {
+            builder
+                .subtitle(
+                    "",
+                ).skin("t", "s".repeat(1_025))
+                .spawn()
+        }.message shouldBe
+            "Runtime NPC bad skin signature: at most 1024 characters, not 1025"
         hub.shownIds() shouldBe emptySet()
     }
 }

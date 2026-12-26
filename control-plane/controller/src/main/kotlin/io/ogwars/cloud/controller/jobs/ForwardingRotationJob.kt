@@ -6,6 +6,7 @@ import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.job.Job
 import io.ogwars.cloud.domain.job.JobKinds
 import io.ogwars.cloud.domain.store.GroupStore
+import io.ogwars.cloud.domain.store.ServerStateStore
 import io.ogwars.cloud.service.SecretGenerator
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.stereotype.Component
@@ -32,8 +33,8 @@ fun interface ForwardingSecretReader {
 fun forwardingTokens(text: String): List<String> = text.lines().map(String::trim).filter(String::isNotEmpty)
 
 /**
- * Rotates the forwarding token (D-0078): add a new token, wait for the sync, roll the proxies onto it, remove the
- * old tokens, wait for the sync again. Only token fingerprints are stored in the job, never the tokens.
+ * Rotates the forwarding token (D-0078): add a new token, wait for the sync, roll the proxies onto it, wait for the old
+ * ones to empty, remove the old tokens, wait for the sync again. The job stores token fingerprints, never the tokens.
  */
 @Component
 class ForwardingRotationJob(
@@ -41,6 +42,7 @@ class ForwardingRotationJob(
     private val mounted: ForwardingSecretReader,
     private val secrets: SecretGenerator,
     private val groups: GroupStore,
+    private val servers: ServerStateStore,
     private val roll: RollingRestart,
     private val clock: Clock,
 ) : JobHandler {
@@ -69,7 +71,8 @@ class ForwardingRotationJob(
 
             PROPAGATE -> {
                 if (waited(p) >= SECRET_PROPAGATION) {
-                    continueWith(p + (STAGE to ROLL), 1, "new token reached the servers")
+                    val rolling = mapOf(STAGE to ROLL, SINCE to clock.millis().toString())
+                    continueWith(p + rolling, 1, "new token reached the servers")
                 } else {
                     continueWith(p, 1, "waiting for kubelets to refresh mounted secrets")
                 }
@@ -77,6 +80,10 @@ class ForwardingRotationJob(
 
             ROLL -> {
                 rollProxies(job, p)
+            }
+
+            WAIT_OLD -> {
+                waitForOldProxies(p)
             }
 
             REMOVE -> {
@@ -107,6 +114,9 @@ class ForwardingRotationJob(
             "added the new token",
         )
     }
+
+    /** Waiting for the last players of the old proxies may take hours, and nothing else can disturb it. */
+    override fun holdsUpOthers(job: Job): Boolean = job.progress[STAGE] != WAIT_OLD
 
     override fun rolledGroups(job: Job): Set<GroupId> =
         if (job.progress[STAGE] == ROLL) proxyGroups().toSet() else emptySet()
@@ -145,13 +155,32 @@ class ForwardingRotationJob(
             }
 
             RollResult.Finished -> {
-                continueWith(p + (STAGE to REMOVE), 2, "proxies rolled")
+                continueWith(p + (STAGE to WAIT_OLD), 2, "proxies rolled")
             }
 
             is RollResult.Failed -> {
                 JobStep.Failed(result.reason)
             }
         }
+    }
+
+    /** Proxies that started before the roll present the old token, so it stays until the last of them is gone (D-0322). */
+    private fun waitForOldProxies(p: Map<String, String>): JobStep {
+        val rolledSince = since(p)
+        val old =
+            proxyGroups()
+                .flatMap(servers::listByGroup)
+                .map { it.value }
+                .filter { it.startedAt?.isBefore(rolledSince) == true }
+        if (old.isEmpty()) return continueWith(p + (STAGE to REMOVE), 2, "the old proxies are gone")
+        val occupied = old.filter { it.players > 0 }.map { it.displayName }.sorted()
+        val message =
+            if (occupied.isEmpty()) {
+                "waiting for ${old.size} old proxies to stop"
+            } else {
+                "waiting for the last players to leave ${occupied.joinToString()}"
+            }
+        return continueWith(p, 2, message)
     }
 
     private fun removeOld(
@@ -201,11 +230,10 @@ class ForwardingRotationJob(
             }
         }
 
-    private fun waited(p: Map<String, String>): Duration =
-        Duration.between(
-            Instant.ofEpochMilli(p[SINCE]?.toLong() ?: clock.millis()),
-            clock.instant(),
-        )
+    private fun waited(p: Map<String, String>): Duration = Duration.between(since(p), clock.instant())
+
+    /** When the current stage began; for [WAIT_OLD], when the roll before it did. */
+    private fun since(p: Map<String, String>): Instant = Instant.ofEpochMilli(p[SINCE]?.toLong() ?: clock.millis())
 
     private fun continueWith(
         progress: Map<String, String>,
@@ -226,6 +254,7 @@ class ForwardingRotationJob(
         const val PROPAGATE = "propagate"
         const val SINCE = "since"
         const val ROLL = "roll"
+        const val WAIT_OLD = "wait-old"
         const val REMOVE = "remove"
         const val WAIT_REMOVE = "wait-remove"
         const val STEPS = 4

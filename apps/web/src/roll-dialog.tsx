@@ -30,7 +30,11 @@ export function RollDialog({ open, onConfirm, ...dialog }: RollDialogProps) {
       disabled={batchSize < 1}
       onConfirm={() => onConfirm(batchSize)}
     >
-      <Field label={t("roll.batch")} hint={t("roll.batchHint")}>
+      <Field
+        label={t("roll.batch")}
+        hint={t("roll.batchHint")}
+        error={batchSize < 1 ? t("forms.atLeast", { limit: "1" }) : undefined}
+      >
         {(control) => (
           <Input
             {...control}

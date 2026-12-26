@@ -1,5 +1,6 @@
 package io.ogwars.cloud.api.auth.users
 
+import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.network.NetworkManagement
 import io.ogwars.cloud.api.web.Requires
@@ -26,6 +27,7 @@ const val SIGN_IN_RULES_PATH = "/api/v1/users/sign-in-rules"
 class SignInRulesController(
     private val network: NetworkManagement,
     private val actors: CurrentActor,
+    private val notes: AuditNotes,
 ) {
     @Requires(ApiPermission.USERS_READ)
     @GetMapping
@@ -36,6 +38,10 @@ class SignInRulesController(
     @PutMapping
     fun update(
         @RequestBody request: SignInRulesView,
-    ): SignInRulesView =
-        network.requireMinecraftLink(actors.current(), request.requireMinecraftLink).value.toSignInRules()
+    ): SignInRulesView {
+        val before = get()
+        val after = network.requireMinecraftLink(actors.current(), request.requireMinecraftLink).value.toSignInRules()
+        notes.changed(before, after)
+        return after
+    }
 }

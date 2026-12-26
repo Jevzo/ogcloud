@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { Dialog as Primitive } from "radix-ui";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { useReturnFocus } from "../lib/return-focus.ts";
 import { Button } from "./button.tsx";
 
 interface DrawerProps {
@@ -25,12 +26,14 @@ export function Drawer({
   footer,
 }: DrawerProps) {
   const { t } = useTranslation("ui");
+  const returnFocus = useReturnFocus(open);
   return (
     <Primitive.Root open={open} onOpenChange={onOpenChange}>
       <Primitive.Portal>
         <Primitive.Overlay className="fixed inset-0 z-40 bg-scrim data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in" />
         <Primitive.Content
           aria-describedby={undefined}
+          onCloseAutoFocus={returnFocus}
           // Focus lands on the drawer itself, so its close button's tooltip does not pop up on every opening.
           onOpenAutoFocus={(event) => {
             event.preventDefault();

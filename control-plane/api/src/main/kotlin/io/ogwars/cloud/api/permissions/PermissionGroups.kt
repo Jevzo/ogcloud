@@ -1,6 +1,7 @@
 package io.ogwars.cloud.api.permissions
 
 import io.ogwars.cloud.api.events.Announcements
+import io.ogwars.cloud.contracts.RankDurations
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.permission.PermissionGroup
 import io.ogwars.cloud.domain.permission.PlayerRank
@@ -73,6 +74,7 @@ class PermissionGroups(
         /** Null for a permanent rank. */
         duration: Duration?,
     ): PlayerRank {
+        duration?.let(RankDurations::requireSensible)
         get(groupId)
         players.find(playerUuid) ?: throw NoSuchElementException("Player $playerUuid was never seen")
         val rank = PlayerRank.assign(playerUuid, groupId, duration, clock.instant())

@@ -32,16 +32,20 @@ async function start(container: HTMLElement) {
   const session = mocksMode ? null : createSession();
   // Another tab signed out: this one reloads, finds no login and asks to sign in, rather than show the pages on.
   session?.onSignOutElsewhere(() => window.location.reload());
-  // Every query that finds the login gone asks; one sign-in goes out, since each would replace the pending PKCE state.
-  let signingIn = false;
+  // Every read that finds the login gone asks, but only one sign-in goes out: each would replace the pending PKCE
+  // state. Whoever stays to keep unsaved edits is not asked again by that page's reads; the next page's ask anew.
+  let asked = false;
+  router.subscribe("onBeforeLoad", ({ pathChanged }) => {
+    if (pathChanged) asked = false;
+  });
   const queryClient = createQueryClient(session, () => {
-    if (session === null || signingIn) return;
-    signingIn = true;
+    if (session === null || asked) return;
+    asked = true;
     signInOrSetUp(session, () => {
-      signingIn = false;
+      asked = false;
       void router.navigate({ to: SETUP_PATH });
     }).catch((error: unknown) => {
-      signingIn = false;
+      asked = false;
       console.error("Could not send the browser to sign in", error);
     });
   });

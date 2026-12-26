@@ -65,6 +65,7 @@ import {
   permissionGroups,
   playerById,
   previewOf,
+  problems,
   roles,
   runtimeProfiles,
   serverById,
@@ -90,7 +91,12 @@ export async function startMocks(): Promise<void> {
   faker.seed(SEED);
   const worker = setupWorker(
     getMeGetMockHandler(me),
-    getOverviewGetMockHandler(overview),
+    // `?problems` shows a platform in trouble, for the Activity page's screenshots.
+    getOverviewGetMockHandler(() =>
+      new URLSearchParams(window.location.search).has("problems")
+        ? { ...overview, problems }
+        : overview,
+    ),
     getOverviewHistoryMockHandler(loadHistory),
     getServerListMockHandler([...servers]),
     getGroupListMockHandler(groups),

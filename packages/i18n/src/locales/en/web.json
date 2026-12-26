@@ -61,6 +61,7 @@
         "name": "Users"
       }
     },
+    "pick": "Pick at least one",
     "title": "Permissions"
   },
   "account": {
@@ -165,8 +166,10 @@
   },
   "activity": {
     "alerts": {
+      "arrived": "Since you opened the dashboard",
       "empty": "No alerts",
-      "emptyDescription": "Alerts that arrive while the dashboard is open show here, such as a group that stopped starting servers."
+      "emptyDescription": "Alerts that arrive while the dashboard is open show here, such as a group that stopped starting servers.",
+      "problems": "Needs attention now"
     },
     "audit": {
       "action": "Action",
@@ -215,8 +218,7 @@
     "sections": "Sections",
     "tabs": {
       "alerts": "Alerts",
-      "alertsNew_one": "Alerts ({{count}} new)",
-      "alertsNew_other": "Alerts ({{count}} new)",
+      "alertsWaiting": "Alerts ({{count}})",
       "audit": "Changes",
       "jobs": "Jobs",
       "scaling": "Scaling"
@@ -281,6 +283,7 @@
     "leaveDescription_one": "Your change is lost if you leave now.",
     "leaveDescription_other": "Your {{count}} changes are lost if you leave now.",
     "leaveTitle": "Leave without saving?",
+    "readOnly": "You can read this but not change it: your role does not allow that.",
     "reload": "Reload",
     "saved": "Saved",
     "stale": "Someone changed this meanwhile. Reload to see their version; your edits are not kept."
@@ -288,15 +291,28 @@
   "errors": {
     "action": "That did not go through. Try again in a moment.",
     "back": "Back to the overview",
-    "generic": "Something went wrong: {{detail}}",
+    "cause": {
+      "modrinth": "Modrinth did not answer. Try again in a moment, or upload the pack's file.",
+      "server": "OgCloud had a problem answering. Try again in a moment.",
+      "signedOut": "Your login has ended. Sign in again to go on.",
+      "tooMany": "Too many requests in a short time. Wait a minute, then try again.",
+      "unreachable": "OgCloud did not answer. Check your connection, then try again."
+    },
     "load": "This did not load: {{detail}}",
     "notFound": "There is no page here.",
     "retry": "Try again"
   },
   "forms": {
+    "atLeast": "At least {{limit}}",
+    "atMost": "At most {{limit}}",
+    "choose": "Choose one",
+    "code": "Enter all 6 digits",
+    "email": "Enter an email address, such as steve@example.com",
+    "grouped": "Type {{whole}} without a comma, or use a point for decimals",
     "invalid": "Check this value",
     "number": "Enter a number",
-    "required": "Fill this in"
+    "required": "Fill this in",
+    "whole": "Enter a whole number"
   },
   "groups": {
     "actions": {
@@ -327,7 +343,12 @@
     "confirm": {
       "deleteDescription": "Its servers stop and it leaves the network. You can restore it while it is kept, 7 days by default; then its templates and volumes are deleted.",
       "deleteTitle": "Delete {{id}}?",
-      "maintenanceDescription": "Players without the bypass permission move to the default group, and the autoscaler leaves {{id}} alone until maintenance ends.",
+      "maintenanceDescription": {
+        "default": "{{id}} is where players land. Everyone in it without the bypass permission is disconnected, nobody without it can join the network, and the autoscaler leaves the group alone until maintenance ends.",
+        "other": "Players without the bypass permission move to the default group, and the autoscaler leaves {{id}} alone until maintenance ends.",
+        "proxy": "Everyone without the bypass permission who is connected through {{id}} is disconnected and cannot join through it, and the autoscaler leaves it alone until maintenance ends.",
+        "unknown": "Players without the bypass permission move to the default group, or are disconnected if {{id}} is the default group itself. The autoscaler leaves it alone until maintenance ends."
+      },
       "maintenanceTitle": "Start maintenance for {{id}}?",
       "restartDescription": "Every server of {{id}} stops and is replaced, a batch at a time. The restart runs as a job under Activity.",
       "restartTitle": "Restart {{id}}?"
@@ -350,7 +371,8 @@
         "choose": "Choose modpack",
         "use": "Use this pack",
         "remove": "Remove",
-        "maintenance": "The group is created in maintenance, so no server starts before the pack is in. End maintenance once it is imported and active."
+        "maintenance": "The group is created in maintenance, so no server starts before the pack is in. End maintenance once it is imported and active.",
+        "notSent": "{{pack}} was not sent. {{id}} waits in maintenance; import the pack under its templates."
       }
     },
     "deleted": {
@@ -366,7 +388,12 @@
       "gone": "This group does not exist",
       "goneDescription": "It may have been deleted; recently deleted groups are listed under Groups.",
       "liveHidden": "Live servers and players show to roles that can read the overview.",
-      "maintenance": "Only players with the bypass permission stay here; everyone else goes to the default group. The autoscaler leaves the group alone until maintenance ends.",
+      "maintenance": {
+        "default": "Players land here, so nobody without the bypass permission can join the network. The autoscaler leaves the group alone until maintenance ends.",
+        "other": "Only players with the bypass permission stay here; everyone else goes to the default group. The autoscaler leaves the group alone until maintenance ends.",
+        "proxy": "Only players with the bypass permission can join through these proxies. The autoscaler leaves the group alone until maintenance ends.",
+        "unknown": "Only players with the bypass permission stay here. The autoscaler leaves the group alone until maintenance ends."
+      },
       "saveFailed": "The last server stopped without saving its files. They are still on the group's volume, and the next server starts from them. To use another template, choose it after a server has stopped and saved.",
       "sections": "Sections",
       "settings": "Settings",
@@ -397,6 +424,7 @@
       "cpuRequest": "CPU request",
       "drainTimeout": "Drain timeout",
       "drainTimeoutHint": "How long players get to leave a draining server before they are moved.",
+      "drainTimeoutProxy": "A proxy that stops takes no new players and waits until its last one has left, however long that takes. 0 disconnects everyone at once.",
       "id": "Name",
       "idHint": "Lowercase letters, digits and dashes, starting with a letter. Server names start with it, and it cannot change later.",
       "image": "Image",
@@ -404,7 +432,7 @@
       "imageHint": "A custom image instead of OgCloud's; it must start with a prefix the network allows.",
       "imageName": "Custom image",
       "jvmFlags": "JVM flags",
-      "jvmFlagsHint": "Added after the runtime's defaults, separated by spaces; each starts with a dash. The heap follows the memory limit unless a flag such as -Xmx sets it.",
+      "jvmFlagsHint": "Added after the runtime's defaults, separated by spaces: memory, garbage collection and a few named -D settings. The heap follows the memory limit unless a flag such as -Xmx sets it.",
       "maxInstances": "Most servers",
       "maxInstancesHint": "The autoscaler never runs more.",
       "memoryHint": "A Kubernetes quantity, such as 1536Mi or 2Gi.",
@@ -421,7 +449,7 @@
       "profileHint": "The server software and version every server of the group runs.",
       "profileJava": "Java {{java}}",
       "pullSecret": "Pull secret",
-      "pullSecretHint": "The image pull secret's name, if the registry needs one.",
+      "pullSecretHint": "The image pull secret's name, if the registry needs one. It has to be among the chart's allowed pull secrets.",
       "resources": "Resources",
       "runtime": "Runtime",
       "scaleDown": "Scale down below",
@@ -917,6 +945,40 @@
     },
     "users": "Dashboard users"
   },
+  "problems": {
+    "DATABASE_NOT_BACKED_UP": {
+      "text": "The last good one is from {{when}}. The backups of ogcloud-postgres and their log say what went wrong.",
+      "title": "The database backup failed or is late"
+    },
+    "HEARTBEATS_STALLED": {
+      "text": "The gateway, Kafka or Valkey holds the reports up. No server is stopped for its silence meanwhile.",
+      "title": "No server reports in any more"
+    },
+    "LOG_NOT_ARCHIVED": {
+      "text": "A restore would lose them. PostgreSQL says: {{detail}}",
+      "title": "New changes in the database are not backed up"
+    },
+    "MESSAGES_LOST": {
+      "text": "The log of the API or the controller says why. The last one came over {{detail}}.",
+      "title": "A command or an event was given up"
+    },
+    "NO_LEADER": {
+      "text": "Servers neither start nor stop until one is. Look at the controller's pods and their log.",
+      "title": "No controller is at work"
+    },
+    "TEMPLATES_GONE": {
+      "text": "None of those backed up before was there any more. Bring them back while the backup still holds its copies.",
+      "title": "The templates disappeared from the storage"
+    },
+    "TEMPLATES_LOST": {
+      "text": "These groups start from an older one, or have none left until you upload it: {{detail}}",
+      "title": "The restore lacked the newest templates"
+    },
+    "TEMPLATES_NOT_BACKED_UP": {
+      "text": "The last good one is from {{when}}. The log of ogcloud-backup-templates says what went wrong.",
+      "title": "The template backup failed or is late"
+    }
+  },
   "roles": {
     "builtIn": "Built in",
     "columns": {
@@ -990,6 +1052,7 @@
       "description": "It runs as the server console. Its output goes to the server's log, not here.",
       "group": "One group",
       "hint": "Without the leading slash.",
+      "pickScope": "Choose where it runs",
       "placeholder": "say Restarting in 5 minutes",
       "scope": "Run on",
       "sent": "Command sent",
@@ -1004,6 +1067,7 @@
       "pushStatic": "Its files become a new template version of {{group}}, which the group uses at once.",
       "pushTitle": "Push the files of {{name}}?",
       "stopDescription": "Players move to other servers first; an empty or starting server stops at once.",
+      "stopProxy": "It takes no new players and stops once its last one has left, however long that takes. If its group's drain timeout is 0, everyone on it is disconnected at once.",
       "stopTitle": "Stop {{name}}?"
     },
     "detail": {
@@ -1103,7 +1167,6 @@
     "owner": {
       "description": "Owners have every permission and are the only ones who change roles and OAuth clients.",
       "submit": "Create owner account",
-      "taken": "An owner exists already. Sign in instead.",
       "title": "Create the owner account"
     },
     "progress": "Setup progress",
@@ -1139,11 +1202,8 @@
     "breadcrumbs": "Breadcrumb",
     "failure": {
       "other": "Your account did not load.",
-      "server": "OgCloud had a problem answering. Try again in a moment.",
       "signIn": "Sign in again",
-      "title": "The dashboard could not load",
-      "tooMany": "Too many page loads in a short time. Wait a minute, then try again.",
-      "unreachable": "OgCloud did not answer. Check your connection, then try again."
+      "title": "The dashboard could not load"
     },
     "live": {
       "connected": "Live",
@@ -1162,6 +1222,7 @@
     }
   },
   "signIn": {
+    "action": "Sign in",
     "failed": "Signing in did not finish: {{detail}}",
     "redirecting": "Taking you to sign in",
     "retry": "Sign in again"
@@ -1209,6 +1270,7 @@
       "file": "File",
       "search": "Search Modrinth",
       "searchHint": "Packs that run on a server and have a version for {{profile}}. Your browser asks Modrinth directly.",
+      "pickPack": "Pick a modpack",
       "packs": "Modpacks",
       "noPacks": "No server modpack for {{profile}} matches.",
       "downloads_one": "{{formatted}} download",
@@ -1249,6 +1311,11 @@
     "moreProblems_one": "{{problem}} One more problem is marked.",
     "moreProblems_other": "{{problem}} {{count}} more problems are marked."
   },
+  "uploads": {
+    "leave": "Leave and stop it",
+    "leaveDescription": "The file is still being sent, and the upload stops if you leave now.",
+    "leaveTitle": "Stop the upload?"
+  },
   "users": {
     "actions": {
       "delete": "Delete user",
@@ -1271,6 +1338,7 @@
     "columns": {
       "created": "Created",
       "email": "Email",
+      "lastLogin": "Last sign-in",
       "minecraft": "Minecraft",
       "role": "Role",
       "status": "Status",
@@ -1290,8 +1358,7 @@
       "goneDescription": "They may have been deleted.",
       "id": "User id",
       "ownerOnly": "Only owners manage owners.",
-      "profile": "Profile",
-      "readOnly": "You can view this user but not change them."
+      "profile": "Profile"
     },
     "empty": "No users",
     "emptyDescription": "Owners add users with a first password.",
@@ -1311,7 +1378,9 @@
     "password": {
       "generate": "Generate",
       "hint": "12 to 72 characters.",
-      "label": "Password"
+      "label": "Password",
+      "tooLong": "Too long: use at most 72 characters",
+      "tooShort": "Too short: use at least 12 characters"
     },
     "signInRules": {
       "confirm": "Everyone without a linked Minecraft account loses the dashboard until they link one in game.",

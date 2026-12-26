@@ -38,6 +38,8 @@ const PAGES = [
   "/roles/builder",
   "/clients",
   "/clients/oc_2f6b9d1c8e4a",
+  // A platform in trouble.
+  "/activity?section=alerts&problems",
   "/privacy",
   "/account",
 ] as const;
@@ -61,19 +63,21 @@ async function open(page: Page, path: string, theme: string) {
 const slug = (path: string) =>
   path === "/"
     ? "overview"
-    : path.startsWith("/servers/")
-      ? "server"
-      : path.startsWith("/players/")
-        ? "player"
-        : path.startsWith("/npcs/")
-          ? "npc"
-          : path.startsWith("/users/")
-            ? "user"
-            : path.startsWith("/roles/")
-              ? "role"
-              : path.startsWith("/clients/")
-                ? "client"
-                : path.slice(1).replaceAll("/", "-");
+    : path.startsWith("/activity")
+      ? "alerts"
+      : path.startsWith("/servers/")
+        ? "server"
+        : path.startsWith("/players/")
+          ? "player"
+          : path.startsWith("/npcs/")
+            ? "npc"
+            : path.startsWith("/users/")
+              ? "user"
+              : path.startsWith("/roles/")
+                ? "role"
+                : path.startsWith("/clients/")
+                  ? "client"
+                  : path.slice(1).replaceAll("/", "-");
 
 for (const theme of THEMES) {
   for (const viewport of VIEWPORTS) {
@@ -154,7 +158,10 @@ for (const theme of THEMES) {
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}import-search-${theme}.png` });
     await dialog.getByRole("button", { name: /Vanilla Perfected/ }).click();
-    await dialog.getByText("4.1.0+26.3").waitFor();
+    await dialog
+      .getByRole("combobox", { name: "Release" })
+      .getByText("4.1.0+26.3")
+      .waitFor();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}import-release-${theme}.png` });
     await dialog.getByRole("button", { name: "Import", exact: true }).click();
@@ -297,6 +304,36 @@ for (const theme of THEMES) {
     await page.getByLabel("Servers at a time").fill("2");
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}rollout-dialog-${theme}.png` });
+  });
+
+  test(`what a form still needs, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/servers", theme);
+    await page.getByRole("button", { name: "Run command" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Run command" }).click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}command-missing-${theme}.png` });
+    await dialog.getByRole("radio", { name: "All servers" }).click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}command-everywhere-${theme}.png` });
+  });
+
+  test(`a group without a name, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/groups/new", theme);
+    await page.getByRole("button", { name: "Create group" }).click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}groups-new-missing-${theme}.png` });
+  });
+
+  test(`maintenance of the default group, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/groups/lobby", theme);
+    await page.getByRole("button", { name: "Start maintenance" }).click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}maintenance-default-${theme}.png` });
   });
 
   test(`a typed confirmation, ${theme}`, async ({ page }) => {

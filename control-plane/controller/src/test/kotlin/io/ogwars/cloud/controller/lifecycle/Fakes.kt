@@ -56,6 +56,8 @@ class RecordingPodGateway : PodGateway {
     override fun listOf(groupId: GroupId): List<Pod> =
         list().filter { it.metadata.labels[PodLabels.GROUP] == groupId.value }
 
+    override fun cordonedNodes(): Set<String> = emptySet()
+
     override fun listVolumeClaims(): List<PersistentVolumeClaim> = claims.toList()
 
     override fun deleteVolumeClaim(name: String) {
@@ -75,6 +77,9 @@ class RecordingServerEvents : ServerEvents {
     /** Groups of newly requested servers, in request order. */
     val requestedGroups = CopyOnWriteArrayList<GroupId>()
     val transfers = CopyOnWriteArrayList<Pair<UUID, TransferTarget>>()
+
+    /** Players and the proxies whose connection a newer login replaced. */
+    val replacedLogins = CopyOnWriteArrayList<Pair<UUID, UUID>>()
     val pausedGroups = CopyOnWriteArrayList<GroupId>()
     val failedSaves = CopyOnWriteArrayList<Triple<GroupId, UUID, String>>()
     val scalings = CopyOnWriteArrayList<ScalingLogEntry>()
@@ -98,6 +103,13 @@ class RecordingServerEvents : ServerEvents {
         reason: String,
     ) {
         transfers += fromServer to target
+    }
+
+    override fun loginReplaced(
+        player: UUID,
+        proxy: UUID,
+    ) {
+        replacedLogins += player to proxy
     }
 
     override fun crashLoopPaused(
@@ -162,6 +174,20 @@ class InMemoryGroupStore(
     ): Boolean = groups.remove(id)?.let { deleted[id] = it to at } != null
 
     override fun restore(id: GroupId): Boolean = deleted.remove(id)?.let { groups[id] = it.first } != null
+
+    override fun replaceTemplate(
+        id: GroupId,
+        from: UUID,
+        to: UUID,
+    ): Boolean {
+        groups[id]?.takeIf { it.activeTemplateVersionId == from }?.let {
+            groups[id] = it.copy(activeTemplateVersionId = to)
+            return true
+        }
+        val (group, at) = deleted[id]?.takeIf { it.first.activeTemplateVersionId == from } ?: return false
+        deleted[id] = group.copy(activeTemplateVersionId = to) to at
+        return true
+    }
 
     override fun findDeleted(): List<DeletedGroup> =
         deleted.values

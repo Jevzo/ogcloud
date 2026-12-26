@@ -130,6 +130,15 @@ class OAuthHttp(
             .location()
     }
 
+    /** The answers to a sign-in from a page whose login session is over, sent as its form and as its script does. */
+    fun signInTooLate(): Pair<HttpResponse<String>, HttpResponse<String>> {
+        val browser = Browser()
+        val csrf = browser.csrf()
+        val login = form(listOf("username" to "steve", "password" to "irrelevant", "_csrf" to csrf))
+        browser.forget()
+        return browser.post("/login", login) to browser.postJson("/webauthn/authenticate/options", csrf)
+    }
+
     /** As [authorize] without a second factor, but the browser stays: its cookies still hold the login session. */
     fun signInBrowser(
         clientId: String,
@@ -162,6 +171,22 @@ class OAuthHttp(
             path: String,
             accessToken: String,
         ): HttpResponse<String> = browser.getWithToken(path, accessToken)
+
+        /** The dashboard's token requests, which carry the session cookie too. */
+        fun refresh(refreshToken: String): HttpResponse<String> =
+            browser.post(
+                TOKEN_PATH,
+                form(
+                    listOf(
+                        "grant_type" to "refresh_token",
+                        "client_id" to clientId,
+                        "refresh_token" to refreshToken,
+                    ),
+                ),
+            )
+
+        fun revoke(token: String): HttpResponse<String> =
+            browser.post("/oauth2/revoke", form(listOf("client_id" to clientId, "token" to token)))
 
         /** A request a login page's script could send: this browser's cookies and its CSRF token. */
         fun send(
@@ -238,20 +263,22 @@ class OAuthHttp(
         clientId: String,
         secret: String,
         scopes: List<String>,
+        path: String = TOKEN_PATH,
     ): HttpResponse<String> {
         val body = form(listOf("grant_type" to "client_credentials", "scope" to scopes.joinToString(" ")))
-        return postBasic(clientId, secret, body)
+        return postBasic(clientId, secret, body, path)
     }
 
     private fun postBasic(
         clientId: String,
         secret: String,
         body: String,
+        path: String = TOKEN_PATH,
     ): HttpResponse<String> {
         val basic = Base64.getEncoder().encodeToString("$clientId:$secret".toByteArray())
         return send(
             HttpRequest
-                .newBuilder(uri("/oauth2/token"))
+                .newBuilder(uri(path))
                 .header("Authorization", "Basic $basic")
                 .header("Content-Type", FORM)
                 .POST(HttpRequest.BodyPublishers.ofString(body)),
@@ -362,7 +389,7 @@ class OAuthHttp(
     fun jobIds(token: String): List<Any?> =
         (json(call("GET", "/api/v1/jobs", token))["items"] as List<*>).map { (it as Map<*, *>)["id"] }
 
-    private fun token(vararg parameters: Pair<String, String>) = post("/oauth2/token", form(parameters.toList()))
+    private fun token(vararg parameters: Pair<String, String>) = post(TOKEN_PATH, form(parameters.toList()))
 
     private fun post(
         path: String,
@@ -426,6 +453,8 @@ class OAuthHttp(
             path: String,
             accessToken: String,
         ) = exchange(HttpRequest.newBuilder(uri(path)).header("Authorization", "Bearer $accessToken").GET())
+
+        fun forget() = cookies.clear()
 
         fun sessionId(): String =
             cookies[SESSION_COOKIE]?.let { String(Base64.getDecoder().decode(it)) } ?: error("No login session cookie")
@@ -493,6 +522,7 @@ class OAuthHttp(
     companion object {
         const val STATE = "test-state"
         const val MFA_PAGE = "/login/mfa"
+        private const val TOKEN_PATH = "/oauth2/token"
         private const val SESSION_COOKIE = "SESSION"
         private const val OK = 200
         private const val FOUND = 302

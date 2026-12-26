@@ -178,6 +178,116 @@ func TestVerdictsAreCachedForAtMostTwoMinutes(t *testing.T) {
 	}
 }
 
+// apiServer answers TokenReviews as its fields say at that moment.
+type apiServer struct {
+	calls   atomic.Int32
+	down    bool
+	refuses bool
+	hang    chan struct{}
+}
+
+func (a *apiServer) client() *fake.Clientset {
+	client := fake.NewClientset()
+	client.PrependReactor("create", "tokenreviews", func(k8stesting.Action) (bool, runtime.Object, error) {
+		a.calls.Add(1)
+		if a.hang != nil {
+			<-a.hang
+		}
+		if a.down {
+			return true, nil, errors.New("connection refused")
+		}
+		return true, &authenticationv1.TokenReview{Status: authenticationv1.TokenReviewStatus{
+			Authenticated: !a.refuses, Audiences: []string{"ogcloud-gateway"},
+			User: authenticationv1.UserInfo{Username: "system:serviceaccount:ogcloud-servers:game"},
+		}}, nil
+	})
+	return client
+}
+
+// Logins go on while the control plane of a k3s install restarts, say (D-0327).
+func TestAnAcceptedTokenStaysValidWhileTheAPIServerIsAway(t *testing.T) {
+	now := start
+	api := &apiServer{}
+	reviewer := NewReviewer(api.client(), "ogcloud-gateway", func() time.Time { return now })
+	long, short := podToken(start.Add(time.Hour)), podToken(start.Add(5*time.Minute))
+	review := func(token string, at time.Duration) error {
+		now = start.Add(at)
+		_, err := reviewer.Review(context.Background(), token, always)
+		return err
+	}
+	for _, token := range []string{long, short} {
+		if err := review(token, 0); err != nil {
+			t.Fatalf("Review: %v", err)
+		}
+	}
+
+	api.down = true
+	if err := review("never seen", time.Minute); err == nil || errors.Is(err, ErrUnauthenticated) {
+		t.Errorf("a token nobody accepted before: %v", err)
+	}
+	if err := review(short, 4*time.Minute); err != nil {
+		t.Errorf("4 minutes into the outage: %v", err)
+	}
+	if err := review(short, 5*time.Minute); err == nil {
+		t.Error("an expired token was accepted")
+	}
+	if err := review(long, 15*time.Minute-time.Second); err != nil {
+		t.Errorf("just within 15 minutes: %v", err)
+	}
+	if err := review(long, 15*time.Minute); err == nil {
+		t.Error("the outage lasted longer than 15 minutes and the token still worked")
+	}
+}
+
+func TestAnOutageIsNotAskedAboutOnEveryCall(t *testing.T) {
+	now := start
+	api := &apiServer{}
+	reviewer := NewReviewer(api.client(), "ogcloud-gateway", func() time.Time { return now })
+	review := func(at time.Duration) error {
+		now = start.Add(at)
+		_, err := reviewer.Review(context.Background(), "token", always)
+		return err
+	}
+	if err := review(0); err != nil {
+		t.Fatalf("Review: %v", err)
+	}
+	api.down = true
+	for _, at := range []time.Duration{2 * time.Minute, 2*time.Minute + time.Second, 2*time.Minute + 29*time.Second} {
+		if err := review(at); err != nil {
+			t.Fatalf("Review: %v", err)
+		}
+	}
+	if calls := api.calls.Load(); calls != 2 {
+		t.Errorf("%d requests, want 2", calls)
+	}
+
+	api.down, api.refuses = false, true
+	if err := review(2*time.Minute + 30*time.Second); !errors.Is(err, ErrUnauthenticated) {
+		t.Errorf("a token refused once the API server is back: %v", err)
+	}
+	api.down = true
+	if err := review(3 * time.Minute); err == nil {
+		t.Error("a refused token came back with the next outage")
+	}
+}
+
+func TestNobodyWaitsForAnAPIServerThatHangs(t *testing.T) {
+	now := start
+	api := &apiServer{}
+	reviewer := NewReviewer(api.client(), "ogcloud-gateway", func() time.Time { return now })
+	reviewer.patience = time.Millisecond
+	if _, err := reviewer.Review(context.Background(), "token", always); err != nil {
+		t.Fatalf("Review: %v", err)
+	}
+	api.hang = make(chan struct{})
+	defer close(api.hang)
+
+	now = start.Add(maxCacheAge)
+	if _, err := reviewer.Review(context.Background(), "token", always); err != nil {
+		t.Errorf("Review: %v", err)
+	}
+}
+
 func TestRefusedTokensAndNonServiceAccountsAreUnauthenticated(t *testing.T) {
 	for name, status := range map[string]authenticationv1.TokenReviewStatus{
 		"refused":              {Authenticated: false, Error: "invalid bearer token"},

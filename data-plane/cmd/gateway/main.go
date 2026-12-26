@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/twmb/franz-go/pkg/kgo"
+	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	corev1 "k8s.io/api/core/v1"
@@ -127,6 +128,7 @@ func serve(ctx context.Context, s settings, env service.Env) error {
 		grpc.WithPerRPCCredentials(kube.NewTokenFile(s.controllerToken, os.ReadFile, time.Now)),
 		grpc.WithDefaultServiceConfig(controllerServiceConfig),
 		sessionkeepalive.Pinging(),
+		grpc.WithStatsHandler(otelgrpc.NewClientHandler()),
 	)
 	if err != nil {
 		return fmt.Errorf("controller client: %w", err)

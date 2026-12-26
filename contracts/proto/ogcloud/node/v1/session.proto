@@ -96,6 +96,8 @@ message Heartbeat {
   double mspt = 4;
   uint64 memory_used_bytes = 5;
   uint64 memory_max_bytes = 6;
+  // Backends only; repairs a lost GameStateUpdate (D-0326).
+  ogcloud.events.v1.GameState game_state = 7;
 }
 
 message GameStateUpdate {

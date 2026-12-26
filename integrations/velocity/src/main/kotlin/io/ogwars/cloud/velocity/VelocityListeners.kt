@@ -19,6 +19,7 @@ import com.velocitypowered.api.event.permission.PermissionsSetupEvent
 import com.velocitypowered.api.event.player.KickedFromServerEvent
 import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent
 import com.velocitypowered.api.event.player.ServerConnectedEvent
+import com.velocitypowered.api.event.player.ServerPreConnectEvent
 import com.velocitypowered.api.permission.PermissionFunction
 import com.velocitypowered.api.permission.PermissionProvider
 import com.velocitypowered.api.permission.Tristate
@@ -27,17 +28,24 @@ import com.velocitypowered.api.proxy.ProxyServer
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.TranslatableComponent
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /** Velocity's events, handed to node-core's proxy runtime. */
 internal class VelocityListeners(
     private val proxy: ProxyServer,
     private val runtime: ProxyRuntime,
 ) {
+    // The connection that holds each player's rank and session here, from the start of its login. Velocity lets a second
+    // login of a player replace the first, whose end must then not count as the player's.
+    private val connections = ConcurrentHashMap<UUID, Player>()
+
     /** Waits for the controller's verdict (maintenance, rank) without holding a Velocity thread. */
     @Subscribe
     fun onLogin(event: LoginEvent): EventTask? {
         if (!event.result.isAllowed) return null
         val player = event.player
+        connections[player.uniqueId] = player
         val address = player.remoteAddress.address.hostAddress
         val login =
             runtime.login(player.uniqueId, player.username, player.protocolVersion.protocol, address) {
@@ -48,6 +56,8 @@ internal class VelocityListeners(
                 if (decision is LoginDecision.Denied) {
                     event.result = ResultedEvent.ComponentResult.denied(decision.message.toComponent())
                 }
+                // A player who quit meanwhile is reported gone a second time, after the rank was loaded.
+                connections.putIfAbsent(player.uniqueId, player)
             }
         return EventTask.resumeWhenComplete(decided)
     }
@@ -73,35 +83,44 @@ internal class VelocityListeners(
         runtime.switched(event.player.uniqueId, from, event.server.serverInfo.name)
     }
 
-    /**
-     * Only players who completed the login were reported, so only they are reported gone; an abandoned login still
-     * drops the rank it loaded. A conflicting login leaves the live player with the same id alone.
-     */
     @Subscribe
     fun onDisconnect(event: DisconnectEvent) {
-        when (event.loginStatus) {
-            in REPORTED_LOGINS -> runtime.left(event.player.uniqueId)
-            in ABANDONED_LOGINS -> runtime.loginAbandoned(event.player.uniqueId)
-            else -> Unit
+        val player = event.player
+        if (!connections.remove(player.uniqueId, player)) return
+        // A login that was refused or given up while the player is still here on their older connection.
+        val older = proxy.getPlayer(player.uniqueId).orElse(null)?.takeIf { it !== player }
+        if (older != null) connections[player.uniqueId] = older else runtime.left(player.uniqueId)
+    }
+
+    /** Keeps players without the bypass out of groups in maintenance on every way in, `/server` included (D-0325). */
+    @Subscribe
+    fun onServerPreConnect(event: ServerPreConnectEvent) {
+        val target = event.result.server.orElse(null) ?: return
+        val player = event.player
+        if (runtime.mayEnter(player.uniqueId, target.serverInfo.name)) return
+        event.result = ServerPreConnectEvent.ServerResult.denied()
+        if (player.currentServer.isPresent) {
+            player.sendMessage(text(Message.SWITCH_GROUP_MAINTENANCE))
+        } else {
+            player.disconnect(text(Message.KICK_GROUP_MAINTENANCE))
         }
     }
 
     /**
-     * A backend that kicks with a reason has the last word, as in v1. One that went down sends its players, those
-     * still joining included, to another default-group server; a player who was only switching to it stays where they
-     * are. A full backend that turns away a player who has no server to stay on, as Paper does at the end of a switch,
-     * sends them to another backend of its group instead (D-0142), or tells them that there is none (D-0311).
+     * A backend that kicks a player who plays on it, or refuses one who just joined, has the last word, as in v1. One
+     * that went down sends its players, those still joining included, to another default-group server; a player who was
+     * only switching to it stays where they are.
      */
     @Subscribe
     fun onKickedFromServer(event: KickedFromServerEvent) {
-        if (event.player.currentServer.isEmpty && event.result is KickedFromServerEvent.DisconnectPlayer &&
-            isFull(event)
-        ) {
-            val route = runtime.refused(event.player.uniqueId, event.server.serverInfo.name)
-            event.result = sentOn(route, Component.empty(), Message.KICK_NO_SERVERS)
+        // Paper refuses at the end of a switch, when the player has no server left to stay on.
+        val stranded =
+            event.player.currentServer.isEmpty && event.result is KickedFromServerEvent.DisconnectPlayer
+        if (stranded && isFull(event)) return sendPastFull(event)
+        if (!wentDown(event)) {
+            if (stranded && runtime.isMoving(event.player.uniqueId)) sendBack(event)
             return
         }
-        if (!wentDown(event)) return
         if (event.kickedDuringServerConnect()) {
             event.result = KickedFromServerEvent.Notify.create(text(Message.SWITCH_SERVER_DOWN))
             return
@@ -114,6 +133,23 @@ internal class VelocityListeners(
             } else {
                 sentOn(route, Component.empty(), Message.KICK_NO_SERVERS)
             }
+    }
+
+    /** To another backend of the full one's group, or else to the default group, saying why (D-0142, D-0325). */
+    private fun sendPastFull(event: KickedFromServerEvent) {
+        val full = event.server.serverInfo.name
+        val route = runtime.refused(event.player.uniqueId, full)
+        val sameGroup = route is Route.To && route.backend.groupId == runtime.directory[full]?.groupId
+        val message = if (sameGroup) Component.empty() else text(Message.KICK_SERVER_FULL)
+        event.result = sentOn(route, message, Message.KICK_NO_SERVERS)
+    }
+
+    /** A move that a server refused ends in the default group with the server's reason, not off the network (D-0325). */
+    private fun sendBack(event: KickedFromServerEvent) {
+        val route = runtime.failed(event.player.uniqueId, event.server.serverInfo.name)
+        val server = (route as? Route.To)?.let { proxy.getServer(it.backend.id).orElse(null) } ?: return
+        event.result =
+            KickedFromServerEvent.RedirectPlayer.create(server, event.serverKickReason.orElse(Component.empty()))
     }
 
     // A redirect always carries a [message], if an empty one: without it Velocity tells the player it could not connect
@@ -200,14 +236,6 @@ internal class VelocityListeners(
         // 1.8 backends send their refusals as legacy text, which may reach the proxy with its codes still in it.
         private val LEGACY_CODE = Regex("§[0-9a-fk-or]", RegexOption.IGNORE_CASE)
 
-        private val REPORTED_LOGINS =
-            setOf(DisconnectEvent.LoginStatus.SUCCESSFUL_LOGIN, DisconnectEvent.LoginStatus.PRE_SERVER_JOIN)
-        private val ABANDONED_LOGINS =
-            setOf(
-                DisconnectEvent.LoginStatus.CANCELLED_BY_USER,
-                DisconnectEvent.LoginStatus.CANCELLED_BY_USER_BEFORE_COMPLETE,
-                DisconnectEvent.LoginStatus.CANCELLED_BY_PROXY,
-            )
         private val BACKEND_COMMAND = Regex("^(ogcloud|oc)\\s+npc(\\s.*)?$", RegexOption.IGNORE_CASE)
 
         /** Whether a command line, without its slash, is a backend's `/ogcloud npc ...`. */

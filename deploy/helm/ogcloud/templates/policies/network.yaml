@@ -44,6 +44,7 @@ spec:
     {{- include "ogcloud.np.dns" . | nindent 4 }}
     {{- include "ogcloud.np.postgres" . | nindent 4 }}
     {{- include "ogcloud.np.platformDependencies" . | nindent 4 }}
+    {{- include "ogcloud.np.tempo" . | nindent 4 }}
     {{- include "ogcloud.np.s3" . | nindent 4 }}
 ---
 {{- /* The dashboard: only Traefik reaches it, and it reaches nothing (D-0154, D-0108). */}}
@@ -90,6 +91,7 @@ spec:
     {{- include "ogcloud.np.apiServer" . | nindent 4 }}
     {{- include "ogcloud.np.postgres" . | nindent 4 }}
     {{- include "ogcloud.np.platformDependencies" . | nindent 4 }}
+    {{- include "ogcloud.np.tempo" . | nindent 4 }}
     {{- include "ogcloud.np.s3" . | nindent 4 }}
     - to:
         {{- include "ogcloud.np.component" (dict "root" . "component" "infisical") | nindent 8 }}
@@ -123,6 +125,7 @@ spec:
     {{- include "ogcloud.np.dns" . | nindent 4 }}
     {{- include "ogcloud.np.apiServer" . | nindent 4 }}
     {{- include "ogcloud.np.platformDependencies" . | nindent 4 }}
+    {{- include "ogcloud.np.tempo" . | nindent 4 }}
     - to:
         {{- include "ogcloud.np.component" (dict "root" . "component" "controller") | nindent 8 }}
       ports:
@@ -280,7 +283,6 @@ spec:
         - {protocol: TCP, port: 6379}
   egress:
     {{- include "ogcloud.np.dns" . | nindent 4 }}
-{{- if .Values.valkey.inCluster }}
 ---
 {{- /* The app Valkey: its clients, and its own pods replicating and running Sentinel (D-0048). */}}
 apiVersion: networking.k8s.io/v1
@@ -310,8 +312,6 @@ spec:
       ports:
         - {protocol: TCP, port: 6379}
         - {protocol: TCP, port: 26379}
-{{- end }}
-{{- if .Values.postgres.inCluster }}
 ---
 {{- /* PostgreSQL's instances: their clients, each other, and CloudNativePG's operator. */}}
 apiVersion: networking.k8s.io/v1
@@ -347,8 +347,6 @@ spec:
             matchLabels:
               cnpg.io/cluster: ogcloud-postgres
     {{- include "ogcloud.np.backupTarget" . | nindent 4 }}
-{{- end }}
-{{- if .Values.kafka.inCluster }}
 ---
 {{- /* Kafka's pods among themselves and the entity operator to the API server; Strimzi opens the listeners. */}}
 apiVersion: networking.k8s.io/v1
@@ -370,7 +368,6 @@ spec:
         - podSelector:
             matchLabels:
               strimzi.io/cluster: {{ .Values.kafka.clusterName }}
-{{- end }}
 {{- if .Values.backup.enabled }}
 ---
 {{- /* The template copy (D-0166): from the data bucket into the backup target, nothing else. */}}

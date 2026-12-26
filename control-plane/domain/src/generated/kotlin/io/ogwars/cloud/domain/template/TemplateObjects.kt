@@ -5,4 +5,6 @@ package io.ogwars.cloud.domain.template
 object TemplateObjects {
     const val PREFIX = "templates/"
     const val ARCHIVE_SUFFIX = ".tar.gz"
+    /** An empty object a restore leaves once every archive its backup holds is back, for the controller (D-0336). */
+    const val RESTORED_MARK = "restored/templates"
 }

@@ -77,9 +77,9 @@ spec:
                   name: ogcloud-infisical-root
                   key: AUTH_SECRET
             - name: DB_HOST
-              value: {{ .Values.postgres.host | quote }}
+              value: ogcloud-postgres-rw
             - name: DB_PORT
-              value: {{ .Values.postgres.port | quote }}
+              value: "5432"
             - name: DB_NAME
               value: infisical
             - name: DB_USER

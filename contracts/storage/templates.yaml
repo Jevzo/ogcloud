@@ -7,3 +7,6 @@ constants:
     value: templates/
   - name: archiveSuffix
     value: .tar.gz
+  - name: restoredMark
+    value: restored/templates
+    doc: An empty object a restore leaves once every archive its backup holds is back, for the controller (D-0336).

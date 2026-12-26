@@ -65,7 +65,7 @@ export function RuntimeCard({ anchor }: { anchor: string }) {
       <DataTable
         label={t("network.runtime.title")}
         data={runtime.data?.data ?? []}
-        failure={loadFailure(runtime)}
+        failure={loadFailure(runtime, t)}
         columns={profileColumns}
         getRowId={(profile) => profile.id}
         placeholder={placeholderRuntime}

@@ -31,10 +31,21 @@ sealed interface PodObservation {
             val server = status.containerStatuses.orEmpty().find { it.name == PodSpecBuilder.SERVER_CONTAINER }
             val terminated = server?.state?.terminated
             return when {
+                // Kubernetes itself ended the pod, for example for want of memory on the node; that is no crash (D-0324).
+                status.phase == PHASE_FAILED && status.reason != null -> {
+                    Ended(serverId, PodEnd.STOPPED, described(status.reason, status.message))
+                }
+
+                // Also while it is being deleted, as for a pod of a higher priority.
+                terminated != null && pod.metadata.deletionTimestamp != null -> {
+                    val exit = "server exited with ${terminated.exitCode}"
+                    Ended(serverId, PodEnd.STOPPED, "$exit, its pod was being deleted")
+                }
+
                 status.phase == PHASE_FAILED -> {
                     // The loader leaves why it gave up, without which a bad template would only show in the pod's log.
                     val loader = sidecar(pod, PodSpecBuilder.LOADER_CONTAINER)?.terminated?.message
-                    Ended(serverId, PodEnd.FAILED, status.reason ?: terminated?.reason ?: loader ?: "pod failed")
+                    Ended(serverId, PodEnd.FAILED, terminated?.reason ?: loader ?: "pod failed")
                 }
 
                 status.phase == PHASE_SUCCEEDED -> {
@@ -58,6 +69,22 @@ sealed interface PodObservation {
                 }
             }
         }
+
+        /** What keeps a pod from starting, as far as Kubernetes says: no node with room for it, or no image. */
+        fun waitingFor(pod: Pod): String? {
+            val status = pod.status ?: return null
+            val unscheduled = status.conditions.orEmpty().find { it.type == POD_SCHEDULED && it.status == "False" }
+            if (unscheduled != null) return described(unscheduled.reason, unscheduled.message)
+            return (status.initContainerStatuses.orEmpty() + status.containerStatuses.orEmpty())
+                .mapNotNull { it.state?.waiting }
+                .firstOrNull { it.reason != null && it.reason !in ON_ITS_WAY }
+                ?.let { described(it.reason, it.message) }
+        }
+
+        private fun described(
+            reason: String?,
+            message: String?,
+        ) = listOfNotNull(reason, message).joinToString(": ")
 
         fun deleted(pod: Pod): PodObservation? = serverId(pod)?.let { Ended(it, PodEnd.STOPPED, "pod deleted") }
 
@@ -121,6 +148,10 @@ sealed interface PodObservation {
 
         private val STATIC = GroupType.STATIC.name.lowercase()
         private const val PHASE_FAILED = "Failed"
+        private const val POD_SCHEDULED = "PodScheduled"
+
+        /** What every container waits for at first. */
+        private val ON_ITS_WAY = setOf("PodInitializing", "ContainerCreating")
         private const val PHASE_SUCCEEDED = "Succeeded"
     }
 }

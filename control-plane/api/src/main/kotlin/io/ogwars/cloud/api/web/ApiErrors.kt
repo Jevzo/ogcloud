@@ -13,9 +13,11 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
 import org.springframework.http.ResponseEntity
+import org.springframework.security.access.AccessDeniedException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import java.security.Principal
 
 /**
  * Domain failures of the REST API as RFC 9457 problem details; everything else, the HTML login pages included,
@@ -53,6 +55,13 @@ class ApiErrors {
 
     @ExceptionHandler(WrongSetupTokenException::class)
     fun wrongSetupToken(e: WrongSetupTokenException): ProblemDetail = problem(HttpStatus.FORBIDDEN, e)
+
+    /** Says why; Spring Security's own answer is empty. It still asks a caller without a token for one. */
+    @ExceptionHandler(AccessDeniedException::class)
+    fun forbidden(
+        e: AccessDeniedException,
+        caller: Principal?,
+    ): ProblemDetail = if (caller == null) throw e else problem(HttpStatus.FORBIDDEN, e)
 
     @ExceptionHandler(UploadTooLargeException::class)
     fun tooLarge(e: UploadTooLargeException): ProblemDetail = problem(HttpStatus.CONTENT_TOO_LARGE, e)

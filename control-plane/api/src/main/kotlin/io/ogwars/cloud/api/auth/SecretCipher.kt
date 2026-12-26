@@ -19,12 +19,14 @@ class SealedSecret(
  */
 class SecretCipher(
     private val keys: Map<String, SecretKey>,
-    private val activeKeyId: String,
+    val activeKeyId: String,
     private val random: SecureRandom,
 ) {
     init {
         require(activeKeyId in keys) { "The active key '$activeKeyId' is not among ${keys.keys}" }
     }
+
+    val keyIds: Set<String> get() = keys.keys
 
     fun seal(
         plain: ByteArray,

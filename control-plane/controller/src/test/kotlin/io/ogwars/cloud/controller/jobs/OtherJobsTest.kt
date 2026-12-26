@@ -7,6 +7,7 @@ import io.ogwars.cloud.domain.group.scaling
 import io.ogwars.cloud.domain.job.JobKinds
 import io.ogwars.cloud.domain.job.JobState
 import io.ogwars.cloud.domain.server.ServerState
+import io.ogwars.cloud.service.SecretGenerator
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -14,6 +15,7 @@ import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.support.StaticListableBeanFactory
 import java.time.Duration
+import java.util.UUID
 
 class OtherJobsTest {
     @Test
@@ -36,14 +38,7 @@ class OtherJobsTest {
         val infisical = FakeTokenSource(mutableListOf("old-token"))
         val job = j.create(JobKinds.FORWARDING_ROTATE)
         val rotation =
-            ForwardingRotationJob(
-                provider(infisical),
-                { infisical.tokens() },
-                { "new-token" },
-                j.f.groupStore,
-                j.roll,
-                j.f.clock,
-            )
+            j.rotation(infisical)
         val rolling = RollingGroups(j.jobs, listOf(rotation))
         val rolled = mutableSetOf<GroupId>()
 
@@ -67,11 +62,7 @@ class OtherJobsTest {
         val infisical = FakeTokenSource(mutableListOf("old-token"))
         j.create(JobKinds.FORWARDING_ROTATE)
         val runner =
-            j.runner(
-                ForwardingRotationJob(provider(infisical), {
-                    infisical.tokens()
-                }, { "new-token" }, j.f.groupStore, j.roll, j.f.clock),
-            )
+            j.runner(j.rotation(infisical))
         repeat(4) { runner.runOnce() }
 
         j.f.servers
@@ -89,29 +80,111 @@ class OtherJobsTest {
     }
 
     @Test
-    fun `a graceful roll stops an old server again after the autoscaler brought it back`() {
+    fun `a graceful roll does not wait for the last players of an old proxy (D-0322)`() {
+        val proxy = group(GroupType.PROXY, id = "proxy")
+        val j = JobsFixture(listOf(group(id = "lobby"), proxy))
+        val old = List(2) { j.running(proxy, players = 4) }
+        val job = j.create(JobKinds.BUNDLE_ROLLOUT, mapOf(JobKinds.PROFILE_ID to "velocity"))
+
+        j.runToEnd(j.runner(BundleRolloutJob(j.f.groupStore, j.roll)), job).state shouldBe JobState.SUCCEEDED
+
+        old.map(j.f::state) shouldBe List(2) { ServerState.DRAINING }
+        j.f.servers
+            .listByGroup(proxy.id)
+            .count { it.value.state == ServerState.RUNNING } shouldBe 2
+    }
+
+    @Test
+    fun `a graceful roll replaces no server that is leaving already, and it stays gone`() {
         val proxy = group(GroupType.PROXY, id = "proxy")
         val j = JobsFixture(listOf(group(id = "lobby"), proxy))
         val old = j.running(proxy, players = 4)
+        val leaving = j.running(proxy, players = 1)
+        j.f.lifecycle.drain(leaving, JobsFixture.ADMIN, "too many", scaledDown = true)
         val job = j.create(JobKinds.BUNDLE_ROLLOUT, mapOf(JobKinds.PROFILE_ID to "velocity"))
-        val runner = j.runner(BundleRolloutJob(j.f.groupStore, j.roll))
-        repeat(6) {
+
+        j.runToEnd(j.runner(BundleRolloutJob(j.f.groupStore, j.roll)), job).state shouldBe JobState.SUCCEEDED
+        j.f.lifecycle.undrain(leaving, JobsFixture.ADMIN, "load")
+
+        listOf(old, leaving).map(j.f::state) shouldBe List(2) { ServerState.DRAINING }
+        j.f.servers
+            .listByGroup(proxy.id)
+            .size shouldBe 3
+    }
+
+    @Test
+    fun `the old token goes only after the last player left the old proxies, and nothing else waits for that`() {
+        val proxy = group(GroupType.PROXY, id = "proxy")
+        val j = JobsFixture(listOf(group(id = "lobby"), proxy))
+        val old = j.running(proxy, players = 1)
+        val infisical = FakeTokenSource(mutableListOf("old-token"))
+        val job = j.create(JobKinds.FORWARDING_ROTATE)
+        val runner = j.runner(j.rotation(infisical), BundleRolloutJob(j.f.groupStore, j.roll))
+        repeat(50) {
             runner.runOnce()
             j.settle()
+            j.f.clock.advance(Duration.ofMinutes(5))
         }
-        j.f.servers
-            .get(old)
-            ?.value
-            ?.state shouldBe ServerState.DRAINING
 
-        j.f.lifecycle.undrain(old, JobsFixture.ADMIN, "load")
-        runner.runOnce()
-
-        j.f.servers
-            .get(old)
-            ?.value
-            ?.state shouldBe ServerState.DRAINING
         j.jobs.find(job)?.state shouldBe JobState.RUNNING
+        j.jobs.find(job)?.message shouldBe "waiting for the last players to leave ${j.f.server(old).displayName}"
+        infisical.tokens() shouldContainExactly listOf("old-token", "new-token")
+        val rollout = j.create(JobKinds.BUNDLE_ROLLOUT, mapOf(JobKinds.PROFILE_ID to "velocity"))
+        j.runToEnd(runner, rollout).state shouldBe JobState.SUCCEEDED
+
+        j.f.lifecycle.stopNow(old, JobsFixture.ADMIN, "empty")
+        j.runToEnd(runner, job).state shouldBe JobState.SUCCEEDED
+
+        infisical.tokens() shouldContainExactly listOf("new-token")
+    }
+
+    @Test
+    fun `a rotation whose proxies do not come back keeps the old token`() {
+        val proxy = group(GroupType.PROXY, id = "proxy")
+        val j = JobsFixture(listOf(group(id = "lobby"), proxy))
+        val old = j.running(proxy)
+        val infisical = FakeTokenSource(mutableListOf("old-token"))
+        val job = j.create(JobKinds.FORWARDING_ROTATE)
+        val replacements = {
+            j.f.servers
+                .listByGroup(proxy.id)
+                .map { it.value.id }
+                .filter { it != old }
+                .toSet()
+        }
+
+        val done = j.runToEnd(j.runner(j.rotation(infisical)), job, failing = replacements)
+
+        done.state shouldBe JobState.FAILED
+        done.message shouldContain "servers of proxy did not start"
+        infisical.tokens() shouldContainExactly listOf("old-token", "new-token")
+        j.f.state(old) shouldBe ServerState.RUNNING
+    }
+
+    @Test
+    fun `a rotation gives up when a change never reaches the Kubernetes Secret`() {
+        val j = JobsFixture(listOf(group(id = "lobby")))
+        val infisical = FakeTokenSource(mutableListOf("old-token"))
+        var synced = listOf("old-token")
+        val runner = j.runner(j.rotation(infisical, mounted = { synced }))
+
+        fun outcomeOf(job: UUID): String {
+            repeat(30) {
+                runner.runOnce()
+                j.f.clock.advance(Duration.ofMinutes(1))
+            }
+            j.jobs.find(job)?.state shouldBe JobState.FAILED
+            return j.jobs
+                .find(job)
+                ?.message
+                .orEmpty()
+        }
+        outcomeOf(j.create(JobKinds.FORWARDING_ROTATE)) shouldContain "new token did not reach"
+
+        // The second rotation replaces both tokens; its new one arrives, but the old ones never go.
+        infisical.remove("new-token")
+        synced = listOf("old-token", "new-token")
+        outcomeOf(j.create(JobKinds.FORWARDING_ROTATE)) shouldContain "old tokens stayed"
     }
 
     @Test
@@ -120,14 +193,7 @@ class OtherJobsTest {
         val infisical = FakeTokenSource(mutableListOf("old-token"))
         var generated = 0
         val rotation =
-            ForwardingRotationJob(
-                provider(infisical),
-                { infisical.tokens() },
-                { "new-${++generated}" },
-                j.f.groupStore,
-                j.roll,
-                j.f.clock,
-            )
+            j.rotation(infisical, secrets = { "new-${++generated}" })
         val job = j.create(JobKinds.FORWARDING_ROTATE)
         val runner = j.runner(rotation)
         runner.runOnce()
@@ -145,14 +211,7 @@ class OtherJobsTest {
         val infisical = FakeTokenSource(mutableListOf("old-token"))
         var cached: List<String>? = infisical.tokens()
         val rotation =
-            ForwardingRotationJob(
-                provider(infisical),
-                { cached ?: infisical.tokens() },
-                { "new-token" },
-                j.f.groupStore,
-                j.roll,
-                j.f.clock,
-            )
+            j.rotation(infisical, mounted = { cached ?: infisical.tokens() })
         val job = j.create(JobKinds.FORWARDING_ROTATE)
         val runner = j.runner(rotation)
         // Records the old token and adds the new one; the operator reads once a minute, so it sees it after 16.
@@ -175,7 +234,7 @@ class OtherJobsTest {
         val rotation =
             ForwardingRotationJob(StaticListableBeanFactory().getBeanProvider(ForwardingTokenSource::class.java), {
                 emptyList()
-            }, { "x" }, j.f.groupStore, j.roll, j.f.clock)
+            }, { "x" }, j.f.groupStore, j.f.servers, j.roll, j.f.clock)
 
         val done = j.runToEnd(j.runner(rotation), job)
 
@@ -320,6 +379,12 @@ class OtherJobsTest {
 
         j.runToEnd(j.runner(), job).message shouldContain "Unknown job kind"
     }
+
+    private fun JobsFixture.rotation(
+        source: ForwardingTokenSource,
+        mounted: ForwardingSecretReader = ForwardingSecretReader { source.tokens() },
+        secrets: SecretGenerator = SecretGenerator { "new-token" },
+    ) = ForwardingRotationJob(provider(source), mounted, secrets, f.groupStore, f.servers, roll, f.clock)
 
     private fun provider(source: ForwardingTokenSource) =
         StaticListableBeanFactory(mapOf("source" to source)).getBeanProvider(ForwardingTokenSource::class.java)

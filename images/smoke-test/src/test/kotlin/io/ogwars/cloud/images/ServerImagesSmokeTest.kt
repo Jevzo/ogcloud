@@ -5,10 +5,13 @@ import io.ogwars.cloud.domain.runtime.Platform
 import io.ogwars.cloud.domain.runtime.ProfileRole
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.runtime.RuntimeProfiles
+import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.matchers.longs.shouldBeInRange
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Named
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -21,6 +24,7 @@ import org.testcontainers.utility.DockerImageName
 import org.testcontainers.utility.MountableFile
 import java.nio.file.Path
 import java.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Every server image boots with OgCloud's plugin and the bundle plugins it depends on (D-0139). Nothing answers at
@@ -42,7 +46,8 @@ class ServerImagesSmokeTest {
                         "-c",
                         "cp -R $SEED/. /data && exec $ENTRYPOINT",
                     )
-                }.waitingFor(Wait.forLogMessage(DONE, 1).withStartupTimeout(STARTUP))
+                }.withExposedPorts(MINECRAFT_PORT)
+                .waitingFor(Wait.forLogMessage(DONE, 1).withStartupTimeout(STARTUP))
                 .start()
 
             val logs = server.logs
@@ -52,9 +57,32 @@ class ServerImagesSmokeTest {
             server.execInContainer("cat", "/proc/1/environ").stdout shouldContain "MALLOC_MMAP_THRESHOLD_=131072"
             if (profile.platform == Platform.VELOCITY) {
                 // The proxy forwards with the newest token (D-0065).
-                server.execInContainer("cat", VELOCITY_SECRET).stdout shouldBe "smoke-forwarding"
+                server.execInContainer("cat", VELOCITY_SECRET).stdout shouldBe FORWARDING_TOKEN
+            } else {
+                refusesForgedLogins(server, profile)
             }
         }
+    }
+
+    /**
+     * Only a login with OgCloud's token gets in (D-0065). The server itself would take any forwarded one, so without
+     * OgCloud's check anybody who reaches its port could be anybody.
+     */
+    private fun refusesForgedLogins(
+        server: GenericContainer<*>,
+        profile: RuntimeProfile,
+    ) {
+        val port = server.getMappedPort(MINECRAFT_PORT)
+        // Fabric API ends every connection without a word until the server has started, a moment after it says "Done".
+        val forged =
+            runBlocking {
+                eventually(STARTED) { ForwardedLogin("stolen-token").answer(server.host, port, profile.protocol) }
+            }
+        val forwarded = ForwardedLogin(FORWARDING_TOKEN).answer(server.host, port, profile.protocol)
+
+        forged.shouldBeInstanceOf<LoginAnswer.Refused>()
+        server.logs shouldContain "unknown forwarding token"
+        forwarded shouldBe LoginAnswer.Taken
     }
 
     /** What a server needs besides its heap hardly depends on its limit, so small ones must not give the heap most. */
@@ -110,12 +138,18 @@ class ServerImagesSmokeTest {
                 )
             }
         if (profile.role == ProfileRole.BACKEND) {
-            server.withCopyToContainer(Transferable.of("eula=true\n"), "$SEED/eula.txt")
+            server
+                .withCopyToContainer(Transferable.of("eula=true\n"), "$SEED/eula.txt")
+                // As the template loader's overlays set them (D-0119): the proxies decide who joins.
+                .withCopyToContainer(
+                    Transferable.of("online-mode=false\nwhite-list=false\n"),
+                    "$SEED/server.properties",
+                ).withCopyToContainer(Transferable.of("settings:\n  bungeecord: true\n"), "$SEED/spigot.yml")
         }
         server
             .withCopyFileToContainer(MountableFile.forClasspathResource("smoke-ca.crt"), "$SECRETS/ca.crt")
             .withCopyToContainer(Transferable.of("smoke-token\n"), "$SECRETS/token")
-            .withCopyToContainer(Transferable.of("old-forwarding\nsmoke-forwarding\n\n"), "$SECRETS/forwarding")
+            .withCopyToContainer(Transferable.of("old-forwarding\n$FORWARDING_TOKEN\n\n"), "$SECRETS/forwarding")
     }
 
     private fun environment(profile: RuntimeProfile) =
@@ -144,6 +178,8 @@ class ServerImagesSmokeTest {
     companion object {
         private const val SEED = "/seed"
         private const val SECRETS = "/seed-secrets"
+        private const val FORWARDING_TOKEN = "smoke-forwarding"
+        private const val MINECRAFT_PORT = 25565
         private const val ENTRYPOINT = "/opt/ogcloud/start.sh"
 
         // Velocity's default config, which the smoke test keeps, reads its secret from here.
@@ -153,6 +189,7 @@ class ServerImagesSmokeTest {
         private const val LARGEST_REGION_MB = 8L
         private val MAX_HEAP = Regex("""MaxHeapSize\s+=\s+(\d+)""")
         private val STARTUP = Duration.ofMinutes(3)
+        private val STARTED = 30.seconds
 
         /** Bundle jars OgCloud's plugins and mods cannot start without; the Via plugins are optional on the proxy. */
         private val BUNDLE_DEPENDENCIES = setOf("packetevents", "fabric-api", "fabric-permissions-api")

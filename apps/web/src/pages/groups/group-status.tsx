@@ -9,6 +9,7 @@ import {
   OctagonPause,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { RECORD_LINK } from "../../columns.tsx";
 
 /** A group's states, most urgent first. */
 export const GROUP_STATUSES = [
@@ -47,7 +48,7 @@ export function GroupLink({ id }: { id: string }) {
     <Link
       to="/groups/$groupId"
       params={{ groupId: id }}
-      className="font-label hover:underline"
+      className={RECORD_LINK}
     >
       {id}
     </Link>

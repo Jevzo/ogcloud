@@ -14,7 +14,6 @@ import {
   columnsFor,
   DataTable,
   EmptyState,
-  Field,
   Input,
   PageHeader,
 } from "@ogcloud/ui";
@@ -24,7 +23,8 @@ import { AppWindow, ArrowUpRight, Bot, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionDialog, useOnOpen } from "../../action-dialog.tsx";
-import { agoColumn, monoColumn } from "../../columns.tsx";
+import { CheckedField } from "../../check.tsx";
+import { agoColumn, monoColumn, RECORD_LINK } from "../../columns.tsx";
 import { loadFailure, useFailureToast } from "../../errors.ts";
 import { useFormat } from "../../format.ts";
 import { useIsOwner } from "../../permissions.ts";
@@ -56,7 +56,7 @@ export function ClientsPage() {
             <Link
               to="/clients/$clientId"
               params={{ clientId: cell.row.original.clientId }}
-              className="font-label hover:underline"
+              className={RECORD_LINK}
             >
               {cell.getValue()}
             </Link>
@@ -120,7 +120,7 @@ export function ClientsPage() {
         <DataTable
           label={t("nav.clients")}
           data={clients.data?.data ?? []}
-          failure={loadFailure(clients)}
+          failure={loadFailure(clients, t)}
           columns={clientColumns}
           getRowId={(client) => client.clientId}
           placeholder={placeholderClient}
@@ -220,10 +220,17 @@ function CreateClientDialog({
           },
         )
       }
-      disabled={name.trim() === "" || scopes.length === 0}
+      problems={{
+        name: name.trim() === "" ? t("forms.required") : undefined,
+        scopes: scopes.length === 0 ? t("access.pick") : undefined,
+      }}
       busy={create.isPending}
     >
-      <Field label={t("clients.form.name")} hint={t("clients.form.nameHint")}>
+      <CheckedField
+        name="name"
+        label={t("clients.form.name")}
+        hint={t("clients.form.nameHint")}
+      >
         {(control) => (
           <Input
             {...control}
@@ -232,11 +239,12 @@ function CreateClientDialog({
             onChange={(event) => setName(event.target.value)}
           />
         )}
-      </Field>
-      <div className="flex flex-col gap-2">
-        <span className="font-label">{t("access.title")}</span>
-        <PermissionPicker value={scopes} onChange={setScopes} />
-      </div>
+      </CheckedField>
+      <CheckedField name="scopes" label={t("access.title")}>
+        {(control) => (
+          <PermissionPicker {...control} value={scopes} onChange={setScopes} />
+        )}
+      </CheckedField>
     </ActionDialog>
   );
 }

@@ -28,6 +28,10 @@ message ServerRecord {
   google.protobuf.Timestamp last_heartbeat_at = 13;
   // Short name shown to players, e.g. lobby-789abc.
   string display_name = 14;
+  // When the server reported game_state; reports from before it are outdated.
+  google.protobuf.Timestamp game_state_at = 15;
+  // It drains because the autoscaler has too many, which alone may bring it back (D-0324).
+  bool scaled_down = 16;
 }
 
 // Online player session (key "session:<uuid>", field "data").
@@ -42,6 +46,8 @@ message PlayerSession {
   google.protobuf.Timestamp connected_at = 7;
   // When server_id last changed; unset while it dates from connected_at.
   google.protobuf.Timestamp server_since = 8;
+  // Other proxies that may still hold an earlier login of the player, which ends once this one is in (D-0325).
+  repeated string replaced_proxy_ids = 9;
 }
 
 // One sample of the network's load (key "history:load", a sorted set scored by time), kept 24

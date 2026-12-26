@@ -20,6 +20,19 @@ env:
   BRANCH: bump/runtime-pins
 
 jobs:
+  # What others have to fix in the images OgCloud runs and builds on, in the run's summary (D-0339).
+  upstream:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v2
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - run: mise run report:upstream
+
   # The bumped, not yet reviewed third-party jars run here, in images, so this job holds no write token.
   bump:
     runs-on: ubuntu-latest

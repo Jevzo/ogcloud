@@ -133,7 +133,7 @@ class LeaderGateTest {
     @ValueSource(booleans = [true, false])
     fun `a leader that cannot reach the API server stops before another one leads`(hangs: Boolean) {
         val api = LeaseApi()
-        val fronts = listOf(api.Front(), api.Front())
+        val fronts = listOf(api.front(), api.front())
         val (cut, other) =
             fronts.mapIndexed { i, front -> Replica("cut", "$i", client = front.client()).also(gates::add) }
         cut.gate.start()
@@ -151,7 +151,25 @@ class LeaderGateTest {
         fronts[0].answer()
         other.gate.stop()
         runBlocking { eventually(ELECTION_TIMEOUT) { cut.loop.runs.get() shouldBeGreaterThan stoppedAt } }
-        fronts.forEach(LeaseApi.Front::close)
+        fronts.forEach(ApiFront::close)
+    }
+
+    @Test
+    fun `a leader whose Lease another replica took stops, and leads again once that one is gone`() {
+        val api = LeaseApi()
+        val front = api.front()
+        val replica = Replica("taken", "first", client = front.client()).also(gates::add)
+        replica.gate.start()
+        runBlocking { eventually(ELECTION_TIMEOUT) { replica.loop.runs.get() shouldBeGreaterThan 0 } }
+
+        api.giveTo("second")
+
+        runBlocking { eventually(ELECTION_TIMEOUT) { replica.gate.isLeader shouldBe false } }
+        val stoppedAt = replica.loop.runs.get()
+        // The second one never renews it.
+        runBlocking { eventually(ELECTION_TIMEOUT) { replica.loop.runs.get() shouldBeGreaterThan stoppedAt } }
+        replica.gate.isLeader shouldBe true
+        front.close()
     }
 
     @Test

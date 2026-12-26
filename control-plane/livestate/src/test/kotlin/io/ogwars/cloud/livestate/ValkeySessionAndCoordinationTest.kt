@@ -2,6 +2,8 @@ package io.ogwars.cloud.livestate
 
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.problem.PlatformProblem
+import io.ogwars.cloud.domain.problem.StandingProblem
 import io.ogwars.cloud.domain.session.OnlineFilter
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.OneTimeKind
@@ -39,6 +41,21 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
         rankVersion = 0,
         connectedAt = NOW,
     )
+
+    @Test
+    fun `a session is read as it was written`() {
+        val full =
+            session(alice, "Alice").copy(
+                serverId = UUID(3, 1),
+                rankVersion = 7,
+                serverSince = NOW.plusSeconds(1),
+                replacedProxyIds = setOf(UUID(2, 2), UUID(2, 3)),
+            )
+
+        sessions.put(full)
+
+        sessions.get(alice)?.value shouldBe full
+    }
 
     @Test
     fun `sessions are found by uuid and by name, case-insensitively`() {
@@ -83,9 +100,9 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
 
     @Test
     fun `a late disconnect from the old proxy keeps the reconnected session`() {
-        sessions.put(session(alice, "Alice"))
+        sessions.put(session(alice, "Alice")) shouldBe null
         val onOldProxy = sessions.get(alice).shouldNotBeNull()
-        sessions.put(session(alice, "Alice").copy(proxyId = UUID(2, 2)))
+        sessions.put(session(alice, "Alice").copy(proxyId = UUID(2, 2))) shouldBe session(alice, "Alice")
 
         sessions.remove(onOldProxy) shouldBe false
 
@@ -190,6 +207,32 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
     }
 
     @Test
+    fun `a problem keeps its beginning while it is reported, and expires`() {
+        val problems = ValkeyProblemStore(valkey)
+        problems.standing() shouldBe emptyList()
+
+        problems.report(PlatformProblem.MESSAGES_LOST, "ogcloud.server.command", NOW, Duration.ofHours(1))
+        problems.report(
+            PlatformProblem.MESSAGES_LOST,
+            "ogcloud.config.changed",
+            NOW.plusSeconds(5),
+            Duration.ofHours(24),
+        )
+        problems.report(PlatformProblem.HEARTBEATS_STALLED, "", NOW, Duration.ofMinutes(1))
+
+        problems.standing() shouldContainExactly
+            listOf(
+                StandingProblem(PlatformProblem.HEARTBEATS_STALLED, NOW, ""),
+                StandingProblem(PlatformProblem.MESSAGES_LOST, NOW, "ogcloud.config.changed"),
+            )
+        val left = Duration.ofMillis(valkey.sync().pttl(ValkeyKeys.problem(PlatformProblem.MESSAGES_LOST.name)))
+        (left > Duration.ofHours(23) && left <= Duration.ofHours(24)) shouldBe true
+
+        problems.clear(PlatformProblem.HEARTBEATS_STALLED)
+        problems.standing().map { it.problem } shouldContainExactly listOf(PlatformProblem.MESSAGES_LOST)
+    }
+
+    @Test
     fun `cooldowns, crash failures and read models`() {
         val cooldowns = ValkeyScalingCooldownStore(valkey)
         val failures = ValkeyCrashFailureStore(valkey)
@@ -207,7 +250,10 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
 
         failures.pause(lobby)
         valkey.sync().pttl(ValkeyKeys.crashLoopPaused(lobby)) shouldBe -1L
+        failures.forget(lobby)
+        failures.failures(lobby) shouldBe emptyList()
         failures.isPaused(lobby) shouldBe true
+        failures.record(lobby, UUID(4, 4), NOW, Duration.ofMinutes(10))
         failures.clear(lobby)
         failures.isPaused(lobby) shouldBe false
         failures.failures(lobby) shouldBe emptyList()

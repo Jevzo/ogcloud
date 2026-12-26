@@ -1,5 +1,6 @@
 package io.ogwars.cloud.api.templates
 
+import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.jobs.JobManagement
 import io.ogwars.cloud.api.jobs.JobView
@@ -104,6 +105,7 @@ class PackImports(
 class PackImportController(
     private val imports: PackImports,
     private val actors: CurrentActor,
+    private val notes: AuditNotes,
 ) {
     /** The raw `.mrpack`; the new template version gets the job's id. STATIC groups activate it at once. */
     @Requires(ApiPermission.TEMPLATES_WRITE)
@@ -114,9 +116,9 @@ class PackImportController(
         @PathVariable groupId: String,
         request: HttpServletRequest,
     ): JobView =
-        imports
-            .modrinthPack(actors.current(), GroupId(groupId), request.inputStream, request.contentLengthLong)
-            .toView()
+        started(
+            imports.modrinthPack(actors.current(), GroupId(groupId), request.inputStream, request.contentLengthLong),
+        )
 
     /** The raw `.zip` of a server pack, as CurseForge offers them (D-0265, D-0280). */
     @Requires(ApiPermission.TEMPLATES_WRITE)
@@ -127,9 +129,9 @@ class PackImportController(
         @PathVariable groupId: String,
         request: HttpServletRequest,
     ): JobView =
-        imports
-            .serverPack(actors.current(), GroupId(groupId), request.inputStream, request.contentLengthLong)
-            .toView()
+        started(
+            imports.serverPack(actors.current(), GroupId(groupId), request.inputStream, request.contentLengthLong),
+        )
 
     /** A pack from Modrinth, which the controller downloads (D-0266). */
     @Requires(ApiPermission.TEMPLATES_WRITE)
@@ -138,7 +140,12 @@ class PackImportController(
     fun modrinth(
         @PathVariable groupId: String,
         @RequestBody request: ModrinthImportRequest,
-    ): JobView = imports.modrinth(actors.current(), GroupId(groupId), request.versionId).toView()
+    ): JobView = started(imports.modrinth(actors.current(), GroupId(groupId), request.versionId))
+
+    private fun started(job: Job): JobView {
+        notes.details(mapOf(VERSION_ID to job.id.toString()))
+        return job.toView()
+    }
 
     private companion object {
         const val MRPACK = "application/x-modrinth-modpack+zip"

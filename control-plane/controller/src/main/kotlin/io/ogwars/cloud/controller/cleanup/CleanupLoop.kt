@@ -1,5 +1,6 @@
 package io.ogwars.cloud.controller.cleanup
 
+import io.ogwars.cloud.contracts.internal.v1.RuntimeBundle
 import io.ogwars.cloud.controller.config.CleanupProperties
 import io.ogwars.cloud.controller.kube.PodGateway
 import io.ogwars.cloud.controller.kube.PodLabels
@@ -8,6 +9,7 @@ import io.ogwars.cloud.controller.leader.LeaderLoop
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.job.JobKinds
 import io.ogwars.cloud.domain.retention.RetentionPolicy
+import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.runtime.RuntimeProfiles
 import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.GroupStore
@@ -129,7 +131,10 @@ class CleanupLoop(
         return true
     }
 
-    /** Files a bundle no longer references, once no rollout of that profile still runs (D-0079). */
+    /**
+     * Files a bundle no longer references, once no rollout of that profile still runs (D-0079). What pods are given
+     * counts next to the records: a sync that cannot get one file replaces the others' records, not the manifest.
+     */
     private fun runtimeObjects(now: Instant): Int {
         val rollingOut =
             jobs
@@ -138,11 +143,7 @@ class CleanupLoop(
                     it.kind == JobKinds.BUNDLE_ROLLOUT
                 }.mapNotNull { it.payload[JobKinds.PROFILE_ID] }
                 .toSet()
-        val referenced =
-            RuntimeProfiles.ALL
-                .flatMap { artifacts.findByProfile(it.id) }
-                .map { it.objectKey }
-                .toSet()
+        val referenced = RuntimeProfiles.ALL.flatMapTo(HashSet()) { recorded(it) + published(it) }
         val orphans =
             objects
                 .list(RUNTIME_PREFIX)
@@ -150,6 +151,16 @@ class CleanupLoop(
                 .filter { it.key.removePrefix(RUNTIME_PREFIX).substringBefore('/') !in rollingOut }
         return deleteObjects(orphans.map { it.key })
     }
+
+    private fun recorded(profile: RuntimeProfile) = artifacts.findByProfile(profile.id).map { it.objectKey }
+
+    private fun published(profile: RuntimeProfile) =
+        readModels
+            .get(ReadModelKind.RUNTIME_BUNDLE, profile.id)
+            ?.let(RuntimeBundle::parseFrom)
+            ?.artifactsList
+            .orEmpty()
+            .map { it.objectKey }
 
     /** Archives no template version points at, e.g. uploads that were never registered. */
     private fun templateObjects(now: Instant): Int {

@@ -3,6 +3,7 @@ package io.ogwars.cloud.controller.login
 import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.contracts.node.v1.ResolveLoginResponse
+import io.ogwars.cloud.controller.consume.PlayerActivityHandler
 import io.ogwars.cloud.controller.readmodel.ReadModelMessages
 import io.ogwars.cloud.domain.permission.PermissionGroup
 import io.ogwars.cloud.domain.permission.PlayerRank
@@ -22,7 +23,7 @@ import java.util.UUID
 /**
  * Decides a login on the controller, so the proxy waits for one answer instead of polling (v1): it records the
  * player, resolves their rank and writes the session. A reconnect replaces the session; the old proxy's late
- * disconnect then no longer matches it (D-0069).
+ * disconnect then no longer matches it (D-0069), and a player still connected there is disconnected (D-0325).
  */
 @Component
 class LoginResolver(
@@ -95,6 +96,18 @@ class LoginResolver(
         return player to (permissionGroups.find(player.rank.groupId)?.value ?: defaultGroup)
     }
 
+    /**
+     * Notes where [former] may still be connected. Those logins end once the new one is in ([PlayerActivityHandler]):
+     * its proxy may still refuse it, and a login must not wait for Kafka.
+     */
+    private fun noteReplaced(former: PlayerSession) {
+        val session = sessions.get(former.playerUuid) ?: return
+        val others = former.replacedProxyIds + former.proxyId - session.value.proxyId
+        if (others.isNotEmpty()) {
+            sessions.compareAndSet(session.revision, session.value.copy(replacedProxyIds = others))
+        }
+    }
+
     /** Writes the session and profile; null when only creating ([replace] false) and a session exists. */
     private fun open(
         player: Player,
@@ -107,7 +120,7 @@ class LoginResolver(
         val session =
             PlayerSession(player.uuid, player.name, proxyId, serverId, group.id, player.rankVersion, connectedAt)
         if (replace) {
-            sessions.put(session)
+            sessions.put(session)?.let(::noteReplaced)
         } else if (!sessions.createIfAbsent(session)) {
             return null
         }

@@ -1,6 +1,7 @@
 package deploytest
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -81,11 +82,45 @@ func syncedKeysAreGenerated(t *testing.T, objects rendered) {
 	}
 }
 
+// The first key of each list is in use and every one is generated, synced and mounted, so a key can be replaced in three
+// upgrades (D-0330). k1 keeps the name it had before there were others.
+func TestTheAPIsKeysRotateThroughTheValues(t *testing.T) {
+	objects := render(t, valueSets(t)[0], valuesFile(t, "api: {keys: {signing: [k2, k1], totp: [k3]}}"))
+	syncedKeysAreGenerated(t, objects)
+	settings := str(objects.find(t, "ConfigMap", "ogcloud-api"), "data", "application.yaml")
+	for _, active := range []string{"signing:\n      active-key-id: k2\n", "totp:\n      active-key-id: k3\n"} {
+		if !strings.Contains(settings, active) {
+			t.Errorf("the API's settings lack %q:\n%s", active, settings)
+		}
+	}
+	synced := map[string]string{}
+	for _, sync := range objects.all("InfisicalStaticSecret") {
+		targets, _ := get(sync, "spec", "targets").([]any)
+		for _, target := range targets {
+			data, _ := get(target, "template", "data").(map[string]any)
+			for key, value := range data {
+				name := str(target, "name") + " " + key
+				if strings.HasPrefix(name, "ogcloud-api-signing ") || strings.Contains(name, "ogcloud.auth.totp.keys.") {
+					synced[name], _ = value.(string)
+				}
+			}
+		}
+	}
+	want := map[string]string{
+		"ogcloud-api-signing k1.pem":                   "{{ .API_SIGNING_KEY.Value }}",
+		"ogcloud-api-signing k2.pem":                   "{{ .API_SIGNING_KEY_K2.Value }}",
+		"ogcloud-api-config ogcloud.auth.totp.keys.k3": "{{ .API_TOTP_KEY_K3.Value }}",
+	}
+	if !maps.Equal(synced, want) {
+		t.Errorf("the API's keys come from %v, want %v", synced, want)
+	}
+}
+
 // An external S3's keys are the operator's, so bootstrap must take them from the seed; a generated pair would sit in
 // another folder under the same names, which one recursive sync cannot tell apart.
 func TestAnExternalS3TakesItsKeysFromTheSeed(t *testing.T) {
 	s3Keys := []string{"S3_ACCESS_KEY", "S3_SECRET_KEY"}
-	for _, values := range []string{chartDir + "/ci/hetzner.yaml", chartDir + "/ci/external.yaml"} {
+	for _, values := range []string{chartDir + "/ci/hetzner.yaml", chartDir + "/ci/external-s3.yaml"} {
 		t.Run(values, func(t *testing.T) {
 			setup := bootstrapConfig(t, render(t, values)).Infisical
 			for _, secret := range setup.Secrets {
@@ -169,14 +204,6 @@ func TestPostgresReadsOnlySecretsTheReleaseCreates(t *testing.T) {
 	for _, secret := range used {
 		if !slices.Contains(known, secret) {
 			t.Errorf("the PostgreSQL cluster reads Secret %q, which nothing in the release creates", secret)
-		}
-	}
-}
-
-func TestAnExternalKafkaGetsNoStrimziResources(t *testing.T) {
-	for _, o := range render(t, chartDir+"/ci/external.yaml") {
-		if strings.HasPrefix(str(o, "apiVersion"), "kafka.strimzi.io/") {
-			t.Errorf("%s %s rendered for an external Kafka", o.kind(), o.name())
 		}
 	}
 }

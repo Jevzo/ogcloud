@@ -3,6 +3,7 @@ package loadbalancer
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"strings"
@@ -22,10 +23,11 @@ type fakeSource struct {
 	records []*internalv1.ServerRecord
 	network []byte
 	icon    []byte
+	err     error
 }
 
 func (f *fakeSource) Servers(context.Context) ([]*internalv1.ServerRecord, error) {
-	return f.records, nil
+	return f.records, f.err
 }
 
 func (f *fakeSource) ReadModel(_ context.Context, kind valkeykeys.ReadModelKind, id string) ([]byte, error) {
@@ -68,14 +70,32 @@ func TestTheRefresherFollowsValkeyAndDropsLeavingProxiesAtOnce(t *testing.T) {
 		t.Errorf("status %v %d, proxies %v", settings, online, testutil.ToFloat64(metrics.proxies))
 	}
 	for range 3 {
-		if id, _, err := pool.Select(); err != nil || id != "p-2" {
-			t.Fatalf("selected %s, %v; the draining proxy must be gone before the next refresh", id, err)
+		if got := picks(pool, noon, 1); got[0] != "p-2" {
+			t.Fatalf("selected %v; the draining proxy must be gone before the next refresh", got)
 		}
 	}
 	select {
 	case <-refresher.nudges:
 	default:
 		t.Error("the event did not nudge a refresh")
+	}
+}
+
+func TestAFailedReadKeepsTheProxies(t *testing.T) {
+	source := &fakeSource{records: []*internalv1.ServerRecord{proxyRecord("p-1", running, 3, 100)}}
+	pool := NewPool()
+	refresher := NewRefresher(source, pool, NewMetrics(prometheus.NewRegistry()), slog.New(slog.DiscardHandler))
+	if err := refresher.Refresh(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	source.records, source.err = nil, errors.New("Valkey is failing over")
+
+	if err := refresher.Refresh(context.Background()); err == nil {
+		t.Error("the failure was not reported")
+	}
+	if got := picks(pool, noon, 1); got[0] != "p-1" {
+		t.Errorf("selected %v", got)
 	}
 }
 

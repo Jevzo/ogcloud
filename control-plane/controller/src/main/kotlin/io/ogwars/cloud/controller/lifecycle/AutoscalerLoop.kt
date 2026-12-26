@@ -130,7 +130,7 @@ class AutoscalerLoop(
                 }
 
                 is ScalingDecision.Drain -> {
-                    lifecycle.drain(decision.serverId, ACTOR, reason)
+                    lifecycle.drain(decision.serverId, ACTOR, reason, scaledDown = true)
                     ScalingAction.DRAIN to decision.serverId
                 }
 

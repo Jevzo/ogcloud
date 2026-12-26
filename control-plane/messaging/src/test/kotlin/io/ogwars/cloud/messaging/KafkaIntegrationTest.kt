@@ -4,8 +4,10 @@ import io.ogwars.cloud.contracts.events.v1.RequestServer
 import io.ogwars.cloud.contracts.events.v1.ServerCommand
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
+import io.ogwars.cloud.domain.common.OutageDetector
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotContain
+import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.apache.kafka.clients.consumer.Consumer
@@ -37,7 +39,11 @@ class KafkaIntegrationTest {
     private val kafka = KafkaContainer(KAFKA_IMAGE).also { it.start() }
     private val settings = KafkaSettings(kafka.bootstrapServers, clientId = "test")
     private val failedAttempts = LinkedBlockingQueue<FailedAttempt>()
-    private val components = KafkaComponents(settings) { failedAttempts.add(it) }
+    private val lostRecords = LinkedBlockingQueue<String>()
+    private val components =
+        KafkaComponents(settings, listOf(OutageDetector { it is DependencyAway }), { lostRecords.add(it) }) {
+            failedAttempts.add(it)
+        }
     private val template: KafkaTemplate<String, ByteArray> = components.template()
     private val publisher = EventPublisher(template)
     private val ids = AtomicLong()
@@ -51,6 +57,7 @@ class KafkaIntegrationTest {
     fun stopListeners() {
         containers.forEach { it.stop() }
         containers.clear()
+        lostRecords.clear()
     }
 
     @AfterAll
@@ -121,6 +128,24 @@ class KafkaIntegrationTest {
         val parked = readOne(KafkaTopics.SERVER_COMMAND_DLT, sent.serverId).shouldNotBeNull()
         ServerCommand.parseFrom(parked) shouldBe sent
         attempts.get() shouldBe fastRetry.maxAttempts
+        lostRecords.poll(WAIT_SECONDS, TimeUnit.SECONDS) shouldBe KafkaTopics.SERVER_COMMAND
+    }
+
+    // An admin's stop was answered with 202, so it may not vanish because Valkey was failing over (D-0327).
+    @Test
+    fun `a command waits for the end of an outage, but not for that of a bug`() {
+        val sent = request("bedwars")
+        val attempts = AtomicInteger()
+        val outage = 2..fastRetry.maxAttempts + 2
+        // Clients often throw one class for both, so the class alone must not decide.
+        listen(KafkaTopics.SERVER_COMMAND, attempts, only = sent.serverId) {
+            throw IllegalStateException("cannot stop it", if (attempts.get() in outage) DependencyAway() else null)
+        }
+
+        publisher.publishAndWait(KafkaTopics.SERVER_COMMAND, sent.serverId, sent)
+
+        readOne(KafkaTopics.SERVER_COMMAND_DLT, sent.serverId).shouldNotBeNull()
+        attempts.get() shouldBeGreaterThan outage.last
     }
 
     @Test
@@ -146,6 +171,7 @@ class KafkaIntegrationTest {
         template.send(KafkaTopics.SERVER_LIFECYCLE, "healthy", byteArrayOf()).get()
 
         processed.poll(WAIT_SECONDS, TimeUnit.SECONDS) shouldBe "healthy"
+        lostRecords.poll(WAIT_SECONDS, TimeUnit.SECONDS) shouldBe KafkaTopics.SERVER_LIFECYCLE
     }
 
     @Test
@@ -167,6 +193,8 @@ class KafkaIntegrationTest {
         reported.map { it.attempt } shouldBe (1..failuresBeforeRecovery).toList()
         reported.map { it.error?.message }.distinct() shouldBe listOf("valkey failing over")
     }
+
+    private class DependencyAway : RuntimeException("valkey failing over")
 
     private fun request(group: String): ServerCommand =
         ServerCommand

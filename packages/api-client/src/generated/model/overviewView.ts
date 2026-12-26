@@ -6,6 +6,7 @@
  */
 import type { GroupOverview } from './groupOverview.ts';
 import type { OverviewViewServersByState } from './overviewViewServersByState.ts';
+import type { ProblemView } from './problemView.ts';
 import type { ScalingLogView } from './scalingLogView.ts';
 
 export interface OverviewView {
@@ -16,4 +17,5 @@ export interface OverviewView {
   serversByState: OverviewViewServersByState;
   groups: GroupOverview[];
   recentScaling: ScalingLogView[];
+  problems: ProblemView[];
 }

@@ -128,7 +128,7 @@ export function JobsTab() {
       <DataTable
         label={t("activity.tabs.jobs")}
         data={jobs.items}
-        failure={loadFailure(jobs)}
+        failure={loadFailure(jobs, t)}
         columns={jobColumns}
         getRowId={(job) => job.id}
         placeholder={placeholderJob}

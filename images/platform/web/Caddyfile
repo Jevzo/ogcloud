@@ -30,9 +30,14 @@
 		respond 503
 	}
 
-	# Vite hashes these names, so a file never changes under one and browsers keep it a year.
+	# Vite hashes these names, so a file never changes under one and browsers keep it a year. A name the next release has,
+	# asked of a pod that still runs this one, is not kept: the browser asks again.
 	handle /assets/* {
-		header Cache-Control "public, max-age=31536000, immutable"
+		@built file
+		@unknown not file
+		header @built Cache-Control "public, max-age=31536000, immutable"
+		header @unknown Cache-Control no-store
+		respond @unknown 404
 		file_server
 	}
 

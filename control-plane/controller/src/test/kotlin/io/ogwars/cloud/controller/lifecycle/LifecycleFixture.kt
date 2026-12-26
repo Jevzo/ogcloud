@@ -13,6 +13,7 @@ import io.ogwars.cloud.domain.network.networkSettings
 import io.ogwars.cloud.domain.server.LifecyclePolicy
 import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.livestate.ValkeyCrashFailureStore
+import io.ogwars.cloud.livestate.ValkeyProblemStore
 import io.ogwars.cloud.livestate.ValkeyServerStateStore
 import io.ogwars.cloud.livestate.ValkeyUnsavedWorldStore
 import java.util.UUID
@@ -28,14 +29,15 @@ class LifecycleFixture(
     val servers = ValkeyServerStateStore(TestValkey.connection)
     val failures = ValkeyCrashFailureStore(TestValkey.connection)
     val unsaved = ValkeyUnsavedWorldStore(TestValkey.connection)
+    val problems = ValkeyProblemStore(TestValkey.connection)
     val pods = RecordingPodGateway()
     val refusals = PodRefusals()
     val events = RecordingServerEvents()
     val groupStore = InMemoryGroupStore(groups)
     val network = InMemoryNetworkSettingsStore(settings(eulaAccepted, maintenance))
     val policy = LifecyclePolicy(properties.timeouts)
-    val breaker = CrashLoopBreaker(failures, CrashLoopPolicy(properties.crashLoop), properties, events, clock)
-    val lifecycle = LifecycleService(servers, groupStore, pods, events, breaker, policy, clock)
+    val breaker = CrashLoopBreaker(failures, CrashLoopPolicy(properties.crashLoop), events, clock)
+    val lifecycle = LifecycleService(servers, groupStore, network, pods, events, breaker, policy, clock)
     val builder =
         PodSpecBuilder(
             PodProperties("ghcr.io/jevzo/ogcloud", "2.0.0", "ogcloud-gateway.ogcloud.svc:9443"),

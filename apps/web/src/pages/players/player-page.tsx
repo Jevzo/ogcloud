@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { PlayerBody } from "../../avatar.tsx";
+import { RECORD_LINK } from "../../columns.tsx";
 import { DetailFallback, isUnavailable } from "../../detail-fallback.tsx";
 import { DetailRow } from "../../details.tsx";
 import { editorColumns } from "../../editing.tsx";
@@ -214,7 +215,8 @@ function PlayerFacts({ view }: { view: PlayerView }) {
                 <Link
                   to="/servers/$serverId"
                   params={{ serverId: server.id }}
-                  className="font-mono hover:underline"
+                  // A step smaller than the other tiles, so that a whole name fits on a laptop.
+                  className="font-mono text-heading hover:underline"
                 >
                   {server.displayName}
                 </Link>
@@ -300,7 +302,7 @@ function RecentChanges({ uuid, enabled }: { uuid: string; enabled: boolean }) {
       empty={t("players.detail.changes.empty")}
       section="audit"
       loading={audit.isPending}
-      failure={loadFailure(audit)}
+      failure={loadFailure(audit, t)}
     >
       {entries.map((entry) => (
         <ChangeItem key={entry.id} entry={entry} />
@@ -342,7 +344,7 @@ function PlayerIdentity({ view }: { view: PlayerView }) {
           <Link
             to="/users/$userId"
             params={{ userId: linked.id }}
-            className="font-label hover:underline"
+            className={RECORD_LINK}
           >
             {linked.username}
           </Link>
