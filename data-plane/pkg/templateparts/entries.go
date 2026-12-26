@@ -37,10 +37,12 @@ type entries struct {
 // readEntries goes through a stored manifest without keeping what it holds, since anybody's plugin can upload one, and
 // returns whether it is a background save's. It checks everything but whether two names clash.
 func readEntries(stored []byte, take entries) (bool, error) {
-	unpacked, err := gzip.NewReader(bytes.NewReader(stored))
+	packed := bytes.NewReader(stored)
+	unpacked, err := gzip.NewReader(packed)
 	if err != nil {
 		return false, unusable(err)
 	}
+	unpacked.Multistream(false)
 	limited := &io.LimitedReader{R: unpacked, N: templateobjects.MaxUnpackedManifestBytes + 1}
 	source := &entryReader{Reader: bufio.NewReader(limited), take: take}
 	for {
@@ -58,6 +60,8 @@ func readEntries(stored []byte, take entries) (bool, error) {
 	switch {
 	case limited.N <= 0:
 		return false, fmt.Errorf("%w: over %d bytes", ErrManifest, templateobjects.MaxUnpackedManifestBytes)
+	case packed.Len() > 0:
+		return false, fmt.Errorf("%w: %d bytes follow it", ErrManifest, packed.Len())
 	case source.fileBytes != source.partBytes:
 		return false, fmt.Errorf("%w: its files hold %d bytes and its parts %d", ErrManifest, source.fileBytes, source.partBytes)
 	}

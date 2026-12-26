@@ -128,6 +128,8 @@ func TestUnusableManifestsAreRefused(t *testing.T) {
 	for name, stored := range map[string][]byte{
 		"something else": []byte("not a manifest"), "half of one": whole[:len(whole)/2], "nothing": {},
 		"another message": pack(t, []byte("not a manifest")), "a cut entry": pack(t, unpack(t, whole)[:20]),
+		"garbage behind it": append(bytes.Clone(whole), "garbage"...), "zeros behind it": append(bytes.Clone(whole), make([]byte, 30)...),
+		"another one behind it": append(bytes.Clone(whole), whole...),
 	} {
 		if _, err := Read(stored); !errors.Is(err, ErrManifest) {
 			t.Errorf("Read of %s: %v", name, err)
