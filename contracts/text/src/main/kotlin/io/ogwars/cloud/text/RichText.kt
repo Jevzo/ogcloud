@@ -12,6 +12,9 @@ class RichText internal constructor(
 
     internal fun placeholderNodes(): List<Node.Placeholder> = buildList { collectPlaceholders(nodes, this) }
 
+    /** How long the text is at most with [values] filled in, counted without building it. */
+    fun lengthWith(values: Map<String, String>): Long = lengthOf(nodes, values)
+
     /** The text with the named placeholders filled in as literal text, which is never read as tags. */
     fun fill(values: Map<String, String>): RichText = insert(values.mapValues { plain(it.value) })
 
@@ -119,7 +122,10 @@ enum class TextErrorCode {
     /** A legacy `§` code, which would bypass the tags (D-0206). */
     SECTION_SIGN,
 
-    /** More than [TextField.MAX_LENGTH] characters. */
+    /** A control character other than a line break, which PostgreSQL or Minecraft would refuse. */
+    CONTROL_CHARACTER,
+
+    /** More than [TextField.MAX_LENGTH] characters, or colours that make it longer than its field can show. */
     TOO_LONG,
 }
 
@@ -206,6 +212,19 @@ private fun collectPlaceholders(
         }
     }
 }
+
+private fun lengthOf(
+    nodes: List<Node>,
+    values: Map<String, String>,
+): Long =
+    nodes.sumOf { node ->
+        when (node) {
+            is Node.Literal -> node.text.length.toLong()
+            is Node.Placeholder -> (values[node.name]?.length ?: "{${node.name}}".length).toLong()
+            is Node.Styled -> lengthOf(node.children, values)
+            Node.End -> 0L
+        }
+    }
 
 private fun insertNodes(
     nodes: List<Node>,

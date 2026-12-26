@@ -12,6 +12,8 @@ enum class TextField(
     val legacyMaxLength: Int = Int.MAX_VALUE,
     /** Every client sees it as legacy text, as the server list's version name, a plain string. */
     val legacyOnly: Boolean = false,
+    /** The most characters it may take as chat-component JSON, where every colour change adds some 40. */
+    private val maxJsonLength: Int = Int.MAX_VALUE,
 ) {
     CHAT_PREFIX,
     CHAT_SUFFIX,
@@ -22,8 +24,8 @@ enum class TextField(
         legacyMaxLength = LEGACY_TEAM_PREFIX_LENGTH - LEGACY_CODE_LENGTH,
     ),
     NAME_FORMAT(mapOf(Placeholders.NAME to "Steve"), required = setOf(Placeholders.NAME)),
-    MOTD,
-    MAINTENANCE_MOTD,
+    MOTD(maxJsonLength = SERVER_LIST_JSON),
+    MAINTENANCE_MOTD(maxJsonLength = SERVER_LIST_JSON),
     VERSION_NAME(legacyOnly = true),
     MAINTENANCE_VERSION_NAME(legacyOnly = true),
     TABLIST_HEADER(TABLIST_SAMPLES),
@@ -47,21 +49,43 @@ enum class TextField(
     fun parse(source: String): ParseResult {
         if (source.isEmpty()) return ParseResult.Valid(RichText.plain(source))
         if (source.length > MAX_LENGTH) return ParseResult.Invalid(listOf(tooLong(source)))
-        val signs =
-            source.indices.filter { source[it] == SECTION_SIGN }.map {
-                TextError(TextErrorCode.SECTION_SIGN, it, 1, "'$SECTION_SIGN' is a legacy code; write tags instead")
-            }
+        val characters = characterErrors(source)
         return when (val result = RichText.parse(source)) {
             is ParseResult.Invalid -> {
-                invalid(result.errors + signs)
+                invalid(result.errors + characters)
             }
 
             is ParseResult.Valid -> {
-                val errors = signs + placeholderErrors(result.text, source)
-                if (errors.isEmpty()) result else invalid(errors)
+                val errors = characters + placeholderErrors(result.text, source)
+                when {
+                    errors.isNotEmpty() -> invalid(errors)
+                    result.text.toJson().length > maxJsonLength -> invalid(listOf(tooManyColours(source)))
+                    else -> result
+                }
             }
         }
     }
+
+    private fun characterErrors(source: String): List<TextError> =
+        source.indices.mapNotNull { at ->
+            val char = source[at]
+            when {
+                char == SECTION_SIGN -> {
+                    TextError(TextErrorCode.SECTION_SIGN, at, 1, "'$SECTION_SIGN' is a legacy code; write tags instead")
+                }
+
+                char.isISOControl() && char != '\n' -> {
+                    TextError(TextErrorCode.CONTROL_CHARACTER, at, 1, "control character U+%04X".format(char.code))
+                }
+
+                else -> {
+                    null
+                }
+            }
+        }
+
+    private fun tooManyColours(source: String) =
+        TextError(TextErrorCode.TOO_LONG, 0, source.length, "too many colour changes for the server list")
 
     /** What keeps [source] from being stored in this field; empty when it may be. */
     fun validate(source: String): List<TextError> = (parse(source) as? ParseResult.Invalid)?.errors.orEmpty()
@@ -106,6 +130,9 @@ enum class TextField(
         private const val BRACES = 2
     }
 }
+
+/** Clients read 32,767 characters of a server-list answer; the rest leaves room for its version name and counts. */
+private const val SERVER_LIST_JSON = 24_000
 
 private val TABLIST_SAMPLES =
     mapOf(

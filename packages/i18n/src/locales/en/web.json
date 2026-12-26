@@ -1299,12 +1299,13 @@
     "errors": {
       "BAD_COLOUR": "Not a colour: use a name such as red or a code such as #ff8800.",
       "COLOUR_COUNT": "A colour tag takes exactly one colour.",
+      "CONTROL_CHARACTER": "This character cannot be shown or stored; remove it.",
       "GRADIENT_STOPS": "A gradient needs at least two colours.",
       "LONE_ANGLE": "This < starts no tag; write \\< to show the character.",
       "MISSING_PLACEHOLDER": "This text must show a placeholder it is missing, such as {name}.",
       "SECTION_SIGN": "§ codes are not allowed; use tags instead.",
       "TAG_ARGUMENTS": "This tag takes no values after a colon.",
-      "TOO_LONG": "Texts are at most 2,048 characters.",
+      "TOO_LONG": "Too long: at most 2,048 characters, and fewer where every letter has a colour of its own.",
       "UNKNOWN_PLACEHOLDER": "This text offers no such placeholder.",
       "UNKNOWN_TAG": "There is no such tag.",
       "UNMATCHED_CLOSE": "This closing tag closes nothing."

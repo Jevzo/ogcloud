@@ -107,6 +107,14 @@ class ParserTest {
     }
 
     @Test
+    fun `a filled text's length is known before it is filled`() {
+        val text = RichText.parseValid("<rainbow>{name}</rainbow> on {server}{other}")
+        val values = mapOf("name" to "Eve", "server" to "lobby-1")
+
+        text.lengthWith(values) shouldBe text.fill(values).toPlain().length
+    }
+
+    @Test
     fun `inserted texts keep their own formatting, and texts join without leaking tags`() {
         val prefix = RichText.parseValid("<gold>[VIP] ")
         val joined =

@@ -62,8 +62,10 @@ A text is refused when it is saved, or when a runtime NPC spawns, if it:
 - gives `<color:…>` other than one colour, a gradient fewer than two, or `<rainbow>` any;
 - has a closing tag that closes nothing;
 - uses a placeholder it does not offer, or is a name format without `{name}`;
-- contains `§`;
-- is longer than 2,048 characters (D-0205).
+- contains `§`, or a control character other than a line break;
+- is longer than 2,048 characters (D-0205);
+- is an MOTD with so many colour changes that clients could not read the server list's answer, about 750 letters in
+  `<rainbow>`.
 
 Each error has a code, an offset and a length, both in UTF-16 code units as a JavaScript string counts them, and an
 English reason. Tag errors are reported together; placeholder errors only once the tags parse; a missing `{name}`
