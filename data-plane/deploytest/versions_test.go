@@ -10,6 +10,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/jevzo/ogcloud/data-plane/internal/testimages"
+	"github.com/jevzo/ogcloud/data-plane/pkg/contracts/profiles"
 )
 
 // The integration tests speak for production only while both run the same versions (D-0113). Renovate raises the two
@@ -56,6 +57,27 @@ func TestMiseNamesTheKubernetesMinorTheTestsRun(t *testing.T) {
 	named := regexp.MustCompile(`(?m)^kubernetes = "(\d+\.\d+)\.\d+"$`).FindSubmatch(content)
 	if named == nil || !strings.HasPrefix(tag(image), "v"+string(named[1])+".") {
 		t.Errorf("mise.toml names Kubernetes %s, the tests run %s", named, tag(image))
+	}
+}
+
+// The controller's image carries the jar of every integration the catalog names; `images:stage` puts them there.
+func TestEveryIntegrationsJarIsStaged(t *testing.T) {
+	content, err := os.ReadFile("../../contracts/runtime-profiles.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := profiles.Parse(content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tasks, err := os.ReadFile("../../mise.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, platform := range catalog.Platforms {
+		if jar := "ogcloud-" + platform.Integration + ".jar"; !strings.Contains(string(tasks), "/plugins/"+jar) {
+			t.Errorf("mise.toml's images:stage does not stage %s, which %s needs", jar, platform.Name)
+		}
 	}
 }
 

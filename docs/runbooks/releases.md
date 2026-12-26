@@ -34,8 +34,6 @@ Images and the chart are signed keyless with cosign by the publish workflow (D-0
    pushes the chart, signs the lists and the chart, and verifies every signature, SBOM and provenance.
 6. A real release, or a dry run, then asks once more, for the SDK: what is on Maven Central can never be taken back.
 
-Run `mise run test:upgrade` before merging the release pull request (D-0172).
-
 ## When a publish fails
 
 - **An outage** (a registry or a download answering with an error): rerun the failed jobs of the same Release run. Record

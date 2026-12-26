@@ -79,9 +79,6 @@ jobs:
               - "**/*.tsx"
               - "**/*.json"
               - "**/*.jsonc"
-              # Biome checks these too.
-              - "**/*.css"
-              - "**/*.html"
               - package.json
               - pnpm-lock.yaml
               - pnpm-workspace.yaml
@@ -154,6 +151,12 @@ jobs:
           # The chart's upgrade check renders the last release's chart, found by its tag.
           fetch-depth: 0
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      # Only the modules: with Go's build cache, tests against new container images could pass from memory.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/pkg/mod
+          key: go-modules-${{ hashFiles('data-plane/go.sum') }}
+          restore-keys: go-modules-
       - run: mise run check:go
 
   # helm lint and kubeconform for every value set of the chart (D-0148).
