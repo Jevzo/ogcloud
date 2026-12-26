@@ -59,12 +59,8 @@ class PermissionGroups(
         val moved = groups.delete(id)
         announcements.permissionGroup(actor, id, deleted = true)
         val fallback = groups.findDefault().value.id
-        moved
-            .filter {
-                sessions.get(
-                    it,
-                ) != null
-            }.forEach { announcements.playerRank(actor, PlayerRank(it, fallback, null)) }
+        val online = sessions.onlinePlayers()
+        announcements.playerRanks(actor, (moved intersect online).map { PlayerRank(it, fallback, null) })
     }
 
     fun setRank(
@@ -79,7 +75,7 @@ class PermissionGroups(
         players.find(playerUuid) ?: throw NoSuchElementException("Player $playerUuid was never seen")
         val rank = PlayerRank.assign(playerUuid, groupId, duration, clock.instant())
         players.updateRank(rank)
-        announcements.playerRank(actor, rank)
+        announcements.playerRanks(actor, listOf(rank))
         return rank
     }
 
