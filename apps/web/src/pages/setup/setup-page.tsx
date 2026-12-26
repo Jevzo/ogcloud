@@ -4,7 +4,15 @@ import {
   useSetupComplete,
   useSetupStatus,
 } from "@ogcloud/api-client/react";
-import { Button, CopyField, Input, Note } from "@ogcloud/ui";
+import {
+  Button,
+  CheckedField,
+  CheckedForm,
+  CopyField,
+  Input,
+  Note,
+  useCheck,
+} from "@ogcloud/ui";
 import { useNavigate } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import {
@@ -17,7 +25,6 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { signInFor } from "../../auth.ts";
-import { CheckedField, CheckedForm, useCheck } from "../../check.tsx";
 import { refusalOf, useFailureToast } from "../../errors.ts";
 import { HttpStatus, statusOf } from "../../http.ts";
 import { useSession } from "../../session-context.ts";

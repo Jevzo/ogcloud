@@ -1,7 +1,8 @@
-import { Button, Dialog } from "@ogcloud/ui";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Button } from "./button.tsx";
 import { CheckedFields, type Problems, useCheck } from "./check.tsx";
+import { Dialog } from "./dialog.tsx";
 
 interface ActionDialogProps {
   open: boolean;

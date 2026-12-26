@@ -1,7 +1,7 @@
 import type { RuntimeProfileView } from "@ogcloud/api-client";
+import { ActionDialog, useOnOpen } from "@ogcloud/ui";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActionDialog, useOnOpen } from "../../action-dialog.tsx";
 import type { PackChoice } from "./pack-import.ts";
 import { PackPicker } from "./pack-picker.tsx";
 

@@ -1,6 +1,5 @@
-import { Input } from "@ogcloud/ui";
+import { CheckedField, Input } from "@ogcloud/ui";
 import type { TFunction } from "i18next";
-import { CheckedField } from "../../check.tsx";
 
 const CODE_LENGTH = 6;
 

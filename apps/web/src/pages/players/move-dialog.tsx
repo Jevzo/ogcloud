@@ -1,9 +1,13 @@
 import { useServerList } from "@ogcloud/api-client/react";
-import { Combobox, Segmented } from "@ogcloud/ui";
+import {
+  ActionDialog,
+  CheckedField,
+  Combobox,
+  Segmented,
+  useOnOpen,
+} from "@ogcloud/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActionDialog, useOnOpen } from "../../action-dialog.tsx";
-import { CheckedField } from "../../check.tsx";
 import { useCan } from "../../permissions.ts";
 import { GroupSelectField } from "../groups/group-select-field.tsx";
 

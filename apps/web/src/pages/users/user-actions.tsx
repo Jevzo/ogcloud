@@ -6,7 +6,13 @@ import {
   useUserRevokeLogins,
   useUserUnlinkMinecraft,
 } from "@ogcloud/api-client/react";
-import { ConfirmDialog, type MenuItem, useToast } from "@ogcloud/ui";
+import {
+  ActionDialog,
+  ConfirmDialog,
+  type MenuItem,
+  useOnOpen,
+  useToast,
+} from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   KeyRound,
@@ -17,7 +23,6 @@ import {
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActionDialog, useOnOpen } from "../../action-dialog.tsx";
 import { useConfirmFailure, useFailureToast } from "../../errors.ts";
 import { usePendingAction } from "../../pending-action.ts";
 import { isOwner, useCan, useIsOwner, useMe } from "../../permissions.ts";

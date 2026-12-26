@@ -7,16 +7,17 @@ import {
   useRankSet,
 } from "@ogcloud/api-client/react";
 import {
+  ActionDialog,
   DateTimePicker,
   Field,
   PERMANENT,
   Select,
+  useOnOpen,
   useToast,
 } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActionDialog, useOnOpen } from "../../action-dialog.tsx";
 import { loadFailure, useFailureToast } from "../../errors.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { invalidatePaths } from "../../queries.ts";

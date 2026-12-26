@@ -1,8 +1,7 @@
-import { cn } from "@ogcloud/ui";
+import { BrandedPage, cn } from "@ogcloud/ui";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { BrandedPage } from "../../branded-page.tsx";
 
 /** A fresh install's setup, in the order it happens: before signing in, then as the new owner. */
 export const SETUP_STEPS = [

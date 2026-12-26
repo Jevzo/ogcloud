@@ -1,10 +1,16 @@
 import type { ConsoleCommandRequestTarget } from "@ogcloud/api-client";
 import { useCommandRun } from "@ogcloud/api-client/react";
-import { Input, Segmented, TypedName, useToast } from "@ogcloud/ui";
+import {
+  ActionDialog,
+  CheckedField,
+  Input,
+  Segmented,
+  TypedName,
+  useOnOpen,
+  useToast,
+} from "@ogcloud/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActionDialog, useOnOpen } from "../../action-dialog.tsx";
-import { CheckedField } from "../../check.tsx";
 import { useFailureToast } from "../../errors.ts";
 import { GroupSelectField } from "../groups/group-select-field.tsx";
 

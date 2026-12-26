@@ -11,9 +11,11 @@ import {
 } from "@ogcloud/api-client/react";
 import { meRenamePasskeyBodyLabelMax } from "@ogcloud/api-client/zod";
 import {
+  ActionDialog,
   Badge,
   Button,
   Card,
+  CheckedField,
   CopyField,
   Input,
   Loading,
@@ -30,9 +32,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { ActionDialog } from "../../action-dialog.tsx";
 import { Ago } from "../../ago.tsx";
-import { CheckedField } from "../../check.tsx";
 import { loadFailure, useFailureToast } from "../../errors.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { usePendingAction } from "../../pending-action.ts";

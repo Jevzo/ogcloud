@@ -4,12 +4,11 @@ import {
   useOverviewGet,
   useServerRequest,
 } from "@ogcloud/api-client/react";
-import { Note, useToast } from "@ogcloud/ui";
+import { ActionDialog, Note, useOnOpen, useToast } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { OctagonPause } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActionDialog, useOnOpen } from "../../action-dialog.tsx";
 import { useFailureToast } from "../../errors.ts";
 import { useCan } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";

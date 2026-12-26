@@ -8,22 +8,23 @@ import {
   useOauthClientList,
 } from "@ogcloud/api-client/react";
 import {
+  ActionDialog,
   Badge,
   Button,
   Card,
+  CheckedField,
   columnsFor,
   DataTable,
   EmptyState,
   Input,
   PageHeader,
+  useOnOpen,
 } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { AppWindow, ArrowUpRight, Bot, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActionDialog, useOnOpen } from "../../action-dialog.tsx";
-import { CheckedField } from "../../check.tsx";
 import { agoColumn, monoColumn, RECORD_LINK } from "../../columns.tsx";
 import { loadFailure, useFailureToast } from "../../errors.ts";
 import { useFormat } from "../../format.ts";

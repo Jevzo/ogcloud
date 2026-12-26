@@ -1,8 +1,13 @@
-import { ChatPreview, PreviewFrame, TagTextField } from "@ogcloud/ui";
+import {
+  ActionDialog,
+  ChatPreview,
+  CheckedField,
+  PreviewFrame,
+  TagTextField,
+  useOnOpen,
+} from "@ogcloud/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActionDialog, useOnOpen } from "../../action-dialog.tsx";
-import { CheckedField } from "../../check.tsx";
 import { textProblem, useTextPreview } from "../../texts.ts";
 
 interface KickMessageDialogProps {

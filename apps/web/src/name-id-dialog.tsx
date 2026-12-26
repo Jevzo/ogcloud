@@ -1,8 +1,12 @@
-import { Input, useToast } from "@ogcloud/ui";
+import {
+  ActionDialog,
+  CheckedField,
+  Input,
+  useOnOpen,
+  useToast,
+} from "@ogcloud/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActionDialog, useOnOpen } from "./action-dialog.tsx";
-import { CheckedField } from "./check.tsx";
 import { useFailureToast } from "./errors.ts";
 
 interface NameIdDialogProps {

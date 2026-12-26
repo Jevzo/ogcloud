@@ -1,10 +1,9 @@
 import { DesktopLogin } from "@ogcloud/auth";
-import { Button, Note } from "@ogcloud/ui";
+import { BrandedPage, Button, Note } from "@ogcloud/ui";
 import { CloudOff, LogIn, RotateCw, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { signIn } from "../auth.ts";
-import { BrandedPage } from "../branded-page.tsx";
 import { causeOf, refusalOf, technicalOf, useFailureToast } from "../errors.ts";
 import { useSession } from "../session-context.ts";
 

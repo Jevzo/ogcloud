@@ -1,6 +1,13 @@
 import type { LoginCsrf, LoginState, TotpSetup } from "@ogcloud/api-client";
 import { meRenamePasskeyBodyLabelMax } from "@ogcloud/api-client/zod";
-import { Button, CopyField, Field, Input, Note } from "@ogcloud/ui";
+import {
+  BrandedPage,
+  Button,
+  CopyField,
+  Field,
+  Input,
+  Note,
+} from "@ogcloud/ui";
 import {
   ArrowLeft,
   Fingerprint,
@@ -18,7 +25,6 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { BrandedPage } from "../branded-page.tsx";
 import { HttpStatus, statusOf } from "../http.ts";
 import { QrCode } from "../qr-code.tsx";
 import {

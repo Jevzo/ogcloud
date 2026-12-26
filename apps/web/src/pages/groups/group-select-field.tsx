@@ -1,6 +1,5 @@
-import { Select } from "@ogcloud/ui";
+import { CheckedField, Select } from "@ogcloud/ui";
 import { useTranslation } from "react-i18next";
-import { CheckedField } from "../../check.tsx";
 
 interface GroupSelectFieldProps {
   /** Its name in its dialog's problems. */

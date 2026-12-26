@@ -1,6 +1,7 @@
 import type { RuntimeProfileView } from "@ogcloud/api-client";
 import {
   Button,
+  CheckedField,
   FileButton,
   Input,
   Loading,
@@ -11,7 +12,6 @@ import {
 import { FileArchive, Package } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CheckedField } from "../../check.tsx";
 import { TYPING_PAUSE_MS, useDebounced } from "../../debounce.ts";
 import { loadFailure } from "../../errors.ts";
 import { useFormat } from "../../format.ts";
