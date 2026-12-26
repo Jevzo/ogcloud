@@ -346,7 +346,7 @@ func TestTheLoadBalancerTakesOnlyTheLimitsItIsGiven(t *testing.T) {
 func TestTheGoProgramsTakeTheirSettingsFromTheValues(t *testing.T) {
 	set := valuesFile(t, `
 gateway: {settings: {logLevel: debug, queueSize: 512, pushTimeout: 20m}}
-loadbalancer: {settings: {logLevel: warn, handshakeTimeout: 8s}, limits: {newBurst: 40}}
+loadbalancer: {settings: {logLevel: warn, handshakeTimeout: 8s, maxPacketBytes: 1048576}, limits: {newBurst: 40}}
 bootstrap: {logLevel: debug}
 backup:
   enabled: true
@@ -364,7 +364,7 @@ controller: {pods: {loaderLogLevel: debug}}
 			"OGCLOUD_LOG_LEVEL": "debug", "OGCLOUD_GATEWAY_QUEUE_SIZE": "512", "OGCLOUD_GATEWAY_PUSH_TIMEOUT": "20m",
 		}},
 		{"Deployment", "ogcloud-loadbalancer", map[string]string{
-			"OGCLOUD_LOG_LEVEL": "warn", "OGCLOUD_LB_HANDSHAKE_TIMEOUT": "8s", "OGCLOUD_LB_NEW_BURST": "40",
+			"OGCLOUD_LOG_LEVEL": "warn", "OGCLOUD_LB_HANDSHAKE_TIMEOUT": "8s", "OGCLOUD_LB_NEW_BURST": "40", "OGCLOUD_LB_MAX_PACKET_BYTES": "1048576",
 		}},
 		{"Job", "ogcloud-bootstrap-infisical", map[string]string{"OGCLOUD_LOG_LEVEL": "debug"}},
 		{"CronJob", "ogcloud-backup-templates", map[string]string{"OGCLOUD_LOG_LEVEL": "debug", "OGCLOUD_BACKUP_TIMEOUT": "4h"}},

@@ -270,14 +270,15 @@ readinessProbe:
 {{- end -}}
 
 {{/*
-A Go program's settings as variables, only those that are set, since each has a default of its own:
+A Go program's settings as variables, only those that are set, since each has a default of its own. A values file's
+numbers arrive as floats, which would show as 1.048576e+06:
 (dict "settings" .Values.gateway.settings "variables" (dict "logLevel" "OGCLOUD_LOG_LEVEL")).
 */}}
 {{- define "ogcloud.goSettings" -}}
 {{- range $key, $variable := .variables }}
 {{- with index $.settings $key }}
 - name: {{ $variable }}
-  value: {{ . | quote }}
+  value: {{ kindIs "float64" . | ternary (int64 .) . | quote }}
 {{- end }}
 {{- end }}
 {{- end -}}
