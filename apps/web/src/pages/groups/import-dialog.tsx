@@ -26,6 +26,7 @@ export function ImportDialog({
 }: ImportDialogProps) {
   const { t } = useTranslation("web");
   const [pack, setPack] = useState<PackChoice>();
+  const [loading, setLoading] = useState(false);
   useOnOpen(open, () => setPack(undefined));
   return (
     <ActionDialog
@@ -37,6 +38,7 @@ export function ImportDialog({
       problems={{
         pack: pack === undefined ? t("templates.import.pickPack") : undefined,
       }}
+      disabled={loading}
       busy={false}
       onSubmit={() => {
         if (pack === undefined) return;
@@ -45,7 +47,12 @@ export function ImportDialog({
       }}
     >
       {effect}
-      <PackPicker profile={profile} value={pack} onValueChange={setPack} />
+      <PackPicker
+        profile={profile}
+        value={pack}
+        onValueChange={setPack}
+        onLoadingChange={setLoading}
+      />
     </ActionDialog>
   );
 }
