@@ -33,6 +33,8 @@ async function start() {
   router.subscribe("onBeforeLoad", ({ pathChanged }) => {
     if (pathChanged) asked = false;
   });
+  // Its guards ask before unsaved edits are left, as with any other link.
+  window.ogcloudDesktop?.onVisit((page) => router.history.push(page));
   const queryClient = createQueryClient(() => {
     if (session === null || asked) return;
     asked = true;

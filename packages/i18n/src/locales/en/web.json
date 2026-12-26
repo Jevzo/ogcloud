@@ -1315,6 +1315,7 @@
       "offline": "Offline",
       "reconnecting": "Reconnecting"
     },
+    "networks": "All networks",
     "search": "Search",
     "signOut": "Sign out",
     "signOutFailed": "Signing out failed. Try again.",

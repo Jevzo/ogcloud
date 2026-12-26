@@ -1,7 +1,7 @@
 import type { MeView } from "@ogcloud/api-client";
 import { Menu } from "@ogcloud/ui";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronsUpDown, LogOut, UserRound } from "lucide-react";
+import { ChevronsUpDown, Layers, LogOut, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Initials } from "../avatar.tsx";
 import { useRoleNames } from "../pages/users/role-names.ts";
@@ -16,6 +16,7 @@ export function AccountMenu({ me }: AccountMenuProps) {
   const signOut = useSignOut();
   const navigate = useNavigate();
   const roles = useRoleNames();
+  const showNetworks = window.ogcloudDesktop?.showNetworks;
 
   return (
     <Menu
@@ -28,6 +29,17 @@ export function AccountMenu({ me }: AccountMenuProps) {
         </span>
       }
       groups={[
+        ...(showNetworks === undefined
+          ? []
+          : [
+              [
+                {
+                  label: t("shell.networks"),
+                  icon: Layers,
+                  onSelect: () => void showNetworks(),
+                },
+              ],
+            ]),
         [
           {
             label: t("shell.account"),

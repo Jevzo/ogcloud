@@ -18,6 +18,10 @@ export interface DesktopBridge {
    * itself. Gives back what ends the guard.
    */
   guardClose(guard: () => boolean): () => void;
+  /** Has the page go to one of its own, such as `/groups/lobby`, when a notification is clicked. Gives back what ends it. */
+  onVisit(visitor: (page: string) => void): () => void;
+  /** Shows the networks this app knows. */
+  showNetworks(): Promise<void>;
 }
 
 /** Why the app refused, as it crosses from Rust; a newer app may name a kind this page does not know. */

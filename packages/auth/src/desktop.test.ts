@@ -20,6 +20,8 @@ function loginOver(bridge: Partial<DesktopBridge>): DesktopLogin {
       signOut: missing,
       close: missing,
       guardClose: () => () => {},
+      onVisit: () => () => {},
+      showNetworks: missing,
       ...bridge,
     },
     ORIGIN,
