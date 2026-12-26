@@ -40,7 +40,10 @@ func Start(t *testing.T) string {
 		testcontainers.WithFiles(testcontainers.ContainerFile{
 			Reader: strings.NewReader(identities), ContainerFilePath: "/etc/seaweedfs/s3.json", FileMode: 0o644,
 		}),
-		testcontainers.WithCmd("server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json"),
+		// Every bucket gets seven volumes, and a disk takes only as many as fit at their full size: a gigabyte by default,
+		// which is too much for a CI runner with some fifteen buckets.
+		testcontainers.WithCmd("server", "-dir=/data", "-master.volumeSizeLimitMB=32", "-s3", "-s3.port=8333",
+			"-s3.config=/etc/seaweedfs/s3.json"),
 		testcontainers.WithExposedPorts(port),
 		testcontainers.WithWaitStrategy(wait.ForListeningPort(port)),
 	)
