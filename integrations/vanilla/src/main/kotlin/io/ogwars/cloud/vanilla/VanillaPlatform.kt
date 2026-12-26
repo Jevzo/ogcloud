@@ -98,5 +98,7 @@ private class VanillaWorld(
         get() = !level.noSave
         set(value) {
             level.noSave = !value
+            // An empty server pauses and saves only once as it does, which may have been just now.
+            if (value && level.server.playerCount == 0) level.server.execute { level.save(null, false, false) }
         }
 }

@@ -29,6 +29,7 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.mockk
+import io.mockk.verify
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -64,7 +65,7 @@ class ServerRuntimeTest {
     ) {
         var now = 0L
         val world = FakeWorld(true).also { platform.loadedWorlds += it }
-        val tasks = ManualScheduler()
+        val files = ManualScheduler()
         val stopping =
             ServerRuntime(
                 NodeIdentity("s-1", "smp", GroupType.STATIC, 50),
@@ -72,21 +73,23 @@ class ServerRuntimeTest {
                 queries,
                 messages,
                 StoredTexts(),
-                tasks.executor,
+                ManualScheduler().executor,
                 Runnable::run,
                 mockk(),
                 data,
+                files.executor,
                 { now },
             ) { FakeSession(it) }
         stopping.start()
         data.resolve(SaveHold.REQUEST_FILE).createParentDirectories().writeText("first")
 
-        tasks.runAll()
+        files.runAll()
         platform.tick()
         world.autoSave shouldBe false
 
         stopping.close()
         world.autoSave shouldBe true
+        verify { files.executor.shutdown() }
     }
 
     init {

@@ -13,9 +13,10 @@ import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerQuitEvent
+import org.bukkit.event.world.WorldUnloadEvent
 import java.util.logging.Logger
 
-/** The events every backend handles the same way: forwarded logins, joins and quits. */
+/** The events every backend handles the same way: forwarded logins, joins, quits and worlds that go. */
 class BackendListeners(
     private val runtime: ServerRuntime,
     private val tokens: ForwardingTokens,
@@ -65,4 +66,7 @@ class BackendListeners(
         runtime.left(event.player.uniqueId)
         tablist.remove(event.player)
     }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun onWorldUnload(event: WorldUnloadEvent) = runtime.unloading(BukkitWorld(event.world))
 }

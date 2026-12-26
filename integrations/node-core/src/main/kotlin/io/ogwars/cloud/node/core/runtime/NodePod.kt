@@ -20,8 +20,7 @@ class NodePod(
     val identity = NodeIdentity.fromEnvironment(environment)
     val messages = Messages.load()
     val texts = StoredTexts()
-    val scheduler: ScheduledExecutorService =
-        Executors.newSingleThreadScheduledExecutor { Thread(it, "ogcloud").apply { isDaemon = true } }
+    val scheduler: ScheduledExecutorService = daemonScheduler("ogcloud")
     val connection =
         GatewayConnection(NodeSettings.fromEnvironment(environment, nodeType, integrationVersion), scheduler)
 
@@ -38,3 +37,7 @@ class NodePod(
         scheduler.shutdown()
     }
 }
+
+/** One thread that keeps no server from ending. */
+internal fun daemonScheduler(name: String): ScheduledExecutorService =
+    Executors.newSingleThreadScheduledExecutor { Thread(it, name).apply { isDaemon = true } }

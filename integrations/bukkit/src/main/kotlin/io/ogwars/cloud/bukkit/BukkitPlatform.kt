@@ -84,7 +84,8 @@ class BukkitPlatform(
         }
 }
 
-private class BukkitWorld(
+/** On 1.8 the regular autosave ignores [autoSave]; only chunks that are unloaded wait for it. */
+internal data class BukkitWorld(
     private val world: World,
 ) : ServerWorld {
     override var autoSave: Boolean

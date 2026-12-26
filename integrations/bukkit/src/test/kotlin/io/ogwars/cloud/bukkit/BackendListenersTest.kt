@@ -26,6 +26,7 @@ import net.kyori.adventure.text.Component
 import org.bukkit.entity.Player
 import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerQuitEvent
+import org.bukkit.event.world.WorldUnloadEvent
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
@@ -154,6 +155,16 @@ class BackendListenersTest {
         steve.hasPermission("vip.fly") shouldBe true
         steve.hasPermission("vip.build") shouldBe false
         verify { runtime.joined(steve.uniqueId) }
+    }
+
+    @Test
+    fun `a world that is unloaded is saved, whatever reads the files`() {
+        server.pluginManager.registerEvents(listeners, MockBukkit.createMockPlugin())
+        val arena = server.addSimpleWorld("arena")
+
+        server.pluginManager.callEvent(WorldUnloadEvent(arena))
+
+        verify { runtime.unloading(BukkitWorld(arena)) }
     }
 
     @Test

@@ -283,8 +283,8 @@ class ProxyRuntime(
     ): Route = sending(player) { full, players -> router.route(destination, bypass(player), full, players) }
 
     override fun startTasks() {
-        every(SNAPSHOT, "player snapshot", ::snapshot)
-        every(SERVERS, "server refresh", ::refreshServers)
+        every(SNAPSHOT, "player snapshot", task = ::snapshot)
+        every(SERVERS, "server refresh", task = ::refreshServers)
     }
 
     override fun welcomed(welcome: Welcome) {

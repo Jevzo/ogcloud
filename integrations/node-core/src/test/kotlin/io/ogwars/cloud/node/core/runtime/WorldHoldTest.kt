@@ -10,6 +10,7 @@ import kotlin.io.path.createParentDirectories
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.exists
 import kotlin.io.path.readText
+import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
 
 class WorldHoldTest {
@@ -116,6 +117,29 @@ class WorldHoldTest {
         hold.close()
         platform.tick()
         overworld.autoSave shouldBe true
+    }
+
+    @Test
+    fun `a request nobody can read any more ends the hold`() {
+        held("first")
+        request().writeBytes(byteArrayOf(-1, -2))
+        hold.check()
+        overworld.autoSave shouldBe true
+    }
+
+    @Test
+    fun `a world that is unloaded meanwhile saves, and the others do not`() {
+        val arena = FakeWorld(true).also { platform.loadedWorlds += it }
+        hold.unloading(arena)
+        held("first")
+
+        hold.unloading(arena)
+        hold.unloading(lobby)
+
+        listOf(arena, overworld, lobby).map(FakeWorld::autoSave) shouldBe listOf(true, false, false)
+        arena.autoSave = false
+        hold.close()
+        arena.autoSave shouldBe false
     }
 
     @Test

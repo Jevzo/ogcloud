@@ -11,6 +11,7 @@ import io.ogwars.cloud.node.client.SessionListener
 import io.ogwars.cloud.node.core.state.Backend
 import io.ogwars.cloud.text.RichText
 import io.mockk.every
+import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.slot
 import java.util.UUID
@@ -75,6 +76,7 @@ class ManualScheduler {
                 tasks += task.captured
                 mockk<ScheduledFuture<*>>(relaxed = true)
             }
+            justRun { shutdown() }
         }
 
     fun runAll() = tasks.forEach(Runnable::run)

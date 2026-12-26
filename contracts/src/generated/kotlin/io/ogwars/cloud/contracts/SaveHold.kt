@@ -7,7 +7,7 @@ object SaveHold {
     const val REQUEST_FILE = ".ogcloud/hold"
     /** Behind the id when the server is to write its worlds out first. Regular saves take what it saved last, since writing a large world at once makes it stutter. */
     const val WRITE_FIRST = "write"
-    /** The server writes the request's id here once nothing writes the world any more. */
+    /** The server writes the request's id here once its worlds are not saved any more. Some files still are, such as the players', so a save reads again what changed meanwhile. */
     const val ANSWER_FILE = ".ogcloud/held"
     /** How long the server gives the writes under way before it answers. */
     const val SETTLE_SECONDS = 10

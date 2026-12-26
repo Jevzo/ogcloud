@@ -67,7 +67,7 @@ class ServerImagesSmokeTest {
                 server.execInContainer("cat", "/data/$VELOCITY_CONFIG").stdout shouldBe velocityToml
             } else {
                 refusesForgedLogins(server, profile)
-                keepsItsWorldStill(server, profile)
+                answersTheTemplateAgent(server, profile)
             }
         }
     }
@@ -94,10 +94,10 @@ class ServerImagesSmokeTest {
     }
 
     /**
-     * The template agent's request (D-0323): the server writes its world, stops saving and says so. Stopped before it may
-     * save again, it still writes its world a last time.
+     * The template agent's request (D-0323): the server writes its world and answers. Stopped before the request is gone, it
+     * still writes its world a last time. That nothing is written in between is not looked at here.
      */
-    private fun keepsItsWorldStill(
+    private fun answersTheTemplateAgent(
         server: GenericContainer<*>,
         profile: RuntimeProfile,
     ) {
