@@ -4,6 +4,7 @@
 //	codegen profiles -in contracts/runtime-profiles.yaml -go-out … -kotlin-out … -bake-out …
 //	codegen livestate -in contracts/livestate/keys.yaml -go-out … -kotlin-out … -kotlin-kinds-out …
 //	codegen constants -in contracts/pod-labels.yaml -go-package … -go-out … -kotlin-package … -kotlin-out …
+//	codegen schemas -in contracts/openapi/openapi.yaml -out … Schema:property,property …
 //	codegen plugins -in contracts/runtime-profiles.yaml   (bumps the bundle plugin pins, D-0082)
 //	codegen servers -in contracts/runtime-profiles.yaml   (bumps the server jar pins, D-0139)
 //	codegen bedrock -in contracts/runtime-profiles.yaml   (bumps the Geyser and Floodgate pins, D-0284)
@@ -19,6 +20,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/jevzo/ogcloud/data-plane/pkg/contracts/apischemas"
 	"github.com/jevzo/ogcloud/data-plane/pkg/contracts/constants"
 	"github.com/jevzo/ogcloud/data-plane/pkg/contracts/livestate"
 	"github.com/jevzo/ogcloud/data-plane/pkg/contracts/profiles"
@@ -42,7 +44,7 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: codegen <topics|profiles|livestate|constants|plugins|servers|bedrock> [flags]")
+		return errors.New("usage: codegen <topics|profiles|livestate|constants|schemas|plugins|servers|bedrock> [flags]")
 	}
 	switch args[0] {
 	case "topics":
@@ -53,6 +55,8 @@ func run(args []string) error {
 		return runLivestate(args[1:])
 	case "constants":
 		return runConstants(args[1:])
+	case "schemas":
+		return runSchemas(args[1:])
 	case "plugins":
 		return runPlugins(args[1:])
 	case "servers":
@@ -216,6 +220,37 @@ func runConstants(args []string) error {
 		return err
 	}
 	return write(*kotlinOut, constants.RenderKotlin(*kotlinPackage, *in, catalog))
+}
+
+// runSchemas cuts the schemas the desktop app reads out of the API's contract.
+func runSchemas(args []string) error {
+	flags := flag.NewFlagSet("schemas", flag.ContinueOnError)
+	in := flags.String("in", "", "path to openapi.yaml")
+	out := flags.String("out", "", "JSON Schema output file")
+	if err := flags.Parse(args); err != nil {
+		return fmt.Errorf("parse flags: %w", err)
+	}
+	if *in == "" || *out == "" || flags.NArg() == 0 {
+		return errors.New("schemas: -in, -out and at least one Schema:property,property are required")
+	}
+	picks := make([]apischemas.Pick, 0, flags.NArg())
+	for _, text := range flags.Args() {
+		pick, err := apischemas.ParsePick(text)
+		if err != nil {
+			return fmt.Errorf("schemas: %w", err)
+		}
+		picks = append(picks, pick)
+	}
+	//nolint:gosec // G304: the contract's path comes from the developer's own codegen invocation.
+	contract, err := os.ReadFile(*in)
+	if err != nil {
+		return fmt.Errorf("read %s: %w", *in, err)
+	}
+	schemas, err := apischemas.Render(contract, picks)
+	if err != nil {
+		return fmt.Errorf("%s: %w", *in, err)
+	}
+	return write(*out, schemas)
 }
 
 // load reads a contract file, then parses and validates it.

@@ -407,11 +407,19 @@ fi
 
 [tasks.gen]
 description = "Regenerate every generated source from contracts/"
-depends = ["gen:proto", "gen:profiles", "gen:topics", "gen:livestate", "gen:pod-labels", "gen:permission-nodes", "gen:kafka-keys", "gen:template-objects", "gen:pod-env", "gen:live-channels", "gen:node-errors", "gen:player-names", "gen:session-keepalive", "gen:save-hold", "gen:api-client", "gen:tokens"]
+depends = ["gen:proto", "gen:profiles", "gen:topics", "gen:livestate", "gen:pod-labels", "gen:permission-nodes", "gen:kafka-keys", "gen:template-objects", "gen:pod-env", "gen:live-channels", "gen:node-errors", "gen:player-names", "gen:session-keepalive", "gen:save-hold", "gen:api-client", "gen:desktop-api", "gen:tokens"]
 
 [tasks."gen:api-client"]
 description = "Generate the TypeScript API client from contracts/openapi/openapi.yaml (D-0163)"
 run = "pnpm --filter @ogcloud/api-client run generate"
+
+[tasks."gen:desktop-api"]
+description = "Cut what the desktop app reads of the API's answers out of contracts/openapi/openapi.yaml"
+run = """
+go run ./data-plane/pkg/cmd/codegen schemas -in contracts/openapi/openapi.yaml -out apps/desktop/src-tauri/contract.gen.json \
+  OverviewView:playersOnline,maxPlayers,maintenance,serversByState,problems ProblemView:kind Ticket:ticket \
+  JobEvent:state,message AlertEvent:subjectId,kind,attributes
+"""
 
 [tasks."gen:tokens"]
 description = "Generate the design tokens' stylesheet from packages/tokens (D-0231)"
@@ -479,7 +487,7 @@ depends = ["gen"]
 shell = "bash -c"
 run = """
 set -euo pipefail
-generated=(data-plane/pkg/gen data-plane/pkg/runtimeprofiles/catalog.gen.go images/docker-bake.json deploy/helm/ogcloud/templates/kafka/topics.gen.yaml data-plane/pkg/kafkatopics data-plane/pkg/valkeykeys data-plane/pkg/podlabels data-plane/pkg/permissionnodes data-plane/pkg/playernames data-plane/pkg/kafkakeys data-plane/pkg/templateobjects data-plane/pkg/podenv data-plane/pkg/livechannels data-plane/pkg/nodeerrors data-plane/pkg/sessionkeepalive data-plane/pkg/savehold contracts/src/generated control-plane/domain/src/generated control-plane/messaging/src/generated control-plane/livestate/src/generated control-plane/controller/src/generated packages/api-client/src/generated packages/tokens/src/generated)
+generated=(data-plane/pkg/gen data-plane/pkg/runtimeprofiles/catalog.gen.go images/docker-bake.json deploy/helm/ogcloud/templates/kafka/topics.gen.yaml data-plane/pkg/kafkatopics data-plane/pkg/valkeykeys data-plane/pkg/podlabels data-plane/pkg/permissionnodes data-plane/pkg/playernames data-plane/pkg/kafkakeys data-plane/pkg/templateobjects data-plane/pkg/podenv data-plane/pkg/livechannels data-plane/pkg/nodeerrors data-plane/pkg/sessionkeepalive data-plane/pkg/savehold contracts/src/generated control-plane/domain/src/generated control-plane/messaging/src/generated control-plane/livestate/src/generated control-plane/controller/src/generated packages/api-client/src/generated packages/tokens/src/generated apps/desktop/src-tauri/contract.gen.json)
 if [ -n "$(git status --porcelain --untracked-files=all -- "${generated[@]}")" ]; then
   git status --short -- "${generated[@]}"
   echo "Generated sources are out of date: run 'mise run gen' and commit the result." >&2

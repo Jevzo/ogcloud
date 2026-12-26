@@ -1,0 +1,100 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "AlertEvent": {
+      "properties": {
+        "attributes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "subjectId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "attributes",
+        "kind",
+        "subjectId"
+      ],
+      "type": "object"
+    },
+    "JobEvent": {
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "message",
+        "state"
+      ],
+      "type": "object"
+    },
+    "OverviewView": {
+      "properties": {
+        "maintenance": {
+          "type": "boolean"
+        },
+        "maxPlayers": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "playersOnline": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "problems": {
+          "items": {
+            "$ref": "#/definitions/ProblemView"
+          },
+          "type": "array"
+        },
+        "serversByState": {
+          "additionalProperties": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "maintenance",
+        "maxPlayers",
+        "playersOnline",
+        "problems",
+        "serversByState"
+      ],
+      "type": "object"
+    },
+    "ProblemView": {
+      "properties": {
+        "kind": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "Ticket": {
+      "properties": {
+        "ticket": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket"
+      ],
+      "type": "object"
+    }
+  }
+}
