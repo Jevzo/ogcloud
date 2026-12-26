@@ -1,0 +1,12 @@
+held,asked,granted
+ogcloud.admin.npc,ogcloud.admin.npc,true
+OgCloud.Admin.NPC,ogcloud.admin.npc,true
+ogcloud.admin.npc,OgCloud.Admin.NPC,true
+ogcloud.admin.*,ogcloud.admin.npc,true
+OgCloud.*,ogcloud.admin.npc,true
+*,ogcloud.admin.npc,true
+ogcloud.admin,ogcloud.admin.npc,false
+ogcloud.admin.npc.*,ogcloud.admin.npc,false
+ogcloud.adm.*,ogcloud.admin.npc,false
+ogcloud.admin.command,ogcloud.admin.npc,false
+ogcloud.admin.npc.edit,ogcloud.admin.npc,false

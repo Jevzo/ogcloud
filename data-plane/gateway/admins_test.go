@@ -1,29 +1,28 @@
 package gateway
 
 import (
+	"encoding/csv"
+	"os"
 	"testing"
 
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
 )
 
-// The same rule as GrantedNodesTest's in contracts/text (D-0326).
+// The cases are shared with contracts/text's GrantedNodes, which decides the same in game and in the API (D-0326).
 func TestARankGrantsItsNodes(t *testing.T) {
-	for _, test := range []struct {
-		held, asked string
-		want        bool
-	}{
-		{"ogcloud.admin.npc", "ogcloud.admin.npc", true},
-		{"OgCloud.Admin.NPC", "ogcloud.admin.npc", true},
-		{"ogcloud.admin.*", "ogcloud.admin.npc", true},
-		{"ogcloud.*", "ogcloud.admin.npc", true},
-		{"*", "ogcloud.admin.npc", true},
-		{"ogcloud.admin", "ogcloud.admin.npc", false},
-		{"ogcloud.admin.npc.*", "ogcloud.admin.npc", false},
-		{"ogcloud.adm.*", "ogcloud.admin.npc", false},
-		{"ogcloud.admin.command", "ogcloud.admin.npc", false},
-	} {
-		if got := grants(&nodev1.PermissionGroup{Permissions: []string{"lobby.fly", test.held}}, test.asked); got != test.want {
-			t.Errorf("%s grants %s: %v", test.held, test.asked, got)
+	file, err := os.Open("testdata/granted-nodes.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = file.Close() }()
+	cases, err := csv.NewReader(file).ReadAll()
+	if err != nil || len(cases) < 2 {
+		t.Fatalf("read %d cases: %v", len(cases), err)
+	}
+	for _, test := range cases[1:] {
+		held, asked, want := test[0], test[1], test[2] == "true"
+		if got := grants(&nodev1.PermissionGroup{Permissions: []string{"lobby.fly", held}}, asked); got != want {
+			t.Errorf("%s grants %s: %v", held, asked, got)
 		}
 	}
 }
