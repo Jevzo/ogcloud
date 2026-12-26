@@ -12,6 +12,7 @@ import io.kotest.matchers.collections.shouldNotContainAnyOf
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
+import java.time.Duration
 
 class RestartJobsTest {
     private val bedwars = group(id = "bedwars", maintenance = true)
@@ -130,6 +131,29 @@ class RestartJobsTest {
                     it == ServerState.REQUESTED
             }
         order shouldBe listOf(ServerState.REQUESTED, ServerState.STOPPED, ServerState.REQUESTED)
+    }
+
+    @Test
+    fun `a restart waits while a STATIC server saves its world and while its successor waits for that (D-0323)`() {
+        val smp = group(GroupType.STATIC, id = "smp", maintenance = true)
+        val j = JobsFixture(listOf(group(id = "lobby"), smp))
+        val old = j.running(smp)
+        val job = j.create(JobKinds.GROUP_RESTART, mapOf(JobKinds.GROUP_ID to "smp"))
+        val runner = j.runner(*j.restartHandlers())
+        while (j.f.state(old) != ServerState.STOPPING) runner.runOnce()
+
+        j.f.clock.advance(Duration.ofMinutes(11))
+        runner.runOnce()
+        j.settle()
+        repeat(3) { runner.runOnce() }
+        j.f.servers
+            .listByGroup(smp.id)
+            .map { it.value.state } shouldBe listOf(ServerState.REQUESTED)
+        j.f.clock.advance(j.f.properties.timeouts.untilRunning + Duration.ofMinutes(9))
+        runner.runOnce()
+
+        j.jobs.find(job)?.state shouldBe JobState.RUNNING
+        j.runToEnd(runner, job).state shouldBe JobState.SUCCEEDED
     }
 
     @Test

@@ -9,6 +9,7 @@ import io.ogwars.cloud.controller.leader.LeaderService
 import io.ogwars.cloud.controller.leader.forEachGuarded
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.problem.PlatformProblem
 import io.ogwars.cloud.domain.server.LifecyclePolicy
 import io.ogwars.cloud.domain.server.OverdueAction
@@ -185,8 +186,8 @@ class DeadlineSweeper(
         server: Server,
         reason: String,
     ) {
+        if (takesItsTime(server)) return
         val stopping = server.state == ServerState.STOPPING
-        if (stopping && stillStopping(server)) return
         val cause =
             when (server.state) {
                 ServerState.REQUESTED -> refusals.of(server.groupId)
@@ -199,6 +200,27 @@ class DeadlineSweeper(
     }
 
     private fun podOf(server: Server): Pod? = pods.listOf(server.groupId).find { it.metadata.name == server.podName }
+
+    /** What large worlds make last longer than any deadline, and what ends by itself (D-0323). */
+    private fun takesItsTime(server: Server): Boolean =
+        when (server.state) {
+            ServerState.STOPPING -> {
+                stillStopping(server)
+            }
+
+            ServerState.REQUESTED -> {
+                pods.volumeHolder(server) != null
+            }
+
+            ServerState.PREPARING -> {
+                server.groupType == GroupType.STATIC &&
+                    podOf(server)?.let(PodObservation::isLoading) == true
+            }
+
+            else -> {
+                false
+            }
+        }
 
     /**
      * Force would cut off the push of a STATIC server (D-0320), so a pod keeps the grace Kubernetes gave it, and one

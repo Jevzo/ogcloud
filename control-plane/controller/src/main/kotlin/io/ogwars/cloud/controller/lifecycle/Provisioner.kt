@@ -60,7 +60,7 @@ class Provisioner(
             if (server.groupId in refused) continue
             if (started.getOrDefault(server.groupId, 0) >= limits.maxPreparingPerGroup) continue
             val group = groupCache.getOrPut(server.groupId) { groups.find(server.groupId)?.value }
-            if (!startable(server, group) || group == null || waitsForVolume(server, group)) continue
+            if (!startable(server, group) || group == null || waitsForVolume(server)) continue
             try {
                 provision(server, group, settings)
                 refusals.taken(group.id)
@@ -105,14 +105,9 @@ class Provisioner(
         return breaker.status(group.id) == CrashLoopStatus.Healthy
     }
 
-    /** The volume of a STATIC group is for one pod; an earlier one may still save its world, or lack its record. */
-    private fun waitsForVolume(
-        server: Server,
-        group: Group,
-    ): Boolean {
-        if (group.type != GroupType.STATIC) return false
-        val holder = pods.listOf(group.id).find { it.metadata.name != server.podName } ?: return false
-        if (refusals.refused(group.id, "pod ${holder.metadata.name} still uses its volume")) {
+    private fun waitsForVolume(server: Server): Boolean {
+        val holder = pods.volumeHolder(server) ?: return false
+        if (refusals.refused(server.groupId, "pod ${holder.metadata.name} still uses its volume")) {
             log.info("Server {} waits until pod {} has left its volume", server.id, holder.metadata.name)
         }
         return true

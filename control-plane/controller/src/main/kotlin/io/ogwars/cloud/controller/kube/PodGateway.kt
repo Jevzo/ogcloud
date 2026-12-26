@@ -2,6 +2,8 @@ package io.ogwars.cloud.controller.kube
 
 import io.ogwars.cloud.controller.config.PodProperties
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.group.GroupType
+import io.ogwars.cloud.domain.server.Server
 import io.fabric8.kubernetes.api.model.PersistentVolumeClaim
 import io.fabric8.kubernetes.api.model.Pod
 import io.fabric8.kubernetes.client.KubernetesClient
@@ -51,6 +53,17 @@ interface PodGateway {
 
     /** The group's pods, terminating ones included, read fresh like [list]. */
     fun listOf(groupId: GroupId): List<Pod>
+
+    /**
+     * Another pod that still uses the volume of a STATIC group's [server]. The volume is for one pod, and an earlier one
+     * may still save its world, or lack its record.
+     */
+    fun volumeHolder(server: Server): Pod? =
+        if (server.groupType == GroupType.STATIC) {
+            listOf(server.groupId).find { it.metadata.name != server.podName }
+        } else {
+            null
+        }
 
     /** The names of the nodes that take no new pods, because somebody is about to empty them. */
     fun cordonedNodes(): Set<String>

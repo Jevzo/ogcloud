@@ -298,6 +298,10 @@ controller:
     # STATIC servers' volumes; Hetzner volumes are at least 10 GB (D-0047).
     staticStorageSize: 10Gi
     staticStorageClass: ""
+    # How often a running STATIC server's files are saved, only what changed (D-0323); 0s for never.
+    staticSaveInterval: 30m
+    # How long a STATIC server may take to stop and save what changed since then.
+    staticTerminationGracePeriod: 10m
     # The tainted game node pool on Hetzner (D-0047): nodeLabel, nodeLabelValue, taintKey, taintValue.
     gamePool: null
     # What the template loader and the agent of servers started from now on log: debug, info, warn or error.

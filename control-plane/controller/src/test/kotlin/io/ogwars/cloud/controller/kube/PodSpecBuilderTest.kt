@@ -19,6 +19,7 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
+import java.time.Duration
 
 class PodSpecBuilderTest {
     private val builder = PodSpecBuilder(HETZNER, BedrockProperties())
@@ -49,6 +50,24 @@ class PodSpecBuilderTest {
             snapshot("pvc-static"),
             yaml(builder.staticVolumeClaim(group(GroupType.STATIC, id = "smp"))),
         )
+    }
+
+    @Test
+    fun `background saves can be turned off, and only STATIC servers get them and more time to stop (D-0323)`() {
+        fun saveInterval(pod: Pod) =
+            pod.spec.initContainers
+                .single { it.name == PodLayout.AGENT_CONTAINER }
+                .env
+                .find { it.name == PodEnv.SAVE_INTERVAL }
+                ?.value
+
+        val never = PodSpecBuilder(HETZNER.copy(staticSaveInterval = Duration.ZERO), BedrockProperties())
+
+        saveInterval(build(GroupType.STATIC, "smp")) shouldBe "1800s"
+        saveInterval(build(GroupType.STATIC, "smp", with = never)) shouldBe null
+        saveInterval(build(GroupType.DYNAMIC, "bedwars")) shouldBe null
+        GroupType.entries.associateWith { build(it, "g").spec.terminationGracePeriodSeconds } shouldBe
+            mapOf(GroupType.PROXY to 90L, GroupType.DYNAMIC to 90L, GroupType.STATIC to 600L)
     }
 
     @Test

@@ -350,7 +350,7 @@ backup:
   enabled: true
   s3: {endpoint: https://hel1.example.com, bucket: backups}
   templates: {settings: {logLevel: debug, timeout: 4h}}
-controller: {pods: {loaderLogLevel: debug}}
+controller: {pods: {loaderLogLevel: debug, staticSaveInterval: 0s, staticTerminationGracePeriod: 1h}}
 `)
 	objects := render(t, minikubeValues, set)
 
@@ -375,8 +375,10 @@ controller: {pods: {loaderLogLevel: debug}}
 		}
 	}
 	config := str(objects.find(t, "ConfigMap", "ogcloud-controller"), "data", "application.yaml")
-	if !strings.Contains(config, "loader-log-level: debug") {
-		t.Errorf("the controller starts loaders with another log level:\n%s", config)
+	for _, setting := range []string{"loader-log-level: debug", "static-save-interval: 0s", "static-termination-grace-period: 1h"} {
+		if !strings.Contains(config, setting) {
+			t.Errorf("the controller's config lacks %q:\n%s", setting, config)
+		}
 	}
 }
 

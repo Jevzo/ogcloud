@@ -26,6 +26,7 @@ import io.fabric8.kubernetes.api.model.Volume
 import io.fabric8.kubernetes.api.model.VolumeBuilder
 import io.fabric8.kubernetes.api.model.VolumeMount
 import io.fabric8.kubernetes.api.model.VolumeMountBuilder
+import java.time.Duration
 
 /**
  * Turns a server into its pod: pure, so every field is covered by snapshot tests. Game pods hold no infrastructure
@@ -59,7 +60,7 @@ class PodSpecBuilder(
             .withAutomountServiceAccountToken(false)
             .withEnableServiceLinks(false)
             .withPriorityClassName(priorityClass(group, defaultGroupId))
-            .withTerminationGracePeriodSeconds(settings.terminationGracePeriod.seconds)
+            .withTerminationGracePeriodSeconds(settings.gracePeriod(group.type).seconds)
             .withNewSecurityContext()
             .withRunAsNonRoot(true)
             .withRunAsUser(IMAGE_UID)
@@ -245,15 +246,25 @@ class PodSpecBuilder(
             .withEnv(
                 loaderEnv(server) +
                     EnvVar(PodEnv.PUSH_ON_SHUTDOWN, (server.groupType == GroupType.STATIC).toString(), null) +
-                    EnvVar(PodEnv.PUSH_TIMEOUT, "${settings.pushTimeout.toSeconds()}s", null),
+                    seconds(PodEnv.PUSH_TIMEOUT, settings.pushTimeout(server.groupType)) +
+                    listOfNotNull(saveInterval(server)),
             ).withResources(SIDECAR_RESOURCES)
             .withSecurityContext(restricted())
             .withVolumeMounts(
                 mount(DATA_VOLUME, PodLayout.DATA_PATH),
-                // Push archives are built here before the upload.
-                mount(TMP_VOLUME, PodLayout.TMP_PATH),
                 mount(GATEWAY_TOKEN_VOLUME, PodLayout.GATEWAY_TOKEN_PATH, readOnly = true),
             ).build()
+
+    /** Only STATIC servers are saved while they run (D-0323); an unset interval means never. */
+    private fun saveInterval(server: Server): EnvVar? =
+        settings.staticSaveInterval
+            .takeIf { server.groupType == GroupType.STATIC && !it.isZero }
+            ?.let { seconds(PodEnv.SAVE_INTERVAL, it) }
+
+    private fun seconds(
+        name: String,
+        duration: Duration,
+    ) = EnvVar(name, "${duration.toSeconds()}s", null)
 
     private fun volumes(group: Group): List<Volume> {
         val data =
@@ -316,7 +327,9 @@ class PodSpecBuilder(
             .build()
 
     private fun loaderEnv(server: Server): List<EnvVar> =
-        identityEnv(server) + EnvVar(PodEnv.LOADER_LOG_LEVEL, settings.loaderLogLevel, null)
+        identityEnv(server) +
+            EnvVar(PodEnv.LOADER_LOG_LEVEL, settings.loaderLogLevel, null) +
+            EnvVar(GO_MEMORY_LIMIT, SIDECAR_HEAP, null)
 
     private fun identityEnv(server: Server): List<EnvVar> =
         listOf(
@@ -384,10 +397,14 @@ class PodSpecBuilder(
         private const val PROBE_PERIOD_SECONDS = 5
         private const val SECRET_FILE_MODE = 0b100_100_000 // 0440: readable by the server's group only
 
+        // Go's own variable. Several parts of a world are in memory at once, and Go takes more than it needs unless told.
+        private const val GO_MEMORY_LIMIT = "GOMEMLIMIT"
+        private const val SIDECAR_HEAP = "200MiB"
+
         private val SIDECAR_RESOURCES =
             ResourceRequirementsBuilder()
                 .withRequests<String, Quantity>(mapOf("memory" to Quantity("64Mi"), "cpu" to Quantity("50m")))
-                .withLimits<String, Quantity>(mapOf("memory" to Quantity("128Mi")))
+                .withLimits<String, Quantity>(mapOf("memory" to Quantity("256Mi")))
                 .build()
     }
 }

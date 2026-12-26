@@ -32,8 +32,9 @@ import (
 const (
 	component  = "template-loader"
 	proxyGroup = "PROXY"
-	// The controller ends a server that prepares for too long much earlier, and that is no crash of the server's (D-0324).
-	loadTimeout = time.Hour
+	// A world whose volume was lost may take hours. The controller ends other servers that prepare for too long much
+	// earlier, and that is no crash of the server's (D-0324).
+	loadTimeout = 6 * time.Hour
 	dataDir     = "/data"
 	// Only for an agent whose controller does not say yet: below the grace period all of them had then.
 	pushTimeout     = 80 * time.Second

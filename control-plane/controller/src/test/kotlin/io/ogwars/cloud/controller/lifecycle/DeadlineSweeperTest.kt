@@ -1,14 +1,19 @@
 package io.ogwars.cloud.controller.lifecycle
 
 import io.ogwars.cloud.controller.kube.PodGateway
+import io.ogwars.cloud.controller.kube.PodLayout
 import io.ogwars.cloud.domain.audit.Actor
+import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.problem.PlatformProblem
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.server.TransferTarget
+import io.fabric8.kubernetes.api.model.ContainerState
+import io.fabric8.kubernetes.api.model.ContainerStateBuilder
 import io.fabric8.kubernetes.api.model.PodBuilder
 import io.fabric8.kubernetes.api.model.PodStatusBuilder
 import io.kotest.assertions.throwables.shouldThrow
@@ -17,6 +22,7 @@ import io.kotest.matchers.shouldBe
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.time.Duration
 import java.time.Instant
@@ -24,7 +30,8 @@ import java.util.UUID
 
 class DeadlineSweeperTest {
     private val bedwars = group(id = "bedwars", drainTimeout = Duration.ofSeconds(60))
-    private val f = LifecycleFixture(listOf(group(id = "lobby"), bedwars))
+    private val smp = group(GroupType.STATIC, id = "smp")
+    private val f = LifecycleFixture(listOf(group(id = "lobby"), bedwars, smp))
     private val heartbeat = f.properties.timeouts.heartbeat
     private val sweeper = sweeper()
 
@@ -33,7 +40,7 @@ class DeadlineSweeperTest {
         val id = f.request(bedwars)
         f.lifecycle.podCreated(id)
         val server = f.server(id)
-        val pod = f.builder.pod(server, bedwars, checkNotNull(RuntimeProfile.find(bedwars.profileId)), bedwars.id)
+        val pod = f.builder.pod(server, bedwars, profileOf(bedwars), bedwars.id)
         pod.status =
             PodStatusBuilder()
                 .addNewCondition()
@@ -307,6 +314,57 @@ class DeadlineSweeperTest {
     }
 
     @Test
+    fun `a STATIC server waits as long as an earlier one saves its world to the volume (D-0323)`() {
+        val id = f.request(smp)
+        val earlier = f.builder.pod(server(smp), smp, profileOf(smp), smp.id)
+        f.pods.create(earlier)
+        f.clock.advance(Duration.ofMinutes(9))
+
+        sweeper.runOnce()
+        f.state(id) shouldBe ServerState.REQUESTED
+
+        f.pods.delete(earlier.metadata.name)
+        sweeper.runOnce()
+        f.state(id) shouldBe null
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = GroupType::class, names = ["STATIC", "DYNAMIC"])
+    fun `only a STATIC server's files may take longer than its deadline, since they are kept (D-0323)`(
+        type: GroupType,
+    ) {
+        val group = if (type == GroupType.STATIC) smp else bedwars
+        val id = f.request(group)
+        f.lifecycle.podCreated(id)
+        val pod = f.builder.pod(f.server(id), group, profileOf(group), group.id)
+        pod.status = loaderIs(ContainerStateBuilder().withNewRunning().endRunning().build())
+        f.pods.create(pod)
+        f.clock.advance(Duration.ofHours(1))
+
+        sweeper.runOnce()
+        f.state(id) shouldBe ServerState.PREPARING.takeIf { type == GroupType.STATIC }
+
+        pod.status =
+            loaderIs(
+                ContainerStateBuilder()
+                    .withNewWaiting()
+                    .withReason("ErrImagePull")
+                    .endWaiting()
+                    .build(),
+            )
+        sweeper.runOnce()
+        f.state(id) shouldBe null
+    }
+
+    private fun loaderIs(state: ContainerState) =
+        PodStatusBuilder()
+            .addNewInitContainerStatus()
+            .withName(PodLayout.LOADER_CONTAINER)
+            .withState(state)
+            .endInitContainerStatus()
+            .build()
+
+    @Test
     fun `a server whose end was interrupted is forgotten and its pod left to finish`() {
         val id = running(players = 0)
         val record = checkNotNull(f.servers.get(id))
@@ -387,6 +445,11 @@ class DeadlineSweeperTest {
         f.clock,
         SimpleMeterRegistry(),
     )
+
+    private fun profileOf(group: Group) = checkNotNull(RuntimeProfile.find(group.profileId))
+
+    private fun server(group: Group) =
+        Server(UUID.randomUUID(), group.id, group.type, group.profileId, ServerState.RUNNING, f.clock.instant())
 
     private fun beat(id: UUID) = f.lifecycle.heartbeat(id, players = 20, maxPlayers = 50, at = f.clock.instant())
 

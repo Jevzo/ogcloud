@@ -113,6 +113,9 @@ sealed interface PodObservation {
             }
         }
 
+        /** Whether the template loader is at work, which gives up by itself. */
+        fun isLoading(pod: Pod): Boolean = sidecar(pod, PodLayout.LOADER_CONTAINER)?.running != null
+
         private fun sidecar(
             pod: Pod,
             name: String,
