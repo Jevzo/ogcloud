@@ -163,7 +163,9 @@ class KafkaComponents(
     private val failed: (FailedAttempt) -> Unit = ::logFailedAttempt,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
-    private val outages = dependencies + OutageDetector { it is IOException || it is RetriableException }
+    private val outages =
+        dependencies +
+            OutageDetector { (it is IOException && it !is InvalidProtocolBufferException) || it is RetriableException }
 
     fun template(): KafkaTemplate<String, ByteArray> {
         val properties =
@@ -305,10 +307,16 @@ class KafkaComponents(
         }
     }
 
-    /** What a store refuses today it refuses tomorrow, and one such record must not hold up its partition. */
+    /**
+     * What a store refuses today it refuses tomorrow, and a damaged record stays damaged; one such record must not hold
+     * up its partition.
+     */
     private fun isAboutTheData(error: Throwable?): Boolean =
         generateSequence(error) { it.cause }
-            .any { it is IllegalArgumentException || it is DataIntegrityViolationException }
+            .any {
+                it is IllegalArgumentException || it is DataIntegrityViolationException ||
+                    it is InvalidProtocolBufferException
+            }
 
     private fun marked(thrown: Exception): Exception =
         if (outages.isOutage(thrown)) {

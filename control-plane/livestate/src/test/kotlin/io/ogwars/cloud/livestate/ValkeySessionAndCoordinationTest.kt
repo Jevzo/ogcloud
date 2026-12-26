@@ -97,12 +97,30 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
         valkey.sync().ttl(ValkeyKeys.sessionName("Alice")) shouldBeInRange 60L..ValkeyKeys.SESSION_TTL.seconds
     }
 
+    private fun damageSession(player: UUID) {
+        valkey.sync().hset(ValkeyKeys.session(player), ValkeyKeys.FIELD_DATA, byteArrayOf(0x0a, 0x7f, 0x01))
+    }
+
     @Test
     fun `an unreadable session is skipped instead of breaking the list`() {
         listOf(session(alice, "Alice"), session(bob, "Bob")).forEach(sessions::put)
-        valkey.sync().hset(ValkeyKeys.session(alice), ValkeyKeys.FIELD_DATA, byteArrayOf(0x0a, 0x7f, 0x01))
+        damageSession(alice)
 
         sessions.listOnline(after = null, limit = 10).map { it.playerUuid } shouldContainExactly listOf(bob)
+    }
+
+    @Test
+    fun `an unreadable session counts as none and makes room for a new one`() {
+        sessions.put(session(alice, "Alice"))
+        damageSession(alice)
+
+        sessions.get(alice) shouldBe null
+        sessions.onlinePlayers() shouldBe emptySet()
+        sessions.createIfAbsent(session(alice, "Alice")) shouldBe true
+        damageSession(alice)
+        sessions.createIfAbsent(session(alice, "Alice")) shouldBe false
+        sessions.put(session(alice, "Alice")) shouldBe null
+        sessions.get(alice)?.value shouldBe session(alice, "Alice")
     }
 
     @Test

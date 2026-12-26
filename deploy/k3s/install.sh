@@ -29,7 +29,8 @@ diagnose() {
 }
 finish() {
   local status=$?
-  # They hold the seed, which must not outlive bootstrap's import (D-0188).
+  # They hold the seed, which must not outlive bootstrap's import (D-0188). Only seed.yaml stays: nothing else has the
+  # password for Infisical's UI.
   rm -f "$work"/render.tfstate* "$work/manifest.yaml" "$work/cloudflare-seed.yaml"
   if [ "$status" -ne 0 ]; then
     diagnose

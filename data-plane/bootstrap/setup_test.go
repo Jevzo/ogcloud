@@ -51,6 +51,8 @@ type fixture struct {
 	writtenAfterPublish atomic.Bool
 	// Runs once, before the seed's hash is written to Infisical.
 	onSeedWrite func()
+	// onBootstrap runs once, while Infisical's one-time bootstrap is being answered.
+	onBootstrap func()
 }
 
 func TestSetupBootstrapsOnceRevokesTheAdminAndNeverOverwrites(t *testing.T) {
@@ -263,18 +265,8 @@ func TestAFirstRunToldToStopStillRevokesTheAdminAndImportsASeedAppliedMeanwhile(
 		"CLOUDFLARE_API_TOKEN": "cf-1",
 	})
 	ctx, stop := context.WithCancel(context.Background())
-	setup := f.setup()
-	reads := 0
-	setup.ReadFile = func(name string) ([]byte, error) {
-		// Its own token is read once to check that it is there, and again for the first login as the new identity.
-		if name == f.config.Infisical.ServiceAccountTokenFile {
-			if reads++; reads == 2 {
-				stop()
-			}
-		}
-		return os.ReadFile(name)
-	}
-	if err := setup.Run(ctx); !errors.Is(err, context.Canceled) {
+	f.onBootstrap = stop
+	if err := f.setup().Run(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatalf("a run told to stop: %v", err)
 	}
 	if left, ok := f.state(t)[statePendingRevocation]; ok {
@@ -329,6 +321,10 @@ func newFixture(t *testing.T) *fixture {
 			}
 			http.Error(w, `{"message":"login failed"}`, status)
 			return
+		}
+		if act := f.onBootstrap; act != nil && strings.HasSuffix(r.URL.Path, "/admin/bootstrap") {
+			f.onBootstrap = nil
+			act()
 		}
 		if act := f.onSeedWrite; act != nil && r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/"+seedHashName) {
 			f.onSeedWrite = nil

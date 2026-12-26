@@ -212,8 +212,11 @@ class Autoscaler {
         return players.toDouble() / (servers * group.scaling.playersPerServer)
     }
 
-    private companion object {
-        /** A group that asks for hundreds of servers gets them over several rounds, not in one burst. */
+    companion object {
+        /**
+         * A group that asks for hundreds of servers gets them over several rounds, not in one burst; a full round starts
+         * no cooldown, so the next one goes on.
+         */
         const val MAX_AT_ONCE = 50
     }
 }

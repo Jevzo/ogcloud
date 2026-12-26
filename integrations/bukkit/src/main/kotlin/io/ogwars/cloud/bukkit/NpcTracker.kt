@@ -32,7 +32,7 @@ class NpcTracker(
     NpcPlaces {
     private val seen = ConcurrentHashMap<UUID, NpcLocation>()
 
-    /** Follows the players whose teleports and respawns no event reports. */
+    /** Follows the players whose moves no event reports, like those who ride. */
     fun start() =
         line.watchPlayers { player ->
             val at = player.location

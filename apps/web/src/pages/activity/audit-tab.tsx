@@ -4,6 +4,7 @@ import {
   useLogAuditHook,
 } from "@ogcloud/api-client/react";
 import {
+  Combobox,
   columnsFor,
   DataTable,
   DateTimePicker,
@@ -16,7 +17,7 @@ import { ScrollText } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
-import { useActionName } from "../../audit-action.ts";
+import { useActionName, useActionOptions } from "../../audit-action.ts";
 import { agoColumn, monoColumn } from "../../columns.tsx";
 import { TYPING_PAUSE_MS, useDebounced } from "../../debounce.ts";
 import { DetailRow, Details } from "../../details.tsx";
@@ -66,6 +67,7 @@ export function AuditTab() {
   const { t } = useTranslation("web");
   const fetchAudit = useLogAuditHook();
   const nameOf = useActionName();
+  const actions = useActionOptions();
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [from, setFrom] = useState<Date | null>(null);
   const [until, setUntil] = useState<Date | null>(null);
@@ -161,7 +163,15 @@ export function AuditTab() {
         }
       >
         {textFilter("actor", "flex-1")}
-        {textFilter("action", "flex-[1.5]")}
+        <div className="min-w-0 flex-[1.5] basis-0">
+          <Combobox
+            aria-label={t("activity.audit.filter.action")}
+            options={actions}
+            value={filters.action === "" ? undefined : filters.action}
+            onValueChange={set("action")}
+            placeholder={t("activity.audit.filter.action")}
+          />
+        </div>
         {textFilter("targetType", "flex-1")}
         {textFilter("targetId", "flex-1")}
         {timeFilter("from", from, setFrom)}

@@ -250,7 +250,7 @@
       "empty": "Nothing matches",
       "emptyDescription": "Changes are kept for 90 days by default; loosen the filters to see more.",
       "filter": {
-        "action": "Action, such as kill",
+        "action": "Action",
         "actor": "Who",
         "from": "From",
         "targetId": "Target id",
@@ -557,7 +557,8 @@
       "memoryMinimum": "{{profile}} needs at least {{minimum}}",
       "memoryRequest": "At most the memory limit",
       "mostServers": "At least the fewest servers, {{fewest}}",
-      "scaleDown": "Below {{up}}%, the share that scales up"
+      "scaleDown": "Below {{up}}%, the share that scales up",
+      "threshold": "At most one decimal, such as 82.5"
     },
     "starting": "+{{count}} starting",
     "status": {

@@ -5,6 +5,7 @@ import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.contracts.node.v1.ResolveLoginResponse
 import io.ogwars.cloud.controller.consume.PlayerActivityHandler
 import io.ogwars.cloud.controller.readmodel.ReadModelMessages
+import io.ogwars.cloud.controller.readmodel.writeProfile
 import io.ogwars.cloud.domain.permission.PermissionGroup
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.player.Player
@@ -12,7 +13,6 @@ import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.NetworkSettingsStore
 import io.ogwars.cloud.domain.store.PermissionGroupStore
 import io.ogwars.cloud.domain.store.PlayerStore
-import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.store.ReadModelStore
 import io.ogwars.cloud.domain.store.SessionStore
 import org.springframework.stereotype.Component
@@ -124,29 +124,10 @@ class LoginResolver(
         } else if (!sessions.createIfAbsent(session)) {
             return null
         }
-        return writeProfile(ReadModelMessages.playerProfile(player.copy(rank = player.rank.copy(groupId = group.id))))
-    }
-
-    /**
-     * A rank may change between this login's read and its session. Whoever changes one writes the profile before looking
-     * for a session, so either they find this one, or their newer profile is found here and counts.
-     */
-    private fun writeProfile(read: PlayerProfile): PlayerProfile {
-        repeat(MAX_ATTEMPTS) {
-            val stored = readModels.get(ReadModelKind.PLAYER_PROFILE, read.playerUuid)
-            val newer = stored?.let(PlayerProfile::parseFrom)?.takeIf { it.version > read.version }
-            if (newer != null) return newer.also(::adoptRank)
-            if (readModels.replace(
-                    ReadModelKind.PLAYER_PROFILE,
-                    read.playerUuid,
-                    stored,
-                    read.toByteArray(),
-                )
-            ) {
-                return read
-            }
-        }
-        throw IllegalStateException("The profile of ${read.playerUuid} kept changing")
+        val read = ReadModelMessages.playerProfile(player.copy(rank = player.rank.copy(groupId = group.id)))
+        // A rank may change between this login's read and its session. Whoever changes one writes the profile before
+        // looking for a session, so either they find this one, or their newer profile stands and counts here.
+        return readModels.writeProfile(read).also { if (it.version > read.version) adoptRank(it) }
     }
 
     private fun adoptRank(profile: PlayerProfile) {

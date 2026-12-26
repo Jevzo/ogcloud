@@ -45,6 +45,7 @@ export function DetailFallback({
   const gone = missing || statusOf(query.error) === HttpStatus.NOT_FOUND;
   return (
     <EmptyState
+      wholePage
       icon={icon}
       title={gone ? goneTitle : failedTitle}
       description={gone ? goneDescription : messageOf(query.error, t)}

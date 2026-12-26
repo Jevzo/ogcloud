@@ -26,6 +26,11 @@ internal class LegacyLine(
         to: Location,
     ) = global { player.teleport(to) }
 
+    override fun watchPlayers(task: (Player) -> Unit) {
+        val everyone = Runnable { plugin.server.onlinePlayers.forEach(task) }
+        plugin.server.scheduler.runTaskTimer(plugin, everyone, BukkitLine.WATCH_TICKS, BukkitLine.WATCH_TICKS)
+    }
+
     override fun send(
         to: CommandSender,
         text: RichText,
