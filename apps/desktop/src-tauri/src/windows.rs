@@ -200,7 +200,7 @@ pub fn open_network(app: &AppHandle, network: &Network, page: Option<&str>) -> t
         move |event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
-                window.state::<Hub>().set_quitting(false);
+                window.state::<Hub>().set_ending(None);
                 close(&window);
             }
         }
@@ -250,7 +250,7 @@ pub fn retitle(app: &AppHandle, network: &Network) -> tauri::Result<()> {
 
 /// Closes a network's window without asking its page.
 pub fn destroy(app: &AppHandle, network: Uuid) -> tauri::Result<()> {
-    app.state::<Hub>().set_quitting(false);
+    app.state::<Hub>().set_ending(None);
     match app.get_webview_window(&label(network)) {
         Some(window) => window.destroy(),
         None => Ok(()),

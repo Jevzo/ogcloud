@@ -42,10 +42,20 @@ export interface Settings {
 
 export interface AllSettings extends Settings {
   startsWithComputer: boolean;
+  /** The app's own. */
+  version: string;
 }
+
+/** A newer version of the app, and how far putting it in is (src-tauri/src/updates.rs). */
+export type Offer = { version: string } & (
+  | { state: "ready" | "fetching" }
+  | { state: "failed"; reason: string }
+);
 
 /** Named in src-tauri/src/lookout.rs. */
 const NETWORKS_CHANGED = "networks-changed";
+/** Named in src-tauri/src/updates.rs. */
+const UPDATE_CHANGED = "update-changed";
 
 /** What the app's own pages ask of its Rust side (src-tauri/src/commands.rs); a refusal comes as a `DesktopRefusal`. */
 export const app = {
@@ -66,7 +76,11 @@ export const app = {
     invoke<void>("change_settings", { settings }),
   startWithComputer: (on: boolean) =>
     invoke<void>("start_with_computer", { on }),
+  newerVersion: () => invoke<Offer | null>("newer_version"),
+  update: () => invoke<void>("update"),
   /** Calls back whenever a network or how it stands has changed. Gives back what ends that. */
   onNetworksChanged: (changed: () => void) =>
     listen(NETWORKS_CHANGED, () => changed()),
+  onUpdateChanged: (changed: () => void) =>
+    listen(UPDATE_CHANGED, () => changed()),
 };

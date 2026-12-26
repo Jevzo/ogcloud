@@ -39,7 +39,20 @@ const TROUBLED: Image<'_> = if cfg!(target_os = "macos") {
 
 /// What the menu shows now, so that only a change draws it again.
 #[derive(Default)]
-struct Shown(Mutex<Vec<Entry>>);
+struct Shown(Mutex<Contents>);
+
+#[derive(Default, Eq, PartialEq)]
+struct Contents {
+    entries: Vec<Entry>,
+    /// The newer version there is.
+    update: Option<String>,
+}
+
+impl Contents {
+    fn troubled(&self) -> bool {
+        self.entries.iter().any(|entry| entry.troubled)
+    }
+}
 
 /// One network in the menu.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -110,7 +123,7 @@ impl Entry {
 /// Puts the icon into the tray. Without one the app still works, but does not run on unseen.
 pub fn set_up(app: &AppHandle) -> tauri::Result<()> {
     app.manage(Shown::default());
-    let menu = menu(app, &[])?;
+    let menu = menu(app, &Contents::default())?;
     TrayIconBuilder::with_id(TRAY)
         .icon_templated(CALM)
         .menu(&menu)
@@ -154,29 +167,29 @@ fn draw(app: &AppHandle) -> tauri::Result<()> {
         return Ok(());
     };
     let hub = app.state::<Hub>();
-    let entries: Vec<_> = hub
-        .standings()
-        .iter()
-        .map(|(network, standing)| Entry::new(network, standing, &hub.texts))
-        .collect();
+    let entry = |(network, standing): &(_, _)| Entry::new(network, standing, &hub.texts);
+    let contents = Contents {
+        entries: hub.standings().iter().map(entry).collect(),
+        update: hub.updates.version(),
+    };
     let shown = app.state::<Shown>();
     let mut shown = lock(&shown.0);
-    if *shown == entries {
+    if *shown == contents {
         return Ok(());
     }
-    tray.set_menu(Some(menu(app, &entries)?))?;
-    tray.set_tooltip(Some(tooltip(&entries)))?;
-    let troubled = |entries: &[Entry]| entries.iter().any(|entry| entry.troubled);
-    if troubled(&shown) != troubled(&entries) {
-        let icon = if troubled(&entries) { TROUBLED } else { CALM };
+    tray.set_menu(Some(menu(app, &contents)?))?;
+    tray.set_tooltip(Some(tooltip(&contents.entries)))?;
+    if shown.troubled() != contents.troubled() {
+        let icon = if contents.troubled() { TROUBLED } else { CALM };
         tray.set_icon_templated(Some(icon))?;
     }
-    *shown = entries;
+    *shown = contents;
     Ok(())
 }
 
 /// A single network stands in the menu itself, several have a submenu each.
-fn menu(app: &AppHandle, entries: &[Entry]) -> tauri::Result<Menu<Wry>> {
+fn menu(app: &AppHandle, contents: &Contents) -> tauri::Result<Menu<Wry>> {
+    let entries = contents.entries.as_slice();
     let hub = app.state::<Hub>();
     let texts = hub.texts.tray();
     let menu = Menu::new(app)?;
@@ -201,6 +214,9 @@ fn menu(app: &AppHandle, entries: &[Entry]) -> tauri::Result<Menu<Wry>> {
     menu.append(&Choice::Networks.item(app, &texts.networks, None)?)?;
     menu.append(&Choice::Settings.item(app, &texts.settings, None)?)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
+    if let Some(version) = &contents.update {
+        menu.append(&Choice::Update.item(app, &texts.update(version), None)?)?;
+    }
     menu.append(&Choice::Quit.item(app, &texts.quit, None)?)?;
     Ok(menu)
 }

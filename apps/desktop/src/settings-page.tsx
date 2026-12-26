@@ -74,6 +74,9 @@ function ComputerCard() {
             void change(app.changeSettings({ keepRunning }))
           }
         />
+        <p className="text-meta text-text-3">
+          {t("settings.version", { version: settings.version })}
+        </p>
       </div>
     </Card>
   );

@@ -1,9 +1,6 @@
 use std::{
     collections::HashMap,
-    sync::{
-        Arc, Mutex, MutexGuard, PoisonError,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::SystemTime,
 };
 
@@ -13,10 +10,12 @@ use crate::{
     auth::{AnswerPages, Session, Vault},
     lookout::Lookout,
     networks::{Network, Networks, NetworksError},
+    quit::Ending,
     refusal::Refusal,
     settings::Settings,
     stored::Stored,
     texts::Texts,
+    updates::Updates,
     watch::Standing,
 };
 
@@ -27,9 +26,10 @@ pub struct Hub {
     sessions: Mutex<HashMap<Uuid, Arc<Session>>>,
     /// The page a network's window goes to once its dashboard answers.
     destinations: Mutex<HashMap<Uuid, String>>,
-    quitting: AtomicBool,
+    ending: Mutex<Option<Ending>>,
     vault: Arc<dyn Vault>,
     pub lookout: Lookout,
+    pub updates: Updates,
     pub texts: Texts,
     pub answers: AnswerPages,
 }
@@ -46,9 +46,10 @@ impl Hub {
             settings: Mutex::new(settings),
             sessions: Mutex::default(),
             destinations: Mutex::default(),
-            quitting: AtomicBool::new(false),
+            ending: Mutex::default(),
             vault,
             lookout: Lookout::default(),
+            updates: Updates::default(),
             answers: texts.answer_pages(),
             texts,
         }
@@ -73,13 +74,14 @@ impl Hub {
         lock(&self.destinations).remove(&network)
     }
 
-    /// Whether the app ends as soon as the windows that ask somebody something are closed. Whatever else closes one ends that.
-    pub fn is_quitting(&self) -> bool {
-        self.quitting.load(Ordering::SeqCst)
+    /// Why the app ends as soon as the windows that ask somebody something are closed, if it does. Whatever else closes one
+    /// calls that off.
+    pub fn ending(&self) -> Option<Ending> {
+        *lock(&self.ending)
     }
 
-    pub fn set_quitting(&self, quitting: bool) {
-        self.quitting.store(quitting, Ordering::SeqCst);
+    pub fn set_ending(&self, ending: Option<Ending>) {
+        *lock(&self.ending) = ending;
     }
 
     /// The list of networks, locked for as long as it is held.

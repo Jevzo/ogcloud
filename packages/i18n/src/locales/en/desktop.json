@@ -55,7 +55,8 @@
     "jobFailed": "A job failed: {{message}}",
     "lost": "No answer for a minute. OgCloud keeps trying.",
     "problem": "{{problem}}.",
-    "signedOut": "You are signed out. OgCloud watches it again once you sign in."
+    "signedOut": "You are signed out. OgCloud watches it again once you sign in.",
+    "update": "Version {{version}} is here."
   },
   "refusals": {
     "failed": "The network had a problem answering. Try again in a moment.",
@@ -84,7 +85,8 @@
     },
     "startWithComputer": "Start with this computer",
     "startWithComputerHint": "It starts without a window.",
-    "title": "Settings"
+    "title": "Settings",
+    "version": "Version {{version}}"
   },
   "standing": {
     "connecting": "Connecting",
@@ -103,6 +105,14 @@
     "notifications": "Notifications",
     "open": "Open dashboard",
     "quit": "Quit OgCloud",
-    "settings": "Settings"
+    "settings": "Settings",
+    "update": "Update to {{version}}"
+  },
+  "update": {
+    "failed": "Version {{version}} was not installed: {{reason}}",
+    "fetching": "Version {{version}} is on its way.",
+    "ready": "Version {{version}} is here. OgCloud restarts to install it.",
+    "retry": "Try again",
+    "start": "Update"
   }
 }

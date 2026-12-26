@@ -5,8 +5,9 @@ use crate::{
     hub::Hub,
     lookout,
     notices::Wishes,
-    quit::quit,
+    quit::{Ending, end},
     refusal::Refusal,
+    updates::update,
     windows::{self, OwnPage},
 };
 
@@ -21,6 +22,7 @@ pub enum Choice {
     Notifications(Uuid),
     Networks,
     Settings,
+    Update,
     Quit,
 }
 
@@ -33,6 +35,7 @@ impl Choice {
             Self::Notifications(network) => format!("notifications:{network}"),
             Self::Networks => "networks".to_owned(),
             Self::Settings => "settings".to_owned(),
+            Self::Update => "update".to_owned(),
             Self::Quit => "quit".to_owned(),
         }
     }
@@ -42,6 +45,7 @@ impl Choice {
         match id {
             "networks" => return Some(Self::Networks),
             "settings" => return Some(Self::Settings),
+            "update" => return Some(Self::Update),
             "quit" => return Some(Self::Quit),
             _ => {}
         }
@@ -90,7 +94,11 @@ fn follow(app: &AppHandle, choice: Choice) -> Result<(), Refusal> {
         }
         Choice::Networks => windows::show_own(app, OwnPage::Networks)?,
         Choice::Settings => windows::show_own(app, OwnPage::Settings)?,
-        Choice::Quit => quit(app),
+        Choice::Update => {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move { update(&app).await });
+        }
+        Choice::Quit => end(app, Ending::Quit),
     }
     Ok(())
 }
@@ -108,6 +116,7 @@ mod tests {
             Choice::Notifications(id),
             Choice::Networks,
             Choice::Settings,
+            Choice::Update,
             Choice::Quit,
         ] {
             assert_eq!(Choice::of(&choice.id()), Some(choice));

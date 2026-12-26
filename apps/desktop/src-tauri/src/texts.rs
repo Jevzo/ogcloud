@@ -57,6 +57,7 @@ struct NoticeTexts {
     lost: String,
     problem: String,
     signed_out: String,
+    update: String,
 }
 
 #[derive(Deserialize)]
@@ -96,6 +97,13 @@ pub struct TrayTexts {
     pub open: String,
     pub quit: String,
     pub settings: String,
+    update: String,
+}
+
+impl TrayTexts {
+    pub fn update(&self, version: &str) -> String {
+        filled(&self.update, &[("version", version)])
+    }
 }
 
 #[derive(Deserialize)]
@@ -175,6 +183,10 @@ impl Texts {
             Notice::Downloaded(file) => filled(&texts.downloaded, &[("file", file)]),
             Notice::DownloadFailed(file) => filled(&texts.download_failed, &[("file", file)]),
         }
+    }
+
+    pub fn update_notice(&self, version: &str) -> String {
+        filled(&self.own.notices.update, &[("version", version)])
     }
 
     fn alert(&self, alert: &AlertEvent) -> String {

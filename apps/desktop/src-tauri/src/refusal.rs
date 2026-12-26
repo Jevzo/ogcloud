@@ -42,15 +42,9 @@ enum Kind {
 
 impl Refusal {
     fn new(kind: Kind, error: &dyn Error) -> Self {
-        let mut message = error.to_string();
-        let mut cause = error.source();
-        while let Some(deeper) = cause {
-            message = format!("{message}: {deeper}");
-            cause = deeper.source();
-        }
         Self {
             kind,
-            message,
+            message: explained(error),
             path: None,
             status: None,
         }
@@ -63,6 +57,17 @@ impl Refusal {
             ..self
         }
     }
+}
+
+/// An error with everything that caused it.
+pub fn explained(error: &dyn Error) -> String {
+    let mut message = error.to_string();
+    let mut cause = error.source();
+    while let Some(deeper) = cause {
+        message = format!("{message}: {deeper}");
+        cause = deeper.source();
+    }
+    message
 }
 
 impl From<AuthError> for Refusal {

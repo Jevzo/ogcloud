@@ -19,7 +19,7 @@ use crate::{
     hub::{Hub, lock},
     notices::Notice,
     refusal::Refusal,
-    windows,
+    windows::{self, OwnPage},
 };
 
 /// A click on an older notification only does nothing.
@@ -36,6 +36,8 @@ struct Shown {
 enum Click {
     Network(Uuid, Option<String>),
     File(PathBuf),
+    /// To where an update can be put in.
+    Networks,
 }
 
 pub fn set_up(app: &AppHandle) -> Result<(), tauri_plugin_notification::Error> {
@@ -79,15 +81,23 @@ pub fn tell_download(app: &AppHandle, id: Uuid, file: PathBuf, complete: bool) {
     }
 }
 
+pub fn tell_update(app: &AppHandle, version: &str) {
+    let text = app.state::<Hub>().texts.update_notice(version);
+    put(app, &app.package_info().name, &text, Click::Networks);
+}
+
 fn show(app: &AppHandle, id: Uuid, notice: &Notice, click: Click) {
     let hub = app.state::<Hub>();
     // One that was removed meanwhile has nothing to say any more.
     let Ok(network) = hub.network(id) else {
         return;
     };
-    if !network.wishes.include(notice) {
-        return;
+    if network.wishes.include(notice) {
+        put(app, &network.name, &hub.texts.notice(notice), click);
     }
+}
+
+fn put(app: &AppHandle, title: &str, text: &str, click: Click) {
     let shown = app.state::<Shown>();
     let number = shown.last.fetch_add(1, Ordering::Relaxed);
     let mut clicks = lock(&shown.clicks);
@@ -97,8 +107,7 @@ fn show(app: &AppHandle, id: Uuid, notice: &Notice, click: Click) {
     }
     drop(clicks);
     let notification = app.notification().builder().id(number);
-    let text = hub.texts.notice(notice);
-    if let Err(error) = notification.title(&network.name).body(text).show() {
+    if let Err(error) = notification.title(title).body(text).show() {
         log::warn!("A notification was not shown: {error}");
     }
 }
@@ -110,5 +119,6 @@ fn follow(app: &AppHandle, click: Click) -> Result<(), Refusal> {
             Ok(windows::open_network(app, &network, page.as_deref())?)
         }
         Click::File(file) => Ok(app.opener().reveal_item_in_dir(file)?),
+        Click::Networks => Ok(windows::show_own(app, OwnPage::Networks)?),
     }
 }

@@ -14,6 +14,8 @@
     "allow-settings",
     "allow-change-settings",
     "allow-start-with-computer",
+    "allow-newer-version",
+    "allow-update",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

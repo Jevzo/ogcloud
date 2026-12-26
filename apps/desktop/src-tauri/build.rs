@@ -20,6 +20,8 @@ const COMMANDS: &[&str] = &[
     "settings",
     "change_settings",
     "start_with_computer",
+    "newer_version",
+    "update",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

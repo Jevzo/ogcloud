@@ -25,6 +25,8 @@ tauri-plugin-log = "2.10.2"
 tauri-plugin-notification = "2.8.1"
 tauri-plugin-opener = "2.7.3"
 tauri-plugin-single-instance = "2.5.5"
+# Its TLS and proxies are reqwest's above; its own feature would bring a second TLS library.
+tauri-plugin-updater = { version = "2.14.1", default-features = false }
 tauri-plugin-window-state = "2.5.1"
 thiserror = "2.0.24"
 tokio = { version = "1.55.0", features = ["io-util", "macros", "net", "rt", "sync", "time"] }

@@ -26,6 +26,7 @@ mod settings;
 mod stored;
 mod texts;
 mod tray;
+mod updates;
 pub mod watch;
 mod windows;
 
@@ -55,6 +56,7 @@ pub fn run() -> tauri::Result<()> {
         .plugin(logging::plugin())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_autostart::Builder::new()
                 .arg(IN_BACKGROUND)
@@ -82,6 +84,8 @@ pub fn run() -> tauri::Result<()> {
             commands::settings,
             commands::change_settings,
             commands::start_with_computer,
+            commands::newer_version,
+            commands::update,
         ])
         // The tray's menu and the menu bar alike.
         .on_menu_event(|app, event| choice::chosen(app, event.id().as_ref()))
@@ -92,6 +96,7 @@ pub fn run() -> tauri::Result<()> {
 }
 
 fn set_up(app: &mut App) -> Result<(), Box<dyn Error>> {
+    log::info!("OgCloud {} starts", app.package_info().version);
     let folder = app.path().app_config_dir()?;
     let networks = Networks::open(folder.join("networks.json"))?;
     let known = networks.all().to_vec();
@@ -108,6 +113,7 @@ fn set_up(app: &mut App) -> Result<(), Box<dyn Error>> {
     }
     lookout::start_all(&app, &known);
     lookout::show_changes(&app);
+    tauri::async_runtime::spawn(updates::look_out(app.clone()));
     if starts_unseen(&app) {
         log::info!("Started without a window");
         return Ok(());
@@ -129,14 +135,18 @@ fn stays_unseen(app: &AppHandle) -> bool {
 
 fn go_on(app: &AppHandle, event: RunEvent) {
     match event {
-        // The last window has closed; quitting comes with a code.
+        // The last window has closed; whatever ends the app on purpose comes with a code.
         RunEvent::ExitRequested {
             code: None, api, ..
         } if stays_unseen(app) => api.prevent_exit(),
         RunEvent::WindowEvent {
             event: WindowEvent::Destroyed,
             ..
-        } if app.state::<Hub>().is_quitting() => quit::quit(app),
+        } => {
+            if let Some(ending) = app.state::<Hub>().ending() {
+                quit::end(app, ending);
+            }
+        }
         // Somebody clicked the app in the Dock.
         #[cfg(target_os = "macos")]
         RunEvent::Reopen {

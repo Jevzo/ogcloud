@@ -18,6 +18,7 @@ use crate::{
     refusal::Refusal,
     settings::Settings,
     texts::Glance,
+    updates::{self, Offer},
     windows::{self, OwnPage},
 };
 
@@ -168,6 +169,8 @@ pub struct AllSettings {
     #[serde(flatten)]
     settings: Settings,
     starts_with_computer: bool,
+    /// The app's own.
+    version: String,
 }
 
 #[tauri::command]
@@ -175,6 +178,7 @@ pub fn settings(app: AppHandle, hub: State<'_, Hub>) -> Answer<AllSettings> {
     Ok(AllSettings {
         settings: *hub.settings().value(),
         starts_with_computer: app.autolaunch().is_enabled()?,
+        version: app.package_info().version.to_string(),
     })
 }
 
@@ -191,4 +195,15 @@ pub fn start_with_computer(app: AppHandle, on: bool) -> Answer<()> {
     } else {
         autolaunch.disable()
     }?)
+}
+
+#[tauri::command]
+pub fn newer_version(hub: State<'_, Hub>) -> Option<Offer> {
+    hub.updates.offer()
+}
+
+/// Puts the newer version in; how that goes shows in `newer_version`.
+#[tauri::command]
+pub async fn update(app: AppHandle) {
+    updates::update(&app).await;
 }
