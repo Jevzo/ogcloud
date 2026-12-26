@@ -154,12 +154,14 @@ class OtherJobsTest {
         val old = j.running(proxy, players = 1)
         val infisical = FakeTokenSource(mutableListOf("old-token"))
         val job = j.create(JobKinds.FORWARDING_ROTATE)
-        val runner = j.runner(j.rotation(infisical), BundleRolloutJob(j.f.groupStore, j.roll))
+        val rotation = j.rotation(infisical)
+        val runner = j.runner(rotation, BundleRolloutJob(j.f.groupStore, j.roll))
         repeat(50) {
             runner.runOnce()
             j.settle()
             j.f.clock.advance(Duration.ofMinutes(5))
         }
+        RollingGroups(j.jobs, listOf(rotation)).current() shouldBe emptySet()
 
         j.jobs.find(job)?.state shouldBe JobState.RUNNING
         j.jobs.find(job)?.message shouldBe "waiting for the last players to leave ${j.f.server(old).displayName}"

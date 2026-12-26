@@ -264,6 +264,31 @@ class RestartJobsTest {
             ?.state shouldBe ServerState.RUNNING
     }
 
+    @Test
+    fun `a restart gives up as soon as the group is paused`() {
+        val j = JobsFixture(listOf(group(id = "lobby"), bedwars))
+        val old = j.running(bedwars)
+        val job = j.create(JobKinds.GROUP_RESTART, mapOf(JobKinds.GROUP_ID to "bedwars"))
+        val runner = j.runner(*j.restartHandlers())
+        while (j.jobs
+                .find(job)
+                ?.message
+                .orEmpty()
+                .contains("replacement")
+                .not()
+        ) {
+            runner.runOnce()
+        }
+
+        j.f.failures.pause(bedwars.id)
+        runner.runOnce()
+
+        val done = j.jobs.find(job)
+        done?.state shouldBe JobState.FAILED
+        done?.message.orEmpty() shouldContain "the group is paused"
+        j.f.state(old) shouldBe ServerState.RUNNING
+    }
+
     /** On Hetzner a replacement may have to wait for a new node first (D-0302). */
     @Test
     fun `a replacement gets as long to start as any server`() {
