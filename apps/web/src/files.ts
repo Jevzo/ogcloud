@@ -1,6 +1,6 @@
 import { ApiError, problemIn } from "@ogcloud/api-client";
 import { type ApiConnection, callOptions } from "@ogcloud/api-client/react";
-import { send, Unreachable } from "./http.ts";
+import { Unreachable } from "./http.ts";
 
 /**
  * Sends a file as a request body and reports how much went out; fetch cannot report upload progress, so this uses
@@ -50,22 +50,9 @@ export async function uploadWithProgress<T>(
   });
 }
 
-/** Fetches a file the API serves only to signed-in callers and hands it to the browser as a download. */
-export async function downloadFile(
-  connection: ApiConnection,
-  path: string,
-  filename: string,
-): Promise<void> {
-  const call = await callOptions(connection);
-  const response = await send(`${call.origin ?? ""}${path}`, {
-    headers:
-      call.token === undefined ? {} : { Authorization: `Bearer ${call.token}` },
-  });
-  if (!response.ok) {
-    const text = await response.text();
-    throw new ApiError("GET", path, response.status, problemIn(text), text);
-  }
-  saveBlob(await response.blob(), filename);
+/** Lets the browser download what [url] answers, with its own progress; the API names the file. */
+export function openDownload(url: string): void {
+  clickLink(url, "");
 }
 
 /** Saves data as an indented JSON file, such as a privacy export (D-0107). */
@@ -81,9 +68,14 @@ const REVOKE_AFTER_MS = 60_000;
 
 function saveBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
+  clickLink(url, filename);
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS);
+}
+
+// As a download even an answer that turns out to be an error leaves the page where it is.
+function clickLink(url: string, filename: string): void {
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
   link.click();
-  setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS);
 }

@@ -61,6 +61,8 @@ type OneTimeKind string
 const (
 	// Lets an EventSource, which cannot send headers, open the live-update stream (D-0105).
 	OneTimeSseTicket OneTimeKind = "sse-ticket"
+	// Lets the browser download a template by itself, without the headers of an API call (D-0331).
+	OneTimeTemplateDownload OneTimeKind = "template-download"
 	// A code shown in game that links a web user to a Minecraft account (D-0106).
 	OneTimeLinkCode OneTimeKind = "link-code"
 )

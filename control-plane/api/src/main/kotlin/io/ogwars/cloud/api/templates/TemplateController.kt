@@ -2,8 +2,13 @@ package io.ogwars.cloud.api.templates
 
 import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
+import io.ogwars.cloud.api.audit.NotAudited
+import io.ogwars.cloud.api.web.Anonymous
 import io.ogwars.cloud.api.web.Requires
+import io.ogwars.cloud.api.web.Ticket
+import io.ogwars.cloud.api.web.Tickets
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.store.OneTimeKind
 import io.ogwars.cloud.domain.template.TemplateSource
 import io.ogwars.cloud.domain.template.TemplateVersion
 import io.ogwars.cloud.domain.user.ApiPermission
@@ -13,6 +18,7 @@ import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
+import org.springframework.security.access.AccessDeniedException
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -20,6 +26,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.time.Instant
@@ -49,6 +56,7 @@ private fun TemplateVersion.toView(activeId: UUID?) =
 @RequestMapping("/api/v1/groups/{groupId}/templates")
 class TemplateController(
     private val templates: Templates,
+    private val tickets: Tickets,
     private val actors: CurrentActor,
     private val notes: AuditNotes,
 ) {
@@ -82,11 +90,17 @@ class TemplateController(
         @PathVariable groupId: String,
         @PathVariable versionId: UUID,
         response: HttpServletResponse,
-    ) {
-        response.contentType = GZIP
-        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"$groupId-$versionId.tar.gz\"")
-        templates.download(GroupId(groupId), versionId, response.outputStream)
-    }
+    ) = templates.send(templates.version(GroupId(groupId), versionId), response)
+
+    /** Lets a browser download the archive by itself through `/api/v1/template-downloads`, once and within 30 seconds. */
+    @Requires(ApiPermission.TEMPLATES_READ)
+    @NotAudited
+    @PostMapping("/{versionId}/download-ticket")
+    fun downloadTicket(
+        @PathVariable groupId: String,
+        @PathVariable versionId: UUID,
+    ): Ticket =
+        tickets.issue(OneTimeKind.TEMPLATE_DOWNLOAD, templates.version(GroupId(groupId), versionId).id.toString())
 
     /** Promotes a version, or rolls back to an older one (D-0042). */
     @Requires(ApiPermission.TEMPLATES_WRITE)
@@ -106,10 +120,42 @@ class TemplateController(
         @PathVariable groupId: String,
         @PathVariable versionId: UUID,
     ) = templates.delete(GroupId(groupId), versionId)
+}
 
-    private companion object {
-        const val GZIP = "application/gzip"
+/** Downloads a browser starts by itself; it sends no headers, so the ticket is its permission (D-0331). */
+@RestController
+@RequestMapping("/api/v1/template-downloads")
+class TemplateDownloadController(
+    private val templates: Templates,
+    private val tickets: Tickets,
+) {
+    @Anonymous
+    @GetMapping(produces = [GZIP])
+    fun get(
+        @RequestParam ticket: String,
+        response: HttpServletResponse,
+    ) {
+        val versionId =
+            tickets.redeem(OneTimeKind.TEMPLATE_DOWNLOAD, ticket)
+                ?: throw AccessDeniedException("The ticket was used or has expired")
+        templates.send(templates.version(UUID.fromString(versionId)), response)
     }
+}
+
+private const val GZIP = "application/gzip"
+
+private fun Templates.send(
+    version: TemplateVersion,
+    response: HttpServletResponse,
+) {
+    response.contentType = GZIP
+    // With the size the browser shows how far the download is.
+    response.setContentLengthLong(version.sizeBytes)
+    response.setHeader(
+        HttpHeaders.CONTENT_DISPOSITION,
+        "attachment; filename=\"${version.groupId}-${version.id}.tar.gz\"",
+    )
+    download(version, response.outputStream)
 }
 
 /** A template version in an audit entry whose target is the group. */

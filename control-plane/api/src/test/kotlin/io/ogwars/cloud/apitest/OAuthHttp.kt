@@ -377,14 +377,15 @@ class OAuthHttp(
         )
     }
 
+    /** Without a [token], as a browser that downloads by itself. */
     fun download(
         path: String,
-        token: String,
+        token: String?,
     ): HttpResponse<ByteArray> =
         http.send(
             HttpRequest
                 .newBuilder(uri(path))
-                .header("Authorization", "Bearer $token")
+                .apply { token?.let { header("Authorization", "Bearer $it") } }
                 .GET()
                 .build(),
             HttpResponse.BodyHandlers.ofByteArray(),

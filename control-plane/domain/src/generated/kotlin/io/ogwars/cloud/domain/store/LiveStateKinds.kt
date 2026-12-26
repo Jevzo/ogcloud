@@ -29,6 +29,8 @@ enum class OneTimeKind(
 ) {
     /** Lets an EventSource, which cannot send headers, open the live-update stream (D-0105). */
     SSE_TICKET("sse-ticket"),
+    /** Lets the browser download a template by itself, without the headers of an API call (D-0331). */
+    TEMPLATE_DOWNLOAD("template-download"),
     /** A code shown in game that links a web user to a Minecraft account (D-0106). */
     LINK_CODE("link-code"),
 }

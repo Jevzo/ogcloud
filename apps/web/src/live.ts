@@ -24,6 +24,8 @@ const STALE_AFTER: Record<string, readonly string[]> = {
 const READ_EVERY_MS = 1_000;
 const FIRST_RETRY_MS = 1_000;
 const LONGEST_RETRY_MS = 30_000;
+// A stream that lasted this long ended with its token or its replica; one that breaks sooner is a failure.
+const ENDS_NORMALLY_AFTER_MS = 10_000;
 
 /** An alert event's data, or none when it is not the contract's shape; such an event is logged and skipped. */
 function parseAlert(data: string): Alert | undefined {
@@ -58,8 +60,9 @@ async function openStream(connection: ApiConnection): Promise<EventSource> {
 }
 
 /**
- * Keeps one event stream open while the app runs: each stream needs a fresh single-use ticket, ends after 30 minutes
- * and is reopened with a growing pause after failures; delivery is at most once, so reconnects refetch (D-0105).
+ * Keeps one event stream open while the app runs: each stream needs a fresh single-use ticket and ends with its access
+ * token, every few minutes (D-0330). The next one then opens at once, and with a growing pause after failures;
+ * delivery is at most once, so reconnects refetch (D-0105).
  * A browser that goes offline closes it and opens a new one as soon as it is back.
  */
 export function useLiveEvents(
@@ -84,6 +87,10 @@ export function useLiveEvents(
     let pause = FIRST_RETRY_MS;
     const stale = gatherStale(client, READ_EVERY_MS);
 
+    const reopen = () => {
+      source?.close();
+      if (!stopped) connect();
+    };
     const retry = () => {
       source?.close();
       if (stopped) return;
@@ -99,12 +106,17 @@ export function useLiveEvents(
             return;
           }
           source = opened;
+          let openedAt = Number.POSITIVE_INFINITY;
           opened.onopen = () => {
+            openedAt = performance.now();
             setState("connected");
             pause = FIRST_RETRY_MS;
             stale.add(Object.values(STALE_AFTER).flat());
           };
-          opened.onerror = retry;
+          opened.onerror = () => {
+            if (performance.now() - openedAt < ENDS_NORMALLY_AFTER_MS) retry();
+            else reopen();
+          };
           for (const [name, prefixes] of Object.entries(STALE_AFTER)) {
             opened.addEventListener(name, (event) => {
               stale.add(prefixes);

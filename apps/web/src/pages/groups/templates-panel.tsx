@@ -1,6 +1,6 @@
 import {
   type GroupViewType,
-  getTemplateDownloadUrl,
+  getTemplateDownloadGetUrl,
   getTemplateUploadUrl,
   type RuntimeProfileView,
   type TemplateVersionView,
@@ -10,6 +10,7 @@ import {
   getGroupGetQueryKey,
   getTemplateListQueryKey,
   useTemplateDelete,
+  useTemplateDownloadTicket,
   useTemplateList,
   useTemplatePromote,
 } from "@ogcloud/api-client/react";
@@ -44,7 +45,7 @@ import {
   useConfirmFailure,
   useFailureToast,
 } from "../../errors.ts";
-import { downloadFile, uploadWithProgress } from "../../files.ts";
+import { openDownload, uploadWithProgress } from "../../files.ts";
 import { useFormat } from "../../format.ts";
 import { useGoneSignal } from "../../leave-guard.tsx";
 import { usePendingAction } from "../../pending-action.ts";
@@ -103,6 +104,7 @@ export function TemplatesPanel({
   const goneSignal = useGoneSignal();
   const uploading =
     progress !== null || typeof imports.starting?.sent === "number";
+  const ticket = useTemplateDownloadTicket();
   const promote = useTemplatePromote({ mutation: { onSettled: refresh } });
   const remove = useTemplateDelete({ mutation: { onSettled: refresh } });
   const rows = [...(versions.data?.data ?? [])].sort((a, b) =>
@@ -143,12 +145,14 @@ export function TemplatesPanel({
       });
   };
   const download = (version: TemplateVersionView) => {
-    if (connection === null) return;
-    downloadFile(
-      connection,
-      getTemplateDownloadUrl(groupId, version.id),
-      `${groupId}-${short(version)}.tar.gz`,
-    ).catch(failed);
+    ticket.mutate(
+      { groupId, versionId: version.id },
+      {
+        onSuccess: ({ data }) =>
+          openDownload(getTemplateDownloadGetUrl({ ticket: data.ticket })),
+        onError: failed,
+      },
+    );
   };
 
   const versionColumns = useMemo(

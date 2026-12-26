@@ -65,10 +65,9 @@ class Templates(
     }
 
     fun download(
-        groupId: GroupId,
-        versionId: UUID,
+        version: TemplateVersion,
         target: OutputStream,
-    ) = objects.download(version(groupId, versionId).objectKey, target)
+    ) = objects.download(version.objectKey, target)
 
     /** Promotes a version, or rolls back to an older one. */
     fun promote(
@@ -95,7 +94,10 @@ class Templates(
     private fun group(groupId: GroupId): Group =
         groups.find(groupId)?.value ?: throw NoSuchElementException("Group $groupId does not exist")
 
-    private fun version(
+    fun version(versionId: UUID): TemplateVersion =
+        templates.find(versionId) ?: throw NoSuchElementException("There is no template version $versionId")
+
+    fun version(
         groupId: GroupId,
         versionId: UUID,
     ): TemplateVersion =

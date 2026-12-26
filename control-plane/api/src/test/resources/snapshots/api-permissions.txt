@@ -43,6 +43,7 @@ GET /api/v1/search overview:read
 GET /api/v1/servers servers:read
 GET /api/v1/servers/{id} servers:read
 GET /api/v1/setup anonymous
+GET /api/v1/template-downloads anonymous
 GET /api/v1/users users:read
 GET /api/v1/users/sign-in-rules users:read
 GET /api/v1/users/{id} users:read
@@ -53,6 +54,7 @@ POST /api/v1/groups/{groupId}/templates templates:write
 POST /api/v1/groups/{groupId}/templates/imports templates:write
 POST /api/v1/groups/{groupId}/templates/imports/modrinth templates:write
 POST /api/v1/groups/{groupId}/templates/imports/server-pack templates:write
+POST /api/v1/groups/{groupId}/templates/{versionId}/download-ticket templates:read
 POST /api/v1/groups/{id}/crash-loop/resume groups:write
 POST /api/v1/groups/{id}/restart groups:write
 POST /api/v1/groups/{id}/restore groups:write
