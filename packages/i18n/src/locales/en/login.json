@@ -27,7 +27,7 @@
     "failed": "Registering the passkey failed: {{detail}}",
     "label": "Passkey name",
     "labelHint": "So you can tell it apart later, for example Work laptop.",
-    "limited": "Too many tries from your connection. Wait a minute, then enter the code your app shows.",
+    "limited": "Too many tries from your connection. Wait a minute, then try again.",
     "passkey": "Passkey",
     "passkeyDescription": "Your device's fingerprint, face or PIN, or a security key.",
     "register": "Register passkey",

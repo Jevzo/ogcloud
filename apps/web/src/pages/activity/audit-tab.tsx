@@ -30,7 +30,11 @@ import { placeholderAudit } from "../../placeholders.ts";
 
 const columns = columnsFor<AuditEntryView>();
 
-const isTime = (value: string) => !Number.isNaN(Date.parse(value));
+// Only as the page writes them: `Date.parse` also takes what the API refuses.
+const isTime = (value: string) => {
+  const at = new Date(value);
+  return !Number.isNaN(at.getTime()) && at.toISOString() === value;
+};
 
 /** Named as the API takes them (D-0213); the times in ISO 8601. */
 export const AUDIT_FILTERS = {

@@ -1,6 +1,7 @@
 import { Button, cn } from "@ogcloud/ui";
 import { Link, useLocation } from "@tanstack/react-router";
 import { ChevronLeft, Search } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { LiveState } from "../live.ts";
 import { navItemOf } from "../navigation.ts";
@@ -23,15 +24,22 @@ export function Header({
   onSearch: () => void;
 }) {
   const { t } = useTranslation("web");
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const section = navItemOf(pathname);
+  const onList = section?.path === pathname;
+  const [list, setList] = useState({ path: pathname, search });
+  useEffect(() => {
+    if (onList) setList({ path: pathname, search });
+  }, [onList, pathname, search]);
   return (
     <header className="glass sticky top-0 z-20 flex h-header items-center gap-3 border-border-subtle border-b px-4 [--og-glass-ground:var(--og-page)]">
       {/* Detail and create pages lead back to their list; the page's own title names where one is (D-0231). */}
       <nav aria-label={t("shell.breadcrumbs")} className="min-w-0 flex-1">
-        {section === undefined || section.path === pathname ? null : (
+        {section === undefined || onList ? null : (
           <Link
             to={section.path}
+            // As it was left, filters included.
+            search={list.path === section.path ? list.search : {}}
             className="inline-flex h-control items-center gap-1 rounded-control px-1.5 font-label text-text-2 hover:bg-text/7 hover:text-text"
           >
             <ChevronLeft

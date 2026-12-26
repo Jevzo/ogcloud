@@ -62,7 +62,9 @@ export function CommandPalette({
       t(`nav.${item.label}`).toLowerCase().includes(typed.toLowerCase()),
     )
     .map((item): Target => ({ kind: "page", path: item.path }));
-  const found = searchable ? targetsOf(search.data?.data) : [];
+  // Results of what was typed before must not take the Enter meant for what is typed now.
+  const found =
+    searchable && asked === typed ? targetsOf(search.data?.data) : [];
   const searching =
     typed.length >= SEARCH_FROM_CHARACTERS &&
     (asked !== typed || search.isFetching);

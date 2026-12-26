@@ -7,10 +7,11 @@ import { filtersIn } from "../../list-filters.ts";
 import { ListPage } from "../../list-page.tsx";
 import { ACTIVITY_SECTIONS, type ActivitySection } from "../../navigation.ts";
 import { useProblems } from "../../problems.ts";
+import { GROUP_ONLY } from "../groups/group-filter.tsx";
 import { AlertsTab } from "./alerts-tab.tsx";
 import { AUDIT_FILTERS, AuditTab } from "./audit-tab.tsx";
 import { JobsTab } from "./jobs-tab.tsx";
-import { SCALING_FILTERS, ScalingTab } from "./scaling-tab.tsx";
+import { ScalingTab } from "./scaling-tab.tsx";
 
 /** The Activity page's search: the tab it shows, left out for the default, and its lists' filters. */
 export function activitySearch(search: Record<string, unknown>) {
@@ -18,7 +19,7 @@ export function activitySearch(search: Record<string, unknown>) {
   return {
     ...(section === undefined ? {} : { section }),
     ...filtersIn(AUDIT_FILTERS, search),
-    ...filtersIn(SCALING_FILTERS, search),
+    ...filtersIn(GROUP_ONLY, search),
   };
 }
 

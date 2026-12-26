@@ -3,7 +3,7 @@ import {
   getLogScalingQueryKey,
   useLogScalingHook,
 } from "@ogcloud/api-client/react";
-import { columnsFor, DataTable, EmptyState, FilterBar } from "@ogcloud/ui";
+import { columnsFor, DataTable, EmptyState } from "@ogcloud/ui";
 import { TrendingUp } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,11 +14,13 @@ import { ListCard } from "../../list-page.tsx";
 import { LoadMore } from "../../load-more.tsx";
 import { usePaged } from "../../paged.ts";
 import { placeholderScaling } from "../../placeholders.ts";
-import { ALL_GROUPS, GroupFilter } from "../groups/group-filter.tsx";
+import {
+  ALL_GROUPS,
+  GROUP_ONLY,
+  GroupFilterBar,
+} from "../groups/group-filter.tsx";
 import { useGroupIds } from "../groups/group-ids.ts";
 import { GroupLink } from "../groups/group-status.tsx";
-
-export const SCALING_FILTERS = { rest: { group: ALL_GROUPS } };
 
 const columns = columnsFor<ScalingLogView>();
 
@@ -27,8 +29,9 @@ export function ScalingTab() {
   const { t } = useTranslation("web");
   const fetchScaling = useLogScalingHook();
   const groupIds = useGroupIds();
-  const { filters, set, active, clear } = useListFilters(SCALING_FILTERS);
-  const { group } = filters;
+  const list = useListFilters(GROUP_ONLY);
+  const { active } = list;
+  const { group } = list.filters;
   const params = group === ALL_GROUPS ? {} : { groupId: group };
   const scaling = usePaged(getLogScalingQueryKey(params), (page) =>
     fetchScaling({ ...params, ...page }),
@@ -71,13 +74,7 @@ export function ScalingTab() {
 
   return (
     <div className="flex min-h-0 flex-col gap-6">
-      <FilterBar onClear={active ? clear : undefined}>
-        <GroupFilter
-          groupIds={groupIds}
-          value={group}
-          onValueChange={(next) => set("group", next)}
-        />
-      </FilterBar>
+      <GroupFilterBar groupIds={groupIds} list={list} />
       <ListCard>
         <DataTable
           label={t("activity.tabs.scaling")}

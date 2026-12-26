@@ -15,6 +15,7 @@ import { Callback } from "./pages/callback.tsx";
 import { ClientPage } from "./pages/clients/client-page.tsx";
 import { ClientsPage } from "./pages/clients/clients-page.tsx";
 import { GroupCreatePage } from "./pages/groups/group-create-page.tsx";
+import { GROUP_ONLY } from "./pages/groups/group-filter.tsx";
 import { GroupPage, groupSearch } from "./pages/groups/group-page.tsx";
 import { GROUP_FILTERS, GroupsPage } from "./pages/groups/groups-page.tsx";
 import { Home } from "./pages/home.tsx";
@@ -22,7 +23,7 @@ import { NetworkPage } from "./pages/network/network-page.tsx";
 import { NotFound } from "./pages/not-found.tsx";
 import { NpcCreatePage } from "./pages/npcs/npc-create-page.tsx";
 import { NpcPage } from "./pages/npcs/npc-page.tsx";
-import { NPC_FILTERS, NpcsPage } from "./pages/npcs/npcs-page.tsx";
+import { NpcsPage } from "./pages/npcs/npcs-page.tsx";
 import { PermissionGroupPage } from "./pages/permissions/permission-group-page.tsx";
 import { PermissionGroupsPage } from "./pages/permissions/permission-groups-page.tsx";
 import { PlayerPage } from "./pages/players/player-page.tsx";
@@ -118,7 +119,7 @@ const network = createRoute({
 const npcs = createRoute({
   getParentRoute: () => app,
   path: "/npcs",
-  validateSearch: (search) => filtersIn(NPC_FILTERS, search),
+  validateSearch: (search) => filtersIn(GROUP_ONLY, search),
   component: NpcsPage,
 });
 const npcCreate = createRoute({

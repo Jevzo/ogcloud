@@ -5,7 +5,6 @@ import {
   columnsFor,
   DataTable,
   EmptyState,
-  FilterBar,
   PageHeader,
 } from "@ogcloud/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -21,15 +20,17 @@ import { ListCard, ListPage } from "../../list-page.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderNpc } from "../../placeholders.ts";
 import { RecordDrawer } from "../../record-drawer.tsx";
-import { ALL_GROUPS, GroupFilter } from "../groups/group-filter.tsx";
+import {
+  ALL_GROUPS,
+  GROUP_ONLY,
+  GroupFilterBar,
+} from "../groups/group-filter.tsx";
 import { useBackendGroupIds } from "../groups/group-ids.ts";
 import { GroupLink } from "../groups/group-status.tsx";
 import { useDeleteNpc } from "./npc-delete.tsx";
 import { NpcTitleChip } from "./npc-look.tsx";
 
 const COORDINATE_DIGITS = 1;
-
-export const NPC_FILTERS = { rest: { group: ALL_GROUPS } };
 
 const columns = columnsFor<NpcView>();
 
@@ -39,8 +40,9 @@ export function NpcsPage() {
   const navigate = useNavigate();
   const canWrite = useCan("npcs:write");
   const groupIds = useBackendGroupIds();
-  const { filters, set, active, clear } = useListFilters(NPC_FILTERS);
-  const { group } = filters;
+  const list = useListFilters(GROUP_ONLY);
+  const { active } = list;
+  const { group } = list.filters;
   const npcs = useNpcList(
     group === ALL_GROUPS ? undefined : { groupId: group },
   );
@@ -110,13 +112,7 @@ export function NpcsPage() {
           ) : undefined
         }
       />
-      <FilterBar onClear={active ? clear : undefined}>
-        <GroupFilter
-          groupIds={groupIds}
-          value={group}
-          onValueChange={(next) => set("group", next)}
-        />
-      </FilterBar>
+      <GroupFilterBar groupIds={groupIds} list={list} />
       <ListCard>
         <DataTable
           label={t("nav.npcs")}

@@ -464,7 +464,13 @@ function AuthenticatorSetup({
       setFailed(true);
     });
   }, [source]);
-  if (failed) return <Problem>{t("unavailable")}</Problem>;
+  // Whoever is held back gets no new secret either, and hears why.
+  if (failed)
+    return (
+      <Problem>
+        {t(refusal === "limited" ? "enrol.limited" : "unavailable")}
+      </Problem>
+    );
   if (setup === null) return <div aria-busy="true" className="h-60" />;
   return (
     <div className="flex flex-col gap-4">

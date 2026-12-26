@@ -83,7 +83,7 @@ export function GroupsPage() {
   const deleted = useGroupDeleted();
   const actions = useGroupActions();
   const [opened, setOpened] = useState<string | null>(null);
-  const { filters, set, active, clear } = useListFilters(GROUP_FILTERS);
+  const { filters, set, clear } = useListFilters(GROUP_FILTERS);
   const { type } = filters;
   // A role that may not see the live load has no control to take a state filter from the address off again.
   const state = canSeeLoad ? filters.state : ANY;
@@ -99,6 +99,7 @@ export function GroupsPage() {
   }));
 
   const query = filters.search.trim().toLowerCase();
+  const active = query !== "" || state !== ANY || type !== ANY;
   const shown = rows.filter(
     (row) =>
       (query === "" || row.view.id.includes(query)) &&

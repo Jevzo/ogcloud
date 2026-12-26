@@ -146,10 +146,10 @@ export function TagTextField({
 
   return (
     <div data-skeleton="" className={cn(controlFrame, "overflow-hidden")}>
-      {/* One stop for the Tab key; the arrow keys move between its buttons. */}
+      {/* One stop for the Tab key; the arrow keys move between its buttons. A read-only form has nothing to format. */}
       <Toolbar.Root
         aria-label={t("tagText.formatting")}
-        className="flex items-center gap-0.5 border-border-subtle border-b bg-surface-2 p-1"
+        className="flex items-center gap-0.5 border-border-subtle border-b bg-surface-2 p-1 in-data-readonly:hidden"
       >
         <PopoverPrimitive.Root open={colourOpen} onOpenChange={setColourOpen}>
           <PopoverPrimitive.Trigger asChild>
