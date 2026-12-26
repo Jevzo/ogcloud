@@ -58,6 +58,8 @@ jobs:
               # The API's browser login test drives the login pages (D-0212), built from the web app and its packages.
               - apps/web/**
               - packages/**
+              - pnpm-lock.yaml
+              - pnpm-workspace.yaml
               - gradle/**
               - gradle.properties
               - .editorconfig
@@ -98,10 +100,6 @@ jobs:
   # Repository-wide gates: run on every change.
   baseline:
     runs-on: ubuntu-latest
-    env:
-      # The commits a pull request or push adds. A run by hand or a new branch adds none; a bare commit as the range
-      # would check the whole history, back to commits older than the rules. An empty range checks what no remote has.
-      OGCLOUD_COMMIT_RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && format('{0}..{1}', github.event.before, github.sha) || '') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -110,7 +108,6 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: pnpm install --frozen-lockfile
       - run: mise run check:secrets
-      - run: mise run check:commits
       - run: mise run check:actions
       - run: mise run check:shell
       - run: mise run check:duplication

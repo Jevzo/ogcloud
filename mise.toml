@@ -26,6 +26,10 @@ protoc-gen-go = "1.36.12"
 protoc-gen-go-grpc = "1.6.2"
 "go:golang.org/x/vuln/cmd/govulncheck" = "1.9.0"
 
+[vars]
+# What minikube runs and the chart is validated against: the minor of the k3s in testing/images.properties.
+kubernetes = "1.37.0"
+
 # Each ecosystem adds its own check, fmt, build and test tasks as it lands (T-0004 to T-0008);
 # `check` aggregates them through `depends`.
 [tasks.check]
@@ -56,7 +60,7 @@ run = "./gradlew check"
 
 [tasks."dev:cluster"]
 description = "Start (or create) the minikube profile OgCloud's dev loop runs on (D-0022, D-0155)"
-run = "minikube start --profile ogcloud --driver docker --cpus 6 --memory 14g --cni calico --container-runtime docker --kubernetes-version v1.37.0"
+run = "minikube start --profile ogcloud --driver docker --cpus 6 --memory 14g --cni calico --container-runtime docker --kubernetes-version v{{vars.kubernetes}}"
 
 [tasks.dev]
 description = "Run OgCloud on minikube with Tilt; OGCLOUD_MONITORING=true adds the monitoring stack"
@@ -285,7 +289,7 @@ for values in "$chart"/ci/*.yaml; do
   echo "== $values"
   helm lint --strict "$chart" -f "$values"
   helm template ogcloud "$chart" --namespace ogcloud -f "$values" \
-    | kubeconform -strict -summary -kubernetes-version 1.37.0 \
+    | kubeconform -strict -summary -kubernetes-version {{vars.kubernetes}} \
         -schema-location "$kubernetes_schemas" -schema-location "$crd_schemas"
 done
 # Every chart in platform-deps.yaml with its values and each target's, cached in build/charts (D-0187).
@@ -298,6 +302,8 @@ description = "go vet, tests with -race, golangci-lint and tidy check for every 
 shell = "bash -c"
 run = """
 set -euo pipefail
+OGCLOUD_TEST_IMAGES_HASH=$(git hash-object testing/images.properties)
+export OGCLOUD_TEST_IMAGES_HASH
 for module in $(go list -m -f '{% raw %}{{.Dir}}{% endraw %}'); do
   echo "== $module"
   cd "$module"

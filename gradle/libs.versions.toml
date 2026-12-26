@@ -3,12 +3,14 @@
 kotlin = "2.5.0"
 spring-boot = "4.2.1"
 spotless = "8.12.0"
+# renovate: datasource=maven depName=com.pinterest.ktlint:ktlint-cli
 ktlint = "1.8.0"
 shadow = "9.6.1"
 # The Fabric and NeoForge mods' build plugins (D-0269); their settings plugins declare the repositories.
 fabric-loom = "1.20.2"
 moddev = "2.0.151"
 # Minecraft 26.3's own classes for the code both loaders share; Mixin as both loaders ship it (D-0261, D-0269).
+# renovate: datasource=maven depName=net.neoforged:neoform registryUrl=https://maven.neoforged.net/releases/
 neoform = "26.3-2"
 # The Fabric mod builds against Minecraft 26.3 with the loader and API its profile runs (D-0269).
 minecraft = "26.3"

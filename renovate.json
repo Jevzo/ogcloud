@@ -87,15 +87,19 @@
       "allowedVersions": "<=4.4.0"
     },
     {
-      "description": "The test database runs the PostgreSQL major CloudNativePG runs (D-0067); raise it with that",
-      "matchFileNames": ["testing/images.properties"],
-      "matchDepNames": ["postgres"],
+      "description": "A new PostgreSQL major needs CloudNativePG's upgrade path (D-0067, D-0243); raise the cluster's image and the tests' by hand",
+      "matchDepNames": ["postgres", "ghcr.io/cloudnative-pg/postgresql"],
       "allowedVersions": "<19"
     },
     {
       "description": "The mods build for the Minecraft line their profiles run (D-0269); Fabric API's versions name the line they are for",
       "matchPackageNames": ["net.fabricmc.fabric-api:fabric-api"],
       "allowedVersions": "/\\+26\\.3$/"
+    },
+    {
+      "description": "NeoForm's versions start with the Minecraft version whose classes they hold",
+      "matchPackageNames": ["net.neoforged:neoform"],
+      "allowedVersions": "/^26\\.3-\\d+$/"
     },
     {
       "description": "node-core compiles against the oldest Gson a platform ships, PandaSpigot 1.8.8's; raise it with that",
@@ -193,11 +197,14 @@
       "datasourceTemplate": "docker"
     },
     {
-      "description": "Versions in Terraform files that no Terraform manager reads, such as kube-hetzner's add-on pins, each under a renovate comment naming its source",
+      "description": "Versions that no manager reads, such as kube-hetzner's add-on pins and those the Gradle catalog names without a library, each under a renovate comment naming its source",
       "customType": "regex",
-      "managerFilePatterns": ["/^deploy/terraform/.+\\.tf$/"],
+      "managerFilePatterns": [
+        "/^deploy/terraform/.+\\.tf$/",
+        "/^gradle/libs\\.versions\\.toml$/"
+      ],
       "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s*\\w+\\s*=\\s*\"(?<currentValue>[^\"]+)\""
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( registryUrl=(?<registryUrl>\\S+))?\\n\\s*\\w+\\s*=\\s*\"(?<currentValue>[^\"]+)\""
       ]
     },
     {

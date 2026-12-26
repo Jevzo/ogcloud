@@ -109,6 +109,7 @@ jobs:
           git apply "$BUMP_DIR/bump.patch"
           git add contracts/runtime-profiles.yaml control-plane/domain/src/generated data-plane/pkg/runtimeprofiles images/docker-bake.json
           git commit -m "chore(contracts): bump runtime pins"
-          git push origin "$BRANCH"
+          # No pull request is open, so what still carries the name is the branch of one that was merged or closed.
+          git push --force origin "$BRANCH"
           { echo "Newest bundle plugins (D-0082), server builds (D-0139) and Bedrock builds (D-0284):"; echo; sed 's/^/- /' "$BUMP_DIR/bumps.txt"; } > body.md
           gh pr create --base v2 --head "$BRANCH" --title "chore(contracts): bump runtime pins" --body-file body.md

@@ -2,6 +2,7 @@ name: GHCR cleanup
 
 # Nothing piles up (D-0043, D-0196): dry-run tags go, each package keeps its newest 10 pre-releases and every real
 # release, and untagged images are deleted unless a kept one refers to them (architectures, attestations, signatures).
+# What is younger than 3 days always stays.
 on:
   # GitHub runs schedules only from the default branch; until v2 is main, main's pointer workflow calls this (D-0199).
   schedule:
@@ -59,6 +60,8 @@ jobs:
           packages: ${{ steps.packages.outputs.names }}
           exclude-tags: '(^|-)[0-9]+\.[0-9]+\.[0-9]+$'
           keep-n-tagged: 10
+          # A publish pushes its images first and tags them in a later job, which may fail and be run again.
+          older-than: 3 days
           delete-untagged: true
           use-regex: true
           dry-run: ${{ inputs.dry_run == true }}
