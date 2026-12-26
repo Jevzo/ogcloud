@@ -20,7 +20,7 @@ finish() {
   stop
 }
 
-# press: puts the keyboard on the first button of the app's window, which is "Update", and presses it.
+# press: presses "Update", which is the first button in the app's window.
 case $(uname -s) in
   Darwin)
     kinds=(macos.app.tar.gz)
@@ -58,13 +58,7 @@ case $(uname -s) in
     stop() { taskkill //F //IM ogcloud-desktop.exe >/dev/null 2>&1 || true; }
     install_package() { "$1" //S; }
     start() { "$LOCALAPPDATA/OgCloud/ogcloud-desktop.exe" >/dev/null 2>&1 & }
-    # shellcheck disable=SC2016 # PowerShell expands them.
-    press() {
-      powershell -NoProfile -Command '
-        $shell = New-Object -ComObject WScript.Shell
-        if (-not $shell.AppActivate("OgCloud")) { throw "no window to press a key in" }
-        Start-Sleep 1; $shell.SendKeys("{TAB}"); Start-Sleep 1; $shell.SendKeys(" ")'
-    }
+    press() { powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/press-update.ps1; }
     ;;
 esac
 
