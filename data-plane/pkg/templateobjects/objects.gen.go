@@ -12,7 +12,7 @@ const (
 	StateDirectory = ".ogcloud"
 )
 
-// ChurnDirectories What a server writes for itself or its image provides; neither a push nor an import carries it (D-0119, D-0280).
+// ChurnDirectories What a server writes for itself or its image provides; neither a push nor a server pack's import carries it (D-0119, D-0280).
 func ChurnDirectories() []string {
 	return []string{"logs", "crash-reports", "cache", "libraries", "versions", "plugins/.paper-remapped", ".fabric"}
 }

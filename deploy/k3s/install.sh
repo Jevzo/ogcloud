@@ -44,6 +44,9 @@ chart_archive=$(ls "$work"/ogcloud-*.tgz)
 
 api_server=$(api_server_cidrs | paste -sd , -)
 
+# OGCLOUD_PUBLIC_ORIGIN is the dashboard's origin. OGCLOUD_PROXY_ONLINE_MODE=false lets bots join, on private test
+# clusters only (D-0162). OGCLOUD_MONITORING=true installs the monitoring stack (D-0025), whose Grafana
+# OGCLOUD_GRAFANA_HOST serves on the public Gateway (D-0236).
 umask 077
 cat > "$work/install.yaml" <<EOF
 image:
@@ -73,6 +76,7 @@ fi
 values_files="\"$PWD/deploy/helm/ogcloud/ci/minikube.yaml\",\"$PWD/deploy/k3s/values.yaml\",\"$PWD/$work/install.yaml\""
 seed_files="\"$PWD/$work/seed.yaml\""
 rm -f "$work/letsencrypt.yaml"
+# With the token, the origin's certificate comes from Let's Encrypt (D-0160).
 if [ -n "${OGCLOUD_CLOUDFLARE_API_TOKEN:-}" ]; then
   printf 'edge:\n  tls:\n    letsEncrypt:\n      enabled: true\n' > "$work/letsencrypt.yaml"
   printf 'CLOUDFLARE_API_TOKEN: %s\n' "$OGCLOUD_CLOUDFLARE_API_TOKEN" > "$work/cloudflare-seed.yaml"

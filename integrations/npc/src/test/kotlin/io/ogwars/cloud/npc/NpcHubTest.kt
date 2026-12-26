@@ -288,6 +288,21 @@ class NpcHubTest {
     }
 
     @Test
+    fun `an edit that makes a text show counts asks for them at once`() {
+        npcs += shop.toBuilder().setSubtitle("Click me").build()
+        hub.reload().join()
+        hub.moved(viewer(3.0))
+        val soon = slot<Runnable>()
+        every { scheduler.execute(capture(soon)) } answers {}
+
+        npcs[0] = shop
+        hub.reload().join()
+
+        soon.captured.run()
+        verify(exactly = 1) { queries.servers("bedwars") }
+    }
+
+    @Test
     fun `NPCs face players and are found by where players look`() {
         val (yaw, pitch) = NpcHub.facing(NpcLocation("world", 0.0, 64.0, 0.0), NpcLocation("world", 0.0, 64.0, 5.0))
         yaw shouldBe 0f

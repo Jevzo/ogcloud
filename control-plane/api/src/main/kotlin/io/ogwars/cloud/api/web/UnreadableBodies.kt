@@ -7,6 +7,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import tools.jackson.core.JacksonException
+import tools.jackson.core.exc.InputCoercionException
 import tools.jackson.core.exc.StreamReadException
 import tools.jackson.databind.DatabindException
 import tools.jackson.databind.exc.InvalidFormatException
@@ -24,6 +25,8 @@ class UnreadableBodies {
     private fun explained(cause: Throwable?): String =
         when (cause) {
             null -> "The request needs a body"
+
+            is InputCoercionException -> "${fieldOf(cause)} is out of range"
 
             is StreamReadException -> "The body is not valid JSON at line ${cause.location.lineNr}"
 

@@ -69,6 +69,7 @@ class ApiApplicationTest(
             """{"name": null, "count": 1, "kind": "LEFT", "parts": []}""" to "name is required",
             """{"name": "a", "count": 1, "kind": "UP", "parts": []}""" to "kind must be one of LEFT, RIGHT",
             """{"name": "a", "count": "x", "kind": "LEFT", "parts": []}""" to "count has the wrong type or format",
+            """{"name": "a", "count": 99999999999, "kind": "LEFT", "parts": []}""" to "count is out of range",
             """{"name": "a", "count": -1, "kind": "LEFT", "parts": []}""" to "The body: count must not be negative",
             "[]" to "The body is missing or has the wrong type",
             "{\n\"name\": }" to "The body is not valid JSON at line 2",

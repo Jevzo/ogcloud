@@ -1,12 +1,10 @@
-# What OgCloud's chart runs on (D-0021, D-0150): cluster-wide operators and charts, each pinned exactly. Tilt
-# (T-0604) and Terraform (T-0802) install them in this order; on k3s every one is applied at once and converges
-# by retries (D-0159). Renovate keeps the versions current (D-0052).
-#
-# values apply everywhere; targets.<name> adds what one install target needs, named in targets below, and names.<name>
-# calls the chart's release something else there. Entries with `when: monitoring` install only with the monitoring toggle (D-0025): off on minikube by default, on for Hetzner. A manifest that
-# `follows` a chart holds the CRDs that chart keeps in crds/, which helm upgrade never changes (D-0171); bump the
-# manifest (url, sha256, follows.version) with the chart, which a test enforces.
-#
+# What OgCloud's chart runs on (D-0021, D-0150), each pinned exactly; Renovate keeps them current (D-0052). Tilt
+# installs them in this order; on k3s all are applied at once and converge by retries (D-0159). `targets.<name>` and
+# `names.<name>` add to `values` on one install target.
+
+# `when: monitoring` installs an entry with the monitoring stack only (D-0025). A manifest that `follows` a chart
+# holds the CRDs which helm upgrade never changes (D-0171): bump url, sha256 and follows.version with the chart.
+
 # Every container requests the memory it takes, a little above what the test server showed: on a node that runs out, one
 # that uses more than its request goes before any game server that does not, whatever its priority (D-0299).
 

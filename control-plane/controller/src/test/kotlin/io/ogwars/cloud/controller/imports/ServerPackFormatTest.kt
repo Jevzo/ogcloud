@@ -46,6 +46,7 @@ class ServerPackFormatTest {
                 "versions/26.3/server.jar" to "",
                 ".fabric/server/x.jar" to "",
                 "logs/latest.log" to "",
+                "cache/mojang.jar" to "",
                 "start.sh" to "java -jar server.jar",
                 "START.BAT" to "",
                 "eula.txt" to "eula=true",

@@ -9,6 +9,6 @@ object TemplateObjects {
     const val RESTORED_MARK = "restored/templates"
     /** What OgCloud keeps in a server's directory for itself. */
     const val STATE_DIRECTORY = ".ogcloud"
-    /** What a server writes for itself or its image provides; neither a push nor an import carries it (D-0119, D-0280). */
+    /** What a server writes for itself or its image provides; neither a push nor a server pack's import carries it (D-0119, D-0280). */
     val CHURN_DIRECTORIES = listOf("logs", "crash-reports", "cache", "libraries", "versions", "plugins/.paper-remapped", ".fabric")
 }

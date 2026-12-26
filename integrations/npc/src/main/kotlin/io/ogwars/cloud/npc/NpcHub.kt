@@ -242,7 +242,7 @@ class NpcHub<C>(
         scheduler.schedule({ packets.unlist(connection, npc) }, UNLIST_AFTER.toMillis(), TimeUnit.MILLISECONDS)
     }
 
-    private fun applyManaged(npcs: List<ManagedNpc>) =
+    private fun applyManaged(npcs: List<ManagedNpc>): Unit =
         synchronized(lock) {
             val now = npcs.associateBy { it.npcId }
             (managed.keys - now.keys).forEach { id ->
@@ -253,6 +253,9 @@ class NpcHub<C>(
                 managed[npc.npcId] = npc
                 put(managedSpec(npc))
             }
+            // Until the next round, players near an NPC that shows counts nobody asked for before would read "0".
+            val uncounted = shown.values.any { npc -> npc.spec.countsOf?.let { !counts.containsKey(it) } == true }
+            if (uncounted && viewers.isNotEmpty()) scheduler.execute(countRound)
         }
 
     private fun refreshCounts() {

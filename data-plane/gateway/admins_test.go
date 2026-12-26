@@ -10,7 +10,7 @@ import (
 
 // The cases are shared with contracts/text's GrantedNodes, which decides the same in game and in the API (D-0326).
 func TestARankGrantsItsNodes(t *testing.T) {
-	file, err := os.Open("testdata/granted-nodes.csv")
+	file, err := os.Open("../../contracts/testdata/granted-nodes.csv")
 	if err != nil {
 		t.Fatal(err)
 	}
