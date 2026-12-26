@@ -15,18 +15,19 @@ import {
   LoaderCircle,
   type LucideIcon,
 } from "lucide-react";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { agoColumn, monoColumn } from "../../columns.tsx";
 import { loadFailure } from "../../errors.ts";
+import { isActive, jobLabel } from "../../jobs.ts";
 import { ListCard } from "../../list-page.tsx";
 import { Load } from "../../load.tsx";
 import { LoadMore } from "../../load-more.tsx";
-import { PAGE_SIZE, usePaged } from "../../paged.ts";
+import { usePaged } from "../../paged.ts";
 import { placeholderJob } from "../../placeholders.ts";
+import { RUNNING_REFRESH_MS } from "../../timing.ts";
 
-// Progress also arrives over the event stream; polling covers events lost to at-most-once delivery (D-0105).
-const RUNNING_REFRESH_MS = 3_000;
+const IDLE_REFRESH_MS = 60_000;
 const columns = columnsFor<JobView>();
 
 const STATE_LOOK: Record<JobView["state"], { tone: Tone; icon: LucideIcon }> = {
@@ -36,26 +37,20 @@ const STATE_LOOK: Record<JobView["state"], { tone: Tone; icon: LucideIcon }> = {
   FAILED: { tone: "danger", icon: CircleX },
 };
 
-// The API names kinds as dotted strings (the domain's JobKinds); the catalog cannot use dots in keys.
-const KINDS = {
-  "group.restart": "groupRestart",
-  "group.delete": "groupDelete",
-  "network.restart": "networkRestart",
-  "forwarding.rotate": "forwardingRotate",
-  "bundle.rollout": "bundleRollout",
-  "template.import": "templateImport",
-} as const;
-
 function useKindLabel() {
   const { t } = useTranslation("web");
-  return (job: JobView) => {
-    const key = KINDS[job.kind as keyof typeof KINDS];
-    const subject = job.payload.groupId ?? job.payload.profileId;
-    const kind = key === undefined ? job.kind : t(`activity.jobs.kinds.${key}`);
-    return subject === undefined
-      ? kind
-      : t("activity.jobs.kindFor", { kind, subject });
-  };
+  return useCallback(
+    (job: JobView) => {
+      const label = jobLabel(job.kind);
+      const subject = job.payload.groupId ?? job.payload.profileId;
+      const kind =
+        label === undefined ? job.kind : t(`activity.jobs.kinds.${label}`);
+      return subject === undefined
+        ? kind
+        : t("activity.jobs.kindFor", { kind, subject });
+    },
+    [t],
+  );
 }
 
 /** Long-running operations the controller runs step by step (D-0039), with their progress. */
@@ -63,17 +58,11 @@ export function JobsTab() {
   const { t } = useTranslation("web");
   const kindOf = useKindLabel();
   const fetchJobs = useJobListHook();
-  const jobs = usePaged(
-    getJobListQueryKey(),
-    async (cursor) =>
-      (
-        await fetchJobs({
-          limit: PAGE_SIZE,
-          ...(cursor === undefined ? {} : { cursor }),
-        })
-      ).data,
-    { refetchInterval: RUNNING_REFRESH_MS },
-  );
+  const jobs = usePaged(getJobListQueryKey(), fetchJobs, {
+    // A new job announces itself; one that runs is followed closely.
+    refetchInterval: (loaded) =>
+      loaded.some(isActive) ? RUNNING_REFRESH_MS : IDLE_REFRESH_MS,
+  });
 
   const jobColumns = useMemo(
     () =>
@@ -136,6 +125,7 @@ export function JobsTab() {
         getRowId={(job) => job.id}
         placeholder={placeholderJob}
         loading={jobs.pending}
+        partial={jobs.hasMore}
         fills
         empty={
           <EmptyState

@@ -16,17 +16,16 @@ import {
   Button,
   Card,
   ConfirmDialog,
-  Loading,
   PageHeader,
   Value,
 } from "@ogcloud/ui";
-import { Link, useParams } from "@tanstack/react-router";
+import { useParams } from "@tanstack/react-router";
 import { AppWindow, KeyRound, Plug } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { useDeleteAction } from "../../delete-action.tsx";
-import { DetailFallback } from "../../detail-fallback.tsx";
+import { DetailPage } from "../../detail-page.tsx";
 import { EditorForm, EditorPage, useListSave } from "../../editing.tsx";
 import { useConfirmFailure } from "../../errors.ts";
 import { contractSchema, useSettingsForm } from "../../form.tsx";
@@ -47,38 +46,23 @@ const SettingsForm = contractSchema<{ settings: ClientSettings }>(
 
 /** One OAuth client: a machine client's name and permissions, edited by owners, or one of OgCloud's own apps. */
 export function ClientPage() {
-  const { t } = useTranslation("web");
   const { clientId } = useParams({ from: "/app/clients/$clientId" });
   const clients = useOauthClientList();
   const client = clients.data?.data.find(
     (candidate) => candidate.clientId === clientId,
   );
 
-  if (client === undefined && !clients.isPending) {
-    return (
-      <DetailFallback
-        query={clients}
-        missing={clients.isSuccess}
-        icon={Plug}
-        goneTitle={t("clients.detail.gone")}
-        goneDescription={t("clients.detail.goneDescription")}
-        failedTitle={t("clients.detail.failed")}
-        back={
-          <Link to="/clients" className="font-label text-accent">
-            {t("clients.detail.back")}
-          </Link>
-        }
-      />
-    );
-  }
-  // A new key when the data arrives, so the form starts from it rather than from the placeholder.
   return (
-    <Loading when={client === undefined}>
-      <ClientEditor
-        key={client === undefined ? "loading" : `loaded:${client.clientId}`}
-        client={client ?? placeholderClient}
-      />
-    </Loading>
+    <DetailPage
+      area="clients"
+      icon={Plug}
+      query={clients}
+      subject={client}
+      placeholder={placeholderClient}
+      idOf={(shown) => shown.clientId}
+    >
+      {(shown) => <ClientEditor client={shown} />}
+    </DetailPage>
   );
 }
 

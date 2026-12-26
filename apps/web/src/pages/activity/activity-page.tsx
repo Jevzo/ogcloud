@@ -3,24 +3,23 @@ import { getRouteApi } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAlerts } from "../../alerts.ts";
+import { filtersIn } from "../../list-filters.ts";
 import { ListPage } from "../../list-page.tsx";
+import { ACTIVITY_SECTIONS, type ActivitySection } from "../../navigation.ts";
 import { useProblems } from "../../problems.ts";
 import { AlertsTab } from "./alerts-tab.tsx";
-import { AuditTab } from "./audit-tab.tsx";
+import { AUDIT_FILTERS, AuditTab } from "./audit-tab.tsx";
 import { JobsTab } from "./jobs-tab.tsx";
-import { ScalingTab } from "./scaling-tab.tsx";
+import { SCALING_FILTERS, ScalingTab } from "./scaling-tab.tsx";
 
-const SECTIONS = ["audit", "scaling", "jobs", "alerts"] as const;
-
-/** A tab of the Activity page; a link can open the page on it. */
-export type ActivitySection = (typeof SECTIONS)[number];
-
-/** The Activity page's search: the tab it shows, left out for the default. */
-export function activitySearch(search: Record<string, unknown>): {
-  section?: ActivitySection;
-} {
-  const section = SECTIONS.find((value) => value === search.section);
-  return section === undefined ? {} : { section };
+/** The Activity page's search: the tab it shows, left out for the default, and its lists' filters. */
+export function activitySearch(search: Record<string, unknown>) {
+  const section = ACTIVITY_SECTIONS.find((value) => value === search.section);
+  return {
+    ...(section === undefined ? {} : { section }),
+    ...filtersIn(AUDIT_FILTERS, search),
+    ...filtersIn(SCALING_FILTERS, search),
+  };
 }
 
 const route = getRouteApi("/app/activity");
@@ -37,7 +36,10 @@ export function ActivityPage() {
   // The URL follows the tab, so a reload stays on it; replaced, so tabs add no history entries.
   const show = (next: ActivitySection) => {
     setSection(next);
-    void navigate({ search: { section: next }, replace: true });
+    void navigate({
+      search: (current) => ({ ...current, section: next }),
+      replace: true,
+    });
   };
   return (
     <ListPage fills={section !== "alerts"}>

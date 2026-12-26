@@ -28,6 +28,7 @@ import { Ago } from "../../ago.tsx";
 import { DetailRow } from "../../details.tsx";
 import { loadFailure } from "../../errors.ts";
 import { useHeld } from "../../held.ts";
+import { useListFilters } from "../../list-filters.ts";
 import { Load, ServerCount } from "../../load.tsx";
 import { useCan } from "../../permissions.ts";
 import {
@@ -64,6 +65,14 @@ type StateFilter = GroupStatus | typeof ANY;
 type TypeFilter = GroupViewType | typeof ANY;
 const STATE_FILTERS: readonly StateFilter[] = [ANY, ...GROUP_STATUSES];
 
+export const GROUP_FILTERS = {
+  rest: { state: ANY as StateFilter, type: ANY as TypeFilter, search: "" },
+  takes: {
+    state: (value: string) => STATE_FILTERS.some((state) => state === value),
+    type: (value: string) => TYPES.some((type) => type === value),
+  },
+};
+
 /** Every group with its runtime, scaling range and live load, narrowed by name, state and type; and the groups deleted recently. */
 export function GroupsPage() {
   const { t } = useTranslation("web");
@@ -74,9 +83,10 @@ export function GroupsPage() {
   const deleted = useGroupDeleted();
   const actions = useGroupActions();
   const [opened, setOpened] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [state, setState] = useState<StateFilter>(ANY);
-  const [type, setType] = useState<TypeFilter>(ANY);
+  const { filters, set, active, clear } = useListFilters(GROUP_FILTERS);
+  const { type } = filters;
+  // A role that may not see the live load has no control to take a state filter from the address off again.
+  const state = canSeeLoad ? filters.state : ANY;
 
   const loads = overview.data?.data.groups;
   const rows: GroupRow[] = (groups.data?.data ?? []).map((view) => ({
@@ -88,7 +98,7 @@ export function GroupsPage() {
         : (loads.find((group) => group.id === view.id) ?? stateOf(view)),
   }));
 
-  const query = search.trim().toLowerCase();
+  const query = filters.search.trim().toLowerCase();
   const shown = rows.filter(
     (row) =>
       (query === "" || row.view.id.includes(query)) &&
@@ -96,7 +106,6 @@ export function GroupsPage() {
         (row.live !== undefined && statusOf(row.live) === state)) &&
       (type === ANY || row.view.type === type),
   );
-  const filtered = query !== "" || state !== ANY || type !== ANY;
 
   const groupColumns = useMemo(
     () =>
@@ -176,17 +185,7 @@ export function GroupsPage() {
           ) : undefined
         }
       />
-      <FilterBar
-        onClear={
-          filtered
-            ? () => {
-                setSearch("");
-                setState(ANY);
-                setType(ANY);
-              }
-            : undefined
-        }
-      >
+      <FilterBar onClear={active ? clear : undefined}>
         {canSeeLoad ? (
           <Segmented
             label={t("groups.filters.state")}
@@ -195,7 +194,7 @@ export function GroupsPage() {
               label: t(`groups.filters.states.${value}`),
             }))}
             value={state}
-            onValueChange={setState}
+            onValueChange={(next) => set("state", next)}
           />
         ) : null}
         <Select
@@ -209,15 +208,15 @@ export function GroupsPage() {
             })),
           ]}
           value={type}
-          onValueChange={setType}
+          onValueChange={(next) => set("type", next)}
         />
         <Input
           className="w-64"
           type="search"
           aria-label={t("groups.filters.search")}
           placeholder={t("groups.filters.search")}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          value={filters.search}
+          onChange={(event) => set("search", event.target.value)}
         />
       </FilterBar>
       <Card flush>

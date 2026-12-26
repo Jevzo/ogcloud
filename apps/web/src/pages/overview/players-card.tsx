@@ -8,8 +8,8 @@ import { useFormat } from "../../format.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { useMediaQuery } from "../../media.ts";
 import { placeholderHistory } from "../../placeholders.ts";
+import { HOUR_MS } from "../../timing.ts";
 
-const HOUR_MS = 3_600_000;
 const RANGES = { "24h": 24, "6h": 6, "1h": 1 } as const;
 type Range = keyof typeof RANGES;
 const WIDE_SCREEN = "(min-width: 1920px)";

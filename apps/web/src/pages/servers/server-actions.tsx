@@ -9,7 +9,6 @@ import {
 import {
   ConfirmDialog,
   type MenuItem,
-  type RowAction,
   type RowActions,
   useToast,
 } from "@ogcloud/ui";
@@ -48,6 +47,16 @@ export interface ServerRef {
 export type ServerAction =
   "stop" | "kill" | "push" | "move" | "kick" | "command";
 
+export const SERVER_ACTION_ICONS: Record<ServerAction, LucideIcon> = {
+  command: SquareTerminal,
+  move: ArrowRightLeft,
+  push: Upload,
+  stop: Square,
+  kick: LogOut,
+  kill: OctagonX,
+};
+const DANGEROUS: readonly ServerAction[] = ["kick", "kill"];
+
 // Only these have players, a console and files to push.
 const IN_SERVICE: readonly ServerViewState[] = ["RUNNING", "DRAINING"];
 const ENDING: readonly ServerViewState[] = ["STOPPING", "STOPPED"];
@@ -58,6 +67,8 @@ const ENDING: readonly ServerViewState[] = ["STOPPING", "STOPPED"];
  */
 export function useServerActions(): {
   actionsFor: (server: ServerRef) => RowActions;
+  /** Those of the named actions that `can` allows, as menu items. */
+  itemsFor: (server: ServerRef, actions: readonly ServerAction[]) => MenuItem[];
   open: (action: ServerAction, server: ServerRef) => void;
   /** Whether the user may do it and a server in this state would do anything about it. */
   can: (action: ServerAction, server: ServerRef) => boolean;
@@ -99,42 +110,27 @@ export function useServerActions(): {
   const push = useServerPushTemplate();
 
   const { open, onOpenChange: close, isOpen } = pending;
-  const item = (
-    action: ServerAction,
+  const allowed = (server: ServerRef, actions: readonly ServerAction[]) =>
+    actions.filter((action) => can(action, server));
+  const lookOf = (action: ServerAction) => ({
+    label: t(`servers.actions.${action}`),
+    icon: SERVER_ACTION_ICONS[action],
+  });
+  const itemsFor = (
     server: ServerRef,
-    icon: LucideIcon,
-    danger = false,
+    actions: readonly ServerAction[],
   ): MenuItem[] =>
-    can(action, server)
-      ? [
-          {
-            label: t(`servers.actions.${action}`),
-            icon,
-            danger,
-            onSelect: () => open(action, server),
-          },
-        ]
-      : [];
-  const inline = (
-    action: ServerAction,
-    server: ServerRef,
-    icon: LucideIcon,
-  ): RowAction[] =>
-    can(action, server)
-      ? [
-          {
-            label: t(`servers.actions.${action}`),
-            icon,
-            onPress: () => open(action, server),
-          },
-        ]
-      : [];
+    allowed(server, actions).map((action) => ({
+      ...lookOf(action),
+      danger: DANGEROUS.includes(action),
+      onSelect: () => open(action, server),
+    }));
 
   const actionsFor = (server: ServerRef): RowActions => ({
-    inline: [
-      ...inline("move", server, ArrowRightLeft),
-      ...inline("stop", server, Square),
-    ],
+    inline: allowed(server, ["move", "stop"]).map((action) => ({
+      ...lookOf(action),
+      onPress: () => open(action, server),
+    })),
     menu: [
       [
         {
@@ -146,15 +142,10 @@ export function useServerActions(): {
               params: { serverId: server.id },
             }),
         },
-        ...item("command", server, SquareTerminal),
-        ...item("move", server, ArrowRightLeft),
+        ...itemsFor(server, ["command", "move"]),
       ],
-      item("push", server, Upload),
-      [
-        ...item("stop", server, Square),
-        ...item("kick", server, LogOut, true),
-        ...item("kill", server, OctagonX, true),
-      ],
+      itemsFor(server, ["push"]),
+      itemsFor(server, ["stop", "kick", "kill"]),
     ].filter((group) => group.length > 0),
   });
 
@@ -232,5 +223,5 @@ export function useServerActions(): {
         />
       </>
     );
-  return { actionsFor, open, can, mayCommand, dialogs };
+  return { actionsFor, itemsFor, open, can, mayCommand, dialogs };
 }

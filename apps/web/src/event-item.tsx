@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "./ago.tsx";
 import { LoadFailed } from "./load-failed.tsx";
-import type { ActivitySection } from "./pages/activity/activity-page.tsx";
+import type { ActivitySection } from "./navigation.ts";
 import { placeholderAudit, placeholderRows } from "./placeholders.ts";
 
 const LOADING_ITEMS = 3;

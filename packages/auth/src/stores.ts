@@ -90,11 +90,24 @@ export function indexedDbLoginStore(
   };
 }
 
+// Storage is the user's to edit and may be from an older version, so what comes out of it is checked.
 function isStoredLogin(value: unknown): value is StoredLogin {
+  if (typeof value !== "object" || value === null) return false;
+  const login = value as Record<string, unknown>;
   return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as StoredLogin).refreshToken === "string"
+    typeof login.refreshToken === "string" &&
+    (login.idToken === undefined || typeof login.idToken === "string")
+  );
+}
+
+function isPendingSignIn(value: unknown): value is PendingSignIn {
+  if (typeof value !== "object" || value === null) return false;
+  const pending = value as Record<string, unknown>;
+  return (
+    typeof pending.verifier === "string" &&
+    typeof pending.state === "string" &&
+    typeof pending.returnTo === "string" &&
+    typeof pending.repeated === "boolean"
   );
 }
 
@@ -110,9 +123,7 @@ export function sessionPendingStore(
       storage.removeItem(PENDING_KEY);
       if (raw === null) return undefined;
       const value: unknown = JSON.parse(raw);
-      return typeof value === "object" && value !== null && "verifier" in value
-        ? (value as PendingSignIn)
-        : undefined;
+      return isPendingSignIn(value) ? value : undefined;
     },
     put(pending) {
       storage.setItem(PENDING_KEY, JSON.stringify(pending));

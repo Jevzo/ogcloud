@@ -8,30 +8,47 @@ interface Page<T> {
   nextCursor?: string | null;
 }
 
+interface PagedOptions<T> {
+  /** How often to read again, by what is loaded if a function is given. */
+  refetchInterval?: number | ((items: readonly T[]) => number);
+  enabled?: boolean;
+}
+
 /**
- * A cursor-paged list, its pages joined; `loadMore` fetches the next page while there is one. `refetchInterval`
- * refreshes only while one page is loaded: a refresh refetches every loaded page, so a list read further stays put.
+ * A cursor-paged list, its pages joined; `loadMore` fetches the next page while there is one. Reading again takes every
+ * loaded page, so neither the timer nor coming back to the tab does it for a list read further than its first; only an
+ * event or a change that concerns the list does.
  */
 export function usePaged<T>(
   queryKey: readonly unknown[],
-  fetchPage: (cursor: string | undefined) => Promise<Page<T>>,
-  {
-    refetchInterval,
-    enabled = true,
-  }: { refetchInterval?: number; enabled?: boolean } = {},
+  fetchPage: (page: {
+    limit: number;
+    cursor?: string;
+  }) => Promise<{ data: Page<T> }>,
+  { refetchInterval, enabled = true }: PagedOptions<T> = {},
 ) {
   const query = useInfiniteQuery({
     // The path stays first, so invalidatePaths reaches the pages too; the marker keeps them apart from plain reads.
     queryKey: [...queryKey, "paged"],
-    queryFn: ({ pageParam }) => fetchPage(pageParam),
+    queryFn: async ({ pageParam }) => {
+      const answer = await fetchPage({
+        limit: PAGE_SIZE,
+        ...(pageParam === undefined ? {} : { cursor: pageParam }),
+      });
+      return answer.data;
+    },
     initialPageParam: undefined as string | undefined,
     enabled,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
-    refetchInterval: (current) =>
-      refetchInterval === undefined ||
-      (current.state.data?.pages.length ?? 0) > 1
-        ? false
-        : refetchInterval,
+    refetchInterval: ({ state: { data } }) => {
+      const pages = data?.pages ?? [];
+      if (refetchInterval === undefined || pages.length > 1) return false;
+      return typeof refetchInterval === "number"
+        ? refetchInterval
+        : refetchInterval(pages.flatMap((page) => page.items));
+    },
+    refetchOnWindowFocus: ({ state: { data } }) =>
+      (data?.pages.length ?? 0) <= 1,
   });
   return {
     items: query.data?.pages.flatMap((page) => page.items) ?? [],

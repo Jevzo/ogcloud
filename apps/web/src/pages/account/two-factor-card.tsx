@@ -28,7 +28,7 @@ import {
   Smartphone,
   Trash2,
 } from "lucide-react";
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { ActionDialog } from "../../action-dialog.tsx";
 import { Ago } from "../../ago.tsx";
@@ -102,8 +102,7 @@ function AuthenticatorRow() {
   const { t } = useTranslation("web");
   const me = useMe();
   const [dialog, setDialog] = useState<"setup" | "remove" | null>(null);
-  // Stable, since the setup dialog asks for a new secret whenever its close handler changes while open.
-  const closeDialog = useCallback(() => setDialog(null), []);
+  const closeDialog = () => setDialog(null);
   return (
     <FactorRow
       icon={Smartphone}
@@ -151,11 +150,11 @@ function useCodeDialog(
   const toast = useToast();
   const queries = useQueryClient();
   const [code, setCode] = useState("");
-  const close = useCallback(() => {
+  const close = () => {
     setCode("");
     reset();
     onClose();
-  }, [onClose, reset]);
+  };
   // The profile says whether an authenticator is on.
   const finish = (message: string) => {
     toast({ message });
@@ -175,13 +174,12 @@ function TotpSetupDialog({ open, onClose }: CodeDialogProps) {
   const [password, setPassword] = useState("");
   const [enrollment, setEnrollment] = useState<TotpEnrollment | null>(null);
   const start = useMeStartTotp();
-  const { reset: dropAnswer } = start;
-  // An answer that comes after the dialog closed is dropped, or the next opening would skip the password.
-  const forget = useCallback(() => {
-    dropAnswer();
+  const forget = () => {
+    // An answer that comes after the dialog closed is dropped, or the next opening would skip the password.
+    start.reset();
     setPassword("");
     setEnrollment(null);
-  }, [dropAnswer]);
+  };
   const { code, setCode, close, finish } = useCodeDialog(onClose, forget);
   const confirm = useMeConfirmTotp();
   // Each start makes a new secret; nothing is enrolled until a code confirms it.

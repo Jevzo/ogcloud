@@ -6,14 +6,14 @@ import {
   useNpcUpdate,
 } from "@ogcloud/api-client/react";
 import { NpcUpdateBody } from "@ogcloud/api-client/zod";
-import { Card, Loading, PageHeader, Value } from "@ogcloud/ui";
+import { Card, PageHeader, Value } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
-import { Link, useParams } from "@tanstack/react-router";
+import { useParams } from "@tanstack/react-router";
 import { Bot, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { useLeaveDeleted } from "../../delete-action.tsx";
-import { DetailFallback, isUnavailable } from "../../detail-fallback.tsx";
+import { DetailPage } from "../../detail-page.tsx";
 import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
 import { contractSchema, useViewSettingsForm } from "../../form.tsx";
 import { IdentityCard } from "../../identity-card.tsx";
@@ -31,34 +31,19 @@ const SettingsForm = contractSchema<{ settings: NpcSettings }>(
 
 /** One NPC's page: its look, place and clicks edited in place, its nametag previewed beside them. */
 export function NpcPage() {
-  const { t } = useTranslation("web");
   const { npcId } = useParams({ from: "/app/npcs/$npcId" });
   const npc = useNpcGet(npcId);
-  if (isUnavailable(npc)) {
-    return (
-      <DetailFallback
-        query={npc}
-        icon={Bot}
-        goneTitle={t("npcs.detail.gone")}
-        goneDescription={t("npcs.detail.goneDescription")}
-        failedTitle={t("npcs.detail.failed")}
-        back={
-          <Link to="/npcs" className="font-label text-accent">
-            {t("npcs.detail.back")}
-          </Link>
-        }
-      />
-    );
-  }
-  const view = npc.data?.data;
-  // A new key when the data arrives, so the form starts from it rather than from the placeholder.
   return (
-    <Loading when={view === undefined}>
-      <NpcEditor
-        key={view === undefined ? "loading" : `loaded:${view.id}`}
-        view={view ?? placeholderNpc}
-      />
-    </Loading>
+    <DetailPage
+      area="npcs"
+      icon={Bot}
+      query={npc}
+      subject={npc.data?.data}
+      placeholder={placeholderNpc}
+      idOf={({ id }) => id}
+    >
+      {(view) => <NpcEditor view={view} />}
+    </DetailPage>
   );
 }
 

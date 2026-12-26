@@ -212,11 +212,7 @@ function CreateClientDialog({
         create.mutate(
           { data: { name: name.trim(), scopes } },
           {
-            onSuccess: (answer) => {
-              setName("");
-              setScopes([]);
-              onCreated(answer.data);
-            },
+            onSuccess: (answer) => onCreated(answer.data),
             onError: failed,
           },
         )

@@ -16,17 +16,21 @@ import { useTranslation } from "react-i18next";
 import { DetailRow } from "../../details.tsx";
 import { loadFailure } from "../../errors.ts";
 import { useHeld } from "../../held.ts";
+import { useListFilters } from "../../list-filters.ts";
 import { ListCard, ListPage } from "../../list-page.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderNpc } from "../../placeholders.ts";
 import { RecordDrawer } from "../../record-drawer.tsx";
-import { ALL_GROUPS, useGroupFilter } from "../groups/group-filter.tsx";
+import { ALL_GROUPS, GroupFilter } from "../groups/group-filter.tsx";
 import { useBackendGroupIds } from "../groups/group-ids.ts";
 import { GroupLink } from "../groups/group-status.tsx";
 import { useDeleteNpc } from "./npc-delete.tsx";
 import { NpcTitleChip } from "./npc-look.tsx";
 
 const COORDINATE_DIGITS = 1;
+
+export const NPC_FILTERS = { rest: { group: ALL_GROUPS } };
+
 const columns = columnsFor<NpcView>();
 
 /** Every managed NPC, by group, with how its title looks and what its clicks do. */
@@ -35,8 +39,8 @@ export function NpcsPage() {
   const navigate = useNavigate();
   const canWrite = useCan("npcs:write");
   const groupIds = useBackendGroupIds();
-  const groupFilter = useGroupFilter(groupIds);
-  const { group } = groupFilter;
+  const { filters, set, active, clear } = useListFilters(NPC_FILTERS);
+  const { group } = filters;
   const npcs = useNpcList(
     group === ALL_GROUPS ? undefined : { groupId: group },
   );
@@ -106,8 +110,12 @@ export function NpcsPage() {
           ) : undefined
         }
       />
-      <FilterBar onClear={groupFilter.active ? groupFilter.clear : undefined}>
-        {groupFilter.control}
+      <FilterBar onClear={active ? clear : undefined}>
+        <GroupFilter
+          groupIds={groupIds}
+          value={group}
+          onValueChange={(next) => set("group", next)}
+        />
       </FilterBar>
       <ListCard>
         <DataTable
@@ -146,7 +154,7 @@ export function NpcsPage() {
           empty={
             <EmptyState
               icon={Bot}
-              title={t(groupFilter.active ? "npcs.noMatch" : "npcs.empty")}
+              title={t(active ? "npcs.noMatch" : "npcs.empty")}
               description={t("npcs.emptyDescription")}
             />
           }

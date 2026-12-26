@@ -27,7 +27,7 @@ import { agoColumn, RECORD_LINK } from "../../columns.tsx";
 import { loadFailure, useFailureToast } from "../../errors.ts";
 import { ListCard, ListPage } from "../../list-page.tsx";
 import { LoadMore } from "../../load-more.tsx";
-import { PAGE_SIZE, usePaged } from "../../paged.ts";
+import { usePaged } from "../../paged.ts";
 import { useIsOwner, useMe } from "../../permissions.ts";
 import { placeholderUser } from "../../placeholders.ts";
 import { invalidatePaths } from "../../queries.ts";
@@ -50,16 +50,7 @@ export function UsersPage() {
   const roles = useRoleNames();
   const actions = useUserActions();
   const fetchUsers = useUserListHook();
-  const users = usePaged(
-    getUserListQueryKey(),
-    async (cursor) =>
-      (
-        await fetchUsers({
-          limit: PAGE_SIZE,
-          ...(cursor === undefined ? {} : { cursor }),
-        })
-      ).data,
-  );
+  const users = usePaged(getUserListQueryKey(), fetchUsers);
   const [creating, setCreating] = useState(false);
 
   const userColumns = useMemo(
@@ -174,6 +165,7 @@ export function UsersPage() {
           }}
           onRowOpen={setOpened}
           loading={users.pending}
+          partial={users.hasMore}
           fills
           empty={
             <EmptyState

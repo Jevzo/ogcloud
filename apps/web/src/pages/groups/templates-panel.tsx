@@ -52,6 +52,7 @@ import { usePendingAction } from "../../pending-action.ts";
 import { useCan } from "../../permissions.ts";
 import { placeholderTemplate } from "../../placeholders.ts";
 import { invalidatePaths } from "../../queries.ts";
+import { LIVE_REFRESH_MS } from "../../timing.ts";
 import { UploadGuard } from "../../upload-guard.tsx";
 import { ImportDialog } from "./import-dialog.tsx";
 import { ImportStatus, useImports } from "./import-status.tsx";
@@ -59,7 +60,6 @@ import { takesPacks } from "./pack-import.ts";
 
 const GZIP = "application/gzip";
 const SHORT_HASH = 12;
-const REFRESH_MS = 10_000;
 const columns = columnsFor<TemplateVersionView>();
 
 interface TemplatesPanelProps {
@@ -91,7 +91,7 @@ export function TemplatesPanel({
   const canWrite = useCan("templates:write");
   // A server's own push reaches no open page by itself.
   const versions = useTemplateList(groupId, {
-    query: { refetchInterval: open ? REFRESH_MS : false },
+    query: { refetchInterval: open ? LIVE_REFRESH_MS : false },
   });
   const [progress, setProgress] = useState<number | null>(null);
   const pending = usePendingAction<

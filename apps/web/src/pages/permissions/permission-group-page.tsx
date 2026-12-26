@@ -10,14 +10,14 @@ import {
   usePermissionGroupUpdate,
 } from "@ogcloud/api-client/react";
 import { PermissionGroupUpdateBody } from "@ogcloud/api-client/zod";
-import { Badge, Card, Loading, PageHeader, Value } from "@ogcloud/ui";
+import { Badge, Card, PageHeader, Value } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
-import { Link, useParams } from "@tanstack/react-router";
+import { useParams } from "@tanstack/react-router";
 import { Shield, Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { useDeleteAction } from "../../delete-action.tsx";
-import { DetailFallback, isUnavailable } from "../../detail-fallback.tsx";
+import { DetailPage } from "../../detail-page.tsx";
 import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
 import { contractSchema, useViewSettingsForm } from "../../form.tsx";
 import { MoreMenu } from "../../more-menu.tsx";
@@ -33,37 +33,22 @@ const SettingsForm = contractSchema<{ settings: PermissionGroupSettings }>(
 
 /** One permission group's page: its look and nodes edited in place, previewed as the game shows them. */
 export function PermissionGroupPage() {
-  const { t } = useTranslation("web");
   const { permissionGroupId } = useParams({
     from: "/app/permissions/$permissionGroupId",
   });
   const group = usePermissionGroupGet(permissionGroupId);
 
-  if (isUnavailable(group)) {
-    return (
-      <DetailFallback
-        query={group}
-        icon={Shield}
-        goneTitle={t("permissions.detail.gone")}
-        goneDescription={t("permissions.detail.goneDescription")}
-        failedTitle={t("permissions.detail.failed")}
-        back={
-          <Link to="/permissions" className="font-label text-accent">
-            {t("permissions.detail.back")}
-          </Link>
-        }
-      />
-    );
-  }
-  const view = group.data?.data;
-  // A new key when the data arrives, so the form starts from it rather than from the placeholder.
   return (
-    <Loading when={view === undefined}>
-      <PermissionGroupEditor
-        key={view === undefined ? "loading" : `loaded:${view.id}`}
-        view={view ?? placeholderPermissionGroup}
-      />
-    </Loading>
+    <DetailPage
+      area="permissions"
+      icon={Shield}
+      query={group}
+      subject={group.data?.data}
+      placeholder={placeholderPermissionGroup}
+      idOf={({ id }) => id}
+    >
+      {(view) => <PermissionGroupEditor view={view} />}
+    </DetailPage>
   );
 }
 

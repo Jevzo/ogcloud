@@ -9,13 +9,16 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { agoColumn } from "../../columns.tsx";
 import { loadFailure } from "../../errors.ts";
+import { useListFilters } from "../../list-filters.ts";
 import { ListCard } from "../../list-page.tsx";
 import { LoadMore } from "../../load-more.tsx";
-import { PAGE_SIZE, usePaged } from "../../paged.ts";
+import { usePaged } from "../../paged.ts";
 import { placeholderScaling } from "../../placeholders.ts";
-import { ALL_GROUPS, useGroupFilter } from "../groups/group-filter.tsx";
+import { ALL_GROUPS, GroupFilter } from "../groups/group-filter.tsx";
 import { useGroupIds } from "../groups/group-ids.ts";
 import { GroupLink } from "../groups/group-status.tsx";
+
+export const SCALING_FILTERS = { rest: { group: ALL_GROUPS } };
 
 const columns = columnsFor<ScalingLogView>();
 
@@ -24,19 +27,11 @@ export function ScalingTab() {
   const { t } = useTranslation("web");
   const fetchScaling = useLogScalingHook();
   const groupIds = useGroupIds();
-  const groupFilter = useGroupFilter(groupIds);
-  const { group } = groupFilter;
+  const { filters, set, active, clear } = useListFilters(SCALING_FILTERS);
+  const { group } = filters;
   const params = group === ALL_GROUPS ? {} : { groupId: group };
-  const scaling = usePaged(
-    getLogScalingQueryKey(params),
-    async (cursor) =>
-      (
-        await fetchScaling({
-          ...params,
-          limit: PAGE_SIZE,
-          ...(cursor === undefined ? {} : { cursor }),
-        })
-      ).data,
+  const scaling = usePaged(getLogScalingQueryKey(params), (page) =>
+    fetchScaling({ ...params, ...page }),
   );
 
   const scalingColumns = useMemo(
@@ -76,8 +71,12 @@ export function ScalingTab() {
 
   return (
     <div className="flex min-h-0 flex-col gap-6">
-      <FilterBar onClear={groupFilter.active ? groupFilter.clear : undefined}>
-        {groupFilter.control}
+      <FilterBar onClear={active ? clear : undefined}>
+        <GroupFilter
+          groupIds={groupIds}
+          value={group}
+          onValueChange={(next) => set("group", next)}
+        />
       </FilterBar>
       <ListCard>
         <DataTable
@@ -88,14 +87,13 @@ export function ScalingTab() {
           getRowId={(entry) => entry.id}
           placeholder={placeholderScaling}
           loading={scaling.pending}
+          partial={scaling.hasMore}
           fills
           empty={
             <EmptyState
               icon={TrendingUp}
               title={t(
-                groupFilter.active
-                  ? "activity.scaling.noMatch"
-                  : "overview.scaling.empty",
+                active ? "activity.scaling.noMatch" : "overview.scaling.empty",
               )}
               description={t("activity.scaling.emptyDescription")}
             />

@@ -1,5 +1,4 @@
 import { Select } from "@ogcloud/ui";
-import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 // No group id can be "*" (they are DNS labels), so it stands for every group.
@@ -28,22 +27,4 @@ export function GroupFilter({
       onValueChange={onValueChange}
     />
   );
-}
-
-/** A list's group filter in its filter bar: the chosen group, its control, and whether it narrows the list. */
-export function useGroupFilter(groupIds: readonly string[]): {
-  group: string;
-  control: ReactNode;
-  active: boolean;
-  clear: () => void;
-} {
-  const [group, setGroup] = useState(ALL_GROUPS);
-  return {
-    group,
-    control: (
-      <GroupFilter groupIds={groupIds} value={group} onValueChange={setGroup} />
-    ),
-    active: group !== ALL_GROUPS,
-    clear: () => setGroup(ALL_GROUPS),
-  };
 }

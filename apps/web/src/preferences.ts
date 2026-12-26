@@ -1,8 +1,10 @@
 import { createContext, useContext } from "react";
 import { readStored, writeStored } from "./stored.ts";
 
+const THEMES = ["system", "light", "dark"] as const;
+
 /** The theme follows the system unless the user picked one, which is remembered on this device. */
-export type ThemeChoice = "system" | "light" | "dark";
+export type ThemeChoice = (typeof THEMES)[number];
 
 export interface Preferences {
   theme: ThemeChoice;
@@ -15,8 +17,10 @@ export function readPreferences(storage: Storage = localStorage): Preferences {
   const stored = readStored(KEY, storage);
   if (typeof stored !== "object" || stored === null) return DEFAULTS;
   // Only the known fields, so settings that are gone (density, D-0235; a small sidebar, D-0313) drop out on the next write.
-  const { theme = DEFAULTS.theme } = stored as Partial<Preferences>;
-  return { theme };
+  const theme = THEMES.find(
+    (choice) => choice === (stored as Record<string, unknown>).theme,
+  );
+  return theme === undefined ? DEFAULTS : { theme };
 }
 
 export function writePreferences(

@@ -5,14 +5,9 @@ import { useNavigate } from "@tanstack/react-router";
 import { Command } from "cmdk";
 import { Layers, Search, Server, UserRound } from "lucide-react";
 import { Dialog } from "radix-ui";
-import {
-  type ReactNode,
-  useDeferredValue,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { TYPING_PAUSE_MS, useDebounced } from "../debounce.ts";
 import { messageOf } from "../errors.ts";
 import { ALL_NAV, allowed, type NavItem } from "../navigation.ts";
 import { focusPage } from "./page-focus.ts";
@@ -49,10 +44,10 @@ export function CommandPalette({
   const picked = useRef(false);
   const [query, setQuery] = useState("");
   const typed = query.trim();
-  const deferred = useDeferredValue(typed);
-  const searchable = deferred.length >= SEARCH_FROM_CHARACTERS;
+  const asked = useDebounced(typed, TYPING_PAUSE_MS);
+  const searchable = asked.length >= SEARCH_FROM_CHARACTERS;
   const search = useSearchFind(
-    { q: deferred },
+    { q: asked },
     { query: { enabled: open && searchable } },
   );
   const navItems = allowed(ALL_NAV, permissions);
@@ -70,7 +65,7 @@ export function CommandPalette({
   const found = searchable ? targetsOf(search.data?.data) : [];
   const searching =
     typed.length >= SEARCH_FROM_CHARACTERS &&
-    (deferred !== typed || search.isFetching);
+    (asked !== typed || search.isFetching);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

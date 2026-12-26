@@ -197,16 +197,11 @@ function ResetPasswordDialog({
 }) {
   const { t } = useTranslation("web");
   const [password, setPassword] = useState("");
-  useOnOpen(open, () => {
-    setPassword("");
-  });
+  useOnOpen(open, () => setPassword(""));
   return (
     <ActionDialog
       open={open}
-      onOpenChange={(next) => {
-        if (!next) setPassword("");
-        onOpenChange(next);
-      }}
+      onOpenChange={onOpenChange}
       title={t("users.actions.resetTitle", { name })}
       description={t("users.actions.resetDescription")}
       submitLabel={t("users.actions.reset")}

@@ -42,6 +42,15 @@ export type NavPath =
   | "/clients"
   | "/privacy";
 
+/** The Activity page's tabs; a link can open the page on one. */
+export const ACTIVITY_SECTIONS = [
+  "audit",
+  "scaling",
+  "jobs",
+  "alerts",
+] as const;
+export type ActivitySection = (typeof ACTIVITY_SECTIONS)[number];
+
 export interface NavItem {
   path: NavPath;
   label: NavLabel;

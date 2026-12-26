@@ -6,14 +6,14 @@ import {
   useUserUpdate,
 } from "@ogcloud/api-client/react";
 import { UserUpdateBody } from "@ogcloud/api-client/zod";
-import { Badge, Button, Card, Loading, PageHeader, Value } from "@ogcloud/ui";
-import { Link, useParams } from "@tanstack/react-router";
+import { Badge, Button, Card, PageHeader, Value } from "@ogcloud/ui";
+import { useParams } from "@tanstack/react-router";
 import { KeyRound, LogOut, UserRound, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { Ago } from "../../ago.tsx";
 import { useLeaveDeleted } from "../../delete-action.tsx";
-import { DetailFallback, isUnavailable } from "../../detail-fallback.tsx";
+import { DetailPage } from "../../detail-page.tsx";
 import { DetailRow } from "../../details.tsx";
 import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
 import { contractSchema, useSettingsForm } from "../../form.tsx";
@@ -41,35 +41,20 @@ const SettingsForm = contractSchema<{ settings: UserSettings }>(
 
 /** One dashboard user: name, email, role and access edited in place, with their account actions. */
 export function UserPage() {
-  const { t } = useTranslation("web");
   const { userId } = useParams({ from: "/app/users/$userId" });
   const user = useUserGet(userId);
 
-  if (isUnavailable(user)) {
-    return (
-      <DetailFallback
-        query={user}
-        icon={Users}
-        goneTitle={t("users.detail.gone")}
-        goneDescription={t("users.detail.goneDescription")}
-        failedTitle={t("users.detail.failed")}
-        back={
-          <Link to="/users" className="font-label text-accent">
-            {t("users.detail.back")}
-          </Link>
-        }
-      />
-    );
-  }
-  const view = user.data?.data;
-  // A new key when the data arrives, so the form starts from it rather than from the placeholder.
   return (
-    <Loading when={view === undefined}>
-      <UserEditor
-        key={view === undefined ? "loading" : `loaded:${view.id}`}
-        user={view ?? placeholderUser}
-      />
-    </Loading>
+    <DetailPage
+      area="users"
+      icon={Users}
+      query={user}
+      subject={user.data?.data}
+      placeholder={placeholderUser}
+      idOf={({ id }) => id}
+    >
+      {(shown) => <UserEditor user={shown} />}
+    </DetailPage>
   );
 }
 

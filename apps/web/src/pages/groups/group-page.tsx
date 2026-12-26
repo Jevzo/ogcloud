@@ -17,7 +17,7 @@ import { layout } from "@ogcloud/tokens";
 import {
   Button,
   Card,
-  type KpiDelta,
+  isNearlyFull,
   KpiTile,
   Loading,
   Note,
@@ -27,7 +27,7 @@ import {
   TimeSeriesChart,
   Value,
 } from "@ogcloud/ui";
-import { Link, useParams, useSearch } from "@tanstack/react-router";
+import { useParams, useSearch } from "@tanstack/react-router";
 import {
   Construction,
   Info,
@@ -43,12 +43,12 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { useLeaveDeleted } from "../../delete-action.tsx";
-import { DetailFallback, isUnavailable } from "../../detail-fallback.tsx";
+import { DetailPage } from "../../detail-page.tsx";
 import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
 import { loadFailure } from "../../errors.ts";
 import { keepingMaintenance, useViewSettingsForm } from "../../form.tsx";
 import { useFormat } from "../../format.ts";
-import { sampleHourAgo } from "../../history.ts";
+import { useHourlyChange } from "../../history.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { MoreMenu } from "../../more-menu.tsx";
 import { useCan } from "../../permissions.ts";
@@ -57,6 +57,7 @@ import {
   placeholderGroupOverview,
   placeholderHistory,
 } from "../../placeholders.ts";
+import { DAY_MS, HISTORY_REFRESH_MS, LIVE_REFRESH_MS } from "../../timing.ts";
 import { RequestServerDialog } from "../servers/request-server-dialog.tsx";
 import { useGroupActions } from "./group-actions.tsx";
 import { withGroupRules } from "./group-rules.ts";
@@ -65,11 +66,6 @@ import { GroupStatusBadge } from "./group-status.tsx";
 import { useMaintenanceEffect } from "./maintenance-effect.ts";
 import { TemplatesPanel } from "./templates-panel.tsx";
 
-const LIVE_REFRESH_MS = 10_000;
-const HISTORY_REFRESH_MS = 60_000;
-const DAY_MS = 86_400_000;
-// A group this full warns, like its capacity meters.
-const FULL_AT = 0.9;
 // The header owns maintenance: the form shows no field for it, and a save keeps the value the edits began from.
 const SettingsForm = z.object({ settings: GroupUpdateBody.shape.settings });
 
@@ -82,35 +78,20 @@ export function groupSearch(search: Record<string, unknown>): {
 
 /** One group's page: its settings edited in place with a save bar, its live load beside them (D-0210). */
 export function GroupPage() {
-  const { t } = useTranslation("web");
   const { groupId } = useParams({ from: "/app/groups/$groupId" });
   const group = useGroupGet(groupId);
 
-  if (isUnavailable(group)) {
-    return (
-      <DetailFallback
-        query={group}
-        icon={Layers}
-        goneTitle={t("groups.detail.gone")}
-        goneDescription={t("groups.detail.goneDescription")}
-        failedTitle={t("groups.detail.failed")}
-        back={
-          <Link to="/groups" className="font-label text-accent">
-            {t("groups.detail.back")}
-          </Link>
-        }
-      />
-    );
-  }
-  const view = group.data?.data;
-  // A new key when the data arrives, so the form starts from it rather than from the placeholder.
   return (
-    <Loading when={view === undefined}>
-      <GroupEditor
-        key={view === undefined ? "loading" : `loaded:${view.id}`}
-        view={view ?? placeholderGroup}
-      />
-    </Loading>
+    <DetailPage
+      area="groups"
+      icon={Layers}
+      query={group}
+      subject={group.data?.data}
+      placeholder={placeholderGroup}
+      idOf={({ id }) => id}
+    >
+      {(view) => <GroupEditor view={view} />}
+    </DetailPage>
   );
 }
 
@@ -349,17 +330,9 @@ function LivePanel({
     value: point.players,
   }));
   // Only real samples make a baseline; the placeholders exist to draw the chart's skeleton.
-  const hourAgo = sampleHourAgo(history.data?.data.points ?? [], now);
+  const change = useHourlyChange(history.data?.data.points ?? []);
   const failure = loadFailure(history, t);
   const load = live ?? placeholderGroupOverview;
-  const delta = (change: number | undefined): KpiDelta | undefined =>
-    change === undefined
-      ? undefined
-      : {
-          change: format.signed(change),
-          basis: t("overview.kpi.basis"),
-          trend: change > 0 ? "up" : change < 0 ? "down" : "flat",
-        };
 
   return (
     <>
@@ -377,25 +350,15 @@ function LivePanel({
                   ? t("groups.starting", { count: load.pending })
                   : undefined
               }
-              delta={delta(
-                hourAgo === undefined
-                  ? undefined
-                  : load.running - hourAgo.running,
-              )}
+              delta={change(load.running, (point) => point.running)}
             />
             <KpiTile
               label={t("groups.columns.players")}
               value={load.players}
               format={format.number}
               caption={t("groups.limit", { max: format.number(load.capacity) })}
-              delta={delta(
-                hourAgo === undefined
-                  ? undefined
-                  : load.players - hourAgo.players,
-              )}
-              warn={
-                load.capacity > 0 && load.players / load.capacity >= FULL_AT
-              }
+              delta={change(load.players, (point) => point.players)}
+              warn={isNearlyFull(load.players, load.capacity)}
             />
           </div>
         </Loading>

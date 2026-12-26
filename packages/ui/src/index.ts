@@ -1,7 +1,12 @@
 // The shared catalog's typed keys (D-0060): a missing `ui` key fails to compile.
 import type {} from "@ogcloud/i18n/types";
 
-export { Meter, type Segment, StackedBar } from "./charts/bars.tsx";
+export {
+  isNearlyFull,
+  Meter,
+  type Segment,
+  StackedBar,
+} from "./charts/bars.tsx";
 export { Sparkline } from "./charts/sparkline.tsx";
 export {
   type Period,
