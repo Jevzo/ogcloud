@@ -55,12 +55,7 @@ export async function join(
   return player;
 }
 
-/** Connects without waiting, for scenarios that expect the network to refuse the player. */
-export function connect(
-  target: Target,
-  name: string,
-  version = STEADY_VERSION,
-): Player {
+function connect(target: Target, name: string, version: string): Player {
   const bot = createBot({
     host: target.minecraftHost,
     port: target.minecraftPort,
@@ -189,16 +184,24 @@ export function recordComponents(player: Player): readonly string[] {
   return components;
 }
 
-/** Why [player] was turned away, once they are; until then the wait fails with how far they got. */
-export function refusal(player: Player): Promise<string> {
-  return eventually(`${player.name} to be turned away`, () => {
-    const reason = player.kicked();
-    if (reason === undefined) {
-      throw new Error(
-        `${player.name} is not turned away; ${player.progress()}`,
-      );
+/** Joins until the network turns the player away with [reason]: a changed setting takes a moment to reach it. */
+export async function expectRefusal(
+  target: Target,
+  name: string,
+  reason: string,
+): Promise<void> {
+  await eventually(`${name} to be turned away with "${reason}"`, async () => {
+    let player: Player;
+    try {
+      player = await join(target, name);
+    } catch (error) {
+      if (error instanceof Error && error.message.includes(reason)) {
+        return true;
+      }
+      throw error;
     }
-    return reason;
+    leave(player);
+    throw new Error(`${name} got in`);
   });
 }
 

@@ -1,6 +1,5 @@
-import assert from "node:assert/strict";
 import { test } from "node:test";
-import { connect, join, LEGACY_VERSION, refusal } from "../bots.ts";
+import { expectRefusal, join, LEGACY_VERSION } from "../bots.ts";
 import { GROUPS } from "../seed.ts";
 import { HEX_PROTOCOL, serverList } from "../status.ts";
 import { moveTo, playerName, scenario, withNetworkSettings } from "../suite.ts";
@@ -50,11 +49,7 @@ test("network maintenance turns new players away until it ends", async () => {
     context.api,
     { maintenance: true, maintenanceKickMessage: marker },
     "Starting maintenance",
-    async () => {
-      const refused = connect(context.target, playerName("maint"));
-      players.push(refused);
-      assert.match(await refusal(refused), new RegExp(marker));
-    },
+    () => expectRefusal(context.target, playerName("maint"), marker),
   );
   // The load balancer and the proxies hear of the change a moment later.
   const name = playerName("after");

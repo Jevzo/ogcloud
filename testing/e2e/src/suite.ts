@@ -210,9 +210,7 @@ export async function withNetworkSettings<T>(
     200,
     what,
   );
-  try {
-    return await body();
-  } finally {
+  const undo = async () =>
     expectStatus(
       await networkUpdate(
         { settings: current.settings, version: changed.version },
@@ -221,5 +219,20 @@ export async function withNetworkSettings<T>(
       200,
       `Undoing: ${what}`,
     );
+  let result: T;
+  try {
+    result = await body();
+  } catch (error) {
+    // What the scenario itself says matters most; a failed undo only comes along.
+    await undo().catch((undoing: unknown) => {
+      throw new AggregateError(
+        [error, undoing],
+        `${error instanceof Error ? error.message : error}; and undoing "${what}" failed too`,
+        { cause: error },
+      );
+    });
+    throw error;
   }
+  await undo();
+  return result;
 }
