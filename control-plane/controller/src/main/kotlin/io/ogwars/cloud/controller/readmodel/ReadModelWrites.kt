@@ -26,6 +26,25 @@ sealed interface ReadModelWrite {
     }
 }
 
+/**
+ * Writes what [read] says now, or deletes the read model when that is null. What somebody else wrote while it was read is
+ * never replaced by an older state.
+ */
+fun ReadModelStore.keepCurrent(
+    kind: ReadModelKind,
+    id: String,
+    read: () -> ByteArray?,
+) {
+    repeat(MAX_ATTEMPTS) {
+        val stored = get(kind, id)
+        val current = read()
+        if (stored.contentEquals(current) || replace(kind, id, stored, current)) return
+    }
+    throw IllegalStateException("The $kind of $id kept changing")
+}
+
+private const val MAX_ATTEMPTS = 10
+
 /** Writes [encoded], or deletes the read model when it is null; true if the stored copy changed. */
 fun ReadModelStore.write(
     kind: ReadModelKind,

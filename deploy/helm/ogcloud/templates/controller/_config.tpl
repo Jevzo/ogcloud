@@ -63,6 +63,9 @@ ogcloud:
       enabled: {{ .Values.backup.enabled }}
       database-max-age: {{ .Values.backup.maxAge }}
       templates-max-age: {{ .Values.backup.templates.maxAge }}
+      {{- if .Values.restore.fromServer }}
+      restored-as: {{ .Values.backup.serverName | quote }}
+      {{- end }}
     # Rotates the forwarding tokens in their own project (D-0078, D-0152).
     infisical:
       url: {{ include "ogcloud.infisicalUrl" . }}

@@ -6,8 +6,10 @@ import io.ogwars.cloud.controller.lifecycle.LifecycleFixture
 import io.ogwars.cloud.controller.lifecycle.PodEnd
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.UuidV7Generator
+import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
+import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.InMemoryObjectStore
 import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.template.TemplateKeys
@@ -30,18 +32,7 @@ class TemplateVersionsTest {
     private val store = InMemoryTemplateVersionStore()
     private val objects = InMemoryObjectStore()
     private val readModels = ValkeyReadModelStore(TestValkey.connection)
-    private val versions =
-        TemplateVersions(
-            f.servers,
-            f.groupStore,
-            store,
-            readModels,
-            f.unsaved,
-            objects,
-            f.pods,
-            { UUID.randomUUID() },
-            f.clock,
-        )
+    private val versions = versionsWith(f.groupStore)
 
     @Test
     fun `a STATIC server's push becomes the group's active template`() {
@@ -72,25 +63,39 @@ class TemplateVersionsTest {
         store.findByGroup(smp.id).size shouldBe 2
     }
 
+    // The agent stores its list first and says so afterwards; a restore's comparison may find it in between.
+    @Test
+    fun `a stop's save that was found in storage first still becomes the active one`() {
+        val server = f.request(smp)
+        val regular = objects.saveInParts(smp.id, WORLD, background = true, id = nextId())
+        versions.register(server, regular.objectKey, regular.sha256, regular.listBytes)
+        val stop = objects.saveInParts(smp.id, WORLD + ("ops.json" to "[]"), id = nextId())
+        val found =
+            TemplateVersion(
+                nextId(),
+                smp.id,
+                stop.objectKey,
+                stop.sha256,
+                1,
+                TemplateSource.PUSH,
+                RestoredTemplates.FOUND,
+                f.clock.instant(),
+            ).also(store::add)
+
+        val registered = versions.register(server, stop.objectKey, stop.sha256, stop.listBytes)
+
+        registered shouldBe RegisteredVersion(found.id, promoted = true)
+        active() shouldBe found.id
+        ActiveTemplate.parseFrom(readModels.get(ReadModelKind.ACTIVE_TEMPLATE, "smp")).objectKey shouldBe
+            stop.objectKey
+    }
+
     // Whoever plays on a STATIC server while a template comes in loses it to that server's next save (D-0123).
     @Test
     fun `an uploaded template is no newer save`() {
         val server = f.request(smp)
         val save = objects.saveInParts(smp.id, WORLD, id = nextId())
-        val upload = nextId()
-        versions.add(
-            smp,
-            TemplateVersion(
-                upload,
-                smp.id,
-                TemplateKeys.of(smp.id, upload),
-                SHA,
-                1,
-                TemplateSource.UPLOAD,
-                Actor.system("a"),
-                f.clock.instant(),
-            ),
-        )
+        f.groupStore.promoteTemplate(smp.id, version(smp.id).id)
 
         versions.register(server, save.objectKey, save.sha256, save.listBytes).promoted shouldBe true
     }
@@ -220,9 +225,33 @@ class TemplateVersionsTest {
         store.findByGroup(smp.id) shouldBe emptyList()
     }
 
+    // A pod that starts from the older one would lose what was played since.
+    @Test
+    fun `what another replica publishes meanwhile is not put back`() {
+        val (older, newer) = List(2) { version(bedwars.id) }
+        f.groupStore.promoteTemplate(bedwars.id, older.id)
+        var promoted = false
+        val slow =
+            object : GroupStore by f.groupStore {
+                override fun find(id: GroupId) =
+                    f.groupStore.find(id).also {
+                        if (!promoted) {
+                            promoted = true
+                            f.groupStore.promoteTemplate(id, newer.id)
+                            versions.publishActive(id)
+                        }
+                    }
+            }
+
+        versionsWith(slow).publishActive(bedwars.id)
+
+        ActiveTemplate.parseFrom(readModels.get(ReadModelKind.ACTIVE_TEMPLATE, "bedwars")).objectKey shouldBe
+            newer.objectKey
+    }
+
     @Test
     fun `a group without a template still has a read model, without an object key`() {
-        versions.publishActive(bedwars)
+        versions.publishActive(bedwars.id)
 
         val model = ActiveTemplate.parseFrom(readModels.get(ReadModelKind.ACTIVE_TEMPLATE, "bedwars"))
         model.groupId shouldBe "bedwars"
@@ -250,6 +279,26 @@ class TemplateVersionsTest {
         shouldThrow<IllegalArgumentException> { versions.register(server, uploaded("smp"), SHA, SIZE + 1) }
 
         store.findByGroup(smp.id) shouldBe emptyList()
+    }
+
+    private fun versionsWith(groups: GroupStore) =
+        TemplateVersions(
+            f.servers,
+            groups,
+            store,
+            readModels,
+            f.unsaved,
+            objects,
+            f.pods,
+            { UUID.randomUUID() },
+            f.clock,
+        )
+
+    private fun version(groupId: GroupId): TemplateVersion {
+        val id = nextId()
+        val key = TemplateKeys.of(groupId, id)
+        val by = Actor.system("a")
+        return TemplateVersion(id, groupId, key, SHA, 1, TemplateSource.UPLOAD, by, f.clock.instant()).also(store::add)
     }
 
     /** Newer than any before. */

@@ -77,9 +77,22 @@ func (t Templates) prune(ctx context.Context, source []Object, plan Plan, result
 	return t.pruneParts(ctx, source, plan.Prune)
 }
 
-// Restore copies back what the data bucket lacks of the copied versions. Its mark there tells the controller to look for
-// versions that no backup had (D-0336), the one in the target ends AwaitRestore for the cluster restored as restoredAs.
+// Restore fills the bucket of the cluster restored as restoredAs, once: its values may stay in the install, and an
+// upgrade must not bring back what was deleted since. The mark it leaves in the target ends AwaitRestore too.
 func (t Templates) Restore(ctx context.Context, restoredAs string) (Result, error) {
+	if restored, err := isRestored(ctx, t.Target, restoredAs); err != nil || restored {
+		return Result{}, err
+	}
+	result, err := t.BringBack(ctx)
+	if err != nil {
+		return result, err
+	}
+	return result, t.Target.putEmpty(ctx, []string{restoredPrefix + restoredAs})
+}
+
+// BringBack copies back what the data bucket lacks of the copied versions. Its mark there tells the controller to look
+// for versions that no backup had (D-0336).
+func (t Templates) BringBack(ctx context.Context) (Result, error) {
 	copies, present, err := listBoth(ctx, t.Target, t.Data)
 	if err != nil {
 		return Result{}, err
@@ -89,23 +102,22 @@ func (t Templates) Restore(ctx context.Context, restoredAs string) (Result, erro
 	if err != nil {
 		return result, err
 	}
-	if err := t.Data.putEmpty(ctx, []string{templateobjects.RestoredMark}); err != nil || restoredAs == "" {
-		return result, err
-	}
-	return result, t.Target.putEmpty(ctx, []string{restoredPrefix + restoredAs})
+	return result, t.Data.putEmpty(ctx, []string{templateobjects.RestoredMark})
+}
+
+func isRestored(ctx context.Context, target *Bucket, restoredAs string) (bool, error) {
+	key := restoredPrefix + restoredAs
+	marks, err := target.List(ctx, key)
+	_, restored := byKey(marks)[key]
+	return restored, err
 }
 
 // AwaitRestore returns once the cluster restored as restoredAs has its templates back. A copy that ran before would take
 // the bucket it is restored into for an emptied one.
 func AwaitRestore(ctx context.Context, target *Bucket, restoredAs string, interval time.Duration) error {
-	key := restoredPrefix + restoredAs
 	for {
-		marks, err := target.List(ctx, key)
-		if err != nil {
+		if restored, err := isRestored(ctx, target, restoredAs); err != nil || restored {
 			return err
-		}
-		if _, restored := byKey(marks)[key]; restored {
-			return nil
 		}
 		select {
 		case <-ctx.Done():

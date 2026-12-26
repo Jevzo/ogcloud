@@ -10,6 +10,10 @@ object TemplateKeys {
 
     /** There while a restore's versions still have to be compared with the database's (D-0336). */
     const val RESTORED_MARK = TemplateObjects.RESTORED_MARK
+
+    /** There once they were compared in the cluster restored as [restoredAs]. */
+    fun comparedMark(restoredAs: String): String = "restored/compared/$restoredAs"
+
     private const val ARCHIVE = TemplateObjects.ARCHIVE_SUFFIX
     private const val MANIFEST = TemplateObjects.MANIFEST_SUFFIX
     private const val UUID_TEXT = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"

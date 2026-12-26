@@ -36,6 +36,7 @@ func TestBackups(t *testing.T) {
 		"a version whose parts cannot be copied is not there":             noListWithoutItsParts,
 		"a background save replaced meanwhile is no failure":              replacedMeanwhile,
 		"a restore brings versions back with their parts":                 restoreBringsParts,
+		"a restore does not come again with every upgrade":               restoredOnce,
 		"a version that lost parts gets them back":                        lostPartsComeBack,
 		"a part taken away while its version is copied comes again":       partTakenMeanwhile,
 		"what cannot be copied or read keeps nothing from being pruned":   pruningGoesOn,
@@ -307,6 +308,31 @@ func restoreBringsParts(t *testing.T, data, target *Bucket) {
 	}
 }
 
+func restoredOnce(t *testing.T, data, target *Bucket) {
+	ctx := t.Context()
+	key := save(t, data, "smp", 1, false, "world")
+	if _, err := templates(data, target).BackUp(ctx, time.Now(), time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := templates(data, target).Restore(ctx, "ogcloud-2"); err != nil {
+		t.Fatal(err)
+	}
+	// Somebody deletes the version, and the controller has compared what came back.
+	if err := data.delete(ctx, []string{key, templateobjects.RestoredMark}); err != nil {
+		t.Fatal(err)
+	}
+
+	if again, err := templates(data, target).Restore(ctx, "ogcloud-2"); err != nil || again != (Result{}) {
+		t.Errorf("the next upgrade: %+v, %v", again, err)
+	}
+	if _, err := data.read(ctx, templateobjects.RestoredMark, 1<<20); !errors.Is(err, errNotStored) {
+		t.Errorf("the next upgrade left its mark: %v", err)
+	}
+	if back, err := templates(data, target).BringBack(ctx); err != nil || back.Copied != 1 {
+		t.Errorf("BringBack: %+v, %v", back, err)
+	}
+}
+
 // A list in place only tells what its version is made of.
 func lostPartsComeBack(t *testing.T, data, target *Bucket) {
 	ctx := t.Context()
@@ -320,7 +346,7 @@ func lostPartsComeBack(t *testing.T, data, target *Bucket) {
 		run  func() (Result, error)
 	}{
 		"the backup":  {target, func() (Result, error) { return templates(data, target).BackUp(ctx, time.Now(), time.Hour) }},
-		"the restore": {data, func() (Result, error) { return templates(data, target).Restore(ctx, "") }},
+		"the restore": {data, func() (Result, error) { return templates(data, target).BringBack(ctx) }},
 	} {
 		if err := test.from.delete(ctx, []string{world}); err != nil {
 			t.Fatal(err)

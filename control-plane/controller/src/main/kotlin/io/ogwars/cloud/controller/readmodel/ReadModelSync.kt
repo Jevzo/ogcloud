@@ -56,11 +56,10 @@ class ReadModelSync(
         resync: Boolean,
     ) {
         val groupWrite = ReadModelWrite.of(readModels, ReadModelKind.GROUP, id.value, resync)
-        val templateWrite = ReadModelWrite.of(readModels, ReadModelKind.ACTIVE_TEMPLATE, id.value, resync)
         val group = if (deleted) null else groups.find(id)
         if (group == null) {
             val changed = readModels.write(ReadModelKind.GROUP, id.value, null, groupWrite)
-            readModels.write(ReadModelKind.ACTIVE_TEMPLATE, id.value, null, templateWrite)
+            templates.publishActive(id)
             if (changed || !resync) {
                 broadcasts.group(
                     GroupUpdated
@@ -75,7 +74,7 @@ class ReadModelSync(
         val message = ReadModelMessages.group(group)
         val changed = readModels.write(ReadModelKind.GROUP, id.value, message.toByteArray(), groupWrite)
         // A promote or rollback by the API arrives as a group change.
-        templates.publishActive(group.value, templateWrite)
+        templates.publishActive(id)
         if (changed || !resync) broadcasts.group(message)
     }
 
@@ -186,14 +185,7 @@ class ReadModelSync(
     private fun writeList(
         kind: ReadModelKind,
         read: () -> Message,
-    ) {
-        repeat(MAX_ATTEMPTS) {
-            val stored = readModels.get(kind, ValkeyKeys.LIST_ID)
-            val current = read().toByteArray()
-            if (stored.contentEquals(current) || readModels.replace(kind, ValkeyKeys.LIST_ID, stored, current)) return
-        }
-        throw IllegalStateException("The $kind kept changing")
-    }
+    ) = readModels.keepCurrent(kind, ValkeyKeys.LIST_ID) { read().toByteArray() }
 
     private fun resyncNpcs(groupId: GroupId) {
         val stored = readModels.get(ReadModelKind.NPCS_BY_GROUP, groupId.value)
@@ -225,10 +217,6 @@ class ReadModelSync(
     /** The permission system was switched back on: every online player's proxy needs their rank again. */
     private fun resyncOnlinePlayers() {
         sessions.onlinePlayers().forEach(permissions::publish)
-    }
-
-    private companion object {
-        const val MAX_ATTEMPTS = 10
     }
 
     private fun npcsOf(groupId: GroupId) = npcs.findByGroup(groupId).map { it.value }

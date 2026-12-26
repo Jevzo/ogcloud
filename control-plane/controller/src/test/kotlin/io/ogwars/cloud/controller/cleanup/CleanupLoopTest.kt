@@ -3,6 +3,7 @@ package io.ogwars.cloud.controller.cleanup
 import io.ogwars.cloud.contracts.internal.v1.RuntimeBundle
 import io.ogwars.cloud.contracts.internal.v1.RuntimeBundleArtifact
 import io.ogwars.cloud.controller.TestValkey
+import io.ogwars.cloud.controller.config.BackupProperties
 import io.ogwars.cloud.controller.config.BedrockProperties
 import io.ogwars.cloud.controller.config.CleanupProperties
 import io.ogwars.cloud.controller.config.PodProperties
@@ -26,6 +27,7 @@ import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.store.RetentionStore
 import io.ogwars.cloud.domain.store.TemplateVersionStore
 import io.ogwars.cloud.domain.template.PackKeys
+import io.ogwars.cloud.domain.template.TemplateKeys
 import io.ogwars.cloud.domain.template.TemplateSource
 import io.ogwars.cloud.domain.template.TemplateVersion
 import io.ogwars.cloud.livestate.ValkeyReadModelStore
@@ -271,6 +273,21 @@ class CleanupLoopTest {
         objects.objects.keys shouldBe lost.parts.toSet() + unregistered
     }
 
+    // The database may be older than the bucket, and its newest saves are what somebody restored it for.
+    @Test
+    fun `a restored cluster keeps templates nobody names until they were compared with the database`() {
+        saved(smp.id, mapOf("world" to "made after the restored moment")).also { templates.delete(rowOf(it).id) }
+        val before = objects.objects.keys.toSet()
+
+        loop(restoredAs = "ogcloud-postgres-2").runOnce()
+        objects.objects.keys shouldBe before
+
+        val mark = TemplateKeys.comparedMark("ogcloud-postgres-2")
+        objects.upload(mark, "".byteInputStream())
+        repeat(2) { loop(restoredAs = "ogcloud-postgres-2").runOnce() }
+        objects.objects.keys shouldBe setOf(mark)
+    }
+
     @Test
     fun `staged modpacks go once no import waits for them`() {
         val importing = UUID.randomUUID()
@@ -375,6 +392,7 @@ class CleanupLoopTest {
         records: RetentionStore = this.records,
         templates: TemplateVersionStore = this.templates,
         groups: GroupStore = f.groupStore,
+        restoredAs: String = "",
     ) = CleanupLoop(
         records,
         groups,
@@ -388,6 +406,7 @@ class CleanupLoopTest {
         f.failures,
         f.pods,
         CleanupProperties(dryRun = dryRun),
+        BackupProperties(restoredAs = restoredAs),
         f.clock,
         SimpleMeterRegistry(),
     )
@@ -416,6 +435,8 @@ class CleanupLoopTest {
             .filter { it.objectKey == save.objectKey }
             .forEach { templates.delete(it.id) }
     }
+
+    private fun rowOf(save: SavedInParts) = templates.findByGroup(smp.id).single { it.objectKey == save.objectKey }
 
     private fun version(
         groupId: GroupId,
