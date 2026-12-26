@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.0.0-alpha.13](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.12...v2.0.0-alpha.13) (2026-12-26)
+
+
+### Features
+
+* save servers' files in parts, and only what changed ([#147](https://github.com/Jevzo/ogcloud/issues/147)) ([e2b17e9](https://github.com/Jevzo/ogcloud/commit/e2b17e97cb2c7f4a94304a97db4893f2c33357fa))
+
+
+### Bug Fixes
+
+* keep players, worlds and secrets safe (review, part 1) ([#142](https://github.com/Jevzo/ogcloud/issues/142)) ([6509bbd](https://github.com/Jevzo/ogcloud/commit/6509bbd94c8140d819d07867e27aab12a4de7d3e))
+* low findings of the codebase review (part 3) ([#144](https://github.com/Jevzo/ogcloud/issues/144)) ([07c085d](https://github.com/Jevzo/ogcloud/commit/07c085dec8754218af8c8e8e67506329241f5bca))
+* medium findings of the codebase review (part 2) ([#143](https://github.com/Jevzo/ogcloud/issues/143)) ([771f63b](https://github.com/Jevzo/ogcloud/commit/771f63bc60cf0b036461995fdda02bc9dad1664b))
+* what the review before alpha.13 found ([#148](https://github.com/Jevzo/ogcloud/issues/148)) ([aeddfc8](https://github.com/Jevzo/ogcloud/commit/aeddfc8606b685495fa255a6cbbeca6aef7ffaba))
+
 ## [2.0.0-alpha.12](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.11...v2.0.0-alpha.12) (2026-12-25)
 
 

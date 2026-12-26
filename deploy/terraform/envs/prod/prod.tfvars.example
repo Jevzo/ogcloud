@@ -9,5 +9,5 @@ hostnames = {
 }
 cloudflare_zone_id      = "0123456789abcdef0123456789abcdef"
 game_pool_max           = 10
-ogcloud_version         = "2.0.0-alpha.12" # x-release-please-version
+ogcloud_version         = "2.0.0-alpha.13" # x-release-please-version
 minecraft_eula_accepted = true
