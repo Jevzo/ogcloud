@@ -1,14 +1,16 @@
 package io.ogwars.cloud.node.core.format
 
 import io.ogwars.cloud.text.Color
+import io.ogwars.cloud.text.NamedColor
 import io.ogwars.cloud.text.RichText
+import io.ogwars.cloud.text.nearestLegacy
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-/** How a team shows its members: its prefix and the colour of their names, nearest named on the client. */
+/** How a team shows its members: its prefix and the colour of their names. */
 data class TeamLook(
     val prefix: RichText,
-    val nameColor: Color?,
+    val nameColor: NamedColor,
 )
 
 /** One team change sent to one client. */
@@ -69,7 +71,9 @@ class PacketTeams<P>(
         nameColor: Color?,
     ) {
         val board = boards[idOf(viewer)] ?: return
-        val look = TeamLook(prefix, nameColor)
+        // Teams take no colour but the named ones (D-0206). A name format that shows none means white, as names show
+        // without a colour, so a team whose format lost its colour drops the old one.
+        val look = TeamLook(prefix, nameColor?.nearestLegacy() ?: NamedColor.WHITE)
         synchronized(board) {
             if (inGameTeam(viewer, entry)) {
                 board.inGame += entry

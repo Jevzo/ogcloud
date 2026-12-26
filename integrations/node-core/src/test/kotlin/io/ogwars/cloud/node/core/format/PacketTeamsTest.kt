@@ -1,6 +1,7 @@
 package io.ogwars.cloud.node.core.format
 
 import io.ogwars.cloud.text.Color
+import io.ogwars.cloud.text.NamedColor
 import io.ogwars.cloud.text.RichText
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -23,7 +24,7 @@ class PacketTeamsTest {
     private val red = Color.Hex(0xff5555)
 
     @Test
-    fun `a team is created once per viewer, then entries join and move`() {
+    fun `a team is created once per viewer in the nearest named colour, then entries join and move`() {
         teams.open(viewer)
         teams.place(viewer, "Steve", "0100admin", RichText.plain("[A] "), red)
         teams.place(viewer, "Alex", "0100admin", RichText.plain("[A] "), red)
@@ -31,9 +32,9 @@ class PacketTeamsTest {
 
         sent shouldContainExactly
             listOf(
-                "Steve" to TeamChange.Create("0100admin", TeamLook(RichText.plain("[A] "), red), "Steve"),
+                "Steve" to TeamChange.Create("0100admin", TeamLook(RichText.plain("[A] "), NamedColor.RED), "Steve"),
                 "Steve" to TeamChange.Join("0100admin", "Alex"),
-                "Steve" to TeamChange.Create("0200default", TeamLook(RichText.plain(""), null), "Alex"),
+                "Steve" to TeamChange.Create("0200default", TeamLook(RichText.plain(""), NamedColor.WHITE), "Alex"),
             )
     }
 

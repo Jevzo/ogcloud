@@ -22,7 +22,19 @@ data class HeartbeatSample(
     val mspt: Double,
     val memoryUsedBytes: Long,
     val memoryMaxBytes: Long,
-)
+) {
+    companion object {
+        /** A heartbeat of this moment, with the memory this JVM uses. */
+        fun now(
+            players: Int,
+            tps: Double = 0.0,
+            mspt: Double = 0.0,
+        ): HeartbeatSample {
+            val memory = Runtime.getRuntime()
+            return HeartbeatSample(players, tps, mspt, memory.totalMemory() - memory.freeMemory(), memory.maxMemory())
+        }
+    }
+}
 
 /**
  * What a platform adapter does for node-core. node-core calls it from its own threads; the adapter switches to the

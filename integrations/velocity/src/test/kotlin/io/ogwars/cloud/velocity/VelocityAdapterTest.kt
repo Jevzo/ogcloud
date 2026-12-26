@@ -17,8 +17,11 @@ import io.ogwars.cloud.text.toPlain
 import com.velocitypowered.api.event.ResultedEvent
 import com.velocitypowered.api.event.connection.DisconnectEvent
 import com.velocitypowered.api.event.connection.LoginEvent
+import com.velocitypowered.api.event.connection.PostLoginEvent
 import com.velocitypowered.api.event.permission.PermissionsSetupEvent
 import com.velocitypowered.api.event.player.KickedFromServerEvent
+import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent
+import com.velocitypowered.api.event.player.ServerConnectedEvent
 import com.velocitypowered.api.event.player.ServerPreConnectEvent
 import com.velocitypowered.api.network.ProtocolVersion
 import com.velocitypowered.api.permission.PermissionFunction
@@ -219,6 +222,56 @@ class VelocityAdapterTest {
         verify { playing.sendMessage(match<Component> { plain(it) == words(Message.SWITCH_GROUP_MAINTENANCE) }) }
         verify(exactly = 0) { playing.disconnect(any()) }
         verify { joining.disconnect(match { plain(it) == words(Message.KICK_GROUP_MAINTENANCE) }) }
+    }
+
+    @Test
+    fun `a joined player goes to the server the network picked, or reads why there is none`() {
+        val runtime = mockk<ProxyRuntime>(relaxed = true) { every { messages } returns Messages.load() }
+        val lobby = registered(backend.id)
+        val proxy = mockk<ProxyServer> { every { getServer(backend.id) } returns Optional.of(lobby) }
+        val listeners = VelocityListeners(proxy, runtime)
+
+        fun chosen(
+            route: Route,
+            player: Player,
+        ): RegisteredServer? {
+            every { runtime.initialServer(steve) } returns route
+            val event = PlayerChooseInitialServerEvent(player, null)
+            listeners.onChooseInitialServer(event)
+            return event.initialServer.orElse(null)
+        }
+
+        val welcome = player(currentServer = null)
+        listeners.onPostLogin(PostLoginEvent(welcome))
+        verify { runtime.joined(steve, "Steve") }
+        chosen(Route.To(backend), welcome) shouldBe lobby
+        verify(exactly = 0) { welcome.disconnect(any()) }
+
+        fun told(
+            route: Route,
+            message: Message,
+        ) {
+            val player = player(currentServer = null)
+            chosen(route, player) shouldBe null
+            verify { player.disconnect(match { plain(it) == Messages.load().text(message).toPlain() }) }
+        }
+        told(Route.Kick(Message.KICK_GROUP_MAINTENANCE), Message.KICK_GROUP_MAINTENANCE)
+        told(Route.NoRoom, Message.KICK_NO_SERVERS)
+    }
+
+    @Test
+    fun `a switch is reported with the server left, if any, and the one reached`() {
+        val runtime = mockk<ProxyRuntime>(relaxed = true)
+        val listeners = VelocityListeners(mockk(), runtime)
+        val player = player(currentServer = null)
+
+        listeners.onServerConnected(ServerConnectedEvent(player, registered("lobby"), null))
+        listeners.onServerConnected(ServerConnectedEvent(player, registered("bedwars"), registered("lobby")))
+
+        verifyOrder {
+            runtime.switched(steve, null, "lobby")
+            runtime.switched(steve, "lobby", "bedwars")
+        }
     }
 
     @Test

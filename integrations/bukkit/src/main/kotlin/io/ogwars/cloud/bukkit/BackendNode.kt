@@ -1,11 +1,9 @@
 package io.ogwars.cloud.bukkit
 
-import io.ogwars.cloud.contracts.PodEnv
 import io.ogwars.cloud.contracts.events.v1.NodeType
 import io.ogwars.cloud.node.core.command.CommandTree
 import io.ogwars.cloud.node.core.format.TeamBoards
 import io.ogwars.cloud.node.core.format.TeamTablist
-import io.ogwars.cloud.node.core.forwarding.ForwardingTokens
 import io.ogwars.cloud.node.core.runtime.NodePod
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.node.core.text.Message
@@ -22,8 +20,6 @@ import org.bukkit.Server
 import org.bukkit.entity.Player
 import org.bukkit.event.Listener
 import org.bukkit.plugin.Plugin
-import java.nio.file.Path
-import java.time.Clock
 import java.util.logging.Logger
 
 /**
@@ -64,12 +60,8 @@ class BackendNode(
     /** Registers the shared listeners, [extras] and `/ogcloud`, installs the SDK and connects. */
     @OptIn(OgCloudInternalApi::class)
     fun start(vararg extras: Listener) {
-        val tokensFile =
-            pod.environment[PodEnv.FORWARDING_TOKENS_FILE]
-                ?: throw IllegalStateException("${PodEnv.FORWARDING_TOKENS_FILE} is not set")
-        val tokens = ForwardingTokens(Path.of(tokensFile), Clock.systemUTC())
         val tracker = NpcTracker(server, npcs, line)
-        val listeners = BackendListeners(runtime, tokens, tablist, plugin.logger)
+        val listeners = BackendListeners(runtime, pod.forwardingTokens(), tablist, plugin.logger)
         (listOf(listeners, tracker) + extras)
             .forEach { server.pluginManager.registerEvents(it, plugin) }
         ticks.start(plugin)

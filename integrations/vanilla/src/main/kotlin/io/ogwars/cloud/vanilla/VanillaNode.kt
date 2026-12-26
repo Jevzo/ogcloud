@@ -1,12 +1,10 @@
 package io.ogwars.cloud.vanilla
 
-import io.ogwars.cloud.contracts.PodEnv
 import io.ogwars.cloud.contracts.events.v1.NodeType
 import io.ogwars.cloud.node.core.command.CommandSender
 import io.ogwars.cloud.node.core.command.CommandTree
 import io.ogwars.cloud.node.core.format.ChatFormat
 import io.ogwars.cloud.node.core.format.TeamTablist
-import io.ogwars.cloud.node.core.forwarding.ForwardingTokens
 import io.ogwars.cloud.node.core.permission.Decision
 import io.ogwars.cloud.node.core.runtime.NodePod
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
@@ -26,7 +24,6 @@ import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.player.ChatVisiblity
 import org.slf4j.LoggerFactory
-import java.nio.file.Path
 import java.time.Clock
 import java.util.UUID
 
@@ -54,7 +51,7 @@ class VanillaNode(
     val identity = pod.identity
     private val players = OnlinePlayers()
     private val ticks = TickWindow()
-    private val guard = HookGuard { message, error -> log.warn(message, error) }
+    private val guard = HookGuard(Clock.systemUTC()) { message, error -> log.warn(message, error) }
 
     // Only the server thread starts and ends ticks.
     private var tickStart = 0L
@@ -91,16 +88,9 @@ class VanillaNode(
         )
 
     override val gate: HandshakeGate =
-        HandshakeGate(
-            ForwardingTokens(
-                Path.of(
-                    pod.environment[PodEnv.FORWARDING_TOKENS_FILE]
-                        ?: throw IllegalStateException("${PodEnv.FORWARDING_TOKENS_FILE} is not set"),
-                ),
-                Clock.systemUTC(),
-            ),
-            pod.messages.text(Message.KICK_LOGIN_FAILED).toMinecraft(),
-        ) { log.warn(it) }
+        HandshakeGate(pod.forwardingTokens(), pod.messages.text(Message.KICK_LOGIN_FAILED).toMinecraft()) {
+            log.warn(it)
+        }
 
     override val maxPlayers: Int get() = identity.maxPlayers
 

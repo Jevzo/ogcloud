@@ -13,6 +13,7 @@ import io.ogwars.cloud.node.core.permission.Rank
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.text.NamedColor
 import io.ogwars.cloud.text.RichText
 import com.destroystokyo.paper.event.player.PlayerHandshakeEvent
 import io.kotest.assertions.throwables.shouldThrow
@@ -177,7 +178,7 @@ class BackendListenersTest {
 
         // Alex has no rank, so both see one team, with Steve in it.
         val team = Tablist.teamName(admins)
-        val steves = TeamChange.Create(team, TeamLook(RichText.parseValid(admins.tabPrefix), null), "Steve")
+        val steves = TeamChange.Create(team, TeamLook(RichText.parseValid(admins.tabPrefix), NamedColor.WHITE), "Steve")
         changes shouldContainExactlyInAnyOrder listOf(steve to steves, alex to steves)
         changes.clear()
 

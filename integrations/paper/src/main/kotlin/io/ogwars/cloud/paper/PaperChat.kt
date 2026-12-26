@@ -5,6 +5,7 @@ import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.text.endColor
 import io.ogwars.cloud.text.toComponent
 import io.ogwars.cloud.text.toTextColor
+import io.papermc.paper.chat.ChatRenderer
 import io.papermc.paper.event.player.AsyncChatEvent
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
@@ -21,6 +22,6 @@ internal class PaperChat(
         val head = chat.head(runtime.permissions.rank(event.player.uniqueId), event.player.name)
         val color = head.endColor()?.toTextColor()
         val rendered = head.toComponent()
-        event.renderer { _, _, message, _ -> rendered.append(message.colorIfAbsent(color)) }
+        event.renderer(ChatRenderer.viewerUnaware { _, _, message -> rendered.append(message.colorIfAbsent(color)) })
     }
 }

@@ -25,9 +25,9 @@ class BackendListeners(
     /** Only OgCloud's proxies may forward players here (D-0065); first, so no other plugin sees a forged login. */
     @EventHandler(priority = EventPriority.LOWEST)
     fun onHandshake(event: PlayerHandshakeEvent) {
-        // Paper fires this cancelled while settings.bungeecord is on (D-0119) and then parses the raw handshake itself,
-        // which accepts any login and keeps the token in the profile; uncancelled, it takes our outcome. That stays a
-        // refusal until the token was found good, whatever goes wrong here.
+        // It comes cancelled while settings.bungeecord is off, and the server would then take the login as it is, so the
+        // check does not rest on that setting being there (D-0119). Our outcome stays a refusal until the token was
+        // found good, whatever goes wrong here.
         event.isFailed = true
         event.isCancelled = false
         when (val verdict = tokens.check(event.originalHandshake)) {

@@ -1,8 +1,9 @@
 package io.ogwars.cloud.sdk
 
 /**
- * Entry point for plugins: `OgCloud.server()` on game servers, `OgCloud.proxy()` on Velocity. Depend on
- * OgCloud (`depend: [OgCloud]`, on Velocity `ogcloud`) and call these from your plugin's enable or later.
+ * Entry point for plugins and mods: `OgCloud.server()` on game servers, `OgCloud.proxy()` on Velocity. Depend on OgCloud
+ * (`depend: [OgCloud]` on Paper, Folia and PandaSpigot, the id `ogcloud` on Velocity, Fabric and NeoForge). Call these
+ * from your plugin's enable or later, from a mod once the server has started.
  */
 object OgCloud {
     @Volatile

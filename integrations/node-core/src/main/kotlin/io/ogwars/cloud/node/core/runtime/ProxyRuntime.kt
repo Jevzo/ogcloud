@@ -103,7 +103,7 @@ class ProxyRuntime(
     private val enRoute = ConcurrentHashMap<UUID, EnRoute>()
     private val fullSince = ConcurrentHashMap<String, Instant>()
 
-    // The backends that broke off on a player, one after another, until they get through.
+    // The backends that broke off on a player, one after another; forgotten a while after the last one.
     private val failures = ConcurrentHashMap<UUID, Failures>()
     private val routing = ReentrantLock()
     private val refreshFailing = AtomicBoolean()

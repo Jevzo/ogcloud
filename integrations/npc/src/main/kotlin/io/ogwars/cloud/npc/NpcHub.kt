@@ -55,6 +55,8 @@ class NpcHub<C>(
     private val counts = ConcurrentHashMap<String, Pair<Int, Int>>()
     private val entityIds = AtomicInteger(FIRST_ENTITY_ID)
     private val log = System.getLogger(NpcHub::class.java.name)
+    private val countRound =
+        Runnable { runCatching(::refreshCounts).onFailure { log.log(WARNING, "Refreshing NPC counts failed", it) } }
 
     // Spawns and despawns for a viewer must follow the order of the changes, or a removed NPC could reappear.
     private val lock = Any()
@@ -123,16 +125,17 @@ class NpcHub<C>(
 
     /** Starts refreshing the live counts the NPCs' text shows; a failed round is logged and the next one runs. */
     fun start() {
-        val refresh =
-            Runnable { runCatching(::refreshCounts).onFailure { log.log(WARNING, "Refreshing NPC counts failed", it) } }
-        scheduler.scheduleAtFixedRate(refresh, 0, COUNTS_EVERY.toMillis(), TimeUnit.MILLISECONDS)
+        scheduler.scheduleAtFixedRate(countRound, 0, COUNTS_EVERY.toMillis(), TimeUnit.MILLISECONDS)
     }
 
     /** A player joined, moved or changed world. */
     fun moved(viewer: NpcViewer<C>) =
         synchronized(lock) {
+            val first = viewers.isEmpty()
             val viewing = viewers.computeIfAbsent(viewer.uuid) { Viewing(viewer) }.also { it.viewer = viewer }
             shown.values.forEach { npc -> sync(viewing, npc) }
+            // Nobody counts for an empty server, so its first player's NPCs get their counts now.
+            if (first) scheduler.execute(countRound)
         }
 
     /** The player's client dropped every entity, as after a respawn: their NPCs go out again; teams stay. */
@@ -252,6 +255,7 @@ class NpcHub<C>(
         }
 
     private fun refreshCounts() {
+        if (viewers.isEmpty()) return
         shown.values.mapNotNull { it.spec.countsOf }.toSet().forEach { group ->
             queries
                 .servers(group)
@@ -302,9 +306,12 @@ class NpcHub<C>(
             npc.skinTexture.takeIf(String::isNotEmpty)?.let { NpcSkin(it, npc.skinSignature) },
             npc.lookAtPlayers,
             { player, right -> (if (right) npc.rightClick else npc.leftClick).let { run(player, it) } },
-            target,
+            target.takeIf { showsCounts(npc.title) || showsCounts(npc.subtitle) },
         )
     }
+
+    private fun showsCounts(text: String): Boolean =
+        texts.parse(text).placeholders().any { it == Placeholders.PLAYERS || it == Placeholders.SERVERS }
 
     private fun run(
         player: UUID,

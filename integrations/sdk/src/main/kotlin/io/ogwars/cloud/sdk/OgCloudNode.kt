@@ -29,7 +29,8 @@ interface OgCloudNode {
 
     /**
      * Starts a server of the group and completes with its id. Fails with [OgCloudException] when this node is not
-     * connected, asked too often, or the group runs its maximum of servers already.
+     * connected, asked too often, or the group runs its maximum of servers already. When the connection breaks before
+     * the answer came, it fails too although the server may start.
      */
     fun requestServer(groupId: String): CompletableFuture<String>
 

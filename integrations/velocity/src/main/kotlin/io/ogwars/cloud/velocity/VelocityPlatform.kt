@@ -25,17 +25,8 @@ internal class VelocityPlatform(
             OnlinePlayer(player.uniqueId, player.username, player.currentServer.map { it.serverInfo.name }.orElse(null))
         }
 
-    override fun sample(): HeartbeatSample {
-        val memory = Runtime.getRuntime()
-        // Velocity has no tick loop, so there is no tick rate to report.
-        return HeartbeatSample(
-            proxy.playerCount,
-            0.0,
-            0.0,
-            memory.totalMemory() - memory.freeMemory(),
-            memory.maxMemory(),
-        )
-    }
+    // Velocity has no tick loop, so there is no tick rate to report.
+    override fun sample() = HeartbeatSample.now(proxy.playerCount)
 
     override fun hasPermission(
         player: UUID,

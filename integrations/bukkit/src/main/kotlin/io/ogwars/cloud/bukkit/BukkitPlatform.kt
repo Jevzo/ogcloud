@@ -29,16 +29,7 @@ class BukkitPlatform(
 
     override fun takesPlayers() = ticks.started
 
-    override fun sample(): HeartbeatSample {
-        val memory = Runtime.getRuntime()
-        return HeartbeatSample(
-            server.onlinePlayers.size,
-            ticks.tps(),
-            ticks.mspt(),
-            memory.totalMemory() - memory.freeMemory(),
-            memory.maxMemory(),
-        )
-    }
+    override fun sample() = HeartbeatSample.now(server.onlinePlayers.size, ticks.tps(), ticks.mspt())
 
     override fun hasPermission(
         player: UUID,
