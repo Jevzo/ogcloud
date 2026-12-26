@@ -66,6 +66,8 @@ class PodSpecBuilder(
             .withRunAsUser(IMAGE_UID)
             .withRunAsGroup(IMAGE_UID)
             .withFsGroup(IMAGE_UID)
+            // Else every start touches all files of a world, and the agent takes each of them for changed.
+            .withFsGroupChangePolicy("OnRootMismatch")
             .withNewSeccompProfile()
             .withType("RuntimeDefault")
             .endSeccompProfile()
