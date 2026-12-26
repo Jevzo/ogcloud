@@ -2,6 +2,8 @@ package io.ogwars.cloud.controller.jobs
 
 import io.ogwars.cloud.controller.config.LifecycleProperties
 import io.ogwars.cloud.controller.config.PodProperties
+import io.ogwars.cloud.controller.kube.PodGateway
+import io.ogwars.cloud.controller.kube.PodObservation
 import io.ogwars.cloud.controller.lifecycle.LifecycleService
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
@@ -59,7 +61,8 @@ class RollingRestart(
     private val lifecycle: LifecycleService,
     private val ids: IdGenerator,
     private val properties: LifecycleProperties,
-    private val pods: PodProperties,
+    private val pods: PodGateway,
+    private val podSettings: PodProperties,
     private val clock: Clock,
 ) {
     fun step(
@@ -173,31 +176,43 @@ class RollingRestart(
         }
 
         fun waitForOldGone(): RollResult {
-            val remaining =
-                state
-                    .list(BATCH)
-                    .map(::idOf)
-                    .mapNotNull { servers.get(it)?.value }
-                    .filterNot(::isLeft)
+            val batch = state.list(BATCH)
+            val records = batch.associateWith { servers.get(idOf(it))?.value }
+            val unrecorded = unrecorded(batch.filter { records[it] == null })
+            val remaining = batch.filter { old -> records[old]?.let { !isLeft(it) } ?: (old in unrecorded) }
             if (remaining.isEmpty()) return advance(state, WAIT_OLD, "$label: old servers replaced")
             // A Valkey failover may have lost the stop.
-            stopEach(remaining.filter { it.state == ServerState.RUNNING }.map { it.id })
-            val limit = if (options.graceful) GRACEFUL_STOP_TIMEOUT else STOP_TIMEOUT + savingTime(state.list(BATCH))
-            if (waited() > limit) {
-                return giveUp(
-                    remaining.map { entry(it.groupId.value, it.id) },
-                    "did not stop within ${limit.inWords()}",
-                )
-            }
+            stopEach(remaining.filter { records[it]?.state == ServerState.RUNNING }.map(::idOf))
+            val limit = if (options.graceful) drainingTime(batch) else STOP_TIMEOUT + savingTime(batch)
+            if (waited() > limit) return giveUp(remaining, "did not stop within ${limit.inWords()}")
             return running(state, "$label: waiting for ${counted(remaining.size, "old server")} to stop")
         }
 
         /** An old STATIC server saves its world before it is gone, and its successor waits for the volume until then. */
         private fun savingTime(entries: List<String>): Duration =
             if (entries.any { groups.find(GroupId(groupOf(it)))?.value?.type == GroupType.STATIC }) {
-                pods.staticTerminationGracePeriod
+                podSettings.staticTerminationGracePeriod
             } else {
                 Duration.ZERO
+            }
+
+        /** As long as the slowest of the groups gives its players to leave, and then the time its server stops in. */
+        private fun drainingTime(entries: List<String>): Duration {
+            val timeouts = properties.timeouts
+            val drained = entries.maxOf { groups.find(GroupId(groupOf(it)))?.value?.drainTimeout ?: Duration.ZERO }
+            val limit = drained + timeouts.transferGrace + timeouts.stopping + savingTime(entries)
+            return maxOf(limit, GRACEFUL_STOP_TIMEOUT)
+        }
+
+        /** Those whose record was lost while their pod runs on. The reconciler brings it back, so that they can be stopped. */
+        private fun unrecorded(entries: List<String>): List<String> =
+            entries.groupBy(::groupOf).flatMap { (group, ofGroup) ->
+                val running =
+                    pods
+                        .unrecorded(GroupId(group), emptySet())
+                        .filter { it.metadata.deletionTimestamp == null }
+                        .mapNotNull(PodObservation::serverId)
+                ofGroup.filter { idOf(it) in running }
             }
 
         /** Fetching a large world may take hours, and the deadline sweeper ends a server that does not (D-0323). */
@@ -332,7 +347,7 @@ class RollingRestart(
 
         val STOP_TIMEOUT: Duration = Duration.ofMinutes(10)
 
-        /** Beyond any group's drain timeout, after which its players are moved. */
+        /** The least a server that drains gets, whatever its group's drain timeout is. */
         val GRACEFUL_STOP_TIMEOUT: Duration = Duration.ofHours(2)
     }
 }

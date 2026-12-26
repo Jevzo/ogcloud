@@ -191,6 +191,57 @@ class RestartJobsTest {
     }
 
     @Test
+    fun `a rollout waits as long as a group gives its players to leave`() {
+        val arena = group(id = "arena").copy(drainTimeout = Duration.ofHours(3))
+        val j = JobsFixture(listOf(group(id = "lobby"), arena))
+        val old = j.running(arena, players = 5)
+        val job = j.create(JobKinds.BUNDLE_ROLLOUT, mapOf(JobKinds.PROFILE_ID to arena.profileId))
+        val runner = j.runner(BundleRolloutJob(j.f.groupStore, j.roll))
+        while (j.f.state(old) != ServerState.DRAINING) {
+            runner.runOnce()
+            j.settle()
+        }
+
+        j.f.clock.advance(Duration.ofHours(3))
+        runner.runOnce()
+        j.jobs.find(job)?.state shouldBe JobState.RUNNING
+        j.f.lifecycle.stopNow(old, JobsFixture.ADMIN, "drained")
+
+        j.runToEnd(runner, job).state shouldBe JobState.SUCCEEDED
+    }
+
+    @Test
+    fun `a restart waits for an old server whose record was lost, and stops it again once it is back`() {
+        val j = JobsFixture(listOf(group(id = "lobby"), bedwars))
+        val old = j.running(bedwars)
+        val pod = j.podOf(old)
+        val record = j.f.server(old)
+        val job = j.create(JobKinds.GROUP_RESTART, mapOf(JobKinds.GROUP_ID to "bedwars"))
+        val runner = j.runner(*j.restartHandlers())
+        while (j.f.state(old) != ServerState.STOPPING) {
+            runner.runOnce()
+            if (j.f.state(old) == ServerState.RUNNING) j.settle()
+        }
+
+        // Kubernetes never heard of the stop either.
+        j.forget(old)
+        j.f.pods.deleted
+            .clear()
+        repeat(3) { runner.runOnce() }
+        j.jobs
+            .find(job)
+            ?.message
+            .orEmpty() shouldContain "waiting for 1 old server to stop"
+        j.f.servers.create(record)
+        runner.runOnce()
+        j.f.state(old) shouldBe ServerState.STOPPING
+        j.f.pods.deleted
+            .map { it.first } shouldContainExactly listOf(pod.metadata.name)
+
+        j.runToEnd(runner, job).state shouldBe JobState.SUCCEEDED
+    }
+
+    @Test
     fun `a replacement that crashes fails the job`() {
         val j = JobsFixture(listOf(group(id = "lobby"), bedwars))
         val old = j.running(bedwars)
