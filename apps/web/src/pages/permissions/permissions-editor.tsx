@@ -100,34 +100,37 @@ export function PermissionsEditor({
             )
               add();
           }}
-          className="col-span-full grid min-w-0 grid-cols-subgrid items-end gap-y-1.5 border-border-subtle border-t pt-3"
+          // A fieldset cannot take the columns of the list above itself.
+          className="contents"
         >
-          <span className="font-label">{t("permissions.nodes.node")}</span>
-          <span className="col-span-2 font-label">
-            {t("permissions.nodes.note")}
-          </span>
-          <Input
-            mono
-            aria-label={t("permissions.nodes.node")}
-            placeholder="lobby.fly"
-            value={node}
-            aria-invalid={typed === "" || valid ? undefined : true}
-            onChange={(event) => setNode(event.target.value)}
-            onKeyDown={onEnter}
-          />
-          <Input
-            aria-label={t("permissions.nodes.note")}
-            placeholder={t("permissions.nodes.note")}
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            onKeyDown={onEnter}
-          />
-          <Button icon={Plus} onClick={add} disabled={!valid}>
-            {t("permissions.nodes.add")}
-          </Button>
-          <p className="col-span-full text-small text-text-3">
-            {t("permissions.nodes.hint")}
-          </p>
+          <div className="col-span-full grid grid-cols-subgrid items-end gap-y-1.5 border-border-subtle border-t pt-3">
+            <span className="font-label">{t("permissions.nodes.node")}</span>
+            <span className="col-span-2 font-label">
+              {t("permissions.nodes.note")}
+            </span>
+            <Input
+              mono
+              aria-label={t("permissions.nodes.node")}
+              placeholder="lobby.fly"
+              value={node}
+              aria-invalid={typed === "" || valid ? undefined : true}
+              onChange={(event) => setNode(event.target.value)}
+              onKeyDown={onEnter}
+            />
+            <Input
+              aria-label={t("permissions.nodes.note")}
+              placeholder={t("permissions.nodes.note")}
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              onKeyDown={onEnter}
+            />
+            <Button icon={Plus} onClick={add} disabled={!valid}>
+              {t("permissions.nodes.add")}
+            </Button>
+            <p className="col-span-full text-small text-text-3">
+              {t("permissions.nodes.hint")}
+            </p>
+          </div>
         </fieldset>
       )}
     </div>
