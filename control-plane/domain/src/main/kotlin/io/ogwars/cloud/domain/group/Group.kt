@@ -33,6 +33,8 @@ value class GroupId(
         /** The id rule, also published in the API contract for the apps' forms. */
         const val PATTERN = "^[a-z]([a-z0-9-]{0,$INNER_LENGTH}[a-z0-9])?$"
         private val ID = Regex(PATTERN)
+
+        fun parseOrNull(value: String): GroupId? = if (ID.matches(value)) GroupId(value) else null
     }
 }
 
@@ -106,20 +108,9 @@ data class Group(
     init {
         require(type != GroupType.STATIC || scaling.maxInstances <= 1) { "A STATIC group runs at most one server" }
         require(!drainTimeout.isNegative) { "drainTimeout must not be negative" }
-        // The entrypoint splits the flags into words, so each must be one plain flag, as in the catalog (D-0143).
-        require(jvmFlags.split(WHITESPACE).filter(String::isNotEmpty).all(::isPlainFlag)) {
-            "jvmFlags must be flags starting with -, separated by spaces, without quotes, \$, ` or \\"
-        }
     }
 
     /** Players and NPCs are on backends; a proxy only passes players on. */
     fun requireBackend() =
         require(type != GroupType.PROXY) { "Group $id runs proxies; players can only be on game servers" }
-
-    private companion object {
-        val WHITESPACE = Regex("\\s+")
-        const val UNSAFE = "'\"$`\\"
-
-        fun isPlainFlag(flag: String) = flag.startsWith("-") && flag.none { it in UNSAFE }
-    }
 }

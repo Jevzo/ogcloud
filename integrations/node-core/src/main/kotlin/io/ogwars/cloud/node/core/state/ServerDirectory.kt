@@ -13,7 +13,6 @@ data class Backend(
     val id: String,
     val displayName: String,
     val groupId: String,
-    val groupType: GroupType,
     val host: String,
     val port: Int,
     val maxPlayers: Int,
@@ -73,10 +72,9 @@ class ServerDirectory(
     fun changes(): Long = lock.withLock { changes }
 
     /**
-     * Applies the full list asked for at [asked]: a lost event would leave its server wrong until the next Welcome. What
-     * an event changed since then stays, as the list may be older. While the controller rebuilds records that Valkey lost,
-     * running servers are missing for a moment or named as starting: only one missing twice in a row is gone, and a list
-     * without any backend says nothing.
+     * Applies the full list asked for at [asked], since a lost event would leave its server wrong; what an event
+     * changed since then stays. While the controller rebuilds records Valkey lost, running servers are missing for a
+     * moment, so only one missing twice in a row is gone, and a list without any backend says nothing.
      */
     fun reconcile(
         servers: List<ServerInfo>,
@@ -106,14 +104,6 @@ class ServerDirectory(
     }
 
     operator fun get(id: String): Backend? = backends[id]
-
-    fun byDisplayName(name: String): Backend? =
-        backends.values.firstOrNull {
-            it.displayName.equals(name, ignoreCase = true)
-        }
-
-    /** A backend by id or display name, as admins type them. */
-    fun find(nameOrId: String): Backend? = get(nameOrId) ?: byDisplayName(nameOrId)
 
     fun ofGroup(groupId: String): List<Backend> = backends.values.filter { it.groupId == groupId }
 
@@ -154,7 +144,6 @@ class ServerDirectory(
             id,
             displayName,
             groupId,
-            groupType,
             host,
             port,
             maxPlayers,

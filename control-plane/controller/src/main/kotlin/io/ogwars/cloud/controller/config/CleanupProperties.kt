@@ -14,6 +14,6 @@ data class CleanupProperties(
     /** Rows deleted per statement and statements per run, so one run never holds long locks. */
     val batchSize: Int = 1000,
     val maxBatches: Int = 50,
-    /** Unreferenced objects younger than this may still be in use (a pod downloading, an upload finishing). */
+    /** An object that nothing refers to may be an upload its record has yet to follow; past this age it goes. */
     val orphanGrace: Duration = Duration.ofDays(1),
 )

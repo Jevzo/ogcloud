@@ -22,6 +22,7 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import org.springframework.security.oauth2.server.authorization.settings.TokenSettings
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
+import org.springframework.util.StringUtils
 import java.time.Instant
 
 data class OAuthClientView(
@@ -61,10 +62,21 @@ class OAuthClientManagement(
 ) {
     fun list(): List<OAuthClientView> =
         jdbc
-            .sql("select client_id, version from oauth2_registered_client order by client_id_issued_at, client_id")
-            .query { rs, _ -> rs.getString("client_id") to rs.getLong("version") }
-            .list()
-            .mapNotNull { (clientId, version) -> clients.findByClientId(clientId)?.toView(version) }
+            .sql(
+                """
+                select client_id, client_name, scopes, client_id_issued_at, version from oauth2_registered_client
+                order by client_id_issued_at, client_id
+                """.trimIndent(),
+            ).query { rs, _ ->
+                OAuthClientView(
+                    clientId = rs.getString("client_id"),
+                    name = rs.getString("client_name"),
+                    scopes = StringUtils.commaDelimitedListToSet(rs.getString("scopes")).sorted(),
+                    firstParty = rs.getString("client_id") in FirstPartyClients.ALL,
+                    createdAt = rs.getTimestamp("client_id_issued_at").toInstant(),
+                    version = rs.getLong("version"),
+                )
+            }.list()
 
     fun get(clientId: String): OAuthClientView = machine(clientId).toView(version(clientId))
 

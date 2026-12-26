@@ -26,5 +26,5 @@ class GrafanaRoleTest {
     }
 
     private fun user(roleId: String) =
-        WebUser(UUID.randomUUID(), "someone", "someone@example.com", null, roleId, Instant.EPOCH)
+        WebUser(UUID.randomUUID(), "someone", "someone@example.com", "{bcrypt}x", roleId, Instant.EPOCH)
 }

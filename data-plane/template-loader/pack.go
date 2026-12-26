@@ -10,30 +10,27 @@ import (
 	"os"
 	"path"
 	"slices"
+
+	"github.com/jevzo/ogcloud/data-plane/pkg/templateobjects"
 )
 
-// Never pushed: the runtime bundle comes from the controller, the rest is the server's own churn (D-0119), Fabric's
-// cache of the mods it prepared included.
-var (
-	excludedDirs = []string{
-		stateDir, "logs", "crash-reports", "cache", "libraries", "versions", "plugins/.paper-remapped", ".fabric",
-	}
-	excludedNames = []string{"session.lock"}
-)
+// lockName is the file by which a running server holds its world.
+const lockName = "session.lock"
 
-// excluder decides what a push leaves out; bundle holds the runtime-bundle paths the loader installed.
-type excluder struct{ bundle []string }
+// excluder decides what a push leaves out: the runtime bundle's files, which come from the controller, and the server's
+// own churn (D-0119).
+type excluder struct{ bundle, dirs []string }
 
 func newExcluder(root *os.Root) (excluder, error) {
 	bundle, err := installedBundle(root)
-	return excluder{bundle: bundle}, err
+	return excluder{bundle: bundle, dirs: append(templateobjects.ChurnDirectories(), stateDir)}, err
 }
 
 func (e excluder) excludes(name string, dir bool) bool {
 	if dir {
-		return slices.Contains(excludedDirs, name)
+		return slices.Contains(e.dirs, name)
 	}
-	return slices.Contains(excludedNames, path.Base(name)) || slices.Contains(e.bundle, name)
+	return path.Base(name) == lockName || slices.Contains(e.bundle, name)
 }
 
 // leftOut names what a push does not carry as it was: links and special files, and files a running server deleted or cut

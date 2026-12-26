@@ -1,8 +1,10 @@
 package io.ogwars.cloud.api.templates
 
+import io.ogwars.cloud.api.web.ApiException
 import io.ogwars.cloud.api.web.BoundedInputStream
 import io.ogwars.cloud.domain.store.ObjectStore
 import org.springframework.boot.context.properties.ConfigurationProperties
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
 import org.springframework.util.unit.DataSize
 import java.io.IOException
@@ -26,7 +28,7 @@ data class TemplateProperties(
 
 class UploadTooLargeException(
     limit: DataSize,
-) : RuntimeException("Uploads may be at most ${limit.toMegabytes()} MB")
+) : ApiException(HttpStatus.CONTENT_TOO_LARGE, "Uploads may be at most ${limit.toMegabytes()} MB")
 
 private val ZIP = listOf('P'.code.toByte(), 'K'.code.toByte(), 0x03, 0x04)
 

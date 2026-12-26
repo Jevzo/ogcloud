@@ -79,7 +79,8 @@ func TestValidateRejectsBrokenCatalogs(t *testing.T) {
 		{"duplicate key", withKey(Key{Name: "x", Pattern: "a"}, Key{Name: "x", Pattern: "b"}), "declared twice"},
 		{"bad name", withKey(Key{Name: "X", Pattern: "a"}), "lowerCamelCase"},
 		{"taken kind key", Catalog{Fields: fields(), ReadModelKinds: []Kind{{Name: "a", Key: "k"}, {Name: "b", Key: "k"}}}, "empty or taken"},
-		{"bad duration", Catalog{Fields: fields(), TTLs: []TTL{{Name: "a", Duration: "-1m"}}}, "must be positive"},
+		{"bad duration", Catalog{Fields: fields(), TTLs: []TTL{{Name: "a", Duration: "-1m"}}}, "must be a positive number"},
+		{"duration below a second", Catalog{Fields: fields(), TTLs: []TTL{{Name: "a", Duration: "1500ms"}}}, "whole seconds"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

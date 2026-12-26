@@ -1,11 +1,13 @@
 package io.ogwars.cloud.api.auth.mfa
 
+import io.ogwars.cloud.api.auth.AUTH_UPKEEP_MINUTES
 import io.ogwars.cloud.domain.store.LockManager
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.SmartInitializingSingleton
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import java.time.Duration
+import java.util.concurrent.TimeUnit
 
 /**
  * Moves stored authenticators to the key in use, so that the one before it can go (D-0330). It repeats, since pods of
@@ -24,7 +26,7 @@ class TotpKeyRotation(
         check(missing.isEmpty()) { "Authenticators are still stored under ${missing.sorted()}: put these keys back" }
     }
 
-    @Scheduled(fixedDelayString = "\${ogcloud.auth.cleanup-interval:15m}")
+    @Scheduled(fixedDelay = AUTH_UPKEEP_MINUTES, timeUnit = TimeUnit.MINUTES)
     fun run() {
         locks.tryAcquire(LOCK, LEASE)?.use {
             val moved = totp.resealUnderActiveKey()

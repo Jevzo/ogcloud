@@ -12,14 +12,12 @@ data class NodeSettings(
     val nodeType: NodeType,
     /** OgCloud's own version, e.g. 2.0.0. */
     val integrationVersion: String,
-    val capabilities: List<String> = emptyList(),
 ) {
     companion object {
         fun fromEnvironment(
             environment: Map<String, String>,
             nodeType: NodeType,
             integrationVersion: String,
-            capabilities: List<String> = emptyList(),
         ): NodeSettings {
             fun required(name: String) =
                 environment[name]?.takeIf(String::isNotBlank) ?: throw IllegalStateException("$name is not set")
@@ -29,7 +27,6 @@ data class NodeSettings(
                 Path.of(required(PodEnv.GATEWAY_CA_FILE)),
                 nodeType,
                 integrationVersion,
-                capabilities,
             )
         }
     }

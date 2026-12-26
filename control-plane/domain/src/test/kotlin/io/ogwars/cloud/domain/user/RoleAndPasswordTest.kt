@@ -32,9 +32,23 @@ class RoleAndPasswordTest {
 
     @Test
     fun `owners are recognised by their role`() {
-        WebUser(java.util.UUID(0, 1), "jevzo", "j@example.com", null, "owner", java.time.Instant.EPOCH).isOwner shouldBe
+        WebUser(
+            java.util.UUID(0, 1),
+            "jevzo",
+            "j@example.com",
+            "{bcrypt}x",
+            "owner",
+            java.time.Instant.EPOCH,
+        ).isOwner shouldBe
             true
-        WebUser(java.util.UUID(0, 1), "jevzo", "j@example.com", null, "admin", java.time.Instant.EPOCH).isOwner shouldBe
+        WebUser(
+            java.util.UUID(0, 1),
+            "jevzo",
+            "j@example.com",
+            "{bcrypt}x",
+            "admin",
+            java.time.Instant.EPOCH,
+        ).isOwner shouldBe
             false
     }
 }

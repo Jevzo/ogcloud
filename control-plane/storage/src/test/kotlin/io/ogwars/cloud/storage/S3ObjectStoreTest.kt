@@ -1,6 +1,7 @@
 package io.ogwars.cloud.storage
 
 import com.sun.net.httpserver.HttpServer
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.throwables.shouldThrowAny
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.longs.shouldBeLessThan
@@ -107,9 +108,39 @@ class S3ObjectStoreTest {
     }
 
     @Test
+    fun `an upload that cannot be ended does not keep the others`() {
+        val ended = mutableListOf<String>()
+        val bucket =
+            HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
+                createContext("/") { exchange ->
+                    val stuck = "stuck" in exchange.requestURI.path
+                    if (exchange.requestMethod == "DELETE" && !stuck) ended += exchange.requestURI.path
+                    val answer = if (exchange.requestMethod == "GET") UNFINISHED_UPLOADS.toByteArray() else ByteArray(0)
+                    val status = if (exchange.requestMethod == "DELETE" && stuck) 403 else 200
+                    exchange.sendResponseHeaders(status, answer.size.toLong().takeIf { it > 0 } ?: -1)
+                    exchange.responseBody.use { it.write(answer) }
+                }
+                start()
+            }
+        try {
+            S3ObjectStore(settings(TEST_SECRET_KEY, URI("http://localhost:${bucket.address.port}"))).use {
+                shouldThrow<StorageException> { it.abortStaleUploads(Instant.now()) }.message shouldBe
+                    "Ending the unfinished upload of templates/stuck failed"
+            }
+            ended shouldContainExactly listOf("/$BUCKET/templates/later")
+        } finally {
+            bucket.stop(0)
+        }
+    }
+
+    @Test
     fun `wrong credentials are rejected`() {
         S3ObjectStore(settings("wrong")).use { intruder ->
-            shouldThrowAny { intruder.upload("x", "y".byteInputStream()) }
+            shouldThrow<StorageException> { intruder.upload("x", "y".byteInputStream()) }.message shouldBe
+                "Upload of x failed"
+            shouldThrow<StorageException> { intruder.head("x") }
+            shouldThrow<StorageException> { intruder.list("x") }
+            shouldThrow<StorageException> { intruder.delete("x") }
         }
     }
 
@@ -140,5 +171,14 @@ class S3ObjectStoreTest {
         /** 256 MiB in chunks of 1 MiB, more than any socket buffer takes. */
         const val ARCHIVE_CHUNKS = 256L
         val CHUNK = ByteArray(1024 * 1024)
+
+        val UNFINISHED_UPLOADS =
+            listOf("templates/stuck", "templates/later").joinToString(
+                separator = "",
+                prefix = "<ListMultipartUploadsResult><IsTruncated>false</IsTruncated>",
+                postfix = "</ListMultipartUploadsResult>",
+            ) {
+                "<Upload><Key>$it</Key><UploadId>1</UploadId><Initiated>2026-01-01T00:00:00.000Z</Initiated></Upload>"
+            }
     }
 }

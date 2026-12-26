@@ -3,9 +3,11 @@ package io.ogwars.cloud.api.templates
 import io.ogwars.cloud.apitest.ApiTest
 import io.ogwars.cloud.apitest.OAuthHttp
 import io.ogwars.cloud.apitest.TestUsers
+import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.job.JobKinds
+import io.ogwars.cloud.domain.job.JobState
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.JobStore
 import io.ogwars.cloud.domain.store.ObjectStore
@@ -33,6 +35,7 @@ class PackImportsTest(
     @Autowired private val groups: GroupStore,
     @Autowired private val objects: ObjectStore,
     @Autowired private val jobs: JobStore,
+    @Autowired private val ids: IdGenerator,
 ) {
     private val oauth = OAuthHttp(port)
     private val testUsers = TestUsers(users, passwords)
@@ -127,6 +130,11 @@ class PackImportsTest(
 
         (job in oauth.jobIds(reader)) shouldBe true
         (job in oauth.jobIds(operator)) shouldBe false
+        // Newer jobs of other areas do not push it off the page.
+        val rotation = checkNotNull(jobs.find(UUID.fromString(job.toString()))).copy(id = ids.next(), kind = ROTATION)
+        jobs.create(rotation.copy(state = JobState.SUCCEEDED))
+        val page = oauth.json(oauth.call("GET", "/api/v1/jobs?limit=1", reader))["items"] as List<*>
+        (page.single() as Map<*, *>)["id"] shouldBe job
     }
 
     private fun id(job: Map<*, *>) = UUID.fromString(job["id"].toString())
@@ -151,6 +159,7 @@ class PackImportsTest(
     private companion object {
         const val MRPACK = "application/x-modrinth-modpack+zip"
         const val ZIP = "application/zip"
+        const val ROTATION = JobKinds.FORWARDING_ROTATE
         const val SUFFIX = 8
 
         /** Random bytes barely compress, so the pack stays above the test limit of 1 MB. */

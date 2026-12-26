@@ -5,14 +5,9 @@ import { useNavigate } from "@tanstack/react-router";
 import { Command } from "cmdk";
 import { Layers, Search, Server, UserRound } from "lucide-react";
 import { Dialog } from "radix-ui";
-import {
-  type ReactNode,
-  useDeferredValue,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { TYPING_PAUSE_MS, useDebounced } from "../debounce.ts";
 import { messageOf } from "../errors.ts";
 import { ALL_NAV, allowed, type NavItem } from "../navigation.ts";
 import { focusPage } from "./page-focus.ts";
@@ -49,10 +44,10 @@ export function CommandPalette({
   const picked = useRef(false);
   const [query, setQuery] = useState("");
   const typed = query.trim();
-  const deferred = useDeferredValue(typed);
-  const searchable = deferred.length >= SEARCH_FROM_CHARACTERS;
+  const asked = useDebounced(typed, TYPING_PAUSE_MS);
+  const searchable = asked.length >= SEARCH_FROM_CHARACTERS;
   const search = useSearchFind(
-    { q: deferred },
+    { q: asked },
     { query: { enabled: open && searchable } },
   );
   const navItems = allowed(ALL_NAV, permissions);
@@ -67,10 +62,12 @@ export function CommandPalette({
       t(`nav.${item.label}`).toLowerCase().includes(typed.toLowerCase()),
     )
     .map((item): Target => ({ kind: "page", path: item.path }));
-  const found = searchable ? targetsOf(search.data?.data) : [];
+  // Results of what was typed before must not take the Enter meant for what is typed now.
+  const found =
+    searchable && asked === typed ? targetsOf(search.data?.data) : [];
   const searching =
     typed.length >= SEARCH_FROM_CHARACTERS &&
-    (deferred !== typed || search.isFetching);
+    (asked !== typed || search.isFetching);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -123,7 +120,7 @@ export function CommandPalette({
             event.preventDefault();
             focusPage();
           }}
-          className="fixed top-[12vh] left-1/2 z-50 w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 glass overflow-hidden rounded-popover border border-border shadow-overlay data-[state=closed]:animate-palette-out data-[state=open]:animate-palette-in"
+          className="fixed top-[12vh] left-1/2 z-50 w-palette max-w-[calc(100vw-(--spacing(8)))] -translate-x-1/2 glass overflow-hidden rounded-popover border border-border shadow-overlay data-[state=closed]:animate-palette-out data-[state=open]:animate-palette-in"
         >
           <Dialog.Title className="sr-only">
             {t("palette.placeholder")}

@@ -1,8 +1,6 @@
-# Kafka topic catalog (D-0011): names, payloads, ordering keys, partitions, retention and
-# which service may produce or consume. Regenerate with `mise run gen` after editing.
-#
-# Partitions are sized for 5k players on about 300 servers with room to grow (D-0053);
-# retention follows D-0043. Replication is set per environment in the Helm chart.
+# Kafka topic catalog (D-0011): names, payloads, keys, partitions, retention (D-0043) and who may use each topic.
+# Partitions are sized for 5k players on about 300 servers with room to grow (D-0053); the chart sets the replication.
+# Regenerate with `mise run gen` after editing.
 defaults:
   partitions: 12
   retention: 7d

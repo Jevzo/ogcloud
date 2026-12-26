@@ -388,11 +388,8 @@ merged on top, so a key both name appears once, as Spring requires, and the inst
 {{- end -}}
 
 {{/*
-What every OgCloud pod's spec starts with: its service account if it has one, no automounted token, the platform's
-priority (but with "withoutPriority", as bootstrap's root stage until the PriorityClasses exist) and the
-restricted pod security. Service links stay off: they put a variable per Service into each container, such as
-OGCLOUD_VALKEY_PORT=tcp://…, which OgCloud's own settings would read. A "service", named by its component, also spreads
-its pods over the nodes and leaves a dead one, and may take "drainSeconds" longer to stop. (dict "root" $
+What every OgCloud pod's spec starts with. Service links stay off: they put a variable per Service into each container,
+which OgCloud's settings would read. A "service", named by its component, spreads its pods over the nodes. (dict "root" $
 ["serviceAccount" name] ["restartPolicy" policy] ["withoutPriority" bool] ["service" component] ["drainSeconds" int])
 */}}
 {{- define "ogcloud.platformPod" -}}
@@ -456,7 +453,7 @@ lifecycle:
 A server certificate from the internal CA (D-0041): ECDSA, renewed two weeks before its 90 days end, its key PKCS#8,
 which Kafka's PEM keystores need and every other server accepts. Its names are "names", then each of "services" in
 its three forms, then "wildcards". (dict "root" $ "name" secret "labels" componentLabels-dict ["names" list]
-["services" list] ["wildcards" list] ["ipAddresses" list])
+["services" list] ["wildcards" list] ["ipAddresses" list] ["secretLabels" dict])
 */}}
 {{- define "ogcloud.internalCertificate" -}}
 {{- $namespace := .root.Release.Namespace }}
@@ -474,6 +471,11 @@ metadata:
     {{- include "ogcloud.componentLabels" .labels | nindent 4 }}
 spec:
   secretName: {{ .name }}
+  {{- with .secretLabels }}
+  secretTemplate:
+    labels:
+      {{- toYaml . | nindent 6 }}
+  {{- end }}
   duration: 2160h
   renewBefore: 360h
   privateKey:

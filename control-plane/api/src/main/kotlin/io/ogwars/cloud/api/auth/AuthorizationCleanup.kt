@@ -9,6 +9,10 @@ import java.sql.Timestamp
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.TimeUnit
+
+/** How often the credentials in the database are looked after. */
+internal const val AUTH_UPKEEP_MINUTES = 15L
 
 /**
  * Deletes authorizations whose tokens all expired (D-0043). The controller's cleanup loop cannot, because its
@@ -22,7 +26,7 @@ class AuthorizationCleanup(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    @Scheduled(fixedDelayString = "\${ogcloud.auth.cleanup-interval:15m}")
+    @Scheduled(fixedDelay = AUTH_UPKEEP_MINUTES, timeUnit = TimeUnit.MINUTES)
     fun run() {
         locks.tryAcquire(LOCK, LEASE)?.use {
             val deleted = deleteExpired(clock.instant())

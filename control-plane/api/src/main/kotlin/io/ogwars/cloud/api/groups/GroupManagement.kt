@@ -3,17 +3,12 @@ package io.ogwars.cloud.api.groups
 import io.ogwars.cloud.api.events.Announcements
 import io.ogwars.cloud.api.jobs.JobManagement
 import io.ogwars.cloud.domain.audit.Actor
-import io.ogwars.cloud.domain.common.KubernetesQuantity
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
-import io.ogwars.cloud.domain.group.GroupLimits
+import io.ogwars.cloud.domain.group.GroupRules
 import io.ogwars.cloud.domain.group.GroupType
-import io.ogwars.cloud.domain.group.ImageOverride
-import io.ogwars.cloud.domain.group.JvmFlags
 import io.ogwars.cloud.domain.job.Job
 import io.ogwars.cloud.domain.job.JobKinds
-import io.ogwars.cloud.domain.runtime.ProfileRole
-import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.DeletedGroup
 import io.ogwars.cloud.domain.store.GroupStore
@@ -32,9 +27,7 @@ data class GroupProperties(
     /** The Secrets such an image may be pulled with, enforced by the controller too. */
     val allowedPullSecrets: Set<String> = emptySet(),
 ) {
-    init {
-        ImageOverride.checkPrefixes(allowedImagePrefixes)
-    }
+    val rules = GroupRules(allowedImagePrefixes, allowedPullSecrets)
 }
 
 /** Groups: committed to PostgreSQL, then announced for the controller's read models (D-0100). */
@@ -43,10 +36,12 @@ class GroupManagement(
     private val groups: GroupStore,
     private val jobs: JobManagement,
     private val announcements: Announcements,
-    private val properties: GroupProperties,
+    properties: GroupProperties,
     private val transactions: TransactionTemplate,
     private val clock: Clock,
 ) {
+    private val rules = properties.rules
+
     fun list(): List<Revisioned<Group>> = groups.findAll()
 
     fun deleted(): List<DeletedGroup> = groups.findDeleted()
@@ -148,67 +143,7 @@ class GroupManagement(
         return jobs.start(actor, JobKinds.GROUP_RESTART, mapOf(JobKinds.GROUP_ID to id.value) + batchPayload(batchSize))
     }
 
-    private fun validated(group: Group): Group {
-        val profile =
-            RuntimeProfile.find(group.profileId)
-                ?: throw IllegalArgumentException("Unknown runtime profile '${group.profileId}'")
-        require((group.type == GroupType.PROXY) == (profile.role == ProfileRole.PROXY)) {
-            "A ${group.type} group cannot run the ${profile.role} profile ${profile.id}"
-        }
-        group.imageOverride?.let { override ->
-            require(override.isAllowed(properties.allowedImagePrefixes)) {
-                "Image ${override.image} is not allowed; allowed prefixes: ${properties.allowedImagePrefixes}"
-            }
-            require(override.pullSecretRef == null || override.pullSecretRef in properties.allowedPullSecrets) {
-                "Pull secret ${override.pullSecretRef} is not allowed; allowed secrets: ${properties.allowedPullSecrets}"
-            }
-        }
-        GroupLimits.check(group)
-        JvmFlags.check(group.jvmFlags)
-        val memoryLimit = checkResources(group)
-        // Stored groups below a minimum still load; only new settings must meet it (D-0177).
-        profile.minimumMemoryBytes?.let { minimum ->
-            require(memoryLimit >= minimum) {
-                val platform = profile.platform.name.lowercase()
-                "A $platform group needs a memoryLimit of at least ${KubernetesQuantity.format(minimum)}"
-            }
-        }
-        return group
-    }
-
-    /**
-     * Refuses what Kubernetes would, since such a group saves without a word and its servers never start (D-0301).
-     * Returns the memory limit in bytes.
-     */
-    private fun checkResources(group: Group): Long {
-        val resources = group.resources
-        val memoryLimit = bytes("memoryLimit", resources.memoryLimit)
-        require(bytes("memoryRequest", resources.memoryRequest) <= memoryLimit) {
-            "memoryRequest must not exceed memoryLimit"
-        }
-        val cpuRequest = millicores("cpuRequest", resources.cpuRequest)
-        resources.cpuLimit?.let { limit ->
-            require(cpuRequest <= millicores("cpuLimit", limit)) { "cpuRequest must not exceed cpuLimit" }
-        }
-        group.storageSize?.let { size ->
-            require(bytes("storageSize", size) > 0) { "storageSize must be more than zero" }
-        }
-        return memoryLimit
-    }
-
-    private fun bytes(
-        field: String,
-        quantity: String,
-    ): Long =
-        requireNotNull(KubernetesQuantity.bytes(quantity)) { "$field '$quantity' is not a size such as 512Mi or 10Gi" }
-
-    private fun millicores(
-        field: String,
-        quantity: String,
-    ): Long =
-        requireNotNull(KubernetesQuantity.millicores(quantity)) {
-            "$field '$quantity' is not a CPU amount such as 500m or 2"
-        }
+    private fun validated(group: Group): Group = group.also(rules::check)
 
     private companion object {
         const val MAINTENANCE_ATTEMPTS = 3

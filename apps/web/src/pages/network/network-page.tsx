@@ -22,11 +22,9 @@ import {
   useToast,
 } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
-import { Link } from "@tanstack/react-router";
 import {
   Construction,
   FileWarning,
-  Globe,
   KeyRound,
   Play,
   RotateCw,
@@ -34,15 +32,19 @@ import {
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { Ago } from "../../ago.tsx";
-import { DetailFallback } from "../../detail-fallback.tsx";
 import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
-import { useConfirmFailure, useFailureToast } from "../../errors.ts";
+import {
+  loadFailure,
+  useConfirmFailure,
+  useFailureToast,
+} from "../../errors.ts";
 import {
   contractSchema,
   keepingMaintenance,
   useViewSettingsForm,
 } from "../../form.tsx";
 import { MINECRAFT_EULA_URL } from "../../links.ts";
+import { LoadFailed } from "../../load-failed.tsx";
 import { MoreMenu } from "../../more-menu.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan, useIsOwner } from "../../permissions.ts";
@@ -67,20 +69,13 @@ const SettingsForm = contractSchema<{ settings: NetworkSettingsFields }>(
 export function NetworkPage() {
   const { t } = useTranslation("web");
   const network = useNetworkGet();
-  if (network.data === undefined && network.error !== null) {
+  const failure = loadFailure(network, t);
+  if (network.data === undefined && failure !== undefined) {
     return (
-      <DetailFallback
-        query={network}
-        icon={Globe}
-        goneTitle={t("network.failed")}
-        goneDescription=""
-        failedTitle={t("network.failed")}
-        back={
-          <Link to="/" className="font-label text-accent">
-            {t("errors.back")}
-          </Link>
-        }
-      />
+      <EditorPage>
+        <PageHeader title={t("nav.network")} />
+        <LoadFailed failure={failure} />
+      </EditorPage>
     );
   }
   const view = network.data?.data;

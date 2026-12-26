@@ -56,11 +56,13 @@ class JdbcJobStore(
             .orElse(null)
 
     override fun list(
+        kinds: Set<String>,
         before: UUID?,
         limit: Int,
     ): List<Job> =
         jdbc
-            .sql("select * from jobs where id < :before order by id desc limit :limit")
+            .sql("select * from jobs where kind = any(:kinds) and id < :before order by id desc limit :limit")
+            .param("kinds", kinds.toTypedArray())
             .param("before", before ?: MAX_ID)
             .param("limit", limit)
             .query(jobMapper)

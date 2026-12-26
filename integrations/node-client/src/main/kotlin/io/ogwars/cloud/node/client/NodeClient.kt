@@ -136,7 +136,6 @@ class NodeClient(
             .setProtocolVersion(ProtocolVersion.PROTOCOL_VERSION_1)
             .setNodeType(settings.nodeType)
             .setIntegrationVersion(settings.integrationVersion)
-            .addAllCapabilities(settings.capabilities)
             .build()
 
     private fun subscription(

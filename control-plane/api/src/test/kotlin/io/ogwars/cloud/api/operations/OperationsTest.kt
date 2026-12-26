@@ -16,6 +16,7 @@ import io.ogwars.cloud.domain.scaling.ScalingAction
 import io.ogwars.cloud.domain.scaling.ScalingLogEntry
 import io.ogwars.cloud.domain.scaling.ScalingReason
 import io.ogwars.cloud.domain.server.ServerState
+import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.domain.server.server
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.LoadHistoryStore
@@ -144,7 +145,7 @@ class OperationsTest(
             scaling.append(
                 ScalingLogEntry(
                     UUID.randomUUID(),
-                    Instant.now(),
+                    T0,
                     GroupId(groupId),
                     ScalingAction.START,
                     null,
@@ -185,7 +186,8 @@ class OperationsTest(
         created.size shouldBe 1
         deleted.map { it["action"] } shouldBe listOf("DELETE /api/v1/npcs/{id}", "POST /api/v1/npcs")
         earlier.map { it["targetId"] } shouldNotContain id
-        oauth.call("GET", "$LOGS/audit?actor=nobody", admin).statusCode() shouldBe BAD_REQUEST
+        oauth.json(oauth.call("GET", "$LOGS/audit?actor=nobody:1", admin))["detail"] shouldBe
+            "Invalid actor 'nobody:1': it is one of user:<id>, client:<id>, player:<id>, system:<id>"
         oauth.call("GET", "$LOGS/audit?from=$since&until=$since", admin).statusCode() shouldBe BAD_REQUEST
     }
 

@@ -1,28 +1,39 @@
-import { Select } from "@ogcloud/ui";
-import { type ReactNode, useState } from "react";
+import { FilterBar, Select } from "@ogcloud/ui";
 import { useTranslation } from "react-i18next";
+import type { useListFilters } from "../../list-filters.ts";
 
 // No group id can be "*" (they are DNS labels), so it stands for every group.
 export const ALL_GROUPS = "*";
+
+/** The filters of a list that only its group narrows. */
+export const GROUP_ONLY = { rest: { group: ALL_GROUPS } };
+type GroupOnly = ReturnType<typeof useListFilters<(typeof GROUP_ONLY)["rest"]>>;
+
+interface GroupFilterProps {
+  groupIds: readonly string[];
+  value: string;
+  onValueChange: (groupId: string) => void;
+}
 
 /** Narrows a list to one group, or shows every group. */
 export function GroupFilter({
   groupIds,
   value,
   onValueChange,
-}: {
-  groupIds: readonly string[];
-  value: string;
-  onValueChange: (groupId: string) => void;
-}) {
+}: GroupFilterProps) {
   const { t } = useTranslation("web");
+  // The address may name a group that is gone, or one this role may not list; the list is narrowed to it all the same.
+  const named =
+    value === ALL_GROUPS || groupIds.includes(value)
+      ? groupIds
+      : [...groupIds, value];
   return (
     <Select
       className="w-48"
       aria-label={t("servers.filters.group")}
       options={[
         { value: ALL_GROUPS, label: t("servers.filters.allGroups") },
-        ...groupIds.map((id) => ({ value: id, label: id })),
+        ...named.map((id) => ({ value: id, label: id })),
       ]}
       value={value}
       onValueChange={onValueChange}
@@ -30,20 +41,21 @@ export function GroupFilter({
   );
 }
 
-/** A list's group filter in its filter bar: the chosen group, its control, and whether it narrows the list. */
-export function useGroupFilter(groupIds: readonly string[]): {
-  group: string;
-  control: ReactNode;
-  active: boolean;
-  clear: () => void;
-} {
-  const [group, setGroup] = useState(ALL_GROUPS);
-  return {
-    group,
-    control: (
-      <GroupFilter groupIds={groupIds} value={group} onValueChange={setGroup} />
-    ),
-    active: group !== ALL_GROUPS,
-    clear: () => setGroup(ALL_GROUPS),
-  };
+/** The bar above a list that only its group narrows. */
+export function GroupFilterBar({
+  groupIds,
+  list: { filters, set, active, clear },
+}: {
+  groupIds: readonly string[];
+  list: GroupOnly;
+}) {
+  return (
+    <FilterBar onClear={active ? clear : undefined}>
+      <GroupFilter
+        groupIds={groupIds}
+        value={filters.group}
+        onValueChange={(next) => set("group", next)}
+      />
+    </FilterBar>
+  );
 }

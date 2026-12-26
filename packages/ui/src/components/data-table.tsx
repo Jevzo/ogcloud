@@ -92,6 +92,8 @@ interface DataTableProps<T extends RowData> {
   /** A row as the contract shapes it, drawn as skeleton rows while the real ones load (D-0228). */
   placeholder: T;
   empty: ReactNode;
+  /** More rows exist than are loaded: sorting these alone would mislead, so it is off. */
+  partial?: boolean;
   /** Set while the rows failed to load; with rows already shown, they stay. */
   failure?: TableFailure | undefined;
   /** A long list that scrolls within its page: it shrinks to what the flex column around it has left. */
@@ -112,6 +114,7 @@ export function DataTable<T extends RowData>({
   loading: loadingRows = false,
   placeholder,
   empty,
+  partial = false,
   failure,
   fills = false,
   onRowOpen,
@@ -128,6 +131,7 @@ export function DataTable<T extends RowData>({
     columns,
     data: (loadingRows ? placeholders : data) as T[],
     getRowId: (row, index) => (loading ? `loading-${index}` : getRowId(row)),
+    enableSorting: !partial,
   });
   const scroller = useRef<HTMLDivElement>(null);
   const rows = table.getRowModel().rows;
@@ -161,7 +165,8 @@ export function DataTable<T extends RowData>({
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id}>
                 {group.headers.map((header) => {
-                  const sorted = header.column.getIsSorted();
+                  const sorted =
+                    header.column.getCanSort() && header.column.getIsSorted();
                   const numeric = header.column.columnDef.meta?.numeric;
                   return (
                     <th

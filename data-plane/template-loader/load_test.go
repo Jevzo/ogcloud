@@ -262,13 +262,23 @@ func TestATamperedTemplateLeavesNothingBehind(t *testing.T) {
 	}
 }
 
-func TestBundlePathsMustStayInside(t *testing.T) {
-	root, _ := dataRoot(t)
-	loader := &Loader{Assets: &fakeAssets{&nodev1.GetPodAssetsResponse{Artifacts: []*nodev1.BundleArtifact{{Path: "../escape.jar"}}}},
-		Data: root, Profile: paper(t), Logger: quiet(), Pause: noPause}
+func TestBundlePathsMustStayInsideAndOutOfTheLoadersOwnDirectory(t *testing.T) {
+	jar := []byte("jar")
+	server := storage(t, map[string][]byte{"/jar": jar})
+	for bundlePath, want := range map[string]error{
+		"../escape.jar":        ErrUnsafe,
+		".ogcloud/saved":       ErrUnsafe,
+		".ogcloud":             ErrUnsafe,
+		".ogcloud-notes/a.txt": nil,
+	} {
+		root, _ := dataRoot(t)
+		artifact := &nodev1.BundleArtifact{Path: bundlePath, Download: download(server, "/jar", jar)}
+		loader := &Loader{Assets: &fakeAssets{&nodev1.GetPodAssetsResponse{Artifacts: []*nodev1.BundleArtifact{artifact}}},
+			HTTP: server.Client(), Data: root, Profile: paper(t), Logger: quiet(), Pause: noPause}
 
-	if err := loader.Run(context.Background()); !errors.Is(err, ErrUnsafe) {
-		t.Errorf("Run = %v", err)
+		if err := loader.Run(context.Background()); !errors.Is(err, want) {
+			t.Errorf("%s: Run = %v, want %v", bundlePath, err, want)
+		}
 	}
 }
 

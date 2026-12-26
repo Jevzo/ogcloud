@@ -30,6 +30,8 @@ import org.springframework.kafka.listener.MessageListener
 import org.testcontainers.kafka.KafkaContainer
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
@@ -44,14 +46,23 @@ class KafkaIntegrationTest {
     private val failedAttempts = LinkedBlockingQueue<FailedAttempt>()
     private val lostRecords = LinkedBlockingQueue<String>()
     private val components =
-        KafkaComponents(settings, listOf(OutageDetector { it is DependencyAway }), { lostRecords.add(it) }) {
+        KafkaComponents(
+            settings,
+            Clock.systemUTC(),
+            listOf(OutageDetector { it is DependencyAway }),
+            { lostRecords.add(it) },
+        ) {
             failedAttempts.add(it)
         }
     private val template: KafkaTemplate<String, ByteArray> = components.template()
     private val publisher = EventPublisher(template)
     private val ids = AtomicLong()
     private val metadata =
-        EventMetadataFactory(Clock.systemUTC(), IdGenerator { UUID(0, ids.incrementAndGet()) }, "test")
+        EventMetadataFactory(
+            Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+            IdGenerator { UUID(0, ids.incrementAndGet()) },
+            "test",
+        )
     private val fastRetry = RetryPolicy(initialInterval = Duration.ofMillis(10), maxAttempts = 3)
     private val groups = AtomicInteger()
     private val containers = mutableListOf<ConcurrentMessageListenerContainer<String, ByteArray>>()

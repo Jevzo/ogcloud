@@ -88,9 +88,9 @@ func TestResolveRejectsInvalidCatalogs(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Parse: %v", err)
 			}
-			_, err = catalog.Resolve()
+			err = catalog.Validate()
 			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-				t.Errorf("Resolve error = %v, want it to contain %q", err, tt.wantErr)
+				t.Errorf("Validate error = %v, want it to contain %q", err, tt.wantErr)
 			}
 		})
 	}
@@ -135,9 +135,8 @@ func resolveFixture(t *testing.T) []Topic {
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	topics, err := catalog.Resolve()
-	if err != nil {
-		t.Fatalf("Resolve: %v", err)
+	if err := catalog.Validate(); err != nil {
+		t.Fatalf("Validate: %v", err)
 	}
-	return topics
+	return catalog.Resolve()
 }

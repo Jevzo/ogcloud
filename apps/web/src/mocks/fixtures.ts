@@ -334,7 +334,6 @@ export const runtimeProfiles: RuntimeProfileView[] = [
     platform: "PAPER",
     role: "BACKEND",
     version: "26.3",
-    protocol: 777,
     javaVersion: 25,
     minimumMemoryBytes: PAPER_MINIMUM_BYTES,
     artifacts: [
@@ -348,7 +347,6 @@ export const runtimeProfiles: RuntimeProfileView[] = [
     platform: "PANDASPIGOT",
     role: "BACKEND",
     version: "1.8.8",
-    protocol: 47,
     javaVersion: 25,
     minimumMemoryBytes: null,
     artifacts: [],
@@ -359,7 +357,6 @@ export const runtimeProfiles: RuntimeProfileView[] = [
     platform: "FOLIA",
     role: "BACKEND",
     version: "26.3",
-    protocol: 777,
     javaVersion: 25,
     minimumMemoryBytes: PAPER_MINIMUM_BYTES,
     artifacts: [
@@ -373,7 +370,6 @@ export const runtimeProfiles: RuntimeProfileView[] = [
     platform: "FABRIC",
     role: "BACKEND",
     version: "26.3",
-    protocol: 777,
     javaVersion: 25,
     minimumMemoryBytes: null,
     artifacts: [
@@ -388,7 +384,6 @@ export const runtimeProfiles: RuntimeProfileView[] = [
     platform: "VELOCITY",
     role: "PROXY",
     version: "4.4.1",
-    protocol: 0,
     javaVersion: 25,
     minimumMemoryBytes: VELOCITY_MINIMUM_BYTES,
     artifacts: [

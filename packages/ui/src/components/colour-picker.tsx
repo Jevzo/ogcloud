@@ -21,7 +21,6 @@ const DEFAULT_GRADIENT = ["#FF8800", "#FF3D7F"];
 interface ColourPickerProps {
   initial: string;
   recent: readonly string[];
-  allowGradient?: boolean;
   applyLabel: string;
   onApply: (choice: ColourChoice) => void;
   onCancel: () => void;
@@ -31,7 +30,6 @@ interface ColourPickerProps {
 export function ColourPicker({
   initial,
   recent,
-  allowGradient = true,
   applyLabel,
   onApply,
   onCancel,
@@ -62,18 +60,16 @@ export function ColourPicker({
 
   return (
     <div className="flex w-colour-picker flex-col gap-2.5 p-3">
-      {allowGradient ? (
-        <Segmented
-          label={t("colour.solid")}
-          options={[
-            { value: "solid", label: t("colour.solid") },
-            { value: "gradient", label: t("colour.gradient") },
-          ]}
-          value={mode}
-          onValueChange={setMode}
-          className="w-full [&>button]:flex-1"
-        />
-      ) : null}
+      <Segmented
+        label={t("colour.solid")}
+        options={[
+          { value: "solid", label: t("colour.solid") },
+          { value: "gradient", label: t("colour.gradient") },
+        ]}
+        value={mode}
+        onValueChange={setMode}
+        className="w-full [&>button]:flex-1"
+      />
       {mode === "gradient" ? (
         <div className="flex flex-col gap-2">
           <div

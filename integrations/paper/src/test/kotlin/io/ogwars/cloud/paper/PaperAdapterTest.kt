@@ -98,12 +98,6 @@ class PaperAdapterTest {
     }
 
     @Test
-    fun `teams name their members in the nearest named colour, white without one`() {
-        teamColor(Color.Hex(0xff5555)) shouldBe NamedTextColor.RED
-        teamColor(null) shouldBe NamedTextColor.WHITE
-    }
-
-    @Test
     fun `rank teams never touch the server's scoreboards, as each change there rebuilds every locator bar`() {
         val alex = server.addPlayer("Alex")
         ranks[steve.uniqueId] = Rank(PlayerProfile.getDefaultInstance(), admins)

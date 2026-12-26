@@ -6,6 +6,7 @@ import software.amazon.awssdk.auth.credentials.AwsBasicCredentials
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider
 import software.amazon.awssdk.core.checksums.RequestChecksumCalculation
 import software.amazon.awssdk.core.checksums.ResponseChecksumValidation
+import software.amazon.awssdk.core.exception.SdkException
 import software.amazon.awssdk.core.sync.RequestBody
 import software.amazon.awssdk.regions.Region
 import software.amazon.awssdk.services.s3.S3Client
@@ -44,7 +45,9 @@ class S3ObjectStore(
     ) {
         val first = content.readNBytes(settings.partSizeBytes)
         if (first.size < settings.partSizeBytes) {
-            s3.putObject({ it.bucket(settings.bucket).key(key) }, RequestBody.fromBytes(first))
+            calling("Upload of $key") {
+                s3.putObject({ it.bucket(settings.bucket).key(key) }, RequestBody.fromBytes(first))
+            }
             return
         }
         uploadInParts(key, first, content)
@@ -56,7 +59,10 @@ class S3ObjectStore(
         first: ByteArray,
         rest: InputStream,
     ) {
-        val uploadId = s3.createMultipartUpload { it.bucket(settings.bucket).key(key) }.uploadId()
+        val uploadId =
+            calling("Upload of $key") {
+                s3.createMultipartUpload { it.bucket(settings.bucket).key(key) }.uploadId()
+            }
         try {
             val parts = mutableListOf<CompletedPart>()
             var chunk = first
@@ -103,7 +109,7 @@ class S3ObjectStore(
         key: String,
         target: OutputStream,
     ) {
-        val content = s3.getObject { it.bucket(settings.bucket).key(key) }
+        val content = calling("Download of $key") { s3.getObject { it.bucket(settings.bucket).key(key) } }
         try {
             content.transferTo(target)
         } catch (e: IOException) {
@@ -116,35 +122,63 @@ class S3ObjectStore(
 
     override fun head(key: String): StoredObject? =
         try {
-            val head = s3.headObject { it.bucket(settings.bucket).key(key) }
-            StoredObject(key, head.contentLength(), head.lastModified())
-        } catch (_: NoSuchKeyException) {
-            null
+            calling("Reading the size of $key") {
+                val head = s3.headObject { it.bucket(settings.bucket).key(key) }
+                StoredObject(key, head.contentLength(), head.lastModified())
+            }
+        } catch (e: StorageException) {
+            if (e.cause is NoSuchKeyException) null else throw e
         }
 
     override fun list(prefix: String): List<StoredObject> =
-        s3
-            .listObjectsV2Paginator { it.bucket(settings.bucket).prefix(prefix) }
-            .contents()
-            .map { StoredObject(it.key(), it.size(), it.lastModified()) }
+        calling("Listing $prefix") {
+            s3
+                .listObjectsV2Paginator { it.bucket(settings.bucket).prefix(prefix) }
+                .contents()
+                .map { StoredObject(it.key(), it.size(), it.lastModified()) }
+        }
 
     override fun delete(key: String) {
-        s3.deleteObject { it.bucket(settings.bucket).key(key) }
+        calling("Deleting $key") { s3.deleteObject { it.bucket(settings.bucket).key(key) } }
     }
 
     override fun abortStaleUploads(cutoff: Instant): Int {
         val stale =
-            s3
-                .listMultipartUploadsPaginator { it.bucket(settings.bucket) }
-                .uploads()
-                .filter { it.initiated().isBefore(cutoff) }
-        stale.forEach { upload ->
-            s3.abortMultipartUpload { it.bucket(settings.bucket).key(upload.key()).uploadId(upload.uploadId()) }
+            calling("Listing unfinished uploads") {
+                s3
+                    .listMultipartUploadsPaginator { it.bucket(settings.bucket) }
+                    .uploads()
+                    .filter { it.initiated().isBefore(cutoff) }
+            }
+        // One that cannot be ended does not keep the others.
+        val failures =
+            stale.mapNotNull { upload ->
+                runCatching {
+                    calling("Ending the unfinished upload of ${upload.key()}") {
+                        s3.abortMultipartUpload {
+                            it.bucket(settings.bucket).key(upload.key()).uploadId(upload.uploadId())
+                        }
+                    }
+                }.exceptionOrNull()
+            }
+        failures.firstOrNull()?.let { first ->
+            failures.drop(1).forEach(first::addSuppressed)
+            throw first
         }
         return stale.size
     }
 
     override fun close() = s3.close()
+
+    private fun <T> calling(
+        what: String,
+        call: () -> T,
+    ): T =
+        try {
+            call()
+        } catch (e: SdkException) {
+            throw StorageException("$what failed", e)
+        }
 }
 
 class StorageException(

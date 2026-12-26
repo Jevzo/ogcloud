@@ -2,7 +2,6 @@ package io.ogwars.cloud.api.events
 
 import io.ogwars.cloud.contracts.KafkaKeys
 import io.ogwars.cloud.contracts.events.v1.ConfigChanged
-import io.ogwars.cloud.contracts.events.v1.DefaultPermissionGroupChanged
 import io.ogwars.cloud.contracts.events.v1.EntityChanged
 import io.ogwars.cloud.contracts.events.v1.JobRequested
 import io.ogwars.cloud.contracts.events.v1.PlayerRankChanged
@@ -54,25 +53,13 @@ class Announcements(
         deleted: Boolean = false,
     ) = configChanged(actor, id) { setPermissionGroup(entity(id, deleted)) }
 
-    fun defaultPermissionGroup(
-        actor: Actor,
-        id: String,
-    ) = configChanged(actor, id) {
-        setDefaultPermissionGroup(DefaultPermissionGroupChanged.newBuilder().setPermissionGroupId(id))
-    }
-
     fun playerRanks(
         actor: Actor,
         ranks: List<PlayerRank>,
     ) = publish(
         ranks.map { rank ->
             configChange(actor, rank.playerUuid.toString()) {
-                setPlayerRank(
-                    PlayerRankChanged
-                        .newBuilder()
-                        .setPlayerUuid(rank.playerUuid.toString())
-                        .setPermissionGroupId(rank.groupId),
-                )
+                setPlayerRank(PlayerRankChanged.newBuilder().setPlayerUuid(rank.playerUuid.toString()))
             }
         },
     )

@@ -15,6 +15,7 @@ import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import io.mockk.verify
 import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Instant
@@ -255,6 +256,50 @@ class NpcHubTest {
         tasks.forEach(Runnable::run)
 
         packets.sent.takeLast(2) shouldContainExactly listOf("rename §aBedwars", "rename 7 playing on 1")
+    }
+
+    @Test
+    fun `counts are asked for only where a text shows them and somebody is there to read it`() {
+        val plain =
+            shop
+                .toBuilder()
+                .setNpcId("0192d2c1-0000-7000-8000-00000000000b")
+                .setSubtitle("Click me")
+                .build()
+        npcs += plain
+        hub.reload().join()
+        hub.moved(viewer(3.0))
+        hub.start()
+        tasks.forEach(Runnable::run)
+        verify(exactly = 0) { queries.servers(any()) }
+
+        npcs += shop
+        hub.reload().join()
+        hub.left(steve)
+        tasks.forEach(Runnable::run)
+        verify(exactly = 0) { queries.servers(any()) }
+
+        // The first player on an empty server does not wait for the next round.
+        val soon = slot<Runnable>()
+        every { scheduler.execute(capture(soon)) } answers {}
+        hub.moved(viewer(3.0))
+        soon.captured.run()
+        verify(exactly = 1) { queries.servers("bedwars") }
+    }
+
+    @Test
+    fun `an edit that makes a text show counts asks for them at once`() {
+        npcs += shop.toBuilder().setSubtitle("Click me").build()
+        hub.reload().join()
+        hub.moved(viewer(3.0))
+        val soon = slot<Runnable>()
+        every { scheduler.execute(capture(soon)) } answers {}
+
+        npcs[0] = shop
+        hub.reload().join()
+
+        soon.captured.run()
+        verify(exactly = 1) { queries.servers("bedwars") }
     }
 
     @Test

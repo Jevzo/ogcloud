@@ -1,8 +1,6 @@
-# The Valkey key layout (D-0111): every key the controller, the API, the gateway and the load
-# balancer read or write. Regenerate with `mise run gen` after editing.
-#
-# A key's pattern is literal text with {name:type} parameters. Types: uuid, string, lowercase
-# (lower-cased on the way in), group (a group id), readModelKind, oneTimeKind.
+# Every Valkey key the services read or write (D-0111); regenerate with `mise run gen` after editing. A pattern is
+# literal text with {name:type} parameters: uuid, string, lowercase (lower-cased on the way in), group (a group id),
+# readModelKind or oneTimeKind.
 
 # Hash fields of revisioned records (servers, sessions).
 fields:

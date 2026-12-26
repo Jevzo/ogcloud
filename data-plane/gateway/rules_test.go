@@ -153,6 +153,10 @@ func TestNodeEventsArePublishedWithTheirKeys(t *testing.T) {
 	send(t, proxy, &nodev1.SessionRequest{Message: &nodev1.SessionRequest_Transfer{Transfer: &eventsv1.TransferRequested{
 		Subject: &eventsv1.TransferRequested_PlayerUuid{PlayerUuid: visitorUUID},
 	}}})
+	// Not a uuid, but part of another session key.
+	send(t, proxy, &nodev1.SessionRequest{Message: &nodev1.SessionRequest_Transfer{Transfer: &eventsv1.TransferRequested{
+		Subject: &eventsv1.TransferRequested_PlayerUuid{PlayerUuid: "name:jevzo"}, Destination: toLobby,
+	}}})
 	send(t, proxy, &nodev1.SessionRequest{Message: &nodev1.SessionRequest_PlayerActivity{PlayerActivity: &nodev1.PlayerActivityReport{
 		PlayerUuid: visitorUUID, Activity: &nodev1.PlayerActivityReport_Disconnected{Disconnected: &eventsv1.PlayerDisconnected{ProxyId: "forged"}},
 	}}})
@@ -166,6 +170,9 @@ func TestNodeEventsArePublishedWithTheirKeys(t *testing.T) {
 	if len(fromProxy) != 2 || fromProxy[0].topic != kafkatopics.PlayerTransfer || fromProxy[0].key != visitorUUID ||
 		fromProxy[1].event.(*eventsv1.PlayerActivity).GetDisconnected().GetProxyId() != "s-proxy" {
 		t.Errorf("from the proxy %+v; a transfer without destination is invalid and the proxy id is the pod's", fromProxy)
+	}
+	if actor := fromProxy[0].event.(*eventsv1.TransferRequested).GetMetadata().GetActor().GetSystem(); actor != "server s-proxy" {
+		t.Errorf("the transfer's actor is %q", actor)
 	}
 	if len(fromBackend) != 2 || fromBackend[0].key != visitorUUID || fromBackend[1].topic != kafkatopics.ServerGamestate || fromBackend[1].key != "s-lobby" {
 		t.Errorf("from the backend %+v", fromBackend)

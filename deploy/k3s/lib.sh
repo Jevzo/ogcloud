@@ -11,11 +11,9 @@ k3d_values="$PWD/deploy/k3s/k3d.yaml"
 # shellcheck disable=SC2034 # as above
 k3d_bedrock=ogcloud.localhost:19132
 
-# k3d_cluster <name> [network]: a fresh single-node cluster at the k3s line the Kotlin and Go tests pin (D-0070,
-# D-0113). k3s's own Traefik and Gateway API CRDs stay off, since platform-deps brings both. The node publishes
-# ServiceLB's ports for Traefik and the load balancer on the ports the suite expects (testing/e2e), so players reach the
-# edge as on k3s. kubectl's port-forward exits when a player the proxies kick breaks its connection, and cuts off
-# everyone else it carries.
+# k3d_cluster <name> [network]: a fresh single-node cluster at the k3s line the tests pin (D-0070, D-0113), without its
+# own Traefik and Gateway API CRDs. The node publishes the ports the suite expects, since kubectl's port-forward exits
+# when a player the proxies kick breaks its connection, and cuts off everyone else it carries.
 k3d_cluster() {
   local name=$1 network=${2:-} image port
   local args=(--servers 1 --agents 0 --no-lb --kubeconfig-update-default=false --kubeconfig-switch-context=false

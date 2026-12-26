@@ -1,18 +1,23 @@
-# Server images (D-0046, D-0128, D-0139): a shared base, one stage per platform, and Geyser's (D-0286).
+# Server images (D-0046, D-0128, D-0139): one stage per platform, and Geyser's (D-0286), over a shared base.
 # images/docker-bake.json, generated from contracts/runtime-profiles.yaml, picks the stage and passes the pinned jar and
 # JVM flags.
 
 # Temurin's JRE on Ubuntu; its shell runs the entrypoint (D-0128). Ubuntu's fixes come sooner than a new base image does.
-FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:e1f573688f5faf6da5726c0edc3a52bfd8b160f512532ba3aa5a37a79d5c9ffb AS base
+FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:e1f573688f5faf6da5726c0edc3a52bfd8b160f512532ba3aa5a37a79d5c9ffb AS java
 RUN apt-get update && apt-get upgrade --yes --no-install-recommends && rm -rf /var/lib/apt/lists/*
+
+# The pinned jar. Servers that are installed from it get a stage of their own, so no image carries what is only needed for that.
+FROM java AS download
 ARG SERVER_URL
 ARG SERVER_SHA256
-ARG SERVER_SOURCE
-ARG SERVER_LICENSE
-ARG JVM_FLAGS
 # WORKDIR creates the directory; ADD would give it the jar's mode, leaving it unreadable for the server's user.
 WORKDIR /opt/ogcloud/server
 ADD --chmod=0644 --checksum=sha256:${SERVER_SHA256} ${SERVER_URL} server.jar
+
+FROM java AS base
+ARG SERVER_SOURCE
+ARG SERVER_LICENSE
+ARG JVM_FLAGS
 COPY --chmod=0755 start.sh /opt/ogcloud/start.sh
 COPY licenses/${SERVER_LICENSE}.txt /licenses/
 # The image says where the platform's exact source is, under the license the catalog names (D-0046). /data belongs
@@ -30,50 +35,54 @@ WORKDIR /data
 EXPOSE 25565
 ENTRYPOINT ["/opt/ogcloud/start.sh"]
 
-FROM base AS paper
+FROM download AS paper-server
 # Paperclip fetches Mojang's server and patches it here, once, so pods never reach Mojang (D-0139).
-RUN java -Dpaperclip.patchonly=true -DbundlerRepoDir=/opt/ogcloud/server -jar /opt/ogcloud/server/server.jar
+RUN java -Dpaperclip.patchonly=true -DbundlerRepoDir=/opt/ogcloud/server -jar server.jar
+
+FROM base AS paper
+COPY --from=paper-server /opt/ogcloud/server /opt/ogcloud/server
 ENV SERVER_ARGS="-DbundlerRepoDir=/opt/ogcloud/server -jar /opt/ogcloud/server/server.jar --nogui"
 USER 1000:1000
 
-FROM base AS pandaspigot
+FROM download AS pandaspigot-server
 # PandaSpigot's older paperclip patches into cache/; the patched jar runs on its own, so only it is kept.
-WORKDIR /opt/ogcloud/server
 RUN java -Dpaperclip.patchonly=true -jar server.jar \
- && mv cache/patched_*.jar patched.jar \
- && rm -r cache server.jar \
- && mv patched.jar server.jar
-WORKDIR /data
+ && mv cache/patched_*.jar server.jar \
+ && rm -r cache
+
+FROM base AS pandaspigot
+COPY --from=pandaspigot-server /opt/ogcloud/server /opt/ogcloud/server
 ENV SERVER_ARGS="-jar /opt/ogcloud/server/server.jar nogui"
 USER 1000:1000
 
 FROM base AS velocity
+COPY --from=download /opt/ogcloud/server /opt/ogcloud/server
 ENV SERVER_ARGS="-jar /opt/ogcloud/server/server.jar"
 USER 1000:1000
 
-FROM base AS fabric
+FROM download AS fabric-server
 ARG LOADER_VERSION
 ARG MINECRAFT_VERSION
 # Fabric's installer fetches Mojang's server and the loader's libraries here, and the server's bundler unpacks its
 # own libraries next to them, once, so pods never download (D-0139). The pinned download is the installer.
-WORKDIR /opt/ogcloud/server
 RUN mv server.jar fabric-installer.jar \
  && java -jar fabric-installer.jar server -mcversion "${MINECRAFT_VERSION}" -loader "${LOADER_VERSION}" \
       -downloadMinecraft -dir /opt/ogcloud/server \
  && rm fabric-installer.jar \
  && java -DbundlerRepoDir=/opt/ogcloud/server -jar server.jar --help > /dev/null
-WORKDIR /data
+
+FROM base AS fabric
+COPY --from=fabric-server /opt/ogcloud/server /opt/ogcloud/server
 ENV SERVER_ARGS="-DbundlerRepoDir=/opt/ogcloud/server -Dfabric.gameJarPath=/opt/ogcloud/server/server.jar -jar /opt/ogcloud/server/fabric-server-launch.jar nogui"
 USER 1000:1000
 
-FROM base AS neoforge
+FROM download AS neoforge-server
 ARG LOADER_VERSION
 ARG MINECRAFT_SERVER_URL
 ARG MINECRAFT_SERVER_SHA256
 # NeoForge's installer gets Mojang's pinned server jar (its own download times out on slow links) and installs Minecraft
 # and its libraries here, once, so pods never download (D-0139). Its argument file names them relative to this
 # directory, so it is rewritten for a server running in /data.
-WORKDIR /opt/ogcloud/server
 ADD --checksum=sha256:${MINECRAFT_SERVER_SHA256} ${MINECRAFT_SERVER_URL} minecraft-server.jar
 RUN mv server.jar neoforge-installer.jar \
  && java -jar neoforge-installer.jar --install-server /opt/ogcloud/server --server-jar minecraft-server.jar \
@@ -81,13 +90,16 @@ RUN mv server.jar neoforge-installer.jar \
  && sed -e 's#-DlibraryDirectory=libraries#-DlibraryDirectory=/opt/ogcloud/server/libraries#' \
         -e 's#\(^\|[ :]\)libraries/#\1/opt/ogcloud/server/libraries/#g' \
         "libraries/net/neoforged/neoforge/${LOADER_VERSION}/unix_args.txt" > unix_args.txt
-WORKDIR /data
+
+FROM base AS neoforge
+COPY --from=neoforge-server /opt/ogcloud/server /opt/ogcloud/server
 ENV SERVER_ARGS="@/opt/ogcloud/server/unix_args.txt nogui"
 USER 1000:1000
 
 # The way in for Bedrock players (D-0286); the chart starts it, not the controller, and mounts a network's own Geyser build
 # over the server directory (D-0284). Below 2 GB the JVM would choose the serial collector and its long pauses.
 FROM base AS geyser
+COPY --from=download /opt/ogcloud/server /opt/ogcloud/server
 # Out of heap, Geyser would run on with some of its threads gone; the pod's restart is faster.
 ENV DEFAULT_JVM_FLAGS="-XX:+UseG1GC -XX:MaxGCPauseMillis=50 -XX:+ExitOnOutOfMemoryError --enable-native-access=ALL-UNNAMED"
 ENV SERVER_ARGS="-jar /opt/ogcloud/server/server.jar --nogui"

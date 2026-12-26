@@ -1,9 +1,13 @@
 package io.ogwars.cloud.node.core.runtime
 
+import io.ogwars.cloud.contracts.PodEnv
 import io.ogwars.cloud.contracts.events.v1.NodeType
 import io.ogwars.cloud.node.client.NodeSettings
+import io.ogwars.cloud.node.core.forwarding.ForwardingTokens
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
+import java.nio.file.Path
+import java.time.Clock
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 
@@ -20,6 +24,14 @@ class NodePod(
         Executors.newSingleThreadScheduledExecutor { Thread(it, "ogcloud").apply { isDaemon = true } }
     val connection =
         GatewayConnection(NodeSettings.fromEnvironment(environment, nodeType, integrationVersion), scheduler)
+
+    /** The tokens a backend takes forwarded logins with (D-0065). */
+    fun forwardingTokens(): ForwardingTokens {
+        val file =
+            environment[PodEnv.FORWARDING_TOKENS_FILE]
+                ?: throw IllegalStateException("${PodEnv.FORWARDING_TOKENS_FILE} is not set")
+        return ForwardingTokens(Path.of(file), Clock.systemUTC())
+    }
 
     override fun close() {
         connection.close()

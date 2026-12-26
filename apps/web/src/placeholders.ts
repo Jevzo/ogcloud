@@ -22,6 +22,7 @@ import type {
   UserView,
 } from "@ogcloud/api-client";
 import { newGroupSettings } from "./pages/groups/group-defaults.ts";
+import { HOUR_MS } from "./timing.ts";
 
 /*
  * What a view renders while its data is on its way (D-0228): typical values in the contract's shapes, drawn as
@@ -223,7 +224,6 @@ export const placeholderRuntime: RuntimeProfileView = {
   platform: "PAPER",
   role: "BACKEND",
   version: "26.3",
-  protocol: 775,
   javaVersion: 25,
   minimumMemoryBytes: null,
   artifacts: [],
@@ -292,7 +292,6 @@ export const placeholderMe: MeView = {
   totpEnabled: false,
 };
 
-const HOUR_MS = 3_600_000;
 const HISTORY_HOURS = 24;
 
 /** A day of samples ending [now], so every range of a history chart has points to draw as a skeleton. */

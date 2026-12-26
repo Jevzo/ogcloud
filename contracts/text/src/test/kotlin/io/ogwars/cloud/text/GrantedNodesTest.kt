@@ -4,29 +4,18 @@ import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvFileSource
 
 class GrantedNodesTest {
-    @Test
-    fun `a rank grants its nodes whatever the capitals`() {
-        val rank = GrantedNodes(listOf("essentials.fly", "WorldEdit.Wand"))
-
-        rank.grants("Essentials.Fly") shouldBe true
-        rank.grants("worldedit.wand") shouldBe true
-        rank.grants("essentials.fly.others") shouldBe false
-        rank.grants("essentials") shouldBe false
-    }
-
-    @Test
-    fun `a wildcard grants what is below it, and a lone one everything`() {
-        val rank = GrantedNodes(listOf("Essentials.*", "worldedit.region.*"))
-
-        rank.grants("essentials.fly") shouldBe true
-        rank.grants("essentials.fly.others") shouldBe true
-        rank.grants("essentials") shouldBe false
-        rank.grants("essentialschat.color") shouldBe false
-        rank.grants("worldedit.region.set") shouldBe true
-        rank.grants("worldedit.wand") shouldBe false
-        GrantedNodes(listOf("*")).grants("anything.at.all") shouldBe true
+    @ParameterizedTest
+    @CsvFileSource(resources = ["/granted-nodes.csv"], numLinesToSkip = 1)
+    fun `a rank grants its nodes, what is below its wildcards, and with a lone one everything`(
+        held: String,
+        asked: String,
+        granted: Boolean,
+    ) {
+        GrantedNodes(listOf("lobby.fly", held)).grants(asked) shouldBe granted
     }
 
     @Test

@@ -289,7 +289,6 @@ type LiveChannelMessage struct {
 	Metadata       *EventMetadata         `protobuf:"bytes,1,opt,name=metadata,proto3" json:"metadata,omitempty"`
 	Channel        string                 `protobuf:"bytes,2,opt,name=channel,proto3" json:"channel,omitempty"`
 	SenderServerId string                 `protobuf:"bytes,3,opt,name=sender_server_id,json=senderServerId,proto3" json:"sender_server_id,omitempty"`
-	SenderNodeType NodeType               `protobuf:"varint,4,opt,name=sender_node_type,json=senderNodeType,proto3,enum=ogcloud.events.v1.NodeType" json:"sender_node_type,omitempty"`
 	// Identifies the payload type for the receiving SDK.
 	TypeId        string `protobuf:"bytes,5,opt,name=type_id,json=typeId,proto3" json:"type_id,omitempty"`
 	Payload       []byte `protobuf:"bytes,6,opt,name=payload,proto3" json:"payload,omitempty"`
@@ -348,13 +347,6 @@ func (x *LiveChannelMessage) GetSenderServerId() string {
 	return ""
 }
 
-func (x *LiveChannelMessage) GetSenderNodeType() NodeType {
-	if x != nil {
-		return x.SenderNodeType
-	}
-	return NodeType_NODE_TYPE_UNSPECIFIED
-}
-
 func (x *LiveChannelMessage) GetTypeId() string {
 	if x != nil {
 		return x.TypeId
@@ -391,14 +383,13 @@ const file_ogcloud_events_v1_operations_proto_rawDesc = "" +
 	"attributes\x1a=\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x90\x02\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe1\x01\n" +
 	"\x12LiveChannelMessage\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12\x18\n" +
 	"\achannel\x18\x02 \x01(\tR\achannel\x12(\n" +
-	"\x10sender_server_id\x18\x03 \x01(\tR\x0esenderServerId\x12E\n" +
-	"\x10sender_node_type\x18\x04 \x01(\x0e2\x1b.ogcloud.events.v1.NodeTypeR\x0esenderNodeType\x12\x17\n" +
+	"\x10sender_server_id\x18\x03 \x01(\tR\x0esenderServerId\x12\x17\n" +
 	"\atype_id\x18\x05 \x01(\tR\x06typeId\x12\x18\n" +
-	"\apayload\x18\x06 \x01(\fR\apayload*\x98\x01\n" +
+	"\apayload\x18\x06 \x01(\fR\apayloadJ\x04\b\x04\x10\x05R\x10sender_node_type*\x98\x01\n" +
 	"\rScalingAction\x12\x1e\n" +
 	"\x1aSCALING_ACTION_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14SCALING_ACTION_START\x10\x01\x12\x18\n" +
@@ -434,7 +425,6 @@ var file_ogcloud_events_v1_operations_proto_goTypes = []any{
 	(*LiveChannelMessage)(nil), // 4: ogcloud.events.v1.LiveChannelMessage
 	nil,                        // 5: ogcloud.events.v1.AlertRaised.AttributesEntry
 	(*EventMetadata)(nil),      // 6: ogcloud.events.v1.EventMetadata
-	(NodeType)(0),              // 7: ogcloud.events.v1.NodeType
 }
 var file_ogcloud_events_v1_operations_proto_depIdxs = []int32{
 	6, // 0: ogcloud.events.v1.ScalingDecided.metadata:type_name -> ogcloud.events.v1.EventMetadata
@@ -443,12 +433,11 @@ var file_ogcloud_events_v1_operations_proto_depIdxs = []int32{
 	1, // 3: ogcloud.events.v1.AlertRaised.severity:type_name -> ogcloud.events.v1.AlertSeverity
 	5, // 4: ogcloud.events.v1.AlertRaised.attributes:type_name -> ogcloud.events.v1.AlertRaised.AttributesEntry
 	6, // 5: ogcloud.events.v1.LiveChannelMessage.metadata:type_name -> ogcloud.events.v1.EventMetadata
-	7, // 6: ogcloud.events.v1.LiveChannelMessage.sender_node_type:type_name -> ogcloud.events.v1.NodeType
-	7, // [7:7] is the sub-list for method output_type
-	7, // [7:7] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	6, // [6:6] is the sub-list for method output_type
+	6, // [6:6] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_events_v1_operations_proto_init() }

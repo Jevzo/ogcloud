@@ -119,20 +119,13 @@ class Autoscaler {
         // Only the autoscaler's own scale-downs come back; the others leave for good and take no slot (D-0300, D-0324).
         val draining = if (rolling) emptyList() else servers.filter { it.scaledDown }
         val pending = servers.count { it.state.isPending }
-        val totalActive = running.size + pending + draining.size
-
         val available = running.size + pending
         if (available < scaling.minOnline) {
             // Bringing a draining proxy back is cheaper than starting a new one.
             val deficit = scaling.minOnline - available
             val undrained = draining.take(deficit).map { ScalingDecision.Undrain(it.id, ScalingReason.MIN_ONLINE) }
-            val remaining = deficit - undrained.size
-            val started =
-                if (remaining > 0 && totalActive + remaining <= scaling.maxInstances) {
-                    List(remaining) { ScalingDecision.Start(ScalingReason.MIN_ONLINE) }
-                } else {
-                    emptyList()
-                }
+            // Together they make minOnline, which never passes maxInstances.
+            val started = List(deficit - undrained.size) { ScalingDecision.Start(ScalingReason.MIN_ONLINE) }
             return undrained + started
         }
 
@@ -140,7 +133,7 @@ class Autoscaler {
             val candidate = draining.firstOrNull()
             return when {
                 candidate != null -> listOf(ScalingDecision.Undrain(candidate.id, ScalingReason.LOAD))
-                totalActive < scaling.maxInstances -> listOf(ScalingDecision.Start(ScalingReason.LOAD))
+                available < scaling.maxInstances -> listOf(ScalingDecision.Start(ScalingReason.LOAD))
                 else -> emptyList()
             }
         }

@@ -25,6 +25,7 @@ class MessagingAutoConfiguration {
     ): KafkaComponents =
         KafkaComponents(
             settings,
+            clock,
             dependencies.toList(),
             LostRecords(meters.ifAvailable, problems.ifAvailable, clock),
         )

@@ -2,12 +2,12 @@ package io.ogwars.cloud.apitest
 
 import io.ogwars.cloud.api.auth.FirstPartyClients
 import io.ogwars.cloud.api.auth.hash
+import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.ApiPermission
 import io.ogwars.cloud.domain.user.BuiltInRole
 import io.ogwars.cloud.domain.user.WebUser
 import org.springframework.security.crypto.password.PasswordEncoder
-import java.time.Instant
 import java.util.UUID
 
 /** Users for API tests, unique per call because every API test shares one database. */
@@ -24,7 +24,7 @@ class TestUsers(
             "$name@example.com",
             passwords.hash(PASSWORD),
             roleId,
-            Instant.now(),
+            T0,
         ).also(users::create)
     }
 

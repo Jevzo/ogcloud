@@ -8,10 +8,9 @@ import org.springframework.session.data.redis.RedisSessionMapper
 import java.util.function.BiFunction
 
 /**
- * Reads login sessions as Spring does, but treats a hash that lost a required key, such as its creation time, as gone
- * and [remove]s it. A request that loaded a session before its id changed at sign-in could write the old id's
- * attributes back after the rename; Spring would then fail every request with that cookie and every token exchange
- * of its user.
+ * Reads login sessions as Spring does, but treats a hash that lost a required key as gone and [remove]s it. A request
+ * that loaded a session before its id changed at sign-in can write attributes back under the old id; Spring would then
+ * fail every request with that cookie and every token exchange of its user.
  */
 class RepairingSessionMapper(
     private val remove: (String) -> Unit,

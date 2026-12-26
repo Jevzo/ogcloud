@@ -14,8 +14,8 @@ import {
 } from "../navigation.ts";
 import { useCan } from "../permissions.ts";
 import { useProblems } from "../problems.ts";
+import { LIVE_REFRESH_MS } from "../timing.ts";
 
-const COUNTS_REFRESH_MS = 10_000;
 const ADMIN_LABEL = "nav-administration";
 
 interface SidebarProps {
@@ -107,7 +107,7 @@ function useNavCounts(): Partial<Record<NavItem["path"], string>> {
   const problems = useProblems();
   const enabled = useCan("overview:read");
   const overview = useOverviewGet({
-    query: { enabled, refetchInterval: COUNTS_REFRESH_MS },
+    query: { enabled, refetchInterval: LIVE_REFRESH_MS },
   });
   const data = overview.data?.data;
   const waiting = unseen + problems.length;

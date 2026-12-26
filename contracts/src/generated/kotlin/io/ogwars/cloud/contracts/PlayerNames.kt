@@ -4,5 +4,5 @@ package io.ogwars.cloud.contracts
 /** The rule for player names. */
 object PlayerNames {
     /** Java Edition names, or Bedrock ones behind the dot Floodgate puts in front, 16 characters in all (D-0286). */
-    const val PATTERN = "^([A-Za-z0-9_]{1,16}|[.][A-Za-z0-9_]{1,15})$"
+    const val PATTERN = "^([A-Za-z0-9_]{1,16}|[.][A-Za-z0-9_]{1,15})\$"
 }

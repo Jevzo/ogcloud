@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 // MaxHeaderLength is the longest allowed first line (AGENTS.md §12).
@@ -36,8 +37,8 @@ func Validate(message string) error {
 		if !headerPattern.MatchString(header) {
 			problems = append(problems, fmt.Errorf("header %q is not a Conventional Commit: type(scope): summary", header))
 		}
-		if len(header) > MaxHeaderLength {
-			problems = append(problems, fmt.Errorf("header is %d characters, max %d", len(header), MaxHeaderLength))
+		if length := utf8.RuneCountInString(header); length > MaxHeaderLength {
+			problems = append(problems, fmt.Errorf("header is %d characters, max %d", length, MaxHeaderLength))
 		}
 	}
 	for _, pattern := range attributionLines {

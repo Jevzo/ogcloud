@@ -3,6 +3,7 @@ package io.ogwars.cloud.api.logs
 import io.ogwars.cloud.api.web.Cursors
 import io.ogwars.cloud.api.web.Page
 import io.ogwars.cloud.api.web.Requires
+import io.ogwars.cloud.api.web.orLeftOut
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.audit.AuditEntry
 import io.ogwars.cloud.domain.audit.AuditFilter
@@ -65,13 +66,12 @@ class LogController(
         @RequestParam cursor: String?,
         @RequestParam limit: Int?,
     ): Page<AuditEntryView> {
-        // An empty query parameter filters nothing, as if it were left out.
         val filter =
             AuditFilter(
-                actor?.ifBlank { null }?.let(Actor::parse),
-                action?.ifBlank { null },
-                targetType?.ifBlank { null },
-                targetId?.ifBlank { null },
+                actor.orLeftOut()?.let(Actor::parse),
+                action.orLeftOut(),
+                targetType.orLeftOut(),
+                targetId.orLeftOut(),
                 from,
                 until,
             )
@@ -90,7 +90,7 @@ class LogController(
         val size = Cursors.limit(limit)
         val page =
             Cursors.page(
-                scaling.list(groupId?.let(::GroupId), cursor?.let(Cursors::decode), size + 1),
+                scaling.list(groupId.orLeftOut()?.let(::GroupId), cursor?.let(Cursors::decode), size + 1),
                 size,
             ) { it.id }
         return Page(page.items.map { it.toView() }, page.nextCursor)

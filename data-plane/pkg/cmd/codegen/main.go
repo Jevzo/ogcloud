@@ -79,18 +79,11 @@ func runTopics(args []string) error {
 		return errors.New("topics: -in is required")
 	}
 
-	data, err := os.ReadFile(*in)
+	catalog, err := load(*in, topics.Parse)
 	if err != nil {
-		return fmt.Errorf("read %s: %w", *in, err)
+		return err
 	}
-	catalog, err := topics.Parse(data)
-	if err != nil {
-		return fmt.Errorf("%s: %w", *in, err)
-	}
-	resolved, err := catalog.Resolve()
-	if err != nil {
-		return fmt.Errorf("%s: %w", *in, err)
-	}
+	resolved := catalog.Resolve()
 
 	if *goOut != "" {
 		source, err := topics.RenderGo(*goPackage, resolved)

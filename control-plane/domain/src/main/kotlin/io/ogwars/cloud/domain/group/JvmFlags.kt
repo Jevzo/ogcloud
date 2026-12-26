@@ -2,13 +2,14 @@ package io.ogwars.cloud.domain.group
 
 /**
  * The JVM flags a group may add (D-0328): options for memory and garbage collection and a few named settings. Any
- * other could load code into a server or send its logins to somebody else's session server.
+ * other could load code into a server or send its logins to somebody else's session server. The entrypoint splits them
+ * into words and passes quotes on as they are, so a value holds neither (D-0143). Checked on writes only.
  */
 object JvmFlags {
     private val WHITESPACE = Regex("\\s+")
     private val SIZE = Regex("-X(?:ms|mx|mn|ss)\\d+[kKmMgGtT]?")
     private val OPTION = Regex("-XX:(?:[+-](\\w+)|(\\w+)=[\\w.]+)")
-    private val SETTING = Regex("-D([\\w.-]+)(?:=.*)?")
+    private val SETTING = Regex("-D([\\w.-]+)(?:=[^'\"\$`\\\\]*)?")
 
     private val OPTIONS =
         setOf(

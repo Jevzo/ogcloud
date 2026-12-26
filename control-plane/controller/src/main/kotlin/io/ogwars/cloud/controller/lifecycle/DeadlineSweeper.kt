@@ -1,12 +1,12 @@
 package io.ogwars.cloud.controller.lifecycle
 
+import io.ogwars.cloud.controller.CONTROLLER
 import io.ogwars.cloud.controller.config.LifecycleProperties
 import io.ogwars.cloud.controller.kube.PodGateway
 import io.ogwars.cloud.controller.kube.PodObservation
 import io.ogwars.cloud.controller.leader.LeaderLoop
 import io.ogwars.cloud.controller.leader.LeaderService
 import io.ogwars.cloud.controller.leader.forEachGuarded
-import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.problem.PlatformProblem
@@ -96,7 +96,7 @@ class DeadlineSweeper(
                 }
 
                 is OverdueAction.Stop -> {
-                    lifecycle.stopNow(server.id, SYSTEM, action.reason)
+                    lifecycle.stopNow(server.id, CONTROLLER, action.reason)
                 }
 
                 is OverdueAction.TransferPlayers -> {
@@ -152,7 +152,7 @@ class DeadlineSweeper(
             server.state != ServerState.STOPPING -> {
                 lifecycle.stopNow(
                     server.id,
-                    SYSTEM,
+                    CONTROLLER,
                     "group ${server.groupId} no longer exists",
                 )
             }
@@ -172,7 +172,7 @@ class DeadlineSweeper(
         target: TransferTarget,
     ) {
         if (server.id in transferred) return
-        events.transferPlayers(server.id, target, "drain timeout")
+        events.transferPlayers(server.id, target)
         transferred.add(server.id)
     }
 
@@ -212,7 +212,6 @@ class DeadlineSweeper(
     }
 
     private companion object {
-        val SYSTEM = Actor.system("controller")
         val REPORTING_STATES = setOf(ServerState.RUNNING, ServerState.DRAINING)
         const val STALLED_METRIC = "ogcloud.controller.heartbeats.stalled"
         const val FAILURES_METRIC = "ogcloud.controller.sweep.failures"

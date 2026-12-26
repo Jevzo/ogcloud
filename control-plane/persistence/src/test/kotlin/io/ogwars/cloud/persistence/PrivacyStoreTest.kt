@@ -115,7 +115,7 @@ class PrivacyStoreTest(
                 UUID.randomUUID(),
                 "linked-${uuid.toString().take(SUFFIX)}",
                 "$uuid@example.com",
-                null,
+                "{bcrypt}x",
                 "viewer",
                 NOW,
                 uuid,

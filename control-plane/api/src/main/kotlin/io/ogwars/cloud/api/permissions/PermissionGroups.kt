@@ -88,7 +88,6 @@ class PermissionGroups(
         if (group.isDefault && previousDefault != group.id) {
             // The old default lost its flag; both read models change.
             announcements.permissionGroup(actor, previousDefault)
-            announcements.defaultPermissionGroup(actor, group.id)
         }
     }
 }

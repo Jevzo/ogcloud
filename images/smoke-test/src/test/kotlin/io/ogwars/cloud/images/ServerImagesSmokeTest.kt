@@ -1,6 +1,8 @@
 package io.ogwars.cloud.images
 
 import io.ogwars.cloud.contracts.PodEnv
+import io.ogwars.cloud.controller.kube.PodLayout
+import io.ogwars.cloud.controller.runtime.GeneratedConfigs
 import io.ogwars.cloud.domain.runtime.Platform
 import io.ogwars.cloud.domain.runtime.ProfileRole
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
@@ -57,7 +59,9 @@ class ServerImagesSmokeTest {
             server.execInContainer("cat", "/proc/1/environ").stdout shouldContain "MALLOC_MMAP_THRESHOLD_=131072"
             if (profile.platform == Platform.VELOCITY) {
                 // The proxy forwards with the newest token (D-0065).
-                server.execInContainer("cat", VELOCITY_SECRET).stdout shouldBe FORWARDING_TOKEN
+                server.execInContainer("cat", PodLayout.FORWARDING_SECRET_FILE).stdout shouldBe FORWARDING_TOKEN
+                // Velocity rewrites a config of an older format without a word; it is time to follow it then.
+                server.execInContainer("cat", "/data/$VELOCITY_CONFIG").stdout shouldBe velocityToml
             } else {
                 refusesForgedLogins(server, profile)
             }
@@ -145,6 +149,8 @@ class ServerImagesSmokeTest {
                     Transferable.of("online-mode=false\nwhite-list=false\n"),
                     "$SEED/server.properties",
                 ).withCopyToContainer(Transferable.of("settings:\n  bungeecord: true\n"), "$SEED/spigot.yml")
+        } else {
+            server.withCopyToContainer(Transferable.of(velocityToml), "$SEED/$VELOCITY_CONFIG")
         }
         server
             .withCopyFileToContainer(MountableFile.forClasspathResource("smoke-ca.crt"), "$SECRETS/ca.crt")
@@ -167,7 +173,7 @@ class ServerImagesSmokeTest {
             if (profile.platform ==
                 Platform.VELOCITY
             ) {
-                mapOf(PodEnv.FORWARDING_SECRET_FILE to VELOCITY_SECRET)
+                mapOf(PodEnv.FORWARDING_SECRET_FILE to PodLayout.FORWARDING_SECRET_FILE)
             } else {
                 emptyMap()
             }
@@ -182,8 +188,8 @@ class ServerImagesSmokeTest {
         private const val MINECRAFT_PORT = 25565
         private const val ENTRYPOINT = "/opt/ogcloud/start.sh"
 
-        // Velocity's default config, which the smoke test keeps, reads its secret from here.
-        private const val VELOCITY_SECRET = "/data/forwarding.secret"
+        private const val VELOCITY_CONFIG = "velocity.toml"
+        private val velocityToml = GeneratedConfigs.velocityToml(onlineMode = true)
         private const val DONE = ".*Done \\(.*"
         private const val MEBIBYTE = 1024L * 1024
         private const val LARGEST_REGION_MB = 8L

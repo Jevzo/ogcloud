@@ -1,7 +1,12 @@
 // The shared catalog's typed keys (D-0060): a missing `ui` key fails to compile.
 import type {} from "@ogcloud/i18n/types";
 
-export { Meter, type Segment, StackedBar } from "./charts/bars.tsx";
+export {
+  isNearlyFull,
+  Meter,
+  type Segment,
+  StackedBar,
+} from "./charts/bars.tsx";
 export { Sparkline } from "./charts/sparkline.tsx";
 export {
   type Period,
@@ -18,8 +23,6 @@ export {
 } from "./components/button.tsx";
 export {
   Checkbox,
-  RadioGroup,
-  type RadioOption,
   Switch,
 } from "./components/choices.tsx";
 export {
@@ -60,7 +63,6 @@ export {
 export {
   Combobox,
   type ListOption,
-  MultiSelect,
 } from "./components/option-list.tsx";
 export { Popover } from "./components/popover.tsx";
 export { SaveBar } from "./components/save-bar.tsx";

@@ -48,6 +48,7 @@ class NpcHub<C>(
     private val scheduler: ScheduledExecutorService,
     private val clock: Clock,
     private val texts: StoredTexts,
+    private val newId: () -> UUID = UUID::randomUUID,
 ) {
     private val shown = ConcurrentHashMap<String, ShownNpc>()
     private val managed = ConcurrentHashMap<String, ManagedNpc>()
@@ -55,6 +56,8 @@ class NpcHub<C>(
     private val counts = ConcurrentHashMap<String, Pair<Int, Int>>()
     private val entityIds = AtomicInteger(FIRST_ENTITY_ID)
     private val log = System.getLogger(NpcHub::class.java.name)
+    private val countRound =
+        Runnable { runCatching(::refreshCounts).onFailure { log.log(WARNING, "Refreshing NPC counts failed", it) } }
 
     // Spawns and despawns for a viewer must follow the order of the changes, or a removed NPC could reappear.
     private val lock = Any()
@@ -123,16 +126,17 @@ class NpcHub<C>(
 
     /** Starts refreshing the live counts the NPCs' text shows; a failed round is logged and the next one runs. */
     fun start() {
-        val refresh =
-            Runnable { runCatching(::refreshCounts).onFailure { log.log(WARNING, "Refreshing NPC counts failed", it) } }
-        scheduler.scheduleAtFixedRate(refresh, 0, COUNTS_EVERY.toMillis(), TimeUnit.MILLISECONDS)
+        scheduler.scheduleAtFixedRate(countRound, 0, COUNTS_EVERY.toMillis(), TimeUnit.MILLISECONDS)
     }
 
     /** A player joined, moved or changed world. */
     fun moved(viewer: NpcViewer<C>) =
         synchronized(lock) {
+            val first = viewers.isEmpty()
             val viewing = viewers.computeIfAbsent(viewer.uuid) { Viewing(viewer) }.also { it.viewer = viewer }
             shown.values.forEach { npc -> sync(viewing, npc) }
+            // Nobody counts for an empty server, so its first player's NPCs get their counts now.
+            if (first) scheduler.execute(countRound)
         }
 
     /** The player's client dropped every entity, as after a respawn: their NPCs go out again; teams stay. */
@@ -184,7 +188,7 @@ class NpcHub<C>(
             // The profile name only has to be unique and at most 16 characters; the team hides it (NpcPackets.TEAM).
             val name = previous?.profileName ?: (PROFILE_PREFIX + bodyId.toString(Character.MAX_RADIX))
             val lineIds = lines(spec).indices.map { previous?.lineIds?.getOrNull(it) ?: entityIds.getAndIncrement() }
-            val current = ShownNpc(spec, bodyId, previous?.profileId ?: UUID.randomUUID(), name, lineIds)
+            val current = ShownNpc(spec, bodyId, previous?.profileId ?: newId(), name, lineIds)
             shown[spec.id] = current
             viewers.values.forEach { viewing ->
                 if (previous != null &&
@@ -203,7 +207,7 @@ class NpcHub<C>(
         }
     }
 
-    fun shownIds(): Set<String> = shown.keys.toSet()
+    internal fun shownIds(): Set<String> = shown.keys.toSet()
 
     private fun sync(
         viewing: Viewing<C>,
@@ -238,7 +242,7 @@ class NpcHub<C>(
         scheduler.schedule({ packets.unlist(connection, npc) }, UNLIST_AFTER.toMillis(), TimeUnit.MILLISECONDS)
     }
 
-    private fun applyManaged(npcs: List<ManagedNpc>) =
+    private fun applyManaged(npcs: List<ManagedNpc>): Unit =
         synchronized(lock) {
             val now = npcs.associateBy { it.npcId }
             (managed.keys - now.keys).forEach { id ->
@@ -249,9 +253,13 @@ class NpcHub<C>(
                 managed[npc.npcId] = npc
                 put(managedSpec(npc))
             }
+            // Until the next round, players near an NPC that shows counts nobody asked for before would read "0".
+            val uncounted = shown.values.any { npc -> npc.spec.countsOf?.let { !counts.containsKey(it) } == true }
+            if (uncounted && viewers.isNotEmpty()) scheduler.execute(countRound)
         }
 
     private fun refreshCounts() {
+        if (viewers.isEmpty()) return
         shown.values.mapNotNull { it.spec.countsOf }.toSet().forEach { group ->
             queries
                 .servers(group)
@@ -302,9 +310,12 @@ class NpcHub<C>(
             npc.skinTexture.takeIf(String::isNotEmpty)?.let { NpcSkin(it, npc.skinSignature) },
             npc.lookAtPlayers,
             { player, right -> (if (right) npc.rightClick else npc.leftClick).let { run(player, it) } },
-            target,
+            target.takeIf { showsCounts(npc.title) || showsCounts(npc.subtitle) },
         )
     }
+
+    private fun showsCounts(text: String): Boolean =
+        texts.parse(text).placeholders().any { it == Placeholders.PLAYERS || it == Placeholders.SERVERS }
 
     private fun run(
         player: UUID,

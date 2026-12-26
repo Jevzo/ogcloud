@@ -5,7 +5,6 @@ import io.ogwars.cloud.text.Decoration
 import io.ogwars.cloud.text.NamedColor
 import io.ogwars.cloud.text.RichText
 import io.ogwars.cloud.text.Span
-import io.ogwars.cloud.text.nearestLegacy
 import io.ogwars.cloud.text.spans
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.MutableComponent
@@ -27,13 +26,8 @@ fun Color.toMinecraft(): TextColor =
         is Color.Hex -> TextColor.fromRgb(rgb)
     }
 
-/**
- * The colour a rank team names its members in: the nearest named one, as teams take no other (D-0206). White when the
- * name format shows none, as names show without a colour, so a team whose format lost its colour drops the old one.
- */
-fun teamColor(nameColor: Color?): TeamColor =
-    nameColor?.let { checkNotNull(TeamColor.byName(it.nearestLegacy().tag)) { "Minecraft has no team colour $it" } }
-        ?: TeamColor.WHITE
+/** The named colour as a team takes it. */
+fun NamedColor.toTeamColor(): TeamColor = checkNotNull(TeamColor.byName(tag)) { "Minecraft has no team colour $tag" }
 
 private fun style(span: Span): Style =
     span.decorations.fold(

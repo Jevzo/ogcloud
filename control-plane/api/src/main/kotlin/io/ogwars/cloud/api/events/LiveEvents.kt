@@ -1,5 +1,6 @@
 package io.ogwars.cloud.api.events
 
+import io.ogwars.cloud.api.web.ApiException
 import io.ogwars.cloud.api.web.Ticket
 import io.ogwars.cloud.api.web.Tickets
 import io.ogwars.cloud.domain.audit.Actor
@@ -7,6 +8,7 @@ import io.ogwars.cloud.domain.store.OneTimeKind
 import org.slf4j.LoggerFactory
 import org.springframework.context.event.ContextClosedEvent
 import org.springframework.context.event.EventListener
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
@@ -17,6 +19,7 @@ import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 /** Who opens a stream, what they may see and how long it lasts: as long as the access token it was opened with (D-0330). */
 data class StreamGrant(
@@ -61,10 +64,12 @@ class EventTickets(
 }
 
 /** A caller has as many streams open on this replica as one may have. */
-class TooManyStreamsException : RuntimeException("You have too many live-update streams open; close some first")
+class TooManyStreamsException :
+    ApiException(HttpStatus.TOO_MANY_REQUESTS, "You have too many live-update streams open; close some first")
 
 /** This replica is ending its streams to shut down; the client opens its stream again, on another replica. */
-class ShuttingDownException : RuntimeException("This API replica is shutting down; open the stream again")
+class ShuttingDownException :
+    ApiException(HttpStatus.SERVICE_UNAVAILABLE, "This API replica is shutting down; open the stream again")
 
 /**
  * The open live-update streams of this replica; each event reaches only callers holding its permission. Every
@@ -185,7 +190,7 @@ class LiveEvents {
     }
 
     // Proxies close idle connections; a comment line keeps the stream open without waking the client.
-    @Scheduled(fixedDelayString = "25s")
+    @Scheduled(fixedDelay = KEEP_ALIVE_SECONDS, timeUnit = TimeUnit.SECONDS)
     fun keepAlive() = subscribers.forEach { enqueue(it, Outgoing(KEEP_ALIVE, SseEmitter.event().comment(KEEP_ALIVE))) }
 
     private fun enqueue(
@@ -201,6 +206,7 @@ class LiveEvents {
     companion object {
         private const val OPENED = "opened"
         private const val KEEP_ALIVE = "keep-alive"
+        private const val KEEP_ALIVE_SECONDS = 25L
         internal const val QUEUE_CAPACITY = 1_000
 
         /** Each holds a connection and a queue; somebody with a tab per screen stays far below. */

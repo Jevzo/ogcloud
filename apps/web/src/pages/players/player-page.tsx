@@ -33,7 +33,7 @@ import { useTranslation } from "react-i18next";
 import { useActionName } from "../../audit-action.ts";
 import { PlayerBody } from "../../avatar.tsx";
 import { RECORD_LINK } from "../../columns.tsx";
-import { DetailFallback, isUnavailable } from "../../detail-fallback.tsx";
+import { DetailFallback, isUnavailable } from "../../detail-page.tsx";
 import { DetailRow } from "../../details.tsx";
 import { editorColumns } from "../../editing.tsx";
 import { loadFailure } from "../../errors.ts";
@@ -43,13 +43,13 @@ import { IdentityCard } from "../../identity-card.tsx";
 import { MoreMenu } from "../../more-menu.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderPlayer } from "../../placeholders.ts";
+import { LIVE_REFRESH_MS } from "../../timing.ts";
 import { TablistEntryChip } from "../permissions/rank-look.tsx";
 import { usePrivacyActions } from "../privacy/privacy-actions.tsx";
 import { useEveryUser } from "../users/every-user.ts";
 import { usePlayerActions } from "./player-actions.tsx";
 import { useRankDisplay } from "./rank-cell.tsx";
 
-const REFRESH_MS = 10_000;
 // About as tall as the tiles beside it with the box's padding.
 const BODY_WIDTH = 64;
 const RECENT_CHANGES = 6;
@@ -59,7 +59,7 @@ export function PlayerPage() {
   const { t } = useTranslation("web");
   const { playerId } = useParams({ from: "/app/players/$playerId" });
   const player = usePlayerGet(playerId, {
-    query: { refetchInterval: REFRESH_MS },
+    query: { refetchInterval: LIVE_REFRESH_MS },
   });
   const actions = usePlayerActions();
   const navigate = useNavigate();
@@ -67,20 +67,7 @@ export function PlayerPage() {
   const privacy = usePrivacyActions(() => void navigate({ to: "/players" }));
 
   if (isUnavailable(player)) {
-    return (
-      <DetailFallback
-        query={player}
-        icon={UserX}
-        goneTitle={t("players.detail.unknown")}
-        goneDescription={t("players.detail.unknownDescription")}
-        failedTitle={t("players.detail.failed")}
-        back={
-          <Link to="/players" className="font-label text-accent">
-            {t("players.detail.back")}
-          </Link>
-        }
-      />
-    );
+    return <DetailFallback area="players" icon={UserX} query={player} />;
   }
   const loading = player.data === undefined;
   const view = player.data?.data ?? placeholderPlayer;
@@ -237,7 +224,7 @@ function ServerTile({ session }: { session: SessionView }) {
   const { t } = useTranslation("web");
   const format = useFormat();
   const servers = useServerList(undefined, {
-    query: { refetchInterval: REFRESH_MS },
+    query: { refetchInterval: LIVE_REFRESH_MS },
   });
   const all = servers.data?.data;
   const server = all?.find((candidate) => candidate.id === session.serverId);

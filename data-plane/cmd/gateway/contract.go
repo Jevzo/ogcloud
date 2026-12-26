@@ -24,6 +24,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
+	"github.com/jevzo/ogcloud/data-plane/gateway"
 	"github.com/jevzo/ogcloud/data-plane/pkg/config"
 	"github.com/jevzo/ogcloud/data-plane/pkg/kube"
 )
@@ -103,7 +104,7 @@ func (r tokenIsPodName) Review(_ context.Context, token string, _ func() bool) (
 	return kube.Identity{Namespace: r.namespace, PodName: pod.Name, PodUID: string(pod.UID)}, nil
 }
 
-func identities(_ context.Context, s settings, _ *slog.Logger) (tokenReviewer, podLookup, error) {
+func identities(_ context.Context, s settings) (gateway.TokenReviewer, gateway.Pods, error) {
 	data, err := os.ReadFile(s.security.podsFile)
 	if err != nil {
 		return nil, nil, fmt.Errorf("read pods: %w", err)

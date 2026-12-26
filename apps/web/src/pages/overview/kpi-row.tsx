@@ -3,12 +3,12 @@ import type {
   OverviewView,
   ServerViewState,
 } from "@ogcloud/api-client";
-import { type KpiDelta, KpiTile, type Segment } from "@ogcloud/ui";
+import { KpiTile, type Segment } from "@ogcloud/ui";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useFormat } from "../../format.ts";
-import { sampleHourAgo } from "../../history.ts";
+import { useHourlyChange } from "../../history.ts";
 import {
   GROUP_STATUSES,
   STATUS_LOOK,
@@ -47,16 +47,7 @@ export function KpiRow({ data, history }: KpiRowProps) {
       tone: STATUS_LOOK[status].tone,
     }),
   );
-  const hourAgo = sampleHourAgo(history, Date.now());
-  // More players is good news; more servers is neither.
-  const changeOf = (change: number, judged: boolean): KpiDelta => ({
-    change: format.signed(change),
-    basis: t("overview.kpi.basis"),
-    trend: change > 0 ? "up" : change < 0 ? "down" : "flat",
-    ...(judged && change !== 0 ? { good: change > 0 } : {}),
-  });
-  const delta = (now: number, before: number | undefined, judged: boolean) =>
-    before === undefined ? undefined : changeOf(now - before, judged);
+  const change = useHourlyChange(history);
   const spark = (pick: (point: LoadPointView) => number) => {
     const step = Math.max(1, Math.floor(history.length / SPARK_POINTS));
     // Counted from the newest sample, so the line ends beside the live value.
@@ -79,7 +70,10 @@ export function KpiRow({ data, history }: KpiRowProps) {
           caption={t("overview.kpi.slots", {
             max: format.number(data.maxPlayers),
           })}
-          delta={delta(data.playersOnline, hourAgo?.players, true)}
+          // More players is good news; more servers is neither.
+          delta={change(data.playersOnline, (point) => point.players, {
+            moreIsGood: true,
+          })}
           history={spark((point) => point.players)}
         />
       </TileLink>
@@ -91,7 +85,7 @@ export function KpiRow({ data, history }: KpiRowProps) {
           caption={
             serverNotes.length === 0 ? undefined : list.format(serverNotes)
           }
-          delta={delta(running, hourAgo?.running, false)}
+          delta={change(running, (point) => point.running)}
           history={spark((point) => point.running)}
         />
       </TileLink>

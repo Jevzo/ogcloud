@@ -4,6 +4,11 @@ import { cn } from "../lib/cn.ts";
 
 const WARN_AT = 0.9;
 
+/** Whether something is so full that it warns: from 90 % of its limit. */
+export function isNearlyFull(value: number, max: number): boolean {
+  return max > 0 && value / max >= WARN_AT;
+}
+
 interface MeterProps {
   value: number;
   max: number;
@@ -32,7 +37,9 @@ export function Meter({
       <span
         className={cn(
           "block h-full rounded-full",
-          kind === "capacity" && ratio >= WARN_AT ? "bg-warning" : "bg-accent",
+          kind === "capacity" && isNearlyFull(value, max)
+            ? "bg-warning"
+            : "bg-accent",
         )}
         style={{ width: `${ratio * 100}%` }}
       />

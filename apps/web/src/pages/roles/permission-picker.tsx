@@ -129,7 +129,7 @@ export function PermissionPicker({
           ([area, actions]) => (
             <div
               key={area}
-              className="grid grid-cols-[minmax(0,1fr)_6rem_7.5rem] items-start gap-x-4 border-border-subtle border-t py-2.5 first:border-t-0 first:pt-0"
+              className="grid grid-cols-[minmax(0,1fr)_--spacing(24)_--spacing(30)] items-start gap-x-4 border-border-subtle border-t py-2.5 first:border-t-0 first:pt-0"
             >
               <div className="min-w-0">
                 <div className="font-label">

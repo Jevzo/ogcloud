@@ -20,7 +20,7 @@ class TotpStoreTest(
 
     @BeforeEach
     fun user() {
-        users.create(WebUser(userId, "totp-user", "totp@example.com", null, "viewer", NOW))
+        users.create(WebUser(userId, "totp-user", "totp@example.com", "{bcrypt}x", "viewer", NOW))
     }
 
     @Test

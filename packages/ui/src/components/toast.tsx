@@ -12,6 +12,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../lib/cn.ts";
+import { Button } from "./button.tsx";
 
 /** What a toast reports: something done, news, something to look at, or something that failed. */
 export type ToastTone = "success" | "info" | "warning" | "danger";
@@ -82,6 +83,7 @@ export function useToast(): (toast: ToastOptions) => void {
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const { t } = useTranslation("ui");
   const [toasts, setToasts] = useState<QueuedToast[]>([]);
   const nextId = useRef(0);
 
@@ -107,7 +109,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((toast) => (
           <ToastItem key={toast.id} toast={toast} dismiss={dismiss} />
         ))}
-        <Primitive.Viewport className="fixed right-4 bottom-4 z-50 flex max-w-toast flex-col items-end gap-2 outline-none" />
+        <Primitive.Viewport
+          // Radix writes the shortcut that leads here in place of {hotkey}.
+          label={t("toasts.region")}
+          className="fixed right-4 bottom-4 z-50 flex max-w-toast flex-col items-end gap-2 outline-none"
+        />
       </Primitive.Provider>
     </ToastContext.Provider>
   );
@@ -144,18 +150,19 @@ function ToastItem({
       </Primitive.Description>
       {toast.action ? (
         <Primitive.Action
+          asChild
           altText={toast.action.label}
           onClick={toast.action.onPress}
-          className="h-button-sm shrink-0 cursor-pointer rounded-control px-2.5 font-bold text-accent text-small hover:bg-accent-soft"
         >
-          {toast.action.label}
+          <Button kind="ghost" size="sm" className="text-accent">
+            {toast.action.label}
+          </Button>
         </Primitive.Action>
       ) : null}
-      <Primitive.Close
-        aria-label={t("actions.dismiss")}
-        className="grid size-button-sm shrink-0 cursor-pointer place-items-center rounded-control text-text-3 hover:bg-text/7 hover:text-text"
-      >
-        <X aria-hidden="true" size={15} />
+      <Primitive.Close asChild>
+        <Button kind="ghost" size="sm" icon={X} iconOnly>
+          {t("actions.dismiss")}
+        </Button>
       </Primitive.Close>
     </Primitive.Root>
   );

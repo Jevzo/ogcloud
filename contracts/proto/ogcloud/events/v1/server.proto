@@ -39,13 +39,14 @@ message PushTemplate {}
 
 // Topic ogcloud.server.lifecycle, key server_id.
 message ServerLifecycleChanged {
+  reserved 7;
+  reserved "previous_state";
   EventMetadata metadata = 1;
   string server_id = 2;
   string group_id = 3;
   GroupType group_type = 4;
   string profile_id = 5;
   ServerState state = 6;
-  ServerState previous_state = 7;
   // Pod address once known, for proxies to register backends.
   string host = 8;
   uint32 port = 9;

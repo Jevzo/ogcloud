@@ -144,7 +144,7 @@ class CleanupLoopTest {
 
         loop().runOnce()
 
-        f.groupStore.findDeleted().map { it.group.id } shouldContainExactlyInAnyOrder listOf(bedwars.id, smp.id)
+        f.groupStore.findDeleted().map { it.group.value.id } shouldContainExactlyInAnyOrder listOf(bedwars.id, smp.id)
     }
 
     @Test

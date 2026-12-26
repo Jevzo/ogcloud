@@ -84,7 +84,7 @@ class WebUserStoreTest(
         users.findByLinkedPlayer(UUID(0, 1)) shouldBe null
         shouldThrow<ConflictException> {
             users.create(
-                WebUser(UUID(0, 8), "Other", "other@example.com", null, "admin", NOW, linkedPlayerUuid = player),
+                user.copy(id = UUID(0, 8), username = "Other", email = "other@example.com", linkedPlayerUuid = player),
             )
         }.message shouldBe "The Minecraft account is linked to another user"
     }

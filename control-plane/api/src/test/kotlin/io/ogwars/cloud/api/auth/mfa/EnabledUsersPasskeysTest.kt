@@ -18,7 +18,7 @@ import java.util.UUID
 
 class EnabledUsersPasskeysTest {
     private val user =
-        WebUser(UUID.randomUUID(), "steve", "steve@example.com", null, BuiltInRole.VIEWER.id, Instant.EPOCH)
+        WebUser(UUID.randomUUID(), "steve", "steve@example.com", "{bcrypt}x", BuiltInRole.VIEWER.id, Instant.EPOCH)
     private val request = mockk<RelyingPartyAuthenticationRequest>()
     private val entity = mockk<PublicKeyCredentialUserEntity> { every { name } returns user.id.toString() }
     private val spring = mockk<WebAuthnRelyingPartyOperations> { every { authenticate(request) } returns entity }

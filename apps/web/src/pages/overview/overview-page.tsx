@@ -19,6 +19,7 @@ import {
 import { LoadFailed } from "../../load-failed.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderOverview } from "../../placeholders.ts";
+import { HISTORY_REFRESH_MS } from "../../timing.ts";
 import { useGroupActions } from "../groups/group-actions.tsx";
 import { useGroupIds } from "../groups/group-ids.ts";
 import { MaintenanceBadge } from "../network/maintenance-badge.tsx";
@@ -30,8 +31,6 @@ import { PausedCard } from "./paused-card.tsx";
 import { PlayersCard } from "./players-card.tsx";
 import { ScalingCard } from "./scaling-card.tsx";
 
-// The controller samples once a minute (D-0213).
-const HISTORY_REFRESH_MS = 60_000;
 // Thirds, like the KPI row above, so their edges line up. Each column stacks its own cards, so a card keeps its
 // content's height instead of its neighbour's (D-0231).
 const GRID = "grid grid-cols-3 items-start gap-6";

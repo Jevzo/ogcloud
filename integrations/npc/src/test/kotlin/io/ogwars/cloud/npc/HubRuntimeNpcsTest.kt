@@ -6,6 +6,8 @@ import io.kotest.matchers.shouldBe
 import io.mockk.mockk
 import org.junit.jupiter.api.Test
 import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 
 class HubRuntimeNpcsTest {
@@ -16,7 +18,7 @@ class HubRuntimeNpcsTest {
             "lobby",
             { _, _, _ -> },
             mockk(relaxed = true),
-            Clock.systemUTC(),
+            Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
             StoredTexts(),
         )
     private val handedOver = mutableListOf<UUID>()

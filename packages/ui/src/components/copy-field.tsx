@@ -1,7 +1,7 @@
 import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Tooltip } from "./tooltip.tsx";
+import { Button } from "./button.tsx";
 
 const COPIED_FOR_MS = 1500;
 
@@ -25,27 +25,22 @@ export function CopyField({ value, label }: { value: string; label: string }) {
   return (
     <span
       data-skeleton=""
-      className="flex min-h-control items-center gap-1 rounded-control border border-border bg-surface-2 py-1 pr-1 pl-2.5"
+      className="flex min-h-control items-center gap-1 rounded-control border border-border bg-surface-2 py-px pr-px pl-2.5"
     >
       <span className="min-w-0 flex-1 break-all font-mono text-mono text-text-2">
         {value}
       </span>
-      <Tooltip
-        content={outcome === null ? t("actions.copy") : t(`actions.${outcome}`)}
+      <Button
+        kind="ghost"
+        size="sm"
+        icon={outcome === "copied" ? Check : Copy}
+        iconOnly
+        onClick={copy}
       >
-        <button
-          type="button"
-          aria-label={`${t("actions.copy")} ${label}`}
-          onClick={copy}
-          className="grid size-6.5 shrink-0 cursor-pointer place-items-center rounded-[calc(var(--radius-control)-2px)] text-text-2 hover:bg-surface-3"
-        >
-          {outcome === "copied" ? (
-            <Check aria-hidden="true" size={15} />
-          ) : (
-            <Copy aria-hidden="true" size={15} strokeWidth={1.75} />
-          )}
-        </button>
-      </Tooltip>
+        {outcome === null
+          ? t("actions.copy", { label })
+          : t(`actions.${outcome}`)}
+      </Button>
     </span>
   );
 }

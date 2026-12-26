@@ -1,14 +1,16 @@
 package io.ogwars.cloud.node.core.format
 
 import io.ogwars.cloud.text.Color
+import io.ogwars.cloud.text.NamedColor
 import io.ogwars.cloud.text.RichText
+import io.ogwars.cloud.text.nearestLegacy
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-/** How a team shows its members: its prefix and the colour of their names, nearest named on the client. */
+/** How a team shows its members: its prefix and the colour of their names. */
 data class TeamLook(
     val prefix: RichText,
-    val nameColor: Color?,
+    val nameColor: NamedColor,
 )
 
 /** One team change sent to one client. */
@@ -37,12 +39,9 @@ sealed interface TeamChange {
 }
 
 /**
- * Tablist teams as packets, without the server's scoreboards: each viewer's teams live only in their client, and the
- * platform turns each change into its packet. Any thread may call it.
- *
- * Clients disconnect when told to take a player out of a team they are not in by then, so nobody is ever taken out:
- * joining a team leaves the last one. For the same reason a player in a team of the game's own, asked of [inGameTeam], is
- * left there, or the game's removal would do it; its colour and order win (D-0326).
+ * Tablist teams as packets, each viewer's only in their client; any thread may call it. Clients disconnect when told to
+ * take a player out of a team they are not in by then, so nobody is taken out: joining a team leaves the last one, and
+ * a player in a team of the game's own, asked of [inGameTeam], is left there, whose colour and order win (D-0326).
  */
 class PacketTeams<P>(
     private val idOf: (P) -> UUID,
@@ -69,7 +68,9 @@ class PacketTeams<P>(
         nameColor: Color?,
     ) {
         val board = boards[idOf(viewer)] ?: return
-        val look = TeamLook(prefix, nameColor)
+        // Teams take no colour but the named ones (D-0206). A name format that shows none means white, as names show
+        // without a colour, so a team whose format lost its colour drops the old one.
+        val look = TeamLook(prefix, nameColor?.nearestLegacy() ?: NamedColor.WHITE)
         synchronized(board) {
             if (inGameTeam(viewer, entry)) {
                 board.inGame += entry

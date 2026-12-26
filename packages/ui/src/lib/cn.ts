@@ -12,22 +12,14 @@ const merge = extendTailwindMerge({
       radius: [...utilityNames.radius],
       shadow: [...utilityNames.shadow],
       "font-weight": [...utilityNames.fontWeight],
-      font: ["sans", "mono", "game"],
-      ease: ["standard"],
-      container: ["form"],
+      font: [...utilityNames.font],
+      ease: [...utilityNames.ease],
+      container: [...utilityNames.container],
     },
   },
   extend: {
     theme: {
-      spacing: [
-        "row",
-        "control",
-        "nav-item",
-        "button-sm",
-        "button-lg",
-        "sidebar",
-        "header",
-      ],
+      spacing: [...utilityNames.spacing],
     },
   },
 });

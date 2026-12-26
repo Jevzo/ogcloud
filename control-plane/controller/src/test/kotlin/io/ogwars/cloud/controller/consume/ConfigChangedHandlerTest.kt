@@ -222,8 +222,8 @@ class ConfigChangedHandlerTest {
     }
 
     @Test
-    fun `an empty change is not retried`() {
-        shouldThrow<NonRetryableEventException> { handler.handle(change("network") {}) }
+    fun `a change only another release knows is left alone`() {
+        handler.handle(change("network") {})
     }
 
     private fun groupList() =
@@ -255,7 +255,6 @@ class ConfigChangedHandlerTest {
         PlayerRankChanged
             .newBuilder()
             .setPlayerUuid(player.toString())
-            .setPermissionGroupId("vip")
             .build()
 
     @Test

@@ -70,12 +70,12 @@ message SessionResponse {
 // First message of every session. The server id and node type come from the token's pod;
 // these fields let the gateway reject a mismatched or outdated plugin.
 message Hello {
+  reserved 4;
+  reserved "capabilities";
   ProtocolVersion protocol_version = 1;
   ogcloud.events.v1.NodeType node_type = 2;
   // OgCloud integration version, e.g. "2.0.0".
   string integration_version = 3;
-  // Optional features the node implements, e.g. "npc" or "live-channels".
-  repeated string capabilities = 4;
 }
 
 message Welcome {
@@ -199,9 +199,10 @@ message LiveChannelPublish {
 }
 
 message LiveChannelDelivery {
+  reserved 3;
+  reserved "sender_node_type";
   string channel = 1;
   string sender_server_id = 2;
-  ogcloud.events.v1.NodeType sender_node_type = 3;
   string type_id = 4;
   bytes payload = 5;
 }
@@ -225,10 +226,10 @@ message DeliveryResult {
 }
 
 message ResolveLoginRequest {
+  reserved 3, 4;
+  reserved "protocol", "remote_address";
   string player_uuid = 1;
   string player_name = 2;
-  uint32 protocol = 3;
-  string remote_address = 4;
 }
 
 message ResolveLoginResponse {

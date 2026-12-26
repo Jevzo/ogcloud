@@ -15,13 +15,15 @@ import (
 	"io/fs"
 	"os"
 	"path"
+
+	"github.com/jevzo/ogcloud/data-plane/pkg/templateobjects"
 )
 
 const (
 	dirMode  = 0o755
 	fileMode = 0o644
 	// Everything OgCloud keeps in the data directory for itself lives here.
-	stateDir = ".ogcloud"
+	stateDir = templateobjects.StateDirectory
 )
 
 var (

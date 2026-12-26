@@ -134,39 +134,39 @@ fun GroupSettings.toGroup(
     activeTemplateVersionId = activeTemplateVersionId,
 )
 
-fun Revisioned<Group>.toView() = value.toView(revision)
+fun DeletedGroup.toView() = DeletedGroupView(group.toView(), deletedAt)
 
-fun DeletedGroup.toView() = DeletedGroupView(group.toView(version = 0), deletedAt)
-
-private fun Group.toView(version: Long) =
-    GroupView(
-        id = id.value,
-        type = type,
-        settings =
-            GroupSettings(
-                profileId = profileId,
-                scaling =
-                    ScalingView(
-                        scaling.minOnline,
-                        scaling.maxInstances,
-                        scaling.playersPerServer,
-                        scaling.scaleUpThreshold,
-                        scaling.scaleDownThreshold,
-                        scaling.cooldown.seconds,
-                    ),
-                drainTimeoutSeconds = drainTimeout.seconds,
-                maintenance = maintenance,
-                resources =
-                    ResourcesView(
-                        resources.memoryRequest,
-                        resources.memoryLimit,
-                        resources.cpuRequest,
-                        resources.cpuLimit,
-                    ),
-                jvmFlags = jvmFlags,
-                image = imageOverride?.let { ImageView(it.image, it.pullSecretRef) },
-                storageSize = storageSize,
-            ),
-        runtime = RuntimeProfile.displayNameOf(profileId),
-        version = version,
-    )
+fun Revisioned<Group>.toView() =
+    value.run {
+        GroupView(
+            id = id.value,
+            type = type,
+            settings =
+                GroupSettings(
+                    profileId = profileId,
+                    scaling =
+                        ScalingView(
+                            scaling.minOnline,
+                            scaling.maxInstances,
+                            scaling.playersPerServer,
+                            scaling.scaleUpThreshold,
+                            scaling.scaleDownThreshold,
+                            scaling.cooldown.seconds,
+                        ),
+                    drainTimeoutSeconds = drainTimeout.seconds,
+                    maintenance = maintenance,
+                    resources =
+                        ResourcesView(
+                            resources.memoryRequest,
+                            resources.memoryLimit,
+                            resources.cpuRequest,
+                            resources.cpuLimit,
+                        ),
+                    jvmFlags = jvmFlags,
+                    image = imageOverride?.let { ImageView(it.image, it.pullSecretRef) },
+                    storageSize = storageSize,
+                ),
+            runtime = RuntimeProfile.displayNameOf(profileId),
+            version = revision,
+        )
+    }

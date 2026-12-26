@@ -33,7 +33,6 @@ type ConfigChanged struct {
 	//	*ConfigChanged_Group
 	//	*ConfigChanged_NetworkSettings
 	//	*ConfigChanged_PermissionGroup
-	//	*ConfigChanged_DefaultPermissionGroup
 	//	*ConfigChanged_PlayerRank
 	//	*ConfigChanged_Npc
 	Change        isConfigChanged_Change `protobuf_oneof:"change"`
@@ -119,15 +118,6 @@ func (x *ConfigChanged) GetPermissionGroup() *EntityChanged {
 	return nil
 }
 
-func (x *ConfigChanged) GetDefaultPermissionGroup() *DefaultPermissionGroupChanged {
-	if x != nil {
-		if x, ok := x.Change.(*ConfigChanged_DefaultPermissionGroup); ok {
-			return x.DefaultPermissionGroup
-		}
-	}
-	return nil
-}
-
 func (x *ConfigChanged) GetPlayerRank() *PlayerRankChanged {
 	if x != nil {
 		if x, ok := x.Change.(*ConfigChanged_PlayerRank); ok {
@@ -162,10 +152,6 @@ type ConfigChanged_PermissionGroup struct {
 	PermissionGroup *EntityChanged `protobuf:"bytes,5,opt,name=permission_group,json=permissionGroup,proto3,oneof"`
 }
 
-type ConfigChanged_DefaultPermissionGroup struct {
-	DefaultPermissionGroup *DefaultPermissionGroupChanged `protobuf:"bytes,6,opt,name=default_permission_group,json=defaultPermissionGroup,proto3,oneof"`
-}
-
 type ConfigChanged_PlayerRank struct {
 	PlayerRank *PlayerRankChanged `protobuf:"bytes,7,opt,name=player_rank,json=playerRank,proto3,oneof"`
 }
@@ -179,8 +165,6 @@ func (*ConfigChanged_Group) isConfigChanged_Change() {}
 func (*ConfigChanged_NetworkSettings) isConfigChanged_Change() {}
 
 func (*ConfigChanged_PermissionGroup) isConfigChanged_Change() {}
-
-func (*ConfigChanged_DefaultPermissionGroup) isConfigChanged_Change() {}
 
 func (*ConfigChanged_PlayerRank) isConfigChanged_Change() {}
 
@@ -239,61 +223,16 @@ func (x *EntityChanged) GetDeleted() bool {
 	return false
 }
 
-type DefaultPermissionGroupChanged struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	PermissionGroupId string                 `protobuf:"bytes,1,opt,name=permission_group_id,json=permissionGroupId,proto3" json:"permission_group_id,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
-}
-
-func (x *DefaultPermissionGroupChanged) Reset() {
-	*x = DefaultPermissionGroupChanged{}
-	mi := &file_ogcloud_events_v1_config_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DefaultPermissionGroupChanged) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DefaultPermissionGroupChanged) ProtoMessage() {}
-
-func (x *DefaultPermissionGroupChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_events_v1_config_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DefaultPermissionGroupChanged.ProtoReflect.Descriptor instead.
-func (*DefaultPermissionGroupChanged) Descriptor() ([]byte, []int) {
-	return file_ogcloud_events_v1_config_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *DefaultPermissionGroupChanged) GetPermissionGroupId() string {
-	if x != nil {
-		return x.PermissionGroupId
-	}
-	return ""
-}
-
 type PlayerRankChanged struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	PlayerUuid        string                 `protobuf:"bytes,1,opt,name=player_uuid,json=playerUuid,proto3" json:"player_uuid,omitempty"`
-	PermissionGroupId string                 `protobuf:"bytes,2,opt,name=permission_group_id,json=permissionGroupId,proto3" json:"permission_group_id,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PlayerUuid    string                 `protobuf:"bytes,1,opt,name=player_uuid,json=playerUuid,proto3" json:"player_uuid,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PlayerRankChanged) Reset() {
 	*x = PlayerRankChanged{}
-	mi := &file_ogcloud_events_v1_config_proto_msgTypes[3]
+	mi := &file_ogcloud_events_v1_config_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -305,7 +244,7 @@ func (x *PlayerRankChanged) String() string {
 func (*PlayerRankChanged) ProtoMessage() {}
 
 func (x *PlayerRankChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_events_v1_config_proto_msgTypes[3]
+	mi := &file_ogcloud_events_v1_config_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -318,7 +257,7 @@ func (x *PlayerRankChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlayerRankChanged.ProtoReflect.Descriptor instead.
 func (*PlayerRankChanged) Descriptor() ([]byte, []int) {
-	return file_ogcloud_events_v1_config_proto_rawDescGZIP(), []int{3}
+	return file_ogcloud_events_v1_config_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *PlayerRankChanged) GetPlayerUuid() string {
@@ -328,39 +267,28 @@ func (x *PlayerRankChanged) GetPlayerUuid() string {
 	return ""
 }
 
-func (x *PlayerRankChanged) GetPermissionGroupId() string {
-	if x != nil {
-		return x.PermissionGroupId
-	}
-	return ""
-}
-
 var File_ogcloud_events_v1_config_proto protoreflect.FileDescriptor
 
 const file_ogcloud_events_v1_config_proto_rawDesc = "" +
 	"\n" +
-	"\x1eogcloud/events/v1/config.proto\x12\x11ogcloud.events.v1\x1a\x1eogcloud/events/v1/common.proto\"\xbb\x04\n" +
+	"\x1eogcloud/events/v1/config.proto\x12\x11ogcloud.events.v1\x1a\x1eogcloud/events/v1/common.proto\"\xed\x03\n" +
 	"\rConfigChanged\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12\x1d\n" +
 	"\n" +
 	"subject_id\x18\x02 \x01(\tR\tsubjectId\x128\n" +
 	"\x05group\x18\x03 \x01(\v2 .ogcloud.events.v1.EntityChangedH\x00R\x05group\x12M\n" +
 	"\x10network_settings\x18\x04 \x01(\v2 .ogcloud.events.v1.EntityChangedH\x00R\x0fnetworkSettings\x12M\n" +
-	"\x10permission_group\x18\x05 \x01(\v2 .ogcloud.events.v1.EntityChangedH\x00R\x0fpermissionGroup\x12l\n" +
-	"\x18default_permission_group\x18\x06 \x01(\v20.ogcloud.events.v1.DefaultPermissionGroupChangedH\x00R\x16defaultPermissionGroup\x12G\n" +
+	"\x10permission_group\x18\x05 \x01(\v2 .ogcloud.events.v1.EntityChangedH\x00R\x0fpermissionGroup\x12G\n" +
 	"\vplayer_rank\x18\a \x01(\v2$.ogcloud.events.v1.PlayerRankChangedH\x00R\n" +
 	"playerRank\x124\n" +
 	"\x03npc\x18\b \x01(\v2 .ogcloud.events.v1.EntityChangedH\x00R\x03npcB\b\n" +
-	"\x06change\"9\n" +
+	"\x06changeJ\x04\b\x06\x10\aR\x18default_permission_group\"9\n" +
 	"\rEntityChanged\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\adeleted\x18\x02 \x01(\bR\adeleted\"O\n" +
-	"\x1dDefaultPermissionGroupChanged\x12.\n" +
-	"\x13permission_group_id\x18\x01 \x01(\tR\x11permissionGroupId\"d\n" +
 	"\x11PlayerRankChanged\x12\x1f\n" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
-	"playerUuid\x12.\n" +
-	"\x13permission_group_id\x18\x02 \x01(\tR\x11permissionGroupIdB\xd8\x01\n" +
+	"playerUuidJ\x04\b\x02\x10\x03R\x13permission_group_idB\xd8\x01\n" +
 	"\x15com.ogcloud.events.v1B\vConfigProtoP\x01ZLgithub.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/events/v1;eventsv1\xa2\x02\x03OEX\xaa\x02\x11Ogcloud.Events.V1\xca\x02\x11Ogcloud\\Events\\V1\xe2\x02\x1dOgcloud\\Events\\V1\\GPBMetadata\xea\x02\x13Ogcloud::Events::V1b\x06proto3"
 
 var (
@@ -375,27 +303,25 @@ func file_ogcloud_events_v1_config_proto_rawDescGZIP() []byte {
 	return file_ogcloud_events_v1_config_proto_rawDescData
 }
 
-var file_ogcloud_events_v1_config_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_ogcloud_events_v1_config_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_ogcloud_events_v1_config_proto_goTypes = []any{
-	(*ConfigChanged)(nil),                 // 0: ogcloud.events.v1.ConfigChanged
-	(*EntityChanged)(nil),                 // 1: ogcloud.events.v1.EntityChanged
-	(*DefaultPermissionGroupChanged)(nil), // 2: ogcloud.events.v1.DefaultPermissionGroupChanged
-	(*PlayerRankChanged)(nil),             // 3: ogcloud.events.v1.PlayerRankChanged
-	(*EventMetadata)(nil),                 // 4: ogcloud.events.v1.EventMetadata
+	(*ConfigChanged)(nil),     // 0: ogcloud.events.v1.ConfigChanged
+	(*EntityChanged)(nil),     // 1: ogcloud.events.v1.EntityChanged
+	(*PlayerRankChanged)(nil), // 2: ogcloud.events.v1.PlayerRankChanged
+	(*EventMetadata)(nil),     // 3: ogcloud.events.v1.EventMetadata
 }
 var file_ogcloud_events_v1_config_proto_depIdxs = []int32{
-	4, // 0: ogcloud.events.v1.ConfigChanged.metadata:type_name -> ogcloud.events.v1.EventMetadata
+	3, // 0: ogcloud.events.v1.ConfigChanged.metadata:type_name -> ogcloud.events.v1.EventMetadata
 	1, // 1: ogcloud.events.v1.ConfigChanged.group:type_name -> ogcloud.events.v1.EntityChanged
 	1, // 2: ogcloud.events.v1.ConfigChanged.network_settings:type_name -> ogcloud.events.v1.EntityChanged
 	1, // 3: ogcloud.events.v1.ConfigChanged.permission_group:type_name -> ogcloud.events.v1.EntityChanged
-	2, // 4: ogcloud.events.v1.ConfigChanged.default_permission_group:type_name -> ogcloud.events.v1.DefaultPermissionGroupChanged
-	3, // 5: ogcloud.events.v1.ConfigChanged.player_rank:type_name -> ogcloud.events.v1.PlayerRankChanged
-	1, // 6: ogcloud.events.v1.ConfigChanged.npc:type_name -> ogcloud.events.v1.EntityChanged
-	7, // [7:7] is the sub-list for method output_type
-	7, // [7:7] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	2, // 4: ogcloud.events.v1.ConfigChanged.player_rank:type_name -> ogcloud.events.v1.PlayerRankChanged
+	1, // 5: ogcloud.events.v1.ConfigChanged.npc:type_name -> ogcloud.events.v1.EntityChanged
+	6, // [6:6] is the sub-list for method output_type
+	6, // [6:6] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_events_v1_config_proto_init() }
@@ -408,7 +334,6 @@ func file_ogcloud_events_v1_config_proto_init() {
 		(*ConfigChanged_Group)(nil),
 		(*ConfigChanged_NetworkSettings)(nil),
 		(*ConfigChanged_PermissionGroup)(nil),
-		(*ConfigChanged_DefaultPermissionGroup)(nil),
 		(*ConfigChanged_PlayerRank)(nil),
 		(*ConfigChanged_Npc)(nil),
 	}
@@ -418,7 +343,7 @@ func file_ogcloud_events_v1_config_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ogcloud_events_v1_config_proto_rawDesc), len(file_ogcloud_events_v1_config_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -9,6 +9,7 @@ import io.ogwars.cloud.controller.imports.PackFixtures.file
 import io.ogwars.cloud.controller.imports.PackFixtures.hash
 import io.ogwars.cloud.controller.imports.PackFixtures.index
 import io.ogwars.cloud.controller.imports.PackFixtures.pack
+import io.ogwars.cloud.controller.jobs.JobStep
 import io.ogwars.cloud.controller.jobs.JobsFixture
 import io.ogwars.cloud.controller.runtime.ArtifactFetcher
 import io.ogwars.cloud.controller.runtime.CatalogBundlePlan
@@ -32,6 +33,8 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.mockk.every
+import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.junit.jupiter.api.AfterEach
@@ -172,7 +175,7 @@ class PackImportTest {
 
         ActiveTemplate
             .parseFrom(readModels.get(ReadModelKind.ACTIVE_TEMPLATE, "smp"))
-            .templateVersionId shouldBe job.toString()
+            .objectKey shouldBe "templates/smp/$job.tar.gz"
     }
 
     @Test
@@ -309,6 +312,22 @@ class PackImportTest {
         opened shouldBe 3
     }
 
+    @Test
+    fun `an attempt whose start was not saved still counts as the first`() {
+        val job = upload(pack(index(listOf(served("mods/a.jar")))))
+        val worker =
+            mockk<PackImportWorker>(relaxed = true) {
+                every { state(job) } returns
+                    ImportState.Broken("no route")
+            }
+        val unsaved = requireNotNull(fixture.jobs.find(job)).copy(progress = emptyMap())
+
+        val step = PackImportJob(worker, properties, fixture.f.clock).step(unsaved) as JobStep.Continue
+
+        step.message shouldBe "Attempt 1 failed, trying again soon: no route"
+        step.progress["attempt"] shouldBe "1"
+    }
+
     // Such as a stack overflow: the job must hear of it, or it holds one of two slots until the hour is up.
     @Test
     fun `an error in the importer ends the attempt like any failure`() {
@@ -393,7 +412,7 @@ class PackImportTest {
 
         leader.runner.runOnce()
 
-        requireNotNull(fixture.jobs.find(job)).message shouldContain "took longer than 60 minutes"
+        requireNotNull(fixture.jobs.find(job)).message shouldContain "took longer than 1 hour"
         onRequest = {}
         release.countDown()
         leader.end(job).state shouldBe JobState.SUCCEEDED

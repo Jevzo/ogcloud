@@ -17,6 +17,13 @@ class JdbcRuntimeArtifactStore(
             .query(ARTIFACT)
             .list()
 
+    override fun profileIds(): Set<String> =
+        jdbc
+            .sql("select distinct profile_id from runtime_artifacts")
+            .query { rs, _ -> rs.getString("profile_id") }
+            .list()
+            .toSet()
+
     override fun save(artifact: RuntimeArtifact) {
         jdbc
             .sql(

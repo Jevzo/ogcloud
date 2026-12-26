@@ -14,7 +14,6 @@ export interface RuntimeProfileView {
   platform: RuntimeProfileViewPlatform;
   role: RuntimeProfileViewRole;
   version: string;
-  protocol: number;
   javaVersion: number;
   /** @nullable */
   minimumMemoryBytes?: number | null;

@@ -6,6 +6,7 @@ import io.ogwars.cloud.contracts.events.v1.ReplacedLogin
 import io.ogwars.cloud.contracts.events.v1.ScalingDecided
 import io.ogwars.cloud.contracts.events.v1.ServerLifecycleChanged
 import io.ogwars.cloud.contracts.events.v1.TransferRequested
+import io.ogwars.cloud.controller.CONTROLLER
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
@@ -29,7 +30,6 @@ interface ServerEvents {
     fun transferPlayers(
         fromServer: UUID,
         target: TransferTarget,
-        reason: String,
     )
 
     /** Ends a player's connection to [proxy], since they logged in again on another one (D-0325). */
@@ -75,7 +75,6 @@ class KafkaServerEvents(
                 .setGroupType(server.groupType.toProto())
                 .setProfileId(server.profileId)
                 .setState(server.state.toProto())
-                .setPreviousState(change.before.state.toProto())
                 .setHost(server.host.orEmpty())
                 .setPort(server.port ?: 0)
                 .setMaxPlayers(server.maxPlayers)
@@ -90,14 +89,12 @@ class KafkaServerEvents(
     override fun transferPlayers(
         fromServer: UUID,
         target: TransferTarget,
-        reason: String,
     ) {
         val event =
             TransferRequested
                 .newBuilder()
-                .setMetadata(metadata.create(SYSTEM))
+                .setMetadata(metadata.create(CONTROLLER))
                 .setFromServerId(fromServer.toString())
-                .setReason(reason)
                 .apply {
                     when (target) {
                         is TransferTarget.ToGroup -> setGroupId(target.groupId.value)
@@ -117,7 +114,7 @@ class KafkaServerEvents(
         val event =
             TransferRequested
                 .newBuilder()
-                .setMetadata(metadata.create(SYSTEM))
+                .setMetadata(metadata.create(CONTROLLER))
                 .setReplacedLogin(
                     ReplacedLogin.newBuilder().setPlayerUuid(player.toString()).setProxyId(proxy.toString()),
                 ).build()
@@ -154,7 +151,7 @@ class KafkaServerEvents(
         val event =
             AlertRaised
                 .newBuilder()
-                .setMetadata(metadata.create(SYSTEM))
+                .setMetadata(metadata.create(CONTROLLER))
                 .setSubjectId(groupId.value)
                 .setSeverity(severity)
                 .setKind(kind)
@@ -167,7 +164,7 @@ class KafkaServerEvents(
         val event =
             ScalingDecided
                 .newBuilder()
-                .setMetadata(metadata.create(SYSTEM))
+                .setMetadata(metadata.create(CONTROLLER))
                 .setGroupId(entry.groupId.value)
                 .setAction(entry.action.toProto())
                 .setServerId(entry.serverId?.toString().orEmpty())
@@ -177,7 +174,6 @@ class KafkaServerEvents(
     }
 
     private companion object {
-        val SYSTEM = Actor.system("controller")
         const val CRASH_LOOP_PAUSED = "group.crash-loop-paused"
         const val SAVE_FAILED = "group.save-failed"
     }

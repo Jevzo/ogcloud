@@ -11,6 +11,8 @@ import org.junit.jupiter.api.Test
 import java.net.InetSocketAddress
 import java.nio.file.Path
 import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 
 class ForwardingTest {
@@ -19,7 +21,13 @@ class ForwardingTest {
     private val warnings = mutableListOf<String>()
     private val refusal = Component.literal("Join through the network's address.")
     private val gate =
-        HandshakeGate(ForwardingTokens(Path.of("tokens"), Clock.systemUTC()) { "known\n" }, refusal, warnings::add)
+        HandshakeGate(
+            ForwardingTokens(Path.of("tokens"), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)) {
+                "known\n"
+            },
+            refusal,
+            warnings::add,
+        )
     private val proxy = InetSocketAddress("10.42.0.7", 41234)
 
     private fun handshake(token: String) =

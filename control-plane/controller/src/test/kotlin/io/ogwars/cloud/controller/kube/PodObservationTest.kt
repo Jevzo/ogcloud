@@ -177,10 +177,10 @@ class PodObservationTest {
             .withPhase(phase)
             .withPodIP(ip)
             .withContainerStatuses(
-                ContainerStatusBuilder().withName(PodSpecBuilder.SERVER_CONTAINER).withState(state).build(),
+                ContainerStatusBuilder().withName(PodLayout.SERVER_CONTAINER).withState(state).build(),
             ).withInitContainerStatuses(
-                ContainerStatusBuilder().withName(PodSpecBuilder.LOADER_CONTAINER).withState(loader).build(),
-                ContainerStatusBuilder().withName(PodSpecBuilder.AGENT_CONTAINER).withState(agent).build(),
+                ContainerStatusBuilder().withName(PodLayout.LOADER_CONTAINER).withState(loader).build(),
+                ContainerStatusBuilder().withName(PodLayout.AGENT_CONTAINER).withState(agent).build(),
             ).endStatus()
             .build()
     }

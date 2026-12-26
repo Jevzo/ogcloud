@@ -255,7 +255,7 @@ const (
 	NodeType_NODE_TYPE_UNSPECIFIED NodeType = 0
 	NodeType_NODE_TYPE_PROXY       NodeType = 1
 	NodeType_NODE_TYPE_BACKEND     NodeType = 2
-	// The template push agent sidecar of a backend pod.
+	// The template push agent, a sidecar of every game pod (D-0120).
 	NodeType_NODE_TYPE_TEMPLATE_AGENT NodeType = 3
 )
 
@@ -305,10 +305,10 @@ func (NodeType) EnumDescriptor() ([]byte, []int) {
 // Every event carries its metadata as field 1.
 type EventMetadata struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// UUIDv7 of this event (D-0064); consumers use it to drop duplicates.
+	// UUIDv7 of this event (D-0064), named when a consumer gives it up.
 	EventId    string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
 	OccurredAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
-	// Service that published the event: api, controller, gateway or loadbalancer.
+	// Service that published the event: api, controller or gateway.
 	Producer string `protobuf:"bytes,3,opt,name=producer,proto3" json:"producer,omitempty"`
 	// Who caused it: a web user, an OAuth client or a player, for the audit trail.
 	Actor         *Actor `protobuf:"bytes,4,opt,name=actor,proto3" json:"actor,omitempty"`

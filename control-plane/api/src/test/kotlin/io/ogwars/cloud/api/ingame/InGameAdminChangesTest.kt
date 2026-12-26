@@ -14,6 +14,7 @@ import io.ogwars.cloud.domain.audit.ActorType
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.permission.PlayerRank
+import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.NetworkSettingsStore
@@ -52,11 +53,11 @@ class InGameAdminChangesTest(
         groups.create(group(id = lobby))
         val player = UUID.randomUUID()
         val forever = UUID.randomUUID()
-        players.recordSeen(player, "Steve", Instant.now(), PlayerRank(player, DEFAULT_GROUP, null))
+        players.recordSeen(player, "Steve", T0, PlayerRank(player, DEFAULT_GROUP, null))
         players.recordSeen(
             forever,
             "Alex",
-            Instant.now(),
+            T0,
             PlayerRank(forever, DEFAULT_GROUP, Instant.now().plus(Duration.ofDays(1))),
         )
         val sent = Instant.now()

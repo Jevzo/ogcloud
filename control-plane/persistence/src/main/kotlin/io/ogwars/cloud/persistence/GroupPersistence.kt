@@ -163,7 +163,7 @@ class JdbcGroupStore(
     override fun findDeleted(): List<DeletedGroup> =
         records.findAllDeleted().map {
             DeletedGroup(
-                toDomain(it),
+                revisioned(it),
                 it.deletedAt ?: error("unreachable: the query selects deleted groups"),
             )
         }

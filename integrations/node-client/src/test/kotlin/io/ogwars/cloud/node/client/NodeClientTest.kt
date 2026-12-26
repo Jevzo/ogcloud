@@ -24,6 +24,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.LinkedBlockingQueue
@@ -77,9 +79,9 @@ class NodeClientTest {
 
     private val client =
         NodeClient(
-            NodeSettings("unused", tokenFile, Path.of("unused"), NodeType.NODE_TYPE_BACKEND, "2.0.0", listOf("npc")),
+            NodeSettings("unused", tokenFile, Path.of("unused"), NodeType.NODE_TYPE_BACKEND, "2.0.0"),
             gateway.channel,
-            TokenCredentials(tokenFile, Clock.systemUTC()),
+            TokenCredentials(tokenFile, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)),
             listener,
             scheduler,
             { "r-${ids.incrementAndGet()}" },
@@ -107,7 +109,6 @@ class NodeClientTest {
         val hello = session.requests.first().hello
         hello.nodeType shouldBe NodeType.NODE_TYPE_BACKEND
         hello.integrationVersion shouldBe "2.0.0"
-        hello.capabilitiesList shouldBe listOf("npc")
         session.authorization shouldBe "Bearer pod-token"
     }
 
@@ -233,9 +234,9 @@ class NodeClientTest {
     fun `a listener that throws costs only its message, not the session`() {
         val failing =
             NodeClient(
-                NodeSettings("unused", tokenFile, Path.of("unused"), NodeType.NODE_TYPE_BACKEND, "2.0.0", listOf()),
+                NodeSettings("unused", tokenFile, Path.of("unused"), NodeType.NODE_TYPE_BACKEND, "2.0.0"),
                 gateway.channel,
-                TokenCredentials(tokenFile, Clock.systemUTC()),
+                TokenCredentials(tokenFile, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)),
                 object : SessionListener by listener {
                     override fun deliver(delivery: Delivery) = error("bad delivery")
 

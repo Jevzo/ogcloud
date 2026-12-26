@@ -1,7 +1,6 @@
 import { Check } from "lucide-react";
 import {
   Checkbox as CheckboxPrimitive,
-  RadioGroup as RadioPrimitive,
   Switch as SwitchPrimitive,
 } from "radix-ui";
 import type { ComponentProps, ReactNode } from "react";
@@ -76,62 +75,5 @@ export function Checkbox({
       </CheckboxPrimitive.Root>
       <Labelled id={id} label={label} description={description} />
     </div>
-  );
-}
-
-export interface RadioOption<T extends string> {
-  value: T;
-  label: ReactNode;
-  description?: ReactNode;
-}
-
-interface RadioGroupProps<T extends string> {
-  legend: ReactNode;
-  options: readonly RadioOption<T>[];
-  value: T;
-  onValueChange: (value: T) => void;
-  className?: string;
-}
-
-export function RadioGroup<T extends string>({
-  legend,
-  options,
-  value,
-  onValueChange,
-  className,
-}: RadioGroupProps<T>) {
-  const id = useId();
-  return (
-    <fieldset className={cn("flex flex-col gap-2", className)}>
-      <legend className="mb-2 font-label">{legend}</legend>
-      <RadioPrimitive.Root
-        value={value}
-        onValueChange={(next) => onValueChange(next as T)}
-        className="flex flex-col gap-2"
-      >
-        {options.map((option) => (
-          <div key={option.value} className="flex items-start gap-2.5">
-            <RadioPrimitive.Item
-              id={`${id}-${option.value}`}
-              value={option.value}
-              className="relative mt-0.5 size-4 shrink-0 cursor-pointer rounded-full border border-border-control bg-surface after:absolute after:-inset-1.25 data-[state=checked]:border-5 data-[state=checked]:border-accent"
-            />
-            <span className="flex flex-col">
-              <label
-                htmlFor={`${id}-${option.value}`}
-                className="cursor-pointer"
-              >
-                {option.label}
-              </label>
-              {option.description === undefined ? null : (
-                <span className="text-meta text-text-3">
-                  {option.description}
-                </span>
-              )}
-            </span>
-          </div>
-        ))}
-      </RadioPrimitive.Root>
-    </fieldset>
   );
 }

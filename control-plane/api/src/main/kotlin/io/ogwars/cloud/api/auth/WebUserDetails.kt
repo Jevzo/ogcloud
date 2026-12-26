@@ -21,8 +21,7 @@ class WebUserDetails(
         val user = find(login) ?: throw UsernameNotFoundException("No user '$login'")
         return User
             .withUsername(user.id.toString())
-            // Passkey-only accounts get a hash no password matches.
-            .password(user.passwordHash ?: Passwords.NO_PASSWORD)
+            .password(user.passwordHash)
             .disabled(!user.enabled)
             .build()
     }

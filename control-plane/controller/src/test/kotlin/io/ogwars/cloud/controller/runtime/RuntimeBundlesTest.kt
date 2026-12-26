@@ -4,6 +4,7 @@ import io.ogwars.cloud.contracts.internal.v1.RuntimeBundle
 import io.ogwars.cloud.controller.TestValkey
 import io.ogwars.cloud.controller.config.BedrockProperties
 import io.ogwars.cloud.controller.config.RuntimeProperties
+import io.ogwars.cloud.controller.kube.PodLayout
 import io.ogwars.cloud.controller.lifecycle.LifecycleFixture
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
@@ -185,6 +186,20 @@ class RuntimeBundlesTest {
             .map { it.path } shouldContainExactlyInAnyOrder left
     }
 
+    @Test
+    fun `a profile OgCloud no longer has leaves neither records nor a manifest`() {
+        bundles.runOnce()
+        val old = artifacts.findByProfile("velocity").first().copy(profileId = "velocity-4.3.0")
+        artifacts.save(old)
+        readModels.put(ReadModelKind.RUNTIME_BUNDLE, "velocity-4.3.0", ByteArray(0))
+
+        bundles.runOnce()
+
+        artifacts.profileIds() shouldBe setOf("velocity")
+        readModels.get(ReadModelKind.RUNTIME_BUNDLE, "velocity-4.3.0") shouldBe null
+        (readModels.get(ReadModelKind.RUNTIME_BUNDLE, "velocity") == null) shouldBe false
+    }
+
     // A running rollout has replaced servers already, and those got the bundle from before the second change.
     @Test
     fun `a bundle that changes again while its rollout runs gets another rollout`() {
@@ -264,7 +279,7 @@ class RuntimeBundlesTest {
         toml shouldContain "login-ratelimit = 0"
         // On by default, it lets any backend kick and move anyone (D-0294).
         toml shouldContain "bungee-plugin-message-channel = false"
-        toml shouldContain "forwarding-secret-file = \"${GeneratedConfigs.FORWARDING_SECRET_FILE}\""
+        toml shouldContain "forwarding-secret-file = \"${PodLayout.FORWARDING_SECRET_FILE}\""
         GeneratedConfigs.viaVersionConfig() shouldContain "block-protocols: [\"<47\"]"
     }
 
@@ -275,8 +290,8 @@ class RuntimeBundlesTest {
     }
 
     @Test
-    fun `a sync that failed before the bucket existed is retried within a minute`() {
-        // Pods wait for their bundle; on a fresh cluster the first sync may run before object storage is ready.
+    fun `bundles are synced every minute`() {
+        // Pods wait for their bundle, and on a fresh cluster the first sync may run before object storage is ready.
         RuntimeProperties().syncInterval shouldBe Duration.ofMinutes(1)
     }
 

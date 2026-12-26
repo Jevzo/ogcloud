@@ -32,7 +32,7 @@ func TestHandshakesAreParsed(t *testing.T) {
 	}
 	handshake, err := parseHandshake(payload)
 
-	if err != nil || handshake != (Handshake{Protocol: 777, Host: "play.ogwars.io", Port: 25565, NextState: nextLogin}) {
+	if err != nil || handshake != (Handshake{Protocol: 777, NextState: nextLogin}) {
 		t.Errorf("handshake = %+v, %v", handshake, err)
 	}
 	if !bytes.Equal(forwarded, raw) {
@@ -91,9 +91,9 @@ func FuzzHandshakeParsing(f *testing.F) {
 		if len(forwarded) > len(raw) || !bytes.Equal(forwarded, raw[:len(forwarded)]) {
 			t.Fatalf("forwarded bytes %x are not a prefix of %x", forwarded, raw)
 		}
-		handshake, err := parseHandshake(payload)
-		if err == nil && len(handshake.Host) > maxHostBytes {
-			t.Fatalf("host of %d bytes accepted", len(handshake.Host))
+		longest := maxHostBytes + portBytes + 3*maxVarIntBytes
+		if _, err := parseHandshake(payload); err == nil && len(payload) > longest {
+			t.Fatalf("handshake of %d bytes accepted", len(payload))
 		}
 	})
 }

@@ -30,7 +30,7 @@ object PodRecovery {
                 is PodObservation.Started -> {
                     val startedAt = PodObservation.startedAt(pod) ?: now
                     Server(id, groupId, type, profileId, ServerState.STARTING, now, startedAt = startedAt)
-                        .copy(host = observation.host, port = PodSpecBuilder.MINECRAFT_PORT)
+                        .copy(host = observation.host, port = PodLayout.MINECRAFT_PORT)
                 }
 
                 is PodObservation.Ended -> {

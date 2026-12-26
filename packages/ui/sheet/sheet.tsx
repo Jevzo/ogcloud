@@ -32,13 +32,11 @@ import {
   Input,
   KpiTile,
   Meter,
-  MultiSelect,
   minecraftColours,
   NametagPreview,
   Note,
   PageHeader,
   PreviewFrame,
-  RadioGroup,
   SaveBar,
   Segmented,
   Select,
@@ -195,16 +193,6 @@ const GROUPS = [
   { value: "smp", label: "smp", hint: "Static" },
   { value: "build", label: "build", hint: "Static" },
 ] as const;
-
-const SCOPES = [
-  "servers:read",
-  "servers:command",
-  "groups:read",
-  "groups:write",
-  "players:read",
-  "players:write",
-  "privacy:export",
-].map((scope) => ({ value: scope, label: scope }));
 
 function hex(channels: number[]): string {
   return `#${channels.map((c) => Math.round(c).toString(16).padStart(2, "0")).join("")}`;
@@ -424,9 +412,6 @@ function Buttons() {
 }
 
 function Fields() {
-  const [routing, setRouting] = useState<
-    "least" | "most" | "balanced" | "round"
-  >("least");
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))] gap-5">
       <Card>
@@ -471,33 +456,6 @@ function Fields() {
             label="Tablist"
             description="Show the header and footer on every proxy."
           />
-          <RadioGroup
-            legend="Routing"
-            value={routing}
-            onValueChange={setRouting}
-            options={[
-              {
-                value: "least",
-                label: "Least filled",
-                description: "Spread players across servers",
-              },
-              {
-                value: "most",
-                label: "Most filled",
-                description: "Fill one server before the next",
-              },
-              {
-                value: "balanced",
-                label: "Balanced",
-                description: "Least filled within the busiest half",
-              },
-              {
-                value: "round",
-                label: "Round robin",
-                description: "Each server in turn",
-              },
-            ]}
-          />
           <Checkbox label="Require a linked Minecraft account" defaultChecked />
           <TimeRange />
         </div>
@@ -509,11 +467,6 @@ function Fields() {
 function Pickers() {
   const [defaultGroup, setDefaultGroup] = useState<string>("lobby");
   const [target, setTarget] = useState<string | undefined>("bedwars");
-  const [scopes, setScopes] = useState<string[]>([
-    "servers:read",
-    "servers:command",
-    "groups:read",
-  ]);
   const [expires, setExpires] = useState<Date | null>(
     new Date("2026-11-18T18:00:00"),
   );
@@ -539,18 +492,6 @@ function Pickers() {
                 value={target}
                 onValueChange={setTarget}
                 placeholder="Choose a group"
-              />
-            )}
-          </Field>
-          <Field label="Scopes">
-            {(control) => (
-              <MultiSelect
-                {...control}
-                mono
-                options={SCOPES}
-                values={scopes}
-                onValuesChange={setScopes}
-                placeholder="Add scopes"
               />
             )}
           </Field>

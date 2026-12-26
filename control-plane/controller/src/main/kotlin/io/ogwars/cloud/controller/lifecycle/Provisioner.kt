@@ -1,11 +1,11 @@
 package io.ogwars.cloud.controller.lifecycle
 
+import io.ogwars.cloud.controller.CONTROLLER
 import io.ogwars.cloud.controller.config.LifecycleProperties
 import io.ogwars.cloud.controller.kube.PodGateway
 import io.ogwars.cloud.controller.kube.PodRefusedException
 import io.ogwars.cloud.controller.kube.PodSpecBuilder
 import io.ogwars.cloud.controller.leader.LeaderLoop
-import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.crashloop.CrashLoopStatus
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
@@ -98,7 +98,7 @@ class Provisioner(
         group: Group?,
     ): Boolean {
         if (group == null) {
-            lifecycle.stopNow(server.id, SYSTEM, "group ${server.groupId} no longer exists")
+            lifecycle.stopNow(server.id, CONTROLLER, "group ${server.groupId} no longer exists")
             return false
         }
         // Backing-off and paused groups keep their requests; the deadline sweeper ends ones that wait too long.
@@ -151,7 +151,6 @@ class Provisioner(
     }
 
     private companion object {
-        val SYSTEM = Actor.system("controller")
         val OLDEST_FIRST = compareBy<Server>({ it.stateSince }, { it.id })
     }
 }

@@ -1,11 +1,12 @@
-import { kebab } from "./names.ts";
+import { kebab, sizedSpacings } from "./names.ts";
 import {
-  buttonHeights,
+  containers,
   effects,
   fonts,
   fontWeights,
   layout,
   motion,
+  namedSpacings,
   radius,
   sizes,
   type Theme,
@@ -122,18 +123,12 @@ function staticTheme(): Declaration[] {
       ],
     ),
     ["--spacing", px(layout.spacingUnit)],
-    ["--spacing-button-sm", px(buttonHeights.sm)],
-    ["--spacing-button-lg", px(buttonHeights.lg)],
-    ["--spacing-sidebar", px(layout.sidebarWidth)],
-    ["--spacing-header", px(layout.headerHeight)],
-    ["--container-branded", px(layout.brandedWidth)],
-    ["--container-setup", px(layout.setupWidth)],
-    ["--container-colour-picker", px(layout.colourPickerWidth)],
-    ["--container-aside-min", px(layout.asideMinWidth)],
-    ["--container-drawer", px(layout.drawerWidth)],
-    ["--container-side-min", px(layout.sideMinWidth)],
-    ["--container-number-field", px(layout.numberFieldWidth)],
-    ["--container-toast", px(layout.toastMaxWidth)],
+    ...Object.entries(namedSpacings).map(
+      ([name, size]): Declaration => [`--spacing-${kebab(name)}`, px(size)],
+    ),
+    ...Object.entries(containers).map(
+      ([name, width]): Declaration => [`--container-${kebab(name)}`, px(width)],
+    ),
   ];
 }
 
@@ -149,9 +144,9 @@ function inlineTheme(theme: Theme): Declaration[] {
     ...Object.keys(theme.shadows).map(
       (key): Declaration => [`--shadow-${key}`, `var(--og-shadow-${key})`],
     ),
-    ["--spacing-row", "var(--og-row-height)"],
-    ["--spacing-control", "var(--og-control-height)"],
-    ["--spacing-nav-item", "var(--og-nav-item-height)"],
+    ...sizedSpacings.map(
+      (name): Declaration => [`--spacing-${name}`, `var(--og-${name}-height)`],
+    ),
     ["--text-table", "var(--og-table-font-size)"],
     ["--text-table--line-height", "var(--og-table-line-height)"],
   ];
@@ -165,6 +160,7 @@ function fixedDeclarations(): Declaration[] {
     ["--og-exit-ratio", String(motion.exitRatio)],
     ["--og-duration-shimmer", `${motion.shimmerMs}ms`],
     ["--og-duration-flash", `${motion.flashMs}ms`],
+    ["--og-duration-spin", `${motion.spinMs}ms`],
     ["--og-glass-opacity", `${effects.glass.opacity * 100}%`],
     ["--og-glass-blur", px(effects.glass.blurPx)],
     ["--og-glass-saturate", String(effects.glass.saturate)],

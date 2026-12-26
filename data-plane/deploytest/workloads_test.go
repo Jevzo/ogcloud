@@ -163,12 +163,12 @@ func TestWorkloadsWithSeveralPodsHaveADisruptionBudget(t *testing.T) {
 				labels, _ := get(workload, "spec", "template", "metadata", "labels").(map[string]any)
 				covered := false
 				for _, budget := range budgets {
-					selector := get(budget, "spec", "selector", "matchLabels")
+					selector := get(budget, "spec", "selector")
 					stringLabels := map[string]string{}
 					for key, value := range labels {
 						stringLabels[key], _ = value.(string)
 					}
-					covered = covered || (labelsMatch(selector, stringLabels) && get(budget, "spec", "maxUnavailable") == 1)
+					covered = covered || (selects(t, selector, stringLabels) && get(budget, "spec", "maxUnavailable") == 1)
 				}
 				if !covered {
 					t.Errorf("%s %s runs %d pods without a budget of one", workload.kind(), workload.name(), replicas)
@@ -286,8 +286,6 @@ func TestProxiesAreOnlineUnlessTheDevProfileTurnsItOff(t *testing.T) {
 	}
 }
 
-// fabric8's leader election reads, creates and patches its Lease (D-0007); without patch no replica ever leads, and
-// no leader loop runs.
 // The controller's RBAC allows each call it makes; a missing verb fails at run time only. It patches a game pod's
 // safe-to-evict annotation when its players come or go (D-0047), and fabric8's leader election patches its Lease.
 func TestTheControllerMayMakeEveryCallItMakes(t *testing.T) {

@@ -2,11 +2,12 @@ import {
   Bold,
   Braces,
   Italic,
+  type LucideIcon,
   Palette,
   Strikethrough,
   Underline,
 } from "lucide-react";
-import { Popover as PopoverPrimitive } from "radix-ui";
+import { Popover as PopoverPrimitive, Toolbar } from "radix-ui";
 import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../components/button.tsx";
@@ -86,6 +87,13 @@ function pieces(source: string, problems: readonly TextProblem[]): Piece[] {
   });
 }
 
+const DECORATIONS = [
+  ["bold", Bold],
+  ["italic", Italic],
+  ["underlined", Underline],
+  ["strikethrough", Strikethrough],
+] as const satisfies readonly (readonly [string, LucideIcon])[];
+
 const PIECE_LOOK: Record<Piece["kind"], string> = {
   plain: "",
   tag: "text-accent",
@@ -138,16 +146,18 @@ export function TagTextField({
 
   return (
     <div data-skeleton="" className={cn(controlFrame, "overflow-hidden")}>
-      <div
-        role="toolbar"
+      {/* One stop for the Tab key; the arrow keys move between its buttons. A read-only form has nothing to format. */}
+      <Toolbar.Root
         aria-label={t("tagText.formatting")}
-        className="flex items-center gap-0.5 border-border-subtle border-b bg-surface-2 p-1"
+        className="flex items-center gap-0.5 border-border-subtle border-b bg-surface-2 p-1 in-data-readonly:hidden"
       >
         <PopoverPrimitive.Root open={colourOpen} onOpenChange={setColourOpen}>
           <PopoverPrimitive.Trigger asChild>
-            <Button kind="ghost" size="sm" icon={Palette} iconOnly>
-              {t("tagText.colour")}
-            </Button>
+            <Toolbar.Button asChild>
+              <Button kind="ghost" size="sm" icon={Palette} iconOnly>
+                {t("tagText.colour")}
+              </Button>
+            </Toolbar.Button>
           </PopoverPrimitive.Trigger>
           <PopoverPrimitive.Portal>
             <PopoverPrimitive.Content
@@ -166,42 +176,13 @@ export function TagTextField({
             </PopoverPrimitive.Content>
           </PopoverPrimitive.Portal>
         </PopoverPrimitive.Root>
-        <Button
-          kind="ghost"
-          size="sm"
-          icon={Bold}
-          iconOnly
-          onClick={() => wrap("bold")}
-        >
-          {t("tagText.bold")}
-        </Button>
-        <Button
-          kind="ghost"
-          size="sm"
-          icon={Italic}
-          iconOnly
-          onClick={() => wrap("italic")}
-        >
-          {t("tagText.italic")}
-        </Button>
-        <Button
-          kind="ghost"
-          size="sm"
-          icon={Underline}
-          iconOnly
-          onClick={() => wrap("underlined")}
-        >
-          {t("tagText.underlined")}
-        </Button>
-        <Button
-          kind="ghost"
-          size="sm"
-          icon={Strikethrough}
-          iconOnly
-          onClick={() => wrap("strikethrough")}
-        >
-          {t("tagText.strikethrough")}
-        </Button>
+        {DECORATIONS.map(([tag, icon]) => (
+          <Toolbar.Button asChild key={tag} onClick={() => wrap(tag)}>
+            <Button kind="ghost" size="sm" icon={icon} iconOnly>
+              {t(`tagText.${tag}`)}
+            </Button>
+          </Toolbar.Button>
+        ))}
         <span className="flex-1" />
         {placeholders.length === 0 ? null : (
           <Menu
@@ -213,13 +194,15 @@ export function TagTextField({
               })),
             ]}
             trigger={
-              <Button kind="ghost" size="sm" icon={Braces}>
-                {t("tagText.placeholder")}
-              </Button>
+              <Toolbar.Button asChild>
+                <Button kind="ghost" size="sm" icon={Braces}>
+                  {t("tagText.placeholder")}
+                </Button>
+              </Toolbar.Button>
             }
           />
         )}
-      </div>
+      </Toolbar.Root>
       <div className="relative font-mono text-mono leading-[1.6]">
         <Highlight value={value} problems={problems} />
         {/* Its text is see-through over the highlighted copy, and so is its selection, or selected text would vanish. */}

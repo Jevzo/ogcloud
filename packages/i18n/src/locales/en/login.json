@@ -8,6 +8,7 @@
     "description": "Manage your network's servers, players and settings.",
     "error": "That username and password do not match.",
     "expired": "This page was open for too long. Sign in again.",
+    "limited": "Too many sign-ins from your connection. Wait a minute, then try again.",
     "passkey": "Sign in with a passkey",
     "password": "Password",
     "submit": "Sign in",
@@ -26,6 +27,7 @@
     "failed": "Registering the passkey failed: {{detail}}",
     "label": "Passkey name",
     "labelHint": "So you can tell it apart later, for example Work laptop.",
+    "limited": "Too many tries from your connection. Wait a minute, then try again.",
     "passkey": "Passkey",
     "passkeyDescription": "Your device's fingerprint, face or PIN, or a security key.",
     "register": "Register passkey",
@@ -51,6 +53,7 @@
     "description": "Open your authenticator app and enter the code it shows for OgCloud.",
     "error": "That code did not work. Enter the one your app shows now.",
     "expired": "This page was open for too long. Enter the code your app shows now.",
+    "limited": "Too many tries from your connection. Wait a minute, then enter the code your app shows.",
     "submit": "Continue",
     "title": "Enter your code",
     "wait": "Too many wrong codes. Wait a minute, then enter the one your app shows."

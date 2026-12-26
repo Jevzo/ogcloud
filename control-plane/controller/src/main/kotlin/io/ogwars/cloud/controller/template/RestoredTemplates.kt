@@ -36,7 +36,7 @@ class RestoredTemplates(
     override fun runOnce() {
         if (objects.head(TemplateKeys.RESTORED_MARK) == null) return
         // The rows first: an archive is stored before its row, so whatever is registered meanwhile is never missing here.
-        val all = groups.findAll().map { it.value } + groups.findDeleted().map { it.group }
+        val all = (groups.findAll() + groups.findDeleted().map { it.group }).map { it.value }
         val named = all.associateWith { templates.findByGroup(it.id) }
         val stored = objects.list(TemplateKeys.PREFIX).mapTo(HashSet()) { it.key }
         val affected = named.filter { (group, its) -> goBack(group, its.partition { it.objectKey in stored }) }.keys

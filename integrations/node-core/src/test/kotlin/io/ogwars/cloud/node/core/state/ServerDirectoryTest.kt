@@ -69,7 +69,6 @@ class ServerDirectoryTest {
 
         events shouldContainExactly listOf("+a", "+d")
         directory["d"]?.draining shouldBe true
-        directory.find("LOBBY-A")?.id shouldBe "a"
     }
 
     @Test

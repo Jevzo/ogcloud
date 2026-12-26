@@ -1,4 +1,4 @@
-import type { AuditEntryView, LogAuditParams } from "@ogcloud/api-client";
+import type { AuditEntryView } from "@ogcloud/api-client";
 import {
   getLogAuditQueryKey,
   useLogAuditHook,
@@ -19,48 +19,36 @@ import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
 import { useActionName, useActionOptions } from "../../audit-action.ts";
 import { agoColumn, monoColumn } from "../../columns.tsx";
-import { TYPING_PAUSE_MS, useDebounced } from "../../debounce.ts";
 import { DetailRow, Details } from "../../details.tsx";
 import { loadFailure } from "../../errors.ts";
 import { useHeld } from "../../held.ts";
+import { useListFilters } from "../../list-filters.ts";
 import { ListCard } from "../../list-page.tsx";
 import { LoadMore } from "../../load-more.tsx";
-import { PAGE_SIZE, usePaged } from "../../paged.ts";
+import { usePaged } from "../../paged.ts";
 import { placeholderAudit } from "../../placeholders.ts";
 
 const columns = columnsFor<AuditEntryView>();
 
-interface Filters {
-  actor: string;
-  action: string;
-  targetType: string;
-  targetId: string;
-}
-
-const NO_FILTERS: Filters = {
-  actor: "",
-  action: "",
-  targetType: "",
-  targetId: "",
+// Only as the page writes them: `Date.parse` also takes what the API refuses.
+const isTime = (value: string) => {
+  const at = new Date(value);
+  return !Number.isNaN(at.getTime()) && at.toISOString() === value;
 };
 
-/** Only the filters that are set, as the API takes them (D-0213). */
-function paramsOf(
-  filters: Filters,
-  from: Date | null,
-  until: Date | null,
-): LogAuditParams {
-  const text = Object.fromEntries(
-    Object.entries(filters)
-      .map(([key, value]) => [key, value.trim()] as const)
-      .filter(([, value]) => value !== ""),
-  );
-  return {
-    ...text,
-    ...(from === null ? {} : { from: from.toISOString() }),
-    ...(until === null ? {} : { until: until.toISOString() }),
-  };
-}
+/** Named as the API takes them (D-0213); the times in ISO 8601. */
+export const AUDIT_FILTERS = {
+  rest: {
+    actor: "",
+    action: "",
+    targetType: "",
+    targetId: "",
+    from: "",
+    until: "",
+  },
+  takes: { from: isTime, until: isTime },
+};
+type AuditFilter = keyof typeof AUDIT_FILTERS.rest;
 
 /** Every change made through the API or in game, newest first, narrowed by who, what, which and when. */
 export function AuditTab() {
@@ -68,55 +56,34 @@ export function AuditTab() {
   const fetchAudit = useLogAuditHook();
   const nameOf = useActionName();
   const actions = useActionOptions();
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
-  const [from, setFrom] = useState<Date | null>(null);
-  const [until, setUntil] = useState<Date | null>(null);
-  const settled = useDebounced(filters, TYPING_PAUSE_MS);
-  const params = paramsOf(settled, from, until);
-  const audit = usePaged(
-    getLogAuditQueryKey(params),
-    async (cursor) =>
-      (
-        await fetchAudit({
-          ...params,
-          limit: PAGE_SIZE,
-          ...(cursor === undefined ? {} : { cursor }),
-        })
-      ).data,
+  const { filters, settled, set, active, clear } =
+    useListFilters(AUDIT_FILTERS);
+  const audit = usePaged(getLogAuditQueryKey(settled), (page) =>
+    fetchAudit({ ...settled, ...page }),
   );
-  const set = (key: keyof Filters) => (value: string) =>
-    setFilters((current) => ({ ...current, [key]: value }));
   const [opened, setOpened] = useState<AuditEntryView | null>(null);
   // The six share the row, so they fit on one line from the smallest layout up.
-  const textFilter = (key: keyof Filters, grow: string) => (
+  const textFilter = (key: AuditFilter, grow: string) => (
     <Input
       mono
       className={`min-w-0 basis-0 ${grow}`}
       aria-label={t(`activity.audit.filter.${key}`)}
       placeholder={t(`activity.audit.filter.${key}`)}
       value={filters[key]}
-      onChange={(event) => set(key)(event.target.value)}
+      onChange={(event) => set(key, event.target.value)}
     />
   );
-  const timeFilter = (
-    key: "from" | "until",
-    value: Date | null,
-    change: (value: Date | null) => void,
-  ) => (
+  const timeFilter = (key: "from" | "until") => (
     <DateTimePicker
       className="min-w-0 flex-1 basis-0"
       aria-label={t(`activity.audit.filter.${key}`)}
       placeholder={t(`activity.audit.filter.${key}`)}
-      value={value}
-      onChange={change}
+      value={filters[key] === "" ? null : new Date(filters[key])}
+      onChange={(time) => set(key, time?.toISOString() ?? "")}
       now={new Date()}
       past
     />
   );
-  const filtered =
-    Object.values(filters).some((value) => value.trim() !== "") ||
-    from !== null ||
-    until !== null;
 
   const auditColumns = useMemo(
     () =>
@@ -151,31 +118,21 @@ export function AuditTab() {
 
   return (
     <div className="flex min-h-0 flex-col gap-6">
-      <FilterBar
-        onClear={
-          filtered
-            ? () => {
-                setFilters(NO_FILTERS);
-                setFrom(null);
-                setUntil(null);
-              }
-            : undefined
-        }
-      >
+      <FilterBar onClear={active ? clear : undefined}>
         {textFilter("actor", "flex-1")}
         <div className="min-w-0 flex-[1.5] basis-0">
           <Combobox
             aria-label={t("activity.audit.filter.action")}
             options={actions}
             value={filters.action === "" ? undefined : filters.action}
-            onValueChange={set("action")}
+            onValueChange={(action) => set("action", action)}
             placeholder={t("activity.audit.filter.action")}
           />
         </div>
         {textFilter("targetType", "flex-1")}
         {textFilter("targetId", "flex-1")}
-        {timeFilter("from", from, setFrom)}
-        {timeFilter("until", until, setUntil)}
+        {timeFilter("from")}
+        {timeFilter("until")}
       </FilterBar>
       <ListCard>
         <DataTable
@@ -186,6 +143,7 @@ export function AuditTab() {
           getRowId={(entry) => entry.id}
           placeholder={placeholderAudit}
           loading={audit.pending}
+          partial={audit.hasMore}
           onRowOpen={setOpened}
           fills
           empty={

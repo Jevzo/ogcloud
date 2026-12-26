@@ -20,7 +20,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { RECORD_LINK } from "../../columns.tsx";
 import { useDeleteAction } from "../../delete-action.tsx";
-import { DetailFallback } from "../../detail-fallback.tsx";
+import { DetailPage } from "../../detail-page.tsx";
 import { EditorForm, EditorPage, useListSave } from "../../editing.tsx";
 import { loadFailure } from "../../errors.ts";
 import { contractSchema, useSettingsForm } from "../../form.tsx";
@@ -41,35 +41,21 @@ const SettingsForm = contractSchema<{ settings: RoleSettings }>(
 
 /** One role: its name and permissions, edited in place by owners (D-0094); built-in roles are fixed (D-0089). */
 export function RolePage() {
-  const { t } = useTranslation("web");
   const { roleId } = useParams({ from: "/app/roles/$roleId" });
   const roles = useRoleList();
   const role = roles.data?.data.find((candidate) => candidate.id === roleId);
 
-  if (role === undefined && !roles.isPending) {
-    return (
-      <DetailFallback
-        query={roles}
-        missing={roles.isSuccess}
-        icon={KeyRound}
-        goneTitle={t("roles.detail.gone")}
-        goneDescription={t("roles.detail.goneDescription")}
-        failedTitle={t("roles.detail.failed")}
-        back={
-          <Link to="/roles" className="font-label text-accent">
-            {t("roles.detail.back")}
-          </Link>
-        }
-      />
-    );
-  }
   return (
-    <Loading when={role === undefined}>
-      <RoleEditor
-        key={role === undefined ? "loading" : `loaded:${role.id}`}
-        role={role ?? placeholderRole}
-      />
-    </Loading>
+    <DetailPage
+      area="roles"
+      icon={KeyRound}
+      query={roles}
+      subject={role}
+      placeholder={placeholderRole}
+      idOf={({ id }) => id}
+    >
+      {(shown) => <RoleEditor role={shown} />}
+    </DetailPage>
   );
 }
 

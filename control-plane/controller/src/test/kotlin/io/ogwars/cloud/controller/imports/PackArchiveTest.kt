@@ -31,14 +31,15 @@ class PackArchiveTest {
     }
 
     @Test
-    fun `the same files give the same bytes`() {
-        val first = archive()
-        System.setProperty("user.name", System.getProperty("user.name").reversed())
-        try {
-            archive().toList() shouldContainExactly first.toList()
-        } finally {
-            System.setProperty("user.name", System.getProperty("user.name").reversed())
+    fun `nothing in it depends on when or by whom it is written`() {
+        TarArchiveInputStream(GZIPInputStream(archive().inputStream())).use { tar ->
+            generateSequence { tar.nextEntry }.forEach { entry ->
+                entry.lastModifiedDate.time shouldBe 0L
+                listOf(entry.longUserId, entry.longGroupId) shouldBe listOf(0L, 0L)
+                listOf(entry.userName, entry.groupName) shouldBe listOf("", "")
+            }
         }
+        archive().toList() shouldContainExactly archive().toList()
     }
 
     private fun archive(): ByteArray =

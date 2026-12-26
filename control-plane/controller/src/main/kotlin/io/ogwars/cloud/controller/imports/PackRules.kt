@@ -5,6 +5,7 @@ import io.ogwars.cloud.controller.imports.PackIndex.Companion.printable
 import io.ogwars.cloud.controller.runtime.BundlePlan
 import io.ogwars.cloud.domain.runtime.Platform
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
+import io.ogwars.cloud.domain.template.TemplateObjects
 import org.springframework.stereotype.Component
 import java.util.TreeMap
 
@@ -53,7 +54,7 @@ class PackRules(
         val segments = raw.split('/').filterNot { it == "." || it.isEmpty() }
         val unsafe =
             raw.startsWith('/') || '\\' in raw || DRIVE.containsMatchIn(raw) || raw.any(Char::isISOControl) ||
-                ".." in segments || segments.isEmpty() || segments.first().startsWith(STATE_DIRECTORY)
+                ".." in segments || segments.isEmpty() || segments.first().startsWith(TemplateObjects.STATE_DIRECTORY)
         if (unsafe) refuse("The pack writes to '${printable(raw)}', which is not a path below the server")
         // A longer name would stop every server that starts from the template.
         if (raw.length > MAX_PATH || segments.any { it.toByteArray().size > MAX_NAME_BYTES }) {
@@ -131,8 +132,6 @@ class PackRules(
         /** What Linux file systems take for one name. */
         private const val MAX_NAME_BYTES = 255
 
-        /** What the template loader keeps in the server's directory for itself. */
-        private const val STATE_DIRECTORY = ".ogcloud"
         private val DRIVE = Regex("^[A-Za-z]:")
     }
 }

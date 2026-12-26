@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"fmt"
 	"net"
-	"net/netip"
 	"os"
 	"time"
 
@@ -14,7 +13,6 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
-	corev1 "k8s.io/api/core/v1"
 
 	"github.com/jevzo/ogcloud/data-plane/gateway"
 	"github.com/jevzo/ogcloud/data-plane/pkg/config"
@@ -43,17 +41,6 @@ const (
 	queueSize       = 256
 	// Spreads login resolution over every controller replica behind the headless service.
 	controllerServiceConfig = `{"loadBalancingConfig":[{"round_robin":{}}]}`
-)
-
-// tokenReviewer and podLookup are what the authenticator needs to bind a token to a pod (D-0013).
-type (
-	tokenReviewer interface {
-		Review(ctx context.Context, token string, admit func() bool) (kube.Identity, error)
-	}
-	podLookup interface {
-		Pod(name string) (*corev1.Pod, bool)
-		HasAddress(address netip.Addr) bool
-	}
 )
 
 type settings struct {
@@ -100,7 +87,7 @@ func load(env *config.Source) (settings, error) {
 func serve(ctx context.Context, s settings, env service.Env) error {
 	logger := env.Logger
 	s.kafka.Logger, s.valkey.Logger = logger, logger
-	reviewer, pods, err := identities(ctx, s, logger)
+	reviewer, pods, err := identities(ctx, s)
 	if err != nil {
 		return err
 	}

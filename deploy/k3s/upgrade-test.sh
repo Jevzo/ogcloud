@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# The upgrade test (T-0608, D-0172): N-1 is installed on a fresh k3d cluster from a git worktree, seeded with its own
-# suite, then upgraded to this checkout by applying its documents as the next Terraform apply would; the data must
-# survive and the whole end-to-end suite must pass. OGCLOUD_UPGRADE_FROM names N-1 (default: the newest v2 tag before
-# this commit, else origin/v2); one that is this checkout fails unless OGCLOUD_UPGRADE_ALLOW_SAME=true (D-0191).
-# OGCLOUD_K3S_KEEP=true keeps the cluster and the worktree; OGCLOUD_K3S_SKIP_IMAGES=true imports images built before.
+# Installs N-1 (OGCLOUD_UPGRADE_FROM, by default the newest v2 tag before this commit) on k3d from a git worktree, seeds
+# it with its own suite, upgrades it to this checkout and runs the suite (T-0608, D-0172). An N-1 that is this checkout
+# needs OGCLOUD_UPGRADE_ALLOW_SAME=true (D-0191).
 set -euo pipefail
 
 # shellcheck source=deploy/k3s/lib.sh

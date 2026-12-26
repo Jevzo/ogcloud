@@ -1,6 +1,7 @@
 package profiles
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -170,13 +171,14 @@ type fillBuild struct {
 // fillStable is the only Fill channel OgCloud pins (AGENTS §9).
 const fillStable = "STABLE"
 
-// Latest returns the newest STABLE build; Fill lists builds newest first.
+// Latest returns the newest STABLE build.
 func (f FillBuilds) Latest(ctx context.Context, version string, pinned ServerJar) (ServerJar, error) {
 	var builds []fillBuild
 	endpoint := fmt.Sprintf("%s/v3/projects/%s/versions/%s/builds", f.BaseURL, url.PathEscape(f.Project), url.PathEscape(version))
 	if err := f.json(ctx, endpoint, &builds); err != nil {
 		return ServerJar{}, err
 	}
+	slices.SortStableFunc(builds, func(a, b fillBuild) int { return cmp.Compare(b.ID, a.ID) })
 	young := false
 	for _, build := range builds {
 		download, ok := build.Downloads["server:default"]

@@ -56,7 +56,6 @@ for (const theme of THEMES) {
       "combobox",
       page.getByRole("combobox", { name: "Click target" }),
     );
-    await shoot("multiselect", page.getByRole("combobox", { name: "Scopes" }));
     await shoot("date", page.getByRole("button", { name: "Rank expires" }));
     await shoot(
       "tag-colour",

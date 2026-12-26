@@ -8,7 +8,7 @@ import io.ogwars.cloud.contracts.events.v1.NodeBroadcast.UpdateCase
 import io.ogwars.cloud.contracts.events.v1.NpcUpdated
 import io.ogwars.cloud.contracts.events.v1.PermissionGroupUpdated
 import io.ogwars.cloud.contracts.events.v1.PlayerPermissionsUpdated
-import io.ogwars.cloud.domain.audit.Actor
+import io.ogwars.cloud.controller.CONTROLLER
 import io.ogwars.cloud.messaging.EventMetadataFactory
 import io.ogwars.cloud.messaging.EventPublisher
 import io.ogwars.cloud.messaging.KafkaTopics
@@ -55,7 +55,7 @@ class KafkaNodeBroadcasts internal constructor(
         val broadcast =
             NodeBroadcast
                 .newBuilder()
-                .setMetadata(metadata.create(SYSTEM))
+                .setMetadata(metadata.create(CONTROLLER))
                 .setSubjectId(subjectId)
                 .apply(update)
                 .build()
@@ -77,7 +77,6 @@ class KafkaNodeBroadcasts internal constructor(
     private fun NodeBroadcast.key() = subjectId to updateCase
 
     private companion object {
-        val SYSTEM = Actor.system("controller")
         const val RETRY_SECONDS = 5L
     }
 }

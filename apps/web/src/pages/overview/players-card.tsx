@@ -1,4 +1,5 @@
 import type { LoadHistoryView } from "@ogcloud/api-client";
+import { layout } from "@ogcloud/tokens";
 import { Card, Loading, Segmented, TimeSeriesChart } from "@ogcloud/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,13 +8,10 @@ import { useFormat } from "../../format.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { useMediaQuery } from "../../media.ts";
 import { placeholderHistory } from "../../placeholders.ts";
+import { HOUR_MS } from "../../timing.ts";
 
-const HOUR_MS = 3_600_000;
 const RANGES = { "24h": 24, "6h": 6, "1h": 1 } as const;
 type Range = keyof typeof RANGES;
-// Large monitors get a taller chart, so a day of samples does not flatten into a strip (D-0170).
-const CHART_HEIGHT = 180;
-const TALL_CHART_HEIGHT = 280;
 const WIDE_SCREEN = "(min-width: 1920px)";
 
 interface PlayersCardProps {
@@ -30,7 +28,8 @@ export function PlayersCard({ history }: PlayersCardProps) {
   const { t } = useTranslation("web");
   const format = useFormat();
   const [range, setRange] = useState<Range>("24h");
-  const height = useMediaQuery(WIDE_SCREEN) ? TALL_CHART_HEIGHT : CHART_HEIGHT;
+  const height =
+    layout.chartHeights[useMediaQuery(WIDE_SCREEN) ? "tall" : "regular"];
   const now = Date.now();
   const loading = history.data === undefined;
   const from = now - RANGES[range] * HOUR_MS;

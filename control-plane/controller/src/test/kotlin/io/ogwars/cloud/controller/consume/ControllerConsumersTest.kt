@@ -34,6 +34,7 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.testcontainers.kafka.KafkaContainer
+import java.time.Clock
 import java.time.Duration
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
@@ -42,7 +43,7 @@ import kotlin.time.Duration.Companion.seconds
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ControllerConsumersTest {
     private val kafka = KafkaContainer(KAFKA_IMAGE).also { it.start() }
-    private val components = KafkaComponents(KafkaSettings(kafka.bootstrapServers, "controller"))
+    private val components = KafkaComponents(KafkaSettings(kafka.bootstrapServers, "controller"), Clock.systemUTC())
     private val template = components.template()
     private val publisher = EventPublisher(template)
     private val bedwars = group(id = "bedwars")

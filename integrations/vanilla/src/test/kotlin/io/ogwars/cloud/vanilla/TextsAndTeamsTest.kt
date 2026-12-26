@@ -2,7 +2,6 @@ package io.ogwars.cloud.vanilla
 
 import io.ogwars.cloud.node.core.format.TeamChange
 import io.ogwars.cloud.node.core.format.TeamLook
-import io.ogwars.cloud.text.Color
 import io.ogwars.cloud.text.NamedColor
 import io.ogwars.cloud.text.RichText
 import io.kotest.matchers.collections.shouldContainExactly
@@ -27,15 +26,13 @@ class TextsAndTeamsTest {
     }
 
     @Test
-    fun `teams name their members in the nearest named colour, white without one`() {
-        teamColor(Color.Hex(0xff5555)) shouldBe TeamColor.RED
-        teamColor(NamedColor.GOLD) shouldBe TeamColor.GOLD
-        teamColor(null) shouldBe TeamColor.WHITE
+    fun `every named colour is one a team can take`() {
+        NamedColor.entries.forEach { it.toTeamColor().serializedName shouldBe it.tag }
     }
 
     @Test
     fun `a created team carries its look and first member, and members join by name`() {
-        val look = TeamLook(RichText.parseValid("<red>[A] "), Color.Hex(0xff5555))
+        val look = TeamLook(RichText.parseValid("<red>[A] "), NamedColor.RED)
 
         val created = TeamChange.Create("0100admin", look, "Steve").packet()
         created.name shouldBe "0100admin"

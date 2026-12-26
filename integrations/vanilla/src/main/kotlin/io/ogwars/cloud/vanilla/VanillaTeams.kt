@@ -50,6 +50,6 @@ private fun team(
     entry: String? = null,
 ) = PlayerTeam(scratch, name).apply {
     setPlayerPrefix(look.prefix.toMinecraft())
-    setColor(Optional.of(teamColor(look.nameColor)))
+    setColor(Optional.of(look.nameColor.toTeamColor()))
     entry?.let { players.add(it) }
 }

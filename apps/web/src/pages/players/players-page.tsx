@@ -19,24 +19,29 @@ import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
 import { RECORD_LINK } from "../../columns.tsx";
-import { TYPING_PAUSE_MS, useDebounced } from "../../debounce.ts";
 import { DetailRow } from "../../details.tsx";
 import { loadFailure } from "../../errors.ts";
 import { useHeld } from "../../held.ts";
+import { useListFilters } from "../../list-filters.ts";
 import { ListCard, ListPage } from "../../list-page.tsx";
 import { LoadMore } from "../../load-more.tsx";
-import { PAGE_SIZE, usePaged } from "../../paged.ts";
+import { usePaged } from "../../paged.ts";
 import {
   placeholderOnlinePlayer,
   placeholderPlayer,
 } from "../../placeholders.ts";
-import { useServerNames } from "../servers/server-names.ts";
+import { LIVE_REFRESH_MS } from "../../timing.ts";
+import { useServerName } from "../servers/server-names.ts";
 import { type PlayerRef, usePlayerActions } from "./player-actions.tsx";
 import { PlayerDrawer } from "./player-drawer.tsx";
 import { RankCell } from "./rank-cell.tsx";
 
 type View = "online" | "everyone";
-const REFRESH_MS = 10_000;
+
+export const PLAYER_FILTERS = {
+  rest: { view: "online" as View, search: "" },
+  takes: { view: (value: string) => value === "everyone" },
+};
 
 interface Named {
   uuid: string;
@@ -110,6 +115,7 @@ function PlayerTable<T extends Named>({
         actions={(player) => actions.actionsFor(toRef(player))}
         onRowOpen={(row) => setOpened(row.uuid)}
         loading={paged.pending}
+        partial={paged.hasMore}
         fills={fills}
         empty={
           <EmptyState
@@ -135,10 +141,7 @@ function PlayerTable<T extends Named>({
 /** Who is online now, and everyone the network has seen, searchable by name. */
 export function PlayersPage() {
   const { t } = useTranslation("web");
-  const [view, setView] = useState<View>("online");
-  const [search, setSearch] = useState("");
-  // The known players are searched by the API, so it is asked once typing pauses.
-  const settled = useDebounced(search.trim(), TYPING_PAUSE_MS);
+  const { filters, settled, set } = useListFilters(PLAYER_FILTERS);
   const actions = usePlayerActions();
 
   return (
@@ -151,23 +154,23 @@ export function PlayersPage() {
             { value: "online", label: t("players.online") },
             { value: "everyone", label: t("players.everyone") },
           ]}
-          value={view}
-          onValueChange={setView}
+          value={filters.view}
+          onValueChange={(view) => set("view", view)}
         />
         <Input
           className="w-64"
           type="search"
           aria-label={t("players.search")}
           placeholder={t("players.search")}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          value={filters.search}
+          onChange={(event) => set("search", event.target.value)}
         />
       </div>
       <ListCard>
-        {view === "online" ? (
-          <OnlineTable search={settled} actions={actions} />
+        {filters.view === "online" ? (
+          <OnlineTable search={settled.search} actions={actions} />
         ) : (
-          <KnownTable search={settled} actions={actions} />
+          <KnownTable search={settled.search} actions={actions} />
         )}
       </ListCard>
       {actions.dialogs}
@@ -184,7 +187,7 @@ export function OnlineTable({
   server,
   enabled = true,
 }: {
-  search?: string;
+  search?: string | undefined;
   actions: ReturnType<typeof usePlayerActions>;
   /** A server whose players to list; its own column goes, since every row would repeat it. */
   server?: { id: string; proxy: boolean };
@@ -192,7 +195,7 @@ export function OnlineTable({
   enabled?: boolean;
 }) {
   const { t } = useTranslation("web");
-  const servers = useServerNames();
+  const serverName = useServerName();
   const fetchOnline = usePlayerOnlineHook();
   const params = {
     ...(search === "" ? {} : { name: search }),
@@ -200,15 +203,8 @@ export function OnlineTable({
   };
   const online = usePaged(
     getPlayerOnlineQueryKey(params),
-    async (cursor) =>
-      (
-        await fetchOnline({
-          ...params,
-          limit: PAGE_SIZE,
-          ...(cursor === undefined ? {} : { cursor }),
-        })
-      ).data,
-    { refetchInterval: REFRESH_MS, enabled },
+    (page) => fetchOnline({ ...params, ...page }),
+    { refetchInterval: LIVE_REFRESH_MS, enabled },
   );
 
   const columns = useMemo(
@@ -224,14 +220,11 @@ export function OnlineTable({
           : [
               onlineColumns.accessor("session.serverId", {
                 header: () => t("players.columns.server"),
-                cell: (cell) => {
-                  const id = cell.getValue();
-                  return (
-                    <span className="font-mono text-mono text-text-2">
-                      {id == null ? "—" : (servers.get(id) ?? id.slice(0, 8))}
-                    </span>
-                  );
-                },
+                cell: (cell) => (
+                  <span className="font-mono text-mono text-text-2">
+                    {serverName(cell.getValue())}
+                  </span>
+                ),
               }),
             ]),
         ...(server?.proxy
@@ -241,8 +234,7 @@ export function OnlineTable({
                 header: () => t("players.columns.proxy"),
                 cell: (cell) => (
                   <span className="font-mono text-mono text-text-2">
-                    {servers.get(cell.getValue()) ??
-                      cell.getValue().slice(0, 8)}
+                    {serverName(cell.getValue())}
                   </span>
                 ),
               }),
@@ -252,7 +244,7 @@ export function OnlineTable({
           cell: (cell) => <Ago at={cell.getValue()} />,
         }),
       ]),
-    [t, servers, server],
+    [t, serverName, server],
   );
 
   const toRef = (player: OnlinePlayerView): PlayerRef => ({
@@ -264,7 +256,6 @@ export function OnlineTable({
   });
   const empty =
     search !== "" ? "noMatch" : server === undefined ? "online" : "here";
-  const where = (id: string) => servers.get(id) ?? id.slice(0, 8);
 
   return (
     <PlayerTable
@@ -285,14 +276,12 @@ export function OnlineTable({
           </DetailRow>
           <DetailRow label={t("players.columns.server")}>
             <span className="font-mono text-mono">
-              {player.session.serverId == null
-                ? "—"
-                : where(player.session.serverId)}
+              {serverName(player.session.serverId)}
             </span>
           </DetailRow>
           <DetailRow label={t("players.columns.proxy")}>
             <span className="font-mono text-mono">
-              {where(player.session.proxyId)}
+              {serverName(player.session.proxyId)}
             </span>
           </DetailRow>
           <DetailRow label={t("players.columns.connected")}>
@@ -307,10 +296,10 @@ export function OnlineTable({
 const knownColumns = columnsFor<PlayerView>();
 
 function KnownTable({
-  search,
+  search = "",
   actions,
 }: {
-  search: string;
+  search?: string | undefined;
   actions: ReturnType<typeof usePlayerActions>;
 }) {
   const { t } = useTranslation("web");
@@ -318,15 +307,8 @@ function KnownTable({
   const params = search === "" ? {} : { name: search };
   const known = usePaged(
     getPlayerKnownQueryKey(params),
-    async (cursor) =>
-      (
-        await fetchKnown({
-          ...params,
-          limit: PAGE_SIZE,
-          ...(cursor === undefined ? {} : { cursor }),
-        })
-      ).data,
-    { refetchInterval: REFRESH_MS },
+    (page) => fetchKnown({ ...params, ...page }),
+    { refetchInterval: LIVE_REFRESH_MS },
   );
 
   const columns = useMemo(

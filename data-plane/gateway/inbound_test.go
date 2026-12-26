@@ -213,7 +213,7 @@ func TestLivePublishesFromNodesReachKafka(t *testing.T) {
 		t.Fatalf("published %v", published)
 	}
 	message, ok := published[0].event.(*eventsv1.LiveChannelMessage)
-	if !ok || published[0].key != "party" || message.GetSenderServerId() != "s-lobby" || message.GetSenderNodeType() != eventsv1.NodeType_NODE_TYPE_BACKEND {
+	if !ok || published[0].key != "party" || message.GetSenderServerId() != "s-lobby" {
 		t.Errorf("published %+v", published[0])
 	}
 }

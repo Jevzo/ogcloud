@@ -16,6 +16,7 @@ import io.ogwars.cloud.domain.audit.AuditFilter
 import io.ogwars.cloud.domain.job.Job
 import io.ogwars.cloud.domain.job.JobKinds
 import io.ogwars.cloud.domain.job.JobState
+import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.JobStore
 import io.ogwars.cloud.domain.store.WebUserStore
@@ -35,7 +36,6 @@ import org.springframework.test.annotation.DirtiesContext
 import java.io.UncheckedIOException
 import java.net.http.HttpResponse
 import java.time.Duration
-import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
@@ -133,7 +133,7 @@ class LiveEventsTest(
     private fun job(kind: String): UUID {
         val id = UUID.randomUUID()
         jobs.create(
-            Job(id, kind, JobState.RUNNING, emptyMap(), emptyMap(), 0, 1, "", Actor.system("test"), Instant.now()),
+            Job(id, kind, JobState.RUNNING, emptyMap(), emptyMap(), 0, 1, "", Actor.system("test"), T0),
         )
         return id
     }
@@ -177,7 +177,6 @@ class LiveEventsTest(
                 .setGroupId("lobby")
                 .setGroupType(GroupType.GROUP_TYPE_DYNAMIC)
                 .setState(ServerState.SERVER_STATE_RUNNING)
-                .setPreviousState(ServerState.SERVER_STATE_STARTING)
                 .build(),
         )
 

@@ -51,10 +51,6 @@ catalog:
   vite: 8.4.4
   zod: 4.6.7
 
-minimumReleaseAgeExclude:
-  - i18next-cli@1.80.5
-  - i18next@26.5.11
-
 # Native binaries arrive as optional dependencies; their install scripts are not needed.
 allowBuilds:
   "@swc/core": false

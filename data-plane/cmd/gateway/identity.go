@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/tls"
 	"log/slog"
-	"os"
 	"time"
 
 	"github.com/jevzo/ogcloud/data-plane/gateway"
@@ -20,6 +19,8 @@ import (
 type security struct {
 	client            *tls.Config
 	certFile, keyFile string
+	// Empty inside the cluster.
+	kubeconfig string
 }
 
 func loadSecurity(env *config.Source) (security, error) {
@@ -28,7 +29,12 @@ func loadSecurity(env *config.Source) (security, error) {
 	if err != nil {
 		return security{}, err
 	}
-	return security{client: client, certFile: env.Required("OGCLOUD_TLS_CERT_FILE"), keyFile: env.Required("OGCLOUD_TLS_KEY_FILE")}, nil
+	return security{
+		client:     client,
+		certFile:   env.Required("OGCLOUD_TLS_CERT_FILE"),
+		keyFile:    env.Required("OGCLOUD_TLS_KEY_FILE"),
+		kubeconfig: env.String("KUBECONFIG", ""),
+	}, nil
 }
 
 func (s security) clientTLS() *tls.Config { return s.client }
@@ -38,8 +44,8 @@ func serverTLS(s security, logger *slog.Logger) (*tls.Config, error) {
 }
 
 // identities checks tokens with TokenReview and finds their pods in the game namespace's pod cache.
-func identities(ctx context.Context, s settings, _ *slog.Logger) (tokenReviewer, podLookup, error) {
-	client, err := kube.NewClient(os.Getenv("KUBECONFIG"))
+func identities(ctx context.Context, s settings) (gateway.TokenReviewer, gateway.Pods, error) {
+	client, err := kube.NewClient(s.security.kubeconfig)
 	if err != nil {
 		return nil, nil, err
 	}

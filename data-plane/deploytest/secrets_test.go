@@ -258,6 +258,15 @@ func TestManagedRolePasswordsReloadInCloudNativePG(t *testing.T) {
 	}
 }
 
+// cert-manager renews the certificate in its Secret; the operator loads a changed Secret at once only when it is labelled.
+func TestPostgresReloadsARenewedCertificate(t *testing.T) {
+	objects := render(t, minikubeValues)
+	secret := str(objects.find(t, "Cluster", "ogcloud-postgres"), "spec", "certificates", "serverTLSSecret")
+	if got := str(objects.find(t, "Certificate", secret), "spec", "secretTemplate", "labels", "cnpg.io/reload"); got != "true" {
+		t.Errorf("Secret %s is labelled cnpg.io/reload=%q", secret, got)
+	}
+}
+
 // CloudNativePG 1.31 revokes CONNECT from PUBLIC on the databases it creates, so every managed role but the owner
 // needs its own grant, or it cannot reach the database.
 func TestManagedRolesMayConnectToTheDatabase(t *testing.T) {

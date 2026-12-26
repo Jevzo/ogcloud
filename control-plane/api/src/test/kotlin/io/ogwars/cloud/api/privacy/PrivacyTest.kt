@@ -14,6 +14,7 @@ import io.ogwars.cloud.domain.job.Job
 import io.ogwars.cloud.domain.job.JobState
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.privacy.Pseudonymizer
+import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.JobStore
@@ -40,7 +41,6 @@ import org.springframework.security.web.webauthn.management.PublicKeyCredentialU
 import org.springframework.security.web.webauthn.management.UserCredentialRepository
 import org.springframework.session.FindByIndexNameSessionRepository
 import org.springframework.session.Session
-import java.time.Instant
 import java.util.UUID
 
 /** Export and erasure leave nothing that names the person (D-0049, D-0107). */
@@ -70,16 +70,16 @@ class PrivacyTest(
     fun `a player's export shows what is stored, and the erasure leaves no trace`() {
         val uuid = UUID.randomUUID()
         val name = "mc${uuid.toString().take(SUFFIX)}"
-        players.recordSeen(uuid, name, Instant.now(), PlayerRank(uuid, DEFAULT_GROUP, null))
+        players.recordSeen(uuid, name, T0, PlayerRank(uuid, DEFAULT_GROUP, null))
         val linked = testUsers.create()
         users.update(users.find(linked.id)?.revision ?: error("User vanished"), linked.copy(linkedPlayerUuid = uuid))
         audit.append(
-            AuditEntry(UUID.randomUUID(), Instant.now(), Actor.system("test"), "PUT /x", "players", uuid.toString()),
+            AuditEntry(UUID.randomUUID(), T0, Actor.system("test"), "PUT /x", "players", uuid.toString()),
         )
         // A command that named them, which the erasure covers too (D-0330).
         val command = mapOf("command" to "op $name")
         audit.append(
-            AuditEntry(UUID.randomUUID(), Instant.now(), Actor.system("test"), "POST /x", "commands", "all", command),
+            AuditEntry(UUID.randomUUID(), T0, Actor.system("test"), "POST /x", "commands", "all", command),
         )
         readModels.put(ReadModelKind.PLAYER_PROFILE, uuid.toString(), byteArrayOf(1))
 
@@ -106,8 +106,8 @@ class PrivacyTest(
     @Test
     fun `online players are not erased`() {
         val uuid = UUID.randomUUID()
-        players.recordSeen(uuid, "online", Instant.now(), PlayerRank(uuid, DEFAULT_GROUP, null))
-        sessions.put(PlayerSession(uuid, "online", UUID.randomUUID(), null, DEFAULT_GROUP, 0, Instant.now()))
+        players.recordSeen(uuid, "online", T0, PlayerRank(uuid, DEFAULT_GROUP, null))
+        sessions.put(PlayerSession(uuid, "online", UUID.randomUUID(), null, DEFAULT_GROUP, 0, T0))
 
         oauth.call("POST", "$PLAYERS/$uuid/erasure", owner).statusCode() shouldBe CONFLICT
         players.find(uuid)?.uuid shouldBe uuid
@@ -117,7 +117,7 @@ class PrivacyTest(
     fun `a user's export shows what is stored, and the erasure leaves no trace`() {
         val user = testUsers.create()
         val actor = Actor(ActorType.USER, user.id.toString())
-        audit.append(AuditEntry(UUID.randomUUID(), Instant.now(), actor, "POST /x", "x", "lobby"))
+        audit.append(AuditEntry(UUID.randomUUID(), T0, actor, "POST /x", "x", "lobby"))
         jobs.create(job(actor))
         val login = signIn(user)
         authenticators.enroll(user)
@@ -194,7 +194,7 @@ class PrivacyTest(
             totalSteps = 1,
             message = "",
             createdBy = actor,
-            createdAt = Instant.now(),
+            createdAt = T0,
         )
 
     private companion object {

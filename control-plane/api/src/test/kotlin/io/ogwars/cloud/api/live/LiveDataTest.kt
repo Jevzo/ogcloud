@@ -11,6 +11,7 @@ import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.server.ServerState
+import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.domain.server.server
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.CrashFailureStore
@@ -190,6 +191,27 @@ class LiveDataTest(
     }
 
     @Test
+    fun `a routing strategy without a group to route in is refused`() {
+        val from = server(group = groupId, id = UUID.randomUUID())
+        val to = server(group = groupId, id = UUID.randomUUID())
+        listOf(from, to).forEach(servers::create)
+        val request =
+            transfer(groupId) + mapOf("serverId" to to.id, "groupId" to null, "routingStrategy" to "BALANCED")
+
+        val refused = oauth.call("POST", "$SERVERS/${from.id}/transfer-all", admin, request)
+
+        refused.statusCode() shouldBe BAD_REQUEST
+        oauth.json(refused)["detail"] shouldBe "routingStrategy picks a server of a groupId"
+    }
+
+    @Test
+    fun `an empty filter filters nothing`() {
+        listOf(SERVERS, "/api/v1/npcs", "/api/v1/logs/scaling", "/api/v1/overview/history").forEach {
+            oauth.call("GET", "$it?groupId=", admin).statusCode() shouldBe OK
+        }
+    }
+
+    @Test
     fun `nobody is moved onto a proxy`() {
         val player = UUID.randomUUID()
         online(player, "Proxied${player.toString().take(6)}")
@@ -233,7 +255,7 @@ class LiveDataTest(
         val name = "Max${UUID.randomUUID().toString().take(SUFFIX)}"
         val exact = UUID(-1, -1)
         repeat(MORE_THAN_SHOWN) { online(UUID.randomUUID(), "${name}_$it") }
-        players.recordSeen(exact, name, Instant.now().minusSeconds(60), PlayerRank(exact, "default", null))
+        players.recordSeen(exact, name, T0.minusSeconds(60), PlayerRank(exact, "default", null))
 
         found("players", name.lowercase()).first() shouldBe
             mapOf("uuid" to exact.toString(), "name" to name, "online" to false)
@@ -264,8 +286,8 @@ class LiveDataTest(
         name: String,
         serverId: UUID? = null,
     ) {
-        players.recordSeen(uuid, name, Instant.now(), PlayerRank(uuid, "default", null))
-        sessions.put(PlayerSession(uuid, name, UUID.randomUUID(), serverId, "default", 0, Instant.now()))
+        players.recordSeen(uuid, name, T0, PlayerRank(uuid, "default", null))
+        sessions.put(PlayerSession(uuid, name, UUID.randomUUID(), serverId, "default", 0, T0))
     }
 
     private fun found(

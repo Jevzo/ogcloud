@@ -1,5 +1,6 @@
 package io.ogwars.cloud.controller.lifecycle
 
+import io.ogwars.cloud.controller.CONTROLLER
 import io.ogwars.cloud.controller.config.LifecycleProperties
 import io.ogwars.cloud.controller.kube.PodGateway
 import io.ogwars.cloud.controller.kube.PodLabels
@@ -7,7 +8,6 @@ import io.ogwars.cloud.controller.kube.PodObservation
 import io.ogwars.cloud.controller.kube.PodRecovery
 import io.ogwars.cloud.controller.leader.LeaderLoop
 import io.ogwars.cloud.controller.leader.forEachGuarded
-import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
@@ -26,10 +26,9 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * Repairs drift between live state and Kubernetes. It runs as soon as a replica becomes leader and then
- * periodically: orphan pods are adopted or deleted, servers whose pod vanished or goes away are ended, records of servers
- * with a pod are kept from expiring, sessions on a vanished proxy are dropped, and each pod's safe-to-evict annotation
- * follows its server's players (D-0047).
+ * Repairs drift between live state and Kubernetes, as soon as a replica becomes leader and then periodically: orphan
+ * pods, servers without a pod, records about to expire, sessions on vanished proxies, and the safe-to-evict annotation,
+ * which follows a server's players (D-0047).
  */
 @Component
 class Reconciler(
@@ -92,7 +91,7 @@ class Reconciler(
             .mapNotNull { server -> alive[server.podName]?.spec?.nodeName?.let { server to it } }
             .filter { (_, node) -> node in cordoned }
             .forEachGuarded({ (server, _), e -> failed("server ${server.id}", e) }) { (server, node) ->
-                lifecycle.drain(server.id, SYSTEM, "node $node is cordoned")
+                lifecycle.drain(server.id, CONTROLLER, "node $node is cordoned")
                 repaired(CORDON)
             }
     }
@@ -109,7 +108,7 @@ class Reconciler(
         records
             .filter { it.podName in names && it.expectsPod() && it.state != ServerState.STOPPING }
             .forEachGuarded({ server, e -> failed("server ${server.id}", e) }) { server ->
-                lifecycle.stopNow(server.id, SYSTEM, "its pod is being deleted")
+                lifecycle.stopNow(server.id, CONTROLLER, "its pod is being deleted")
                 repaired(POD_LEAVING)
             }
     }
@@ -218,6 +217,5 @@ class Reconciler(
         const val POD_LEAVING = "pod-leaving"
         const val FORCED_AWAY = "forced-away"
         const val CORDON = "cordoned-node"
-        val SYSTEM = Actor.system("controller")
     }
 }

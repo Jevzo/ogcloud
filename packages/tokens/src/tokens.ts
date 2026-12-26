@@ -283,6 +283,8 @@ export const motion = {
   flashMs: 1000,
   /** KPIs count up once, on first load. */
   countUpMs: 500,
+  /** One turn of a busy button's spinner. */
+  spinMs: 900,
 } as const;
 
 /** The guidelines' effects, each with one job; at most two kinds in one view (D-0231). */
@@ -297,26 +299,43 @@ export const effects = {
   liftPx: 2,
 } as const;
 
+/** Sizes that joined the spacing scale under a name, e.g. `h-header`. */
+export const namedSpacings = {
+  buttonSm: buttonHeights.sm,
+  buttonLg: buttonHeights.lg,
+  sidebar: 248,
+  header: 56,
+} as const;
+
+/** Widths with a name, e.g. `w-dialog` or `max-w-toast`. */
+export const containers = {
+  /** The sign-in pages' card, and the setup wizard with its steps beside it. */
+  branded: 416,
+  setup: 800,
+  /** The colour picker's popover, sized to its colour area. */
+  colourPicker: 284,
+  /** The narrowest the side panel beside a settings form gets; it takes a third of the width (D-0235). */
+  asideMin: 280,
+  /** The narrower column of a detail page or the overview. */
+  sideMin: 320,
+  /** A record's drawer beside its list. */
+  drawer: 480,
+  /** A dialog, and one that holds a list to pick from. */
+  dialog: 480,
+  dialogWide: 672,
+  /** ⌘K's palette. */
+  palette: 576,
+  /** A number field beside a text field, such as a weight or a player limit. */
+  numberField: 160,
+  /** The widest a toast grows before its message wraps. */
+  toast: 400,
+} as const;
+
 export const layout = {
   /** What every spacing step counts in, whatever text size the browser is set to (D-0332). */
   spacingUnit: 4,
-  sidebarWidth: 248,
-  headerHeight: 56,
-  /** The sign-in pages' card, and the setup wizard with its steps beside it. */
-  brandedWidth: 416,
-  setupWidth: 800,
-  /** The colour picker's popover, sized to its colour area. */
-  colourPickerWidth: 284,
-  /** The narrowest the side panel beside a settings form gets; it takes a third of the width (D-0235). */
-  asideMinWidth: 280,
-  /** The narrower column of a detail page or the overview. */
-  sideMinWidth: 320,
-  /** A record's drawer beside its list. */
-  drawerWidth: 480,
-  /** A number field beside a text field, such as a weight or a player limit. */
-  numberFieldWidth: 160,
-  /** The widest a toast grows before its message wraps. */
-  toastMaxWidth: 400,
+  /** A chart in a side panel, in a card, and in a card on a large monitor, where a flatter one would be a strip. */
+  chartHeights: { compact: 140, regular: 180, tall: 280 },
   /**
    * Screenshot reviews run at the smallest supported layout, also the desktop app's minimum window, and on a large
    * monitor (AGENTS.md §13, D-0170).

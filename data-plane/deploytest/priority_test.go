@@ -18,10 +18,9 @@ import (
 	"github.com/jevzo/ogcloud/data-plane/internal/testk3s"
 )
 
-// On an upgrade bootstrap's root stage outranks the game servers (D-0056): on a node they fill, a hook without
-// priority is never scheduled and the upgrade retries forever. Until the release has created its PriorityClasses, as
-// on a first install or one retried before getting that far, it goes without, since a pod naming a missing class is
-// refused.
+// On an upgrade bootstrap's root stage outranks the game servers (D-0056): on a node they fill, a hook without priority
+// is never scheduled. Until the release has created its PriorityClasses it goes without, since a pod naming a missing
+// class is refused.
 func TestBootstrapRootTakesThePlatformPriorityOnceItExists(t *testing.T) {
 	cluster := testk3s.Start(t)
 	kubeconfig := filepath.Join(t.TempDir(), "kubeconfig")

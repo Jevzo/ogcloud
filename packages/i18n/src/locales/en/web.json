@@ -615,7 +615,6 @@
       "read": "Read the EULA",
       "title": "Minecraft EULA"
     },
-    "failed": "The network settings could not be loaded",
     "form": {
       "defaultGroup": "Default group",
       "defaultGroupHint": "Where players land when they join, and where they go when their server stops.",
@@ -933,6 +932,8 @@
       "dashboardUser": "Dashboard user",
       "failed": "This player could not be loaded",
       "firstSeen": "first seen {{at}}",
+      "gone": "This player never joined",
+      "goneDescription": "The network knows only players who joined at least once.",
       "knownFor": "Known for",
       "offline": "Offline",
       "onServer": "On server",
@@ -941,8 +942,6 @@
       "rankUntil": "until {{at}}",
       "serverCaption": "{{group}} · {{players}} of {{max}} players",
       "since": "since {{at}}",
-      "unknown": "This player never joined",
-      "unknownDescription": "The network knows only players who joined at least once.",
       "uuid": "UUID",
       "via": "via {{proxy}}"
     },

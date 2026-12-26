@@ -118,8 +118,8 @@ class ValkeySessionStore(
                 .filter { after == null || it > after }
                 .sorted()
         val sessions = mutableListOf<PlayerSession>()
-        // Fetched in chunks, so a few expired sessions do not shorten the page.
-        for (chunk in candidates.chunked(limit)) {
+        // In chunks of their own size, since a filter may read every session for a short page.
+        for (chunk in candidates.chunked(READ_AT_ONCE)) {
             sessions += readable(chunk).filter(filter::keeps).take(limit - sessions.size)
             if (sessions.size == limit) break
         }
@@ -138,5 +138,9 @@ class ValkeySessionStore(
     ): PlayerSession? {
         val key = ValkeyKeys.session(playerUuid)
         return log.skipUnreadable(key) { RecordCodec.decodeSession(key, data) }
+    }
+
+    private companion object {
+        const val READ_AT_ONCE = 500
     }
 }

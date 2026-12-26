@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -35,14 +36,14 @@ type Bump struct {
 
 var modrinthProject = regexp.MustCompile(`^https://cdn\.modrinth\.com/data/([A-Za-z0-9]+)/`)
 
-// loaders maps catalog platforms to the Modrinth loaders a plugin release must support.
-var loaders = map[string][]string{
-	"velocity":    {"velocity"},
-	"paper":       {"paper"},
-	"pandaspigot": {"spigot"},
-	"folia":       {"folia"},
-	"fabric":      {"fabric"},
-	"neoforge":    {"neoforge"},
+// loaders maps catalog platforms to the Modrinth loader a plugin release must support.
+var loaders = map[string]string{
+	"velocity":    "velocity",
+	"paper":       "paper",
+	"pandaspigot": "spigot",
+	"folia":       "folia",
+	"fabric":      "fabric",
+	"neoforge":    "neoforge",
 }
 
 // UpdatePlugins moves every plugin pin in runtime-profiles.yaml to its newest stable release. Only the version,
@@ -93,7 +94,11 @@ func updateEntry(ctx context.Context, entry *yaml.Node, lines []string, source R
 	var wanted []string
 	if platforms := mappingValue(entry, "platforms"); platforms != nil {
 		for _, platform := range platforms.Content {
-			wanted = append(wanted, loaders[platform.Value]...)
+			loader, known := loaders[platform.Value]
+			if !known {
+				return nil, fmt.Errorf("plugin %s: no Modrinth loader is known for platform %s", id, platform.Value)
+			}
+			wanted = append(wanted, loader)
 		}
 	}
 	var gameVersions []string
@@ -159,6 +164,7 @@ type ModrinthReleases struct {
 type modrinthVersion struct {
 	VersionNumber string    `json:"version_number"`
 	VersionType   string    `json:"version_type"`
+	Loaders       []string  `json:"loaders"`
 	Published     time.Time `json:"date_published"`
 	Files         []struct {
 		URL     string            `json:"url"`
@@ -167,7 +173,12 @@ type modrinthVersion struct {
 	} `json:"files"`
 }
 
-// Latest returns the newest release-channel version; Modrinth lists versions newest first.
+// supports is stricter than Modrinth's filter, whose documentation leaves open whether one loader of the list is enough.
+func (v modrinthVersion) supports(loaders []string) bool {
+	return !slices.ContainsFunc(loaders, func(loader string) bool { return !slices.Contains(v.Loaders, loader) })
+}
+
+// Latest returns the newest release-channel version that supports every one of the loaders.
 func (m ModrinthReleases) Latest(ctx context.Context, projectID string, loaders, gameVersions []string, pinnedURL string) (Release, error) {
 	encoded, err := json.Marshal(loaders)
 	if err != nil {
@@ -185,9 +196,11 @@ func (m ModrinthReleases) Latest(ctx context.Context, projectID string, loaders,
 	if err := m.json(ctx, endpoint, &versions); err != nil {
 		return Release{}, fmt.Errorf("query Modrinth project %s: %w", projectID, err)
 	}
+	// Modrinth promises no order.
+	slices.SortStableFunc(versions, func(a, b modrinthVersion) int { return b.Published.Compare(a.Published) })
 	young := false
 	for _, version := range versions {
-		if version.VersionType != "release" {
+		if version.VersionType != "release" || !version.supports(loaders) {
 			continue
 		}
 		for _, file := range version.Files {

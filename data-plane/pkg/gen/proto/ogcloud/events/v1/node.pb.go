@@ -295,9 +295,7 @@ type NetworkSettingsUpdated struct {
 	Version                 uint64           `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
 	Maintenance             bool             `protobuf:"varint,2,opt,name=maintenance,proto3" json:"maintenance,omitempty"`
 	Motd                    string           `protobuf:"bytes,3,opt,name=motd,proto3" json:"motd,omitempty"`
-	MaintenanceMotd         string           `protobuf:"bytes,4,opt,name=maintenance_motd,json=maintenanceMotd,proto3" json:"maintenance_motd,omitempty"`
 	VersionName             string           `protobuf:"bytes,5,opt,name=version_name,json=versionName,proto3" json:"version_name,omitempty"`
-	MaintenanceVersionName  string           `protobuf:"bytes,6,opt,name=maintenance_version_name,json=maintenanceVersionName,proto3" json:"maintenance_version_name,omitempty"`
 	MaxPlayers              uint32           `protobuf:"varint,7,opt,name=max_players,json=maxPlayers,proto3" json:"max_players,omitempty"`
 	DefaultGroupId          string           `protobuf:"bytes,8,opt,name=default_group_id,json=defaultGroupId,proto3" json:"default_group_id,omitempty"`
 	RoutingStrategy         RoutingStrategy  `protobuf:"varint,9,opt,name=routing_strategy,json=routingStrategy,proto3,enum=ogcloud.events.v1.RoutingStrategy" json:"routing_strategy,omitempty"`
@@ -362,23 +360,9 @@ func (x *NetworkSettingsUpdated) GetMotd() string {
 	return ""
 }
 
-func (x *NetworkSettingsUpdated) GetMaintenanceMotd() string {
-	if x != nil {
-		return x.MaintenanceMotd
-	}
-	return ""
-}
-
 func (x *NetworkSettingsUpdated) GetVersionName() string {
 	if x != nil {
 		return x.VersionName
-	}
-	return ""
-}
-
-func (x *NetworkSettingsUpdated) GetMaintenanceVersionName() string {
-	if x != nil {
-		return x.MaintenanceVersionName
 	}
 	return ""
 }
@@ -939,14 +923,12 @@ const file_ogcloud_events_v1_node_proto_rawDesc = "" +
 	"\x10permission_group\x18\x05 \x01(\v2).ogcloud.events.v1.PermissionGroupUpdatedH\x00R\x0fpermissionGroup\x12\\\n" +
 	"\x12player_permissions\x18\x06 \x01(\v2+.ogcloud.events.v1.PlayerPermissionsUpdatedH\x00R\x11playerPermissions\x121\n" +
 	"\x03npc\x18\a \x01(\v2\x1d.ogcloud.events.v1.NpcUpdatedH\x00R\x03npcB\b\n" +
-	"\x06update\"\xbc\x05\n" +
+	"\x06update\"\x8f\x05\n" +
 	"\x16NetworkSettingsUpdated\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x04R\aversion\x12 \n" +
 	"\vmaintenance\x18\x02 \x01(\bR\vmaintenance\x12\x12\n" +
-	"\x04motd\x18\x03 \x01(\tR\x04motd\x12)\n" +
-	"\x10maintenance_motd\x18\x04 \x01(\tR\x0fmaintenanceMotd\x12!\n" +
-	"\fversion_name\x18\x05 \x01(\tR\vversionName\x128\n" +
-	"\x18maintenance_version_name\x18\x06 \x01(\tR\x16maintenanceVersionName\x12\x1f\n" +
+	"\x04motd\x18\x03 \x01(\tR\x04motd\x12!\n" +
+	"\fversion_name\x18\x05 \x01(\tR\vversionName\x12\x1f\n" +
 	"\vmax_players\x18\a \x01(\rR\n" +
 	"maxPlayers\x12(\n" +
 	"\x10default_group_id\x18\b \x01(\tR\x0edefaultGroupId\x12M\n" +
@@ -958,7 +940,7 @@ const file_ogcloud_events_v1_node_proto_rawDesc = "" +
 	"\x0etablist_footer\x18\r \x01(\tR\rtablistFooter\x128\n" +
 	"\x18maintenance_kick_message\x18\x0e \x01(\tR\x16maintenanceKickMessage\x12C\n" +
 	"\vserver_list\x18\x0f \x01(\v2\".ogcloud.events.v1.ServerListTextsR\n" +
-	"serverList\"\xb2\x02\n" +
+	"serverListJ\x04\b\x04\x10\x05J\x04\b\x06\x10\aR\x10maintenance_motdR\x18maintenance_version_name\"\xb2\x02\n" +
 	"\x0fServerListTexts\x12\x1b\n" +
 	"\tmotd_json\x18\x01 \x01(\tR\bmotdJson\x12\x1f\n" +
 	"\vmotd_legacy\x18\x02 \x01(\tR\n" +

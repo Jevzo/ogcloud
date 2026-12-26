@@ -139,6 +139,19 @@ class RateLimitFilterTest {
         response.contentType shouldBe "application/problem+json"
     }
 
+    @Test
+    fun `a browser's sign-in form goes back to its page with a note`() {
+        decision = RateDecision(false, Duration.ofSeconds(6))
+        val browser: MockHttpServletRequest.() -> Unit = { addHeader("Accept", "text/html,application/xhtml+xml") }
+
+        run("POST", "/login", prepare = browser).redirectedUrl shouldBe "/login?error=limited"
+        run("POST", "/login/mfa/totp", prepare = browser).redirectedUrl shouldBe "/login/mfa?error=limited"
+        run("POST", "/login/mfa/totp-setup", prepare = browser).redirectedUrl shouldBe "/login/mfa?error=limited"
+        // The dashboard's sign-out reads the status, and going on to a page would look like success.
+        run("POST", "/login/logout").status shouldBe TOO_MANY_REQUESTS
+        run("GET", "/login", prepare = browser).status shouldBe TOO_MANY_REQUESTS
+    }
+
     private fun run(
         method: String,
         path: String,

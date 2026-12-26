@@ -2,6 +2,7 @@ package io.ogwars.cloud.api.web
 
 import io.ogwars.cloud.api.auth.SessionConfiguration
 import io.ogwars.cloud.api.auth.login.LoginPages
+import io.ogwars.cloud.api.auth.mfa.MfaEndpoints
 import io.ogwars.cloud.domain.store.RateLimit
 import io.ogwars.cloud.domain.store.RateLimiter
 import jakarta.servlet.FilterChain
@@ -13,6 +14,7 @@ import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilte
 import org.springframework.boot.web.servlet.FilterRegistrationBean
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -80,8 +82,13 @@ class RateLimitFilter(
             return
         }
         val seconds = decision.retryAfter.retryAfterSeconds()
+        response.setHeader(HttpHeaders.RETRY_AFTER, seconds.toString())
+        val form = SENT_BY_A_PAGE.entries.find { it.key.matches(request) }
+        if (form != null) {
+            response.sendRedirect("${form.value}?${LoginPages.LIMITED}")
+            return
+        }
         response.status = HttpStatus.TOO_MANY_REQUESTS.value()
-        response.setHeader("Retry-After", seconds.toString())
         response.contentType = MediaType.APPLICATION_PROBLEM_JSON_VALUE
         response.writer.write(
             """{"status":429,"title":"Too Many Requests","detail":"Try again in $seconds seconds."}""",
@@ -156,6 +163,16 @@ class RateLimitFilter(
         // These keep a CSRF token or a passkey's challenge in the session.
         private val SIGN_IN_FORMS: RequestMatcher =
             OrRequestMatcher(paths.matcher("/login/**"), paths.matcher("/webauthn/**"))
+
+        private val WANTS_A_PAGE =
+            RequestMatcher { it.getHeader(HttpHeaders.ACCEPT).orEmpty().contains(MediaType.TEXT_HTML_VALUE) }
+
+        /** The sign-in's forms, by the page each came from: a browser shows its user whatever they answer. */
+        private val SENT_BY_A_PAGE =
+            mapOf(
+                paths.matcher(HttpMethod.POST, LoginPages.LOGIN_PAGE) to LoginPages.LOGIN_PAGE,
+                paths.matcher(HttpMethod.POST, "${MfaEndpoints.PATH}/*") to MfaEndpoints.PATH,
+            ).mapKeys { (form, _) -> AndRequestMatcher(form, WANTS_A_PAGE) }
 
         // The pages' hashed scripts, styles and fonts: static, cached for a year, never limited.
         private val ASSETS: RequestMatcher = paths.matcher(HttpMethod.GET, LoginPages.ASSETS)

@@ -11,6 +11,8 @@ import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.Test
 import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 
@@ -32,7 +34,7 @@ class NodeBroadcastsTest {
     private val broadcasts =
         KafkaNodeBroadcasts(
             publisher,
-            EventMetadataFactory(Clock.systemUTC(), { UUID.randomUUID() }, "controller"),
+            EventMetadataFactory(Clock.fixed(Instant.EPOCH, ZoneOffset.UTC), { UUID.randomUUID() }, "controller"),
         ) { retries += it }
 
     @Test

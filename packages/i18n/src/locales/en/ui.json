@@ -4,11 +4,10 @@
     "cancel": "Cancel",
     "close": "Close",
     "copied": "Copied",
-    "copy": "Copy",
+    "copy": "Copy {{label}}",
     "dismiss": "Dismiss",
     "failed": "Copying failed",
-    "more": "More actions",
-    "undo": "Undo"
+    "more": "More actions"
   },
   "chart": {
     "time": "Time"
@@ -54,6 +53,7 @@
       "month": "30 days ago",
       "week": "7 days ago"
     },
+    "months": "Months",
     "nextMonth": "Next month",
     "none": "Pick a time",
     "over": "This time has passed",
@@ -65,7 +65,9 @@
       "month": "30 days",
       "week": "7 days"
     },
+    "selected": "chosen",
     "time": "Time",
+    "today": "Today",
     "unreadable": "Write it like {{example}}"
   },
   "filters": {
@@ -73,7 +75,6 @@
   },
   "list": {
     "noResults": "No results",
-    "remove": "Remove {{label}}",
     "search": "Search"
   },
   "saveBar": {
@@ -98,5 +99,8 @@
     "placeholder": "Insert placeholder",
     "strikethrough": "Strikethrough",
     "underlined": "Underline"
+  },
+  "toasts": {
+    "region": "Notifications ({hotkey})"
   }
 }

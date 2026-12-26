@@ -81,16 +81,6 @@ func Connect(s Settings) (*Store, error) {
 // Close disconnects.
 func (s *Store) Close() { s.client.Close() }
 
-// Ping checks the connection, e.g. for readiness.
-func (s *Store) Ping(ctx context.Context) error {
-	ctx, cancel := context.WithTimeout(ctx, readTimeout)
-	defer cancel()
-	if err := s.client.Do(ctx, s.client.B().Ping().Build()).Error(); err != nil {
-		return fmt.Errorf("ping Valkey: %w", err)
-	}
-	return nil
-}
-
 // Server returns the live record of a server, or nil when there is none.
 func (s *Store) Server(ctx context.Context, id string) (*internalv1.ServerRecord, error) {
 	records, err := readRecords[*internalv1.ServerRecord](ctx, s, []string{valkeykeys.Server(id)}, false)

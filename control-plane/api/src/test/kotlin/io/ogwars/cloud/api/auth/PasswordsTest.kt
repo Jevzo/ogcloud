@@ -17,12 +17,6 @@ class PasswordsTest {
     }
 
     @Test
-    fun `an account without a password matches nothing`() {
-        encoder.matches("", Passwords.NO_PASSWORD) shouldBe false
-        encoder.matches("anything at all", Passwords.NO_PASSWORD) shouldBe false
-    }
-
-    @Test
     fun `other hash formats are refused`() {
         shouldThrow<IllegalArgumentException> { encoder.matches("secret", "{noop}secret") }
     }

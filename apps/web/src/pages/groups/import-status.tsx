@@ -8,19 +8,16 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFailureToast } from "../../errors.ts";
 import { useFormat } from "../../format.ts";
+import { isActive, TEMPLATE_IMPORT } from "../../jobs.ts";
 import { useGoneSignal } from "../../leave-guard.tsx";
 import { Load } from "../../load.tsx";
 import { invalidatePaths } from "../../queries.ts";
+import { RUNNING_REFRESH_MS } from "../../timing.ts";
 import { type PackChoice, packName, usePackImport } from "./pack-import.ts";
 
-const IMPORT = "template.import";
-// Events carry the progress too; polling covers those lost to at-most-once delivery (D-0105).
-const RUNNING_REFRESH_MS = 3_000;
 const RECENT_JOBS = 50;
 // A result stays in view this long, so an import that ended before the page looked still tells how; then Activity has it.
 const RESULT_MS = 10 * 60_000;
-
-const isActive = (job: JobView) => job.finishedAt == null;
 
 const isRecent = (job: JobView) =>
   job.finishedAt != null && Date.now() - Date.parse(job.finishedAt) < RESULT_MS;
@@ -55,7 +52,7 @@ export function useImports(groupId: string, onFinished: () => void) {
   );
   const jobs = (list.data?.data.items ?? []).filter(
     (job) =>
-      job.kind === IMPORT &&
+      job.kind === TEMPLATE_IMPORT &&
       job.payload.groupId === groupId &&
       (isActive(job) || (isRecent(job) && !dismissed.has(job.id))),
   );

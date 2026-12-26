@@ -5,7 +5,6 @@ import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.problem.PlatformProblem
 import io.ogwars.cloud.domain.problem.StandingProblem
 import io.ogwars.cloud.domain.store.CrashFailureStore
-import io.ogwars.cloud.domain.store.Lock
 import io.ogwars.cloud.domain.store.LockManager
 import io.ogwars.cloud.domain.store.OneTimeKind
 import io.ogwars.cloud.domain.store.OneTimeStore
@@ -33,21 +32,11 @@ class ValkeyLockManager(
     override fun tryAcquire(
         name: String,
         lease: Duration,
-    ): Lock? {
+    ): AutoCloseable? {
         val token = tokens.next().toString()
         val acquired = valkey.sync().set(ValkeyKeys.lock(name), token.utf8(), SetArgs().nx().px(lease.toMillis()))
-        return if (acquired == OK) ValkeyLock(name, token) else null
-    }
-
-    private inner class ValkeyLock(
-        override val name: String,
-        private val token: String,
-    ) : Lock {
-        override fun extend(lease: Duration): Boolean =
-            valkey.evalLong(LuaScripts.EXTEND_LOCK, listOf(ValkeyKeys.lock(name)), token.utf8(), lease.millisArg()) ==
-                1L
-
-        override fun close() {
+        if (acquired != OK) return null
+        return AutoCloseable {
             valkey.evalLong(LuaScripts.RELEASE_LOCK, listOf(ValkeyKeys.lock(name)), token.utf8())
         }
     }

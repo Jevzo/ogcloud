@@ -3,6 +3,7 @@ package io.ogwars.cloud.api.overview
 import io.ogwars.cloud.api.logs.ScalingLogView
 import io.ogwars.cloud.api.logs.toView
 import io.ogwars.cloud.api.web.Requires
+import io.ogwars.cloud.api.web.orLeftOut
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.overview.GroupLoad
@@ -143,7 +144,7 @@ class OverviewController(
     fun history(
         @RequestParam groupId: String?,
     ): LoadHistoryView {
-        val group = groupId?.let(::GroupId)
+        val group = groupId.orLeftOut()?.let(::GroupId)
         if (group != null && groups.find(group) == null) throw NoSuchElementException("Group $group does not exist")
         val samples = history.since(clock.instant().minus(LoadHistory.KEPT))
         val points =

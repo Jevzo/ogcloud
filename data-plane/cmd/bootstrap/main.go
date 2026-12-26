@@ -8,6 +8,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"crypto/tls"
 	"errors"
 	"flag"
 	"fmt"
@@ -67,14 +68,14 @@ func run(args []string) error {
 		if err := cfg.ValidateInfisical(); err != nil {
 			return err
 		}
-		api := infisical.New(cfg.Infisical.URL, nil)
+		var tlsConfig *tls.Config
 		if cfg.Infisical.CAFile != "" {
-			tlsConfig, err := tlsfiles.Client(cfg.Infisical.CAFile, "")
+			tlsConfig, err = tlsfiles.Client(cfg.Infisical.CAFile, "")
 			if err != nil {
 				return err
 			}
-			api = infisical.New(cfg.Infisical.URL, tlsConfig)
 		}
+		api := infisical.New(cfg.Infisical.URL, tlsConfig)
 		setup := &bootstrap.Setup{
 			Kube: client, API: api, Config: cfg, ReadFile: os.ReadFile, Random: rand.Reader, Logger: logger,
 			Attempts: stepAttempts, Pause: stepPause,

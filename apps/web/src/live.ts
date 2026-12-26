@@ -65,10 +65,9 @@ async function openStream(connection: ApiConnection): Promise<EventSource> {
 }
 
 /**
- * Keeps one event stream open while the app runs: each stream needs a fresh single-use ticket and ends with its access
- * token, every few minutes (D-0330). The next one then opens at once, and with a growing pause after failures;
- * delivery is at most once, so reconnects refetch (D-0105).
- * A browser that goes offline closes it and opens a new one as soon as it is back.
+ * Keeps one event stream open while the app runs. Each needs a fresh single-use ticket and ends with its access token,
+ * every few minutes (D-0330); the next opens at once, or with a growing pause after failures. Delivery is at most once,
+ * so reconnects refetch (D-0105).
  */
 export function useLiveEvents(
   enabled: boolean,

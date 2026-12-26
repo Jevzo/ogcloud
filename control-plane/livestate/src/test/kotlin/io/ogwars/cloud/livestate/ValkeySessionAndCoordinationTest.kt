@@ -237,7 +237,6 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
         valkey.sync().del(ValkeyKeys.lock("network-restart"))
         val second = locks.tryAcquire("network-restart", Duration.ofSeconds(30)).shouldNotBeNull()
         first.close()
-        first.extend(Duration.ofSeconds(30)) shouldBe false
 
         locks.tryAcquire("network-restart", Duration.ofSeconds(30)) shouldBe null
         second.close()

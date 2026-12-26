@@ -57,6 +57,8 @@ class InMemoryRuntimeArtifactStore : RuntimeArtifactStore {
 
     override fun findByProfile(profileId: String) = artifacts.values.filter { it.profileId == profileId }
 
+    override fun profileIds() = artifacts.values.map { it.profileId }.toSet()
+
     override fun save(artifact: RuntimeArtifact) {
         artifacts[artifact.profileId to artifact.path] = artifact
     }

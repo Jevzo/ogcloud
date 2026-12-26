@@ -1,42 +1,41 @@
 import { useServerGet } from "@ogcloud/api-client/react";
-import { Button, Card, KpiTile, Loading, PageHeader, Value } from "@ogcloud/ui";
-import { Link, useParams } from "@tanstack/react-router";
 import {
-  ArrowRightLeft,
-  LogOut,
-  OctagonX,
-  ServerOff,
-  Square,
-  SquareTerminal,
-  Upload,
-} from "lucide-react";
+  Button,
+  Card,
+  isNearlyFull,
+  KpiTile,
+  Loading,
+  PageHeader,
+  Value,
+} from "@ogcloud/ui";
+import { useParams } from "@tanstack/react-router";
+import { ServerOff } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
-import { DetailFallback, isUnavailable } from "../../detail-fallback.tsx";
+import { DetailFallback, isUnavailable } from "../../detail-page.tsx";
 import { DetailRow, Details } from "../../details.tsx";
 import { useFormat } from "../../format.ts";
 import { IdentityCard } from "../../identity-card.tsx";
 import { MoreMenu } from "../../more-menu.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderServer } from "../../placeholders.ts";
+import { LIVE_REFRESH_MS } from "../../timing.ts";
 import { GroupLink } from "../groups/group-status.tsx";
 import { usePlayerActions } from "../players/player-actions.tsx";
 import { OnlineTable } from "../players/players-page.tsx";
-import { type ServerAction, useServerActions } from "./server-actions.tsx";
+import { SERVER_ACTION_ICONS, useServerActions } from "./server-actions.tsx";
 import { ServerStateBadge } from "./server-state.tsx";
 
-const REFRESH_MS = 10_000;
-
-// A server this full warns, like its capacity meters.
-const FULL_AT = 0.9;
+// Its everyday actions are buttons; the others stand in the menu before them.
+const SHOWN_ACTIONS = ["command", "move", "stop"] as const;
 
 /** One server: its players, where it is in its life, and what can be done to it. */
 export function ServerPage() {
   const { t } = useTranslation("web");
   const { serverId } = useParams({ from: "/app/servers/$serverId" });
   const server = useServerGet(serverId, {
-    query: { refetchInterval: REFRESH_MS },
+    query: { refetchInterval: LIVE_REFRESH_MS },
   });
   const actions = useServerActions();
   const playerActions = usePlayerActions();
@@ -46,59 +45,10 @@ export function ServerPage() {
   const here = useMemo(() => ({ id: serverId, proxy }), [serverId, proxy]);
 
   if (isUnavailable(server)) {
-    return (
-      <DetailFallback
-        query={server}
-        icon={ServerOff}
-        goneTitle={t("servers.detail.gone")}
-        goneDescription={t("servers.detail.goneDescription")}
-        failedTitle={t("servers.detail.failed")}
-        back={
-          <Link to="/servers" className="font-label text-accent">
-            {t("servers.detail.back")}
-          </Link>
-        }
-      />
-    );
+    return <DetailFallback area="servers" icon={ServerOff} query={server} />;
   }
   const loading = server.data === undefined;
   const view = server.data?.data ?? placeholderServer;
-  const can = (action: ServerAction) => actions.can(action, view);
-  const more = [
-    ...(can("push")
-      ? [
-          [
-            {
-              label: t("servers.actions.push"),
-              icon: Upload,
-              onSelect: () => actions.open("push", view),
-            },
-          ],
-        ]
-      : []),
-    [
-      ...(can("kick")
-        ? [
-            {
-              label: t("servers.actions.kick"),
-              icon: LogOut,
-              danger: true,
-              onSelect: () => actions.open("kick", view),
-            },
-          ]
-        : []),
-      ...(can("kill")
-        ? [
-            {
-              label: t("servers.actions.kill"),
-              icon: OctagonX,
-              danger: true,
-              onSelect: () => actions.open("kill", view),
-            },
-          ]
-        : []),
-    ],
-  ];
 
   return (
     <Loading when={loading}>
@@ -108,31 +58,23 @@ export function ServerPage() {
           badges={<ServerStateBadge state={view.state} />}
           actions={
             <>
-              <MoreMenu groups={more} />
-              {can("command") ? (
-                <Button
-                  icon={SquareTerminal}
-                  onClick={() => actions.open("command", view)}
-                >
-                  {t("servers.actions.command")}
-                </Button>
-              ) : null}
-              {can("move") ? (
-                <Button
-                  icon={ArrowRightLeft}
-                  onClick={() => actions.open("move", view)}
-                >
-                  {t("servers.actions.move")}
-                </Button>
-              ) : null}
-              {can("stop") ? (
-                <Button
-                  icon={Square}
-                  onClick={() => actions.open("stop", view)}
-                >
-                  {t("servers.actions.stop")}
-                </Button>
-              ) : null}
+              <MoreMenu
+                groups={[
+                  actions.itemsFor(view, ["push"]),
+                  actions.itemsFor(view, ["kick", "kill"]),
+                ].filter((group) => group.length > 0)}
+              />
+              {SHOWN_ACTIONS.map((action) =>
+                actions.can(action, view) ? (
+                  <Button
+                    key={action}
+                    icon={SERVER_ACTION_ICONS[action]}
+                    onClick={() => actions.open(action, view)}
+                  >
+                    {t(`servers.actions.${action}`)}
+                  </Button>
+                ) : null,
+              )}
             </>
           }
         />
@@ -145,9 +87,7 @@ export function ServerPage() {
               caption={t("groups.limit", {
                 max: format.number(view.maxPlayers),
               })}
-              warn={
-                view.maxPlayers > 0 && view.players / view.maxPlayers >= FULL_AT
-              }
+              warn={isNearlyFull(view.players, view.maxPlayers)}
             />
             {canSeePlayers ? (
               <Card

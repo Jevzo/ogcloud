@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
-# One load run on the test server (T-0609, D-0175), started there as root from /opt/ogcloud with KUBECONFIG set and
-# the images tagged OGCLOUD_TAG in k3s. While the proxies run offline only this host may reach the Minecraft port: the
-# Service admits only this host and the pods' range, and players from outside are dropped at the network card. It
-# reinstalls with offline proxies and room for the load, seeds, runs the load, then reinstalls the public install and
-# reopens the port only once every proxy runs in online mode again. OGCLOUD_PUBLIC_ORIGIN and OGCLOUD_LOAD_ADDRESS
-# (this host's public address) are required, OGCLOUD_VALUES names the public install's own values files; the Cloudflare
-# token comes on stdin, as install.sh gets it.
+# One load run on the test server (T-0609, D-0175), as root from /opt/ogcloud. Its proxies run offline, so only this
+# host may reach the Minecraft port until they are online again: players from outside are dropped at the network card.
+# OGCLOUD_VALUES names the public install's values files; the Cloudflare token comes on stdin.
 set -euo pipefail
 
 : "${OGCLOUD_TAG:?OGCLOUD_TAG names the images to install}"

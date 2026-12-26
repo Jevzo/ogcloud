@@ -138,7 +138,7 @@ class ProxyRuntimeTest {
                 .setAllowed(true)
                 .setProfile(profile(steve))
                 .build()
-        runtime.login(steve, "Steve", 47, "1.2.3.4") { false }.join() shouldBe LoginDecision.Allowed
+        runtime.login(steve, "Steve") { false }.join() shouldBe LoginDecision.Allowed
         runtime.permissions
             .rank(steve)
             ?.group
@@ -150,10 +150,10 @@ class ProxyRuntimeTest {
                 .setAllowed(false)
                 .setKickMessage("<red>Maintenance")
                 .build()
-        denial(runtime.login(steve, "Steve", 47, "1.2.3.4") { false }.join()) shouldBe "§cMaintenance"
+        denial(runtime.login(steve, "Steve") { false }.join()) shouldBe "§cMaintenance"
 
         queries.login = null
-        runtime.login(steve, "Steve", 47, "1.2.3.4") { false }.join() shouldBe
+        runtime.login(steve, "Steve") { false }.join() shouldBe
             LoginDecision.Denied(messages.text(Message.KICK_LOGIN_FAILED))
     }
 
@@ -165,7 +165,7 @@ class ProxyRuntimeTest {
                 .setAllowed(true)
                 .setProfile(profile(steve))
                 .build()
-        runtime.login(steve, "Steve", 47, "1.2.3.4") { false }.join()
+        runtime.login(steve, "Steve") { false }.join()
 
         runtime.left(steve)
 
@@ -187,11 +187,11 @@ class ProxyRuntimeTest {
                 .build()
         session.listener.broadcast(maintenance("proxy"))
 
-        runtime.login(steve, "Steve", 47, "1.2.3.4") { false }.join() shouldBe
+        runtime.login(steve, "Steve") { false }.join() shouldBe
             LoginDecision.Denied(messages.text(Message.KICK_GROUP_MAINTENANCE))
         // Only the rank, which comes with the login, says whether the player holds the bypass.
         runtime
-            .login(steve, "Steve", 47, "1.2.3.4") { runtime.permissions.rank(steve) != null }
+            .login(steve, "Steve") { runtime.permissions.rank(steve) != null }
             .join() shouldBe LoginDecision.Allowed
     }
 
@@ -235,8 +235,8 @@ class ProxyRuntimeTest {
                 .setProfile(profile(steve))
                 .build()
 
-        denial(runtime.login(steve, "Steve", 47, "1.2.3.4") { false }.join()) shouldBe "§cMaintenance"
-        runtime.login(steve, "Steve", 47, "1.2.3.4") { true }.join() shouldBe LoginDecision.Allowed
+        denial(runtime.login(steve, "Steve") { false }.join()) shouldBe "§cMaintenance"
+        runtime.login(steve, "Steve") { true }.join() shouldBe LoginDecision.Allowed
     }
 
     @Test
@@ -537,9 +537,9 @@ class ProxyRuntimeTest {
     fun `a full proxy turns players away before asking anyone, but not one who logs in again`() {
         repeat(MAX_PLAYERS - 2) { platform.players += OnlinePlayer(UUID.randomUUID(), "p$it", null) }
 
-        runtime.login(UUID.randomUUID(), "Late", 47, "1.2.3.4") { false }.join() shouldBe
+        runtime.login(UUID.randomUUID(), "Late") { false }.join() shouldBe
             LoginDecision.Denied(messages.text(Message.KICK_PROXY_FULL))
-        runtime.login(steve, "Steve", 47, "1.2.3.4") { false }.join() shouldBe
+        runtime.login(steve, "Steve") { false }.join() shouldBe
             LoginDecision.Denied(messages.text(Message.KICK_LOGIN_FAILED))
     }
 
@@ -562,7 +562,7 @@ class ProxyRuntimeTest {
 
     @Test
     fun `players are reported as they join, switch and leave`() {
-        runtime.joined(steve, "Steve", 47)
+        runtime.joined(steve, "Steve")
         runtime.isMoving(steve) shouldBe false
         runtime.switched(steve, null, "l-1")
         runtime.isMoving(steve) shouldBe true
@@ -665,8 +665,8 @@ class ProxyRuntimeTest {
         session.listener.broadcast(maintenance("proxy"))
         platform.kicks.clear()
 
-        runtime.joined(admin, "Admin", 47)
-        runtime.joined(steve, "Steve", 47)
+        runtime.joined(admin, "Admin")
+        runtime.joined(steve, "Steve")
 
         platform.kicks shouldContainExactly listOf(steve to messages.text(Message.KICK_GROUP_MAINTENANCE))
     }
@@ -762,7 +762,7 @@ class ProxyRuntimeTest {
                 .setAllowed(true)
                 .setProfile(profile(steve))
                 .build()
-        runtime.login(steve, "Steve", 47, "1.2.3.4") { false }.join()
+        runtime.login(steve, "Steve") { false }.join()
         queries.permissionGroups["vip"] = PermissionGroup.newBuilder().setPermissionGroupId("vip").build()
         queries.profiles[steve] =
             profile(steve)

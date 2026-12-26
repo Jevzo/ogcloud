@@ -117,9 +117,9 @@ class BodyLimitFilter : OncePerRequestFilter() {
     }
 }
 
-/** Finds the cause of an unreadable body before Spring Boot's own advice, whose order is 0, answers 400 to it. */
+/** Finds the cause of an unreadable body before [UnreadableBodies] answers 400 to it. */
 @RestControllerAdvice
-@Order(-1)
+@Order(-2)
 class BodyLimitErrors {
     @ExceptionHandler(BodyTooLargeException::class)
     fun tooLarge(e: BodyTooLargeException): ProblemDetail =

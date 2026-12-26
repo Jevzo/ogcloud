@@ -39,15 +39,23 @@ const ADD_PASSKEY = "/login/passkeys/new";
 const ACCOUNT = "/account";
 
 /**
- * Why the API sent a step back: what was entered is wrong, the account has to wait (D-0293), or the page outlived its
- * login session (D-0220).
+ * Why the API sent a step back: what was entered is wrong, the account (D-0293) or this connection has to wait, or the
+ * page outlived its login session (D-0220).
  */
-type Refusal = "error" | "wait" | "expired";
+const REFUSALS = ["error", "wait", "limited", "expired"] as const;
+type Refusal = (typeof REFUSALS)[number];
 
 function refusalOf(query: URLSearchParams): Refusal | null {
   const reason = query.get("error");
   if (reason === null) return null;
-  return reason === "wait" || reason === "expired" ? reason : "error";
+  return REFUSALS.find((refusal) => refusal === reason) ?? "error";
+}
+
+type SetupRefusal = Extract<Refusal, "error" | "limited">;
+
+/** Why the code that ends an authenticator's setup came back; the other reasons belong to signing in. */
+function ofSetup(refusal: Refusal | null): SetupRefusal | null {
+  return refusal === "error" || refusal === "limited" ? refusal : null;
 }
 
 /** Reads the login state again, with a fresh form token, after a passkey step was refused for its old one. */
@@ -112,7 +120,7 @@ export function LoginApp({ source }: { source: LoginSource }) {
         ) : (
           <Enrolment
             csrf={state.csrf}
-            rejected={refusal === "error"}
+            refusal={ofSetup(refusal)}
             source={source}
           />
         )}
@@ -348,17 +356,17 @@ function PasskeyFactor({ csrf }: { csrf: LoginCsrf }) {
 
 function Enrolment({
   csrf,
-  rejected,
+  refusal,
   source,
 }: {
   csrf: LoginCsrf;
-  rejected: boolean;
+  refusal: SetupRefusal | null;
   source: LoginSource;
 }) {
   const { t } = useTranslation("login");
   // A refused code comes back with ?error, so the authenticator choice is reopened.
   const [choice, setChoice] = useState<"app" | "passkey" | null>(
-    rejected ? "app" : null,
+    refusal === null ? null : "app",
   );
   const back = (
     <Button kind="ghost" icon={ArrowLeft} onClick={() => setChoice(null)}>
@@ -386,7 +394,7 @@ function Enrolment({
       ) : choice === "app" ? (
         <AuthenticatorSetup
           csrf={csrf}
-          rejected={rejected}
+          refusal={refusal}
           source={source}
           back={back}
         />
@@ -437,12 +445,12 @@ function Choice({
 
 function AuthenticatorSetup({
   csrf,
-  rejected,
+  refusal,
   source,
   back,
 }: {
   csrf: LoginCsrf;
-  rejected: boolean;
+  refusal: SetupRefusal | null;
   source: LoginSource;
   back: ReactNode;
 }) {
@@ -456,11 +464,19 @@ function AuthenticatorSetup({
       setFailed(true);
     });
   }, [source]);
-  if (failed) return <Problem>{t("unavailable")}</Problem>;
+  // Whoever is held back gets no new secret either, and hears why.
+  if (failed)
+    return (
+      <Problem>
+        {t(refusal === "limited" ? "enrol.limited" : "unavailable")}
+      </Problem>
+    );
   if (setup === null) return <div aria-busy="true" className="h-60" />;
   return (
     <div className="flex flex-col gap-4">
-      {rejected ? <Problem id={problemId}>{t("enrol.error")}</Problem> : null}
+      {refusal === null ? null : (
+        <Problem id={problemId}>{t(`enrol.${refusal}`)}</Problem>
+      )}
       <p className="text-text-2">{t("enrol.scan")}</p>
       <div className="flex justify-center">
         <QrCode value={setup.uri} label={t("enrol.scan")} />
@@ -474,7 +490,7 @@ function AuthenticatorSetup({
         csrf={csrf}
         label={t("enrol.code")}
         submit={t("enrol.confirm")}
-        refused={refusedField(rejected ? "error" : null, problemId)}
+        refused={refusedField(refusal, problemId)}
         secondary={back}
       />
     </div>

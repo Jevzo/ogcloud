@@ -394,10 +394,9 @@ interface SettingsFormOptions<
 }
 
 /**
- * An in-place editor for a resource's settings: the form, how many values changed and whether it is saving. Edits start
- * from `view`; a newer view replaces it while nothing is edited, or when it shows the same on the form, as after
- * maintenance started, so a refetch never drops edits. `save` gets `base`, the view the edits started from, whose version
- * makes a stale save be refused (D-0069, D-0210).
+ * An in-place editor for a resource's settings. A newer view replaces the one it edits only while nothing is edited, or
+ * when both show the same on the form, so a refetch never drops edits. `save` gets `base`, the view the edits started
+ * from, whose version makes a stale save be refused (D-0069, D-0210).
  */
 export function useSettingsForm<
   V extends Versioned,

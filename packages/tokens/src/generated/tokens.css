@@ -66,8 +66,11 @@
   --container-setup: 800px;
   --container-colour-picker: 284px;
   --container-aside-min: 280px;
-  --container-drawer: 480px;
   --container-side-min: 320px;
+  --container-drawer: 480px;
+  --container-dialog: 480px;
+  --container-dialog-wide: 672px;
+  --container-palette: 576px;
   --container-number-field: 160px;
   --container-toast: 400px;
 }
@@ -183,6 +186,7 @@
   --og-exit-ratio: 0.75;
   --og-duration-shimmer: 1400ms;
   --og-duration-flash: 1000ms;
+  --og-duration-spin: 900ms;
   --og-glass-opacity: 78%;
   --og-glass-blur: 12px;
   --og-glass-saturate: 1.3;

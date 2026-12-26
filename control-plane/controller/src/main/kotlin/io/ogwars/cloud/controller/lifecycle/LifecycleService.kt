@@ -1,7 +1,8 @@
 package io.ogwars.cloud.controller.lifecycle
 
+import io.ogwars.cloud.controller.CONTROLLER
 import io.ogwars.cloud.controller.kube.PodGateway
-import io.ogwars.cloud.controller.kube.PodSpecBuilder
+import io.ogwars.cloud.controller.kube.PodLayout
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.GroupType
@@ -71,19 +72,19 @@ class LifecycleService(
     /** Puts a server rebuilt from its pod back into live state; false when a record exists meanwhile. */
     fun restore(server: Server): Boolean {
         if (!servers.create(server)) return false
-        events.stateChanged(ServerChange(server, server), SYSTEM, "restored from its pod")
+        events.stateChanged(ServerChange(server, server), CONTROLLER, "restored from its pod")
         return true
     }
 
     /** The provisioner created the pod. */
-    fun podCreated(id: UUID) = transition(id, SYSTEM, "pod created") { it.moveTo(ServerState.PREPARING) }
+    fun podCreated(id: UUID) = transition(id, CONTROLLER, "pod created") { it.moveTo(ServerState.PREPARING) }
 
     /** The server container runs at [host]; plugins report RUNNING through their first heartbeat. */
     fun podStarted(
         id: UUID,
         host: String,
-    ) = transition(id, SYSTEM, "container started") {
-        it.moveTo(ServerState.STARTING)?.copy(host = host, port = PodSpecBuilder.MINECRAFT_PORT)
+    ) = transition(id, CONTROLLER, "container started") {
+        it.moveTo(ServerState.STARTING)?.copy(host = host, port = PodLayout.MINECRAFT_PORT)
     }
 
     /** [gameState] is null when the node does not say; a DYNAMIC server's heals what a lost report left (D-0326). */
@@ -113,7 +114,7 @@ class LifecycleService(
             } ?: return
         val (before, server) = change
         if (before.state != server.state) {
-            events.stateChanged(change, SYSTEM, "first heartbeat")
+            events.stateChanged(change, CONTROLLER, "first heartbeat")
             if (!before.isRestored) breaker.started(server.groupId)
         }
         if (gameState != null && policy.isNews(server, gameState)) gameStateChanged(id, gameState, seenAt)
@@ -165,9 +166,9 @@ class LifecycleService(
         if (current.gameState != GameState.ENDING) return
         if (news || current.state == ServerState.RUNNING) {
             val target = policy.transferTarget(server, network.load().value.defaultGroupId)
-            events.transferPlayers(server.id, target, "game ended")
+            events.transferPlayers(server.id, target)
         }
-        drain(server.id, SYSTEM, "game ended")
+        drain(server.id, CONTROLLER, "game ended")
     }
 
     /** Graceful: running servers drain first, pending ones stop at once. */
@@ -260,7 +261,7 @@ class LifecycleService(
                 stopping?.transitionTo(ServerState.STOPPED, clock.instant())
             } ?: return forgetStopped(id)
         servers.delete(change.after)
-        events.stateChanged(change, SYSTEM, reason)
+        events.stateChanged(change, CONTROLLER, reason)
         val before = change.before
         // Its pod is deleted next, logs and all, so this line is what is left of why it went.
         if (before.state != ServerState.STOPPING) {
@@ -324,7 +325,6 @@ class LifecycleService(
         }
 
     private companion object {
-        val SYSTEM = Actor.system("controller")
         val KILL_GRACE: Duration = Duration.ofSeconds(1)
 
         /** States a server is in until its first heartbeat: an exit from any of them is a failed start. */

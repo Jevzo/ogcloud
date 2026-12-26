@@ -13,6 +13,7 @@ import io.ogwars.cloud.node.core.permission.Rank
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.text.NamedColor
 import io.ogwars.cloud.text.RichText
 import com.destroystokyo.paper.event.player.PlayerHandshakeEvent
 import io.kotest.assertions.throwables.shouldThrow
@@ -30,6 +31,8 @@ import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
 import java.nio.file.Path
 import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 import java.util.logging.Logger
 
@@ -65,7 +68,7 @@ class BackendListenersTest {
     private val listeners =
         BackendListeners(
             runtime,
-            ForwardingTokens(Path.of("tokens"), Clock.systemUTC()) { "known\n" },
+            ForwardingTokens(Path.of("tokens"), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)) { "known\n" },
             tablist,
             Logger.getAnonymousLogger(),
         )
@@ -100,7 +103,9 @@ class BackendListenersTest {
         val unreadable =
             BackendListeners(
                 runtime,
-                ForwardingTokens(Path.of("tokens"), Clock.systemUTC()) { throw java.io.IOException("not mounted") },
+                ForwardingTokens(Path.of("tokens"), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)) {
+                    throw java.io.IOException("not mounted")
+                },
                 tablist,
                 Logger.getAnonymousLogger(),
             )
@@ -117,7 +122,7 @@ class BackendListenersTest {
     fun `a refusal that goes wrong still refuses`() {
         val broken = mockk<ServerRuntime> { every { messages } throws IllegalStateException("not loaded") }
         val forged = PlayerHandshakeEvent(handshake(UUID.randomUUID(), "forged"), "10.0.0.5", false)
-        val tokens = ForwardingTokens(Path.of("tokens"), Clock.systemUTC()) { "known\n" }
+        val tokens = ForwardingTokens(Path.of("tokens"), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)) { "known\n" }
 
         shouldThrow<IllegalStateException> {
             BackendListeners(broken, tokens, tablist, Logger.getAnonymousLogger()).onHandshake(forged)
@@ -177,7 +182,7 @@ class BackendListenersTest {
 
         // Alex has no rank, so both see one team, with Steve in it.
         val team = Tablist.teamName(admins)
-        val steves = TeamChange.Create(team, TeamLook(RichText.parseValid(admins.tabPrefix), null), "Steve")
+        val steves = TeamChange.Create(team, TeamLook(RichText.parseValid(admins.tabPrefix), NamedColor.WHITE), "Steve")
         changes shouldContainExactlyInAnyOrder listOf(steve to steves, alex to steves)
         changes.clear()
 

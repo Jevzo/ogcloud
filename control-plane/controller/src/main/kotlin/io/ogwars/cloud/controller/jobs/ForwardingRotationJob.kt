@@ -176,7 +176,7 @@ class ForwardingRotationJob(
         val occupied = old.filter { it.players > 0 }.map { it.displayName }.sorted()
         val message =
             if (occupied.isEmpty()) {
-                "waiting for ${old.size} old proxies to stop"
+                "waiting for the empty old proxies to stop"
             } else {
                 "waiting for the last players to leave ${occupied.joinToString()}"
             }
@@ -207,7 +207,7 @@ class ForwardingRotationJob(
             }
 
             waited(p) > SYNC_TIMEOUT -> {
-                JobStep.Failed("The new token did not reach the Kubernetes Secret within $SYNC_TIMEOUT")
+                JobStep.Failed("The new token did not reach the Kubernetes Secret within ${SYNC_TIMEOUT.inWords()}")
             }
 
             else -> {
@@ -222,7 +222,7 @@ class ForwardingRotationJob(
             }
 
             waited(p) > SYNC_TIMEOUT -> {
-                JobStep.Failed("The old tokens stayed in the Kubernetes Secret for $SYNC_TIMEOUT")
+                JobStep.Failed("The old tokens stayed in the Kubernetes Secret for ${SYNC_TIMEOUT.inWords()}")
             }
 
             else -> {

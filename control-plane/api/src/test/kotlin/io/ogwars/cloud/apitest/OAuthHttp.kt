@@ -327,6 +327,20 @@ class OAuthHttp(
                 .POST(HttpRequest.BodyPublishers.noBody()),
         )
 
+    /** Sends [body] as it stands, valid JSON or not. */
+    fun postJson(
+        path: String,
+        accessToken: String,
+        body: String,
+    ): HttpResponse<String> =
+        send(
+            HttpRequest
+                .newBuilder(uri(path))
+                .header("Authorization", "Bearer $accessToken")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body)),
+        )
+
     /** A JSON API call with a bearer token; [token] null calls anonymously. */
     fun call(
         method: String,

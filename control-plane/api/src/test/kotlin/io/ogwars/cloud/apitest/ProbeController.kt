@@ -8,8 +8,26 @@ import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+
+enum class Side { LEFT, RIGHT }
+
+data class Part(
+    val size: Int,
+)
+
+data class Probe(
+    val name: String,
+    val count: Int,
+    val kind: Side,
+    val parts: List<Part>,
+) {
+    init {
+        require(count >= 0) { "count must not be negative" }
+    }
+}
 
 /** Test-only endpoints, outside the scanned API package so they never reach the OpenAPI contract. */
 @RestController
@@ -34,6 +52,16 @@ class ProbeController {
     @GetMapping("/api/v1/probes/unpublished")
     fun unpublished(): String =
         throw PublishException("Publishing to ogcloud.server.command failed", IllegalStateException("broker down"))
+
+    @AnyCaller
+    @GetMapping("/api/v1/probes/broken")
+    fun broken(): String = error("a bug")
+
+    @AnyCaller
+    @PostMapping("/api/v1/probes/bodies")
+    fun body(
+        @RequestBody body: Probe,
+    ): Int = body.count
 
     @GetMapping("/api/v1/probes/undeclared")
     fun undeclared(): String = "should never be served"

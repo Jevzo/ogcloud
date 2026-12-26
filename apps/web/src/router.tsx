@@ -5,6 +5,7 @@ import {
   Outlet,
 } from "@tanstack/react-router";
 import { CALLBACK_PATH, SETUP_PATH } from "./auth.ts";
+import { filtersIn } from "./list-filters.ts";
 import { AccountPage } from "./pages/account/account-page.tsx";
 import {
   ActivityPage,
@@ -14,8 +15,9 @@ import { Callback } from "./pages/callback.tsx";
 import { ClientPage } from "./pages/clients/client-page.tsx";
 import { ClientsPage } from "./pages/clients/clients-page.tsx";
 import { GroupCreatePage } from "./pages/groups/group-create-page.tsx";
+import { GROUP_ONLY } from "./pages/groups/group-filter.tsx";
 import { GroupPage, groupSearch } from "./pages/groups/group-page.tsx";
-import { GroupsPage } from "./pages/groups/groups-page.tsx";
+import { GROUP_FILTERS, GroupsPage } from "./pages/groups/groups-page.tsx";
 import { Home } from "./pages/home.tsx";
 import { NetworkPage } from "./pages/network/network-page.tsx";
 import { NotFound } from "./pages/not-found.tsx";
@@ -25,12 +27,12 @@ import { NpcsPage } from "./pages/npcs/npcs-page.tsx";
 import { PermissionGroupPage } from "./pages/permissions/permission-group-page.tsx";
 import { PermissionGroupsPage } from "./pages/permissions/permission-groups-page.tsx";
 import { PlayerPage } from "./pages/players/player-page.tsx";
-import { PlayersPage } from "./pages/players/players-page.tsx";
+import { PLAYER_FILTERS, PlayersPage } from "./pages/players/players-page.tsx";
 import { PrivacyPage } from "./pages/privacy/privacy-page.tsx";
 import { RolePage } from "./pages/roles/role-page.tsx";
 import { RolesPage } from "./pages/roles/roles-page.tsx";
 import { ServerPage } from "./pages/servers/server-page.tsx";
-import { ServersPage } from "./pages/servers/servers-page.tsx";
+import { SERVER_FILTERS, ServersPage } from "./pages/servers/servers-page.tsx";
 import { SetupPage, WELCOME_PATH } from "./pages/setup/setup-page.tsx";
 import { WelcomePage } from "./pages/setup/welcome-page.tsx";
 import { UserPage } from "./pages/users/user-page.tsx";
@@ -63,6 +65,7 @@ const overview = createRoute({
 const servers = createRoute({
   getParentRoute: () => app,
   path: "/servers",
+  validateSearch: (search) => filtersIn(SERVER_FILTERS, search),
   component: ServersPage,
 });
 const server = createRoute({
@@ -73,6 +76,7 @@ const server = createRoute({
 const groups = createRoute({
   getParentRoute: () => app,
   path: "/groups",
+  validateSearch: (search) => filtersIn(GROUP_FILTERS, search),
   component: GroupsPage,
 });
 const groupCreate = createRoute({
@@ -89,6 +93,7 @@ const group = createRoute({
 const players = createRoute({
   getParentRoute: () => app,
   path: "/players",
+  validateSearch: (search) => filtersIn(PLAYER_FILTERS, search),
   component: PlayersPage,
 });
 const player = createRoute({
@@ -114,6 +119,7 @@ const network = createRoute({
 const npcs = createRoute({
   getParentRoute: () => app,
   path: "/npcs",
+  validateSearch: (search) => filtersIn(GROUP_ONLY, search),
   component: NpcsPage,
 });
 const npcCreate = createRoute({

@@ -10,6 +10,7 @@ import io.ogwars.cloud.apitest.TestUsers
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.permission.PlayerRank
+import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.PlayerStore
@@ -28,7 +29,6 @@ import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.web.webauthn.management.PublicKeyCredentialUserEntityRepository
 import org.springframework.security.web.webauthn.management.UserCredentialRepository
-import java.time.Instant
 import java.util.UUID
 
 /** The audit log says who created, changed or ran what (D-0330), and who signed in (D-0329). */
@@ -108,7 +108,7 @@ class AuditLogTest(
                 1,
                 TemplateSource.UPLOAD,
                 creator,
-                Instant.now(),
+                T0,
             ),
         )
 
@@ -121,8 +121,8 @@ class AuditLogTest(
     fun `commands and moves say what they did`() {
         val group = existingGroup()
         val player = UUID.randomUUID()
-        players.recordSeen(player, "Mover", Instant.now(), PlayerRank(player, "default", null))
-        sessions.put(PlayerSession(player, "Mover", UUID.randomUUID(), null, "default", 0, Instant.now()))
+        players.recordSeen(player, "Mover", T0, PlayerRank(player, "default", null))
+        sessions.put(PlayerSession(player, "Mover", UUID.randomUUID(), null, "default", 0, T0))
         val command = mapOf("target" to "GROUP", "id" to group, "command" to "op Stranger")
 
         oauth.call("POST", "$API/commands", owner, command).statusCode() shouldBe ACCEPTED

@@ -204,7 +204,7 @@ function CreateClientDialog({
     <ActionDialog
       open={open}
       onOpenChange={onOpenChange}
-      className="w-[min(44rem,calc(100vw-2rem))]"
+      wide
       title={t("clients.create.title")}
       description={t("clients.create.description")}
       submitLabel={t("clients.create.submit")}
@@ -212,11 +212,7 @@ function CreateClientDialog({
         create.mutate(
           { data: { name: name.trim(), scopes } },
           {
-            onSuccess: (answer) => {
-              setName("");
-              setScopes([]);
-              onCreated(answer.data);
-            },
+            onSuccess: (answer) => onCreated(answer.data),
             onError: failed,
           },
         )

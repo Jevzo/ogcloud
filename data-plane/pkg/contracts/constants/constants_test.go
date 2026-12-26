@@ -18,6 +18,8 @@ func TestRenderersMatchGoldenFiles(t *testing.T) {
 			{Name: "serverId", Value: "cloud.ogwars.io/server-id"},
 			{Name: "role", Value: "cloud.ogwars.io/role", Doc: "backend or proxy."},
 			{Name: "maxPods", Type: "int", Value: "64"},
+			{Name: "price", Value: "$pod"},
+			{Name: "roles", Values: []string{"backend", "$proxy"}, Doc: "every role a pod can have."},
 		},
 	}
 	goSource, err := RenderGo("podlabels", "contracts/pod-labels.yaml", catalog)
@@ -46,13 +48,13 @@ func TestRenderersMatchGoldenFiles(t *testing.T) {
 
 func TestValidateRejectsBadNamesAndEmptyValues(t *testing.T) {
 	catalog := Catalog{Object: "podLabels", Constants: []Constant{
-		{Name: "a", Value: "x"}, {Name: "a", Value: "y"}, {Name: "b"},
+		{Name: "a", Value: "x"}, {Name: "a", Value: "y"}, {Name: "b"}, {Name: "e", Value: "x", Values: []string{"y"}}, {Name: "f", Values: []string{""}},
 		{Name: "c", Type: "int", Value: "lots"}, {Name: "d", Type: "float", Value: "1.5"},
 	}}
 
 	err := catalog.Validate()
 
-	for _, want := range []string{"PascalCase", "unique lowerCamelCase", "no value", "not an int", "unknown type"} {
+	for _, want := range []string{"PascalCase", "unique lowerCamelCase", "b needs a value", "e needs a value", "f needs a value", "not an int", "unknown type"} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("missing %q in %v", want, err)
 		}
