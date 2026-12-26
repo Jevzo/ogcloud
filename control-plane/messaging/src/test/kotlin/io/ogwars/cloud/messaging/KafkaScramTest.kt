@@ -15,6 +15,8 @@ import org.springframework.kafka.event.ConsumerStoppedEvent
 import org.testcontainers.kafka.KafkaContainer
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -122,7 +124,7 @@ class KafkaScramTest {
                 .newBuilder()
                 .setMetadata(
                     EventMetadataFactory(
-                        Clock.systemUTC(),
+                        Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
                         IdGenerator { UUID(0, 1) },
                         "test",
                     ).create(Actor.system("test")),

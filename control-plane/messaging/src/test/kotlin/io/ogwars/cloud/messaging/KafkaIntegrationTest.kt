@@ -30,6 +30,8 @@ import org.springframework.kafka.listener.MessageListener
 import org.testcontainers.kafka.KafkaContainer
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
@@ -56,7 +58,11 @@ class KafkaIntegrationTest {
     private val publisher = EventPublisher(template)
     private val ids = AtomicLong()
     private val metadata =
-        EventMetadataFactory(Clock.systemUTC(), IdGenerator { UUID(0, ids.incrementAndGet()) }, "test")
+        EventMetadataFactory(
+            Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+            IdGenerator { UUID(0, ids.incrementAndGet()) },
+            "test",
+        )
     private val fastRetry = RetryPolicy(initialInterval = Duration.ofMillis(10), maxAttempts = 3)
     private val groups = AtomicInteger()
     private val containers = mutableListOf<ConcurrentMessageListenerContainer<String, ByteArray>>()

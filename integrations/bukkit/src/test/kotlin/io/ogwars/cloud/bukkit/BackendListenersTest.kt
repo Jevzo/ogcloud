@@ -31,6 +31,8 @@ import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
 import java.nio.file.Path
 import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 import java.util.logging.Logger
 
@@ -66,7 +68,7 @@ class BackendListenersTest {
     private val listeners =
         BackendListeners(
             runtime,
-            ForwardingTokens(Path.of("tokens"), Clock.systemUTC()) { "known\n" },
+            ForwardingTokens(Path.of("tokens"), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)) { "known\n" },
             tablist,
             Logger.getAnonymousLogger(),
         )
@@ -101,7 +103,9 @@ class BackendListenersTest {
         val unreadable =
             BackendListeners(
                 runtime,
-                ForwardingTokens(Path.of("tokens"), Clock.systemUTC()) { throw java.io.IOException("not mounted") },
+                ForwardingTokens(Path.of("tokens"), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)) {
+                    throw java.io.IOException("not mounted")
+                },
                 tablist,
                 Logger.getAnonymousLogger(),
             )
@@ -118,7 +122,7 @@ class BackendListenersTest {
     fun `a refusal that goes wrong still refuses`() {
         val broken = mockk<ServerRuntime> { every { messages } throws IllegalStateException("not loaded") }
         val forged = PlayerHandshakeEvent(handshake(UUID.randomUUID(), "forged"), "10.0.0.5", false)
-        val tokens = ForwardingTokens(Path.of("tokens"), Clock.systemUTC()) { "known\n" }
+        val tokens = ForwardingTokens(Path.of("tokens"), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)) { "known\n" }
 
         shouldThrow<IllegalStateException> {
             BackendListeners(broken, tokens, tablist, Logger.getAnonymousLogger()).onHandshake(forged)

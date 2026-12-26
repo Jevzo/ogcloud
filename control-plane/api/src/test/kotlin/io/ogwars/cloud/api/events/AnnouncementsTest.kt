@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertTimeoutPreemptively
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
@@ -22,7 +24,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 /** The change is saved before it is announced, so nobody waits for a Kafka that is away. */
 class AnnouncementsTest {
     private val publisher = mockk<EventPublisher>()
-    private val metadata = EventMetadataFactory(Clock.systemUTC(), { UUID.randomUUID() }, "test")
+    private val metadata =
+        EventMetadataFactory(Clock.fixed(Instant.EPOCH, ZoneOffset.UTC), { UUID.randomUUID() }, "test")
     private val announcements = Announcements(publisher, metadata)
     private val admin = Actor.system("test")
 

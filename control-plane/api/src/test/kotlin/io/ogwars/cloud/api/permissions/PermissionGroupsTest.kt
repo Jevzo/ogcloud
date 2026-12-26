@@ -6,6 +6,7 @@ import io.ogwars.cloud.apitest.OAuthHttp
 import io.ogwars.cloud.apitest.TestUsers
 import io.ogwars.cloud.contracts.events.v1.ConfigChanged
 import io.ogwars.cloud.domain.permission.PlayerRank
+import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.SessionStore
@@ -99,8 +100,8 @@ class PermissionGroupsTest(
         oauth.call("POST", GROUPS, admin, create(id))
         val holder = UUID.randomUUID()
         val name = "Holder${holder.toString().take(4)}"
-        players.recordSeen(holder, name, Instant.now(), PlayerRank(holder, id, null))
-        sessions.put(PlayerSession(holder, name, UUID.randomUUID(), null, id, 0, Instant.now()))
+        players.recordSeen(holder, name, T0, PlayerRank(holder, id, null))
+        sessions.put(PlayerSession(holder, name, UUID.randomUUID(), null, id, 0, T0))
 
         oauth.call("DELETE", "$GROUPS/$id", admin).statusCode() shouldBe NO_CONTENT
 
@@ -120,7 +121,7 @@ class PermissionGroupsTest(
         players.recordSeen(
             player,
             "Ranked${player.toString().take(4)}",
-            Instant.now(),
+            T0,
             PlayerRank(player, "default", null),
         )
 

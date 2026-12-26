@@ -24,6 +24,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.LinkedBlockingQueue
@@ -79,7 +81,7 @@ class NodeClientTest {
         NodeClient(
             NodeSettings("unused", tokenFile, Path.of("unused"), NodeType.NODE_TYPE_BACKEND, "2.0.0"),
             gateway.channel,
-            TokenCredentials(tokenFile, Clock.systemUTC()),
+            TokenCredentials(tokenFile, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)),
             listener,
             scheduler,
             { "r-${ids.incrementAndGet()}" },
@@ -234,7 +236,7 @@ class NodeClientTest {
             NodeClient(
                 NodeSettings("unused", tokenFile, Path.of("unused"), NodeType.NODE_TYPE_BACKEND, "2.0.0"),
                 gateway.channel,
-                TokenCredentials(tokenFile, Clock.systemUTC()),
+                TokenCredentials(tokenFile, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)),
                 object : SessionListener by listener {
                     override fun deliver(delivery: Delivery) = error("bad delivery")
 

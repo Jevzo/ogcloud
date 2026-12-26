@@ -9,6 +9,7 @@ import io.ogwars.cloud.contracts.events.v1.PlayerActivity
 import io.ogwars.cloud.contracts.events.v1.PlayerConnected
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.permission.PlayerRank
+import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.SessionStore
@@ -27,7 +28,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.security.crypto.password.PasswordEncoder
-import java.time.Instant
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 
@@ -102,8 +102,8 @@ class MinecraftLinkTest(
     private fun online(): Pair<UUID, String> {
         val uuid = UUID.randomUUID()
         val name = "mc${uuid.toString().take(SUFFIX)}"
-        players.recordSeen(uuid, name, Instant.now(), PlayerRank(uuid, DEFAULT_GROUP, null))
-        sessions.put(PlayerSession(uuid, name, UUID.randomUUID(), null, DEFAULT_GROUP, 0, Instant.now()))
+        players.recordSeen(uuid, name, T0, PlayerRank(uuid, DEFAULT_GROUP, null))
+        sessions.put(PlayerSession(uuid, name, UUID.randomUUID(), null, DEFAULT_GROUP, 0, T0))
         return uuid to name
     }
 

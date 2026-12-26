@@ -50,7 +50,8 @@ class MessagingUnitTest {
 
     @Test
     fun `containers whose start failed can start again`() {
-        val components = KafkaComponents(KafkaSettings("kafka.invalid:9092", "api"), Clock.systemUTC())
+        val components =
+            KafkaComponents(KafkaSettings("kafka.invalid:9092", "api"), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC))
         val container =
             components
                 .listenerContainerFactory("ogcloud-api-test", components.template())

@@ -18,6 +18,8 @@ import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.Test
 import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.CompletableFuture.completedFuture
 import io.ogwars.cloud.contracts.node.v1.Npc as ManagedNpc
@@ -55,7 +57,7 @@ class NpcCommandsTest {
             "lobby",
             { _, _, _ -> },
             mockk(relaxed = true),
-            Clock.systemUTC(),
+            Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
             StoredTexts(),
         )
     private val here = NpcLocation("world", 10.5, 70.0, -3.0, 90f, 0f)

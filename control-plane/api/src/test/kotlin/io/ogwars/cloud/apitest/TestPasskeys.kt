@@ -1,5 +1,6 @@
 package io.ogwars.cloud.apitest
 
+import io.ogwars.cloud.domain.server.T0
 import org.springframework.security.web.webauthn.api.Bytes
 import org.springframework.security.web.webauthn.api.CredentialRecord
 import org.springframework.security.web.webauthn.api.ImmutableCredentialRecord
@@ -8,7 +9,6 @@ import org.springframework.security.web.webauthn.api.ImmutablePublicKeyCredentia
 import org.springframework.security.web.webauthn.api.PublicKeyCredentialType
 import org.springframework.security.web.webauthn.management.PublicKeyCredentialUserEntityRepository
 import org.springframework.security.web.webauthn.management.UserCredentialRepository
-import java.time.Instant
 import java.util.UUID
 
 /** Stores a passkey the way Spring's registration does, for tests that need one but no browser. */
@@ -52,8 +52,8 @@ class TestPasskeys(
                 .backupState(false)
                 .attestationObject(Bytes.random())
                 .attestationClientDataJSON(Bytes.random())
-                .created(Instant.now())
-                .lastUsed(Instant.now())
+                .created(T0)
+                .lastUsed(T0)
                 .label(label)
                 .build()
     }

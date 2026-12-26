@@ -16,6 +16,7 @@ import io.ogwars.cloud.domain.scaling.ScalingAction
 import io.ogwars.cloud.domain.scaling.ScalingLogEntry
 import io.ogwars.cloud.domain.scaling.ScalingReason
 import io.ogwars.cloud.domain.server.ServerState
+import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.domain.server.server
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.LoadHistoryStore
@@ -144,7 +145,7 @@ class OperationsTest(
             scaling.append(
                 ScalingLogEntry(
                     UUID.randomUUID(),
-                    Instant.now(),
+                    T0,
                     GroupId(groupId),
                     ScalingAction.START,
                     null,

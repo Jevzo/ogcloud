@@ -318,7 +318,7 @@ func (r rendered) direction(t *testing.T, subject endpoint, policyType, rulesKey
 	selected := false
 	for _, policy := range r.all("NetworkPolicy") {
 		ns := str(policy, "metadata", "namespace")
-		if ns != subject.namespace || !labelsMatch(get(policy, "spec", "podSelector", "matchLabels"), subject.labels) {
+		if ns != subject.namespace || !selects(t, get(policy, "spec", "podSelector"), subject.labels) {
 			continue
 		}
 		types, _ := get(policy, "spec", "policyTypes").([]any)
@@ -390,15 +390,25 @@ func peerMatches(t *testing.T, peer any, policyNamespace string, e endpoint) boo
 		return false
 	}
 	if namespaceSelector != nil {
-		if !labelsMatch(get(namespaceSelector, "matchLabels"), map[string]string{"kubernetes.io/metadata.name": e.namespace}) {
+		if !selects(t, namespaceSelector, map[string]string{"kubernetes.io/metadata.name": e.namespace}) {
 			return false
 		}
 	}
-	return podSelector == nil || labelsMatch(get(podSelector, "matchLabels"), e.labels)
+	return podSelector == nil || selects(t, podSelector, e.labels)
 }
 
-func labelsMatch(selector any, labels map[string]string) bool {
-	want, _ := selector.(map[string]any)
+// selects matches a label selector by its matchLabels. It knows no matchExpressions, which nothing in the chart uses, and
+// ignoring them would count as matching every pod.
+func selects(t *testing.T, selector any, labels map[string]string) bool {
+	t.Helper()
+	if expressions := get(selector, "matchExpressions"); expressions != nil {
+		t.Fatalf("the test cannot evaluate matchExpressions %v", expressions)
+	}
+	return labelsMatch(get(selector, "matchLabels"), labels)
+}
+
+func labelsMatch(wanted any, labels map[string]string) bool {
+	want, _ := wanted.(map[string]any)
 	for key, value := range want {
 		if labels[key] != value {
 			return false

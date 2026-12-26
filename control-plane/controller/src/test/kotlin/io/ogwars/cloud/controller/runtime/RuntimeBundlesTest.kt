@@ -290,8 +290,8 @@ class RuntimeBundlesTest {
     }
 
     @Test
-    fun `a sync that failed before the bucket existed is retried within a minute`() {
-        // Pods wait for their bundle; on a fresh cluster the first sync may run before object storage is ready.
+    fun `bundles are synced every minute`() {
+        // Pods wait for their bundle, and on a fresh cluster the first sync may run before object storage is ready.
         RuntimeProperties().syncInterval shouldBe Duration.ofMinutes(1)
     }
 

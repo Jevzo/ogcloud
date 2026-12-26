@@ -17,6 +17,8 @@ import io.mockk.mockk
 import io.mockk.slot
 import org.junit.jupiter.api.Test
 import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import io.ogwars.cloud.contracts.events.v1.GroupType as EventGroupType
@@ -30,7 +32,12 @@ class KafkaServerEventsTest {
                 CompletableFuture.completedFuture(Unit)
         }
     private val events =
-        KafkaServerEvents(publisher, EventMetadataFactory(Clock.systemUTC(), { UUID.randomUUID() }, "test"))
+        KafkaServerEvents(
+            publisher,
+            EventMetadataFactory(Clock.fixed(Instant.EPOCH, ZoneOffset.UTC), {
+                UUID.randomUUID()
+            }, "test"),
+        )
 
     @Test
     fun `lifecycle events carry what proxies register backends with`() {
