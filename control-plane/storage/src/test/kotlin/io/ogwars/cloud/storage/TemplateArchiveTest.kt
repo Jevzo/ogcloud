@@ -1,4 +1,4 @@
-package io.ogwars.cloud.controller.imports
+package io.ogwars.cloud.storage
 
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -8,7 +8,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPInputStream
 
-class PackArchiveTest {
+class TemplateArchiveTest {
     private val files =
         mapOf(
             "config/a.toml" to "a = 1",
@@ -45,7 +45,7 @@ class PackArchiveTest {
     private fun archive(): ByteArray =
         ByteArrayOutputStream()
             .also { out ->
-                PackArchive(out).use { archive ->
+                TemplateArchive(out).use { archive ->
                     files.forEach { (path, content) ->
                         archive.add(path, content.toByteArray().size.toLong(), content.byteInputStream())
                     }

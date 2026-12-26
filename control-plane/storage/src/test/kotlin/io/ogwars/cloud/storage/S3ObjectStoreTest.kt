@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpServer
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.throwables.shouldThrowAny
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.longs.shouldBeLessThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -50,6 +51,21 @@ class S3ObjectStoreTest {
 
         store.delete("templates/lobby/1.tar.gz")
         store.head("templates/lobby/1.tar.gz") shouldBe null
+    }
+
+    @Test
+    fun `folders are named once, and many objects go at once`() {
+        val parts = (1..40).map { "template-parts/smp/$it" }
+        (parts + "template-parts/lobby/1" + "template-parts/smp-2/deeper/1").forEach {
+            store.upload(it, "x".byteInputStream())
+        }
+
+        store.foldersIn("template-parts/") shouldContainExactlyInAnyOrder listOf("lobby", "smp", "smp-2")
+        store.foldersIn("nothing/") shouldBe emptySet()
+
+        store.deleteAll(parts)
+        store.list("template-parts/smp/") shouldBe emptyList()
+        store.head("template-parts/lobby/1").shouldNotBeNull()
     }
 
     @Test
@@ -141,6 +157,7 @@ class S3ObjectStoreTest {
             shouldThrow<StorageException> { intruder.head("x") }
             shouldThrow<StorageException> { intruder.list("x") }
             shouldThrow<StorageException> { intruder.delete("x") }
+            shouldThrow<StorageException> { intruder.deleteAll(listOf("x", "y")) }
         }
     }
 

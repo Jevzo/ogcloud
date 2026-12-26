@@ -14,7 +14,6 @@ import io.ogwars.cloud.controller.jobs.JobsFixture
 import io.ogwars.cloud.controller.runtime.ArtifactFetcher
 import io.ogwars.cloud.controller.runtime.CatalogBundlePlan
 import io.ogwars.cloud.controller.runtime.HttpArtifactFetcher
-import io.ogwars.cloud.controller.runtime.InMemoryObjectStore
 import io.ogwars.cloud.controller.template.InMemoryTemplateVersionStore
 import io.ogwars.cloud.controller.template.TemplateVersions
 import io.ogwars.cloud.domain.group.GroupType
@@ -22,6 +21,7 @@ import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.job.Job
 import io.ogwars.cloud.domain.job.JobKinds
 import io.ogwars.cloud.domain.job.JobState
+import io.ogwars.cloud.domain.store.InMemoryObjectStore
 import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.template.PackKeys
 import io.ogwars.cloud.domain.template.TemplateKeys

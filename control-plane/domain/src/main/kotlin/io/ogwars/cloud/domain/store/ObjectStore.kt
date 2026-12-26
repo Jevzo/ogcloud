@@ -27,7 +27,12 @@ interface ObjectStore {
 
     fun list(prefix: String): List<StoredObject>
 
+    /** What stands between [prefix] and the next slash in the keys below it, each name once. */
+    fun foldersIn(prefix: String): Set<String>
+
     fun delete(key: String)
+
+    fun deleteAll(keys: Collection<String>)
 
     /** Aborts multipart uploads started before [cutoff]; returns how many (D-0043). */
     fun abortStaleUploads(cutoff: Instant): Int

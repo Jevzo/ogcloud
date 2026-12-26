@@ -176,6 +176,15 @@ interface TemplateVersionStore {
 
     /** Throws [ConflictException] while the version is its group's active one (D-0042). */
     fun delete(id: UUID)
+
+    /**
+     * Runs [work] while nobody else, on no replica, does so for that group: parts that a new version counts on must not
+     * be cleaned up in the same moment (D-0323). What [work] adds here counts once it returned.
+     */
+    fun <T> exclusively(
+        groupId: GroupId,
+        work: () -> T,
+    ): T
 }
 
 interface NpcStore {

@@ -1,11 +1,13 @@
 package io.ogwars.cloud.domain.common
 
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.SplittableRandom
+import java.util.UUID
 
 class UuidV7GeneratorTest {
     private val instant = Instant.parse("2026-10-26T12:00:00.123Z")
@@ -26,6 +28,13 @@ class UuidV7GeneratorTest {
         val later = UuidV7Generator(Clock.fixed(instant.plusMillis(1), ZoneOffset.UTC), SplittableRandom(3)).next()
 
         (earlier.toString() < later.toString()) shouldBe true
+    }
+
+    @Test
+    fun `an id says when it was made, unless it is of another version`() {
+        generator.next().madeAt() shouldBe instant
+
+        shouldThrow<IllegalArgumentException> { UUID.randomUUID().madeAt() }
     }
 
     @Test

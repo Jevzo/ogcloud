@@ -15,7 +15,10 @@ class TemplateKeysTest {
 
         key shouldBe "templates/lobby/$id.tar.gz"
         TemplateKeys.belongsTo(lobby, key) shouldBe true
+        TemplateKeys.belongsTo(lobby, "templates/lobby/$id.parts") shouldBe true
         TemplateKeys.belongsTo(GroupId("lobby2"), key) shouldBe false
+        TemplateKeys.belongsTo(lobby, "templates/lobby/$id.parts.tar.gz") shouldBe false
+        TemplateKeys.belongsTo(lobby, "template-parts/lobby/$id.parts") shouldBe false
         TemplateKeys.belongsTo(lobby, "templates/lobby/../bedwars/$id.tar.gz") shouldBe false
         TemplateKeys.belongsTo(lobby, "templates/lobby/$id.zip") shouldBe false
     }

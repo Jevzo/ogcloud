@@ -1,9 +1,5 @@
-package io.ogwars.cloud.controller.runtime
+package io.ogwars.cloud.domain.store
 
-import io.ogwars.cloud.domain.runtime.RuntimeArtifact
-import io.ogwars.cloud.domain.store.ObjectStore
-import io.ogwars.cloud.domain.store.RuntimeArtifactStore
-import io.ogwars.cloud.domain.store.StoredObject
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.Instant
@@ -40,33 +36,23 @@ class InMemoryObjectStore(
                 it.startsWith(prefix)
             }.map { (key, bytes) -> StoredObject(key, bytes.size.toLong(), modified.getValue(key)) }
 
+    override fun foldersIn(prefix: String) =
+        objects.keys
+            .filter { it.startsWith(prefix) }
+            .map { it.removePrefix(prefix) }
+            .filter { '/' in it }
+            .mapTo(mutableSetOf()) { it.substringBefore('/') }
+
     override fun delete(key: String) {
         objects.remove(key)
     }
+
+    override fun deleteAll(keys: Collection<String>) = keys.forEach(::delete)
 
     var abortedBefore: Instant? = null
 
     override fun abortStaleUploads(cutoff: Instant): Int {
         abortedBefore = cutoff
         return 0
-    }
-}
-
-class InMemoryRuntimeArtifactStore : RuntimeArtifactStore {
-    private val artifacts = mutableMapOf<Pair<String, String>, RuntimeArtifact>()
-
-    override fun findByProfile(profileId: String) = artifacts.values.filter { it.profileId == profileId }
-
-    override fun profileIds() = artifacts.values.map { it.profileId }.toSet()
-
-    override fun save(artifact: RuntimeArtifact) {
-        artifacts[artifact.profileId to artifact.path] = artifact
-    }
-
-    override fun delete(
-        profileId: String,
-        path: String,
-    ) {
-        artifacts.remove(profileId to path)
     }
 }

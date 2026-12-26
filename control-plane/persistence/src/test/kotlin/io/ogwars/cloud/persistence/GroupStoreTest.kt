@@ -22,8 +22,15 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.transaction.annotation.Propagation
+import org.springframework.transaction.annotation.Transactional
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 @PersistenceTest
 class GroupStoreTest(
@@ -144,6 +151,40 @@ class GroupStoreTest(
         shouldThrow<ConflictException> { templates.delete(versions[0].id) }
         templates.delete(versions[1].id)
         templates.findByGroup(lobby.id).map { it.id } shouldBe listOf(versions[0].id)
+    }
+
+    // The lock ends with the transaction, so the test must not have one of its own around it.
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun `whoever is alone with a group's templates keeps others out of that group only`() {
+        val order = ConcurrentLinkedQueue<String>()
+        val inside = CountDownLatch(1)
+        val others = Executors.newVirtualThreadPerTaskExecutor()
+        others.use {
+            templates.exclusively(lobby.id) {
+                val same =
+                    others.submit {
+                        inside.countDown()
+                        templates.exclusively(lobby.id) { order += "the same group" }
+                    }
+                inside.await()
+                others.submit { templates.exclusively(GroupId("smp")) { order += "another group" } }.get()
+                shouldThrow<TimeoutException> { same.get(300, TimeUnit.MILLISECONDS) }
+                order += "done"
+            }
+        }
+
+        order.toList() shouldBe listOf("another group", "done", "the same group")
+    }
+
+    @Test
+    fun `a background save is a source of its own`() {
+        groups.create(lobby)
+        val saved = template(1).copy(source = TemplateSource.BACKGROUND)
+
+        templates.add(saved)
+
+        templates.find(saved.id) shouldBe saved
     }
 
     @Test
