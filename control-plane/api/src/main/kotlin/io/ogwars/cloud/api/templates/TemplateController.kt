@@ -17,6 +17,7 @@ import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import org.apache.catalina.connector.ClientAbortException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.security.access.AccessDeniedException
@@ -161,6 +162,8 @@ private fun Templates.send(
     )
     try {
         download(version, response.outputStream)
+    } catch (_: ClientAbortException) {
+        // Whoever downloaded it went away, so there is nobody to tell.
     } catch (e: Exception) {
         // What is announced as a file, a browser would save, the error in it too.
         if (!response.isCommitted) response.reset()
