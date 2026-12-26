@@ -9,7 +9,8 @@ With `backup.enabled`, OgCloud backs up into an S3 bucket of its own, which shou
   every 30 minutes (D-0323), so a lost world is at most about an hour and a half old.
 - Both are kept for `retention.backups`, 14 days by default. Of the saves a server makes while it runs only the newest is
   kept; the ones it makes when it stops are kept like uploads.
-- The copy may use 256 MiB of memory. A world of terabytes needs more: raise `backup.templates.resources.limits.memory`.
+- Every copy also checks that nothing of the saves already copied is missing, and copies again what is.
+- The copy may use 512 MiB of memory, enough for worlds of about 4 TB, the largest that can be saved.
 
 Export Infisical's root key once after the first install, and again after an upgrade that changes it, and keep the file
 where you keep passwords. No restore works without it:
@@ -61,11 +62,15 @@ Into a fresh cluster, whose bucket for the data is empty or still there:
 PostgreSQL comes back as it was at that moment. Choose one before the last change that reached the backup, or it does not
 start.
 
-The templates come back as they were at their last copy. That can be newer than the moment you restore the database to: a
-STATIC group then starts from its newest saved world, also one saved after `targetTime`. To go back further, activate an
-older version in the group's templates before you start its server.
+The templates come back as they were at their last copy, which can be newer than the moment you restore the database to:
 
-A template made after the last copy is in the database but nowhere else, so each group that used one goes back to its newest template that is there. Activity names those groups as `TEMPLATES_LOST`
-for 3 days. A group with none left keeps its entry and starts no server until you upload a template.
+- A group starts from the version it used at that moment, if the backup has it. A STATIC group's newer save is in its list of
+  templates too; make it active to start from that one.
+- If the backup does not have it, the group goes back to its newest version that is there, also one from after
+  `targetTime`. That happens to a template made after the last copy, and to a save a server made while it ran, once it made
+  the next one. Activity names those groups as `TEMPLATES_LOST` for 3 days.
+- A group with none left keeps its entry and starts no server until you upload a template.
+
+To start from another version, make it active before you start the group's server.
 
 `mise run test:restore` plays all of this through on k3d.
