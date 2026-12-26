@@ -3,24 +3,32 @@ package io.ogwars.cloud.api.templates
 import io.ogwars.cloud.apitest.ApiTest
 import io.ogwars.cloud.apitest.OAuthHttp
 import io.ogwars.cloud.apitest.TestUsers
+import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.ObjectStore
+import io.ogwars.cloud.domain.store.TemplateVersionStore
 import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.template.TemplateKeys
+import io.ogwars.cloud.domain.template.TemplateSource
+import io.ogwars.cloud.domain.template.TemplateVersion
 import io.ogwars.cloud.domain.user.ApiPermission
 import io.ogwars.cloud.domain.user.BuiltInRole
+import io.ogwars.cloud.storage.saveInParts
 import io.kotest.matchers.shouldBe
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.security.crypto.password.PasswordEncoder
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
+import java.time.Instant
 import java.util.HexFormat
 import java.util.UUID
+import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import kotlin.random.Random
 
@@ -31,6 +39,7 @@ class TemplatesTest(
     @Autowired passwords: PasswordEncoder,
     @Autowired private val groups: GroupStore,
     @Autowired private val objects: ObjectStore,
+    @Autowired private val versions: TemplateVersionStore,
 ) {
     private val oauth = OAuthHttp(port)
     private val testUsers = TestUsers(users, passwords)
@@ -133,6 +142,40 @@ class TemplatesTest(
         val withoutTemplates = testUsers.token(testUsers.create(), listOf(ApiPermission.OVERVIEW_READ))
         oauth.call("POST", tickets, withoutTemplates).statusCode() shouldBe FORBIDDEN
     }
+
+    @Test
+    fun `what a server saved in parts downloads as an archive of its files (D-0323)`() {
+        val groupId = GroupId(group(GroupType.STATIC))
+        val files = mapOf("server.properties" to "motd=Hi", "world/level.dat" to "a level")
+        val save = objects.saveInParts(groupId, files, emptyDirectories = listOf("plugins"), background = true)
+        val id = UUID.randomUUID()
+        val size = files.values.sumOf { it.length }.toLong()
+        val agent = Actor.system("template-agent")
+        versions.add(
+            TemplateVersion(
+                id,
+                groupId,
+                save.objectKey,
+                save.sha256,
+                size,
+                TemplateSource.BACKGROUND,
+                agent,
+                Instant.now(),
+            ),
+        )
+
+        val listed = oauth.jsonList(oauth.call("GET", templates(groupId.value), admin)).single() as Map<*, *>
+        val download = oauth.download("${templates(groupId.value)}/$id/content", admin)
+
+        listed["source"] shouldBe "BACKGROUND"
+        listed["sizeBytes"] shouldBe size
+        unpacked(download.body()) shouldBe files + ("plugins/" to "")
+    }
+
+    private fun unpacked(archive: ByteArray): Map<String, String> =
+        TarArchiveInputStream(GZIPInputStream(archive.inputStream())).use { tar ->
+            generateSequence { tar.nextEntry }.associate { it.name to tar.readAllBytes().decodeToString() }
+        }
 
     @Test
     fun `viewers download but do not upload`() {

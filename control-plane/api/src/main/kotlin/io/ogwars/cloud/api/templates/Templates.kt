@@ -13,6 +13,7 @@ import io.ogwars.cloud.domain.template.TemplateKeys
 import io.ogwars.cloud.domain.template.TemplatePromotion
 import io.ogwars.cloud.domain.template.TemplateSource
 import io.ogwars.cloud.domain.template.TemplateVersion
+import io.ogwars.cloud.storage.SavedTemplates
 import org.springframework.stereotype.Service
 import java.io.InputStream
 import java.io.OutputStream
@@ -31,6 +32,7 @@ class Templates(
     private val clock: Clock,
 ) {
     private val promotion = TemplatePromotion(groups)
+    private val saved = SavedTemplates(objects)
 
     /** Newest first, with the group so callers can tell the active one. */
     fun list(groupId: GroupId): Pair<Group, List<TemplateVersion>> =
@@ -64,10 +66,11 @@ class Templates(
         return version
     }
 
+    /** The version's `.tar.gz`, put together on the way out for one that a server saved in parts (D-0323). */
     fun download(
         version: TemplateVersion,
         target: OutputStream,
-    ) = objects.download(version.objectKey, target)
+    ) = if (version.isInParts) saved.writeArchive(version, target) else objects.download(version.objectKey, target)
 
     /** Promotes a version, or rolls back to an older one. */
     fun promote(
@@ -86,7 +89,7 @@ class Templates(
         versionId: UUID,
     ) {
         val version = version(groupId, versionId)
-        // The store refuses the active version; the object goes only once the row has.
+        // The store refuses the active version; the object goes only once the row has. Parts go in the cleanup.
         templates.delete(versionId)
         objects.delete(version.objectKey)
     }
