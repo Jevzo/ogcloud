@@ -11,67 +11,76 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
+import java.time.Instant
 import java.util.zip.GZIPInputStream
 
-/** A version's list as it is stored: [sha256] is the version's hash. */
-data class StoredList(
-    val sha256: String,
-    val template: SavedTemplate,
-)
+internal fun sha256Of(content: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(content).toHexString()
 
 /** Reads templates that game servers' agents saved in parts (D-0323). */
 class SavedTemplates(
     private val objects: ObjectStore,
 ) {
-    /** The list at [objectKey]; throws [IllegalArgumentException] when it is unusable. */
-    fun listAt(objectKey: String): StoredList {
-        val content = download(objectKey, TemplateObjects.MAX_MANIFEST_BYTES)
-        return StoredList(sha256Of(content), SavedTemplate.parse(content))
-    }
+    /** The list at [objectKey], whoever wrote it. */
+    fun listAt(objectKey: String): SavedTemplate =
+        SavedTemplate(download(objectKey, TemplateObjects.MAX_MANIFEST_BYTES))
 
-    /** As [listAt], for the list that is to have the hash [sha256]. */
+    /** As [listAt]; throws [IllegalArgumentException] unless it has the hash [sha256]. */
     fun read(
         objectKey: String,
         sha256: String,
-    ): SavedTemplate {
-        val stored = listAt(objectKey)
-        require(stored.sha256 == sha256) { "$objectKey does not have the hash $sha256" }
-        return stored.template
-    }
+    ): SavedTemplate =
+        listAt(objectKey).also { require(it.sha256 == sha256) { "$objectKey does not have the hash $sha256" } }
 
-    /** The keys of the parts that the list at [objectKey] names, whoever wrote it. */
-    fun partsNamedIn(
-        groupId: GroupId,
-        objectKey: String,
-    ): Set<String> = partsOf(groupId, listAt(objectKey).template)
-
-    /** How many of the parts that [saved] names are not stored. */
+    /** How many of the parts [named] are not stored for the group. */
     fun missingParts(
         groupId: GroupId,
-        saved: SavedTemplate,
+        named: Set<PartSum>,
     ): Int {
-        val named = partsOf(groupId, saved)
         if (named.isEmpty()) return 0
-        val stored = objects.list(TemplateKeys.partsOf(groupId)).mapTo(HashSet()) { it.key }
-        return named.count { it !in stored }
+        var stored = 0
+        eachPart(groupId) { sum, _ -> if (sum in named) stored++ }
+        return named.size - stored
     }
 
-    private fun partsOf(
+    /** Calls [action] with every part stored for the group and the moment it was. */
+    fun eachPart(
         groupId: GroupId,
-        saved: SavedTemplate,
-    ): Set<String> = saved.parts.mapTo(HashSet()) { TemplateKeys.partsOf(groupId) + it.sha256 }
+        action: (PartSum, Instant) -> Unit,
+    ) {
+        val prefix = TemplateKeys.partsOf(groupId)
+        objects.each(prefix) { part ->
+            PartSum.parse(part.key.removePrefix(prefix))?.let { action(it, part.lastModified) }
+        }
+    }
 
-    /** Puts [version] together as the `.tar.gz` a person can open, while it is sent. */
+    /**
+     * Puts [version] together as the `.tar.gz` a person can open, while it is sent. Nothing is sent before the whole list is
+     * checked and its first part is there. What fails later leaves [target] open, so that half an archive never ends like a
+     * whole one.
+     */
     fun writeArchive(
         version: TemplateVersion,
         target: OutputStream,
     ) {
         val saved = read(version.objectKey, version.sha256)
-        TemplateArchive(target).use { archive ->
-            val content = Content(version.groupId, saved.parts.iterator())
-            saved.files.forEach { archive.addNext(it.path, it.sizeBytes, content) }
-            saved.emptyDirectories.forEach(archive::addDirectory)
+        saved.entries().forEach { _ -> }
+        val content = Content(version.groupId, saved.entries().filterIsInstance<SavedPart>().iterator())
+        content.available()
+        val archive = TemplateArchive(target)
+        saved.entries().forEach { entry ->
+            when (entry) {
+                is SavedFile -> {
+                    archive.addNext(entry.path, entry.sizeBytes, content)
+                }
+
+                is SavedDirectory -> {
+                    archive.addDirectory(entry.path)
+                }
+
+                is SavedPart, is SavedInBackground -> {}
+            }
         }
+        archive.close()
     }
 
     /** One part after the other, each fetched when its turn comes. */
@@ -99,10 +108,10 @@ class SavedTemplates(
         groupId: GroupId,
         part: SavedPart,
     ): ByteArray {
-        val key = TemplateKeys.partsOf(groupId) + part.sha256
+        val key = "${TemplateKeys.partsOf(groupId)}${part.sum}"
         val stored = download(key, TemplateObjects.MAX_STORED_PART_BYTES)
         val content = GZIPInputStream(stored.inputStream()).use { it.readNBytes(part.sizeBytes + 1) }
-        if (content.size != part.sizeBytes || sha256Of(content) != part.sha256) {
+        if (content.size != part.sizeBytes || sha256Of(content) != part.sum.toString()) {
             throw IOException("$key does not hold what its name says")
         }
         return content
@@ -125,9 +134,5 @@ class SavedTemplates(
             if (size() + length > limit) throw IOException("$key has more than $limit bytes")
             super.write(content, offset, length)
         }
-    }
-
-    private companion object {
-        fun sha256Of(content: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(content).toHexString()
     }
 }

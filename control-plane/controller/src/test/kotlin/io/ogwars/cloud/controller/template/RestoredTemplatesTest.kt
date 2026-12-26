@@ -12,6 +12,7 @@ import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.problem.PlatformProblem
 import io.ogwars.cloud.domain.store.InMemoryObjectStore
 import io.ogwars.cloud.domain.store.ReadModelKind
+import io.ogwars.cloud.domain.store.TemplateVersionStore
 import io.ogwars.cloud.domain.template.TemplateKeys
 import io.ogwars.cloud.domain.template.TemplateSource
 import io.ogwars.cloud.domain.template.TemplateVersion
@@ -20,6 +21,7 @@ import io.ogwars.cloud.storage.SavedInParts
 import io.ogwars.cloud.storage.saveInParts
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.util.Random
@@ -52,7 +54,7 @@ class RestoredTemplatesTest {
         val oldest = version(smp, stored = true)
         val kept = version(smp, stored = true)
         val lost = List(2) { version(smp, stored = false) }
-        versions.promote(smp.id, lost.last().id)
+        f.groupStore.promoteTemplate(smp.id, lost.last().id)
         mark()
 
         restored.runOnce()
@@ -70,7 +72,7 @@ class RestoredTemplatesTest {
     fun `a deleted group has its older template when somebody brings it back`() {
         val kept = version(smp, stored = true)
         val lost = version(smp, stored = false)
-        versions.promote(smp.id, lost.id)
+        f.groupStore.promoteTemplate(smp.id, lost.id)
         f.groupStore.softDelete(smp.id, f.clock.instant())
         mark()
 
@@ -85,7 +87,7 @@ class RestoredTemplatesTest {
     fun `a group that lost only an older version keeps its template`() {
         version(bedwars, stored = false)
         val active = version(bedwars, stored = true)
-        versions.promote(bedwars.id, active.id)
+        f.groupStore.promoteTemplate(bedwars.id, active.id)
         mark()
 
         restored.runOnce()
@@ -100,7 +102,7 @@ class RestoredTemplatesTest {
         val stop = version(smp, stored = true)
         backgroundSave("older")
         val copied = backgroundSave("newer")
-        versions.promote(smp.id, version(smp, stored = false).id)
+        f.groupStore.promoteTemplate(smp.id, version(smp, stored = false).id)
         mark()
 
         restored.runOnce()
@@ -118,7 +120,7 @@ class RestoredTemplatesTest {
     fun `a save newer than the restored database is there to choose, and an older one is not brought back`() {
         backgroundSave("older")
         val active = version(smp, stored = true)
-        versions.promote(smp.id, active.id)
+        f.groupStore.promoteTemplate(smp.id, active.id)
         mark()
         restored.runOnce()
         store.findByGroup(smp.id).map { it.id } shouldBe listOf(active.id)
@@ -138,7 +140,7 @@ class RestoredTemplatesTest {
         val stop = version(smp, stored = true)
         f.clock.advance(Duration.ofMinutes(1))
         objects.upload("templates/smp/${ids.next()}.parts", "not a list".byteInputStream())
-        versions.promote(smp.id, version(smp, stored = false).id)
+        f.groupStore.promoteTemplate(smp.id, version(smp, stored = false).id)
         mark()
 
         restored.runOnce()
@@ -146,10 +148,61 @@ class RestoredTemplatesTest {
         active(smp.id) shouldBe stop.id
     }
 
+    // The copy in the backup may have been cut short, or a part of it lost since.
+    @Test
+    fun `a save that lacks a part is as good as lost`() {
+        val stop = version(smp, stored = true)
+        val broken = backgroundSave("broken").also { objects.delete(it.parts.first()) }
+        val active =
+            TemplateVersion(
+                ids.next(),
+                smp.id,
+                broken.objectKey,
+                broken.sha256,
+                1,
+                TemplateSource.PUSH,
+                Actor.system("test"),
+                f.clock.instant(),
+            ).also(store::add)
+        f.groupStore.promoteTemplate(smp.id, active.id)
+        backgroundSave("unnamed and broken too").also { objects.delete(it.parts.last()) }
+        mark()
+
+        restored.runOnce()
+
+        active(smp.id) shouldBe stop.id
+        store.findByGroup(smp.id).map { it.id } shouldBe listOf(stop.id)
+        f.problems.standing().map { it.detail } shouldBe listOf("smp")
+    }
+
+    @Test
+    fun `a group whose templates cannot be compared yet keeps nobody waiting and gets another try`() {
+        val kept = listOf(smp, bedwars).associateWith { version(it, stored = true) }
+        val lost = listOf(smp, bedwars).associateWith { version(it, stored = false) }
+        lost.forEach { (group, version) -> f.groupStore.promoteTemplate(group.id, version.id) }
+        mark()
+        val failing =
+            object : TemplateVersionStore by store {
+                override fun delete(id: UUID) =
+                    if (id == lost.getValue(smp).id) error("database unavailable") else store.delete(id)
+            }
+
+        RestoredTemplates(f.groupStore, failing, versions, objects, f.problems, ids, f.clock).runOnce()
+
+        active(bedwars.id) shouldBe kept.getValue(bedwars).id
+        objects.head(TemplateKeys.RESTORED_MARK) shouldNotBe null
+
+        restored.runOnce()
+
+        store.findByGroup(smp.id).map { it.id } shouldBe listOf(kept.getValue(smp).id)
+        objects.head(TemplateKeys.RESTORED_MARK) shouldBe null
+        f.problems.standing().map { it.detail } shouldBe listOf("bedwars, smp")
+    }
+
     @Test
     fun `a group without any archive keeps its versions and is named`() {
         val only = version(smp, stored = false)
-        versions.promote(smp.id, only.id)
+        f.groupStore.promoteTemplate(smp.id, only.id)
         mark()
 
         restored.runOnce()
@@ -162,7 +215,7 @@ class RestoredTemplatesTest {
     fun `without a finished restore nothing changes, however much is missing`() {
         val missing = version(smp, stored = false)
         version(smp, stored = true)
-        versions.promote(smp.id, missing.id)
+        f.groupStore.promoteTemplate(smp.id, missing.id)
 
         restored.runOnce()
 

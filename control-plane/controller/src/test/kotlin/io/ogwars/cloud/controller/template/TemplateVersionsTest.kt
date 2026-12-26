@@ -4,22 +4,29 @@ import io.ogwars.cloud.contracts.internal.v1.ActiveTemplate
 import io.ogwars.cloud.controller.TestValkey
 import io.ogwars.cloud.controller.lifecycle.LifecycleFixture
 import io.ogwars.cloud.controller.lifecycle.PodEnd
+import io.ogwars.cloud.domain.audit.Actor
+import io.ogwars.cloud.domain.common.UuidV7Generator
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.store.InMemoryObjectStore
 import io.ogwars.cloud.domain.store.ReadModelKind
+import io.ogwars.cloud.domain.template.TemplateKeys
 import io.ogwars.cloud.domain.template.TemplateSource
+import io.ogwars.cloud.domain.template.TemplateVersion
 import io.ogwars.cloud.livestate.ValkeyReadModelStore
 import io.ogwars.cloud.storage.saveInParts
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import java.time.Duration
+import java.util.Random
 import java.util.UUID
 
 class TemplateVersionsTest {
     private val smp = group(GroupType.STATIC, id = "smp")
     private val bedwars = group(id = "bedwars")
     private val f = LifecycleFixture(listOf(smp, bedwars))
+    private val ids = UuidV7Generator(f.clock, Random(1))
     private val store = InMemoryTemplateVersionStore()
     private val objects = InMemoryObjectStore()
     private val readModels = ValkeyReadModelStore(TestValkey.connection)
@@ -44,23 +51,68 @@ class TemplateVersionsTest {
         val registered = versions.register(server, key, SHA, SIZE)
 
         registered.promoted shouldBe true
-        f.groupStore
-            .find(smp.id)
-            ?.value
-            ?.activeTemplateVersionId shouldBe registered.id
+        active() shouldBe registered.id
         ActiveTemplate.parseFrom(readModels.get(ReadModelKind.ACTIVE_TEMPLATE, "smp")).objectKey shouldBe key
     }
 
-    // The push of a stopping world must win over an admin's save in the same moment, and lose nothing of it (D-0123).
+    // A gateway that hangs may bring a regular save after the one its server made when it stopped (D-0123).
     @Test
-    fun `a push whose group is edited in the same moment is still promoted, and the edit stays`() {
+    fun `a save that comes late is kept, but its group starts from the newer one`() {
         val server = f.request(smp)
-        f.groupStore.beforeUpdate = { f.groupStore.update(0, smp.copy(maintenance = true)) }
+        val background = objects.saveInParts(smp.id, WORLD, background = true, id = nextId())
+        val stop = objects.saveInParts(smp.id, WORLD + ("ops.json" to "[]"), id = nextId())
+        val newest = versions.register(server, stop.objectKey, stop.sha256, stop.listBytes)
+        f.unsaved.mark(smp.id, UUID.randomUUID())
 
-        val registered = versions.register(server, uploaded("smp"), SHA, SIZE)
+        val registered = versions.register(server, background.objectKey, background.sha256, background.listBytes)
 
-        registered.promoted shouldBe true
-        f.groupStore.find(smp.id)?.value shouldBe smp.copy(maintenance = true, activeTemplateVersionId = registered.id)
+        registered.promoted shouldBe false
+        active() shouldBe newest.id
+        f.unsaved.isMarked(smp.id) shouldBe true
+        store.findByGroup(smp.id).size shouldBe 2
+    }
+
+    // Whoever plays on a STATIC server while a template comes in loses it to that server's next save (D-0123).
+    @Test
+    fun `an uploaded template is no newer save`() {
+        val server = f.request(smp)
+        val save = objects.saveInParts(smp.id, WORLD, id = nextId())
+        val upload = nextId()
+        versions.add(
+            smp,
+            TemplateVersion(
+                upload,
+                smp.id,
+                TemplateKeys.of(smp.id, upload),
+                SHA,
+                1,
+                TemplateSource.UPLOAD,
+                Actor.system("a"),
+                f.clock.instant(),
+            ),
+        )
+
+        versions.register(server, save.objectKey, save.sha256, save.listBytes).promoted shouldBe true
+    }
+
+    @Test
+    fun `a group's saves are checked one at a time, whatever a server sends`() {
+        val server = f.request(smp)
+        val (first, second) = List(2) { objects.saveInParts(smp.id, WORLD + ("number" to "$it")) }
+        var refused = 0
+        store.beforeExclusively = {
+            store.beforeExclusively = {}
+            shouldThrow<SaveInProgressException> {
+                versions.register(server, second.objectKey, second.sha256, second.listBytes)
+            }
+            refused++
+        }
+
+        versions.register(server, first.objectKey, first.sha256, first.listBytes)
+        versions.register(server, second.objectKey, second.sha256, second.listBytes)
+
+        refused shouldBe 1
+        store.findByGroup(smp.id).size shouldBe 2
     }
 
     @Test
@@ -95,18 +147,15 @@ class TemplateVersionsTest {
     }
 
     @Test
-    fun `a retry promotes a push whose first registration broke off before that`() {
+    fun `a retry publishes a push whose first registration broke off before that`() {
         val server = f.request(smp)
         val key = uploaded("smp")
         val first = versions.register(server, key, SHA, SIZE)
-        f.groupStore.update(1, smp)
+        readModels.delete(ReadModelKind.ACTIVE_TEMPLATE, "smp")
 
         versions.register(server, key, SHA, SIZE) shouldBe RegisteredVersion(first.id, promoted = true)
 
-        f.groupStore
-            .find(smp.id)
-            ?.value
-            ?.activeTemplateVersionId shouldBe first.id
+        ActiveTemplate.parseFrom(readModels.get(ReadModelKind.ACTIVE_TEMPLATE, "smp")).objectKey shouldBe key
     }
 
     @Test
@@ -118,15 +167,16 @@ class TemplateVersionsTest {
 
         registered.promoted shouldBe false
         readModels.get(ReadModelKind.ACTIVE_TEMPLATE, "bedwars") shouldBe null
-        versions.promote(bedwars.id, registered.id)
+        f.groupStore.promoteTemplate(bedwars.id, registered.id)
+        versions.publishActive(bedwars.id)
         ActiveTemplate.parseFrom(readModels.get(ReadModelKind.ACTIVE_TEMPLATE, "bedwars")).objectKey shouldBe archive
     }
 
     @Test
     fun `a save in parts counts with the size of its files, and as what its list says`() {
         val server = f.request(smp)
-        val pushed = objects.saveInParts(smp.id, WORLD)
-        val background = objects.saveInParts(smp.id, WORLD + ("ops.json" to "[]"), background = true)
+        val pushed = objects.saveInParts(smp.id, WORLD, id = nextId())
+        val background = objects.saveInParts(smp.id, WORLD + ("ops.json" to "[]"), background = true, id = nextId())
 
         val first = versions.register(server, pushed.objectKey, pushed.sha256, pushed.listBytes)
         val second = versions.register(server, background.objectKey, background.sha256, background.listBytes)
@@ -201,6 +251,18 @@ class TemplateVersionsTest {
 
         store.findByGroup(smp.id) shouldBe emptyList()
     }
+
+    /** Newer than any before. */
+    private fun nextId(): UUID {
+        f.clock.advance(Duration.ofSeconds(1))
+        return ids.next()
+    }
+
+    private fun active() =
+        f.groupStore
+            .find(smp.id)
+            ?.value
+            ?.activeTemplateVersionId
 
     private fun uploaded(group: String) = key(group).also { objects.upload(it, ByteArray(SIZE.toInt()).inputStream()) }
 

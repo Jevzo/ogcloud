@@ -27,6 +27,8 @@ import io.ogwars.cloud.domain.store.UnsavedWorldStore
 import io.ogwars.cloud.domain.template.PackKeys
 import io.ogwars.cloud.domain.template.TemplateKeys
 import io.ogwars.cloud.domain.template.TemplateObjects
+import io.ogwars.cloud.storage.PartSum
+import io.ogwars.cloud.storage.SavedPart
 import io.ogwars.cloud.storage.SavedTemplates
 import io.micrometer.core.instrument.Counter
 import io.micrometer.core.instrument.MeterRegistry
@@ -171,33 +173,49 @@ class CleanupLoop(
             .map { it.objectKey }
 
     /** Archives and lists no template version points at, e.g. uploads that were never registered. */
-    private fun templateObjects(now: Instant): Int {
-        // Listed first, so a group created meanwhile is known by the time its archives are judged.
-        val stored = objects.list(TemplateKeys.PREFIX)
-        val referenced =
-            groups
-                .allIds()
-                .flatMap(templates::findByGroup)
-                .map { it.objectKey }
-                .toSet()
-        val orphans =
-            stored.filter {
-                it.key !in referenced &&
-                    it.lastModified.isBefore(now.minus(properties.orphanGrace))
-            }
-        return deleteObjects(orphans.map { it.key })
-    }
+    private fun templateObjects(now: Instant): Int =
+        eachGroupIn(TemplateKeys.PREFIX) { groupId ->
+            // Listed first, so that whatever is registered meanwhile has its row by the time it is looked for.
+            val stored = objects.list(TemplateKeys.versionsOf(groupId))
+            val named = storedVersions(groupId)
+            val orphans =
+                stored.filter { it.key !in named && it.lastModified.isBefore(now.minus(properties.orphanGrace)) }
+            deleteObjects(orphans.map { it.key })
+        }
 
     /** Parts that no stored list names (D-0323), also those of groups that no longer exist. */
-    private fun templateParts(now: Instant): Int {
+    private fun templateParts(now: Instant): Int =
+        eachGroupIn(TemplateObjects.PARTS_PREFIX) { groupId ->
+            storedVersions(groupId)
+            unnamedParts(groupId, now)
+        }
+
+    /**
+     * The objects of the group's versions. While one is not stored, nobody knows what the group still needs: its list may
+     * come back from a backup, but the parts that one names would not.
+     */
+    private fun storedVersions(groupId: GroupId): Set<String> {
+        val versions = templates.findByGroup(groupId)
+        versions
+            .filter { objects.head(it.objectKey) == null }
+            // Somebody may have deleted it just now.
+            .find { templates.find(it.id) != null }
+            ?.let { throw IllegalStateException("${it.objectKey} is not stored") }
+        return versions.mapTo(HashSet()) { it.objectKey }
+    }
+
+    /** Runs [clean] for each group with something below [prefix], so that one's trouble does not take the others' turn. */
+    private fun eachGroupIn(
+        prefix: String,
+        clean: (GroupId) -> Int,
+    ): Int {
         val broken = mutableListOf<Exception>()
         val deleted =
-            objects.foldersIn(TemplateObjects.PARTS_PREFIX).sumOf { group ->
+            objects.foldersIn(prefix).sumOf { group ->
                 try {
-                    unnamedParts(GroupId(group), now)
+                    clean(GroupId(group))
                 } catch (e: Exception) {
-                    // Without one of its lists nobody knows which parts a group needs; the others still get their turn.
-                    broken += IllegalStateException("The parts of group $group stay: ${e.message}", e)
+                    broken += IllegalStateException("What group $group has below $prefix stays: ${e.message}", e)
                     0
                 }
             }
@@ -209,15 +227,22 @@ class CleanupLoop(
         groupId: GroupId,
         now: Instant,
     ): Int {
+        val cutoff = now.minus(properties.orphanGrace)
         val lists = listsOf(groupId)
-        val named = lists.flatMapTo(HashSet()) { saved.partsNamedIn(groupId, it) }
-        val unnamed =
-            objects
-                .list(TemplateKeys.partsOf(groupId))
-                .filter { it.key !in named && it.lastModified.isBefore(now.minus(properties.orphanGrace)) }
-                .map { it.key }
+        // Starts with what is stored, so that lists which name millions of other parts take no memory.
+        val unnamed = HashSet<PartSum>()
+        saved.eachPart(groupId) { part, storedAt -> if (storedAt.isBefore(cutoff)) unnamed += part }
+        lists.forEach { list ->
+            saved
+                .listAt(list)
+                .entries()
+                .filterIsInstance<SavedPart>()
+                .forEach { unnamed -= it.sum }
+        }
         if (properties.dryRun) return unnamed.size
-        return unnamed.chunked(PARTS_AT_ONCE).sumOf { keys -> deleteParts(groupId, lists, keys) }
+        return unnamed.chunked(PARTS_AT_ONCE).sumOf { parts ->
+            deleteParts(groupId, lists, parts.map { "${TemplateKeys.partsOf(groupId)}$it" })
+        }
     }
 
     /** Alone with the group, so no save counts on a part that goes; a list stored since then may name any of them. */

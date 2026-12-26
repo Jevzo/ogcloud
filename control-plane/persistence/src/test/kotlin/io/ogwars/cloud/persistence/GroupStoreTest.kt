@@ -18,7 +18,6 @@ import io.ogwars.cloud.domain.template.TemplateVersion
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
-import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -117,13 +116,28 @@ class GroupStoreTest(
         templates.findByGroup(lobby.id).shouldBeEmpty()
     }
 
+    // A STATIC server saves every half an hour (D-0323), also while somebody has its group's page open.
+    @Test
+    fun `a promotion neither refuses an edit of the group nor is taken back by it`() {
+        groups.create(lobby)
+        val version = template(1).also(templates::add)
+        val read = groups.find(lobby.id)?.revision ?: error("missing")
+
+        groups.promoteTemplate(lobby.id, version.id)
+        groups.update(read, lobby.copy(maintenance = true))
+
+        groups.find(lobby.id)?.value shouldBe lobby.copy(maintenance = true, activeTemplateVersionId = version.id)
+        shouldThrow<NoSuchElementException> { groups.promoteTemplate(GroupId("ghost"), version.id) }
+        groups.softDelete(lobby.id, NOW)
+        shouldThrow<NoSuchElementException> { groups.promoteTemplate(lobby.id, version.id) }
+    }
+
     @Test
     fun `a template is replaced on a deleted group too, but only the one named`() {
         val (lost, kept) = List(2, ::template)
         groups.create(lobby)
         listOf(lost, kept).forEach(templates::add)
-        val read = groups.find(lobby.id)?.revision ?: error("missing")
-        groups.update(read, lobby.copy(activeTemplateVersionId = lost.id))
+        groups.promoteTemplate(lobby.id, lost.id)
         groups.softDelete(lobby.id, NOW)
 
         groups.replaceTemplate(lobby.id, from = kept.id, to = lost.id) shouldBe false
@@ -145,8 +159,7 @@ class GroupStoreTest(
         groups.create(lobby)
         val versions = List(2, ::template)
         versions.forEach(templates::add)
-        val current = groups.find(lobby.id).shouldNotBeNull()
-        groups.update(current.revision, current.value.copy(activeTemplateVersionId = versions[0].id))
+        groups.promoteTemplate(lobby.id, versions[0].id)
 
         shouldThrow<ConflictException> { templates.delete(versions[0].id) }
         templates.delete(versions[1].id)
@@ -175,6 +188,25 @@ class GroupStoreTest(
         }
 
         order.toList() shouldBe listOf("another group", "done", "the same group")
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun `a version whose promotion fails is not there either`() {
+        val group = lobby.copy(id = GroupId("not-both"))
+        groups.create(group)
+        val version = template(1).copy(groupId = group.id)
+
+        shouldThrow<NoSuchElementException> {
+            templates.exclusively(group.id) {
+                templates.add(version)
+                groups.promoteTemplate(GroupId("ghost"), version.id)
+            }
+        }
+
+        templates.find(version.id) shouldBe null
+        groups.softDelete(group.id, NOW)
+        groups.purge(group.id, deletedBefore = NOW.plusSeconds(1))
     }
 
     @Test

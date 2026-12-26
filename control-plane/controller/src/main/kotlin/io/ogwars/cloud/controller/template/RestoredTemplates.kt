@@ -5,6 +5,7 @@ import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.common.madeAt
 import io.ogwars.cloud.domain.group.Group
+import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.problem.PlatformProblem
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.ObjectStore
@@ -14,11 +15,13 @@ import io.ogwars.cloud.domain.template.TemplateKeys
 import io.ogwars.cloud.domain.template.TemplateObjects
 import io.ogwars.cloud.domain.template.TemplateSource
 import io.ogwars.cloud.domain.template.TemplateVersion
+import io.ogwars.cloud.storage.SavedSummary
 import io.ogwars.cloud.storage.SavedTemplates
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 
 /**
  * After a restore the database names versions that were made after the templates' last copy, which nobody has any more.
@@ -48,70 +51,102 @@ class RestoredTemplates(
         val all = (groups.findAll() + groups.findDeleted().map { it.group }).map { it.value }
         val named = all.associateWith { templates.findByGroup(it.id) }
         val stored = objects.list(TemplateKeys.PREFIX).map { it.key }.groupBy { it.substringBeforeLast('/') + "/" }
-        val affected =
-            named
-                .filter { (group, its) ->
-                    val there = stored[TemplateKeys.versionsOf(group.id)].orEmpty()
-                    val (kept, lost) = its.partition { it.objectKey in there }
-                    goBack(group, kept + listOfNotNull(unnamed(group, there, kept)), lost)
-                }.keys
-        if (affected.isNotEmpty()) {
-            val names = affected.joinToString { it.id.value }
-            problems.report(PlatformProblem.TEMPLATES_LOST, names, clock.instant(), SHOWN)
-        }
-        objects.delete(TemplateKeys.RESTORED_MARK)
+        val done =
+            named.map { (group, versions) ->
+                try {
+                    compare(group, versions, stored[TemplateKeys.versionsOf(group.id)].orEmpty().toSet())
+                    true
+                } catch (e: Exception) {
+                    // One group's trouble must not keep the others from starting; the mark brings it another try.
+                    log.error("The restored templates of group {} could not be compared yet", group.id, e)
+                    false
+                }
+            }
+        if (done.all { it }) objects.delete(TemplateKeys.RESTORED_MARK)
     }
 
-    /** The newest save of [group] in [stored], added to the database if that has none as new. */
-    private fun unnamed(
+    private fun compare(
         group: Group,
-        stored: List<String>,
-        kept: List<TemplateVersion>,
-    ): TemplateVersion? {
-        val lists =
-            stored.filter {
-                it.endsWith(
-                    TemplateObjects.MANIFEST_SUFFIX,
-                ) && TemplateKeys.belongsTo(group.id, it)
-            }
-        // Ids sort by when they were made (D-0064).
-        val newest = (lists - kept.mapTo(HashSet()) { it.objectKey }).maxOrNull() ?: return null
-        return try {
-            val madeAt = TemplateKeys.idIn(newest).madeAt()
-            if (kept.any { it.createdAt >= madeAt }) return null
-            val (sha256, list) = saved.listAt(newest)
-            val source = if (list.background) TemplateSource.BACKGROUND else TemplateSource.PUSH
-            TemplateVersion(ids.next(), group.id, newest, sha256, list.sizeBytes, source, RESTORE, madeAt)
-                .also(templates::add)
+        versions: List<TemplateVersion>,
+        stored: Set<String>,
+    ) {
+        val (kept, lost) = versions.partition { it.objectKey in stored && isWhole(it) }
+        goBack(group, kept + listOfNotNull(unnamed(group, stored - versions.map { it.objectKey }.toSet(), kept)), lost)
+    }
+
+    /** Whether a server can be made of [version], whose object is stored. */
+    private fun isWhole(version: TemplateVersion): Boolean =
+        !version.isInParts || summaryOf(version.groupId, version.objectKey) != null
+
+    /** What the list at [objectKey] says; null if it or one of its parts is no good. */
+    private fun summaryOf(
+        groupId: GroupId,
+        objectKey: String,
+    ): Pair<String, SavedSummary>? =
+        try {
+            val list = saved.listAt(objectKey)
+            val summary = list.summary()
+            val missing = saved.missingParts(groupId, summary.parts)
+            if (missing > 0) log.warn("The restored {} lacks {} of its parts", objectKey, missing)
+            if (missing > 0) null else list.sha256 to summary
         } catch (e: IllegalArgumentException) {
-            log.warn("The restored {} is unusable", newest, e)
+            log.warn("The restored {} is unusable", objectKey, e)
             null
         }
+
+    /** The newest save of [group] among [unnamed], added to the database if that has none as new. */
+    private fun unnamed(
+        group: Group,
+        unnamed: Set<String>,
+        kept: List<TemplateVersion>,
+    ): TemplateVersion? {
+        val newestKept = kept.maxOfOrNull { it.createdAt } ?: Instant.MIN
+        return unnamed
+            .filter { it.endsWith(TemplateObjects.MANIFEST_SUFFIX) && TemplateKeys.belongsTo(group.id, it) }
+            // Ids sort by when they were made (D-0064).
+            .sortedDescending()
+            .asSequence()
+            .map { it to TemplateKeys.idIn(it).madeAt() }
+            .takeWhile { (_, madeAt) -> madeAt > newestKept }
+            .firstNotNullOfOrNull { (key, madeAt) ->
+                summaryOf(group.id, key)?.let { (sha256, list) ->
+                    val source = if (list.background) TemplateSource.BACKGROUND else TemplateSource.PUSH
+                    TemplateVersion(ids.next(), group.id, key, sha256, list.sizeBytes, source, RESTORE, madeAt)
+                }
+            }?.also(templates::add)
     }
 
-    /** Whether [group] lost the version it starts from. */
     private fun goBack(
         group: Group,
         kept: List<TemplateVersion>,
         lost: List<TemplateVersion>,
-    ): Boolean {
+    ) {
         val lostActive = lost.find { it.id == group.activeTemplateVersionId }
+        // Before its row goes, which says that there was one.
+        if (lostActive != null) report(group.id)
         val newest = kept.maxByOrNull { it.createdAt }
         if (newest == null) {
             // Its rows stay, so that it does not start with an empty world unnoticed.
             if (lostActive != null) log.error("The restore has no template of group {}; upload one", group.id)
-            return lostActive != null
+            return
         }
         if (lostActive != null && groups.replaceTemplate(group.id, lostActive.id, newest.id)) {
             log.warn("The restore does not have group {}'s template; it goes back to {}", group.id, newest.id)
-            groups.find(group.id)?.let { this.versions.publishActive(it.value) }
+            versions.publishActive(group.id)
         }
         lost.forEach { templates.delete(it.id) }
-        return lostActive != null
+    }
+
+    /** Adds [groupId] to those that lost the version they started from. */
+    private fun report(groupId: GroupId) {
+        val named = problems.standing().find { it.problem == PlatformProblem.TEMPLATES_LOST }?.detail
+        val all = (named.orEmpty().split(SEPARATOR).filter { it.isNotEmpty() } + groupId.value).toSortedSet()
+        problems.report(PlatformProblem.TEMPLATES_LOST, all.joinToString(SEPARATOR), clock.instant(), SHOWN)
     }
 
     private companion object {
         val SHOWN: Duration = Duration.ofDays(3)
         val RESTORE = Actor.system("restore")
+        const val SEPARATOR = ", "
     }
 }

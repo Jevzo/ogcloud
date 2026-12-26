@@ -30,11 +30,12 @@ class InMemoryObjectStore(
     override fun head(key: String) =
         objects[key]?.let { StoredObject(key, it.size.toLong(), modified.getValue(key)) }.also { heads++ }
 
-    override fun list(prefix: String) =
-        objects
-            .filterKeys {
-                it.startsWith(prefix)
-            }.map { (key, bytes) -> StoredObject(key, bytes.size.toLong(), modified.getValue(key)) }
+    override fun each(
+        prefix: String,
+        action: (StoredObject) -> Unit,
+    ) = objects
+        .filterKeys { it.startsWith(prefix) }
+        .forEach { (key, bytes) -> action(StoredObject(key, bytes.size.toLong(), modified.getValue(key))) }
 
     override fun foldersIn(prefix: String) =
         objects.keys

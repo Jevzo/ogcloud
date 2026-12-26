@@ -14,6 +14,7 @@ import io.ogwars.cloud.domain.store.StaleUpdateException
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.dao.OptimisticLockingFailureException
 import org.springframework.data.annotation.Id
+import org.springframework.data.annotation.ReadOnlyProperty
 import org.springframework.data.annotation.Version
 import org.springframework.data.jdbc.core.JdbcAggregateTemplate
 import org.springframework.data.jdbc.repository.query.Modifying
@@ -49,7 +50,8 @@ data class GroupRecord(
     val imageOverride: String?,
     val imagePullSecretRef: String?,
     val storageSize: String?,
-    val activeTemplateVersionId: UUID?,
+    // Promotions alone write it, so an edit of the group never takes one back.
+    @ReadOnlyProperty val activeTemplateVersionId: UUID?,
     val deletedAt: Instant?,
     val createdAt: Instant,
     val updatedAt: Instant,
@@ -75,15 +77,18 @@ interface GroupRecordRepository : CrudRepository<GroupRecord, String> {
     fun restore(id: String): Int
 
     @Modifying
-    @Query(
-        "update groups set active_template_version_id = :to, updated_at = :at, version = version + 1 " +
-            "where id = :id and active_template_version_id = :from",
-    )
+    @Query("update groups set active_template_version_id = :to where id = :id and deleted_at is null")
+    fun promoteTemplate(
+        id: String,
+        to: UUID,
+    ): Int
+
+    @Modifying
+    @Query("update groups set active_template_version_id = :to where id = :id and active_template_version_id = :from")
     fun replaceTemplate(
         id: String,
         from: UUID,
         to: UUID,
-        at: Instant,
     ): Int
 
     @Query("select * from groups where deleted_at is not null order by deleted_at")
@@ -152,11 +157,18 @@ class JdbcGroupStore(
 
     override fun restore(id: GroupId): Boolean = records.restore(id.value) == 1
 
+    override fun promoteTemplate(
+        id: GroupId,
+        versionId: UUID,
+    ) {
+        if (records.promoteTemplate(id.value, versionId) == 0) throw NoSuchElementException("Group $id does not exist")
+    }
+
     override fun replaceTemplate(
         id: GroupId,
         from: UUID,
         to: UUID,
-    ): Boolean = records.replaceTemplate(id.value, from, to, clock.instant()) == 1
+    ): Boolean = records.replaceTemplate(id.value, from, to) == 1
 
     override fun allIds(): Set<GroupId> = records.allIds().mapTo(HashSet(), ::GroupId)
 

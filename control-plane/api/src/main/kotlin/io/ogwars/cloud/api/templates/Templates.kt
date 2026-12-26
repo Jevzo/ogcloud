@@ -10,7 +10,6 @@ import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.ObjectStore
 import io.ogwars.cloud.domain.store.TemplateVersionStore
 import io.ogwars.cloud.domain.template.TemplateKeys
-import io.ogwars.cloud.domain.template.TemplatePromotion
 import io.ogwars.cloud.domain.template.TemplateSource
 import io.ogwars.cloud.domain.template.TemplateVersion
 import io.ogwars.cloud.storage.SavedTemplates
@@ -31,7 +30,6 @@ class Templates(
     private val ids: IdGenerator,
     private val clock: Clock,
 ) {
-    private val promotion = TemplatePromotion(groups)
     private val saved = SavedTemplates(objects)
 
     /** Newest first, with the group so callers can tell the active one. */
@@ -79,7 +77,7 @@ class Templates(
         versionId: UUID,
     ): TemplateVersion {
         val version = version(groupId, versionId)
-        promotion.promote(groupId, versionId)
+        groups.promoteTemplate(groupId, versionId)
         announcements.group(actor, groupId)
         return version
     }

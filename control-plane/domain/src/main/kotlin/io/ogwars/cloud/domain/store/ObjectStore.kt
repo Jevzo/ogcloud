@@ -25,7 +25,13 @@ interface ObjectStore {
 
     fun head(key: String): StoredObject?
 
-    fun list(prefix: String): List<StoredObject>
+    /** Calls [action] with each object below [prefix]; for more of them than fit in memory. */
+    fun each(
+        prefix: String,
+        action: (StoredObject) -> Unit,
+    )
+
+    fun list(prefix: String): List<StoredObject> = buildList { each(prefix, ::add) }
 
     /** What stands between [prefix] and the next slash in the keys below it, each name once. */
     fun foldersIn(prefix: String): Set<String>

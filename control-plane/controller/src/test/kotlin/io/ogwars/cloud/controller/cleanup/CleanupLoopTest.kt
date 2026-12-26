@@ -90,7 +90,7 @@ class CleanupLoopTest {
     @Test
     fun `a group keeps its active template plus the three newest others`() {
         val versions = (0L..5L).map { template(bedwars.id, age = Duration.ofDays(10 - it)) }
-        f.groupStore.update(0, bedwars.copy(activeTemplateVersionId = versions.first().id))
+        f.groupStore.promoteTemplate(bedwars.id, versions.first().id)
 
         loop().runOnce()
 
@@ -220,9 +220,9 @@ class CleanupLoopTest {
         val kept = saved(smp.id, mapOf("world" to "the same start, then this"))
         val gone = saved(smp.id, mapOf("world" to "the same start, then something else"))
         val ofNobody = saved(GroupId("ghost"), mapOf("world" to "left behind"))
-        listOf(gone, ofNobody).forEach { objects.delete(it.objectKey) }
+        listOf(gone, ofNobody).forEach(::forget)
         objects.now = f.clock.instant()
-        val fresh = saved(smp.id, mapOf("world" to "sent a moment ago")).also { objects.delete(it.objectKey) }
+        val fresh = saved(smp.id, mapOf("world" to "sent a moment ago")).also(::forget)
         // Its list is stored, the controller has not heard of it: a day later it goes, and its parts the next time.
         val unregistered = saved(bedwars.id, mapOf("world" to "about to be registered"))
 
@@ -234,8 +234,7 @@ class CleanupLoopTest {
 
     @Test
     fun `a part stays when a save that may name it came in just before it went`() {
-        val old = saved(smp.id, mapOf("world" to "left by an older save"))
-        objects.delete(old.objectKey)
+        val old = saved(smp.id, mapOf("world" to "left by an older save")).also(::forget)
         lateinit var newer: SavedInParts
         templates.beforeExclusively = { newer = objects.saveInParts(smp.id, mapOf("world" to "left by an older save")) }
         objects.now = f.clock.instant()
@@ -250,12 +249,26 @@ class CleanupLoopTest {
     fun `parts stay while one of their group's lists cannot be read, and the others' go`() {
         val unreadable = saved(smp.id, mapOf("world" to "nobody knows"))
         objects.upload(unreadable.objectKey, "not a list".byteInputStream())
-        val ofNobody = saved(GroupId("ghost"), mapOf("world" to "left behind"))
-        objects.delete(ofNobody.objectKey)
+        saved(GroupId("ghost"), mapOf("world" to "left behind")).also(::forget)
 
         loop().runOnce()
 
         objects.objects.keys shouldBe unreadable.parts.toSet() + unreadable.objectKey
+    }
+
+    // As after a restore, or for somebody who emptied the bucket: the list may still come back from a backup.
+    @Test
+    fun `nothing of a group goes while one of its versions is not stored, and the others' does`() {
+        val lost = saved(smp.id, mapOf("world" to "its list is gone"))
+        objects.delete(lost.objectKey)
+        val unregistered = "templates/smp/${UUID.randomUUID()}.parts"
+        objects.upload(unregistered, "a list nobody named yet".byteInputStream())
+        objects.upload("templates/bedwars/abandoned.tar.gz", "x".byteInputStream())
+        saved(bedwars.id, mapOf("world" to "left behind")).also(::forget)
+
+        loop().runOnce()
+
+        objects.objects.keys shouldBe lost.parts.toSet() + unregistered
     }
 
     @Test
@@ -395,6 +408,14 @@ class CleanupLoopTest {
         objects.saveInParts(groupId, files).also {
             if (objects.now < f.clock.instant()) templates.add(version(groupId, it.objectKey, Duration.ofDays(1)))
         }
+
+    private fun forget(save: SavedInParts) {
+        objects.delete(save.objectKey)
+        listOf(smp.id, bedwars.id, GroupId("ghost"))
+            .flatMap(templates::findByGroup)
+            .filter { it.objectKey == save.objectKey }
+            .forEach { templates.delete(it.id) }
+    }
 
     private fun version(
         groupId: GroupId,

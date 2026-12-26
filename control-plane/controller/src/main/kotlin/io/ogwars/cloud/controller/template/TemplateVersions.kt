@@ -17,19 +17,24 @@ import io.ogwars.cloud.domain.store.ServerStateStore
 import io.ogwars.cloud.domain.store.TemplateVersionStore
 import io.ogwars.cloud.domain.store.UnsavedWorldStore
 import io.ogwars.cloud.domain.template.TemplateKeys
-import io.ogwars.cloud.domain.template.TemplatePromotion
 import io.ogwars.cloud.domain.template.TemplateSource
 import io.ogwars.cloud.domain.template.TemplateVersion
 import io.ogwars.cloud.storage.SavedTemplates
 import org.springframework.stereotype.Component
 import java.time.Clock
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Semaphore
 
 data class RegisteredVersion(
     val id: UUID,
     val promoted: Boolean,
 )
+
+/** Another save of the same group is still being looked at; the agent tries again. */
+class SaveInProgressException(
+    message: String,
+) : RuntimeException(message)
 
 /** The list was stored, but parts it names are not, as after a cleanup in the same moment; the agent sends them again. */
 class PartsMissingException(
@@ -38,7 +43,7 @@ class PartsMissingException(
 
 /**
  * Template versions are immutable (D-0042): a push adds one, STATIC groups start from it at once, and the API
- * promotes or rolls back DYNAMIC groups by changing the group. The active one is published for the gateway (D-0081).
+ * promotes or rolls back. The active one is published for the gateway (D-0081).
  */
 @Component
 class TemplateVersions(
@@ -52,11 +57,13 @@ class TemplateVersions(
     private val ids: IdGenerator,
     private val clock: Clock,
 ) {
-    private val promotion = TemplatePromotion(groups)
     private val saved = SavedTemplates(objects)
 
-    /** The list and the parts of a world of a terabyte take about 100 MB of memory while they are compared. */
+    /** The largest list and its parts take about 200 MB of memory while they are compared. */
     private val comparing = Semaphore(COMPARED_AT_ONCE, true)
+
+    /** Whose saves are, so that one group's never keep the others' waiting. */
+    private val compared = ConcurrentHashMap.newKeySet<GroupId>()
 
     /**
      * A template agent's finished upload; [serverId] comes from its authenticated session. A STATIC server pushes
@@ -78,46 +85,64 @@ class TemplateVersions(
         require(sizeBytes > 0) { "An upload must not be empty" }
         val group = groups.find(groupId)?.value ?: throw NoSuchElementException("Group $groupId no longer exists")
         val known = templates.findByGroup(groupId).find { it.objectKey == objectKey }
-        val registered =
-            if (known != null) {
-                resume(group, known)
-            } else {
-                requireUploaded(objectKey, sizeBytes)
-                val archive =
-                    TemplateVersion(
-                        ids.next(),
-                        group.id,
-                        objectKey,
-                        sha256,
-                        sizeBytes,
-                        TemplateSource.PUSH,
-                        AGENT,
-                        clock.instant(),
-                    )
-                add(group, if (archive.isInParts) inParts(archive) else archive)
-            }
-        // What the group's volume held is stored now (D-0320).
-        unsaved.clear(groupId)
+        val version = known ?: pushed(groupId, objectKey, sha256, sizeBytes)
+        val registered = if (known != null) resume(group, known) else add(group, version)
+        // What the group's volume held is stored now (D-0320), unless this save came late.
+        if (isNewestSave(version)) unsaved.clear(groupId)
         return registered
+    }
+
+    private fun pushed(
+        groupId: GroupId,
+        objectKey: String,
+        sha256: String,
+        sizeBytes: Long,
+    ): TemplateVersion {
+        requireUploaded(objectKey, sizeBytes)
+        val push =
+            TemplateVersion(
+                ids.next(),
+                groupId,
+                objectKey,
+                sha256,
+                sizeBytes,
+                TemplateSource.PUSH,
+                AGENT,
+                clock.instant(),
+            )
+        if (!push.isInParts) return push
+        if (!compared.add(groupId)) throw SaveInProgressException("Another save of $groupId is still being checked")
+        try {
+            comparing.acquire()
+            try {
+                return inParts(push)
+            } finally {
+                comparing.release()
+            }
+        } finally {
+            compared.remove(groupId)
+        }
     }
 
     /** What the list says of [version], once every part it names is there. */
     private fun inParts(version: TemplateVersion): TemplateVersion {
-        comparing.acquire()
-        try {
-            val template = saved.read(version.objectKey, version.sha256)
-            // A cleanup that looked before this list was stored ends first; any later one sees it and spares its parts.
-            templates.exclusively(version.groupId) {}
-            val missing = saved.missingParts(version.groupId, template)
-            if (missing > 0) throw PartsMissingException("$missing parts of ${version.objectKey} are not stored")
-            return version.copy(
-                sizeBytes = template.sizeBytes,
-                source = if (template.background) TemplateSource.BACKGROUND else TemplateSource.PUSH,
-            )
-        } finally {
-            comparing.release()
-        }
+        val list = saved.read(version.objectKey, version.sha256).summary()
+        // A cleanup that looked before this list was stored ends first; any later one sees it and spares its parts.
+        templates.exclusively(version.groupId) {}
+        val missing = saved.missingParts(version.groupId, list.parts)
+        if (missing > 0) throw PartsMissingException("$missing parts of ${version.objectKey} are not stored")
+        return version.copy(
+            sizeBytes = list.sizeBytes,
+            source = if (list.background) TemplateSource.BACKGROUND else TemplateSource.PUSH,
+        )
     }
+
+    /**
+     * Ids sort by when they were made (D-0064), and the gateway gives a save its own before the list is sent. So a regular
+     * save whose registration took long never takes the place of the one its server made when it stopped.
+     */
+    private fun isNewestSave(version: TemplateVersion): Boolean =
+        templates.findByGroup(version.groupId).none { it.isSave && it.objectKey > version.objectKey }
 
     /** The pod only says that it uploaded something, and a STATIC group would start from it at once. */
     private fun requireUploaded(
@@ -136,42 +161,36 @@ class TemplateVersions(
         jobId: UUID,
     ): RegisteredVersion? = templates.find(jobId)?.let { resume(group, it) }
 
-    /**
-     * [version] is there already, and is promoted now if the attempt that added it did not get to it. A version that came
-     * after it stays: a STATIC server's push holds newer world data (D-0123).
-     */
+    /** [version] is there already, but the attempt that added it may not have got to publishing it. */
     private fun resume(
         group: Group,
         version: TemplateVersion,
     ): RegisteredVersion {
-        if (group.activeTemplateVersionId == version.id) return RegisteredVersion(version.id, true)
-        val newest = templates.findByGroup(group.id).maxBy { it.createdAt }
-        return if (newest.id == version.id) activate(group, version.id) else RegisteredVersion(version.id, false)
+        val promoted = group.activeTemplateVersionId == version.id
+        if (promoted) publishActive(group)
+        return RegisteredVersion(version.id, promoted)
     }
 
-    /** STATIC groups start from every new version; DYNAMIC groups wait for a promote (D-0042). */
+    /** STATIC groups start from every new version but a save that came late; DYNAMIC groups wait for a promote (D-0042). */
     fun add(
         group: Group,
         version: TemplateVersion,
     ): RegisteredVersion {
-        templates.add(version)
-        return activate(group, version.id)
+        val promoted =
+            templates.exclusively(group.id) {
+                templates.add(version)
+                val starts = group.type == GroupType.STATIC && (!version.isSave || isNewestSave(version))
+                if (starts) groups.promoteTemplate(group.id, version.id)
+                starts
+            }
+        if (promoted) publishActive(group.id)
+        return RegisteredVersion(version.id, promoted)
     }
 
-    private fun activate(
-        group: Group,
-        versionId: UUID,
-    ): RegisteredVersion {
-        val promoted = group.type == GroupType.STATIC
-        if (promoted) promote(group.id, versionId)
-        return RegisteredVersion(versionId, promoted)
+    /** Publishes what [groupId] starts from now, unless the group is gone. */
+    fun publishActive(groupId: GroupId) {
+        groups.find(groupId)?.let { publishActive(it.value) }
     }
-
-    /** Makes [versionId] the group's active template and republishes it. */
-    fun promote(
-        groupId: GroupId,
-        versionId: UUID,
-    ) = publishActive(promotion.promote(groupId, versionId))
 
     /**
      * Writes the read model the gateway serves pods from. A group without a template gets one without an object

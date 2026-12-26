@@ -34,6 +34,9 @@ data class TemplateVersion(
 ) {
     val isInParts: Boolean get() = objectKey.endsWith(TemplateObjects.MANIFEST_SUFFIX)
 
+    /** A server's own files, which nobody made. */
+    val isSave: Boolean get() = source == TemplateSource.PUSH || source == TemplateSource.BACKGROUND
+
     init {
         require(SHA256.matches(sha256)) { "sha256 must be 64 lowercase hex characters" }
         require(sizeBytes >= 0) { "sizeBytes must not be negative" }

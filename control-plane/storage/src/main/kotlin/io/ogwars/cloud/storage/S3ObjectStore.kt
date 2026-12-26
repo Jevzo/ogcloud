@@ -133,13 +133,15 @@ class S3ObjectStore(
             if (e.cause is NoSuchKeyException) null else throw e
         }
 
-    override fun list(prefix: String): List<StoredObject> =
-        calling("Listing $prefix") {
-            s3
-                .listObjectsV2Paginator { it.bucket(settings.bucket).prefix(prefix) }
-                .contents()
-                .map { StoredObject(it.key(), it.size(), it.lastModified()) }
-        }
+    override fun each(
+        prefix: String,
+        action: (StoredObject) -> Unit,
+    ) = calling("Listing $prefix") {
+        s3
+            .listObjectsV2Paginator { it.bucket(settings.bucket).prefix(prefix) }
+            .contents()
+            .forEach { action(StoredObject(it.key(), it.size(), it.lastModified())) }
+    }
 
     override fun foldersIn(prefix: String): Set<String> =
         calling("Listing the folders in $prefix") {

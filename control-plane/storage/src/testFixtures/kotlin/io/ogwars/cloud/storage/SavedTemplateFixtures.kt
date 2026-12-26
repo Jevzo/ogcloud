@@ -47,6 +47,7 @@ fun ObjectStore.saveInParts(
             .setBackground(background)
             .build()
             .toByteArray()
+            .let(::gzip)
     val key = TemplateKeys.of(groupId, id).replace(".tar.gz", ".parts")
     upload(key, list.inputStream())
     return SavedInParts(key, sha256(list).toHexString(), list.size.toLong(), keys.distinct())

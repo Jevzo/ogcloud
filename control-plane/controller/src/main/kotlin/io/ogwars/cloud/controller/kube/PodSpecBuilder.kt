@@ -332,7 +332,14 @@ class PodSpecBuilder(
             EnvVar(GO_MEMORY_LIMIT, sidecarMemory(server).heap, null)
 
     /** The names of all parts of a world are in memory, 260,000 for a terabyte (D-0323); only STATIC servers grow so large. */
-    private fun sidecarMemory(server: Server) = if (server.groupType == GroupType.STATIC) SidecarMemory.WORLD else SidecarMemory.TEMPLATE
+    private fun sidecarMemory(server: Server) =
+        if (server.groupType ==
+            GroupType.STATIC
+        ) {
+            SidecarMemory.WORLD
+        } else {
+            SidecarMemory.TEMPLATE
+        }
 
     private fun identityEnv(server: Server): List<EnvVar> =
         listOf(
