@@ -1,7 +1,7 @@
 {{- /*
 After a restore (T-0607): once PostgreSQL is recovered and OgCloud's bucket exists, the templates come back from the
-backup target. It runs on upgrades too, since a k3s install that first fails goes on as upgrades (D-0159); it copies
-only missing versions, and any that come back unreferenced are left to the controller.
+backup target. It runs on upgrades too, since a k3s install that first fails goes on as upgrades (D-0159), but does
+nothing once the target has this cluster's mark, so an upgrade brings back nothing that was deleted since.
 */}}
 {{- if .Values.restore.fromServer }}
 apiVersion: batch/v1

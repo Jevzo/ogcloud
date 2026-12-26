@@ -37,9 +37,11 @@ func TestBackups(t *testing.T) {
 		"a background save replaced meanwhile is no failure":              replacedMeanwhile,
 		"a restore brings versions back with their parts":                 restoreBringsParts,
 		"a restore does not come again with every upgrade":                restoredOnce,
+		"a copy that lacks a part keeps no restore from its end":          restoresBesideBrokenCopy,
 		"a version that lost parts gets them back":                        lostPartsComeBack,
 		"a part taken away while its version is copied comes again":       partTakenMeanwhile,
 		"what cannot be copied or read keeps nothing from being pruned":   pruningGoesOn,
+		"a group's parts go once all it has is copied":                    partsGoOnceAllIsCopied,
 	} {
 		t.Run(name, func(t *testing.T) {
 			data, target := buckets(t, endpoint)
@@ -308,6 +310,32 @@ func restoreBringsParts(t *testing.T, data, target *Bucket) {
 	}
 }
 
+// Nobody has the part any more, so waiting for it would hold up every other group for good.
+func restoresBesideBrokenCopy(t *testing.T, data, target *Bucket) {
+	ctx := t.Context()
+	broken := save(t, data, "smp", 1, false, "world")
+	whole := save(t, data, "bedwars", 2, false, "arena")
+	if _, err := templates(data, target).BackUp(ctx, time.Now(), time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	world, arena := templateparts.Key("smp", templateparts.SumOf([]byte("world"))), templateparts.Key("bedwars", templateparts.SumOf([]byte("arena")))
+	if err := errors.Join(data.delete(ctx, []string{broken, whole, world, arena}), target.delete(ctx, []string{world})); err != nil {
+		t.Fatal(err)
+	}
+
+	if restored, err := templates(data, target).Restore(ctx, "ogcloud-2"); err != nil || restored.Copied != 1 {
+		t.Fatalf("restore: %+v, %v; want the whole version back and no failure", restored, err)
+	}
+	if _, err := data.read(ctx, broken, 1<<20); !errors.Is(err, errNotStored) {
+		t.Errorf("the version that lacks a part came back: %v", err)
+	}
+	read(t, data, whole)
+	read(t, data, templateobjects.RestoredMark)
+	if err := AwaitRestore(ctx, target, "ogcloud-2", time.Hour); err != nil {
+		t.Error(err)
+	}
+}
+
 func restoredOnce(t *testing.T, data, target *Bucket) {
 	ctx := t.Context()
 	key := save(t, data, "smp", 1, false, "world")
@@ -437,6 +465,40 @@ func pruningGoesOn(t *testing.T, data, target *Bucket) {
 	}
 	if _, err := target.read(ctx, templateparts.Key("smp", templateparts.SumOf([]byte("old world"))), 1<<20); !errors.Is(err, errNotStored) {
 		t.Errorf("the pruned version's part stayed: %v", err)
+	}
+}
+
+// While a save is not copied yet its parts are named by nothing, so the group's stay, and what they belong to with them.
+func partsGoOnceAllIsCopied(t *testing.T, data, target *Bucket) {
+	ctx := t.Context()
+	now := time.Now()
+	old := save(t, data, "smp", 1, true, "old world")
+	if _, err := templates(data, target).BackUp(ctx, now, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	stop := save(t, data, "smp", 2, false, "lost part")
+	save(t, data, "smp", 3, true, "new world")
+	lost := templateparts.Key("smp", templateparts.SumOf([]byte("lost part")))
+	if err := data.delete(ctx, []string{old, lost}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := templates(data, target).BackUp(ctx, now, time.Hour); err == nil {
+		t.Fatal("a save that lacks a part was copied")
+	}
+	if err := data.delete(ctx, []string{stop}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := templates(data, target).BackUp(ctx, now, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+
+	parts, err := partsOf(ctx, target, "smp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(parts) != 1 || !parts[templateparts.SumOf([]byte("new world"))] {
+		t.Errorf("%d parts are left, want the new world's alone", len(parts))
 	}
 }
 

@@ -58,10 +58,13 @@ func (t Templates) BackUp(ctx context.Context, now time.Time, retention time.Dur
 	if err != nil {
 		return result, errors.Join(copyErr, err)
 	}
-	return result, errors.Join(copyErr, t.prune(ctx, source, PlanPrune(source, copies, marks, background, now, retention), &result))
+	plan := PlanPrune(source, copies, marks, background, now, retention)
+	return result, errors.Join(copyErr, t.prune(ctx, unfinishedGroups(source, copies), plan, &result))
 }
 
-func (t Templates) prune(ctx context.Context, source []Object, plan Plan, result *Result) error {
+func (t Templates) prune(ctx context.Context, unfinished map[string]bool, plan Plan, result *Result) error {
+	// Their parts have to stay, and only a run that prunes a list looks for its parts.
+	plan.Prune = slices.DeleteFunc(plan.Prune, func(key string) bool { return isList(key) && unfinished[groupOf(key)] })
 	if err := t.Target.putEmpty(ctx, markKeys(plan.Mark)); err != nil {
 		return err
 	}
@@ -74,7 +77,7 @@ func (t Templates) prune(ctx context.Context, source []Object, plan Plan, result
 	if err := t.Target.delete(ctx, markKeys(slices.Concat(plan.Prune, plan.Unmark))); err != nil {
 		return err
 	}
-	return t.pruneParts(ctx, source, plan.Prune)
+	return t.pruneParts(ctx, unfinished, plan.Prune)
 }
 
 // Restore fills the bucket of the cluster restored as restoredAs, once: its values may stay in the install, and an
@@ -97,7 +100,7 @@ func (t Templates) BringBack(ctx context.Context) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	copied, err := copier{from: t.Target, to: t.Data, logger: t.Logger}.copyAll(ctx, copies, present)
+	copied, err := copier{from: t.Target, to: t.Data, logger: t.Logger, bringsBack: true}.copyAll(ctx, copies, present)
 	result := Result{Copied: copied}
 	if err != nil {
 		return result, err
