@@ -14,6 +14,11 @@ object TemplateKeys {
     /** There once they were compared in the cluster restored as [restoredAs]. */
     fun comparedMark(restoredAs: String): String = "restored/compared/$restoredAs"
 
+    /** What starts the marks of lost versions that their groups stay on, since their volumes hold them. */
+    const val LOST_PREFIX = "restored/lost/"
+
+    fun lostMark(versionId: UUID): String = "$LOST_PREFIX$versionId"
+
     private const val ARCHIVE = TemplateObjects.ARCHIVE_SUFFIX
     private const val MANIFEST = TemplateObjects.MANIFEST_SUFFIX
     private const val UUID_TEXT = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
@@ -36,7 +41,7 @@ object TemplateKeys {
         return Regex("${Regex.escape(versionsOf(groupId))}$UUID_TEXT($suffixes)").matches(key)
     }
 
-    /** The id in the name of a version's object. */
+    /** The id in the name of a version's object or of its mark. */
     fun idIn(key: String): UUID = UUID.fromString(key.substringAfterLast('/').substringBefore('.'))
 
     fun describe(groupId: GroupId): String = "${versionsOf(groupId)}<uuid>$ARCHIVE or $MANIFEST"

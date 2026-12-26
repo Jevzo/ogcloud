@@ -89,6 +89,56 @@ class RestoredTemplatesTest {
         store.findByGroup(smp.id).map { it.id } shouldContainExactlyInAnyOrder listOf(older.id, lost.last().id)
     }
 
+    // The database went back to an earlier moment, while the volume and the bucket hold what was saved since.
+    @Test
+    fun `a world does not stay on a lost save while a newer one is stored`() {
+        volume(createdAt = f.clock.instant())
+        f.groupStore.promoteTemplate(smp.id, version(smp, stored = false).id)
+        val newer = backgroundSave("newer")
+        mark()
+
+        restored.runOnce()
+
+        val version = store.findByGroup(smp.id).single()
+        version.objectKey shouldBe newer.objectKey
+        active(smp.id) shouldBe version.id
+        f.problems.standing().map { it.detail } shouldBe listOf("smp")
+    }
+
+    // Until then its row says that the group's template is lost, which keeps the cleanup away from the group.
+    @Test
+    fun `a lost save that a world stayed on is forgotten once the group has another template`() {
+        volume(createdAt = f.clock.instant())
+        val lost = version(smp, stored = false)
+        f.groupStore.promoteTemplate(smp.id, lost.id)
+        mark()
+        repeat(2) { restored.runOnce() }
+        store.findByGroup(smp.id).map { it.id } shouldBe listOf(lost.id)
+
+        val next = version(smp, stored = true)
+        f.groupStore.promoteTemplate(smp.id, next.id)
+        restored.runOnce()
+
+        store.findByGroup(smp.id).map { it.id } shouldBe listOf(next.id)
+        objects.objects.keys shouldBe setOf(next.objectKey, TemplateKeys.comparedMark(RESTORED_AS))
+    }
+
+    @Test
+    fun `a lost save that somebody brought back meanwhile is kept`() {
+        volume(createdAt = f.clock.instant())
+        val lost = version(smp, stored = false)
+        f.groupStore.promoteTemplate(smp.id, lost.id)
+        mark()
+        restored.runOnce()
+        objects.upload(lost.objectKey, byteArrayOf(1).inputStream())
+        val next = version(smp, stored = true)
+        f.groupStore.promoteTemplate(smp.id, next.id)
+
+        restored.runOnce()
+
+        store.findByGroup(smp.id).map { it.id } shouldContainExactlyInAnyOrder listOf(lost.id, next.id)
+    }
+
     // On a new cluster the group may have asked for a server, and so for a volume, before its templates were back.
     @Test
     fun `a volume made after the save does not hold it`() {

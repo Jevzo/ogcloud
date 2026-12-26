@@ -52,10 +52,11 @@ class RestoredTemplates(
     override val interval: Duration = Duration.ofMinutes(1)
 
     override fun runOnce() {
+        forgetReplaced()
         if (objects.head(TemplateKeys.RESTORED_MARK) == null) return
         // The rows first: a version is stored before its row, so whatever is registered meanwhile is never missing here.
         // Somebody may still bring a deleted group back.
-        val all = (groups.findAll() + groups.findDeleted().map { it.group }).map { it.value }
+        val all = allGroups()
         val named = all.associateWith { templates.findByGroup(it.id) }
         val stored = objects.list(TemplateKeys.PREFIX).map { it.key }.groupBy { it.substringBeforeLast('/') + "/" }
         val done =
@@ -74,6 +75,22 @@ class RestoredTemplates(
             objects.upload(TemplateKeys.comparedMark(backups.restoredAs), InputStream.nullInputStream())
         }
         objects.delete(TemplateKeys.RESTORED_MARK)
+    }
+
+    private fun allGroups() = (groups.findAll() + groups.findDeleted().map { it.group }).map { it.value }
+
+    /** Lost versions go once their groups have another template: the cleanup leaves a group that lacks one alone. */
+    private fun forgetReplaced() {
+        val marks = objects.list(TemplateKeys.LOST_PREFIX).map { it.key }
+        if (marks.isEmpty()) return
+        val active = allGroups().mapNotNull { it.activeTemplateVersionId }.toSet()
+        for (mark in marks) {
+            val lost = TemplateKeys.idIn(mark)
+            if (lost in active) continue
+            // Somebody may have brought it back since.
+            if (templates.find(lost)?.let { objects.head(it.objectKey) == null } == true) templates.delete(lost)
+            objects.delete(mark)
+        }
     }
 
     private fun compare(
@@ -133,14 +150,17 @@ class RestoredTemplates(
         lost: List<TemplateVersion>,
     ) {
         val lostActive = lost.find { it.id == group.activeTemplateVersionId }
-        if (lostActive != null && isOnVolume(group, lostActive)) {
+        val newest = kept.maxByOrNull { it.createdAt }
+        // A newer one in storage means that the database went back further than the volume did.
+        val isNewest = lostActive != null && (newest == null || newest.createdAt <= lostActive.createdAt)
+        if (lostActive != null && isNewest && isOnVolume(group, lostActive)) {
             log.warn("No backup has the template of group {}, but the group's volume does, so it stays", group.id)
+            objects.upload(TemplateKeys.lostMark(lostActive.id), InputStream.nullInputStream())
             (lost - lostActive).forEach { templates.delete(it.id) }
             return
         }
         // Before its row goes, which says that there was one.
         if (lostActive != null) report(group.id)
-        val newest = kept.maxByOrNull { it.createdAt }
         if (newest == null) {
             // Its rows stay, so that it does not start with an empty world unnoticed.
             if (lostActive != null) log.error("The restore has no template of group {}; upload one", group.id)
