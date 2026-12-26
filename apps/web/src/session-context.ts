@@ -1,13 +1,13 @@
-import type { AuthSession } from "@ogcloud/auth";
+import type { Login } from "@ogcloud/auth";
 import { useToast } from "@ogcloud/ui";
 import { createContext, useCallback, useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { forgetRecent } from "./shell/recent.ts";
 
-/** The signed-in session, or none in mocks mode, where nothing signs in. */
-export const SessionContext = createContext<AuthSession | null>(null);
+/** The dashboard's login, or none in mocks mode, where nothing signs in. */
+export const SessionContext = createContext<Login | null>(null);
 
-export function useSession(): AuthSession | null {
+export function useSession(): Login | null {
   return useContext(SessionContext);
 }
 

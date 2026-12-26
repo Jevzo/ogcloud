@@ -1,6 +1,6 @@
 import { ApiError, problemIn } from "@ogcloud/api-client";
 import { type ApiConnection, withToken } from "@ogcloud/api-client/react";
-import { Unreachable } from "./http.ts";
+import { Unreachable } from "@ogcloud/auth";
 
 /**
  * Sends a file as a request body and reports how much went out; fetch cannot report upload progress, so this uses

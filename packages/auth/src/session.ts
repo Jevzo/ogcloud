@@ -1,3 +1,9 @@
+import {
+  OtherTabsSignIn,
+  SignInRequired,
+  TokenRequestFailed,
+} from "./errors.ts";
+import type { Login } from "./login.ts";
 import { createChallenge } from "./pkce.ts";
 import type { LoginStore, PendingStore } from "./stores.ts";
 
@@ -36,39 +42,6 @@ export interface SignOutChannel {
   listen(listener: () => void): void;
 }
 
-/** No usable login: the app sends the user to sign in. */
-export class SignInRequired extends Error {
-  constructor(reason: string) {
-    super(reason);
-    this.name = "SignInRequired";
-  }
-}
-
-/**
- * The callback belongs to a sign-in of another tab: the API keeps one sign-in per browser, so tabs that ask together
- * get each other's answers. This tab may ask once more, to land on `returnTo`.
- */
-export class OtherTabsSignIn extends SignInRequired {
-  readonly returnTo: string;
-
-  constructor(returnTo: string) {
-    super("The sign-in callback belongs to another tab's sign-in");
-    this.name = "OtherTabsSignIn";
-    this.returnTo = returnTo;
-  }
-}
-
-/** The token endpoint answered with something other than tokens or a refusal, such as 429 from its rate limit. */
-export class TokenRequestFailed extends Error {
-  readonly status: number;
-
-  constructor(path: string, status: number) {
-    super(`${path} answered ${status}`);
-    this.name = "TokenRequestFailed";
-    this.status = status;
-  }
-}
-
 // An access token is renewed when less than this is left, so a request never leaves with one about to expire.
 const RENEW_BEFORE_MS = 30_000;
 const SCOPE = "openid";
@@ -84,7 +57,7 @@ interface TokenResponse {
  * One app's login: PKCE sign-in, access tokens kept only in memory, and the rotating refresh token in shared storage,
  * renewed by one tab at a time so no tab presents a token another has already used (D-0090, D-0212).
  */
-export class AuthSession {
+export class AuthSession implements Login {
   private readonly config: AuthConfig;
   private readonly deps: AuthDependencies;
   private access: { token: string; expiresAt: number } | undefined;

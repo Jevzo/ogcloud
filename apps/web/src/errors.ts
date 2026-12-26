@@ -1,16 +1,11 @@
 import { ApiError } from "@ogcloud/api-client";
-import { SignInRequired } from "@ogcloud/auth";
+import { DesktopFailure, SignInRequired, Unreachable } from "@ogcloud/auth";
 import { type TableFailure, useToast } from "@ogcloud/ui";
 import type { TFunction } from "i18next";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { signIn } from "./auth.ts";
-import {
-  HttpStatus,
-  ModrinthUnavailable,
-  statusOf,
-  Unreachable,
-} from "./http.ts";
+import { HttpStatus, ModrinthUnavailable, statusOf } from "./http.ts";
 import { useSession } from "./session-context.ts";
 
 /** The API's own words for a failure, when it sent a ProblemDetail; a fault of its own has a bare title at most. */
@@ -24,12 +19,23 @@ export function problemOf(error: unknown): string | undefined {
 }
 
 /** What kept an answer from coming, for failures the API could not put into words itself. */
-type Cause = "signedOut" | "unreachable" | "modrinth" | "tooMany" | "server";
+type Cause =
+  | "signedOut"
+  | "unreachable"
+  | "modrinth"
+  | "tooMany"
+  | "server"
+  | DesktopCause;
+
+const DESKTOP_CAUSES = ["noBrowser", "passwordStore", "timedOut"] as const;
+type DesktopCause = (typeof DESKTOP_CAUSES)[number];
 
 export function causeOf(error: unknown): Cause | undefined {
   if (error instanceof SignInRequired) return "signedOut";
   if (error instanceof Unreachable) return "unreachable";
   if (error instanceof ModrinthUnavailable) return "modrinth";
+  if (error instanceof DesktopFailure)
+    return DESKTOP_CAUSES.find((cause) => cause === error.kind);
   const status = statusOf(error) ?? 0;
   if (status === HttpStatus.TOO_MANY_REQUESTS) return "tooMany";
   return status >= HttpStatus.SERVER_ERROR ? "server" : undefined;
@@ -78,7 +84,7 @@ export function useFailureToast(): (error: unknown) => void {
   const toast = useToast();
   const session = useSession();
   return useCallback(
-    (error: unknown) => {
+    function failed(error: unknown) {
       console.error("An action failed", error);
       toast({
         message: refusalOf(error, t),
@@ -87,7 +93,7 @@ export function useFailureToast(): (error: unknown) => void {
           ? {
               action: {
                 label: t("signIn.action"),
-                onPress: () => void signIn(session),
+                onPress: () => void signIn(session).catch(failed),
               },
             }
           : {}),

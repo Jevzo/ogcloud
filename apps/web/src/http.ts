@@ -1,5 +1,5 @@
 import { ApiError } from "@ogcloud/api-client";
-import { TokenRequestFailed } from "@ogcloud/auth";
+import { TokenRequestFailed, Unreachable } from "@ogcloud/auth";
 
 /** The answers the dashboard tells apart; every other one is reported in the API's own words. */
 export const HttpStatus = {
@@ -11,14 +11,6 @@ export const HttpStatus = {
   TOO_MANY_REQUESTS: 429,
   SERVER_ERROR: 500,
 } as const;
-
-/** No answer came at all: this device is offline, or nothing answers at the API's address. */
-export class Unreachable extends Error {
-  constructor(call: string, options?: ErrorOptions) {
-    super(`${call} got no answer`, options);
-    this.name = "Unreachable";
-  }
-}
 
 /** Modrinth, which the browser reads itself (D-0268), refused or gave no answer. */
 export class ModrinthUnavailable extends Error {

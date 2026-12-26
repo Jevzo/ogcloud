@@ -43,6 +43,7 @@ whose runs left no log.
 | GitHub release downloads | 4 | 12-01 ×4 | `helm pull` of a chart from GitHub releases: `618 jwt:expired` | Outage |
 | Plugin Portal without `kotlin-stdlib` | 2 | 11-19, 11-20 | build-logic's `kotlin-stdlib` not found on plugins.gradle.org while Central answered 429 | Mitigated by D-0249 |
 | GHCR refusing a chart tag | 1 | 12-22 | `helm push`: `failed to perform "Tag" on destination: sha256:…: not found` for the manifest it had just pushed (Release run 51054728343); the same helm 4.3.3 pushed alpha.5 a day before | Outage |
+| GitHub's raw file host refusing downloads | 1 | 12-26 | `check:chart`: kubeconform got none of 126 pinned schemas from raw.githubusercontent.com, `giving up after 3 attempt(s)` (run 52000516992); the same job passed half an hour before | Outage |
 | HTTP 502 from a repository | 1 | 11-16 | `Received status code 502 from server: Bad Gateway` | Outage |
 | repo.papermc.io outage | 1 | 11-16 (noted) | The server images' Paper download failed | Outage |
 | Runner lost or stopped | 3 | 12-19 ×3 (noted) | A stalled runner, a lost runner after 72 minutes, a SIGTERM after 51 minutes, without logs | Two of them probably the same memory starvation as the node freeze |

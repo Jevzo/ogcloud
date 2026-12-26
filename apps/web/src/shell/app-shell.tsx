@@ -30,7 +30,7 @@ import { CommandPalette } from "./command-palette.tsx";
 import { Header } from "./header.tsx";
 import { LinkRequired } from "./link-required.tsx";
 import { focusPage, usePage } from "./page-focus.ts";
-import { LeavingToSignIn, ShellFailure } from "./shell-failure.tsx";
+import { ShellFailure, SignedOut } from "./shell-failure.tsx";
 import { Sidebar } from "./sidebar.tsx";
 
 const ALERT_TONES: Record<Alert["severity"], ToastTone> = {
@@ -78,9 +78,8 @@ export function AppShell() {
   );
 
   if (me.isError && me.data === undefined) {
-    // Nobody is signed in: the browser is about to leave for the sign-in page.
     return me.error instanceof SignInRequired ? (
-      <LeavingToSignIn />
+      <SignedOut />
     ) : (
       <ShellFailure error={me.error} onRetry={() => void me.refetch()} />
     );

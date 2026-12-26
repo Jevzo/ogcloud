@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import {
-  type AuthDependencies,
-  AuthSession,
   OtherTabsSignIn,
   SignInRequired,
-  type SignOutChannel,
   TokenRequestFailed,
+} from "./errors.ts";
+import {
+  type AuthDependencies,
+  AuthSession,
+  type SignOutChannel,
 } from "./session.ts";
 import type {
   LoginStore,

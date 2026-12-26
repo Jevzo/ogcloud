@@ -9,8 +9,8 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import {
   connectionFor,
+  createLogin,
   createQueryClient,
-  createSession,
   SETUP_PATH,
   signInOrSetUp,
 } from "./auth.ts";
@@ -26,9 +26,7 @@ const mocksMode = import.meta.env.MODE === "mocks";
 
 async function start() {
   applyPreferences(readPreferences());
-  const session = mocksMode ? null : createSession();
-  // Another tab signed out: this one reloads, finds no login and asks to sign in, rather than show the pages on.
-  session?.onSignOutElsewhere(() => window.location.reload());
+  const session = mocksMode ? null : createLogin();
   // Every read that finds the login gone asks, but only one sign-in goes out: each would replace the pending PKCE
   // state. Whoever stays to keep unsaved edits is not asked again by that page's reads; the next page's ask anew.
   let asked = false;

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { signInFor } from "../../auth.ts";
 import { CheckedField, CheckedForm, useCheck } from "../../check.tsx";
 import { refusalOf, useFailureToast } from "../../errors.ts";
 import { HttpStatus, statusOf } from "../../http.ts";
@@ -327,9 +328,7 @@ function SignInStep() {
           onClick={() =>
             session === null
               ? undefined
-              : void session
-                  .beginSignIn(WELCOME_PATH)
-                  .then((url) => window.location.assign(url), failed)
+              : void signInFor(session, WELCOME_PATH).catch(failed)
           }
         >
           {t("setup.signIn.action")}
