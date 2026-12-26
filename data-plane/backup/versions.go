@@ -1,10 +1,10 @@
 package backup
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"strings"
@@ -19,49 +19,86 @@ const (
 	namedFailures = 5
 	// partsAtOnce are copied side by side, each held in memory.
 	partsAtOnce = 8
+	// passes is how often a group's parts are looked through: once more after every one that copied something, since
+	// a cleanup may take what no version named until then.
+	passes = 3
 )
 
 // copier copies versions from one bucket to the other.
 type copier struct {
 	from, to *Bucket
-	// The parts that `to` holds of the group at hand; versions come group by group.
-	group string
-	held  map[templateparts.Sum]bool
+	logger   *slog.Logger
 }
 
-// copyAll returns how many of the sorted keys it copied. It goes on past one that cannot be copied, so that one never
-// keeps the others from being backed up.
-func copyAll(ctx context.Context, keys []string, from, to *Bucket) (int, error) {
-	versions := copier{from: from, to: to}
+// copyAll copies what `to` lacks of the versions in `from` and returns how many versions that were. It goes on past one
+// that cannot be copied, so that one never keeps the others from being backed up.
+func (c copier) copyAll(ctx context.Context, versions, present []Object) (int, error) {
+	missing := map[string]bool{}
+	for _, key := range Missing(versions, present) {
+		missing[key] = true
+	}
 	copied := 0
 	var failures []error
-	for _, key := range keys {
-		if ctx.Err() != nil {
-			failures = append(failures, ctx.Err())
-			break
-		}
-		done, err := versions.copy(ctx, key)
-		if err != nil {
-			failures = append(failures, err)
-			continue
-		}
-		if done {
+	lists := map[string][]string{}
+	for _, version := range versions {
+		switch {
+		case isList(version.Key):
+			lists[groupOf(version.Key)] = append(lists[groupOf(version.Key)], version.Key)
+		case missing[version.Key]:
+			if err := c.from.copyTo(ctx, version.Key, c.to); err != nil {
+				failures = append(failures, err)
+				continue
+			}
 			copied++
 		}
+	}
+	for _, group := range slices.Sorted(maps.Keys(lists)) {
+		done, failed := c.copyLists(ctx, group, lists[group], missing)
+		copied += done
+		failures = append(failures, failed...)
 	}
 	if len(failures) == 0 {
 		return copied, nil
 	}
 	reasons := errors.Join(failures[:min(len(failures), namedFailures)]...)
-	return copied, fmt.Errorf("%d of %d template versions copied: %w", copied, len(keys), reasons)
+	return copied, fmt.Errorf("%d of %d template versions could not be copied: %w", len(failures), len(versions), reasons)
 }
 
-// copy returns whether key was still there.
-func (c *copier) copy(ctx context.Context, key string) (bool, error) {
-	if !isList(key) {
-		return true, c.from.copyTo(ctx, key, c.to)
+// copyLists copies the parts any of a group's lists needs, also of one that is there already: a list tells what a version
+// is made of, not that all of it is stored.
+func (c copier) copyLists(ctx context.Context, group string, lists []string, missing map[string]bool) (int, []error) {
+	copied := map[string]bool{}
+	var failures []error
+	for range passes {
+		held, err := partsOf(ctx, c.to, group)
+		if err != nil {
+			return len(copied), append(failures, err)
+		}
+		failures = nil
+		again := false
+		for _, list := range lists {
+			lacking := missing[list] && !copied[list]
+			changed, err := c.copyList(ctx, list, held, lacking)
+			if err != nil {
+				failures = append(failures, err)
+				continue
+			}
+			if changed && lacking {
+				copied[list] = true
+			}
+			again = again || changed
+		}
+		if !again {
+			break
+		}
 	}
-	content, err := c.from.read(ctx, key, templateobjects.MaxManifestBytes)
+	return len(copied), failures
+}
+
+// copyList stores the parts of list that held lacks, then the list itself where it is lacking, and returns whether there
+// was anything to store.
+func (c copier) copyList(ctx context.Context, list string, held map[templateparts.Sum]bool, lacking bool) (bool, error) {
+	content, err := c.from.read(ctx, list, templateobjects.MaxManifestBytes)
 	if errors.Is(err, errNotStored) {
 		// A background save goes once the next one is there, so one that was listed may be gone by its turn.
 		return false, nil
@@ -69,39 +106,33 @@ func (c *copier) copy(ctx context.Context, key string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	version, err := templateparts.Read(bytes.NewReader(content))
+	named, _, err := templateparts.PartsIn(content)
 	if err != nil {
-		return false, fmt.Errorf("read %s: %w", key, err)
+		// No server starts from it. Anything in a server's pod may store one, which must not fail every run.
+		c.logger.Warn("left out a version whose list cannot be read", slog.String("list", list), slog.Any("error", err))
+		return false, nil
 	}
-	if err := c.copyParts(ctx, groupOf(key), version); err != nil {
-		return false, fmt.Errorf("copy the parts of %s: %w", key, err)
-	}
-	return true, c.to.put(ctx, key, content)
-}
-
-func (c *copier) copyParts(ctx context.Context, group string, version templateparts.Version) error {
-	if c.held == nil || c.group != group {
-		held, err := partsOf(ctx, c.to, group)
-		if err != nil {
-			return err
-		}
-		c.group, c.held = group, held
-	}
-	missing := map[templateparts.Sum]bool{}
-	for _, part := range version.Parts {
-		if !c.held[part.Sum] {
-			missing[part.Sum] = true
-		}
-	}
-	sums := slices.Collect(maps.Keys(missing))
-	err := parallel.Each(ctx, partsAtOnce, len(sums), func(ctx context.Context, i int) error {
-		return c.from.copyTo(ctx, templateparts.Key(group, sums[i]), c.to)
+	maps.DeleteFunc(named, func(sum templateparts.Sum, _ bool) bool { return held[sum] })
+	sums := slices.Collect(maps.Keys(named))
+	err = parallel.Each(ctx, partsAtOnce, len(sums), func(ctx context.Context, i int) error {
+		return c.from.copyTo(ctx, templateparts.Key(groupOf(list), sums[i]), c.to)
 	})
-	if err != nil {
-		return err //nolint:wrapcheck // it names the part; the caller names the version.
+	if errors.Is(err, errNotStored) {
+		if _, listErr := c.from.read(ctx, list, templateobjects.MaxManifestBytes); errors.Is(listErr, errNotStored) {
+			return false, nil
+		}
 	}
-	maps.Copy(c.held, missing)
-	return nil
+	if err != nil {
+		return false, fmt.Errorf("copy the parts of %s: %w", list, err)
+	}
+	maps.Copy(held, named)
+	if !lacking {
+		if len(sums) > 0 {
+			c.logger.Warn("stored parts that a copied version lacked", slog.String("list", list), slog.Int("parts", len(sums)))
+		}
+		return len(sums) > 0, nil
+	}
+	return true, c.to.put(ctx, list, content)
 }
 
 func partsOf(ctx context.Context, bucket *Bucket, group string) (map[templateparts.Sum]bool, error) {
@@ -116,7 +147,7 @@ func partsOf(ctx context.Context, bucket *Bucket, group string) (map[templatepar
 
 // backgroundSaves returns which copies are background saves, for the groups that have one whose source is gone; nobody
 // asks about the others.
-func backgroundSaves(ctx context.Context, target *Bucket, source, copies []Object) (map[string]bool, error) {
+func (t Templates) backgroundSaves(ctx context.Context, source, copies []Object) (map[string]bool, error) {
 	kept := byKey(source)
 	groups := map[string]bool{}
 	for _, copied := range copies {
@@ -129,11 +160,12 @@ func backgroundSaves(ctx context.Context, target *Bucket, source, copies []Objec
 		if !isList(copied.Key) || !groups[groupOf(copied.Key)] {
 			continue
 		}
-		version, err := readList(ctx, target, copied.Key)
-		if err != nil {
+		_, inBackground, err := readList(ctx, t.Target, copied.Key)
+		// One that cannot be read stays for the retention, like any other version.
+		if err != nil && !errors.Is(err, templateparts.ErrManifest) {
 			return nil, err
 		}
-		if version.Background {
+		if err == nil && inBackground {
 			background[copied.Key] = true
 		}
 	}
@@ -142,8 +174,8 @@ func backgroundSaves(ctx context.Context, target *Bucket, source, copies []Objec
 
 // pruneParts deletes the parts that no list of theirs names any more, in the groups that just lost a version and in
 // those that have none left.
-func pruneParts(ctx context.Context, target *Bucket, pruned []string) error {
-	left, err := target.List(ctx, templateobjects.Prefix)
+func (t Templates) pruneParts(ctx context.Context, pruned []string) error {
+	left, err := t.Target.List(ctx, templateobjects.Prefix)
 	if err != nil {
 		return err
 	}
@@ -153,7 +185,7 @@ func pruneParts(ctx context.Context, target *Bucket, pruned []string) error {
 			lists[groupOf(copied.Key)] = append(lists[groupOf(copied.Key)], copied.Key)
 		}
 	}
-	groups, err := target.folders(ctx, templateobjects.PartsPrefix)
+	groups, err := t.Target.folders(ctx, templateobjects.PartsPrefix)
 	if err != nil {
 		return err
 	}
@@ -162,44 +194,50 @@ func pruneParts(ctx context.Context, target *Bucket, pruned []string) error {
 		if !lost && len(lists[group]) > 0 {
 			continue
 		}
-		if err := prunePartsOf(ctx, target, group, lists[group]); err != nil {
+		if err := t.prunePartsOf(ctx, group, lists[group]); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func prunePartsOf(ctx context.Context, target *Bucket, group string, lists []string) error {
-	unnamed, err := partsOf(ctx, target, group)
+func (t Templates) prunePartsOf(ctx context.Context, group string, lists []string) error {
+	unnamed, err := partsOf(ctx, t.Target, group)
 	if err != nil {
 		return err
 	}
 	for _, list := range lists {
-		version, err := readList(ctx, target, list)
+		named, _, err := readList(ctx, t.Target, list)
+		if errors.Is(err, templateparts.ErrManifest) {
+			// Its version may come from a newer OgCloud, which knows what it needs.
+			t.Logger.Warn("kept every part of a group with a list that cannot be read", slog.String("list", list), slog.Any("error", err))
+			return nil
+		}
 		if err != nil {
 			return err
 		}
-		for _, part := range version.Parts {
-			delete(unnamed, part.Sum)
+		for sum := range named {
+			delete(unnamed, sum)
 		}
 	}
 	keys := make([]string, 0, len(unnamed))
 	for sum := range unnamed {
 		keys = append(keys, templateparts.Key(group, sum))
 	}
-	return target.delete(ctx, keys)
+	return t.Target.delete(ctx, keys)
 }
 
-func readList(ctx context.Context, bucket *Bucket, key string) (templateparts.Version, error) {
+// readList returns the parts a stored list names and whether it is a background save's.
+func readList(ctx context.Context, bucket *Bucket, key string) (map[templateparts.Sum]bool, bool, error) {
 	content, err := bucket.read(ctx, key, templateobjects.MaxManifestBytes)
 	if err != nil {
-		return templateparts.Version{}, err
+		return nil, false, err
 	}
-	version, err := templateparts.Read(bytes.NewReader(content))
+	named, background, err := templateparts.PartsIn(content)
 	if err != nil {
-		return templateparts.Version{}, fmt.Errorf("read %s: %w", key, err)
+		return nil, false, fmt.Errorf("read %s: %w", key, err)
 	}
-	return version, nil
+	return named, background, nil
 }
 
 func isList(key string) bool { return strings.HasSuffix(key, templateobjects.ManifestSuffix) }

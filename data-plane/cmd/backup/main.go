@@ -60,11 +60,12 @@ func run(args []string) error {
 			return err
 		}
 	}
+	templates := backup.Templates{Data: data, Target: target, Logger: logger}
 	var result backup.Result
 	if subcommand == "templates" {
-		result, err = backup.BackUp(ctx, data, target, time.Now(), retention)
+		result, err = templates.BackUp(ctx, time.Now(), retention)
 	} else {
-		result, err = backup.Restore(ctx, target, data, restoredAs)
+		result, err = templates.Restore(ctx, restoredAs)
 	}
 	if errors.Is(err, backup.ErrSourceLost) {
 		// The versions just copied would let a second try pass, and nobody would hear of the loss (D-0298).

@@ -1,6 +1,6 @@
 // Package backup copies template versions into the backup target and back (D-0166). Versions are immutable (D-0042), so a
-// key that exists with the same size is already copied. One is an archive, or a list of parts (D-0323), whose parts are
-// copied before it, so a list that is there is complete.
+// key that exists with the same size is already copied. One is an archive, or a list of parts (D-0323); every run looks
+// whether the parts that lists name are there too.
 package backup
 
 import (
@@ -30,10 +30,9 @@ type Plan struct {
 	Unmark []string
 }
 
-// PlanPrune prunes a copy once its source has been gone for longer than retention, timed from the mark the first run
-// without the source left (D-0043, D-0186), and a background save's once its group has a newer one's, or a backup every
-// hour would keep two weeks of a busy world's changes (D-0323). marks are keyed by the copy they mark, and background
-// has the copies of background saves.
+// PlanPrune prunes a copy once its source has been gone for longer than retention, timed from its mark (D-0043, D-0186),
+// and one in background, the copies of background saves, once its group has a newer one: a backup every hour would keep
+// two weeks of a busy world's changes otherwise (D-0323). marks are keyed by the copy they mark.
 func PlanPrune(source, target, marks []Object, background map[string]bool, now time.Time, retention time.Duration) Plan {
 	var plan Plan
 	kept, copies, marked := byKey(source), byKey(target), byKey(marks)
