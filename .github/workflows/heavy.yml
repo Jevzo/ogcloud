@@ -1,7 +1,8 @@
 name: Heavy tests
 
-# Every image on both architectures, the k3d clusters and the desktop app: about two hours of runners. They run on every push that touches
-# more than documentation, never on pull requests (D-0247, D-0339); by hand through the CI workflow, on any branch.
+# Every image on both architectures, the k3d clusters and the desktop app: about two hours of runners. They run on every
+# push that touches more than documentation, never on pull requests (D-0247, D-0339); by hand through the CI workflow, on
+# any branch.
 on:
   push:
     branches: [v2, main]
