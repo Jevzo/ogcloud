@@ -5,11 +5,13 @@ import io.ogwars.cloud.domain.runtime.Platform
 import io.ogwars.cloud.domain.runtime.ProfileRole
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.runtime.RuntimeProfiles
+import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.matchers.longs.shouldBeInRange
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Named
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -22,6 +24,7 @@ import org.testcontainers.utility.DockerImageName
 import org.testcontainers.utility.MountableFile
 import java.nio.file.Path
 import java.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Every server image boots with OgCloud's plugin and the bundle plugins it depends on (D-0139). Nothing answers at
@@ -70,7 +73,11 @@ class ServerImagesSmokeTest {
         profile: RuntimeProfile,
     ) {
         val port = server.getMappedPort(MINECRAFT_PORT)
-        val forged = ForwardedLogin("stolen-token").answer(server.host, port, profile.protocol)
+        // Fabric API ends every connection without a word until the server has started, a moment after it says "Done".
+        val forged =
+            runBlocking {
+                eventually(STARTED) { ForwardedLogin("stolen-token").answer(server.host, port, profile.protocol) }
+            }
         val forwarded = ForwardedLogin(FORWARDING_TOKEN).answer(server.host, port, profile.protocol)
 
         forged.shouldBeInstanceOf<LoginAnswer.Refused>()
@@ -182,6 +189,7 @@ class ServerImagesSmokeTest {
         private const val LARGEST_REGION_MB = 8L
         private val MAX_HEAP = Regex("""MaxHeapSize\s+=\s+(\d+)""")
         private val STARTUP = Duration.ofMinutes(3)
+        private val STARTED = 30.seconds
 
         /** Bundle jars OgCloud's plugins and mods cannot start without; the Via plugins are optional on the proxy. */
         private val BUNDLE_DEPENDENCIES = setOf("packetevents", "fabric-api", "fabric-permissions-api")
