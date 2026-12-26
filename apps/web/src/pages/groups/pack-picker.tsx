@@ -38,12 +38,19 @@ const PLACEHOLDER_PACKS: readonly ModrinthPack[] = ["a", "b", "c", "d"].map(
 interface PackPickerProps {
   profile: RuntimeProfileView;
   value: PackChoice | undefined;
-  /** A stable function, such as a state's setter. */
+  /** Stable functions, such as a state's setters. */
   onValueChange: (value: PackChoice | undefined) => void;
+  /** While the picked pack's releases load, nothing is chosen yet, and nothing is missing either. */
+  onLoadingChange: (loading: boolean) => void;
 }
 
 /** Picks the modpack to import: one of Modrinth's that fits the group's runtime, or a file (D-0265, D-0266). */
-export function PackPicker({ profile, value, onValueChange }: PackPickerProps) {
+export function PackPicker({
+  profile,
+  value,
+  onValueChange,
+  onLoadingChange,
+}: PackPickerProps) {
   const { t } = useTranslation("web");
   const [source, setSource] = useState<Source>(value?.from ?? "modrinth");
   return (
@@ -61,7 +68,11 @@ export function PackPicker({ profile, value, onValueChange }: PackPickerProps) {
         }}
       />
       {source === "modrinth" ? (
-        <ModrinthPicker profile={profile} onValueChange={onValueChange} />
+        <ModrinthPicker
+          profile={profile}
+          onValueChange={onValueChange}
+          onLoadingChange={onLoadingChange}
+        />
       ) : (
         <FilePicker
           file={value?.from === "file" ? value.file : undefined}
@@ -75,6 +86,7 @@ export function PackPicker({ profile, value, onValueChange }: PackPickerProps) {
 function ModrinthPicker({
   profile,
   onValueChange,
+  onLoadingChange,
 }: Omit<PackPickerProps, "value">) {
   const { t } = useTranslation("web");
   const format = useFormat();
@@ -105,6 +117,7 @@ function ModrinthPicker({
           pack={pack}
           profile={profile}
           onValueChange={onValueChange}
+          onLoadingChange={onLoadingChange}
         />
       </>
     );
@@ -185,6 +198,7 @@ function ReleaseField({
   pack,
   profile,
   onValueChange,
+  onLoadingChange,
 }: Omit<PackPickerProps, "value"> & { pack: ModrinthPack }) {
   const { t } = useTranslation("web");
   const format = useFormat();
@@ -203,6 +217,11 @@ function ReleaseField({
       name: `${pack.title} ${release.version_number}`,
     });
   }, [release, pack.title, onValueChange]);
+  const loading = releases.isPending;
+  useEffect(() => {
+    onLoadingChange(loading);
+    return () => onLoadingChange(false);
+  }, [loading, onLoadingChange]);
 
   if (failure !== undefined) return <LoadFailed failure={failure} />;
   if (releases.data?.length === 0)
