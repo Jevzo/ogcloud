@@ -5,6 +5,7 @@ package gateway
 import (
 	"context"
 	"errors"
+	"net/netip"
 	"strings"
 
 	"google.golang.org/grpc"
@@ -39,18 +40,21 @@ func PeerFrom(ctx context.Context) (Peer, bool) {
 	return peer, ok
 }
 
-type reviewer interface {
+// TokenReviewer says whose token it is (D-0013).
+type TokenReviewer interface {
 	Review(ctx context.Context, token string, admit func() bool) (kube.Identity, error)
 }
 
-type pods interface {
+// Pods are the game pods the controller manages.
+type Pods interface {
 	Pod(name string) (*corev1.Pod, bool)
+	HasAddress(address netip.Addr) bool
 }
 
 // Authenticator turns a bearer token into the Peer it belongs to.
 type Authenticator struct {
-	reviewer  reviewer
-	pods      pods
+	reviewer  TokenReviewer
+	pods      Pods
 	clients   *Clients
 	namespace string
 	metrics   *Metrics
@@ -58,7 +62,7 @@ type Authenticator struct {
 }
 
 // NewAuthenticator accepts pod tokens from game pods in namespace (D-0056); refusals are logged and counted.
-func NewAuthenticator(reviewer reviewer, pods pods, clients *Clients, namespace string) *Authenticator {
+func NewAuthenticator(reviewer TokenReviewer, pods Pods, clients *Clients, namespace string) *Authenticator {
 	return &Authenticator{
 		reviewer: reviewer, pods: pods, clients: clients, namespace: namespace, metrics: clients.metrics, quiet: clients.quiet,
 	}

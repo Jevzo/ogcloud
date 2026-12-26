@@ -215,7 +215,7 @@ func (s *Service) transfer(ctx context.Context, session *Session, transfer *even
 		// Only the controller moves everyone off a server or proxy (D-0208).
 		s.reject(session, messageTransfer, rejectNodeType)
 		return
-	case transfer.GetPlayerUuid() == "" || transfer.GetDestination() == nil:
+	case !uuidText.MatchString(transfer.GetPlayerUuid()) || transfer.GetDestination() == nil:
 		s.reject(session, messageTransfer, rejectInvalid)
 		return
 	}
@@ -250,7 +250,7 @@ func (s *Service) settleTransfer(ctx context.Context, session *Session, transfer
 }
 
 func (s *Service) emitTransfer(ctx context.Context, session *Session, transfer *eventsv1.TransferRequested) {
-	s.emit(ctx, session, messageTransfer, kafkatopics.PlayerTransfer, transfer.GetPlayerUuid(), events.System(component),
+	s.emit(ctx, session, messageTransfer, kafkatopics.PlayerTransfer, transfer.GetPlayerUuid(), actingServer(session),
 		func(metadata *eventsv1.EventMetadata) proto.Message {
 			transfer.Metadata = metadata
 			return transfer

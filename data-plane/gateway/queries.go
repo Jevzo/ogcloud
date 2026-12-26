@@ -54,7 +54,7 @@ func (s *Service) FindPlayer(ctx context.Context, request *nodev1.FindPlayerRequ
 	var player *internalv1.PlayerSession
 	var err error
 	switch {
-	case request.GetPlayerUuid() != "":
+	case uuidText.MatchString(request.GetPlayerUuid()):
 		player, err = s.State.Session(ctx, request.GetPlayerUuid())
 	case request.GetPlayerName() != "":
 		player, err = s.State.SessionByName(ctx, request.GetPlayerName())

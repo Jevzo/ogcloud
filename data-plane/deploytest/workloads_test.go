@@ -286,8 +286,6 @@ func TestProxiesAreOnlineUnlessTheDevProfileTurnsItOff(t *testing.T) {
 	}
 }
 
-// fabric8's leader election reads, creates and patches its Lease (D-0007); without patch no replica ever leads, and
-// no leader loop runs.
 // The controller's RBAC allows each call it makes; a missing verb fails at run time only. It patches a game pod's
 // safe-to-evict annotation when its players come or go (D-0047), and fabric8's leader election patches its Lease.
 func TestTheControllerMayMakeEveryCallItMakes(t *testing.T) {

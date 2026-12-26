@@ -216,7 +216,7 @@ func TestValkeySentinelsFailOverAndTheOldPrimaryRejoins(t *testing.T) {
 	promotion := millis(t, fields["down-after-milliseconds"]) + 2*millis(t, fields["failover-timeout"]) + promotionMargin
 	// The gateway's own client finds the primary through the Sentinels with its read-only user.
 	store := gatewayStore(t, ca, nodes)
-	if err := store.Ping(context.Background()); err != nil {
+	if _, err := store.Servers(context.Background()); err != nil {
 		t.Fatalf("the gateway's client cannot reach the primary through Sentinel: %v", err)
 	}
 
@@ -235,7 +235,8 @@ func TestValkeySentinelsFailOverAndTheOldPrimaryRejoins(t *testing.T) {
 		return promoted == nodeName(1) || promoted == nodeName(2)
 	}, func() string { return sentinelView(nodes[1]) })
 	eventually(t, 30*time.Second, "the gateway's client follows the new primary", func() bool {
-		return store.Ping(context.Background()) == nil
+		_, err := store.Servers(context.Background())
+		return err == nil
 	})
 	if err := nodes[0].Start(context.Background()); err != nil {
 		t.Fatal(err)
@@ -271,7 +272,6 @@ func sentinelFields(t *testing.T, node testcontainers.Container) map[string]stri
 	return fields
 }
 
-// gatewayStore connects pkg/valkey as the gateway does, reaching the nodes' names through their mapped ports.
 // checkReaders sees that the two services that face players read what they work with and nothing else. A login session's
 // key holds its cookie, so even the names of the keys are secret.
 func checkReaders(t *testing.T, node valkeyNode) {
@@ -323,6 +323,7 @@ func known(readable, hidden []string) map[string]bool {
 	return keys
 }
 
+// gatewayStore connects pkg/valkey as the gateway does, reaching the nodes' names through their mapped ports.
 func gatewayStore(t *testing.T, ca testCA, nodes []testcontainers.Container) *valkey.Store {
 	t.Helper()
 	mapped := map[string]string{}

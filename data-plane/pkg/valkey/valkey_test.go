@@ -88,7 +88,6 @@ func TestReadsGiveUpOnAValkeyThatStoppedAnswering(t *testing.T) {
 	testdocker.Freeze(t, container)
 
 	for name, read := range map[string]func() error{
-		"Ping":           func() error { return store.Ping(ctx) },
 		"Server":         func() error { _, err := store.Server(ctx, "s-1"); return err },
 		"Servers":        func() error { _, err := store.Servers(ctx); return err },
 		"ServersOfGroup": func() error { _, err := store.ServersOfGroup(ctx, "lobby"); return err },
@@ -134,14 +133,13 @@ func TestACLUsersAuthenticate(t *testing.T) {
 	address := testvalkey.Start(t, "--user", "default", "off", "--user", "ogcloud", "on", ">s3cret", "~*", "&*", "+@all")
 
 	store := connect(t, Settings{Addresses: []string{address}, Username: "ogcloud", Password: "s3cret"})
-	must(t, store.Ping(context.Background()))
+	must(t, reads(store))
 	if _, err := Connect(Settings{Addresses: []string{address}, Username: "ogcloud", Password: "wrong"}); err == nil {
 		t.Error("a wrong password was accepted")
 	}
 }
 
 func TestTheSentinelNamesThePrimary(t *testing.T) {
-	ctx := context.Background()
 	dockerNetwork := testvalkey.Network(t)
 	primary := testvalkey.Run(t, network.WithNetwork([]string{primaryAlias}, &testcontainers.DockerNetwork{Name: dockerNetwork}))
 	sentinel := testvalkey.Run(t,
@@ -163,7 +161,13 @@ func TestTheSentinelNamesThePrimary(t *testing.T) {
 
 	store := connect(t, Settings{Addresses: []string{testvalkey.Address(t, sentinel, sentinelPort)}, SentinelMaster: master, Dial: dial})
 
-	must(t, store.Ping(ctx))
+	must(t, reads(store))
+}
+
+// reads tells whether the store gets an answer, here that there are no servers.
+func reads(store *Store) error {
+	_, err := store.Servers(context.Background())
+	return err
 }
 
 func connect(t *testing.T, settings Settings) *Store {

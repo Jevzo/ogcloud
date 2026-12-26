@@ -83,7 +83,7 @@ func TestPluginsMayRequestServersAndLearnTheirIds(t *testing.T) {
 	published := h.settle(t, backend)
 	command, ok := published[0].event.(*eventsv1.ServerCommand)
 	if !ok || command.GetServerId() != got.GetServerId() || command.GetRequest().GetGroupId() != "bedwars" ||
-		command.GetMetadata().GetActor().GetSystem() != component {
+		command.GetMetadata().GetActor().GetSystem() != "server s-lobby" {
 		t.Errorf("published %v", published)
 	}
 }

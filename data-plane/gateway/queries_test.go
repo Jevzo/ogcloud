@@ -90,14 +90,15 @@ func TestQueriesForMissingThings(t *testing.T) {
 	_, serverErr := h.client.GetServer(ctx, &nodev1.GetServerRequest{ServerId: "gone"})
 	_, profileErr := h.client.GetPlayerProfile(ctx, &nodev1.GetPlayerProfileRequest{PlayerUuid: visitorUUID})
 	_, findErr := h.client.FindPlayer(ctx, &nodev1.FindPlayerRequest{})
+	_, notUUIDErr := h.client.FindPlayer(ctx, &nodev1.FindPlayerRequest{Player: &nodev1.FindPlayerRequest_PlayerUuid{PlayerUuid: "name:jevzo"}})
 	offline, err := h.client.FindPlayer(ctx, &nodev1.FindPlayerRequest{Player: &nodev1.FindPlayerRequest_PlayerUuid{PlayerUuid: visitorUUID}})
 	npcs, npcErr := h.client.ListNpcs(ctx, &nodev1.ListNpcsRequest{GroupId: "bedwars"})
 	_, groupsErr := h.client.ListGroups(ctx, &nodev1.ListGroupsRequest{})
 	_, ranksErr := h.client.ListPermissionGroups(ctx, &nodev1.ListPermissionGroupsRequest{})
 	_, playersErr := h.client.ListPlayers(ctx, &nodev1.ListPlayersRequest{})
 
-	if status.Code(serverErr) != codes.NotFound || status.Code(profileErr) != codes.NotFound || status.Code(findErr) != codes.InvalidArgument {
-		t.Errorf("errors = %v, %v, %v", serverErr, profileErr, findErr)
+	if status.Code(serverErr) != codes.NotFound || status.Code(profileErr) != codes.NotFound || status.Code(findErr) != codes.InvalidArgument || status.Code(notUUIDErr) != codes.InvalidArgument {
+		t.Errorf("errors = %v, %v, %v, %v", serverErr, profileErr, findErr, notUUIDErr)
 	}
 	if err != nil || offline.GetLocation() != nil {
 		t.Errorf("an offline player = %v, %v", offline, err)

@@ -113,7 +113,7 @@ func (s *Service) authorizeServerCommand(ctx context.Context, session *Session, 
 		if !s.requests.Take(session.Peer.ServerID, s.Now()) {
 			return nil, errRateLimited
 		}
-		return events.System(component), s.hasRoom(ctx, request.GetGroupId())
+		return actingServer(session), s.hasRoom(ctx, request.GetGroupId())
 	}
 	if command.GetServerId() == "" {
 		command.ServerId = session.Peer.ServerID
@@ -121,7 +121,12 @@ func (s *Service) authorizeServerCommand(ctx context.Context, session *Session, 
 	if command.GetServerId() != session.Peer.ServerID {
 		return nil, errNotOwnServer
 	}
-	return events.System(component), nil
+	return actingServer(session), nil
+}
+
+// actingServer is the actor of what a plugin asked for: the gateway knows the server it runs on, not the plugin.
+func actingServer(session *Session) *eventsv1.Actor {
+	return events.System("server " + session.Peer.ServerID)
 }
 
 // hasRoom refuses a group that runs its maximum already. The controller checks again, since servers asked for at the
