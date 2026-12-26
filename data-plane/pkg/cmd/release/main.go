@@ -1,8 +1,14 @@
-// Command release reads `docker buildx bake --print` on stdin and prints what the release workflow publishes (D-0197):
+// Command release prints what the release workflow publishes (D-0197). About the images, with `docker buildx bake --print`
+// on stdin:
 //
 //	release push-args                     the bake arguments that push every target by digest, one per line
 //	release repositories                  every target's repository, one per line
 //	release manifests <metadata.json>...  one line per manifest list: tag, repository, each architecture's image
+//
+// About the desktop app:
+//
+//	release updates [-partial] <version> <url> <folder>  what tells the app of this version, whose signed packages lie in
+//	                                                     folder and get published below url; -partial takes some of them
 package main
 
 import (
@@ -11,12 +17,17 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/jevzo/ogcloud/data-plane/pkg/release"
 )
 
-const usage = "usage: release push-args | repositories | manifests <metadata.json>... (bake --print on stdin)"
+const (
+	usage = "usage: release push-args | repositories | manifests <metadata.json>... (bake --print on stdin) | " +
+		"updates [-partial] <version> <url> <folder>"
+	signatureSuffix = ".sig"
+)
 
 func main() {
 	if err := run(os.Args[1:], os.Stdin, os.Stdout); err != nil {
@@ -28,6 +39,9 @@ func main() {
 func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	if len(args) == 0 {
 		return errors.New(usage)
+	}
+	if args[0] == "updates" {
+		return writeUpdates(args[1:], stdout)
 	}
 	var bake release.Bake
 	if err := json.NewDecoder(stdin).Decode(&bake); err != nil {
@@ -90,4 +104,49 @@ func readMetadata(paths []string) ([]release.Metadata, error) {
 		architectures = append(architectures, metadata)
 	}
 	return architectures, nil
+}
+
+func writeUpdates(args []string, stdout io.Writer) error {
+	partial := len(args) > 0 && args[0] == "-partial"
+	if partial {
+		args = args[1:]
+	}
+	if len(args) != 3 {
+		return errors.New(usage)
+	}
+	version, url, folder := args[0], args[1], args[2]
+	signatures, err := readSignatures(folder)
+	if err != nil {
+		return err
+	}
+	updates, err := release.DesktopUpdates(version, url, signatures)
+	if err != nil {
+		return err
+	}
+	if missing := updates.Missing(); len(missing) > 0 && !partial {
+		return fmt.Errorf("%s has no signed %s", folder, strings.Join(missing, ", "))
+	}
+	encoder := json.NewEncoder(stdout)
+	encoder.SetIndent("", "  ")
+	if err := encoder.Encode(updates); err != nil {
+		return fmt.Errorf("write: %w", err)
+	}
+	return nil
+}
+
+// readSignatures returns what the .sig files in folder hold, by the package each belongs to.
+func readSignatures(folder string) (map[string]string, error) {
+	paths, err := filepath.Glob(filepath.Join(folder, "*"+signatureSuffix))
+	if err != nil {
+		return nil, fmt.Errorf("list %s: %w", folder, err)
+	}
+	signatures := make(map[string]string, len(paths))
+	for _, path := range paths {
+		data, err := os.ReadFile(path) //nolint:gosec // G304: the workflow names the folder its own packages lie in.
+		if err != nil {
+			return nil, fmt.Errorf("read %s: %w", path, err)
+		}
+		signatures[strings.TrimSuffix(filepath.Base(path), signatureSuffix)] = strings.TrimSpace(string(data))
+	}
+	return signatures, nil
 }
