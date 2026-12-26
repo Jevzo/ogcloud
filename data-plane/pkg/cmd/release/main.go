@@ -7,8 +7,10 @@
 //
 // About the desktop app:
 //
-//	release updates [-partial] <version> <url> <folder>  what tells the app of this version, whose signed packages lie in
-//	                                                     folder and get published below url; -partial takes some of them
+//	release updates [-partial] <version> <url> <folder> <config.json>
+//
+// prints what tells the app of this version, whose packages lie in folder, each with its .sig, and get published below
+// url. The app's Tauri config names the key they have to be signed with. -partial takes the packages of some systems only.
 package main
 
 import (
@@ -25,7 +27,7 @@ import (
 
 const (
 	usage = "usage: release push-args | repositories | manifests <metadata.json>... (bake --print on stdin) | " +
-		"updates [-partial] <version> <url> <folder>"
+		"updates [-partial] <version> <url> <folder> <config.json>"
 	signatureSuffix = ".sig"
 )
 
@@ -111,15 +113,19 @@ func writeUpdates(args []string, stdout io.Writer) error {
 	if partial {
 		args = args[1:]
 	}
-	if len(args) != 3 {
+	if len(args) != 4 {
 		return errors.New(usage)
 	}
 	version, url, folder := args[0], args[1], args[2]
+	publicKey, err := readUpdateKey(args[3])
+	if err != nil {
+		return err
+	}
 	signatures, err := readSignatures(folder)
 	if err != nil {
 		return err
 	}
-	updates, err := release.DesktopUpdates(version, url, signatures)
+	updates, err := release.DesktopUpdates(version, url, publicKey, signatures)
 	if err != nil {
 		return err
 	}
@@ -132,6 +138,25 @@ func writeUpdates(args []string, stdout io.Writer) error {
 		return fmt.Errorf("write: %w", err)
 	}
 	return nil
+}
+
+// readUpdateKey returns the public key that the app checks its updates with.
+func readUpdateKey(path string) (string, error) {
+	data, err := os.ReadFile(path) //nolint:gosec // G304: the workflow names the app's own config.
+	if err != nil {
+		return "", fmt.Errorf("read the app's config: %w", err)
+	}
+	var config struct {
+		Plugins struct {
+			Updater struct {
+				PubKey string `json:"pubkey"`
+			} `json:"updater"`
+		} `json:"plugins"`
+	}
+	if err := json.Unmarshal(data, &config); err != nil {
+		return "", fmt.Errorf("parse %s: %w", path, err)
+	}
+	return config.Plugins.Updater.PubKey, nil
 }
 
 // readSignatures returns what the .sig files in folder hold, by the package each belongs to.

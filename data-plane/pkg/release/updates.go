@@ -40,8 +40,13 @@ func desktopPackages() []desktopPackage {
 	}
 }
 
-// DesktopUpdates names the package every platform updates with, all of them below url. Signatures are by package.
-func DesktopUpdates(version, url string, signatures map[string]string) (Updates, error) {
+// DesktopUpdates names the package every platform updates with, all of them below url. Signatures are by package, and
+// each has to be one that apps with publicKey take for that version.
+func DesktopUpdates(version, url, publicKey string, signatures map[string]string) (Updates, error) {
+	key, err := parseUpdateKey(publicKey)
+	if err != nil {
+		return Updates{}, err
+	}
 	updates := Updates{Version: version, Platforms: map[string]Update{}}
 	known := 0
 	for _, desktop := range desktopPackages() {
@@ -49,6 +54,9 @@ func DesktopUpdates(version, url string, signatures map[string]string) (Updates,
 		signature, ok := signatures[name]
 		if !ok {
 			continue
+		}
+		if err := key.check(signature, name, version); err != nil {
+			return Updates{}, fmt.Errorf("signature of %s: %w", name, err)
 		}
 		known++
 		for _, platform := range desktop.platforms {

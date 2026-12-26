@@ -8,6 +8,8 @@
       "versioning": "prerelease",
       "prerelease-type": "alpha",
       "prerelease": true,
+      "draft": true,
+      "force-tag-creation": true,
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
         "deploy/terraform/examples/hetzner-basic/terraform.tfvars.example",

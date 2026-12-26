@@ -76,9 +76,19 @@ tools_there() {
 
 # Otherwise a Mac arranges the disk image's window through Finder, which first asks whoever sits there.
 export CI=true
+# Where the app looks for newer versions (D-0347). Installed apps keep asking there, so it can never move.
+channel=stable
+[[ $version != *-* ]] || channel=preview
 # A file, since Windows' shells take the quotes out of JSON on a command line.
 config=$(mktemp -d)/version.json
-echo "{\"version\":\"$version\"}" >"$config"
+cat >"$config" <<EOF
+{
+  "version": "$version",
+  "plugins": {
+    "updater": { "endpoints": ["https://raw.githubusercontent.com/Jevzo/ogcloud/desktop-updates/$channel.json"] }
+  }
+}
+EOF
 arguments=(--config "$config")
 built=src-tauri/target/release/bundle
 # Where Tauri keeps its tools with useLocalToolsDir.

@@ -98,7 +98,7 @@ for version in "$OLD" "$NEW"; do
   env -u TAURI_SIGNING_PRIVATE_KEY apps/desktop/package.sh "$version" "$packages/$version" --config "$config"
 done
 deploy/release/desktop.sh sign "$NEW" "$packages/$NEW"
-deploy/release/desktop.sh updates "$NEW" "$packages/$NEW" "http://127.0.0.1:$PORT" -partial
+deploy/release/desktop.sh updates "$NEW" "$packages/$NEW" "http://127.0.0.1:$PORT" "$config" -partial
 
 node apps/desktop/node_modules/vite/bin/vite.js preview --outDir "$packages/$NEW" --host 127.0.0.1 \
   --port "$PORT" --strictPort &
