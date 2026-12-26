@@ -2,6 +2,7 @@ package io.ogwars.cloud.api.auth.users
 
 import io.ogwars.cloud.api.auth.AuthProperties
 import io.ogwars.cloud.api.auth.hash
+import io.ogwars.cloud.api.web.ApiException
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.common.sha256Hex
 import io.ogwars.cloud.domain.store.ConflictException
@@ -10,6 +11,7 @@ import io.ogwars.cloud.domain.user.AccountNames
 import io.ogwars.cloud.domain.user.BuiltInRole
 import io.ogwars.cloud.domain.user.PasswordPolicy
 import io.ogwars.cloud.domain.user.WebUser
+import org.springframework.http.HttpStatus
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import java.security.MessageDigest
@@ -19,7 +21,7 @@ import java.time.Clock
  * The setup token did not match. Not an AccessDeniedException, which Spring answers for anonymous callers with 401 and
  * no body, so the wizard could not tell a wrong token from any other failure.
  */
-class WrongSetupTokenException : RuntimeException("Wrong setup token")
+class WrongSetupTokenException : ApiException(HttpStatus.FORBIDDEN, "Wrong setup token")
 
 /** A fresh install's first owner, created with the setup token from Infisical (D-0094). */
 @Service

@@ -28,7 +28,7 @@ sealed interface PodObservation {
         fun of(pod: Pod): PodObservation? {
             val serverId = serverId(pod) ?: return null
             val status = pod.status ?: return null
-            val server = status.containerStatuses.orEmpty().find { it.name == PodSpecBuilder.SERVER_CONTAINER }
+            val server = status.containerStatuses.orEmpty().find { it.name == PodLayout.SERVER_CONTAINER }
             val terminated = server?.state?.terminated
             return when {
                 // Kubernetes itself ended the pod, for example for want of memory on the node; that is no crash (D-0324).
@@ -44,7 +44,7 @@ sealed interface PodObservation {
 
                 status.phase == PHASE_FAILED -> {
                     // The loader leaves why it gave up, without which a bad template would only show in the pod's log.
-                    val loader = sidecar(pod, PodSpecBuilder.LOADER_CONTAINER)?.terminated?.message
+                    val loader = sidecar(pod, PodLayout.LOADER_CONTAINER)?.terminated?.message
                     Ended(serverId, PodEnd.FAILED, terminated?.reason ?: loader ?: "pod failed")
                 }
 
@@ -101,11 +101,11 @@ sealed interface PodObservation {
                 pod.status
                     ?.containerStatuses
                     .orEmpty()
-                    .find { it.name == PodSpecBuilder.SERVER_CONTAINER }
+                    .find { it.name == PodLayout.SERVER_CONTAINER }
                     ?.state
             val over = server?.terminated != null || (gone && server?.running != null)
             if (!over) return null
-            val agent = sidecar(pod, PodSpecBuilder.AGENT_CONTAINER)?.terminated
+            val agent = sidecar(pod, PodLayout.AGENT_CONTAINER)?.terminated
             return when {
                 agent == null -> "its pod was gone before a push finished".takeIf { gone }
                 agent.exitCode == 0 -> null
@@ -132,14 +132,14 @@ sealed interface PodObservation {
             pod.metadata
                 ?.labels
                 ?.get(PodLabels.GROUP)
-                ?.let { runCatching { GroupId(it) }.getOrNull() }
+                ?.let(GroupId::parseOrNull)
 
         /** When the server's container started; the pod's own age stands in while Kubernetes does not say. */
         fun startedAt(pod: Pod): Instant? =
             pod.status
                 ?.containerStatuses
                 .orEmpty()
-                .find { it.name == PodSpecBuilder.SERVER_CONTAINER }
+                .find { it.name == PodLayout.SERVER_CONTAINER }
                 ?.state
                 ?.running
                 ?.startedAt

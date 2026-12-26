@@ -33,6 +33,8 @@ value class GroupId(
         /** The id rule, also published in the API contract for the apps' forms. */
         const val PATTERN = "^[a-z]([a-z0-9-]{0,$INNER_LENGTH}[a-z0-9])?$"
         private val ID = Regex(PATTERN)
+
+        fun parseOrNull(value: String): GroupId? = if (ID.matches(value)) GroupId(value) else null
     }
 }
 

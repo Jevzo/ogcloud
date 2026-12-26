@@ -1,7 +1,7 @@
 package io.ogwars.cloud.controller
 
 import io.ogwars.cloud.controller.kube.PodLabels
-import io.ogwars.cloud.controller.kube.PodSpecBuilder
+import io.ogwars.cloud.controller.kube.PodLayout
 import io.fabric8.kubernetes.api.model.NamespaceBuilder
 import io.fabric8.kubernetes.api.model.Pod
 import io.fabric8.kubernetes.api.model.PodBuilder
@@ -76,7 +76,7 @@ object TestCluster {
             .withServiceAccountName(SERVER_ACCOUNT)
             .withRestartPolicy("Never")
             .addNewContainer()
-            .withName(PodSpecBuilder.SERVER_CONTAINER)
+            .withName(PodLayout.SERVER_CONTAINER)
             .withImage("registry.invalid/ogcloud/never:0")
             .endContainer()
             .endSpec()

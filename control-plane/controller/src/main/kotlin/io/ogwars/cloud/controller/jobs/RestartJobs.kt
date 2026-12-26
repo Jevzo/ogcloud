@@ -81,7 +81,7 @@ class GroupRestartJob(
 
     override fun plan(job: Job): RestartPlanResult {
         val id =
-            job.payload[JobKinds.GROUP_ID]?.let { runCatching { GroupId(it) }.getOrNull() }
+            job.payload[JobKinds.GROUP_ID]?.let(GroupId::parseOrNull)
                 ?: return RestartPlanResult.Rejected("payload has no valid groupId")
         val group = groups.find(id)?.value ?: return RestartPlanResult.Rejected("group $id does not exist")
         return planner.planGroupRestart(group)

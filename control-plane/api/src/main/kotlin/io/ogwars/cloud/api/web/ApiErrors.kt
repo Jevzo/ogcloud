@@ -1,21 +1,13 @@
 package io.ogwars.cloud.api.web
 
-import io.ogwars.cloud.api.auth.HeldBackException
-import io.ogwars.cloud.api.auth.users.WrongSetupTokenException
-import io.ogwars.cloud.api.events.ShuttingDownException
-import io.ogwars.cloud.api.events.TooManyStreamsException
-import io.ogwars.cloud.api.templates.UploadTooLargeException
-import io.ogwars.cloud.api.text.TextErrorView
 import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.StaleUpdateException
 import io.ogwars.cloud.domain.text.InvalidTextException
 import io.ogwars.cloud.messaging.PublishException
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataIntegrityViolationException
-import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
-import org.springframework.http.ResponseEntity
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestController
@@ -66,19 +58,12 @@ class ApiErrors {
         )
     }
 
-    /** One caller holds as many event streams as they may. */
-    @ExceptionHandler(TooManyStreamsException::class)
-    fun tooManyStreams(e: TooManyStreamsException): ProblemDetail = problem(HttpStatus.TOO_MANY_REQUESTS, e)
+    @ExceptionHandler(ApiException::class)
+    fun withStatus(e: ApiException): ProblemDetail = problem(e.status, e)
 
     /** A command could not be handed to Kafka; nothing was saved, so retrying is safe. */
     @ExceptionHandler(PublishException::class)
     fun unavailable(e: PublishException): ProblemDetail = problem(HttpStatus.SERVICE_UNAVAILABLE, e)
-
-    @ExceptionHandler(ShuttingDownException::class)
-    fun shuttingDown(e: ShuttingDownException): ProblemDetail = problem(HttpStatus.SERVICE_UNAVAILABLE, e)
-
-    @ExceptionHandler(WrongSetupTokenException::class)
-    fun wrongSetupToken(e: WrongSetupTokenException): ProblemDetail = problem(HttpStatus.FORBIDDEN, e)
 
     /** Says why; Spring Security's own answer is empty. It still asks a caller without a token for one. */
     @ExceptionHandler(AccessDeniedException::class)
@@ -86,17 +71,6 @@ class ApiErrors {
         e: AccessDeniedException,
         caller: Principal?,
     ): ProblemDetail = if (caller == null) throw e else problem(HttpStatus.FORBIDDEN, e)
-
-    @ExceptionHandler(UploadTooLargeException::class)
-    fun tooLarge(e: UploadTooLargeException): ProblemDetail = problem(HttpStatus.CONTENT_TOO_LARGE, e)
-
-    /** Too many wrong passwords or codes at the account in a row (D-0293). */
-    @ExceptionHandler(HeldBackException::class)
-    fun heldBack(e: HeldBackException): ResponseEntity<ProblemDetail> =
-        ResponseEntity
-            .status(HttpStatus.TOO_MANY_REQUESTS)
-            .header(HttpHeaders.RETRY_AFTER, e.retryAfter.retryAfterSeconds().toString())
-            .body(problem(HttpStatus.TOO_MANY_REQUESTS, e))
 
     private companion object {
         const val TEXT_ERRORS = "textErrors"

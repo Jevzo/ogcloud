@@ -48,6 +48,7 @@ class NpcHub<C>(
     private val scheduler: ScheduledExecutorService,
     private val clock: Clock,
     private val texts: StoredTexts,
+    private val newId: () -> UUID = UUID::randomUUID,
 ) {
     private val shown = ConcurrentHashMap<String, ShownNpc>()
     private val managed = ConcurrentHashMap<String, ManagedNpc>()
@@ -187,7 +188,7 @@ class NpcHub<C>(
             // The profile name only has to be unique and at most 16 characters; the team hides it (NpcPackets.TEAM).
             val name = previous?.profileName ?: (PROFILE_PREFIX + bodyId.toString(Character.MAX_RADIX))
             val lineIds = lines(spec).indices.map { previous?.lineIds?.getOrNull(it) ?: entityIds.getAndIncrement() }
-            val current = ShownNpc(spec, bodyId, previous?.profileId ?: UUID.randomUUID(), name, lineIds)
+            val current = ShownNpc(spec, bodyId, previous?.profileId ?: newId(), name, lineIds)
             shown[spec.id] = current
             viewers.values.forEach { viewing ->
                 if (previous != null &&

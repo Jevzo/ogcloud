@@ -99,7 +99,10 @@ class KafkaScramTest {
     private fun components(
         kafka: KafkaContainer,
         password: String,
-    ) = KafkaComponents(KafkaSettings(kafka.bootstrapServers, "test", ScramCredentials(USER, password)))
+    ) = KafkaComponents(
+        KafkaSettings(kafka.bootstrapServers, "test", ScramCredentials(USER, password)),
+        Clock.systemUTC(),
+    )
 
     private fun publish(
         kafka: KafkaContainer,

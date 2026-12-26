@@ -2,11 +2,10 @@ package io.ogwars.cloud.api.text
 
 import io.ogwars.cloud.api.audit.NotAudited
 import io.ogwars.cloud.api.web.AnyCaller
+import io.ogwars.cloud.api.web.TextErrorView
 import io.ogwars.cloud.text.Decoration
 import io.ogwars.cloud.text.ParseResult
 import io.ogwars.cloud.text.Span
-import io.ogwars.cloud.text.TextError
-import io.ogwars.cloud.text.TextErrorCode
 import io.ogwars.cloud.text.TextField
 import io.ogwars.cloud.text.legacySpans
 import io.ogwars.cloud.text.spans
@@ -34,21 +33,6 @@ data class TextSpanView(
     val strikethrough: Boolean,
     val obfuscated: Boolean,
 )
-
-/** What is wrong where in a text (D-0205); saves answer the same in their problem's `textErrors`. */
-data class TextErrorView(
-    val code: TextErrorCode,
-    /** A UTF-16 index into the text, as JavaScript counts it. */
-    val offset: Int,
-    /** The UTF-16 units it covers; 0 where something is missing. */
-    val length: Int,
-    /** In English, for logs; the dashboard says it in its own words from [code]. */
-    val reason: String,
-) {
-    companion object {
-        fun of(error: TextError) = TextErrorView(error.code, error.offset, error.length, error.reason)
-    }
-}
 
 /**
  * How a valid text looks: to 1.16+ clients, and to older ones in the nearest named colours (D-0204), with gradients

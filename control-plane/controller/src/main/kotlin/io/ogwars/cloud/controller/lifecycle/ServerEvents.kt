@@ -6,6 +6,7 @@ import io.ogwars.cloud.contracts.events.v1.ReplacedLogin
 import io.ogwars.cloud.contracts.events.v1.ScalingDecided
 import io.ogwars.cloud.contracts.events.v1.ServerLifecycleChanged
 import io.ogwars.cloud.contracts.events.v1.TransferRequested
+import io.ogwars.cloud.controller.CONTROLLER
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
@@ -92,7 +93,7 @@ class KafkaServerEvents(
         val event =
             TransferRequested
                 .newBuilder()
-                .setMetadata(metadata.create(SYSTEM))
+                .setMetadata(metadata.create(CONTROLLER))
                 .setFromServerId(fromServer.toString())
                 .apply {
                     when (target) {
@@ -113,7 +114,7 @@ class KafkaServerEvents(
         val event =
             TransferRequested
                 .newBuilder()
-                .setMetadata(metadata.create(SYSTEM))
+                .setMetadata(metadata.create(CONTROLLER))
                 .setReplacedLogin(
                     ReplacedLogin.newBuilder().setPlayerUuid(player.toString()).setProxyId(proxy.toString()),
                 ).build()
@@ -150,7 +151,7 @@ class KafkaServerEvents(
         val event =
             AlertRaised
                 .newBuilder()
-                .setMetadata(metadata.create(SYSTEM))
+                .setMetadata(metadata.create(CONTROLLER))
                 .setSubjectId(groupId.value)
                 .setSeverity(severity)
                 .setKind(kind)
@@ -163,7 +164,7 @@ class KafkaServerEvents(
         val event =
             ScalingDecided
                 .newBuilder()
-                .setMetadata(metadata.create(SYSTEM))
+                .setMetadata(metadata.create(CONTROLLER))
                 .setGroupId(entry.groupId.value)
                 .setAction(entry.action.toProto())
                 .setServerId(entry.serverId?.toString().orEmpty())
@@ -173,7 +174,6 @@ class KafkaServerEvents(
     }
 
     private companion object {
-        val SYSTEM = Actor.system("controller")
         const val CRASH_LOOP_PAUSED = "group.crash-loop-paused"
         const val SAVE_FAILED = "group.save-failed"
     }

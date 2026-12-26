@@ -45,12 +45,13 @@ interface ModLoader {
 class VanillaNode(
     private val server: MinecraftServer,
     private val loader: ModLoader,
+    private val nanoTime: () -> Long = System::nanoTime,
 ) : VanillaHooks,
     AutoCloseable {
     private val pod = NodePod(NodeType.NODE_TYPE_BACKEND, loader.integrationVersion)
     val identity = pod.identity
     private val players = OnlinePlayers()
-    private val ticks = TickWindow()
+    private val ticks = TickWindow(nanoTime = nanoTime)
     private val guard = HookGuard(Clock.systemUTC()) { message, error -> log.warn(message, error) }
 
     // Only the server thread starts and ends ticks.
@@ -115,11 +116,11 @@ class VanillaNode(
     ): List<String> = commands.complete(Sender(source), words)
 
     override fun tickStarted() {
-        tickStart = System.nanoTime()
+        tickStart = nanoTime()
     }
 
     override fun tickEnded() {
-        ticks.record((System.nanoTime() - tickStart) / NANOS_PER_MILLI)
+        ticks.record((nanoTime() - tickStart) / NANOS_PER_MILLI)
         guard.run("the NPC tracker", npcTracker::tick)
         if (++tickCount % SETTLE_TICKS == 0L) guard.run("the rank tablist", tablist::settle)
     }

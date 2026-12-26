@@ -6,7 +6,7 @@ import io.ogwars.cloud.controller.config.PodProperties
 import io.ogwars.cloud.controller.kube.FabricPodGateway
 import io.ogwars.cloud.controller.kube.PodGateway
 import io.ogwars.cloud.controller.kube.PodLabels
-import io.ogwars.cloud.controller.kube.PodSpecBuilder
+import io.ogwars.cloud.controller.kube.PodLayout
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupType
@@ -171,7 +171,7 @@ class ReconcilerTest {
             PodStatusBuilder()
                 .withPhase("Running")
                 .addNewContainerStatus()
-                .withName(PodSpecBuilder.SERVER_CONTAINER)
+                .withName(PodLayout.SERVER_CONTAINER)
                 .withNewState()
                 .withNewTerminated()
                 .withExitCode(0)

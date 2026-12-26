@@ -3,13 +3,11 @@ package io.ogwars.cloud.controller.kube
 import io.ogwars.cloud.contracts.PodEnv
 import io.ogwars.cloud.controller.config.BedrockProperties
 import io.ogwars.cloud.controller.config.PodProperties
-import io.ogwars.cloud.controller.runtime.GeneratedConfigs
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.runtime.ProfileRole
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
-import io.ogwars.cloud.domain.runtime.RuntimeProfiles
 import io.ogwars.cloud.domain.server.Server
 import io.fabric8.kubernetes.api.model.Container
 import io.fabric8.kubernetes.api.model.ContainerBuilder
@@ -171,7 +169,7 @@ class PodSpecBuilder(
         profile: RuntimeProfile,
     ): Container =
         ContainerBuilder()
-            .withName(SERVER_CONTAINER)
+            .withName(PodLayout.SERVER_CONTAINER)
             .withImage(image(group, profile))
             .withEnv(
                 identityEnv(server) +
@@ -179,12 +177,12 @@ class PodSpecBuilder(
                     EnvVar(PodEnv.MAX_PLAYERS, group.scaling.playersPerServer.toString(), null) +
                     EnvVar(
                         PodEnv.FORWARDING_TOKENS_FILE,
-                        "$FORWARDING_PATH/${FabricForwardingSecretReader.TOKENS_KEY}",
+                        "${PodLayout.FORWARDING_PATH}/${FabricForwardingSecretReader.TOKENS_KEY}",
                         null,
                     ) + proxyEnv(group),
             ).addNewPort()
             .withName(MINECRAFT_PORT_NAME)
-            .withContainerPort(MINECRAFT_PORT)
+            .withContainerPort(PodLayout.MINECRAFT_PORT)
             .withProtocol("TCP")
             .endPort()
             // Readiness only: a bare pod never restarts, and a hung server is caught by its missing heartbeat.
@@ -198,11 +196,11 @@ class PodSpecBuilder(
             .withSecurityContext(restricted())
             .withVolumeMounts(
                 listOfNotNull(
-                    mount(DATA_VOLUME, DATA_PATH),
-                    mount(TMP_VOLUME, TMP_PATH),
-                    mount(GATEWAY_TOKEN_VOLUME, GATEWAY_TOKEN_PATH, readOnly = true),
-                    mount(FORWARDING_VOLUME, FORWARDING_PATH, readOnly = true),
-                    mount(FLOODGATE_VOLUME, FLOODGATE_PATH, readOnly = true).takeIf { runsFloodgate(group) },
+                    mount(DATA_VOLUME, PodLayout.DATA_PATH),
+                    mount(TMP_VOLUME, PodLayout.TMP_PATH),
+                    mount(GATEWAY_TOKEN_VOLUME, PodLayout.GATEWAY_TOKEN_PATH, readOnly = true),
+                    mount(FORWARDING_VOLUME, PodLayout.FORWARDING_PATH, readOnly = true),
+                    mount(FLOODGATE_VOLUME, PodLayout.FLOODGATE_PATH, readOnly = true).takeIf { runsFloodgate(group) },
                 ),
             ).build()
 
@@ -212,7 +210,7 @@ class PodSpecBuilder(
     // Velocity's config names one secret file, which the entrypoint fills with the newest token (D-0065).
     private fun proxyEnv(group: Group): List<EnvVar> =
         if (group.type == GroupType.PROXY) {
-            listOf(EnvVar(PodEnv.FORWARDING_SECRET_FILE, GeneratedConfigs.FORWARDING_SECRET_FILE, null))
+            listOf(EnvVar(PodEnv.FORWARDING_SECRET_FILE, PodLayout.FORWARDING_SECRET_FILE, null))
         } else {
             emptyList()
         }
@@ -222,7 +220,7 @@ class PodSpecBuilder(
         profile: RuntimeProfile,
     ): Container =
         ContainerBuilder()
-            .withName(LOADER_CONTAINER)
+            .withName(PodLayout.LOADER_CONTAINER)
             .withImage(platformImage(TEMPLATE_LOADER_IMAGE))
             .withArgs("load")
             .withEnv(
@@ -231,8 +229,8 @@ class PodSpecBuilder(
             ).withResources(SIDECAR_RESOURCES)
             .withSecurityContext(restricted())
             .withVolumeMounts(
-                mount(DATA_VOLUME, DATA_PATH),
-                mount(GATEWAY_TOKEN_VOLUME, GATEWAY_TOKEN_PATH, readOnly = true),
+                mount(DATA_VOLUME, PodLayout.DATA_PATH),
+                mount(GATEWAY_TOKEN_VOLUME, PodLayout.GATEWAY_TOKEN_PATH, readOnly = true),
             ).build()
 
     // A native sidecar (restartPolicy Always) is stopped only after the server container exited, so its push on
@@ -240,7 +238,7 @@ class PodSpecBuilder(
     // STATIC servers push their files on shutdown, so their template survives the volume (D-0042).
     private fun templateAgent(server: Server): Container =
         ContainerBuilder()
-            .withName(AGENT_CONTAINER)
+            .withName(PodLayout.AGENT_CONTAINER)
             .withImage(platformImage(TEMPLATE_LOADER_IMAGE))
             .withArgs("agent")
             .withRestartPolicy("Always")
@@ -251,10 +249,10 @@ class PodSpecBuilder(
             ).withResources(SIDECAR_RESOURCES)
             .withSecurityContext(restricted())
             .withVolumeMounts(
-                mount(DATA_VOLUME, DATA_PATH),
+                mount(DATA_VOLUME, PodLayout.DATA_PATH),
                 // Push archives are built here before the upload.
-                mount(TMP_VOLUME, TMP_PATH),
-                mount(GATEWAY_TOKEN_VOLUME, GATEWAY_TOKEN_PATH, readOnly = true),
+                mount(TMP_VOLUME, PodLayout.TMP_PATH),
+                mount(GATEWAY_TOKEN_VOLUME, PodLayout.GATEWAY_TOKEN_PATH, readOnly = true),
             ).build()
 
     private fun volumes(group: Group): List<Volume> {
@@ -286,15 +284,15 @@ class PodSpecBuilder(
                 .withNewServiceAccountToken()
                 .withAudience(settings.gatewayAudience)
                 .withExpirationSeconds(settings.gatewayTokenTtl.seconds)
-                .withPath(GATEWAY_TOKEN_FILE)
+                .withPath(PodLayout.GATEWAY_TOKEN_FILE)
                 .endServiceAccountToken()
                 .endSource()
                 .addNewSource()
                 .withNewConfigMap()
                 .withName(settings.gatewayCaConfigMap)
                 .addNewItem()
-                .withKey(GATEWAY_CA_FILE)
-                .withPath(GATEWAY_CA_FILE)
+                .withKey(PodLayout.GATEWAY_CA_FILE)
+                .withPath(PodLayout.GATEWAY_CA_FILE)
                 .endItem()
                 .endConfigMap()
                 .endSource()
@@ -326,8 +324,8 @@ class PodSpecBuilder(
             EnvVar(PodEnv.GROUP_ID, server.groupId.value, null),
             EnvVar(PodEnv.GROUP_TYPE, server.groupType.name, null),
             EnvVar(PodEnv.GATEWAY_ADDRESS, settings.gatewayAddress, null),
-            EnvVar(PodEnv.GATEWAY_TOKEN_FILE, "$GATEWAY_TOKEN_PATH/$GATEWAY_TOKEN_FILE", null),
-            EnvVar(PodEnv.GATEWAY_CA_FILE, "$GATEWAY_TOKEN_PATH/$GATEWAY_CA_FILE", null),
+            EnvVar(PodEnv.GATEWAY_TOKEN_FILE, "${PodLayout.GATEWAY_TOKEN_PATH}/${PodLayout.GATEWAY_TOKEN_FILE}", null),
+            EnvVar(PodEnv.GATEWAY_CA_FILE, "${PodLayout.GATEWAY_TOKEN_PATH}/${PodLayout.GATEWAY_CA_FILE}", null),
         )
 
     private fun resources(group: Group): ResourceRequirements {
@@ -372,29 +370,12 @@ class PodSpecBuilder(
     ) = "${settings.imageRegistry}/$name:$tagPrefix${settings.platformVersion}"
 
     companion object {
-        const val SERVER_CONTAINER = "server"
-        const val LOADER_CONTAINER = "template-loader"
-        const val AGENT_CONTAINER = "template-agent"
-        const val MINECRAFT_PORT = RuntimeProfiles.SERVER_PORT
-        const val MINECRAFT_PORT_NAME = "minecraft"
-
-        const val DATA_PATH = "/data"
-        const val GATEWAY_TOKEN_PATH = "/var/run/secrets/ogcloud/gateway"
-        const val GATEWAY_TOKEN_FILE = "token"
-        const val GATEWAY_CA_FILE = "ca.crt"
-        const val FORWARDING_PATH = "/var/run/secrets/ogcloud/forwarding"
-        private const val FLOODGATE_PATH = "/var/run/secrets/ogcloud/floodgate"
-
-        /** The key Floodgate shares with Geyser: the `key.pem` entry of its Secret. */
-        const val FLOODGATE_KEY_FILE = "$FLOODGATE_PATH/key.pem"
-
-        /** OgCloud's images run as this user and group (T-0508). */
-        const val IMAGE_UID = 1000L
-
         fun staticClaimName(groupId: GroupId) = "static-$groupId"
 
+        /** OgCloud's images run as this user and group (T-0508). */
+        private const val IMAGE_UID = 1000L
+        private const val MINECRAFT_PORT_NAME = "minecraft"
         private const val TEMPLATE_LOADER_IMAGE = "template-loader"
-        private const val TMP_PATH = "/tmp"
         private const val DATA_VOLUME = "data"
         private const val TMP_VOLUME = "tmp"
         private const val GATEWAY_TOKEN_VOLUME = "gateway-token"

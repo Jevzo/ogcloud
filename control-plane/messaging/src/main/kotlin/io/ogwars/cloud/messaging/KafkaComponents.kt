@@ -158,6 +158,7 @@ class FailedAttempt(
  */
 class KafkaComponents(
     private val settings: KafkaSettings,
+    private val clock: Clock,
     dependencies: List<OutageDetector> = emptyList(),
     private val lost: (String) -> Unit = {},
     private val failed: (FailedAttempt) -> Unit = ::logFailedAttempt,
@@ -181,7 +182,7 @@ class KafkaComponents(
                     ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG to ByteArraySerializer::class.java,
                 )
         val factory = DefaultKafkaProducerFactory<String, ByteArray>(properties)
-        return KafkaTemplate(factory).apply { setProducerListener(ProducerRecovery(factory::reset, Clock.systemUTC())) }
+        return KafkaTemplate(factory).apply { setProducerListener(ProducerRecovery(factory::reset, clock)) }
     }
 
     /**

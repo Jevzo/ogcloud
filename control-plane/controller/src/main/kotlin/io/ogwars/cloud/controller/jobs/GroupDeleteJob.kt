@@ -19,7 +19,7 @@ class GroupDeleteJob(
 
     override fun step(job: Job): JobStep {
         val id =
-            job.payload[JobKinds.GROUP_ID]?.let { runCatching { GroupId(it) }.getOrNull() }
+            job.payload[JobKinds.GROUP_ID]?.let(GroupId::parseOrNull)
                 ?: return JobStep.Failed("payload has no valid groupId")
         // Its servers are the restored group's again, and so are the ones started since.
         if (groups.find(id) != null) return JobStep.Succeeded("group $id was restored")

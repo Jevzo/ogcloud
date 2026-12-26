@@ -1,10 +1,10 @@
 package io.ogwars.cloud.controller.kube
 
+import io.ogwars.cloud.controller.CONTROLLER
 import io.ogwars.cloud.controller.config.PodProperties
 import io.ogwars.cloud.controller.leader.LeaderService
 import io.ogwars.cloud.controller.lifecycle.LifecycleService
 import io.ogwars.cloud.controller.lifecycle.UnsavedWorlds
-import io.ogwars.cloud.domain.audit.Actor
 import io.fabric8.kubernetes.api.model.Node
 import io.fabric8.kubernetes.api.model.Pod
 import io.fabric8.kubernetes.client.KubernetesClient
@@ -106,7 +106,7 @@ class PodWatcher(
         log.info("Node {} was cordoned; draining {} servers", node, onNode.size)
         onNode.forEach { pod ->
             val serverId = PodObservation.serverId(pod) ?: return@forEach
-            guarded(pod.metadata.name) { lifecycle.drain(serverId, SYSTEM, "node $node is cordoned") }
+            guarded(pod.metadata.name) { lifecycle.drain(serverId, CONTROLLER, "node $node is cordoned") }
         }
     }
 
@@ -162,8 +162,6 @@ class PodWatcher(
     }
 
     private companion object {
-        val SYSTEM = Actor.system("controller")
-
         /** A full resync replays every pod, repairing what a missed event left behind while a start still has time. */
         val RESYNC: Duration = Duration.ofMinutes(1)
     }

@@ -69,7 +69,7 @@ class PodRecoveryTest {
                 if (ip != null) {
                     withContainerStatuses(
                         ContainerStatusBuilder()
-                            .withName(PodSpecBuilder.SERVER_CONTAINER)
+                            .withName(PodLayout.SERVER_CONTAINER)
                             .withNewState()
                             .withNewRunning()
                             .withStartedAt(STARTED.toString())

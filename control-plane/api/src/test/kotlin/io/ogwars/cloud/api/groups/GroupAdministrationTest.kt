@@ -68,8 +68,6 @@ class GroupAdministrationTest(
         listOf("deleted", "new").forEach {
             oauth.call("POST", GROUPS, admin, create(it)).statusCode() shouldBe BAD_REQUEST
         }
-        val foreignImage = create(groupId(), image = "docker.io/evil/paper:latest")
-        oauth.call("POST", GROUPS, admin, foreignImage).statusCode() shouldBe BAD_REQUEST
         listOf(
             "jvmFlags" to "-Dfile.encoding='UTF 8'",
             "jvmFlags" to "-Dmojang.sessionserver=https://attacker.example",
@@ -80,103 +78,21 @@ class GroupAdministrationTest(
         }
     }
 
+    // What the rules hold is GroupRulesTest's; this shows that the operator's settings reach them.
     @Test
-    fun `an own image may be pulled only with a secret the operator allows (D-0327)`() {
+    fun `an own image comes from the places the operator allows (D-0327)`() {
         val image = "registry.example.com/paper:custom"
+        val foreign = create(groupId(), image = "docker.io/evil/paper:latest")
+        val stolen = create(groupId(), image = image, pullSecret = "ogcloud-forwarding")
 
-        val refused =
-            oauth.call(
-                "POST",
-                GROUPS,
-                admin,
-                create(groupId(), image = image, pullSecret = "ogcloud-forwarding"),
-            )
-
-        refused.statusCode() shouldBe BAD_REQUEST
-        refused.body() shouldContain "Pull secret ogcloud-forwarding is not allowed"
-        listOf("registry-login", null).forEach { secret ->
-            val group = create(groupId(), image = image, pullSecret = secret)
-            oauth.call("POST", GROUPS, admin, group).statusCode() shouldBe CREATED
-        }
-    }
-
-    @Test
-    fun `a Paper group needs its platform's minimum memory`() {
-        val small = memory("1Gi")
-        val refused = oauth.call("POST", GROUPS, admin, small)
-
-        refused.statusCode() shouldBe BAD_REQUEST
-        refused.body() shouldContain "at least 1536Mi"
-        oauth.call("POST", GROUPS, admin, memory("1536Mi")).statusCode() shouldBe CREATED
-        oauth.call("POST", GROUPS, admin, memory("2G")).statusCode() shouldBe CREATED
-        oauth.call("POST", GROUPS, admin, memory("lots")).statusCode() shouldBe BAD_REQUEST
-    }
-
-    @Test
-    fun `a proxy group needs its platform's minimum memory`() {
-        val refused = oauth.call("POST", GROUPS, admin, proxy("512Mi"))
-
-        refused.statusCode() shouldBe BAD_REQUEST
-        refused.body() shouldContain "at least 768Mi"
-        oauth.call("POST", GROUPS, admin, proxy("768Mi")).statusCode() shouldBe CREATED
-    }
-
-    private fun proxy(limit: String) =
-        mapOf(
-            "id" to groupId(),
-            "type" to "PROXY",
-            "settings" to
-                settings(profileId = "velocity") +
-                ("resources" to mapOf("memoryRequest" to limit, "memoryLimit" to limit, "cpuRequest" to "500m")),
-        )
-
-    // Kubernetes refuses such a pod, so the group could never start a server.
-    @Test
-    fun `a memory request above the limit is refused`() {
-        val refused = oauth.call("POST", GROUPS, admin, memory("2Gi", request = "3Gi"))
-
-        refused.statusCode() shouldBe BAD_REQUEST
-        refused.body() shouldContain "memoryRequest"
-        oauth.call("POST", GROUPS, admin, memory("2Gi", request = "lots")).statusCode() shouldBe BAD_REQUEST
-    }
-
-    // Such a group saved without a word, and its servers never started (D-0301).
-    @Test
-    fun `CPU and storage that Kubernetes cannot use are refused by name`() {
-        mapOf(
-            resources("cpuRequest" to "half") to "cpuRequest 'half'",
-            resources("cpuLimit" to "2 cores") to "cpuLimit '2 cores'",
-            resources("cpuRequest" to "2", "cpuLimit" to "1500m") to "cpuRequest must not exceed cpuLimit",
-            create(groupId(), storageSize = "ten") to "storageSize 'ten'",
-            create(groupId(), storageSize = "0") to "storageSize",
-        ).forEach { (group, problem) ->
-            val refused = oauth.call("POST", GROUPS, admin, group)
-
+        listOf(foreign, stolen).forEach {
+            val refused = oauth.call("POST", GROUPS, admin, it)
             refused.statusCode() shouldBe BAD_REQUEST
-            refused.body() shouldContain problem
+            refused.body() shouldContain "is not allowed"
         }
-
-        val saved = resources("cpuRequest" to "0.5", "cpuLimit" to "1500m")
-        oauth.call("POST", GROUPS, admin, saved).statusCode() shouldBe CREATED
+        val allowed = create(groupId(), image = image, pullSecret = "registry-login")
+        oauth.call("POST", GROUPS, admin, allowed).statusCode() shouldBe CREATED
     }
-
-    private fun memory(
-        limit: String,
-        request: String = "1Gi",
-    ) = resources("memoryRequest" to request, "memoryLimit" to limit)
-
-    /** A new group whose resources differ from the usual ones in [values]. */
-    private fun resources(vararg values: Pair<String, String>) =
-        mapOf(
-            "id" to groupId(),
-            "type" to "DYNAMIC",
-            "settings" to
-                settings() +
-                (
-                    "resources" to
-                        mapOf("memoryRequest" to "1Gi", "memoryLimit" to "2Gi", "cpuRequest" to "500m") + values
-                ),
-        )
 
     @Test
     fun `a deleted group can be restored, and its delete job is visible`() {
@@ -259,7 +175,6 @@ class GroupAdministrationTest(
         profileId: String = PAPER,
         image: String? = null,
         pullSecret: String? = null,
-        storageSize: String? = null,
     ) = mapOf(
         "id" to id,
         "type" to type,
@@ -268,7 +183,6 @@ class GroupAdministrationTest(
                 profileId = profileId,
                 image = image,
                 pullSecret = pullSecret,
-                storageSize = storageSize,
             ),
     )
 
@@ -283,7 +197,6 @@ class GroupAdministrationTest(
         profileId: String = PAPER,
         image: String? = null,
         pullSecret: String? = null,
-        storageSize: String? = null,
     ) = mapOf(
         "profileId" to profileId,
         "scaling" to
@@ -301,7 +214,7 @@ class GroupAdministrationTest(
             mapOf("memoryRequest" to "1Gi", "memoryLimit" to "2Gi", "cpuRequest" to "500m", "cpuLimit" to null),
         "jvmFlags" to "",
         "image" to image?.let { mapOf("image" to it, "pullSecretRef" to pullSecret) },
-        "storageSize" to storageSize,
+        "storageSize" to null,
     )
 
     private companion object {

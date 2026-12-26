@@ -44,7 +44,12 @@ class KafkaIntegrationTest {
     private val failedAttempts = LinkedBlockingQueue<FailedAttempt>()
     private val lostRecords = LinkedBlockingQueue<String>()
     private val components =
-        KafkaComponents(settings, listOf(OutageDetector { it is DependencyAway }), { lostRecords.add(it) }) {
+        KafkaComponents(
+            settings,
+            Clock.systemUTC(),
+            listOf(OutageDetector { it is DependencyAway }),
+            { lostRecords.add(it) },
+        ) {
             failedAttempts.add(it)
         }
     private val template: KafkaTemplate<String, ByteArray> = components.template()

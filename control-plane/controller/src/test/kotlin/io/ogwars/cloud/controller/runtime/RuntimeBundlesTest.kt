@@ -4,6 +4,7 @@ import io.ogwars.cloud.contracts.internal.v1.RuntimeBundle
 import io.ogwars.cloud.controller.TestValkey
 import io.ogwars.cloud.controller.config.BedrockProperties
 import io.ogwars.cloud.controller.config.RuntimeProperties
+import io.ogwars.cloud.controller.kube.PodLayout
 import io.ogwars.cloud.controller.lifecycle.LifecycleFixture
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
@@ -278,7 +279,7 @@ class RuntimeBundlesTest {
         toml shouldContain "login-ratelimit = 0"
         // On by default, it lets any backend kick and move anyone (D-0294).
         toml shouldContain "bungee-plugin-message-channel = false"
-        toml shouldContain "forwarding-secret-file = \"${GeneratedConfigs.FORWARDING_SECRET_FILE}\""
+        toml shouldContain "forwarding-secret-file = \"${PodLayout.FORWARDING_SECRET_FILE}\""
         GeneratedConfigs.viaVersionConfig() shouldContain "block-protocols: [\"<47\"]"
     }
 
