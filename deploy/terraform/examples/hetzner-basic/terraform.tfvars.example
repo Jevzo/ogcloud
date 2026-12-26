@@ -3,5 +3,5 @@ admin_allowlist         = ["198.51.100.7/32"]
 hostnames               = { public = "cloud.example.com", minecraft = "play.example.com" }
 cloudflare_zone_id      = "0123456789abcdef0123456789abcdef"
 buckets                 = { data = "example-ogcloud-data", backup = "example-ogcloud-backups" }
-ogcloud_version         = "2.0.0-alpha.12" # x-release-please-version
+ogcloud_version         = "2.0.0-alpha.13" # x-release-please-version
 minecraft_eula_accepted = true
