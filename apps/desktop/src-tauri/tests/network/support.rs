@@ -2,6 +2,7 @@
 
 use std::{
     collections::{HashMap, VecDeque},
+    convert::Infallible,
     net::{Ipv4Addr, SocketAddr},
     sync::{
         Arc, Mutex, MutexGuard, PoisonError,
@@ -11,20 +12,22 @@ use std::{
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use ogcloud_desktop::{
-    auth::{Vault, VaultError},
+    auth::{AnswerPages, AuthError, Session, Vault, VaultError},
     origin::Origin,
 };
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
-    sync::oneshot,
+    sync::{mpsc, oneshot},
     task::JoinHandle,
 };
 use url::{Url, form_urlencoded};
 use uuid::Uuid;
 
 pub const CODE: &str = "the-code";
+const EVENTS: &str = "/api/v1/events?ticket=";
 /// How long this network's access tokens are good for.
 pub const LIFETIME_SECONDS: u64 = 300;
 
@@ -48,6 +51,11 @@ struct State {
     refresh: Option<String>,
     swapped: Option<String>,
     issued: u32,
+    /// What the overview answers; without one, nobody may read it.
+    overview: Option<String>,
+    tickets: u32,
+    /// The open event stream; dropping it ends the stream.
+    stream: Option<mpsc::UnboundedSender<String>>,
     faults: VecDeque<Fault>,
     asked: Vec<String>,
 }
@@ -93,6 +101,11 @@ impl FakeNetwork {
         state.swapped = None;
     }
 
+    /// The access token that was good is not any more.
+    pub fn refuses_the_token(&self) {
+        self.state().issued += 1;
+    }
+
     pub fn has_login(&self) -> bool {
         self.state().refresh.is_some()
     }
@@ -104,6 +117,35 @@ impl FakeNetwork {
     /// Every request so far, each as its path and grant.
     pub fn asked(&self) -> Vec<String> {
         self.state().asked.clone()
+    }
+
+    pub fn counts(&self, players: i32, problems: &[&str]) {
+        let problems: Vec<_> = problems
+            .iter()
+            .map(|kind| json!({ "kind": kind }))
+            .collect();
+        let overview = json!({
+            "playersOnline": players,
+            "maxPlayers": 1000,
+            "maintenance": false,
+            "serversByState": { "RUNNING": 2, "STARTING": 1 },
+            "problems": problems,
+            "somethingNewer": {},
+        });
+        self.state().overview = Some(overview.to_string());
+    }
+
+    /// Sends an event to whoever has the stream open.
+    pub fn sends(&self, name: &str, data: &Value) {
+        let state = self.state();
+        let stream = state.stream.as_ref().expect("an open stream");
+        stream
+            .send(format!("event:{name}\ndata:{data}\n\n"))
+            .expect("a listener");
+    }
+
+    pub fn ends_stream(&self) {
+        self.state().stream = None;
     }
 
     /// Nobody answers at this address any more.
@@ -139,15 +181,20 @@ fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl State {
-    fn answer(&mut self, path: &str, fields: &Fields) -> (u16, String) {
+    fn answer(&mut self, request: &Request) -> (u16, String) {
         // What everybody may ask, before any sign-in.
-        match path {
+        match request.path.as_str() {
             "/api/v1/setup" => return (200, r#"{"pending":false}"#.to_owned()),
             "/" => return (200, "<!doctype html>".to_owned()),
+            path if path.starts_with("/api/") => return self.answer_somebody(request),
             _ => {}
         }
+        let fields = &request.fields;
         assert_eq!(fields["client_id"], "ogcloud-desktop");
-        match (path, fields.get("grant_type").map(String::as_str)) {
+        match (
+            request.path.as_str(),
+            fields.get("grant_type").map(String::as_str),
+        ) {
             ("/oauth2/token", Some("authorization_code")) => {
                 let sign_in = self.sign_in.take().expect("one sign-in for one code");
                 let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(&fields["code_verifier"]));
@@ -179,6 +226,25 @@ impl State {
         }
     }
 
+    fn answer_somebody(&mut self, request: &Request) -> (u16, String) {
+        let good = self.refresh.is_some() && request.bearer == format!("access-{}", self.issued);
+        if !good {
+            return (401, String::new());
+        }
+        match (request.path.as_str(), &self.overview) {
+            ("/api/v1/overview", Some(overview)) => (200, overview.clone()),
+            ("/api/v1/overview", None) => (403, String::new()),
+            ("/api/v1/events/tickets", _) => {
+                self.tickets += 1;
+                (
+                    200,
+                    json!({ "ticket": format!("ticket {}", self.tickets) }).to_string(),
+                )
+            }
+            _ => (404, String::new()),
+        }
+    }
+
     fn tokens(&mut self) -> (u16, String) {
         self.issued += 1;
         let number = self.issued;
@@ -195,27 +261,30 @@ fn refused() -> (u16, String) {
 }
 
 async fn serve(mut stream: TcpStream, shared: Arc<Mutex<State>>) {
-    let (path, fields) = request(&mut stream).await;
+    let request = request(&mut stream).await;
     let fault = {
         let mut state = lock(&shared);
-        let grant = fields.get("grant_type").map_or("", String::as_str);
+        let grant = request.fields.get("grant_type").map_or("", String::as_str);
         state
             .asked
-            .push(format!("{path} {grant}").trim().to_owned());
+            .push(format!("{} {grant}", request.path).trim().to_owned());
         state.faults.pop_front()
     };
+    if fault.is_none() && request.path.starts_with(EVENTS) {
+        return serve_events(stream, &request.path, &shared).await;
+    }
     let (status, body) = match fault {
         Some(Fault::Status(status)) => (status, String::new()),
         Some(Fault::LostAnswer) => {
-            lock(&shared).answer(&path, &fields);
+            lock(&shared).answer(&request);
             return;
         }
         Some(Fault::Held(arrived, released)) => {
             arrived.send(()).expect("somebody waits for the request");
             released.await.expect("a word");
-            lock(&shared).answer(&path, &fields)
+            lock(&shared).answer(&request)
         }
-        None => lock(&shared).answer(&path, &fields),
+        None => lock(&shared).answer(&request),
     };
     let answer = format!(
         "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
@@ -227,7 +296,29 @@ async fn serve(mut stream: TcpStream, shared: Arc<Mutex<State>>) {
         .expect("the app reads its answer");
 }
 
-async fn request(stream: &mut TcpStream) -> (String, Fields) {
+/// Holds the stream open until the network ends it.
+async fn serve_events(mut stream: TcpStream, path: &str, shared: &Mutex<State>) {
+    let (sender, mut events) = mpsc::unbounded_channel();
+    {
+        let mut state = lock(shared);
+        assert_eq!(path, format!("{EVENTS}ticket+{}", state.tickets));
+        state.stream = Some(sender);
+    }
+    let head =
+        "HTTP/1.1 200 X\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n:opened\n\n";
+    let mut written = stream.write_all(head.as_bytes()).await;
+    while let (Ok(()), Some(event)) = (&written, events.recv().await) {
+        written = stream.write_all(event.as_bytes()).await;
+    }
+}
+
+struct Request {
+    path: String,
+    bearer: String,
+    fields: Fields,
+}
+
+async fn request(stream: &mut TcpStream) -> Request {
     let mut read = Vec::new();
     loop {
         stream.read_buf(&mut read).await.expect("a request");
@@ -235,15 +326,21 @@ async fn request(stream: &mut TcpStream) -> (String, Fields) {
         let Some((head, body)) = text.split_once("\r\n\r\n") else {
             continue;
         };
-        let length = head
-            .lines()
-            .filter_map(|line| line.split_once(": "))
-            .find(|(name, _)| name.eq_ignore_ascii_case("content-length"))
-            .map_or(0, |(_, length)| length.parse().expect("a length"));
+        let header = |wanted: &str| {
+            head.lines()
+                .filter_map(|line| line.split_once(": "))
+                .find(|(name, _)| name.eq_ignore_ascii_case(wanted))
+                .map_or("", |(_, value)| value)
+        };
+        let length = header("content-length").parse().unwrap_or(0);
         if body.len() == length {
-            let path = head.split(' ').nth(1).expect("a path").to_owned();
-            let fields = form_urlencoded::parse(body.as_bytes()).into_owned();
-            return (path, fields.collect());
+            return Request {
+                path: head.split(' ').nth(1).expect("a path").to_owned(),
+                bearer: header("authorization").replace("Bearer ", ""),
+                fields: form_urlencoded::parse(body.as_bytes())
+                    .into_owned()
+                    .collect(),
+            };
         }
     }
 }
@@ -253,6 +350,32 @@ pub async fn browse(address: Url) -> (u16, String) {
     let answer = reqwest::get(address).await.expect("the app listens");
     let status = answer.status().as_u16();
     (status, answer.text().await.expect("a page"))
+}
+
+pub fn answer_pages() -> AnswerPages {
+    AnswerPages {
+        signed_in: "<p>welcome</p>".to_owned(),
+        turned_down: "<p>sorry</p>".to_owned(),
+    }
+}
+
+/// Signs in with a browser that shows the page, and then does what [browser] does.
+pub async fn signs_in<T>(
+    session: &Session,
+    network: &FakeNetwork,
+    browser: impl AsyncFnOnce() -> T,
+) -> (Result<(), AuthError>, T) {
+    let (opened, shown) = oneshot::channel();
+    let open = |page: &Url| {
+        network.shows_page(page);
+        opened.send(()).expect("the browser waits");
+        Ok::<_, Infallible>(())
+    };
+    let pages = answer_pages();
+    tokio::join!(session.sign_in(open, &pages), async {
+        shown.await.expect("a page");
+        browser().await
+    })
 }
 
 /// A password store in memory.

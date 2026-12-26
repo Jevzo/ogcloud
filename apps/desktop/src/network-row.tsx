@@ -1,21 +1,40 @@
-import { Button, ConfirmDialog, Menu } from "@ogcloud/ui";
-import { Ellipsis, Pencil, Trash2 } from "lucide-react";
+import { Badge, Button, ConfirmDialog, Menu, type Tone } from "@ogcloud/ui";
+import {
+  CircleCheck,
+  CloudOff,
+  Construction,
+  Ellipsis,
+  LoaderCircle,
+  LogOut,
+  type LucideIcon,
+  Pencil,
+  Trash2,
+  TriangleAlert,
+} from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { app, type Network } from "./app.ts";
+import { app, type ListedNetwork, type Standing } from "./app.ts";
 import { useFailureToast } from "./failure-toast.ts";
 import { RenameNetworkDialog } from "./rename-network-dialog.tsx";
 
+const STANDINGS: Record<Standing["state"], { tone: Tone; icon: LucideIcon }> = {
+  connecting: { tone: "neutral", icon: LoaderCircle },
+  signedOut: { tone: "neutral", icon: LogOut },
+  lost: { tone: "danger", icon: CloudOff },
+  online: { tone: "success", icon: CircleCheck },
+  maintenance: { tone: "warning", icon: Construction },
+  problems: { tone: "warning", icon: TriangleAlert },
+};
+
 interface NetworkRowProps {
-  network: Network;
-  onChanged: () => Promise<void>;
+  network: ListedNetwork;
 }
 
-export function NetworkRow({ network, onChanged }: NetworkRowProps) {
+export function NetworkRow({ network }: NetworkRowProps) {
   const { t } = useTranslation("desktop");
   const failed = useFailureToast();
   const [asking, setAsking] = useState<"rename" | "remove">();
-  const { id, name, origin } = network;
+  const { id, name, origin, standing } = network;
   const asks = (dialog: "rename" | "remove") => ({
     open: asking === dialog,
     onOpenChange: (open: boolean) => setAsking(open ? dialog : undefined),
@@ -28,6 +47,7 @@ export function NetworkRow({ network, onChanged }: NetworkRowProps) {
           {origin.replace("https://", "")}
         </div>
       </div>
+      <Badge {...STANDINGS[standing.state]}>{standing.text}</Badge>
       {/* The button's own hit area is the whole row; only the menu lies above it. */}
       <Button
         size="sm"
@@ -63,11 +83,7 @@ export function NetworkRow({ network, onChanged }: NetworkRowProps) {
           ]}
         />
       </div>
-      <RenameNetworkDialog
-        {...asks("rename")}
-        network={network}
-        onRenamed={onChanged}
-      />
+      <RenameNetworkDialog {...asks("rename")} network={network} />
       <ConfirmDialog
         {...asks("remove")}
         title={t("networks.remove.title", { name })}
@@ -81,7 +97,6 @@ export function NetworkRow({ network, onChanged }: NetworkRowProps) {
             failed(error);
             throw error;
           }
-          await onChanged();
         }}
       />
     </li>

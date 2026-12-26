@@ -2,7 +2,6 @@
 #![allow(clippy::expect_used, reason = "a test that lacks its setup has failed")]
 
 use std::{
-    convert::Infallible,
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
@@ -10,10 +9,11 @@ use std::{
     time::{Duration, UNIX_EPOCH},
 };
 
-use crate::support::{CODE, FakeNetwork, FakeVault, Fault, LIFETIME_SECONDS, browse};
-use ogcloud_desktop::auth::{AnswerPages, AuthError, Session};
+use crate::support::{
+    CODE, FakeNetwork, FakeVault, Fault, LIFETIME_SECONDS, answer_pages, browse, signs_in,
+};
+use ogcloud_desktop::auth::{AuthError, Session};
 use tokio::sync::oneshot;
-use url::Url;
 use uuid::Uuid;
 
 const NETWORK: Uuid = Uuid::from_u128(1);
@@ -53,32 +53,6 @@ impl App {
     fn later(&self, seconds: u64) {
         self.seconds.fetch_add(seconds, Ordering::SeqCst);
     }
-
-    /// Signs in with a browser that shows the page, and then does what [browser] does.
-    async fn signs_in<T>(
-        &self,
-        network: &FakeNetwork,
-        browser: impl AsyncFnOnce() -> T,
-    ) -> (Result<(), AuthError>, T) {
-        let (opened, shown) = oneshot::channel();
-        let open = |page: &Url| {
-            network.shows_page(page);
-            opened.send(()).expect("the browser waits");
-            Ok::<_, Infallible>(())
-        };
-        let pages = pages();
-        tokio::join!(self.session.sign_in(open, &pages), async {
-            shown.await.expect("a page");
-            browser().await
-        })
-    }
-}
-
-fn pages() -> AnswerPages {
-    AnswerPages {
-        signed_in: "<p>welcome</p>".to_owned(),
-        turned_down: "<p>sorry</p>".to_owned(),
-    }
 }
 
 fn sign_in_required<T>(result: &Result<T, AuthError>) -> bool {
@@ -91,11 +65,10 @@ async fn a_sign_in_comes_back_through_the_browser() {
     let app = App::new(&network, Arc::default());
     assert!(sign_in_required(&app.session.access_token().await));
 
-    let (signed_in, page) = app
-        .signs_in(&network, async || {
-            browse(network.way_back(("code", CODE))).await
-        })
-        .await;
+    let (signed_in, page) = signs_in(&app.session, &network, async || {
+        browse(network.way_back(("code", CODE))).await
+    })
+    .await;
 
     signed_in.expect("a sign-in");
     assert_eq!(page, (200, "<p>welcome</p>".to_owned()));
@@ -112,11 +85,10 @@ async fn a_sign_in_that_is_turned_down_says_why() {
     let network = FakeNetwork::start().await;
     let app = App::new(&network, Arc::default());
 
-    let (signed_in, page) = app
-        .signs_in(&network, async || {
-            browse(network.way_back(("error", "access_denied"))).await
-        })
-        .await;
+    let (signed_in, page) = signs_in(&app.session, &network, async || {
+        browse(network.way_back(("error", "access_denied"))).await
+    })
+    .await;
 
     let reason = signed_in.expect_err("no sign-in").to_string();
     assert!(reason.contains("access_denied"), "{reason}");
@@ -129,24 +101,23 @@ async fn whatever_else_asks_does_not_end_the_wait() {
     let network = FakeNetwork::start().await;
     let app = App::new(&network, Arc::default());
 
-    let (signed_in, strangers) = app
-        .signs_in(&network, async || {
-            let back = network.way_back(("code", CODE));
-            let mut icon = back.clone();
-            icon.set_path("/favicon.ico");
-            let mut forged = back.clone();
-            forged.set_query(Some("code=stolen&state=guessed"));
-            let mut bare = back.clone();
-            bare.set_query(None);
-            let strangers = [
-                browse(icon).await.0,
-                browse(forged).await.0,
-                browse(bare).await.0,
-            ];
-            browse(back).await;
-            strangers
-        })
-        .await;
+    let (signed_in, strangers) = signs_in(&app.session, &network, async || {
+        let back = network.way_back(("code", CODE));
+        let mut icon = back.clone();
+        icon.set_path("/favicon.ico");
+        let mut forged = back.clone();
+        forged.set_query(Some("code=stolen&state=guessed"));
+        let mut bare = back.clone();
+        bare.set_query(None);
+        let strangers = [
+            browse(icon).await.0,
+            browse(forged).await.0,
+            browse(bare).await.0,
+        ];
+        browse(back).await;
+        strangers
+    })
+    .await;
 
     signed_in.expect("a sign-in");
     assert_eq!(strangers, [404, 404, 404]);
@@ -157,7 +128,7 @@ async fn nobody_waits_for_ever_for_a_closed_browser() {
     let network = FakeNetwork::start().await;
     let app = App::new(&network, Arc::default());
 
-    let (signed_in, ()) = app.signs_in(&network, async || {}).await;
+    let (signed_in, ()) = signs_in(&app.session, &network, async || {}).await;
 
     assert!(matches!(signed_in, Err(AuthError::TimedOut)));
 }
@@ -167,14 +138,13 @@ async fn a_newer_sign_in_ends_the_older_ones_wait() {
     let network = FakeNetwork::start().await;
     let app = App::new(&network, Arc::default());
 
-    let (older, (newer, _)) = app
-        .signs_in(&network, async || {
-            app.signs_in(&network, async || {
-                browse(network.way_back(("code", CODE))).await
-            })
-            .await
+    let (older, (newer, _)) = signs_in(&app.session, &network, async || {
+        signs_in(&app.session, &network, async || {
+            browse(network.way_back(("code", CODE))).await
         })
-        .await;
+        .await
+    })
+    .await;
 
     assert!(matches!(older, Err(AuthError::Replaced)));
     newer.expect("a sign-in");
@@ -185,7 +155,10 @@ async fn a_browser_that_does_not_open_is_named() {
     let network = FakeNetwork::start().await;
     let app = App::new(&network, Arc::default());
 
-    let signed_in = app.session.sign_in(|_| Err("none found"), &pages()).await;
+    let signed_in = app
+        .session
+        .sign_in(|_| Err("none found"), &answer_pages())
+        .await;
 
     assert!(matches!(signed_in, Err(AuthError::NoBrowser(why)) if why == "none found"));
 }
@@ -345,11 +318,10 @@ async fn a_login_no_store_takes_lasts_until_the_app_quits() {
     let app = App::new(&network, Arc::default());
     app.vault.is_broken(true);
 
-    let (signed_in, _) = app
-        .signs_in(&network, async || {
-            browse(network.way_back(("code", CODE))).await
-        })
-        .await;
+    let (signed_in, _) = signs_in(&app.session, &network, async || {
+        browse(network.way_back(("code", CODE))).await
+    })
+    .await;
     signed_in.expect("a sign-in");
     app.later(LIFETIME_SECONDS);
 

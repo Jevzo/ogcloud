@@ -1,4 +1,4 @@
-use std::error::Error;
+use std::{error::Error, io};
 
 use reqwest::StatusCode;
 use serde::Serialize;
@@ -117,22 +117,27 @@ impl From<NetworksError> for Refusal {
     }
 }
 
-impl From<tauri::Error> for Refusal {
-    fn from(error: tauri::Error) -> Self {
-        Self::new(Kind::Other, &error)
-    }
+/// Errors a page can only show as they are.
+macro_rules! others {
+    ($($error:ty),+ $(,)?) => {$(
+        impl From<$error> for Refusal {
+            fn from(error: $error) -> Self {
+                Self::new(Kind::Other, &error)
+            }
+        }
+    )+};
 }
 
-impl From<reqwest::Error> for Refusal {
-    fn from(error: reqwest::Error) -> Self {
-        Self::new(Kind::Other, &error)
-    }
-}
+others!(
+    io::Error,
+    reqwest::Error,
+    tauri::Error,
+    tauri_plugin_autostart::Error,
+    tauri_plugin_opener::Error,
+);
 
 #[cfg(test)]
 mod tests {
-    use std::io;
-
     use serde_json::json;
 
     use super::*;

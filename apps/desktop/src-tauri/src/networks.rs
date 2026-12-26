@@ -1,13 +1,9 @@
-use std::{
-    fs, io,
-    path::{Path, PathBuf},
-};
+use std::{io, path::PathBuf};
 
 use serde::{Deserialize, Serialize};
-use tauri_plugin_log::log;
 use uuid::Uuid;
 
-use crate::origin::Origin;
+use crate::{notices::Wishes, origin::Origin, stored::Stored};
 
 const LONGEST_NAME: usize = 64;
 
@@ -17,6 +13,8 @@ pub struct Network {
     pub id: Uuid,
     pub name: String,
     pub origin: Origin,
+    #[serde(default)]
+    pub wishes: Wishes,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -33,32 +31,20 @@ pub enum NetworksError {
     Unsaved(#[from] io::Error),
 }
 
-/// The list of networks and the file it lives in.
-pub struct Networks {
-    file: PathBuf,
-    known: Vec<Network>,
-}
+/// The list of networks, which outlives the app.
+pub struct Networks(Stored<Vec<Network>>);
 
 impl Networks {
-    /// Reads the list. One that cannot be understood is set aside, so that nothing writes over it.
     pub fn open(file: PathBuf) -> io::Result<Self> {
-        let known = match fs::read(&file) {
-            Ok(bytes) => serde_json::from_slice(&bytes).or_else(|error| {
-                log::error!("Could not read the list of networks: {error}");
-                fs::rename(&file, beside(&file, "broken")).map(|()| Vec::new())
-            })?,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
-            Err(error) => return Err(error),
-        };
-        Ok(Self { file, known })
+        Stored::open(file).map(Self)
     }
 
     pub fn all(&self) -> &[Network] {
-        &self.known
+        self.0.value()
     }
 
     pub fn get(&self, id: Uuid) -> Result<&Network, NetworksError> {
-        let network = self.known.iter().find(|network| network.id == id);
+        let network = self.all().iter().find(|network| network.id == id);
         network.ok_or(NetworksError::Gone)
     }
 
@@ -67,40 +53,36 @@ impl Networks {
         if let Some(known) = self.with_origin(&network.origin) {
             return Err(NetworksError::KnownAlready(known.name.clone()));
         }
-        let mut changed = self.known.clone();
+        let mut changed = self.all().to_vec();
         changed.push(network.clone());
-        self.save(changed)?;
+        self.0.save(changed)?;
         Ok(network)
     }
 
     pub fn with_origin(&self, origin: &Origin) -> Option<&Network> {
-        self.known.iter().find(|network| network.origin == *origin)
+        self.all().iter().find(|network| network.origin == *origin)
     }
 
     pub fn rename(&mut self, id: Uuid, name: &str) -> Result<(), NetworksError> {
         let name = checked(name)?;
-        let mut changed = self.known.clone();
-        let network = changed.iter_mut().find(|network| network.id == id);
-        network.ok_or(NetworksError::Gone)?.name = name;
-        Ok(self.save(changed)?)
+        self.change(id, |network| network.name = name)
+    }
+
+    pub fn wish(&mut self, id: Uuid, wishes: Wishes) -> Result<(), NetworksError> {
+        self.change(id, |network| network.wishes = wishes)
     }
 
     pub fn remove(&mut self, id: Uuid) -> Result<(), NetworksError> {
-        let mut changed = self.known.clone();
+        let mut changed = self.all().to_vec();
         changed.retain(|network| network.id != id);
-        Ok(self.save(changed)?)
+        Ok(self.0.save(changed)?)
     }
 
-    /// A crash in the middle leaves the old list, never half of the new one.
-    fn save(&mut self, changed: Vec<Network>) -> io::Result<()> {
-        if let Some(folder) = self.file.parent() {
-            fs::create_dir_all(folder)?;
-        }
-        let unfinished = beside(&self.file, "new");
-        fs::write(&unfinished, serde_json::to_vec_pretty(&changed)?)?;
-        fs::rename(&unfinished, &self.file)?;
-        self.known = changed;
-        Ok(())
+    fn change(&mut self, id: Uuid, to: impl FnOnce(&mut Network)) -> Result<(), NetworksError> {
+        let mut changed = self.all().to_vec();
+        let network = changed.iter_mut().find(|network| network.id == id);
+        to(network.ok_or(NetworksError::Gone)?);
+        Ok(self.0.save(changed)?)
     }
 }
 
@@ -111,13 +93,6 @@ fn checked(name: &str) -> Result<String, NetworksError> {
         count if count > LONGEST_NAME => Err(NetworksError::NameTooLong),
         _ => Ok(name.to_owned()),
     }
-}
-
-fn beside(file: &Path, ending: &str) -> PathBuf {
-    let mut name = file.as_os_str().to_owned();
-    name.push(".");
-    name.push(ending);
-    name.into()
 }
 
 #[cfg(test)]
@@ -131,6 +106,7 @@ mod tests {
             id: Uuid::from_u128(number),
             name: name.to_owned(),
             origin: Origin::parse(address).expect("an address"),
+            wishes: Wishes::default(),
         }
     }
 
@@ -150,10 +126,16 @@ mod tests {
         networks.add(one.clone()).expect("a new network");
         networks.add(two.clone()).expect("a new network");
         networks.rename(two.id, "  Zwei ").expect("a new name");
+        let quiet = Wishes {
+            on: false,
+            ..Wishes::default()
+        };
+        networks.wish(two.id, quiet).expect("other wishes");
         networks.remove(one.id).expect("one less");
 
         let zwei = Network {
             name: "Zwei".to_owned(),
+            wishes: quiet,
             ..two
         };
         assert_eq!(list(&folder).all(), [zwei]);
@@ -180,15 +162,15 @@ mod tests {
     }
 
     #[test]
-    fn a_list_nobody_understands_is_kept_aside() {
+    fn a_list_from_before_the_wishes_is_read() {
         let folder = TempDir::new().expect("a folder");
         let file = folder.path().join("networks.json");
-        fs::write(&file, "[{").expect("a broken list");
+        let id = Uuid::from_u128(1);
+        let before = format!(r#"[{{"id":"{id}","name":"One","origin":"https://one.example"}}]"#);
+        std::fs::write(&file, before).expect("a list");
 
-        let networks = Networks::open(file.clone()).expect("an empty list");
+        let networks = Networks::open(file).expect("the list");
 
-        assert!(networks.all().is_empty());
-        let aside = fs::read_to_string(beside(&file, "broken")).expect("the old list");
-        assert_eq!(aside, "[{");
+        assert_eq!(networks.all(), [network(1, "One", "one.example")]);
     }
 }

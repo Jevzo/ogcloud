@@ -8,6 +8,7 @@ const COMMANDS: &[&str] = &[
     "sign_in",
     "sign_out",
     "close_window",
+    "show_networks",
     // For the app's own pages (capabilities/).
     "networks",
     "add_network",
@@ -15,7 +16,10 @@ const COMMANDS: &[&str] = &[
     "remove_network",
     "open_network",
     "enter_network",
-    "show_networks",
+    "wish",
+    "settings",
+    "change_settings",
+    "start_with_computer",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

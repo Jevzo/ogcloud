@@ -9,14 +9,12 @@ interface RenameNetworkDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   network: Network;
-  onRenamed: () => void;
 }
 
 export function RenameNetworkDialog({
   open,
   onOpenChange,
   network,
-  onRenamed,
 }: RenameNetworkDialogProps) {
   const { t } = useTranslation("desktop");
   const [name, setName] = useState(network.name);
@@ -32,10 +30,7 @@ export function RenameNetworkDialog({
     app
       .renameNetwork(network.id, name)
       .then(
-        () => {
-          onOpenChange(false);
-          onRenamed();
-        },
+        () => onOpenChange(false),
         (error: unknown) => setProblem(refusalOf(error, t)),
       )
       .finally(() => setBusy(false));

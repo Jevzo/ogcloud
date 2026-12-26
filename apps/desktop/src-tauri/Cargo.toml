@@ -19,13 +19,16 @@ reqwest = { version = "0.13.5", default-features = false, features = ["form", "h
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 sha2 = "0.11.3"
-tauri = { version = "2.13.1", features = ["dynamic-acl"] }
+tauri = { version = "2.13.1", features = ["dynamic-acl", "image-png", "tray-icon"] }
+tauri-plugin-autostart = "2.7.0"
 tauri-plugin-log = "2.10.2"
+tauri-plugin-notification = "2.8.1"
 tauri-plugin-opener = "2.7.3"
 tauri-plugin-single-instance = "2.5.5"
 tauri-plugin-window-state = "2.5.1"
 thiserror = "2.0.24"
 tokio = { version = "1.55.0", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+typify = "0.11.0"
 url = "2.5.9"
 uuid = { version = "1.30.0", features = ["serde", "v7"] }
 

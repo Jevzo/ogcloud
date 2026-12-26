@@ -1,6 +1,9 @@
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{
+        Arc, Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
     time::SystemTime,
 };
 
@@ -8,26 +11,75 @@ use uuid::Uuid;
 
 use crate::{
     auth::{AnswerPages, Session, Vault},
+    lookout::Lookout,
     networks::{Network, Networks, NetworksError},
     refusal::Refusal,
+    settings::Settings,
+    stored::Stored,
+    texts::Texts,
+    watch::Standing,
 };
 
-/// What every window of the app shares: the networks and one login for each.
+/// What every window of the app and the tray share: the networks, and one login and one watcher for each.
 pub struct Hub {
     networks: Mutex<Networks>,
+    settings: Mutex<Stored<Settings>>,
     sessions: Mutex<HashMap<Uuid, Arc<Session>>>,
+    /// The page a network's window goes to once its dashboard answers.
+    destinations: Mutex<HashMap<Uuid, String>>,
+    quitting: AtomicBool,
     vault: Arc<dyn Vault>,
+    pub lookout: Lookout,
+    pub texts: Texts,
     pub answers: AnswerPages,
 }
 
 impl Hub {
-    pub fn new(networks: Networks, vault: Arc<dyn Vault>, answers: AnswerPages) -> Self {
+    pub fn new(
+        networks: Networks,
+        settings: Stored<Settings>,
+        vault: Arc<dyn Vault>,
+        texts: Texts,
+    ) -> Self {
         Self {
             networks: Mutex::new(networks),
+            settings: Mutex::new(settings),
             sessions: Mutex::default(),
+            destinations: Mutex::default(),
+            quitting: AtomicBool::new(false),
             vault,
-            answers,
+            lookout: Lookout::default(),
+            answers: texts.answer_pages(),
+            texts,
         }
+    }
+
+    pub fn settings(&self) -> MutexGuard<'_, Stored<Settings>> {
+        lock(&self.settings)
+    }
+
+    /// Every network with how it stands.
+    pub fn standings(&self) -> Vec<(Network, Standing)> {
+        let networks = self.networks().all().to_vec();
+        let standing = |network: Network| (network.clone(), self.lookout.standing(network.id));
+        networks.into_iter().map(standing).collect()
+    }
+
+    pub fn send_to(&self, network: Uuid, page: &str) {
+        lock(&self.destinations).insert(network, page.to_owned());
+    }
+
+    pub fn take_destination(&self, network: Uuid) -> Option<String> {
+        lock(&self.destinations).remove(&network)
+    }
+
+    /// Whether the app ends as soon as the windows that ask somebody something are closed. Whatever else closes one ends that.
+    pub fn is_quitting(&self) -> bool {
+        self.quitting.load(Ordering::SeqCst)
+    }
+
+    pub fn set_quitting(&self, quitting: bool) {
+        self.quitting.store(quitting, Ordering::SeqCst);
     }
 
     /// The list of networks, locked for as long as it is held.
@@ -54,12 +106,14 @@ impl Hub {
 
     pub fn remove(&self, id: Uuid) -> Result<(), NetworksError> {
         self.networks().remove(id)?;
+        self.lookout.forget(id);
+        self.take_destination(id);
         lock(&self.sessions).remove(&id);
         Ok(())
     }
 }
 
 /// Nothing here is left half done by a panic, so the next one may go on with it.
-fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
+pub fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
     shared.lock().unwrap_or_else(PoisonError::into_inner)
 }

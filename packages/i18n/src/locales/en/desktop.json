@@ -15,6 +15,13 @@
     "retry": "Try again",
     "title": "Opening {{name}}"
   },
+  "menu": {
+    "edit": "Edit",
+    "file": "File",
+    "settings": "Settings…",
+    "view": "View",
+    "window": "Window"
+  },
   "networks": {
     "add": {
       "action": "Add network",
@@ -41,6 +48,15 @@
     },
     "title": "Networks"
   },
+  "notices": {
+    "back": "It answers again.",
+    "downloadFailed": "{{file}} did not arrive completely. Download it again.",
+    "downloaded": "{{file}} is in your downloads.",
+    "jobFailed": "A job failed: {{message}}",
+    "lost": "No answer for a minute. OgCloud keeps trying.",
+    "problem": "{{problem}}.",
+    "signedOut": "You are signed out. OgCloud watches it again once you sign in."
+  },
   "refusals": {
     "failed": "The network had a problem answering. Try again in a moment.",
     "gone": "This network is not in the list any more.",
@@ -52,5 +68,41 @@
     "other": "That did not go through: {{reason}}",
     "somethingElse": "There is no OgCloud at this address",
     "unreachable": "No answer from this address. Check your connection, then try again."
+  },
+  "settings": {
+    "back": "Networks",
+    "computer": "This computer",
+    "keepRunning": "Keep running without a window",
+    "keepRunningHint": "OgCloud goes on watching your networks from the tray after you close its last window.",
+    "notifications": "Notifications",
+    "notify": {
+      "alerts": "Alerts",
+      "connection": "Lost connection",
+      "downloads": "Finished downloads",
+      "failedJobs": "Failed jobs",
+      "hint": "Apart from downloads, nothing about a network shows while you are looking at its window."
+    },
+    "startWithComputer": "Start with this computer",
+    "startWithComputerHint": "It starts without a window.",
+    "title": "Settings"
+  },
+  "standing": {
+    "connecting": "Connecting",
+    "lost": "No answer",
+    "maintenance": "In maintenance",
+    "online": "Online",
+    "players": "{{players}} of {{maxPlayers}} players",
+    "problems_one": "{{count}} problem needs attention",
+    "problems_other": "{{count}} problems need attention",
+    "servers_one": "{{count}} server running",
+    "servers_other": "{{count}} servers running",
+    "signedOut": "Signed out"
+  },
+  "tray": {
+    "networks": "All networks",
+    "notifications": "Notifications",
+    "open": "Open dashboard",
+    "quit": "Quit OgCloud",
+    "settings": "Settings"
   }
 }

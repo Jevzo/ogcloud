@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "networks",
-  "description": "The list of networks, a page of the app's own.",
+  "description": "The app's own pages: the list of networks and the settings.",
   "local": true,
   "windows": ["networks"],
   "permissions": [
@@ -9,6 +9,12 @@
     "allow-add-network",
     "allow-rename-network",
     "allow-remove-network",
-    "allow-open-network"
+    "allow-open-network",
+    "allow-wish",
+    "allow-settings",
+    "allow-change-settings",
+    "allow-start-with-computer",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
   ]
 }

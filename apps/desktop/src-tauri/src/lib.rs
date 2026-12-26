@@ -1,30 +1,48 @@
 //! OgCloud's desktop app: a window for each network's own dashboard (D-0314 to D-0317).
 
+pub mod api;
 pub mod auth;
+mod choice;
 mod commands;
+pub mod contract;
 mod downloads;
+pub mod events;
 pub mod greeting;
 mod http;
 mod hub;
 mod logging;
+mod lookout;
+#[cfg(target_os = "macos")]
+mod menu_bar;
 mod navigation;
 pub mod networks;
+pub mod notices;
+mod notifications;
 pub mod origin;
 mod profiles;
+mod quit;
 mod refusal;
+mod settings;
+mod stored;
 mod texts;
+mod tray;
+pub mod watch;
 mod windows;
 
 use std::{error::Error, sync::Arc};
 
-use tauri::{App, Manager};
+use tauri::{App, AppHandle, Manager, RunEvent, WindowEvent};
 use tauri_plugin_log::log;
 use tauri_plugin_window_state::StateFlags;
 
 use auth::SystemVault;
 use hub::Hub;
 use networks::Networks;
+use stored::Stored;
 use texts::Texts;
+
+/// Has the app start without a window, as it does with the computer.
+const IN_BACKGROUND: &str = "--in-background";
 
 /// Runs the app until it quits.
 pub fn run() -> tauri::Result<()> {
@@ -32,12 +50,16 @@ pub fn run() -> tauri::Result<()> {
     tauri::Builder::default()
         // Starting the app a second time shows the one that runs.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            if let Err(error) = windows::show_networks(app) {
-                log::error!("Could not show the networks window: {error}");
-            }
+            windows::later(app, |app| Ok(windows::show_start(app)?));
         }))
         .plugin(logging::plugin())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .arg(IN_BACKGROUND)
+                .build(),
+        )
         .plugin(
             tauri_plugin_window_state::Builder::new()
                 .with_state_flags(placed)
@@ -56,23 +78,71 @@ pub fn run() -> tauri::Result<()> {
             commands::open_network,
             commands::enter_network,
             commands::show_networks,
+            commands::wish,
+            commands::settings,
+            commands::change_settings,
+            commands::start_with_computer,
         ])
+        // The tray's menu and the menu bar alike.
+        .on_menu_event(|app, event| choice::chosen(app, event.id().as_ref()))
         .setup(set_up)
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())?
+        .run(go_on);
+    Ok(())
 }
 
 fn set_up(app: &mut App) -> Result<(), Box<dyn Error>> {
-    let networks = Networks::open(app.path().app_config_dir()?.join("networks.json"))?;
+    let folder = app.path().app_config_dir()?;
+    let networks = Networks::open(folder.join("networks.json"))?;
     let known = networks.all().to_vec();
+    let settings = Stored::open(folder.join("settings.json"))?;
     let vault = Arc::new(SystemVault::new(&app.config().identifier));
-    app.manage(Hub::new(networks, vault, Texts::load()?.answer_pages()));
+    app.manage(Hub::new(networks, settings, vault, Texts::load()?));
 
     let app = app.handle().clone();
-    // Somebody with one network wants its dashboard, not a list of one.
-    match &known[..] {
-        [only] => windows::open_network(&app, only)?,
-        _ => windows::show_networks(&app)?,
+    #[cfg(target_os = "macos")]
+    menu_bar::set_up(&app)?;
+    notifications::set_up(&app)?;
+    if let Err(error) = tray::set_up(&app) {
+        log::warn!("There is no tray: {error}");
     }
-    tauri::async_runtime::spawn(async move { profiles::tidy(&app, &known).await });
+    lookout::start_all(&app, &known);
+    lookout::show_changes(&app);
+    if starts_unseen(&app) {
+        log::info!("Started without a window");
+        return Ok(());
+    }
+    windows::show_start(&app)?;
+    // Only now: WebKit crashes when it is asked for its data before the first window is there.
+    tauri::async_runtime::spawn(async move { profiles::tidy(&app).await });
     Ok(())
+}
+
+fn starts_unseen(app: &AppHandle) -> bool {
+    std::env::args().any(|argument| argument == IN_BACKGROUND) && stays_unseen(app)
+}
+
+/// Whether the app goes on without a window, which it only does where somebody can reach it.
+fn stays_unseen(app: &AppHandle) -> bool {
+    app.state::<Hub>().settings().value().keep_running && tray::is_there(app)
+}
+
+fn go_on(app: &AppHandle, event: RunEvent) {
+    match event {
+        // The last window has closed; quitting comes with a code.
+        RunEvent::ExitRequested {
+            code: None, api, ..
+        } if stays_unseen(app) => api.prevent_exit(),
+        RunEvent::WindowEvent {
+            event: WindowEvent::Destroyed,
+            ..
+        } if app.state::<Hub>().is_quitting() => quit::quit(app),
+        // Somebody clicked the app in the Dock.
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen {
+            has_visible_windows: false,
+            ..
+        } => windows::later(app, |app| Ok(windows::show_start(app)?)),
+        _ => {}
+    }
 }

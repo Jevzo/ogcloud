@@ -6,7 +6,7 @@ use std::{
 
 use tauri_plugin_log::log;
 use tokio::{
-    sync::{Mutex, Notify},
+    sync::{Mutex, Notify, watch},
     task::spawn_blocking,
     time::timeout,
 };
@@ -37,6 +37,7 @@ pub struct Session {
     clock: Clock,
     login: Mutex<Login>,
     newer_sign_in: Notify,
+    logins: watch::Sender<()>,
 }
 
 enum Login {
@@ -68,7 +69,13 @@ impl Session {
             clock,
             login: Mutex::new(Login::Unread),
             newer_sign_in: Notify::new(),
+            logins: watch::Sender::default(),
         })
+    }
+
+    /// Tells whenever somebody signed in or a login ended.
+    pub fn logins(&self) -> watch::Receiver<()> {
+        self.logins.subscribe()
     }
 
     /// Signs somebody in through the browser that [open] shows the page in. A second call ends the first one's wait.
@@ -96,6 +103,7 @@ impl Session {
             .exchange(&code, &challenge, &redirect)
             .await?;
         self.keep(&mut login, tokens).await;
+        self.logins.send_replace(());
         Ok(())
     }
 
@@ -193,6 +201,7 @@ impl Session {
 
     async fn drop_login(&self, login: &mut Login) {
         *login = Login::SignedOut;
+        self.logins.send_replace(());
         let network = self.network;
         if let Err(error) = self.with_vault(move |vault| vault.forget(network)).await {
             log::warn!("An ended login stays in the password store: {error}");

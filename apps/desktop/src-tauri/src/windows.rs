@@ -1,50 +1,50 @@
-use std::{
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
-    time::Duration,
-};
+use std::{collections::HashMap, path::PathBuf, sync::Mutex, time::Duration};
 
 use serde::Deserialize;
 use tauri::{
-    AppHandle, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
+    AppHandle, LogicalSize, Manager, Webview, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
     ipc::CapabilityBuilder,
     webview::{DownloadEvent, NewWindowResponse, PageLoadEvent},
 };
 use tauri_plugin_log::log;
 use tauri_plugin_opener::OpenerExt;
-use tokio::time::sleep;
+use tokio::{sync::mpsc, time::timeout};
 use url::{Position, Url, form_urlencoded};
 use uuid::Uuid;
 
 use crate::{
     downloads::free_place,
+    hub::{Hub, lock},
     navigation::{Way, way, way_out},
     networks::Network,
+    notifications,
     origin::Origin,
     profiles,
+    refusal::Refusal,
 };
 
-const NETWORKS: &str = "networks";
+/// The window of the app's own pages.
+pub const NETWORKS: &str = "networks";
 const NETWORKS_SIZE: (f64, f64) = (720.0, 560.0);
 const NETWORKS_SMALLEST: (f64, f64) = (560.0, 420.0);
 
 const NETWORK_PREFIX: &str = "network-";
 /// What the dashboard may ask of the app, beside the zoom keys, which macOS and Linux leave to the page.
-const FOR_DASHBOARDS: [&str; 6] = [
+const FOR_DASHBOARDS: [&str; 7] = [
     "allow-access-token",
     "allow-forget-access-token",
     "allow-sign-in",
     "allow-sign-out",
     "allow-close-window",
+    "allow-show-networks",
     "core:webview:allow-set-webview-zoom",
 ];
 
 /// The share of the screen a network's window takes when it opens for the first time.
 const FIRST_SHARE: f64 = 0.8;
 
-/// Answers whether the page has nothing to lose; one that has asks somebody itself (bridge.js).
+/// Answers whether the page has nothing to lose (bridge.js).
 const MAY_CLOSE: &str = "window.ogcloudMayClose()";
 /// A page that hangs answers nothing, and must not keep its window open.
 const CLOSE_PATIENCE: Duration = Duration::from_secs(2);
@@ -92,13 +92,55 @@ pub fn show(window: &WebviewWindow) -> tauri::Result<()> {
     window.set_focus()
 }
 
-/// Shows the list of networks.
-pub fn show_networks(app: &AppHandle) -> tauri::Result<()> {
+/// Goes on beside the main thread, where Windows cannot make a window while it handles an event.
+pub fn later(
+    app: &AppHandle,
+    go_on: impl FnOnce(&AppHandle) -> Result<(), Refusal> + Send + 'static,
+) {
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Err(refusal) = go_on(&app) {
+            log::error!("Something did not go through: {refusal:?}");
+        }
+    });
+}
+
+/// Shows what somebody expects who opens the app: the dashboard of their only network, or the list.
+pub fn show_start(app: &AppHandle) -> tauri::Result<()> {
+    let networks = app.state::<Hub>().networks().all().to_vec();
+    match &networks[..] {
+        [only] => open_network(app, only, None),
+        _ => show_own(app, OwnPage::Networks),
+    }
+}
+
+/// The app's own pages (src/own-pages.tsx).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OwnPage {
+    Networks,
+    Settings,
+}
+
+impl OwnPage {
+    /// What stands behind the `#` of its address.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Networks => "networks",
+            Self::Settings => "settings",
+        }
+    }
+}
+
+/// Shows one of the app's own pages, all of which share a window.
+pub fn show_own(app: &AppHandle, page: OwnPage) -> tauri::Result<()> {
+    let name = page.name();
     if let Some(window) = app.get_webview_window(NETWORKS) {
+        window.eval(format!("location.hash = '{name}'"))?;
         return show(&window);
     }
     let opener = app.clone();
-    WebviewWindowBuilder::new(app, NETWORKS, WebviewUrl::default())
+    let address = WebviewUrl::App(format!("index.html#{name}").into());
+    WebviewWindowBuilder::new(app, NETWORKS, address)
         .title("OgCloud")
         .inner_size(NETWORKS_SIZE.0, NETWORKS_SIZE.1)
         .min_inner_size(NETWORKS_SMALLEST.0, NETWORKS_SMALLEST.1)
@@ -112,11 +154,17 @@ pub fn show_networks(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Shows a network's window, which starts on a page of the app's own.
-pub fn open_network(app: &AppHandle, network: &Network) -> tauri::Result<()> {
+/// Shows a network's window, which starts on a page of the app's own, and [page] of its dashboard if there is one to show.
+pub fn open_network(app: &AppHandle, network: &Network, page: Option<&str>) -> tauri::Result<()> {
     let label = label(network.id);
     if let Some(window) = app.get_webview_window(&label) {
+        if let Some(page) = page {
+            visit(&window, network, page)?;
+        }
         return show(&window);
+    }
+    if let Some(page) = page {
+        app.state::<Hub>().send_to(network.id, page);
     }
     app.add_capability(
         FOR_DASHBOARDS.iter().fold(
@@ -145,21 +193,44 @@ pub fn open_network(app: &AppHandle, network: &Network) -> tauri::Result<()> {
                 NewWindowResponse::Deny
             }
         })
-        .on_download(|webview, event| {
-            download(webview.app_handle(), event);
-            true
-        });
+        .on_download(downloads(network.id));
     let window = profiles::isolate(builder, app, network.id)?.build()?;
     window.on_window_event({
         let window = window.clone();
         move |event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
+                window.state::<Hub>().set_quitting(false);
                 close(&window);
             }
         }
     });
     Ok(())
+}
+
+/// Has an open window go to a page of its dashboard, now or as soon as that answers.
+fn visit(window: &WebviewWindow, network: &Network, page: &str) -> tauri::Result<()> {
+    if network.origin.holds(&window.url()?) {
+        let page = serde_json::to_string(page)?;
+        return window.eval(format!("window.ogcloudVisit({page})"));
+    }
+    window.state::<Hub>().send_to(network.id, page);
+    Ok(())
+}
+
+/// Whether somebody looks at a network's window right now.
+pub fn is_in_front(app: &AppHandle, network: Uuid) -> bool {
+    let window = app.get_webview_window(&label(network));
+    window.is_some_and(|window| window.is_focused().unwrap_or(false))
+}
+
+pub fn of_networks(app: &AppHandle) -> Vec<WebviewWindow> {
+    let windows = app.webview_windows();
+    let of_network = |(label, window)| network_of(label).map(|_| window);
+    windows
+        .iter()
+        .filter_map(|(label, window)| of_network((label.as_str(), window.clone())))
+        .collect()
 }
 
 /// The app's own page that a network's window shows until the dashboard answers.
@@ -179,6 +250,7 @@ pub fn retitle(app: &AppHandle, network: &Network) -> tauri::Result<()> {
 
 /// Closes a network's window without asking its page.
 pub fn destroy(app: &AppHandle, network: Uuid) -> tauri::Result<()> {
+    app.state::<Hub>().set_quitting(false);
     match app.get_webview_window(&label(network)) {
         Some(window) => window.destroy(),
         None => Ok(()),
@@ -269,54 +341,71 @@ fn without_query(url: &Url) -> &str {
     &url[..Position::AfterPath]
 }
 
-fn download(app: &AppHandle, event: DownloadEvent<'_>) {
-    match event {
-        DownloadEvent::Requested { destination, .. } => {
-            let folder = app.path().download_dir();
-            let name = destination.file_name().and_then(|name| name.to_str());
-            match (folder, name) {
-                (Ok(folder), Some(name)) => {
-                    *destination = free_place(&folder, name, |place| place.exists());
+/// Puts a network's downloads into the system's folder for them, and tells when one has arrived, as no window shows that.
+fn downloads(network: Uuid) -> impl Fn(Webview, DownloadEvent<'_>) -> bool + Send + Sync + 'static {
+    // macOS does not say where a download went once it ends.
+    let under_way = Mutex::new(HashMap::<Url, PathBuf>::new());
+    move |webview, event| {
+        let app = webview.app_handle();
+        match event {
+            DownloadEvent::Requested { url, destination } => {
+                let folder = app.path().download_dir();
+                let name = destination.file_name().and_then(|name| name.to_str());
+                match (folder, name) {
+                    (Ok(folder), Some(name)) => {
+                        *destination = free_place(&folder, name, |place| place.exists());
+                    }
+                    _ => log::warn!("A download goes where the system says"),
                 }
-                _ => log::warn!("A download goes where the system says"),
+                lock(&under_way).insert(url, destination.clone());
             }
+            DownloadEvent::Finished { url, success, .. } => {
+                log::info!(
+                    "The download of {} ended, complete: {success}",
+                    without_query(&url)
+                );
+                if let Some(file) = lock(&under_way).remove(&url) {
+                    notifications::tell_download(app, network, file, success);
+                }
+            }
+            _ => {}
         }
-        DownloadEvent::Finished { url, success, .. } => {
-            log::info!(
-                "The download of {} ended, complete: {success}",
-                without_query(&url)
-            );
-        }
-        _ => {}
+        true
     }
 }
 
+/// Closes a network's window, unless its page has something to lose.
 fn close(window: &WebviewWindow) {
-    let answered = Arc::new(AtomicBool::new(false));
-    let asked = window.eval_with_callback(MAY_CLOSE, {
-        let (window, answered) = (window.clone(), Arc::clone(&answered));
-        move |may_close| {
-            answered.store(true, Ordering::SeqCst);
-            if may_close != "false" {
-                close_now(&window);
-            } else if let Err(error) = show(&window) {
-                // Its question may stand in a minimised window.
-                log::warn!("Could not bring {} to the front: {error}", window.label());
-            }
-        }
-    });
-    if let Err(error) = asked {
-        log::warn!("A window closes without asking its page: {error}");
-        return close_now(window);
-    }
     let window = window.clone();
     tauri::async_runtime::spawn(async move {
-        sleep(CLOSE_PATIENCE).await;
-        if !answered.load(Ordering::SeqCst) {
-            log::warn!("The page of {} hangs, so its window closes", window.label());
+        if may_close(&window).await {
             close_now(&window);
         }
     });
+}
+
+/// Whether a window's page has nothing to lose. One that has comes to the front and asks somebody itself.
+pub async fn may_close(window: &WebviewWindow) -> bool {
+    let (answer, mut answers) = mpsc::channel(1);
+    let asked = window.eval_with_callback(MAY_CLOSE, move |may_close| {
+        // There is one answer, and nobody waits for a late one.
+        let _ = answer.try_send(may_close != "false");
+    });
+    if let Err(error) = asked {
+        log::warn!("The page of {} cannot be asked: {error}", window.label());
+        return true;
+    }
+    let Ok(Some(may_close)) = timeout(CLOSE_PATIENCE, answers.recv()).await else {
+        log::warn!(
+            "The page of {} hangs, so nobody waits for it",
+            window.label()
+        );
+        return true;
+    };
+    if !may_close && let Err(error) = show(window) {
+        log::warn!("Could not bring {} to the front: {error}", window.label());
+    }
+    may_close
 }
 
 fn close_now(window: &WebviewWindow) {

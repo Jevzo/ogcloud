@@ -1,6 +1,8 @@
 //! What pages may ask of the app; build.rs and the capabilities say which page may ask what.
 
+use serde::Serialize;
 use tauri::{AppHandle, State, WebviewWindow};
+use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_log::log;
 use tauri_plugin_opener::OpenerExt;
 use uuid::Uuid;
@@ -8,11 +10,15 @@ use uuid::Uuid;
 use crate::{
     greeting,
     hub::Hub,
+    lookout,
     networks::{Network, NetworksError},
+    notices::Wishes,
     origin::Origin,
     profiles,
     refusal::Refusal,
-    windows,
+    settings::Settings,
+    texts::Glance,
+    windows::{self, OwnPage},
 };
 
 type Answer<T> = Result<T, Refusal>;
@@ -57,52 +63,87 @@ pub fn close_window(window: WebviewWindow) -> Answer<()> {
     Ok(window.destroy()?)
 }
 
-#[tauri::command]
-pub fn networks(hub: State<'_, Hub>) -> Vec<Network> {
-    hub.networks().all().to_vec()
+/// A network in the app's own pages.
+#[derive(Serialize)]
+pub struct Listed {
+    #[serde(flatten)]
+    network: Network,
+    standing: Glance,
 }
 
 #[tauri::command]
-pub async fn add_network(hub: State<'_, Hub>, address: String, name: String) -> Answer<Network> {
+pub fn networks(hub: State<'_, Hub>) -> Vec<Listed> {
+    let listed = |(network, standing)| Listed {
+        network,
+        standing: hub.texts.glance(&standing),
+    };
+    hub.standings().into_iter().map(listed).collect()
+}
+
+#[tauri::command]
+pub async fn add_network(
+    app: AppHandle,
+    hub: State<'_, Hub>,
+    address: String,
+    name: String,
+) -> Answer<Network> {
     let origin = Origin::parse(&address)?;
     greeting::is_ogcloud(&origin).await?;
     let name = match name.trim() {
         "" => origin.host().to_owned(),
         name => name.to_owned(),
     };
-    let id = Uuid::now_v7();
-    Ok(hub.networks().add(Network { id, name, origin })?)
+    let network = hub.networks().add(Network {
+        id: Uuid::now_v7(),
+        name,
+        origin,
+        wishes: Wishes::default(),
+    })?;
+    lookout::start(&app, &network)?;
+    lookout::show_changes(&app);
+    Ok(network)
 }
 
 #[tauri::command]
 pub fn rename_network(app: AppHandle, hub: State<'_, Hub>, id: Uuid, name: String) -> Answer<()> {
     hub.networks().rename(id, &name)?;
+    lookout::show_changes(&app);
     Ok(windows::retitle(&app, &hub.network(id)?)?)
+}
+
+/// What somebody wants to be told about a network.
+#[tauri::command]
+pub fn wish(app: AppHandle, hub: State<'_, Hub>, id: Uuid, wishes: Wishes) -> Answer<()> {
+    hub.networks().wish(id, wishes)?;
+    lookout::show_changes(&app);
+    Ok(())
 }
 
 /// Signs out and forgets everything about the network; one that does not answer is forgotten all the same.
 #[tauri::command]
 pub async fn remove_network(app: AppHandle, hub: State<'_, Hub>, id: Uuid) -> Answer<()> {
     let session = hub.session(id)?;
+    // First, or it would tell that somebody is signed out.
+    hub.lookout.forget(id);
     if let Err(error) = session.sign_out().await {
         log::warn!("A removed network keeps its login until that runs out: {error}");
         session.discard().await;
     }
     windows::destroy(&app, id)?;
     hub.remove(id)?;
-    let known = hub.networks().all().to_vec();
-    profiles::tidy(&app, &known).await;
+    lookout::show_changes(&app);
+    tauri::async_runtime::spawn(async move { profiles::tidy(&app).await });
     Ok(())
 }
 
 #[tauri::command]
 pub async fn open_network(app: AppHandle, hub: State<'_, Hub>, id: Uuid) -> Answer<()> {
-    Ok(windows::open_network(&app, &hub.network(id)?)?)
+    Ok(windows::open_network(&app, &hub.network(id)?, None)?)
 }
 
 #[tauri::command]
 pub async fn show_networks(app: AppHandle) -> Answer<()> {
-    Ok(windows::show_networks(&app)?)
+    Ok(windows::show_own(&app, OwnPage::Networks)?)
 }
 
 /// Takes a network's window from the app's own page to the dashboard, once that is known to answer.
@@ -115,5 +156,39 @@ pub async fn enter_network(
     let network = hub.network(asking(&window)?)?;
     windows::fit(&window, viewport_height)?;
     greeting::has_dashboard(&network.origin).await?;
-    Ok(window.navigate(network.origin.at("/"))?)
+    let page = hub.take_destination(network.id);
+    let page = page.as_deref().unwrap_or("/");
+    Ok(window.navigate(network.origin.at(page))?)
+}
+
+/// What the settings page shows.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AllSettings {
+    #[serde(flatten)]
+    settings: Settings,
+    starts_with_computer: bool,
+}
+
+#[tauri::command]
+pub fn settings(app: AppHandle, hub: State<'_, Hub>) -> Answer<AllSettings> {
+    Ok(AllSettings {
+        settings: *hub.settings().value(),
+        starts_with_computer: app.autolaunch().is_enabled()?,
+    })
+}
+
+#[tauri::command]
+pub fn change_settings(hub: State<'_, Hub>, settings: Settings) -> Answer<()> {
+    Ok(hub.settings().save(settings)?)
+}
+
+#[tauri::command]
+pub fn start_with_computer(app: AppHandle, on: bool) -> Answer<()> {
+    let autolaunch = app.autolaunch();
+    Ok(if on {
+        autolaunch.enable()
+    } else {
+        autolaunch.disable()
+    }?)
 }

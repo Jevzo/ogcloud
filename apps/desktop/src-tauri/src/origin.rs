@@ -40,10 +40,12 @@ impl Origin {
             .map_err(|_| OriginError::NoAddress)
     }
 
-    /// The address of [path] on this network; the path is one of ours, never something typed.
-    pub fn at(&self, path: &str) -> Url {
+    /// The address of [page] on this network; it is one of ours, with or without a query, never something typed.
+    pub fn at(&self, page: &str) -> Url {
+        let (path, query) = page.split_once('?').unzip();
         let mut url = self.0.clone();
-        url.set_path(path);
+        url.set_path(path.unwrap_or(page));
+        url.set_query(query);
         url
     }
 
@@ -132,6 +134,21 @@ mod tests {
             ("file:///etc/passwd", OriginError::NoAddress),
         ] {
             assert_eq!(Origin::parse(typed), Err(reason), "{typed}");
+        }
+    }
+
+    #[test]
+    fn a_page_may_have_a_query() {
+        let origin = Origin::parse("dash.example.com").expect("an address");
+        for (page, address) in [
+            ("/", "https://dash.example.com/"),
+            ("/groups/a%2Fb", "https://dash.example.com/groups/a%2Fb"),
+            (
+                "/activity?section=alerts",
+                "https://dash.example.com/activity?section=alerts",
+            ),
+        ] {
+            assert_eq!(origin.at(page).as_str(), address);
         }
     }
 

@@ -3,3 +3,4 @@
 mod greeting;
 mod session;
 mod support;
+mod watch;
