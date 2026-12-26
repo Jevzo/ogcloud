@@ -208,7 +208,7 @@ networkPolicies:
   mojang: true
 
 # The monitoring stack from platform-deps.yaml (D-0025): off on minikube, on for Hetzner. With it, the services
-# send traces to Tempo; Prometheus scrapes their metrics through ServiceMonitors (T-0603).
+# send traces to Tempo; Prometheus scrapes their metrics through PodMonitors (T-0603).
 monitoring:
   enabled: false
   otlpEndpoint: http://tempo.monitoring.svc:4318/v1/traces

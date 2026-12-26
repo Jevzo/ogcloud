@@ -30,8 +30,7 @@ protoc-gen-go-grpc = "1.6.2"
 # What minikube runs and the chart is validated against: the minor of the k3s in testing/images.properties.
 kubernetes = "1.37.0"
 
-# Each ecosystem adds its own check, fmt, build and test tasks as it lands (T-0004 to T-0008);
-# `check` aggregates them through `depends`.
+# Each ecosystem has its own check, fmt, build and test tasks; `check` aggregates them through `depends`.
 [tasks.check]
 description = "Run every quality gate: lint, format check, tests, secret scan"
 depends = ["check:secrets", "check:jvm", "check:go", "check:ts", "check:chart", "check:shell", "check:duplication", "check:text", "check:proto", "check:terraform", "check:generated", "check:vulns", "check:actions", "check:commits"]
@@ -368,7 +367,7 @@ fi
 """
 
 [tasks."check:proto"]
-description = "buf lint and format check for contracts/proto"
+description = "buf lint, format and breaking checks for contracts/proto"
 shell = "bash -c"
 run = """
 set -euo pipefail
@@ -447,7 +446,6 @@ run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/player-names.
 description = "Generate the gateway's refusal reasons for Go and Kotlin from contracts/node-errors.yaml"
 run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/node-errors.yaml -go-package nodeerrors -go-out data-plane/pkg/nodeerrors/errors.gen.go -kotlin-package io.ogwars.cloud.contracts -kotlin-out contracts/src/generated/kotlin/io/ogwars/cloud/contracts/NodeErrors.kt"
 
-# Each generator's output path is listed here when its first real output is wired (T-0101, T-0102).
 [tasks."check:generated"]
 description = "Fail when committed generated sources differ from a fresh `mise run gen`"
 depends = ["gen"]

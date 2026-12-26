@@ -28,7 +28,7 @@ data class OAuthClientView(
     val clientId: String,
     val name: String,
     val scopes: List<String>,
-    /** The dashboard, desktop and mobile apps; OgCloud manages them itself. */
+    /** The dashboard, desktop and mobile apps and Grafana; OgCloud manages them itself. */
     val firstParty: Boolean,
     val createdAt: Instant,
     /** What an update names, so nobody's change undoes another's unseen (D-0331). */

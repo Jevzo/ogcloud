@@ -6,7 +6,7 @@ import java.time.Duration
 
 @ConfigurationProperties("ogcloud.controller.runtime")
 data class RuntimeProperties(
-    /** OgCloud's own plugin jars, one `ogcloud-<platform>.jar` each, shipped in the controller image (D-0079). */
+    /** OgCloud's own plugin and mod jars, one `ogcloud-<integration>.jar` each, shipped in the controller image (D-0079). */
     val pluginsDir: Path = Path.of("/opt/ogcloud/plugins"),
     /** Short, since pods wait for their bundle and a sync that finds everything current downloads nothing. */
     val syncInterval: Duration = Duration.ofMinutes(1),

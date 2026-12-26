@@ -73,7 +73,7 @@ interface ProxyPlatform :
     )
 }
 
-/** A Paper or PandaSpigot server. */
+/** A game server behind the proxies, on any platform. */
 interface ServerPlatform : NodePlatform {
     /** A managed NPC of this server's group changed (T-0506). */
     fun npcChanged(update: NpcUpdated) = Unit

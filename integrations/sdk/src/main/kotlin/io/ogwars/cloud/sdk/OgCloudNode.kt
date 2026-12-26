@@ -65,7 +65,7 @@ interface OgCloudNode {
     fun onReady(action: Runnable)
 }
 
-/** A Paper or PandaSpigot server. */
+/** A game server behind the proxies, on any platform: Paper, Folia, PandaSpigot, Fabric or NeoForge. */
 interface OgCloudServer : OgCloudNode {
     /** What the server is doing; on DYNAMIC servers, ENDING moves the players away and drains the server. */
     var gameState: GameState

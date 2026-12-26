@@ -98,7 +98,7 @@ fun SessionStore.allOnline(): Sequence<PlayerSession> =
 
 private const val ONLINE_PAGE = 500
 
-/** Mutual exclusion across replicas, e.g. for restarts or the permission re-enable sync. */
+/** Mutual exclusion across replicas, as for the cleanup of expired logins. */
 interface LockManager {
     /** Returns the lock, or null when someone else holds it. */
     fun tryAcquire(
