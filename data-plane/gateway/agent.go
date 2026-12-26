@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"regexp"
+	"strings"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -46,6 +47,7 @@ func (a *AgentService) GetPodAssets(ctx context.Context, _ *nodev1.GetPodAssetsR
 			return nil, err
 		}
 		response.Template = download
+		response.TemplateInParts = strings.HasSuffix(template.GetObjectKey(), templateobjects.ManifestSuffix)
 	}
 	bundle := &internalv1.RuntimeBundle{}
 	if err := a.readModel(ctx, valkeykeys.ReadModelRuntimeBundle, peer.ProfileID, bundle); err != nil {
@@ -89,17 +91,26 @@ func (a *AgentService) CompleteTemplateUpload(ctx context.Context, request *node
 	if !ok {
 		return nil, status.Error(codes.Internal, "unauthenticated call")
 	}
-	if !uuidText.MatchString(request.GetUploadId()) || !sha256Hex.MatchString(request.GetSha256()) || request.GetSizeBytes() == 0 {
+	registered, err := a.register(ctx, peer, request.GetUploadId(), templateKey, request.GetSha256(), request.GetSizeBytes())
+	if err != nil {
+		return nil, err
+	}
+	return &nodev1.CompleteTemplateUploadResponse{TemplateVersionId: registered.GetTemplateVersionId(), Promoted: registered.GetPromoted()}, nil
+}
+
+// register hands what the pod uploaded under id to the controller.
+func (a *AgentService) register(ctx context.Context, peer Peer, id string, keyOf func(groupID, id string) string, sha256 string, size uint64,
+) (*internalv1.RegisterTemplateVersionResponse, error) {
+	if !uuidText.MatchString(id) || !sha256Hex.MatchString(sha256) || size == 0 {
 		return nil, status.Error(codes.InvalidArgument, "an upload id, a lower-case SHA-256 and a size are required")
 	}
 	registered, err := a.Templates.RegisterTemplateVersion(ctx, &internalv1.RegisterTemplateVersionRequest{
-		ServerId: peer.ServerID, ObjectKey: templateKey(peer.GroupID, request.GetUploadId()),
-		Sha256: request.GetSha256(), SizeBytes: request.GetSizeBytes(),
+		ServerId: peer.ServerID, ObjectKey: keyOf(peer.GroupID, id), Sha256: sha256, SizeBytes: size,
 	})
 	if err != nil {
 		return nil, controllerError("template registration", err)
 	}
-	return &nodev1.CompleteTemplateUploadResponse{TemplateVersionId: registered.GetTemplateVersionId(), Promoted: registered.GetPromoted()}, nil
+	return registered, nil
 }
 
 func (a *AgentService) download(ctx context.Context, key, sha256 string, size uint64) (*nodev1.Download, error) {
@@ -110,7 +121,7 @@ func (a *AgentService) download(ctx context.Context, key, sha256 string, size ui
 	return &nodev1.Download{Url: url, Sha256: sha256, SizeBytes: size}, nil
 }
 
-// templateKey follows the layout the API and the controller use (D-0081).
+// templateKey is an archive's, by the layout the API and the controller use (D-0081).
 func templateKey(groupID, id string) string {
 	return templateobjects.Prefix + groupID + "/" + id + templateobjects.ArchiveSuffix
 }

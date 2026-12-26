@@ -53,6 +53,11 @@ func ParseSum(text string) (Sum, error) {
 // GroupPrefix is where a group's parts are stored.
 func GroupPrefix(groupID string) string { return templateobjects.PartsPrefix + groupID + "/" }
 
+// ManifestKey is where a group's version is stored.
+func ManifestKey(groupID, id string) string {
+	return templateobjects.Prefix + groupID + "/" + id + templateobjects.ManifestSuffix
+}
+
 // Key is where a group's part is stored.
 func Key(groupID string, sum Sum) string { return GroupPrefix(groupID) + sum.String() }
 

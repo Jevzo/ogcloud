@@ -33,6 +33,10 @@ var (
 	// ListServers reads every server of the network, ListPlayers every player.
 	serverListRate = tokenbucket.Limits{Burst: 60, PerSecond: 20}
 	playerListRate = tokenbucket.Limits{Burst: 10, PerSecond: 1}
+	// Each of these is a request to object storage, which takes 750 a second for everybody on Hetzner. A page holds 1,000
+	// parts, and a part up to 4 MiB of a world.
+	partListRate   = tokenbucket.Limits{Burst: 300, PerSecond: 10}
+	partUploadRate = tokenbucket.Limits{Burst: 200, PerSecond: 100}
 )
 
 // maxStreams is how many calls one connection has under way; a client holds the next ones back by itself.
@@ -57,6 +61,9 @@ func newNodeLimits() nodeLimits {
 			nodev1.GatewayService_GetPermissionGroup_FullMethodName: ranks,
 			nodev1.GatewayService_ListServers_FullMethodName:        tokenbucket.NewBuckets[string](serverListRate),
 			nodev1.GatewayService_ListPlayers_FullMethodName:        tokenbucket.NewBuckets[string](playerListRate),
+
+			nodev1.TemplateAgentService_ListTemplateParts_FullMethodName:        tokenbucket.NewBuckets[string](partListRate),
+			nodev1.TemplateAgentService_CreateTemplatePartUpload_FullMethodName: tokenbucket.NewBuckets[string](partUploadRate),
 		},
 	}
 }

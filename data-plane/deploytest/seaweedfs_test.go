@@ -62,7 +62,7 @@ func TestSeaweedFSServesOgCloudsIdentityOnlyItsBucket(t *testing.T) {
 	}
 
 	// The gateway hands pods presigned URLs (D-0010).
-	presigner := objects.NewPresigner(objects.Settings{
+	presigner := objects.NewStore(objects.Settings{
 		Endpoint: server.endpoint, Region: s3Region, Bucket: *name, AccessKey: s3AccessKey, SecretKey: s3SecretKey, PathStyle: true,
 	}, time.Minute)
 	url, err := presigner.Get(ctx, *key)

@@ -73,10 +73,12 @@ type TemplateRegistry interface {
 		opts ...grpc.CallOption) (*internalv1.RegisterTemplateVersionResponse, error)
 }
 
-// Presigner signs object-storage URLs, so pods never hold storage credentials (D-0010).
-type Presigner interface {
+// ObjectStore signs URLs, so pods never hold storage credentials (D-0010), and looks up what is stored.
+type ObjectStore interface {
 	Get(ctx context.Context, key string) (string, error)
 	Put(ctx context.Context, key string, size int64) (string, error)
+	Exists(ctx context.Context, key string) (bool, error)
+	Page(ctx context.Context, prefix, after string) (names []string, next string, err error)
 }
 
 // Dependencies are what the gateway's parts share.
@@ -91,7 +93,7 @@ type Dependencies struct {
 	Now       func() time.Time
 	Logins    LoginResolver
 	Templates TemplateRegistry
-	Objects   Presigner
+	Objects   ObjectStore
 }
 
 // Options tune sessions.

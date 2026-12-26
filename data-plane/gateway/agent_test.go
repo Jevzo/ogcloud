@@ -95,7 +95,7 @@ func TestPresignedAssetsAndUploadsWorkAgainstSeaweedFS(t *testing.T) {
 	dependencies := testDependencies(state, &recorder{events: make(chan published, 1)}, time.Now)
 	controller := &fakeController{}
 	dependencies.Templates = controller
-	dependencies.Objects = objects.NewPresigner(objects.Settings{
+	dependencies.Objects = objects.NewStore(objects.Settings{
 		Endpoint: endpoint, Region: tests3.Region, Bucket: tests3.Bucket, AccessKey: tests3.AccessKey, SecretKey: tests3.SecretKey, PathStyle: true,
 	}, time.Minute)
 	agent := NewAgentService(dependencies)
