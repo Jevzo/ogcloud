@@ -281,7 +281,6 @@ class RuntimeBundlesTest {
         // On by default, it lets any backend kick and move anyone (D-0294).
         toml shouldContain "bungee-plugin-message-channel = false"
         toml shouldContain "forwarding-secret-file = \"${PodLayout.FORWARDING_SECRET_FILE}\""
-        GeneratedConfigs.viaVersionConfig() shouldContain "block-protocols: [\"<47\"]"
     }
 
     @Test

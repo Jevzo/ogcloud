@@ -57,8 +57,7 @@ func RenderKotlin(packageName string, c Catalog) []byte {
 		fmt.Fprintf(&b, "    %s(%q, ProfileRole.%s, %q, %q),\n", entry.kotlinEnum(), entry.Name, strings.ToUpper(entry.Role), entry.Bundle, entry.Integration)
 	}
 	b.WriteString("}\n\nobject RuntimeProfiles {\n")
-	fmt.Fprintf(&b, "    const val FORWARDING = %q\n    const val MIN_CLIENT_PROTOCOL = %d\n    const val MAX_CLIENT_PROTOCOL = %d\n    const val SERVER_PORT = %d\n\n",
-		c.Forwarding, c.ClientProtocols.Min, c.ClientProtocols.Max, c.ServerPort)
+	fmt.Fprintf(&b, "    const val FORWARDING = %q\n    const val SERVER_PORT = %d\n\n", c.Forwarding, c.ServerPort)
 	b.WriteString("    val ALL: List<RuntimeProfile> =\n        listOf(\n")
 	for _, p := range c.Profiles {
 		info, _ := c.platform(p.Platform)
