@@ -11,6 +11,13 @@ export interface DesktopBridge {
   /** Signs in through the system's browser; settles once somebody has, which takes minutes. */
   signIn(): Promise<void>;
   signOut(): Promise<void>;
+  /** Closes this page's window without asking. */
+  close(): Promise<void>;
+  /**
+   * Has the page asked before its window closes. A guard that answers true keeps the window open, and then asks somebody
+   * itself. Gives back what ends the guard.
+   */
+  guardClose(guard: () => boolean): () => void;
 }
 
 /** Why the app refused, as it crosses from Rust; a newer app may name a kind this page does not know. */
@@ -78,7 +85,7 @@ async function understood<T>(call: Promise<T>): Promise<T> {
   try {
     return await call;
   } catch (refusal) {
-    throw isRefusal(refusal) ? errorOf(refusal) : refusal;
+    throw isDesktopRefusal(refusal) ? errorOf(refusal) : refusal;
   }
 }
 
@@ -91,7 +98,7 @@ function errorOf(refusal: DesktopRefusal): Error {
   return new DesktopFailure(refusal);
 }
 
-function isRefusal(value: unknown): value is DesktopRefusal {
+export function isDesktopRefusal(value: unknown): value is DesktopRefusal {
   if (typeof value !== "object" || value === null) return false;
   const refusal = value as Record<string, unknown>;
   return (

@@ -216,6 +216,9 @@ catalogs:
     '@tanstack/react-virtual':
       specifier: 3.15.3
       version: 3.15.3
+    '@tauri-apps/api':
+      specifier: 2.13.0
+      version: 2.13.0
     '@tauri-apps/cli':
       specifier: 2.13.1
       version: 2.13.1
@@ -342,12 +345,18 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@ogcloud/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@ogcloud/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
       '@ogcloud/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@tauri-apps/api':
+        specifier: 'catalog:'
+        version: 2.13.0
       i18next:
         specifier: 'catalog:'
         version: 27.2.13(typescript@7.0.2)
@@ -2663,6 +2672,9 @@ packages:
 
   '@tanstack/virtual-core@3.22.1':
     resolution: {integrity: sha512-2J0eSn/KcSCY9uhKQ9FjCKX3itD2U3rHDbI1cJt6c+0VmQI8Al1urfRsUsRlSS7KuFB4iKNdxg870nazEGUW8A==}
+
+  '@tauri-apps/api@2.13.0':
+    resolution: {integrity: sha512-O0uLpOZcFxbHMtkSv8sE6WNTuoUu4pOHtKQn0R6GPAFNJaOgaFa+LrR3emw1jRWA9ebVC8PZUS3Q2p881yFNrA==}
 
   '@tauri-apps/cli-darwin-arm64@2.13.1':
     resolution: {integrity: sha512-tO1ccskWjKL93g2o4Qw6NxWQ8zV9EnVMzhjmGQ5neW/H7++sZxYIac3ZhHEVyMtxTrmWZVh+oH+m1xYFDrY7sg==}
@@ -6063,6 +6075,8 @@ snapshots:
       '@tanstack/store': 0.11.2
 
   '@tanstack/virtual-core@3.22.1': {}
+
+  '@tauri-apps/api@2.13.0': {}
 
   '@tauri-apps/cli-darwin-arm64@2.13.1':
     optional: true

@@ -128,6 +128,11 @@ impl Session {
         Ok(())
     }
 
+    /// Forgets the login here, for a network that cannot be told.
+    pub async fn discard(&self) {
+        self.drop_login(&mut *self.login.lock().await).await;
+    }
+
     async fn good_token(&self) -> Result<String, AuthError> {
         let mut login = self.login.lock().await;
         self.read(&mut login).await?;

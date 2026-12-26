@@ -1,7 +1,56 @@
 {
+  "browser": {
+    "signedIn": {
+      "text": "You can close this page and go back to OgCloud.",
+      "title": "You are signed in"
+    },
+    "turnedDown": {
+      "text": "Go back to OgCloud and try again.",
+      "title": "Signing in did not finish"
+    }
+  },
+  "entering": {
+    "failed": "{{name}} did not open",
+    "networks": "All networks",
+    "retry": "Try again",
+    "title": "Opening {{name}}"
+  },
   "networks": {
+    "add": {
+      "action": "Add network",
+      "address": "Address",
+      "addressHint": "What your browser shows while the dashboard is open.",
+      "nameHint": "What this computer calls it. Without one, its address is the name.",
+      "title": "Add network"
+    },
+    "more": "More for {{name}}",
+    "name": "Name",
     "none": "No networks yet",
-    "noneHint": "A network is added by the address of its dashboard.",
+    "noneHint": "Add one by the address of its dashboard. It then opens in a window of its own.",
+    "open": "Open",
+    "openNamed": "Open {{name}}",
+    "remove": {
+      "action": "Remove network",
+      "description": "This computer signs out of it and forgets its address. The network itself stays as it is.",
+      "title": "Remove {{name}}?"
+    },
+    "rename": {
+      "action": "Rename",
+      "hint": "Only this computer uses this name.",
+      "title": "Rename {{name}}"
+    },
     "title": "Networks"
+  },
+  "refusals": {
+    "failed": "The network had a problem answering. Try again in a moment.",
+    "gone": "This network is not in the list any more.",
+    "knownAlready": "This network is in the list already",
+    "nameMissing": "Enter a name",
+    "nameTooLong": "Choose a shorter name",
+    "noAddress": "Enter an address, such as cloud.example.com",
+    "notSecure": "The address has to start with https://",
+    "other": "That did not go through: {{reason}}",
+    "somethingElse": "There is no OgCloud at this address",
+    "unreachable": "No answer from this address. Check your connection, then try again."
   }
 }

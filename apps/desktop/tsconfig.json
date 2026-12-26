@@ -5,7 +5,8 @@
     "lib": ["es2024", "dom", "dom.iterable"],
     "types": ["node", "vite/client"],
     "allowImportingTsExtensions": true,
-    "noEmit": true
+    "noEmit": true,
+    "allowJs": true
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src", "src-tauri/src/bridge.js", "vite.config.ts"]
 }

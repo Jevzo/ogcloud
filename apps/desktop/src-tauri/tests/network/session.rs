@@ -1,8 +1,6 @@
 //! A network's login against a network that swaps refresh tokens as the API does (D-0090, D-0312).
 #![allow(clippy::expect_used, reason = "a test that lacks its setup has failed")]
 
-mod support;
-
 use std::{
     convert::Infallible,
     sync::{
@@ -12,8 +10,8 @@ use std::{
     time::{Duration, UNIX_EPOCH},
 };
 
+use crate::support::{CODE, FakeNetwork, FakeVault, Fault, LIFETIME_SECONDS, browse};
 use ogcloud_desktop::auth::{AnswerPages, AuthError, Session};
-use support::{CODE, FakeNetwork, FakeVault, Fault, LIFETIME_SECONDS, browse};
 use tokio::sync::oneshot;
 use url::Url;
 use uuid::Uuid;

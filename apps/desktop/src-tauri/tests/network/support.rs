@@ -140,6 +140,12 @@ fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl State {
     fn answer(&mut self, path: &str, fields: &Fields) -> (u16, String) {
+        // What everybody may ask, before any sign-in.
+        match path {
+            "/api/v1/setup" => return (200, r#"{"pending":false}"#.to_owned()),
+            "/" => return (200, "<!doctype html>".to_owned()),
+            _ => {}
+        }
         assert_eq!(fields["client_id"], "ogcloud-desktop");
         match (path, fields.get("grant_type").map(String::as_str)) {
             ("/oauth2/token", Some("authorization_code")) => {

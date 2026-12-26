@@ -1,21 +1,17 @@
 use std::time::Duration;
 
-use reqwest::{Client, StatusCode, redirect::Policy};
+use reqwest::{Client, StatusCode};
 use serde::Deserialize;
 use url::Url;
 
 use super::{AuthError, pkce::Challenge};
-use crate::origin::Origin;
+use crate::{http, origin::Origin};
 
 /// The app's OAuth client, which every network's API registers itself.
 const CLIENT: &str = "ogcloud-desktop";
 const AUTHORIZE: &str = "/oauth2/authorize";
 const TOKEN: &str = "/oauth2/token";
 const REVOKE: &str = "/oauth2/revoke";
-/// Below the 30 seconds for which the API takes a refresh token again whose answer got lost (D-0312).
-const PATIENCE: Duration = Duration::from_secs(20);
-const CONNECT_PATIENCE: Duration = Duration::from_secs(5);
-
 /// A network's authorization server (D-0012).
 pub struct Authority {
     http: Client,
@@ -38,13 +34,7 @@ struct TokenAnswer {
 
 impl Authority {
     pub fn new(origin: Origin) -> Result<Self, reqwest::Error> {
-        let http = Client::builder()
-            .timeout(PATIENCE)
-            .connect_timeout(CONNECT_PATIENCE)
-            .https_only(origin.is_secure())
-            // A token never follows a redirect to somewhere else.
-            .redirect(Policy::none())
-            .build()?;
+        let http = http::client(&origin)?;
         Ok(Self { http, origin })
     }
 

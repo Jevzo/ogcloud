@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "entering",
+  "description": "The app's own page in a network's window, shown until the dashboard answers. The dashboard gets none of these.",
+  "local": true,
+  "windows": ["network-*"],
+  "permissions": ["allow-enter-network", "allow-show-networks"]
+}

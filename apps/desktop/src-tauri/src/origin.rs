@@ -1,9 +1,11 @@
 use std::fmt;
 
+use serde::{Deserialize, Serialize};
 use url::{Host, Url};
 
 /// A network's address: where its dashboard and its API answer (D-0098).
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(try_from = "String", into = "String")]
 pub struct Origin(Url);
 
 /// Why an address names no network.
@@ -13,12 +15,11 @@ pub enum OriginError {
     NoAddress,
     #[error("a network's address starts with https://")]
     NotSecure,
-    #[error("only the address itself, without a path or a user name")]
-    NotOnlyOrigin,
 }
 
 impl Origin {
-    /// Reads what somebody typed; without a scheme it means https. Plain http is for this computer only.
+    /// Reads what somebody typed or copied from their browser, of which only the origin counts; without a scheme it
+    /// means https. Plain http is for this computer only.
     pub fn parse(typed: &str) -> Result<Self, OriginError> {
         let typed = typed.trim();
         let full = if typed.contains("://") {
@@ -33,16 +34,10 @@ impl Origin {
             "http" if is_this_computer(&host) => {}
             _ => return Err(OriginError::NotSecure),
         }
-        let bare = url.path() == "/"
-            && url.query().is_none()
-            && url.fragment().is_none()
-            && url.username().is_empty()
-            && url.password().is_none();
-        if bare {
-            Ok(Self(url))
-        } else {
-            Err(OriginError::NotOnlyOrigin)
-        }
+        let origin = url.origin().ascii_serialization();
+        Url::parse(&origin)
+            .map(Self)
+            .map_err(|_| OriginError::NoAddress)
     }
 
     /// The address of [path] on this network; the path is one of ours, never something typed.
@@ -56,8 +51,27 @@ impl Origin {
         self.0.origin() == url.origin()
     }
 
+    /// The part people know a network by.
+    pub fn host(&self) -> &str {
+        self.0.host_str().unwrap_or_default()
+    }
+
     pub fn is_secure(&self) -> bool {
         self.0.scheme() == "https"
+    }
+}
+
+impl TryFrom<String> for Origin {
+    type Error = OriginError;
+
+    fn try_from(stored: String) -> Result<Self, OriginError> {
+        Self::parse(&stored)
+    }
+}
+
+impl From<Origin> for String {
+    fn from(origin: Origin) -> Self {
+        origin.to_string()
     }
 }
 
@@ -85,6 +99,14 @@ mod tests {
             ("dash.example.com", "https://dash.example.com"),
             (" https://Dash.Example.com/ ", "https://dash.example.com"),
             ("dash.example.com:8443", "https://dash.example.com:8443"),
+            (
+                "https://dash.example.com/groups/lobby?section=templates#x",
+                "https://dash.example.com",
+            ),
+            (
+                "https://a.example@dash.example.com",
+                "https://dash.example.com",
+            ),
             ("https://dash.example.com:443", "https://dash.example.com"),
             ("http://localhost:8080", "http://localhost:8080"),
             ("http://ogcloud.localhost", "http://ogcloud.localhost"),
@@ -108,12 +130,6 @@ mod tests {
             ("http://localhost.example.com", OriginError::NotSecure),
             ("ftp://dash.example.com", OriginError::NotSecure),
             ("file:///etc/passwd", OriginError::NoAddress),
-            (
-                "https://dash.example.com/groups",
-                OriginError::NotOnlyOrigin,
-            ),
-            ("https://dash.example.com?a=1", OriginError::NotOnlyOrigin),
-            ("https://me@dash.example.com", OriginError::NotOnlyOrigin),
         ] {
             assert_eq!(Origin::parse(typed), Err(reason), "{typed}");
         }

@@ -11,8 +11,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@ogcloud/auth": "workspace:*",
     "@ogcloud/i18n": "workspace:*",
     "@ogcloud/ui": "workspace:*",
+    "@tauri-apps/api": "catalog:",
     "i18next": "catalog:",
     "lucide-react": "catalog:",
     "react": "catalog:",

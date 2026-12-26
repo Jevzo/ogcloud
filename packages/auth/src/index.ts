@@ -4,6 +4,7 @@ export {
   DesktopFailure,
   DesktopLogin,
   type DesktopRefusal,
+  isDesktopRefusal,
 } from "./desktop.ts";
 export {
   OtherTabsSignIn,

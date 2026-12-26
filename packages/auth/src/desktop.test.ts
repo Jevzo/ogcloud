@@ -18,6 +18,8 @@ function loginOver(bridge: Partial<DesktopBridge>): DesktopLogin {
       forgetAccessToken: missing,
       signIn: missing,
       signOut: missing,
+      close: missing,
+      guardClose: () => () => {},
       ...bridge,
     },
     ORIGIN,
