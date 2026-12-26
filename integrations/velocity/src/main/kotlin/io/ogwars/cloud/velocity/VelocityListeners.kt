@@ -47,9 +47,8 @@ internal class VelocityListeners(
         if (!event.result.isAllowed) return null
         val player = event.player
         connections[player.uniqueId] = player
-        val address = player.remoteAddress.address.hostAddress
         val login =
-            runtime.login(player.uniqueId, player.username, player.protocolVersion.protocol, address) {
+            runtime.login(player.uniqueId, player.username) {
                 player.hasPermission(PermissionNodes.MAINTENANCE_BYPASS)
             }
         val decided =
@@ -66,7 +65,7 @@ internal class VelocityListeners(
     @Subscribe
     fun onPostLogin(event: PostLoginEvent) {
         val player = event.player
-        runtime.joined(player.uniqueId, player.username, player.protocolVersion.protocol)
+        runtime.joined(player.uniqueId, player.username)
     }
 
     @Subscribe

@@ -146,14 +146,13 @@ func (x *RegisterTemplateVersionResponse) GetPromoted() bool {
 
 // Read model template:<group_id> (D-0081): the archive new servers of the group start from.
 type ActiveTemplate struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	GroupId           string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	TemplateVersionId string                 `protobuf:"bytes,2,opt,name=template_version_id,json=templateVersionId,proto3" json:"template_version_id,omitempty"`
-	ObjectKey         string                 `protobuf:"bytes,3,opt,name=object_key,json=objectKey,proto3" json:"object_key,omitempty"`
-	Sha256            string                 `protobuf:"bytes,4,opt,name=sha256,proto3" json:"sha256,omitempty"`
-	SizeBytes         uint64                 `protobuf:"varint,5,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GroupId       string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	ObjectKey     string                 `protobuf:"bytes,3,opt,name=object_key,json=objectKey,proto3" json:"object_key,omitempty"`
+	Sha256        string                 `protobuf:"bytes,4,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	SizeBytes     uint64                 `protobuf:"varint,5,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ActiveTemplate) Reset() {
@@ -193,13 +192,6 @@ func (x *ActiveTemplate) GetGroupId() string {
 	return ""
 }
 
-func (x *ActiveTemplate) GetTemplateVersionId() string {
-	if x != nil {
-		return x.TemplateVersionId
-	}
-	return ""
-}
-
 func (x *ActiveTemplate) GetObjectKey() string {
 	if x != nil {
 		return x.ObjectKey
@@ -235,15 +227,14 @@ const file_ogcloud_internal_v1_template_proto_rawDesc = "" +
 	"size_bytes\x18\x04 \x01(\x04R\tsizeBytes\"m\n" +
 	"\x1fRegisterTemplateVersionResponse\x12.\n" +
 	"\x13template_version_id\x18\x01 \x01(\tR\x11templateVersionId\x12\x1a\n" +
-	"\bpromoted\x18\x02 \x01(\bR\bpromoted\"\xb1\x01\n" +
+	"\bpromoted\x18\x02 \x01(\bR\bpromoted\"\x9c\x01\n" +
 	"\x0eActiveTemplate\x12\x19\n" +
-	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12.\n" +
-	"\x13template_version_id\x18\x02 \x01(\tR\x11templateVersionId\x12\x1d\n" +
+	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\x1d\n" +
 	"\n" +
 	"object_key\x18\x03 \x01(\tR\tobjectKey\x12\x16\n" +
 	"\x06sha256\x18\x04 \x01(\tR\x06sha256\x12\x1d\n" +
 	"\n" +
-	"size_bytes\x18\x05 \x01(\x04R\tsizeBytes2\x98\x01\n" +
+	"size_bytes\x18\x05 \x01(\x04R\tsizeBytesJ\x04\b\x02\x10\x03R\x13template_version_id2\x98\x01\n" +
 	"\x0fTemplateService\x12\x84\x01\n" +
 	"\x17RegisterTemplateVersion\x123.ogcloud.internal.v1.RegisterTemplateVersionRequest\x1a4.ogcloud.internal.v1.RegisterTemplateVersionResponseB\xeb\x01\n" +
 	"\x17com.ogcloud.internal.v1B\rTemplateProtoP\x01ZSgithub.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1;internalv1\xa2\x02\x03OIX\xaa\x02\x13Ogcloud.Internal.V1\xca\x02\x13Ogcloud\\Internal\\V1\xe2\x02\x1fOgcloud\\Internal\\V1\\GPBMetadata\xea\x02\x15Ogcloud::Internal::V1b\x06proto3"

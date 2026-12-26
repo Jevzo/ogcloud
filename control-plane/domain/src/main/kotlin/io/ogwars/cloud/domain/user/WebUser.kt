@@ -8,8 +8,8 @@ data class WebUser(
     val id: UUID,
     val username: String,
     val email: String,
-    /** Encoded with its `{id}` prefix, e.g. `{bcrypt}`; null for passkey-only accounts. */
-    val passwordHash: String?,
+    /** Encoded with its `{id}` prefix, e.g. `{bcrypt}`. */
+    val passwordHash: String,
     val roleId: String,
     val createdAt: Instant,
     val linkedPlayerUuid: UUID? = null,

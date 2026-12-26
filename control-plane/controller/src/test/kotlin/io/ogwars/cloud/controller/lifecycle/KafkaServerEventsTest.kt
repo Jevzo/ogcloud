@@ -54,7 +54,6 @@ class KafkaServerEventsTest {
                 .setGroupId(running.groupId.value)
                 .setGroupType(EventGroupType.GROUP_TYPE_DYNAMIC)
                 .setProfileId(profile.id)
-                .setPreviousState(EventServerState.SERVER_STATE_STARTING)
                 .setState(EventServerState.SERVER_STATE_RUNNING)
                 .setHost("10.42.0.7")
                 .setPort(25565)

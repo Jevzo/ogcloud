@@ -113,12 +113,6 @@ internal object LuaScripts {
         return 0
     """
 
-    /** KEYS: lock. ARGV: token, lease ms. Returns 1 if extended by its owner. */
-    const val EXTEND_LOCK = """
-        if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('PEXPIRE', KEYS[1], ARGV[2]) end
-        return 0
-    """
-
     /**
      * KEYS: bucket. ARGV: capacity, refill per minute, now ms. Returns the milliseconds to wait, 0 when a token was
      * taken. The bucket expires once it would be full again (D-0086). Callers' clocks differ, and one that is behind

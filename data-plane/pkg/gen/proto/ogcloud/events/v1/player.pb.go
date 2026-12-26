@@ -141,7 +141,6 @@ type PlayerConnected struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	PlayerName    string                 `protobuf:"bytes,1,opt,name=player_name,json=playerName,proto3" json:"player_name,omitempty"`
 	ProxyId       string                 `protobuf:"bytes,2,opt,name=proxy_id,json=proxyId,proto3" json:"proxy_id,omitempty"`
-	Protocol      uint32                 `protobuf:"varint,3,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -188,13 +187,6 @@ func (x *PlayerConnected) GetProxyId() string {
 		return x.ProxyId
 	}
 	return ""
-}
-
-func (x *PlayerConnected) GetProtocol() uint32 {
-	if x != nil {
-		return x.Protocol
-	}
-	return 0
 }
 
 type PlayerSwitched struct {
@@ -319,7 +311,6 @@ type TransferRequested struct {
 	Destination isTransferRequested_Destination `protobuf_oneof:"destination"`
 	// Unset uses the network's routing strategy.
 	RoutingStrategy RoutingStrategy `protobuf:"varint,7,opt,name=routing_strategy,json=routingStrategy,proto3,enum=ogcloud.events.v1.RoutingStrategy" json:"routing_strategy,omitempty"`
-	Reason          string          `protobuf:"bytes,8,opt,name=reason,proto3" json:"reason,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -434,13 +425,6 @@ func (x *TransferRequested) GetRoutingStrategy() RoutingStrategy {
 		return x.RoutingStrategy
 	}
 	return RoutingStrategy_ROUTING_STRATEGY_UNSPECIFIED
-}
-
-func (x *TransferRequested) GetReason() string {
-	if x != nil {
-		return x.Reason
-	}
-	return ""
 }
 
 type isTransferRequested_Subject interface {
@@ -741,19 +725,18 @@ const file_ogcloud_events_v1_player_proto_rawDesc = "" +
 	"\bswitched\x18\x04 \x01(\v2!.ogcloud.events.v1.PlayerSwitchedH\x00R\bswitched\x12K\n" +
 	"\fdisconnected\x18\x05 \x01(\v2%.ogcloud.events.v1.PlayerDisconnectedH\x00R\fdisconnectedB\n" +
 	"\n" +
-	"\bactivity\"i\n" +
+	"\bactivity\"]\n" +
 	"\x0fPlayerConnected\x12\x1f\n" +
 	"\vplayer_name\x18\x01 \x01(\tR\n" +
 	"playerName\x12\x19\n" +
-	"\bproxy_id\x18\x02 \x01(\tR\aproxyId\x12\x1a\n" +
-	"\bprotocol\x18\x03 \x01(\rR\bprotocol\"s\n" +
+	"\bproxy_id\x18\x02 \x01(\tR\aproxyIdJ\x04\b\x03\x10\x04R\bprotocol\"s\n" +
 	"\x0ePlayerSwitched\x12$\n" +
 	"\x0efrom_server_id\x18\x01 \x01(\tR\ffromServerId\x12 \n" +
 	"\fto_server_id\x18\x02 \x01(\tR\n" +
 	"toServerId\x12\x19\n" +
 	"\bproxy_id\x18\x03 \x01(\tR\aproxyId\"/\n" +
 	"\x12PlayerDisconnected\x12\x19\n" +
-	"\bproxy_id\x18\x01 \x01(\tR\aproxyId\"\xc9\x03\n" +
+	"\bproxy_id\x18\x01 \x01(\tR\aproxyId\"\xbf\x03\n" +
 	"\x11TransferRequested\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12!\n" +
 	"\vplayer_uuid\x18\x02 \x01(\tH\x00R\n" +
@@ -763,10 +746,9 @@ const file_ogcloud_events_v1_player_proto_rawDesc = "" +
 	"\tserver_id\x18\x04 \x01(\tH\x01R\bserverId\x12\x1b\n" +
 	"\bgroup_id\x18\x05 \x01(\tH\x01R\agroupId\x12#\n" +
 	"\fkick_message\x18\x06 \x01(\tH\x01R\vkickMessage\x12M\n" +
-	"\x10routing_strategy\x18\a \x01(\x0e2\".ogcloud.events.v1.RoutingStrategyR\x0froutingStrategy\x12\x16\n" +
-	"\x06reason\x18\b \x01(\tR\x06reasonB\t\n" +
+	"\x10routing_strategy\x18\a \x01(\x0e2\".ogcloud.events.v1.RoutingStrategyR\x0froutingStrategyB\t\n" +
 	"\asubjectB\r\n" +
-	"\vdestination\"K\n" +
+	"\vdestinationJ\x04\b\b\x10\tR\x06reason\"K\n" +
 	"\rReplacedLogin\x12\x1f\n" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
 	"playerUuid\x12\x19\n" +

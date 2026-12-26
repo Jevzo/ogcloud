@@ -54,7 +54,6 @@ class VelocityAdapterTest {
             "0192d2c1-1a2b-7c3d-8e4f-123456789abc",
             "staff-lobby-789abc",
             "staff-lobby",
-            GroupType.GROUP_TYPE_DYNAMIC,
             "10.0.0.7",
             25565,
             50,
@@ -152,7 +151,7 @@ class VelocityAdapterTest {
     @Test
     fun `a player counts as gone once the connection that holds their session ends`() {
         val runtime = mockk<ProxyRuntime>(relaxed = true)
-        every { runtime.login(steve, any(), any(), any(), any()) } returns
+        every { runtime.login(steve, any(), any()) } returns
             CompletableFuture.completedFuture(LoginDecision.Allowed)
         var online: Player? = null
         val proxy = mockk<ProxyServer> { every { getPlayer(steve) } answers { Optional.ofNullable(online) } }
@@ -183,7 +182,7 @@ class VelocityAdapterTest {
     fun `a player who quits while their login is checked leaves nothing behind`() {
         val runtime = mockk<ProxyRuntime>(relaxed = true)
         val verdict = CompletableFuture<LoginDecision>()
-        every { runtime.login(steve, any(), any(), any(), any()) } returns verdict
+        every { runtime.login(steve, any(), any()) } returns verdict
         val proxy = mockk<ProxyServer> { every { getPlayer(steve) } returns Optional.empty() }
         val listeners = VelocityListeners(proxy, runtime)
         val player = player(currentServer = null)
@@ -248,7 +247,7 @@ class VelocityAdapterTest {
     fun `a denied login is refused with the controller's text, and one refused already is left alone`() {
         val runtime = mockk<ProxyRuntime>()
         val bypass = slot<() -> Boolean>()
-        every { runtime.login(steve, "Steve", 47, "1.2.3.4", capture(bypass)) } returns
+        every { runtime.login(steve, "Steve", capture(bypass)) } returns
             CompletableFuture.completedFuture(LoginDecision.Denied(RichText.parseValid("<red>Maintenance")))
         val listeners = VelocityListeners(mockk(), runtime)
         val player = player(currentServer = null)
@@ -266,7 +265,7 @@ class VelocityAdapterTest {
                 "",
             ).apply { result = ResultedEvent.ComponentResult.denied(Component.text("x")) }
         listeners.onLogin(refused) shouldBe null
-        verify(exactly = 1) { runtime.login(any(), any(), any(), any(), any()) }
+        verify(exactly = 1) { runtime.login(any(), any(), any()) }
     }
 
     @Test
@@ -412,7 +411,6 @@ class VelocityAdapterTest {
             every { uniqueId } returns steve
             every { username } returns "Steve"
             every { protocolVersion } returns ProtocolVersion.MINECRAFT_1_8
-            every { remoteAddress } returns InetSocketAddress("1.2.3.4", 1)
             every { this@mockk.currentServer } returns Optional.ofNullable(currentServer)
         }
 

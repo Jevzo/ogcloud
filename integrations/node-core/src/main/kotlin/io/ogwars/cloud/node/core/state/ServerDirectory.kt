@@ -13,7 +13,6 @@ data class Backend(
     val id: String,
     val displayName: String,
     val groupId: String,
-    val groupType: GroupType,
     val host: String,
     val port: Int,
     val maxPlayers: Int,
@@ -107,14 +106,6 @@ class ServerDirectory(
 
     operator fun get(id: String): Backend? = backends[id]
 
-    fun byDisplayName(name: String): Backend? =
-        backends.values.firstOrNull {
-            it.displayName.equals(name, ignoreCase = true)
-        }
-
-    /** A backend by id or display name, as admins type them. */
-    fun find(nameOrId: String): Backend? = get(nameOrId) ?: byDisplayName(nameOrId)
-
     fun ofGroup(groupId: String): List<Backend> = backends.values.filter { it.groupId == groupId }
 
     fun all(): List<Backend> = backends.values.toList()
@@ -154,7 +145,6 @@ class ServerDirectory(
             id,
             displayName,
             groupId,
-            groupType,
             host,
             port,
             maxPlayers,

@@ -101,7 +101,6 @@ class RecordingServerEvents : ServerEvents {
     override fun transferPlayers(
         fromServer: UUID,
         target: TransferTarget,
-        reason: String,
     ) {
         transfers += fromServer to target
     }

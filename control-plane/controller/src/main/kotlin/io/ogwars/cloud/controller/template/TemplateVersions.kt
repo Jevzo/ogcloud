@@ -156,7 +156,6 @@ class TemplateVersions(
         val active = ActiveTemplate.newBuilder().setGroupId(group.id.value)
         group.activeTemplateVersionId?.let(templates::find)?.let { version ->
             active
-                .setTemplateVersionId(version.id.toString())
                 .setObjectKey(version.objectKey)
                 .setSha256(version.sha256)
                 .setSizeBytes(version.sizeBytes)

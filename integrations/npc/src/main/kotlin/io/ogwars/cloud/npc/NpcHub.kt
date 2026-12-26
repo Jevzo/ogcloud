@@ -203,7 +203,7 @@ class NpcHub<C>(
         }
     }
 
-    fun shownIds(): Set<String> = shown.keys.toSet()
+    internal fun shownIds(): Set<String> = shown.keys.toSet()
 
     private fun sync(
         viewing: Viewing<C>,

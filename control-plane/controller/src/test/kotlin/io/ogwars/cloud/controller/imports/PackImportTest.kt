@@ -172,7 +172,7 @@ class PackImportTest {
 
         ActiveTemplate
             .parseFrom(readModels.get(ReadModelKind.ACTIVE_TEMPLATE, "smp"))
-            .templateVersionId shouldBe job.toString()
+            .objectKey shouldBe "templates/smp/$job.tar.gz"
     }
 
     @Test

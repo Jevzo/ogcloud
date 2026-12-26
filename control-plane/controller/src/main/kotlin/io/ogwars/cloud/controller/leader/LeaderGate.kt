@@ -55,7 +55,7 @@ class LeaderGate(
         Gauge.builder(LEADER_METRIC, leading) { if (it.get()) 1.0 else 0.0 }.register(meters)
     }
 
-    val isLeader: Boolean get() = leading.get()
+    internal val isLeader: Boolean get() = leading.get()
 
     override fun start() {
         running.set(true)

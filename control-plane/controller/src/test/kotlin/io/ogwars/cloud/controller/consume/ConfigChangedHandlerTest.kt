@@ -255,7 +255,6 @@ class ConfigChangedHandlerTest {
         PlayerRankChanged
             .newBuilder()
             .setPlayerUuid(player.toString())
-            .setPermissionGroupId("vip")
             .build()
 
     @Test

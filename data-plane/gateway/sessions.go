@@ -20,9 +20,8 @@ var (
 
 // Session is one node's open stream. Messages for it are queued and sent by the stream's own goroutine.
 type Session struct {
-	Peer         Peer
-	NodeType     eventsv1.NodeType
-	Capabilities []string
+	Peer     Peer
+	NodeType eventsv1.NodeType
 
 	out        chan *nodev1.SessionResponse
 	cancel     context.CancelCauseFunc
@@ -34,12 +33,11 @@ type Session struct {
 
 func newSession(peer Peer, hello *nodev1.Hello, queueSize int, cancel context.CancelCauseFunc) *Session {
 	return &Session{
-		Peer:         peer,
-		NodeType:     hello.GetNodeType(),
-		Capabilities: hello.GetCapabilities(),
-		out:          make(chan *nodev1.SessionResponse, queueSize),
-		cancel:       cancel,
-		arrivals:     make(chan struct{}, maxArrivals),
+		Peer:     peer,
+		NodeType: hello.GetNodeType(),
+		out:      make(chan *nodev1.SessionResponse, queueSize),
+		cancel:   cancel,
+		arrivals: make(chan struct{}, maxArrivals),
 	}
 }
 

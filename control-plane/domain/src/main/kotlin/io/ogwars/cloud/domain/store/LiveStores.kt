@@ -100,21 +100,14 @@ private const val ONLINE_PAGE = 500
 
 /** Mutual exclusion across replicas, as for the cleanup of expired logins. */
 interface LockManager {
-    /** Returns the lock, or null when someone else holds it. */
+    /**
+     * Returns the lock, or null when someone else holds it. Closing it releases it, unless its lease ran out and
+     * somebody else has it by now.
+     */
     fun tryAcquire(
         name: String,
         lease: Duration,
-    ): Lock?
-}
-
-interface Lock : AutoCloseable {
-    val name: String
-
-    /** Extends the lease; false if the lock was lost meanwhile. */
-    fun extend(lease: Duration): Boolean
-
-    /** Releases the lock if this holder still owns it. */
-    override fun close()
+    ): AutoCloseable?
 }
 
 interface ScalingCooldownStore {

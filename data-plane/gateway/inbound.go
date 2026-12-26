@@ -411,7 +411,7 @@ func (s *Service) livePublish(ctx context.Context, session *Session, publish *no
 		func(metadata *eventsv1.EventMetadata) proto.Message {
 			return &eventsv1.LiveChannelMessage{
 				Metadata: metadata, Channel: publish.GetChannel(), SenderServerId: session.Peer.ServerID,
-				SenderNodeType: session.NodeType, TypeId: publish.GetTypeId(), Payload: publish.GetPayload(),
+				TypeId: publish.GetTypeId(), Payload: publish.GetPayload(),
 			}
 		})
 }

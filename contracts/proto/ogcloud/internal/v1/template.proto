@@ -27,8 +27,9 @@ message RegisterTemplateVersionResponse {
 
 // Read model template:<group_id> (D-0081): the archive new servers of the group start from.
 message ActiveTemplate {
+  reserved 2;
+  reserved "template_version_id";
   string group_id = 1;
-  string template_version_id = 2;
   string object_key = 3;
   string sha256 = 4;
   uint64 size_bytes = 5;

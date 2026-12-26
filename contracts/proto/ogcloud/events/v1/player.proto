@@ -20,9 +20,10 @@ message PlayerActivity {
 }
 
 message PlayerConnected {
+  reserved 3;
+  reserved "protocol";
   string player_name = 1;
   string proxy_id = 2;
-  uint32 protocol = 3;
 }
 
 message PlayerSwitched {
@@ -37,6 +38,8 @@ message PlayerDisconnected {
 
 // Topic ogcloud.player.transfer, key the player uuid or the source server id.
 message TransferRequested {
+  reserved 8;
+  reserved "reason";
   EventMetadata metadata = 1;
   oneof subject {
     string player_uuid = 2;
@@ -53,7 +56,6 @@ message TransferRequested {
   }
   // Unset uses the network's routing strategy.
   RoutingStrategy routing_strategy = 7;
-  string reason = 8;
 }
 
 // The older connection of a player who logged in again on another proxy (D-0325). Their session names the new proxy, so

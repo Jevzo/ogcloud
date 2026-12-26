@@ -165,7 +165,7 @@ class LifecycleService(
         if (current.gameState != GameState.ENDING) return
         if (news || current.state == ServerState.RUNNING) {
             val target = policy.transferTarget(server, network.load().value.defaultGroupId)
-            events.transferPlayers(server.id, target, "game ended")
+            events.transferPlayers(server.id, target)
         }
         drain(server.id, SYSTEM, "game ended")
     }

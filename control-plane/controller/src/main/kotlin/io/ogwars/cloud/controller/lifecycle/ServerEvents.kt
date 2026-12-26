@@ -29,7 +29,6 @@ interface ServerEvents {
     fun transferPlayers(
         fromServer: UUID,
         target: TransferTarget,
-        reason: String,
     )
 
     /** Ends a player's connection to [proxy], since they logged in again on another one (D-0325). */
@@ -75,7 +74,6 @@ class KafkaServerEvents(
                 .setGroupType(server.groupType.toProto())
                 .setProfileId(server.profileId)
                 .setState(server.state.toProto())
-                .setPreviousState(change.before.state.toProto())
                 .setHost(server.host.orEmpty())
                 .setPort(server.port ?: 0)
                 .setMaxPlayers(server.maxPlayers)
@@ -90,14 +88,12 @@ class KafkaServerEvents(
     override fun transferPlayers(
         fromServer: UUID,
         target: TransferTarget,
-        reason: String,
     ) {
         val event =
             TransferRequested
                 .newBuilder()
                 .setMetadata(metadata.create(SYSTEM))
                 .setFromServerId(fromServer.toString())
-                .setReason(reason)
                 .apply {
                     when (target) {
                         is TransferTarget.ToGroup -> setGroupId(target.groupId.value)

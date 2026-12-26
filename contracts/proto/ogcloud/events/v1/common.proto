@@ -9,10 +9,10 @@ option java_package = "io.ogwars.cloud.contracts.events.v1";
 
 // Every event carries its metadata as field 1.
 message EventMetadata {
-  // UUIDv7 of this event (D-0064); consumers use it to drop duplicates.
+  // UUIDv7 of this event (D-0064), named when a consumer gives it up.
   string event_id = 1;
   google.protobuf.Timestamp occurred_at = 2;
-  // Service that published the event: api, controller, gateway or loadbalancer.
+  // Service that published the event: api, controller or gateway.
   string producer = 3;
   // Who caused it: a web user, an OAuth client or a player, for the audit trail.
   Actor actor = 4;
@@ -69,6 +69,6 @@ enum NodeType {
   NODE_TYPE_UNSPECIFIED = 0;
   NODE_TYPE_PROXY = 1;
   NODE_TYPE_BACKEND = 2;
-  // The template push agent sidecar of a backend pod.
+  // The template push agent, a sidecar of every game pod (D-0120).
   NODE_TYPE_TEMPLATE_AGENT = 3;
 }

@@ -149,7 +149,7 @@ func (r *Router) linkCode(ctx context.Context, code *eventsv1.LinkCodeIssued) er
 func (r *Router) live(_ context.Context, message *eventsv1.LiveChannelMessage) error {
 	targets := r.Sessions.Select(func(s *Session) bool { return s.isNode() && s.live.has(message.GetChannel()) })
 	r.send(targets, &nodev1.SessionResponse{Message: &nodev1.SessionResponse_LiveMessage{LiveMessage: &nodev1.LiveChannelDelivery{
-		Channel: message.GetChannel(), SenderServerId: message.GetSenderServerId(), SenderNodeType: message.GetSenderNodeType(),
+		Channel: message.GetChannel(), SenderServerId: message.GetSenderServerId(),
 		TypeId: message.GetTypeId(), Payload: message.GetPayload(),
 	}}})
 	return nil

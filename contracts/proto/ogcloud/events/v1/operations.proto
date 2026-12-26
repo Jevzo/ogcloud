@@ -43,10 +43,11 @@ message AlertRaised {
 
 // Topic ogcloud.live.channel, key channel. Plugin pub/sub between nodes, at most once.
 message LiveChannelMessage {
+  reserved 4;
+  reserved "sender_node_type";
   EventMetadata metadata = 1;
   string channel = 2;
   string sender_server_id = 3;
-  NodeType sender_node_type = 4;
   // Identifies the payload type for the receiving SDK.
   string type_id = 5;
   bytes payload = 6;

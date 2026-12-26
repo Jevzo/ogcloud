@@ -19,8 +19,8 @@ import java.util.UUID
 
 /**
  * Signs with the active key and puts the caller and its permissions into access tokens (D-0090, D-0092); Grafana's
- * carry none (D-0185); a user's names its login (D-0221). A user's ID token carries the role and permissions too, Grafana's only the role Grafana takes
- * (D-0153), and the username and email when the profile and email scopes were granted.
+ * carry none (D-0185); a user's names its login (D-0221). ID tokens name the user, with their name and email as far as
+ * those scopes were granted, and Grafana's the role Grafana takes (D-0153); the apps read the rest from `/api/v1/me`.
  */
 class TokenClaims(
     private val activeKeyId: String,
@@ -54,14 +54,9 @@ class TokenClaims(
         val scopes = context.authorizedScopes
         if (OidcScopes.PROFILE in scopes) context.claims.claim(USERNAME_CLAIM, user.username)
         if (OidcScopes.EMAIL in scopes) context.claims.claim(EMAIL_CLAIM, user.email)
-        val effective = permissions.of(user)
         if (forGrafana(context)) {
-            GrafanaRole.of(user, effective)?.let { context.claims.claim(GRAFANA_ROLE_CLAIM, it) }
-            return
+            GrafanaRole.of(user, permissions.of(user))?.let { context.claims.claim(GRAFANA_ROLE_CLAIM, it) }
         }
-        context.claims
-            .claim(ROLE_CLAIM, user.roleId)
-            .claim(PERMISSIONS_CLAIM, effective.map { it.scope }.sorted())
     }
 
     private fun forGrafana(context: JwtEncodingContext) = context.registeredClient.clientId == FirstPartyClients.GRAFANA
@@ -83,7 +78,6 @@ class TokenClaims(
 
         /** The id of the authorization (login) a user's access token belongs to (D-0221). */
         const val LOGIN_CLAIM = "login_id"
-        const val ROLE_CLAIM = "role"
         const val GRAFANA_ROLE_CLAIM = "grafana_role"
         const val USERNAME_CLAIM = "preferred_username"
         const val EMAIL_CLAIM = "email"

@@ -39,7 +39,6 @@ data class RuntimeProfileView(
     val platform: Platform,
     val role: ProfileRole,
     val version: String,
-    val protocol: Int,
     val javaVersion: Int,
     /** The smallest memory limit a group on this profile may have (D-0177), or none. */
     val minimumMemoryBytes: Long?,
@@ -65,7 +64,6 @@ class RuntimeController(
                 profile.platform,
                 profile.role,
                 profile.version,
-                profile.protocol,
                 profile.javaVersion,
                 profile.minimumMemoryBytes,
                 artifacts.findByProfile(profile.id).sortedBy { it.path }.map {

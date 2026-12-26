@@ -172,7 +172,7 @@ class DeadlineSweeper(
         target: TransferTarget,
     ) {
         if (server.id in transferred) return
-        events.transferPlayers(server.id, target, "drain timeout")
+        events.transferPlayers(server.id, target)
         transferred.add(server.id)
     }
 

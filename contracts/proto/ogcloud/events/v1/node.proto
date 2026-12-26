@@ -39,13 +39,13 @@ message NodeBroadcast {
 
 // The texts are in OgCloud's tag format (D-0200), except server_list's, which the controller renders.
 message NetworkSettingsUpdated {
+  reserved 4, 6;
+  reserved "maintenance_motd", "maintenance_version_name";
   // Read-model version; nodes ignore anything older than what they hold.
   uint64 version = 1;
   bool maintenance = 2;
   string motd = 3;
-  string maintenance_motd = 4;
   string version_name = 5;
-  string maintenance_version_name = 6;
   uint32 max_players = 7;
   string default_group_id = 8;
   RoutingStrategy routing_strategy = 9;

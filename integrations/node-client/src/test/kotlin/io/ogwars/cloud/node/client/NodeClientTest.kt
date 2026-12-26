@@ -77,7 +77,7 @@ class NodeClientTest {
 
     private val client =
         NodeClient(
-            NodeSettings("unused", tokenFile, Path.of("unused"), NodeType.NODE_TYPE_BACKEND, "2.0.0", listOf("npc")),
+            NodeSettings("unused", tokenFile, Path.of("unused"), NodeType.NODE_TYPE_BACKEND, "2.0.0"),
             gateway.channel,
             TokenCredentials(tokenFile, Clock.systemUTC()),
             listener,
@@ -107,7 +107,6 @@ class NodeClientTest {
         val hello = session.requests.first().hello
         hello.nodeType shouldBe NodeType.NODE_TYPE_BACKEND
         hello.integrationVersion shouldBe "2.0.0"
-        hello.capabilitiesList shouldBe listOf("npc")
         session.authorization shouldBe "Bearer pod-token"
     }
 
@@ -233,7 +232,7 @@ class NodeClientTest {
     fun `a listener that throws costs only its message, not the session`() {
         val failing =
             NodeClient(
-                NodeSettings("unused", tokenFile, Path.of("unused"), NodeType.NODE_TYPE_BACKEND, "2.0.0", listOf()),
+                NodeSettings("unused", tokenFile, Path.of("unused"), NodeType.NODE_TYPE_BACKEND, "2.0.0"),
                 gateway.channel,
                 TokenCredentials(tokenFile, Clock.systemUTC()),
                 object : SessionListener by listener {

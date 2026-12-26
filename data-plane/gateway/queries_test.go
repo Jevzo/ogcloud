@@ -113,7 +113,7 @@ func TestQueriesForMissingThings(t *testing.T) {
 
 func TestOnlyProxiesResolveLogins(t *testing.T) {
 	h := start(t, patience)
-	request := &nodev1.ResolveLoginRequest{PlayerUuid: visitorUUID, PlayerName: "Jevzo", Protocol: 47}
+	request := &nodev1.ResolveLoginRequest{PlayerUuid: visitorUUID, PlayerName: "Jevzo"}
 
 	allowed, err := h.client.ResolveLogin(as(t, proxyToken), request)
 	_, refused := h.client.ResolveLogin(as(t, lobbyToken), request)
@@ -121,7 +121,7 @@ func TestOnlyProxiesResolveLogins(t *testing.T) {
 	if err != nil || !allowed.GetAllowed() {
 		t.Fatalf("ResolveLogin = %v, %v", allowed, err)
 	}
-	if len(h.controller.logins) != 1 || h.controller.logins[0].GetProxyServerId() != "s-proxy" || h.controller.logins[0].GetLogin().GetProtocol() != 47 {
+	if len(h.controller.logins) != 1 || h.controller.logins[0].GetProxyServerId() != "s-proxy" || h.controller.logins[0].GetLogin().GetPlayerName() != "Jevzo" {
 		t.Errorf("the controller was asked %v", h.controller.logins)
 	}
 	if status.Code(refused) != codes.PermissionDenied {

@@ -11,13 +11,14 @@ option java_package = "io.ogwars.cloud.contracts.events.v1";
 // the controller refreshes read models and publishes NodeBroadcast. subject_id is the
 // entity id, "network" for network settings, and the NPC's group id for NPC changes.
 message ConfigChanged {
+  reserved 6;
+  reserved "default_permission_group";
   EventMetadata metadata = 1;
   string subject_id = 2;
   oneof change {
     EntityChanged group = 3;
     EntityChanged network_settings = 4;
     EntityChanged permission_group = 5;
-    DefaultPermissionGroupChanged default_permission_group = 6;
     PlayerRankChanged player_rank = 7;
     EntityChanged npc = 8;
   }
@@ -29,11 +30,8 @@ message EntityChanged {
   bool deleted = 2;
 }
 
-message DefaultPermissionGroupChanged {
-  string permission_group_id = 1;
-}
-
 message PlayerRankChanged {
+  reserved 2;
+  reserved "permission_group_id";
   string player_uuid = 1;
-  string permission_group_id = 2;
 }

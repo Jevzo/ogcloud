@@ -6,6 +6,7 @@ import io.ogwars.cloud.domain.store.CrashFailureStore
 import io.ogwars.cloud.domain.store.LockManager
 import io.ogwars.cloud.domain.store.ServerStateStore
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Test
@@ -37,11 +38,10 @@ class LiveStateAutoConfigurationTest {
         runner.run { context ->
             context.getBean(ServerStateStore::class.java).listAll() shouldBe emptyList()
             context
-                .getBean(
-                    LockManager::class.java,
-                ).tryAcquire("auto-config", Duration.ofSeconds(5))
-                ?.use { it.name } shouldBe
-                "auto-config"
+                .getBean(LockManager::class.java)
+                .tryAcquire("auto-config", Duration.ofSeconds(5))
+                .shouldNotBeNull()
+                .close()
             context.getBean(CrashFailureStore::class.java).isPaused(GroupId("lobby")) shouldBe false
         }
     }

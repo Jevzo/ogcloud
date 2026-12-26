@@ -143,8 +143,6 @@ class ProxyRuntime(
     fun login(
         player: UUID,
         name: String,
-        protocol: Int,
-        remoteAddress: String,
         bypass: () -> Boolean,
     ): CompletableFuture<LoginDecision> {
         // A player who logs in again takes over their own place.
@@ -160,8 +158,6 @@ class ProxyRuntime(
                 .newBuilder()
                 .setPlayerUuid(player.toString())
                 .setPlayerName(name)
-                .setProtocol(protocol)
-                .setRemoteAddress(remoteAddress)
                 .build()
         return queries
             .resolveLogin(request)
@@ -236,11 +232,10 @@ class ProxyRuntime(
     fun joined(
         player: UUID,
         name: String,
-        protocol: Int,
     ) {
         // Left over from an older connection that this one replaced.
         settled.remove(player)
-        report(player) { setConnected(PlayerConnected.newBuilder().setPlayerName(name).setProtocol(protocol)) }
+        report(player) { setConnected(PlayerConnected.newBuilder().setPlayerName(name)) }
         // Maintenance that began during the login found nobody here to disconnect.
         maintenanceKick()?.takeUnless { bypass(player) }?.let { platform.kick(player, it) }
     }

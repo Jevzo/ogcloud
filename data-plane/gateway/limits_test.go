@@ -61,7 +61,7 @@ func TestAPluginsQueriesDoNotHoldUpLogins(t *testing.T) {
 		last = status.Code(err)
 	}
 
-	_, login := h.client.ResolveLogin(as(t, proxyToken), &nodev1.ResolveLoginRequest{PlayerUuid: visitorUUID, PlayerName: "Jevzo", Protocol: 47})
+	_, login := h.client.ResolveLogin(as(t, proxyToken), &nodev1.ResolveLoginRequest{PlayerUuid: visitorUUID, PlayerName: "Jevzo"})
 	// The proxy asks for the player's rank next and turns them away without an answer.
 	_, rank := h.client.GetPermissionGroup(as(t, proxyToken), &nodev1.GetPermissionGroupRequest{PermissionGroupId: "vip"})
 

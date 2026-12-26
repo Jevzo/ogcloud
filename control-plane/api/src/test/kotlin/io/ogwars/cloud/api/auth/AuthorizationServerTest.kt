@@ -381,11 +381,13 @@ class AuthorizationServerTest(
     }
 
     @Test
-    fun `the apps' ID tokens name no email without the email scope`() {
-        val claims = payload(login(user(BuiltInRole.VIEWER)).idToken ?: error("no ID token"))
+    fun `the apps' ID tokens name the user, but no email without its scope and nothing they may do`() {
+        val user = user(BuiltInRole.VIEWER)
+        val claims = payload(login(user).idToken ?: error("no ID token"))
 
-        claims[TokenClaims.ROLE_CLAIM] shouldBe BuiltInRole.VIEWER.id
+        claims["sub"] shouldBe user.id.toString()
         claims.containsKey(TokenClaims.EMAIL_CLAIM) shouldBe false
+        claims.containsKey(TokenClaims.PERMISSIONS_CLAIM) shouldBe false
     }
 
     @Test

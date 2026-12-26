@@ -26,7 +26,7 @@ func TestLoginsAreTracedAndSessionsAreNot(t *testing.T) {
 	}
 	// A plugin's own trace must not decide what the platform samples.
 	ctx := metadata.AppendToOutgoingContext(as(t, proxyToken), "traceparent", "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01")
-	if _, err := h.client.ResolveLogin(ctx, &nodev1.ResolveLoginRequest{PlayerUuid: visitorUUID, PlayerName: "Jevzo", Protocol: 47}); err != nil {
+	if _, err := h.client.ResolveLogin(ctx, &nodev1.ResolveLoginRequest{PlayerUuid: visitorUUID, PlayerName: "Jevzo"}); err != nil {
 		t.Fatalf("ResolveLogin: %v", err)
 	}
 	h.server.Stop()

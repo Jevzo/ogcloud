@@ -223,7 +223,6 @@ export const placeholderRuntime: RuntimeProfileView = {
   platform: "PAPER",
   role: "BACKEND",
   version: "26.3",
-  protocol: 775,
   javaVersion: 25,
   minimumMemoryBytes: null,
   artifacts: [],

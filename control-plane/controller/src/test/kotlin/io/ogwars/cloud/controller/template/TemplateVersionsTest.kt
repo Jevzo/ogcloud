@@ -111,13 +111,13 @@ class TemplateVersionsTest {
     fun `a DYNAMIC push waits for an explicit promote`() {
         val server = f.request(bedwars)
 
-        val registered = versions.register(server, uploaded("bedwars"), SHA, SIZE)
+        val archive = uploaded("bedwars")
+        val registered = versions.register(server, archive, SHA, SIZE)
 
         registered.promoted shouldBe false
         readModels.get(ReadModelKind.ACTIVE_TEMPLATE, "bedwars") shouldBe null
         versions.promote(bedwars.id, registered.id)
-        ActiveTemplate.parseFrom(readModels.get(ReadModelKind.ACTIVE_TEMPLATE, "bedwars")).templateVersionId shouldBe
-            registered.id.toString()
+        ActiveTemplate.parseFrom(readModels.get(ReadModelKind.ACTIVE_TEMPLATE, "bedwars")).objectKey shouldBe archive
     }
 
     @Test

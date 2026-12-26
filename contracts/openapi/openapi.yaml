@@ -3194,9 +3194,6 @@ components:
           - PROXY
         version:
           type: string
-        protocol:
-          type: integer
-          format: int32
         javaVersion:
           type: integer
           format: int32
@@ -3215,7 +3212,6 @@ components:
       - javaVersion
       - name
       - platform
-      - protocol
       - role
       - version
     ActiveLogin:

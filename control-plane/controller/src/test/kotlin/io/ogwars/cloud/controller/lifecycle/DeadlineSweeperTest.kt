@@ -330,10 +330,9 @@ class DeadlineSweeperTest {
                 override fun transferPlayers(
                     fromServer: UUID,
                     target: TransferTarget,
-                    reason: String,
                 ) {
                     if (failures-- > 0) throw IllegalStateException("Kafka unavailable")
-                    f.events.transferPlayers(fromServer, target, reason)
+                    f.events.transferPlayers(fromServer, target)
                 }
             }
         val sweeper = sweeper(events = flaky)

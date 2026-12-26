@@ -326,14 +326,13 @@ func (*PushTemplate) Descriptor() ([]byte, []int) {
 
 // Topic ogcloud.server.lifecycle, key server_id.
 type ServerLifecycleChanged struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Metadata      *EventMetadata         `protobuf:"bytes,1,opt,name=metadata,proto3" json:"metadata,omitempty"`
-	ServerId      string                 `protobuf:"bytes,2,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
-	GroupId       string                 `protobuf:"bytes,3,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	GroupType     GroupType              `protobuf:"varint,4,opt,name=group_type,json=groupType,proto3,enum=ogcloud.events.v1.GroupType" json:"group_type,omitempty"`
-	ProfileId     string                 `protobuf:"bytes,5,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
-	State         ServerState            `protobuf:"varint,6,opt,name=state,proto3,enum=ogcloud.events.v1.ServerState" json:"state,omitempty"`
-	PreviousState ServerState            `protobuf:"varint,7,opt,name=previous_state,json=previousState,proto3,enum=ogcloud.events.v1.ServerState" json:"previous_state,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Metadata  *EventMetadata         `protobuf:"bytes,1,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	ServerId  string                 `protobuf:"bytes,2,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
+	GroupId   string                 `protobuf:"bytes,3,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	GroupType GroupType              `protobuf:"varint,4,opt,name=group_type,json=groupType,proto3,enum=ogcloud.events.v1.GroupType" json:"group_type,omitempty"`
+	ProfileId string                 `protobuf:"bytes,5,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
+	State     ServerState            `protobuf:"varint,6,opt,name=state,proto3,enum=ogcloud.events.v1.ServerState" json:"state,omitempty"`
 	// Pod address once known, for proxies to register backends.
 	Host       string `protobuf:"bytes,8,opt,name=host,proto3" json:"host,omitempty"`
 	Port       uint32 `protobuf:"varint,9,opt,name=port,proto3" json:"port,omitempty"`
@@ -415,13 +414,6 @@ func (x *ServerLifecycleChanged) GetProfileId() string {
 func (x *ServerLifecycleChanged) GetState() ServerState {
 	if x != nil {
 		return x.State
-	}
-	return ServerState_SERVER_STATE_UNSPECIFIED
-}
-
-func (x *ServerLifecycleChanged) GetPreviousState() ServerState {
-	if x != nil {
-		return x.PreviousState
 	}
 	return ServerState_SERVER_STATE_UNSPECIFIED
 }
@@ -550,7 +542,7 @@ const file_ogcloud_events_v1_server_proto_rawDesc = "" +
 	"\n" +
 	"KillServer\x12\x16\n" +
 	"\x06reason\x18\x01 \x01(\tR\x06reason\"\x0e\n" +
-	"\fPushTemplate\"\x87\x04\n" +
+	"\fPushTemplate\"\xd6\x03\n" +
 	"\x16ServerLifecycleChanged\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12\x1b\n" +
 	"\tserver_id\x18\x02 \x01(\tR\bserverId\x12\x19\n" +
@@ -559,8 +551,7 @@ const file_ogcloud_events_v1_server_proto_rawDesc = "" +
 	"group_type\x18\x04 \x01(\x0e2\x1c.ogcloud.events.v1.GroupTypeR\tgroupType\x12\x1d\n" +
 	"\n" +
 	"profile_id\x18\x05 \x01(\tR\tprofileId\x124\n" +
-	"\x05state\x18\x06 \x01(\x0e2\x1e.ogcloud.events.v1.ServerStateR\x05state\x12E\n" +
-	"\x0eprevious_state\x18\a \x01(\x0e2\x1e.ogcloud.events.v1.ServerStateR\rpreviousState\x12\x12\n" +
+	"\x05state\x18\x06 \x01(\x0e2\x1e.ogcloud.events.v1.ServerStateR\x05state\x12\x12\n" +
 	"\x04host\x18\b \x01(\tR\x04host\x12\x12\n" +
 	"\x04port\x18\t \x01(\rR\x04port\x12\x1f\n" +
 	"\vmax_players\x18\n" +
@@ -568,7 +559,7 @@ const file_ogcloud_events_v1_server_proto_rawDesc = "" +
 	"maxPlayers\x12\x16\n" +
 	"\x06reason\x18\v \x01(\tR\x06reason\x12!\n" +
 	"\fdisplay_name\x18\f \x01(\tR\vdisplayName\x12\x1a\n" +
-	"\bprotocol\x18\r \x01(\rR\bprotocol\"\xaa\x01\n" +
+	"\bprotocol\x18\r \x01(\rR\bprotocolJ\x04\b\a\x10\bR\x0eprevious_state\"\xaa\x01\n" +
 	"\x10GameStateChanged\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12\x1b\n" +
 	"\tserver_id\x18\x02 \x01(\tR\bserverId\x12;\n" +
@@ -611,14 +602,13 @@ var file_ogcloud_events_v1_server_proto_depIdxs = []int32{
 	7,  // 5: ogcloud.events.v1.ServerLifecycleChanged.metadata:type_name -> ogcloud.events.v1.EventMetadata
 	8,  // 6: ogcloud.events.v1.ServerLifecycleChanged.group_type:type_name -> ogcloud.events.v1.GroupType
 	9,  // 7: ogcloud.events.v1.ServerLifecycleChanged.state:type_name -> ogcloud.events.v1.ServerState
-	9,  // 8: ogcloud.events.v1.ServerLifecycleChanged.previous_state:type_name -> ogcloud.events.v1.ServerState
-	7,  // 9: ogcloud.events.v1.GameStateChanged.metadata:type_name -> ogcloud.events.v1.EventMetadata
-	10, // 10: ogcloud.events.v1.GameStateChanged.game_state:type_name -> ogcloud.events.v1.GameState
-	11, // [11:11] is the sub-list for method output_type
-	11, // [11:11] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	7,  // 8: ogcloud.events.v1.GameStateChanged.metadata:type_name -> ogcloud.events.v1.EventMetadata
+	10, // 9: ogcloud.events.v1.GameStateChanged.game_state:type_name -> ogcloud.events.v1.GameState
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_events_v1_server_proto_init() }

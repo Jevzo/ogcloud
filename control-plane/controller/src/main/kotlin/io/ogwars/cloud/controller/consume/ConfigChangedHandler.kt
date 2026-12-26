@@ -26,8 +26,6 @@ class ConfigChangedHandler(
 
             ChangeCase.PERMISSION_GROUP -> sync.permissionGroup(event.permissionGroup.id)
 
-            ChangeCase.DEFAULT_PERMISSION_GROUP -> sync.permissionGroup(event.defaultPermissionGroup.permissionGroupId)
-
             ChangeCase.PLAYER_RANK -> permissions.publish(event.playerRank.playerUuid.toUuid("player_uuid"))
 
             ChangeCase.NPC -> sync.npc(event.npc.id, event.subjectId.toGroupId(), event.npc.deleted)

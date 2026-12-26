@@ -177,7 +177,6 @@ class LiveEventsTest(
                 .setGroupId("lobby")
                 .setGroupType(GroupType.GROUP_TYPE_DYNAMIC)
                 .setState(ServerState.SERVER_STATE_RUNNING)
-                .setPreviousState(ServerState.SERVER_STATE_STARTING)
                 .build(),
         )
 

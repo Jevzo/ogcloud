@@ -135,12 +135,11 @@ class UserManagement(
         password: String,
     ): WebUser {
         val user = self(actor)
-        val hash = user.passwordHash ?: throw IllegalArgumentException("This account signs in with passkeys only")
         val right =
             signIns.check(
                 SignInAccount.of(user.id),
                 SignInSecret.PASSWORD,
-            ) { passwords.matches(password, hash) }
+            ) { passwords.matches(password, user.passwordHash) }
         require(right) { "The current password is wrong" }
         return user
     }
