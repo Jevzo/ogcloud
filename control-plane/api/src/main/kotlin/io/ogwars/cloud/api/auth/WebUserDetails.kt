@@ -23,6 +23,7 @@ class WebUserDetails(
             .withUsername(user.id.toString())
             .password(user.passwordHash)
             .disabled(!user.enabled)
+            .authorities(PasswordMark.of(user))
             .build()
     }
 

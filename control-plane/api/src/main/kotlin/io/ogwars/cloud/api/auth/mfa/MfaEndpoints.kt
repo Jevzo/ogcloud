@@ -13,6 +13,7 @@ import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import jakarta.servlet.http.HttpSession
 import org.springframework.http.CacheControl
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
@@ -70,7 +71,13 @@ class MfaEndpoints(
         @Parameter(hidden = true) session: HttpSession,
     ): ResponseEntity<TotpSetup> {
         val user = users.find(userId())?.value ?: throw NoSuchElementException("Unknown user")
-        val enrollment = totp.resumeOrStart(user, session.getAttribute(STARTED) as String?)
+        val enrollment =
+            try {
+                totp.resumeOrStart(user, session.getAttribute(STARTED) as String?)
+            } catch (_: ConflictException) {
+                // They have an authenticator by now, such as from another tab.
+                return ResponseEntity.status(HttpStatus.CONFLICT).build()
+            }
         session.setAttribute(STARTED, enrollment.fingerprint)
         return ResponseEntity
             .ok()

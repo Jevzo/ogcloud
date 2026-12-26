@@ -29,8 +29,8 @@ import java.util.concurrent.Executors
 @ApiTest
 class OwnSecurityTest(
     @LocalServerPort port: Int,
-    @Autowired users: WebUserStore,
-    @Autowired passwords: PasswordEncoder,
+    @Autowired private val users: WebUserStore,
+    @Autowired private val passwords: PasswordEncoder,
     @Autowired entities: PublicKeyCredentialUserEntityRepository,
     @Autowired credentials: UserCredentialRepository,
 ) {
@@ -129,6 +129,24 @@ class OwnSecurityTest(
         oauth.call("DELETE", "$LOGINS/$other", here.accessToken).statusCode() shouldBe NO_CONTENT
 
         there.authorizeAgain(verifier()).path shouldBe "/login"
+    }
+
+    /** Checking a password takes a while, so such a login is stored after the reset has ended the others. */
+    @Test
+    fun `a login made with a password that was replaced meanwhile opens nothing`() {
+        val user = testUsers.create()
+        val verifier = verifier()
+        val late =
+            oauth.signInBrowser(FirstPartyClients.WEB, WEB_REDIRECT, user.username, TestUsers.PASSWORD, verifier)
+        val tokens = oauth.exchange(FirstPartyClients.WEB, oauth.codeFrom(late.callback), WEB_REDIRECT, verifier)
+        val unused = verifier()
+        val code = oauth.codeFrom(late.authorizeAgain(unused))
+
+        users.setPasswordHash(user.id, passwords.encode("another long password").orEmpty())
+
+        late.authorizeAgain(verifier()).path shouldBe "/login"
+        oauth.refresh(FirstPartyClients.WEB, refreshOf(tokens)).statusCode() shouldBe BAD_REQUEST
+        oauth.exchangeResponse(FirstPartyClients.WEB, code, WEB_REDIRECT, unused).statusCode() shouldBe BAD_REQUEST
     }
 
     @Test

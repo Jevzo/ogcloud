@@ -1,8 +1,15 @@
 package io.ogwars.cloud.api.auth.mfa
 
+import io.ogwars.cloud.domain.common.OutageDetector
+import io.ogwars.cloud.domain.common.isOutage
 import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.AccountNames
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
+import org.springframework.http.HttpStatus
 import org.springframework.security.authentication.DisabledException
+import org.springframework.security.core.AuthenticationException
+import org.springframework.security.web.authentication.AuthenticationFailureHandler
 import org.springframework.security.web.webauthn.api.CredentialRecord
 import org.springframework.security.web.webauthn.api.ImmutableCredentialRecord
 import org.springframework.security.web.webauthn.api.PublicKeyCredentialUserEntity
@@ -44,6 +51,23 @@ class EnabledUsersPasskeys(
             throw DisabledException("The user is disabled")
         }
         return entity
+    }
+}
+
+/**
+ * Answers a refused passkey with 401. Spring takes whatever goes wrong while it checks one for a wrong passkey, an
+ * unreachable database too, which has to be answered as such instead (D-0330).
+ */
+class PasskeyRefusal(
+    private val dependencies: List<OutageDetector>,
+) : AuthenticationFailureHandler {
+    override fun onAuthenticationFailure(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+        failure: AuthenticationException,
+    ) {
+        if (dependencies.isOutage(failure)) throw failure
+        response.status = HttpStatus.UNAUTHORIZED.value()
     }
 }
 

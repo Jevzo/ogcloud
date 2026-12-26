@@ -91,7 +91,7 @@ class RateLimitFilter(
         response.status = HttpStatus.TOO_MANY_REQUESTS.value()
         response.contentType = MediaType.APPLICATION_PROBLEM_JSON_VALUE
         response.writer.write(
-            """{"status":429,"title":"Too Many Requests","detail":"Try again in $seconds seconds."}""",
+            """{"status":429,"title":"Too Many Requests","detail":"Too many requests in a short time. Try again in $seconds seconds."}""",
         )
     }
 

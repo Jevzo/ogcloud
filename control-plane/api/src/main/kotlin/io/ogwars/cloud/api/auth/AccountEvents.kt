@@ -8,6 +8,7 @@ import org.springframework.security.oauth2.core.AuthorizationGrantType
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService
 import org.springframework.stereotype.Component
+import org.springframework.transaction.support.TransactionOperations
 import java.time.Clock
 import java.util.UUID
 
@@ -48,6 +49,7 @@ class AccountEvents(
 /** Notices sign-ins: a person's login counts once an app has redeemed its code, and its refreshes do not. */
 class NoticedSignIns(
     private val delegate: OAuth2AuthorizationService,
+    private val transactions: TransactionOperations,
     private val signedIn: (OAuth2Authorization) -> Unit,
 ) : OAuth2AuthorizationService by delegate {
     override fun save(authorization: OAuth2Authorization) {
@@ -55,7 +57,12 @@ class NoticedSignIns(
             authorization.authorizationGrantType == AuthorizationGrantType.AUTHORIZATION_CODE &&
                 authorization.accessToken != null &&
                 delegate.findById(authorization.id)?.accessToken == null
-        delegate.save(authorization)
-        if (redeems) signedIn(authorization)
+        if (!redeems) return delegate.save(authorization)
+        // Both or neither: a sign-in that cannot be noted leaves no login that nobody got the tokens of. Noted first, since
+        // a change of the account locks the account before its logins too.
+        transactions.executeWithoutResult {
+            signedIn(authorization)
+            delegate.save(authorization)
+        }
     }
 }
