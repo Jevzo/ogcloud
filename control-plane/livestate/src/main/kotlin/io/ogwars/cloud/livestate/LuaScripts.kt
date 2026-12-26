@@ -67,7 +67,7 @@ internal object LuaScripts {
     """
 
     /**
-     * KEYS: session, name index, online set. ARGV: expected revision, uuid. Returns 1 if removed; a
+     * KEYS: session, online set, name index if known. ARGV: expected revision, uuid. Returns 1 if removed; a
      * reconnect that replaced the session in between (new revision) is kept. Leaves a name index that
      * now belongs to someone else.
      */
@@ -75,8 +75,8 @@ internal object LuaScripts {
         local rev = redis.call('HGET', KEYS[1], 'rev')
         if not rev or tonumber(rev) ~= tonumber(ARGV[1]) then return 0 end
         redis.call('DEL', KEYS[1])
-        if redis.call('GET', KEYS[2]) == ARGV[2] then redis.call('DEL', KEYS[2]) end
-        redis.call('SREM', KEYS[3], ARGV[2])
+        redis.call('SREM', KEYS[2], ARGV[2])
+        if KEYS[3] and redis.call('GET', KEYS[3]) == ARGV[2] then redis.call('DEL', KEYS[3]) end
         return 1
     """
 

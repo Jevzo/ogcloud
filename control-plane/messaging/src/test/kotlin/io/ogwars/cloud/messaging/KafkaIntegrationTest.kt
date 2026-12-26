@@ -5,6 +5,7 @@ import io.ogwars.cloud.contracts.events.v1.ServerCommand
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.common.OutageDetector
+import com.google.protobuf.InvalidProtocolBufferException
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.ints.shouldBeGreaterThan
@@ -177,22 +178,30 @@ class KafkaIntegrationTest {
     }
 
     @Test
-    fun `topics without a dead-letter topic give up on data that a store refuses`() {
+    fun `topics without a dead-letter topic give up on data that a store refuses or nobody can read`() {
         val attempts = AtomicInteger()
         val processed = LinkedBlockingQueue<String>()
+        val reasons =
+            mapOf(
+                "refused" to DataIntegrityViolationException("invalid byte"),
+                // An IOException by its class, but no outage.
+                "damaged" to InvalidProtocolBufferException("truncated"),
+            )
         listen(KafkaTopics.SCALING_DECIDED, attempts) {
-            if (it.key() == "refused") throw IllegalStateException(DataIntegrityViolationException("invalid byte"))
+            reasons[it.key()]?.let { reason -> throw IllegalStateException(reason) }
             processed.add(it.key())
         }
 
-        // One key's partition may differ from the other's, so both name the same one.
-        listOf("refused", "healthy").forEach {
+        // One key's partition may differ from the other's, so all name the same one.
+        (reasons.keys + "healthy").forEach {
             template.send(ProducerRecord(KafkaTopics.SCALING_DECIDED, 0, it, byteArrayOf())).get()
         }
 
         processed.poll(WAIT_SECONDS, TimeUnit.SECONDS) shouldBe "healthy"
-        attempts.get() shouldBe fastRetry.maxAttempts + 1
-        lostRecords.poll(WAIT_SECONDS, TimeUnit.SECONDS) shouldBe KafkaTopics.SCALING_DECIDED
+        attempts.get() shouldBe reasons.size * fastRetry.maxAttempts + 1
+        repeat(reasons.size) {
+            lostRecords.poll(WAIT_SECONDS, TimeUnit.SECONDS) shouldBe KafkaTopics.SCALING_DECIDED
+        }
     }
 
     @Test
