@@ -1,4 +1,4 @@
-package io.ogwars.cloud.controller.imports
+package io.ogwars.cloud.storage
 
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
@@ -18,7 +18,7 @@ class WrongSizeException(
  * Writes a template's `.tar.gz` (D-0274). Nothing in it depends on when or where it is written, so two controllers that
  * import the same pack store the same bytes.
  */
-class PackArchive(
+class TemplateArchive(
     target: OutputStream,
 ) : Closeable {
     private val tar =
@@ -34,33 +34,49 @@ class PackArchive(
         sizeBytes: Long,
         content: InputStream,
     ) {
-        val entry =
-            TarArchiveEntry(path).apply {
-                size = sizeBytes
-                mode = FILE_MODE
-                setModTime(0L)
-                setIds(0, 0)
-                setNames("", "")
-            }
         content.use {
-            tar.putArchiveEntry(entry)
-            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-            var left = sizeBytes
-            while (true) {
-                val read = it.read(buffer)
-                if (read < 0) break
-                left -= read
-                if (left < 0) throw WrongSizeException(path, sizeBytes)
-                tar.write(buffer, 0, read)
-            }
-            if (left > 0) throw WrongSizeException(path, sizeBytes)
-            tar.closeArchiveEntry()
+            addNext(path, sizeBytes, it)
+            if (it.read() >= 0) throw WrongSizeException(path, sizeBytes)
         }
+    }
+
+    /** Takes the next [sizeBytes] of [content], which stays open for the files after this one. */
+    fun addNext(
+        path: String,
+        sizeBytes: Long,
+        content: InputStream,
+    ) {
+        tar.putArchiveEntry(entry(path, FILE_MODE).apply { size = sizeBytes })
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var left = sizeBytes
+        while (left > 0) {
+            val read = content.read(buffer, 0, minOf(left, buffer.size.toLong()).toInt())
+            if (read < 0) throw WrongSizeException(path, sizeBytes)
+            tar.write(buffer, 0, read)
+            left -= read
+        }
+        tar.closeArchiveEntry()
+    }
+
+    fun addDirectory(path: String) {
+        tar.putArchiveEntry(entry("$path/", DIRECTORY_MODE))
+        tar.closeArchiveEntry()
+    }
+
+    private fun entry(
+        path: String,
+        permissions: Int,
+    ) = TarArchiveEntry(path).apply {
+        mode = permissions
+        setModTime(0L)
+        setIds(0, 0)
+        setNames("", "")
     }
 
     override fun close() = tar.close()
 
     private companion object {
         const val FILE_MODE = 0b110_100_100
+        const val DIRECTORY_MODE = 0b111_101_101
     }
 }

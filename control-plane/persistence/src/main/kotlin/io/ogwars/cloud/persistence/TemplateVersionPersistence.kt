@@ -89,4 +89,23 @@ class JdbcTemplateVersionStore(
         if (active.orElse(false)) throw ConflictException("Promote another version before deleting the active one")
         records.deleteById(id)
     }
+
+    @Transactional
+    override fun <T> exclusively(
+        groupId: GroupId,
+        work: () -> T,
+    ): T {
+        jdbc
+            .sql("select pg_advisory_xact_lock(:kind, hashtext(:group))")
+            .param("kind", TEMPLATES_LOCK)
+            .param("group", groupId.value)
+            .query()
+            .singleRow()
+        return work()
+    }
+
+    private companion object {
+        /** The first half of the lock's two-part key, which no other lock uses; the second one is the group's. */
+        const val TEMPLATES_LOCK = 0x7e3a
+    }
 }

@@ -18,6 +18,8 @@ dependencies {
     testImplementation(project(":integrations:node-core"))
     testImplementation(platform(SpringBootPlugin.BOM_COORDINATES))
     testImplementation("org.testcontainers:testcontainers")
+    // Reads the times of files in stopped containers.
+    testImplementation(libs.commons.compress)
     testImplementation("org.testcontainers:testcontainers-kafka")
     testImplementation("org.apache.kafka:kafka-clients")
     // Kotest's eventually is a suspend function; coroutines already come in through Kotest.

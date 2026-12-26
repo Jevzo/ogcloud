@@ -268,6 +268,14 @@
           "properties": {
             "staticStorageSize": { "$ref": "#/definitions/quantity" },
             "staticStorageClass": { "type": "string" },
+            "staticSaveInterval": {
+              "description": "Such as 30m; 0s for never.",
+              "type": "string",
+              "pattern": "^[0-9]+[smhd]$"
+            },
+            "staticTerminationGracePeriod": {
+              "$ref": "#/definitions/duration"
+            },
             "gamePool": { "$ref": "#/definitions/nodePool" },
             "loaderLogLevel": { "$ref": "#/definitions/logLevel" }
           }

@@ -21,7 +21,6 @@ import io.ogwars.cloud.controller.readmodel.ReadModelMessages
 import io.ogwars.cloud.controller.readmodel.ReadModelSync
 import io.ogwars.cloud.controller.readmodel.RecordingBroadcasts
 import io.ogwars.cloud.controller.readmodel.permissionGroup
-import io.ogwars.cloud.controller.runtime.InMemoryObjectStore
 import io.ogwars.cloud.controller.template.InMemoryTemplateVersionStore
 import io.ogwars.cloud.controller.template.TemplateVersions
 import io.ogwars.cloud.domain.group.GroupId
@@ -32,6 +31,7 @@ import io.ogwars.cloud.domain.npc.Npc
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.GroupStore
+import io.ogwars.cloud.domain.store.InMemoryObjectStore
 import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.livestate.ValkeyKeys
 import io.ogwars.cloud.livestate.ValkeyReadModelStore

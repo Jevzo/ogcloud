@@ -208,12 +208,38 @@ func (f *fakeController) RegisterTemplateVersion(_ context.Context, in *internal
 	return &internalv1.RegisterTemplateVersionResponse{TemplateVersionId: "v-1", Promoted: true}, f.err
 }
 
-// fakePresigner signs nothing; its URLs name the method and key.
-type fakePresigner struct{}
+// fakeObjects holds the names of what is stored and signs nothing; its URLs name the method and key.
+type fakeObjects struct {
+	stored []string
+	err    error
+}
 
-func (fakePresigner) Get(_ context.Context, key string) (string, error) { return "get:" + key, nil }
-func (fakePresigner) Put(_ context.Context, key string, size int64) (string, error) {
+func (*fakeObjects) Get(_ context.Context, key string) (string, error) { return "get:" + key, nil }
+func (*fakeObjects) Put(_ context.Context, key string, size int64) (string, error) {
 	return fmt.Sprintf("put:%s:%d", key, size), nil
+}
+
+func (*fakeObjects) PutNew(_ context.Context, key string, size int64) (string, error) {
+	return fmt.Sprintf("new:%s:%d", key, size), nil
+}
+
+func (f *fakeObjects) Exists(_ context.Context, key string) (bool, error) {
+	return slices.Contains(f.stored, key), f.err
+}
+
+// Page returns one name at a time.
+func (f *fakeObjects) Page(_ context.Context, prefix, after string) ([]string, string, error) {
+	for i, key := range f.stored {
+		name, found := strings.CutPrefix(key, prefix)
+		if !found || name <= after {
+			continue
+		}
+		if i == len(f.stored)-1 {
+			return []string{name}, "", f.err
+		}
+		return []string{name}, name, f.err
+	}
+	return nil, "", f.err
 }
 
 type harness struct {
@@ -221,6 +247,7 @@ type harness struct {
 	client     nodev1.GatewayServiceClient
 	agents     nodev1.TemplateAgentServiceClient
 	controller *fakeController
+	objects    *fakeObjects
 	published  *recorder
 	sessions   *Registry
 	state      *fakeState
@@ -255,7 +282,8 @@ func start(t *testing.T, helloTimeout time.Duration) *harness {
 	clock := func() time.Time { return now }
 	dependencies := testDependencies(state, publisher, clock)
 	controller := &fakeController{}
-	dependencies.Logins, dependencies.Templates, dependencies.Objects = controller, controller, fakePresigner{}
+	objects := &fakeObjects{}
+	dependencies.Logins, dependencies.Templates, dependencies.Objects = controller, controller, objects
 	options := testOptions()
 	options.HelloTimeout = helloTimeout
 	service, err := NewService(dependencies, options)
@@ -280,7 +308,7 @@ func start(t *testing.T, helloTimeout time.Duration) *harness {
 	t.Cleanup(func() { _ = conn.Close() })
 	return &harness{
 		server: server,
-		client: nodev1.NewGatewayServiceClient(conn), agents: nodev1.NewTemplateAgentServiceClient(conn), controller: controller,
+		client: nodev1.NewGatewayServiceClient(conn), agents: nodev1.NewTemplateAgentServiceClient(conn), controller: controller, objects: objects,
 		published: publisher, sessions: dependencies.Sessions, state: state,
 		metrics: dependencies.Metrics, router: router, now: &now,
 	}

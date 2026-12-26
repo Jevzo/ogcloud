@@ -11,6 +11,7 @@ import io.ogwars.cloud.node.client.SessionListener
 import io.ogwars.cloud.node.core.state.Backend
 import io.ogwars.cloud.text.RichText
 import io.mockk.every
+import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.slot
 import java.util.UUID
@@ -75,6 +76,7 @@ class ManualScheduler {
                 tasks += task.captured
                 mockk<ScheduledFuture<*>>(relaxed = true)
             }
+            justRun { shutdown() }
         }
 
     fun runAll() = tasks.forEach(Runnable::run)
@@ -162,11 +164,35 @@ class FakeProxyPlatform :
     }
 }
 
+class FakeWorld(
+    override var autoSave: Boolean,
+) : ServerWorld
+
 class FakeServerPlatform :
     FakePlatform(),
     ServerPlatform {
     val npcUpdates = mutableListOf<NpcUpdated>()
     var welcomes = 0
+    val loadedWorlds = mutableListOf<FakeWorld>()
+    val serverTasks = ArrayDeque<() -> Unit>()
+    var worldsWritten = 0
+    var writing: () -> Unit = {}
+
+    /** The server thread's next tick. */
+    fun tick() {
+        while (serverTasks.isNotEmpty()) serverTasks.removeFirst()()
+    }
+
+    override fun onServerThread(task: () -> Unit) {
+        serverTasks += task
+    }
+
+    override fun worlds(): List<ServerWorld> = loadedWorlds.toList()
+
+    override fun writeWorlds() {
+        worldsWritten++
+        writing()
+    }
 
     override fun npcChanged(update: NpcUpdated) {
         npcUpdates += update

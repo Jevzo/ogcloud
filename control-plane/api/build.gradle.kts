@@ -19,6 +19,8 @@ dependencies {
     // springdoc reads Kotlin nullability through it to mark required fields (D-0096, D-0259).
     runtimeOnly("tools.jackson.module:jackson-module-kotlin")
 
+    // Reads the archives made of servers' saves.
+    testImplementation(libs.commons.compress)
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-starter-security-test")
     // Headless Chromium for the login journey, passkeys included (D-0099).

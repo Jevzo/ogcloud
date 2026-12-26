@@ -748,7 +748,10 @@ export function templatesOf(groupId: string): TemplateVersionView[] {
       ),
     sizeBytes: 182_000_000 + n * 7_300_000,
     source,
-    createdBy: source === "PUSH" ? "system:template-agent" : "user:mira",
+    createdBy:
+      source === "PUSH" || source === "BACKGROUND"
+        ? "system:template-agent"
+        : "user:mira",
     createdAt: minutesAgo(minutes),
     active,
   });
@@ -756,6 +759,13 @@ export function templatesOf(groupId: string): TemplateVersionView[] {
     return [
       { ...version(5, 2, "IMPORT", false), id: importedPack.id },
       version(4, 60 * 24 * 3, "UPLOAD", true),
+    ];
+  if (groupId === "smp")
+    return [
+      version(4, 12, "BACKGROUND", true),
+      version(3, 60 * 9, "PUSH", false),
+      version(2, 60 * 33, "PUSH", false),
+      version(1, 60 * 24 * 9, "UPLOAD", false),
     ];
   return [
     version(3, 45, "PUSH", true),

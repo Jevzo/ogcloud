@@ -1,5 +1,6 @@
 package io.ogwars.cloud.domain.retention
 
+import io.ogwars.cloud.domain.template.TemplateSource
 import io.ogwars.cloud.domain.template.TemplateVersion
 import java.time.Duration
 import java.time.Instant
@@ -32,15 +33,21 @@ data class RetentionSettings(
 class RetentionPolicy(
     private val settings: RetentionSettings = RetentionSettings(),
 ) {
-    /** Keeps the active version plus the newest [RetentionSettings.templateVersionsToKeep] others. */
+    /**
+     * Keeps the active version, the newest [RetentionSettings.templateVersionsToKeep] others, and the newest of the
+     * saves nobody asked for, which come every half hour and would push out all others (D-0323).
+     */
     fun templateVersionsToDelete(
         versions: List<TemplateVersion>,
         activeVersionId: UUID?,
-    ): List<TemplateVersion> =
-        versions
-            .filter { it.id != activeVersionId }
-            .sortedByDescending(TemplateVersion::createdAt)
-            .drop(settings.templateVersionsToKeep)
+    ): List<TemplateVersion> {
+        val (background, others) =
+            versions
+                .sortedByDescending(TemplateVersion::createdAt)
+                .partition { it.source == TemplateSource.BACKGROUND }
+        return background.drop(1).filter { it.id != activeVersionId } +
+            others.filter { it.id != activeVersionId }.drop(settings.templateVersionsToKeep)
+    }
 
     /** The instant before which records of [kind] are deleted. */
     fun cutoff(

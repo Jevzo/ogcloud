@@ -30,9 +30,11 @@ import (
 )
 
 const (
-	component = "template-loader"
-	// The controller ends a server that prepares for too long much earlier, and that is no crash of the server's (D-0324).
-	loadTimeout = time.Hour
+	component  = "template-loader"
+	proxyGroup = "PROXY"
+	// A world whose volume was lost may take hours. The controller ends other servers that prepare for too long much
+	// earlier, and that is no crash of the server's (D-0324).
+	loadTimeout = 6 * time.Hour
 	dataDir     = "/data"
 	// Only for an agent whose controller does not say yet: below the grace period all of them had then.
 	pushTimeout     = 80 * time.Second
@@ -67,6 +69,8 @@ func run(args []string) error {
 	profileID := env.String(podenv.ProfileId, "")
 	pushOnShutdown := env.Bool(podenv.PushOnShutdown, false)
 	shutdownTimeout := env.Duration(podenv.PushTimeout, pushTimeout)
+	saveInterval := env.Duration(podenv.SaveInterval, 0)
+	groupType := env.String(podenv.GroupType, "")
 	if err := env.Err(); err != nil {
 		return err
 	}
@@ -97,10 +101,10 @@ func run(args []string) error {
 		return loader.Run(ctx)
 	}
 	agent := &templateloader.Agent{
-		Gateway: nodev1.NewGatewayServiceClient(gateway), Uploads: nodev1.NewTemplateAgentServiceClient(gateway),
-		HTTP: http.DefaultClient, Data: data, TmpDir: os.TempDir(), PushOnShutdown: pushOnShutdown,
-		ShutdownTimeout: shutdownTimeout, Version: version, Logger: logger.With(slog.Bool("pushOnShutdown", pushOnShutdown)),
-		Pause: templateloader.Sleep,
+		Gateway: nodev1.NewGatewayServiceClient(gateway), Saves: nodev1.NewTemplateAgentServiceClient(gateway),
+		HTTP: http.DefaultClient, Data: data, HoldServer: groupType != proxyGroup, PushOnShutdown: pushOnShutdown,
+		ShutdownTimeout: shutdownTimeout, SaveInterval: saveInterval, Version: version,
+		Logger: logger.With(slog.Bool("pushOnShutdown", pushOnShutdown)), Pause: templateloader.Sleep, Now: time.Now,
 	}
 	return agent.Run(ctx)
 }

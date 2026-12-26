@@ -1,6 +1,6 @@
 {{- /*
-The template archives' copy (D-0166): every hour, `backup templates` copies new archives
-from the data bucket into the backup target and prunes copies of deleted ones after retention.backups (D-0043).
+The templates' copy (D-0166): every hour, `backup templates` copies new versions from the data bucket into the backup
+target and prunes copies of deleted ones after retention.backups (D-0043); of background saves it keeps the newest.
 */}}
 {{- if .Values.backup.enabled }}
 {{- if not (regexMatch "^[0-9]+d$" .Values.retention.backups) }}

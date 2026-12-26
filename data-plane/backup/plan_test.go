@@ -1,86 +1,112 @@
 package backup
 
 import (
-	"errors"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 )
 
-func TestPlanBackup(t *testing.T) {
+func TestMissingAreTheVersionsNotCopiedYet(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		from, to []Object
+		want     []string
+	}{
+		{"an empty target lacks everything", []Object{{Key: "templates/b", Size: 2}, {Key: "templates/a", Size: 1}}, nil,
+			[]string{"templates/a", "templates/b"}},
+		{"a copy is not made twice", []Object{{Key: "templates/a", Size: 1}, {Key: "templates/b", Size: 1}},
+			[]Object{{Key: "templates/a", Size: 1}, {Key: "templates/c", Size: 1}}, []string{"templates/b"}},
+		{"a copy of another size is made again", []Object{{Key: "templates/a", Size: 2}}, []Object{{Key: "templates/a", Size: 1}},
+			[]string{"templates/a"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := Missing(test.from, test.to); !slices.Equal(got, test.want) {
+				t.Errorf("Missing = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestPlanPrune(t *testing.T) {
 	now := time.Date(2026, 11, 9, 3, 30, 0, 0, time.UTC)
 	retention := 14 * 24 * time.Hour
 	old := now.Add(-15 * 24 * time.Hour)
 	recent := now.Add(-time.Hour)
-	tests := []struct {
+	const a, b, c, z = "templates/smp/a", "templates/smp/b", "templates/smp/c", "templates/smp/z"
+	const other = "templates/lobby/a"
+	at := func(modified time.Time, keys ...string) []Object {
+		objects := make([]Object, 0, len(keys))
+		for _, key := range keys {
+			objects = append(objects, Object{key, 1, modified})
+		}
+		return objects
+	}
+	for _, test := range []struct {
 		name                  string
 		source, target, marks []Object
+		background            []string
 		want                  Plan
 	}{
-		{"an empty target gets everything", []Object{{"templates/b", 2, recent}, {"templates/a", 1, recent}}, nil, nil,
-			Plan{Copy: []string{"templates/a", "templates/b"}}},
-		{"copied archives are left alone", []Object{{"templates/a", 1, recent}}, []Object{{"templates/a", 1, old}}, nil,
-			Plan{}},
-		{"a copy of another size is copied again", []Object{{"templates/a", 2, recent}}, []Object{{"templates/a", 1, recent}}, nil,
-			Plan{Copy: []string{"templates/a"}}},
-		{"an old copy whose source just went is marked, not pruned",
-			[]Object{{"templates/a", 1, recent}}, []Object{{"templates/a", 1, old}, {"templates/b", 1, old}}, nil,
-			Plan{Mark: []string{"templates/b"}}},
-		{"a copy stays while its mark is within retention",
-			[]Object{{"templates/a", 1, recent}}, []Object{{"templates/a", 1, old}, {"templates/b", 1, old}},
-			[]Object{{"templates/b", 0, recent}},
-			Plan{}},
-		{"a copy goes with its mark once the mark is past retention",
-			[]Object{{"templates/a", 1, recent}}, []Object{{"templates/a", 1, old}, {"templates/c", 1, old}, {"templates/b", 1, old}},
-			[]Object{{"templates/c", 0, old}, {"templates/b", 0, old}},
-			Plan{Prune: []string{"templates/b", "templates/c"}}},
-		{"a mark is dropped when its source comes back",
-			[]Object{{"templates/a", 1, recent}}, []Object{{"templates/a", 1, old}}, []Object{{"templates/a", 0, old}},
-			Plan{Unmark: []string{"templates/a"}}},
-		{"a mark without its copy is dropped",
-			[]Object{{"templates/a", 1, recent}}, []Object{{"templates/a", 1, old}}, []Object{{"templates/z", 0, old}},
-			Plan{Unmark: []string{"templates/z"}}},
-	}
-	for _, test := range tests {
+		{"copies with a source are left alone", at(recent, a), at(old, a), nil, nil, Plan{}},
+		{"an old copy whose source just went is marked, not pruned", at(recent, a), at(old, a, b), nil, nil,
+			Plan{Mark: []string{b}}},
+		{"a copy stays while its mark is within retention", at(recent, a), at(old, a, b), at(recent, b), nil, Plan{}},
+		{"a copy goes once its mark is past retention", at(recent, a), at(old, a, c, b), at(old, c, b), nil,
+			Plan{Prune: []string{b, c}}},
+		{"a mark is dropped when its source comes back", at(recent, a), at(old, a), at(old, a), nil,
+			Plan{Unmark: []string{a}}},
+		{"a mark without its copy is dropped", at(recent, a), at(old, a), at(old, z), nil, Plan{Unmark: []string{z}}},
+		{"a background save goes as soon as a newer one is copied", at(recent, c), at(recent, a, b, c), at(recent, a),
+			[]string{a, c}, Plan{Mark: []string{b}, Prune: []string{a}}},
+		{"a group's last background save stays for the retention", at(recent, c), at(recent, a, b, c, other), nil,
+			[]string{a, b, other}, Plan{Mark: []string{other, b}, Prune: []string{a}}},
+	} {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := PlanBackup(test.source, test.target, test.marks, now, retention)
-			if err != nil {
-				t.Fatalf("PlanBackup: %v", err)
-			}
+			got := PlanPrune(test.source, test.target, test.marks, setOf(test.background), now, retention)
 			if !reflect.DeepEqual(got, test.want) {
-				t.Errorf("PlanBackup = %+v, want %+v", got, test.want)
+				t.Errorf("PlanPrune = %+v, want %+v", got, test.want)
 			}
 		})
 	}
 }
 
 // An emptied or lost data bucket is what backups exist for, so it must never prune them (D-0186).
-func TestPlanBackupRefusesASourceWithoutAnyCopiedArchive(t *testing.T) {
-	now := time.Date(2026, 11, 9, 3, 30, 0, 0, time.UTC)
-	old := now.Add(-30 * 24 * time.Hour)
-	copies := []Object{{"templates/a", 1, old}, {"templates/b", 1, old}}
-	marks := []Object{{"templates/a", 0, old}, {"templates/b", 0, old}}
-	for name, test := range map[string]struct {
-		source []Object
-		want   Plan
+func TestASourceIsLostWithoutAnyCopiedVersion(t *testing.T) {
+	objects := func(keys ...string) []Object {
+		var listed []Object
+		for _, key := range keys {
+			listed = append(listed, Object{Key: key})
+		}
+		return listed
+	}
+	for _, test := range []struct {
+		name           string
+		source, copies []Object
+		background     []string
+		want           bool
 	}{
-		"an empty source": {nil, Plan{}},
-		// Every template may have been replaced between two runs, and the new ones need a copy too (D-0298).
-		"a source of other objects": {[]Object{{"templates/x", 1, now}}, Plan{Copy: []string{"templates/x"}}},
+		{"nothing copied yet", nil, nil, nil, false},
+		{"one of the copies has its source", objects("a", "c"), objects("a", "b"), nil, false},
+		{"an empty source", nil, objects("a", "b"), nil, true},
+		// Every template may have been replaced between two runs, and nobody can tell (D-0298).
+		{"only other versions", objects("c"), objects("a", "b"), nil, true},
+		{"an empty source of background saves", nil, objects("a"), []string{"a"}, true},
+		{"a background save replaced by the next one", objects("c"), objects("a", "b"), []string{"a", "b"}, false},
+		{"a stop's save gone with the background ones", objects("c"), objects("a", "b"), []string{"b"}, true},
 	} {
-		t.Run(name, func(t *testing.T) {
-			plan, err := PlanBackup(test.source, copies, marks, now, 14*24*time.Hour)
-			if !errors.Is(err, ErrSourceLost) || !reflect.DeepEqual(plan, test.want) {
-				t.Errorf("PlanBackup = %+v, %v; want %+v and ErrSourceLost", plan, err, test.want)
+		t.Run(test.name, func(t *testing.T) {
+			if got := sourceLost(test.source, test.copies, setOf(test.background)); got != test.want {
+				t.Errorf("sourceLost = %v, want %v", got, test.want)
 			}
 		})
 	}
 }
 
-func TestRestoreCopiesOnlyWhatIsMissing(t *testing.T) {
-	backup := []Object{{Key: "templates/a", Size: 1}, {Key: "templates/b", Size: 1}}
-	data := []Object{{Key: "templates/a", Size: 1}, {Key: "templates/c", Size: 1}}
-	if got := PlanRestore(backup, data); !reflect.DeepEqual(got, Plan{Copy: []string{"templates/b"}}) {
-		t.Errorf("PlanRestore = %+v", got)
+func setOf(keys []string) map[string]bool {
+	set := map[string]bool{}
+	for _, key := range keys {
+		set[key] = true
 	}
+	return set
 }

@@ -6,6 +6,7 @@ package templateloader
 import (
 	"archive/tar"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -16,6 +17,7 @@ import (
 	"os"
 	"path"
 
+	"github.com/jevzo/ogcloud/data-plane/pkg/parallel"
 	"github.com/jevzo/ogcloud/data-plane/pkg/templateobjects"
 )
 
@@ -124,19 +126,63 @@ func replaceFile(root *os.Root, name string, content io.Reader) error {
 	return nil
 }
 
+// syncFiles returns once every file in root is on the disk.
+func syncFiles(ctx context.Context, root *os.Root) error {
+	var files []string
+	err := fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
+		if err == nil && entry.Type().IsRegular() {
+			files = append(files, name)
+		}
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("list data: %w", err)
+	}
+	return parallel.Each(ctx, transfers, len(files), func(_ context.Context, i int) error {
+		file, err := root.Open(files[i])
+		if err != nil {
+			return fmt.Errorf("sync %s: %w", files[i], err)
+		}
+		if err := errors.Join(file.Sync(), file.Close()); err != nil {
+			return fmt.Errorf("sync %s: %w", files[i], err)
+		}
+		return nil
+	})
+}
+
 // wipe removes everything in root, OgCloud's own state first: what an interrupted wipe leaves is nobody's data.
 func wipe(root *os.Root) error {
-	if err := root.RemoveAll(stateDir); err != nil {
-		return fmt.Errorf("remove %s: %w", stateDir, err)
+	if err := removeAll(root, stateDir); err != nil {
+		return err
 	}
 	entries, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
 		return fmt.Errorf("list data: %w", err)
 	}
 	for _, entry := range entries {
-		if err := root.RemoveAll(entry.Name()); err != nil {
-			return fmt.Errorf("remove %s: %w", entry.Name(), err)
+		if err := removeAll(root, entry.Name()); err != nil {
+			return err
 		}
+	}
+	return nil
+}
+
+// removeAll removes name with everything in it, also in directories that a plugin closed.
+func removeAll(root *os.Root, name string) error {
+	err := root.RemoveAll(name)
+	if errors.Is(err, fs.ErrPermission) {
+		err = fs.WalkDir(root.FS(), name, func(name string, entry fs.DirEntry, err error) error {
+			if err != nil || !entry.IsDir() {
+				return err
+			}
+			return root.Chmod(name, dirMode) //nolint:wrapcheck // named below.
+		})
+		if err == nil {
+			err = root.RemoveAll(name)
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("remove %s: %w", name, err)
 	}
 	return nil
 }

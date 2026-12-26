@@ -17,6 +17,8 @@ containers:
       - name: OGCLOUD_BACKUP_RESTORED_AS
         value: {{ .root.Values.backup.serverName | quote }}
       {{- end }}
+      - name: GOMEMLIMIT
+        value: {{ include "ogcloud.goMemoryLimit" .root.Values.backup.templates.resources.limits.memory | quote }}
       - name: OGCLOUD_BACKUP_RETENTION_DAYS
         value: {{ trimSuffix "d" .root.Values.retention.backups | quote }}
       {{- $variables := dict "logLevel" "OGCLOUD_LOG_LEVEL" "timeout" "OGCLOUD_BACKUP_TIMEOUT" }}

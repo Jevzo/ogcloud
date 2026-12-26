@@ -1,6 +1,7 @@
 package io.ogwars.cloud.controller.jobs
 
 import io.ogwars.cloud.controller.config.LifecycleProperties
+import io.ogwars.cloud.controller.config.PodProperties
 import io.ogwars.cloud.controller.lifecycle.LifecycleService
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
@@ -58,6 +59,7 @@ class RollingRestart(
     private val lifecycle: LifecycleService,
     private val ids: IdGenerator,
     private val properties: LifecycleProperties,
+    private val pods: PodProperties,
     private val clock: Clock,
 ) {
     fun step(
@@ -149,15 +151,20 @@ class RollingRestart(
             val pending = state.list(NEW)
             val paused = pending.filter { failures.isPaused(GroupId(groupOf(it))) }
             if (paused.isNotEmpty()) return giveUp(paused, "did not start: they keep failing, so the group is paused")
-            val gone = pending.filter { servers.get(idOf(it)) == null }
+            val records = pending.associateWith { servers.get(idOf(it))?.value }
+            val gone = pending.filter { records[it] == null }
             if (gone.isNotEmpty()) return giveUp(gone, "did not start: they ended before they ran")
-            val starting = pending.filterNot { servers.get(idOf(it))?.value?.let(::hasRun) == true }
+            val starting = pending.filterNot { records[it]?.let(::hasRun) == true }
             // What ran once did start, however soon it ends again.
             val left = state + (NEW to starting.joinedList())
             if (starting.isEmpty()) return advance(left, WAIT_NEW, "$label: replacements running")
-            val limit = properties.timeouts.untilRunning
+            val message = "$label: waiting for ${counted(starting.size, "replacement")}"
+            if (starting.any { records[it]?.let(::mayLoad) == true }) {
+                return running(left + (SINCE to clock.millis().toString()), message)
+            }
+            val limit = properties.timeouts.untilRunning + savingTime(starting)
             if (waited() > limit) return giveUp(starting, "did not start within ${limit.inWords()}")
-            return running(left, "$label: waiting for ${counted(starting.size, "replacement")}")
+            return running(left, message)
         }
 
         fun stopOld(): RollResult {
@@ -175,7 +182,7 @@ class RollingRestart(
             if (remaining.isEmpty()) return advance(state, WAIT_OLD, "$label: old servers replaced")
             // A Valkey failover may have lost the stop.
             stopEach(remaining.filter { it.state == ServerState.RUNNING }.map { it.id })
-            val limit = if (options.graceful) GRACEFUL_STOP_TIMEOUT else STOP_TIMEOUT
+            val limit = if (options.graceful) GRACEFUL_STOP_TIMEOUT else STOP_TIMEOUT + savingTime(state.list(BATCH))
             if (waited() > limit) {
                 return giveUp(
                     remaining.map { entry(it.groupId.value, it.id) },
@@ -184,6 +191,18 @@ class RollingRestart(
             }
             return running(state, "$label: waiting for ${counted(remaining.size, "old server")} to stop")
         }
+
+        /** An old STATIC server saves its world before it is gone, and its successor waits for the volume until then. */
+        private fun savingTime(entries: List<String>): Duration =
+            if (entries.any { groups.find(GroupId(groupOf(it)))?.value?.type == GroupType.STATIC }) {
+                pods.staticTerminationGracePeriod
+            } else {
+                Duration.ZERO
+            }
+
+        /** Fetching a large world may take hours, and the deadline sweeper ends a server that does not (D-0323). */
+        private fun mayLoad(server: Server) =
+            server.state == ServerState.PREPARING && server.groupType == GroupType.STATIC
 
         private fun hasRun(server: Server) = server.state == ServerState.RUNNING || server.lastHeartbeatAt != null
 

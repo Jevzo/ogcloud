@@ -4,7 +4,7 @@ import { join } from "node:path";
 import {
   type Call,
   type GroupView,
-  getTemplateDownloadUrl,
+  groupDelete,
   groupList,
   networkGet,
   npcCreate,
@@ -18,6 +18,7 @@ import {
   rankSet,
   roleCreate,
   roleList,
+  serverKill,
   setupStatus,
   type TemplateVersionView,
   templateList,
@@ -31,18 +32,31 @@ import { join as joinAs, leave } from "./bots.ts";
 import { differences } from "./differences.ts";
 import { signIn } from "./login.ts";
 import { OVERWORLD } from "./npcs.ts";
-import { awaitRunningGroups, GROUPS } from "./seed.ts";
-import { onlinePlayer, type Suite, suite } from "./suite.ts";
+import { awaitFinishedJobs, awaitRunningGroups, GROUPS } from "./seed.ts";
+import { onlinePlayer, runningServer, type Suite, suite } from "./suite.ts";
 import { tarGz } from "./tar.ts";
 import { eventually } from "./wait.ts";
+import {
+  awaitRegularSave,
+  createWorld,
+  downloadTemplate,
+  onServer,
+  PLAYED_FILE,
+  serversOf,
+  startWorld,
+  stopWorld,
+  worldGone,
+} from "./worlds.ts";
 
-// The restore drill: `snapshot` records what a backup must bring back, `verify` checks it, as after an upgrade.
-// `outrun` gives the lobby a template too late for the templates' copy but not for the database's, `regret` changes
+// The restore drill: `snapshot` records what a backup must bring back, `verify` checks it, as after an upgrade. `lose`
+// ends the drill's STATIC server, whose world only its last regular save holds from then on (D-0323). `outrun` gives the lobby a template too late for the templates' copy but not for the database's, `regret` changes
 // what a restore to an earlier time leaves out, `settle` waits until the lobby is back on the older template (D-0336).
 
 type Templates = Readonly<Record<string, readonly TemplateVersionView[]>>;
 
 interface Snapshot {
+  /** The STATIC server that ran while the snapshot was taken. */
+  readonly worldServer: string;
   /** Each group's template versions, which must come back with the same ids and contents. */
   readonly templates: Templates;
   /** What the network's owner set up, as the API shows it. */
@@ -54,6 +68,8 @@ const FILE = "restore.json";
 /** One of each kind of thing the seed makes none of. */
 const DRILL = "drill";
 const DRILL_PLAYER = "DrillPlayer";
+const DRILL_WORLD = "drill-world";
+const PLAYED = "Played before the snapshot.";
 /** Far from where the scenarios' players stand. */
 const DRILL_NPC_AT = 10_000;
 
@@ -70,7 +86,15 @@ async function snapshot(suite: Suite): Promise<void> {
   if (seeded === undefined) throw new Error("The lobby has no template");
   await promote(api, seeded);
   await setUp(suite);
-  const taken = await read(api);
+  await createWorld(api, DRILL_WORLD);
+  const worldServer = await startWorld(api, DRILL_WORLD);
+  await onServer(
+    target,
+    DRILL_WORLD,
+    worldServer,
+    `printf %s '${PLAYED}' > ${PLAYED_FILE}`,
+  );
+  const taken: Snapshot = { ...(await read(api)), worldServer };
   await writeFile(
     join(target.stateDir, FILE),
     `${JSON.stringify(taken, null, 2)}\n`,
@@ -165,6 +189,15 @@ async function setUp({ api, target, state }: Suite): Promise<void> {
   );
 }
 
+async function lose({ api }: Suite): Promise<void> {
+  const [server] = await serversOf(api, DRILL_WORLD);
+  if (server === undefined) throw new Error(`${DRILL_WORLD} runs no server`);
+  await awaitRegularSave(api, DRILL_WORLD, PLAYED);
+  expectStatus(await serverKill(server.id, api), 202, "Killing the server");
+  await worldGone(api, DRILL_WORLD, server.id);
+  console.log("Killed the STATIC server after a regular save");
+}
+
 async function outrun({ api }: Suite): Promise<void> {
   const archive = tarGz({ "ogcloud-e2e.txt": "Newer than the last copy.\n" });
   const newer = expectStatus(
@@ -214,7 +247,8 @@ async function promote(api: Call, version: TemplateVersionView): Promise<void> {
   );
 }
 
-async function verify({ api, target, state }: Suite): Promise<void> {
+async function verify(suite: Suite): Promise<void> {
+  const { api, target, state } = suite;
   const expected = JSON.parse(
     await readFile(join(target.stateDir, FILE), "utf8"),
   ) as Snapshot;
@@ -243,13 +277,46 @@ async function verify({ api, target, state }: Suite): Promise<void> {
     }
   }
   await awaitRunningGroups(api, Object.keys(expected.templates));
+  await expectWorld(suite, expected.worldServer);
   console.log("Everything the snapshot holds is back");
 }
 
-async function read(api: Call): Promise<Snapshot> {
+/** The STATIC group's world is there on a server that is not [before], whose agent may be the last release's. */
+async function expectWorld(
+  { api, target }: Suite,
+  before: string,
+): Promise<void> {
+  // An upgrade's rollout may be replacing the server already.
+  await awaitFinishedJobs(api);
+  const servers = await serversOf(api, DRILL_WORLD);
+  if (servers.some(({ id }) => id === before)) {
+    await stopWorld(api, DRILL_WORLD, before);
+  }
+  const server = servers.some(({ id }) => id !== before)
+    ? await runningServer(api, DRILL_WORLD)
+    : await startWorld(api, DRILL_WORLD);
+  const found = await onServer(
+    target,
+    DRILL_WORLD,
+    server,
+    `cat ${PLAYED_FILE}`,
+  );
+  if (found !== PLAYED) {
+    throw new Error(`${DRILL_WORLD}'s file says "${found}", not "${PLAYED}"`);
+  }
+  // Its server would take room from the scenarios'.
+  expectStatus(
+    await groupDelete(DRILL_WORLD, api),
+    202,
+    "Deleting the drill's STATIC group",
+  );
+}
+
+async function read(api: Call): Promise<Omit<Snapshot, "worldServer">> {
   const groups = expectStatus(await groupList(api), 200, "Listing the groups");
   const templates: Record<string, readonly TemplateVersionView[]> = {};
-  for (const { id } of groups) {
+  // A STATIC group's versions change while its server runs; `expectWorld` looks at what they hold.
+  for (const { id } of groups.filter(({ type }) => type !== "STATIC")) {
     templates[id] = expectStatus(
       await templateList(id, api),
       200,
@@ -295,24 +362,13 @@ function profileRenamed(group: GroupView): GroupView {
     : group;
 }
 
-// The generated client reads bodies as text, so the archive is fetched through the call's own fetch.
 async function expectContent(
   api: Call,
   group: string,
   version: TemplateVersionView,
 ): Promise<void> {
-  const send = api.fetch ?? fetch;
-  const response = await send(
-    `${api.origin}${getTemplateDownloadUrl(group, version.id)}`,
-    {},
-  );
-  if (response.status !== 200) {
-    throw new Error(
-      `Downloading ${group}'s template ${version.id}: the API answered ${response.status}`,
-    );
-  }
   const sha256 = createHash("sha256")
-    .update(new Uint8Array(await response.arrayBuffer()))
+    .update(await downloadTemplate(api, group, version.id))
     .digest("hex");
   if (sha256 !== version.sha256) {
     throw new Error(
@@ -321,7 +377,7 @@ async function expectContent(
   }
 }
 
-const COMMANDS = { snapshot, outrun, regret, settle, verify } as const;
+const COMMANDS = { snapshot, lose, outrun, regret, settle, verify } as const;
 
 if (import.meta.main) {
   const command = Object.keys(COMMANDS).find(

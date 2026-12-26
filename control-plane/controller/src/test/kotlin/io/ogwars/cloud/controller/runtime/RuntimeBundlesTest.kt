@@ -13,6 +13,7 @@ import io.ogwars.cloud.domain.job.JobKinds
 import io.ogwars.cloud.domain.job.JobState
 import io.ogwars.cloud.domain.runtime.Platform
 import io.ogwars.cloud.domain.runtime.RuntimeProfiles
+import io.ogwars.cloud.domain.store.InMemoryObjectStore
 import io.ogwars.cloud.domain.store.JobStore
 import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.livestate.ValkeyReadModelStore

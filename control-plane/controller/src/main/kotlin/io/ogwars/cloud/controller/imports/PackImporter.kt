@@ -21,6 +21,8 @@ import io.ogwars.cloud.domain.template.PackKeys
 import io.ogwars.cloud.domain.template.TemplateKeys
 import io.ogwars.cloud.domain.template.TemplateSource
 import io.ogwars.cloud.domain.template.TemplateVersion
+import io.ogwars.cloud.storage.TemplateArchive
+import io.ogwars.cloud.storage.WrongSizeException
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import java.io.EOFException
@@ -157,7 +159,7 @@ class PackImporter(
         report: (ImportProgress) -> Unit,
     ) {
         var left = maxBytes
-        PackArchive(Files.newOutputStream(target).buffered()).use { archive ->
+        TemplateArchive(Files.newOutputStream(target).buffered()).use { archive ->
             plan.files.entries.forEachIndexed { done, (path, source) ->
                 if (Thread.interrupted()) throw InterruptedException("Stopped before $path")
                 report(ImportProgress(done, plan.files.size, "Adding $path"))
@@ -180,7 +182,7 @@ class PackImporter(
     }
 
     private fun addEntry(
-        archive: PackArchive,
+        archive: TemplateArchive,
         path: String,
         zip: ZipFile,
         name: String,

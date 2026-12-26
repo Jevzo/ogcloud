@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"math"
 	"net/http"
 	"os"
 	"path"
@@ -39,6 +40,7 @@ const (
 // AssetSource is the gateway's template agent service.
 type AssetSource interface {
 	GetPodAssets(ctx context.Context, in *nodev1.GetPodAssetsRequest, opts ...grpc.CallOption) (*nodev1.GetPodAssetsResponse, error)
+	GetTemplatePartDownloads(ctx context.Context, in *nodev1.GetTemplatePartDownloadsRequest, opts ...grpc.CallOption) (*nodev1.GetTemplatePartDownloadsResponse, error)
 }
 
 // Loader fills the data directory before the server starts.
@@ -69,15 +71,18 @@ func Sleep(ctx context.Context, wait time.Duration) error {
 // Run loads until it succeeds, fails for good, or ctx ends; the pod does not restart a failed init
 // container, so transient failures are retried here.
 func (l *Loader) Run(ctx context.Context) error {
-	return retry(ctx, l.Logger, l.Pause, l.load)
+	return retry(ctx, l.Logger, l.Pause, forever, l.load)
 }
 
-// retry runs step until it succeeds, fails for good, or pause ends it.
-func retry(ctx context.Context, logger *slog.Logger, pause Pause, step func(context.Context) error) error {
+// forever tries again until it works or the time is over.
+const forever = math.MaxInt
+
+// retry runs step until it succeeds, fails for good or for the last of its tries, or pause ends it.
+func retry(ctx context.Context, logger *slog.Logger, pause Pause, tries int, step func(context.Context) error) error {
 	wait := firstRetry
-	for {
+	for try := 1; ; try++ {
 		err := step(ctx)
-		if err == nil || permanent(err) {
+		if err == nil || permanent(err) || try == tries {
 			return err
 		}
 		logger.Warn("failed, trying again", "error", err, "in", wait)
@@ -98,7 +103,7 @@ func (l *Loader) load(ctx context.Context) error {
 		return err
 	}
 	if template := assets.GetTemplate(); template != nil {
-		replaced, err := l.template(ctx, template)
+		replaced, err := l.template(ctx, template, assets.GetTemplateInParts())
 		if err != nil {
 			return err
 		}
@@ -171,9 +176,9 @@ func permanent(err error) bool {
 	}
 }
 
-// template extracts the group's template and reports whether it did. A data directory that already holds it stays, as a
-// STATIC volume does after a restart; another template replaces everything (D-0119), but never unsaved play (D-0320).
-func (l *Loader) template(ctx context.Context, template *nodev1.Download) (bool, error) {
+// template puts the group's template in place and reports whether it did. A data directory that already holds it stays,
+// as a STATIC volume does after a restart; another template replaces everything (D-0119), but never unsaved play (D-0320).
+func (l *Loader) template(ctx context.Context, template *nodev1.Download, inParts bool) (bool, error) {
 	if current, err := l.Data.ReadFile(templateMarker); err == nil && strings.TrimSpace(string(current)) == template.GetSha256() {
 		l.Logger.Info("the data directory already holds the template", "sha256", template.GetSha256())
 		return false, nil
@@ -189,6 +194,12 @@ func (l *Loader) template(ctx context.Context, template *nodev1.Download) (bool,
 			"sha256", template.GetSha256())
 		return false, nil
 	}
+	if inParts {
+		if err := l.fillWithParts(ctx, template); err != nil {
+			return false, err
+		}
+		return true, l.inPlace(ctx, template)
+	}
 	if err := wipe(l.Data); err != nil {
 		return false, err
 	}
@@ -198,7 +209,16 @@ func (l *Loader) template(ctx context.Context, template *nodev1.Download) (bool,
 		return false, errors.Join(fmt.Errorf("template: %w", err), wipe(l.Data))
 	}
 	l.Logger.Info("template extracted", "sha256", template.GetSha256(), "bytes", template.GetSizeBytes())
-	return true, writeState(l.Data, templateMarker, template.GetSha256())
+	return true, l.inPlace(ctx, template)
+}
+
+// inPlace marks the volume as holding template, once its files are on the disk: after a power cut the mark could be there
+// without them.
+func (l *Loader) inPlace(ctx context.Context, template *nodev1.Download) error {
+	if err := syncFiles(ctx, l.Data); err != nil {
+		return err
+	}
+	return writeState(l.Data, templateMarker, template.GetSha256())
 }
 
 // holdsUnsavedPlay reports whether a server ran on this volume since its last push. The bundle list is the last thing a

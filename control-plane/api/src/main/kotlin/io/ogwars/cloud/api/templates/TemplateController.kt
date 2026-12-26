@@ -4,6 +4,7 @@ import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.audit.NotAudited
 import io.ogwars.cloud.api.web.Anonymous
+import io.ogwars.cloud.api.web.DownloadFailedException
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.api.web.Ticket
 import io.ogwars.cloud.api.web.Tickets
@@ -35,8 +36,11 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody as ApiRequestBody
 
 data class TemplateVersionView(
     val id: UUID,
+    /** Of the archive, or of the list of its parts when a server saved it. */
     val sha256: String,
+    /** The archive's size, or that of the files a server saved. */
     val sizeBytes: Long,
+    /** `BACKGROUND` is a running STATIC server's save that nobody asked for; only the newest is kept. */
     val source: TemplateSource,
     /** e.g. `user:0192…` or `system:template-agent` */
     val createdBy: String,
@@ -149,13 +153,19 @@ private fun Templates.send(
     response: HttpServletResponse,
 ) {
     response.contentType = GZIP
-    // With the size the browser shows how far the download is.
-    response.setContentLengthLong(version.sizeBytes)
+    // With the size the browser shows how far the download is; an archive still to be made has none yet.
+    if (!version.isInParts) response.setContentLengthLong(version.sizeBytes)
     response.setHeader(
         HttpHeaders.CONTENT_DISPOSITION,
         "attachment; filename=\"${version.groupId}-${version.id}.tar.gz\"",
     )
-    download(version, response.outputStream)
+    try {
+        download(version, response.outputStream)
+    } catch (e: Exception) {
+        // What is announced as a file, a browser would save, the error in it too.
+        if (!response.isCommitted) response.reset()
+        throw DownloadFailedException("Template version ${version.id} could not be sent", e)
+    }
 }
 
 /** A template version in an audit entry whose target is the group. */

@@ -102,7 +102,8 @@ spec:
       ports:
         - {protocol: TCP, port: 443}
 ---
-{{- /* The gateway: every game pod connects; it reviews tokens and watches pods through the API server. */}}
+{{- /* The gateway: every game pod connects; it reviews tokens and watches pods through the API server, and looks up
+which parts of a template S3 holds (D-0323). */}}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -126,6 +127,7 @@ spec:
     {{- include "ogcloud.np.apiServer" . | nindent 4 }}
     {{- include "ogcloud.np.platformDependencies" . | nindent 4 }}
     {{- include "ogcloud.np.tempo" . | nindent 4 }}
+    {{- include "ogcloud.np.s3" . | nindent 4 }}
     - to:
         {{- include "ogcloud.np.component" (dict "root" . "component" "controller") | nindent 8 }}
       ports:
@@ -409,6 +411,7 @@ spec:
     - from:
         {{- include "ogcloud.np.component" (dict "root" . "component" "api") | nindent 8 }}
         {{- include "ogcloud.np.component" (dict "root" . "component" "controller") | nindent 8 }}
+        {{- include "ogcloud.np.component" (dict "root" . "component" "gateway") | nindent 8 }}
         {{- include "ogcloud.np.namespace" $servers | nindent 8 }}
         {{- if .Values.backup.enabled }}
         {{- include "ogcloud.np.component" (dict "root" . "component" "backup") | nindent 8 }}

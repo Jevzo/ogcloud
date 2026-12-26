@@ -17,6 +17,9 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.Instant
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
 
 class S3ObjectStore(
     private val settings: S3Settings,
@@ -130,16 +133,39 @@ class S3ObjectStore(
             if (e.cause is NoSuchKeyException) null else throw e
         }
 
-    override fun list(prefix: String): List<StoredObject> =
-        calling("Listing $prefix") {
+    override fun each(
+        prefix: String,
+        action: (StoredObject) -> Unit,
+    ) = calling("Listing $prefix") {
+        s3
+            .listObjectsV2Paginator { it.bucket(settings.bucket).prefix(prefix) }
+            .contents()
+            .forEach { action(StoredObject(it.key(), it.size(), it.lastModified())) }
+    }
+
+    override fun foldersIn(prefix: String): Set<String> =
+        calling("Listing the folders in $prefix") {
             s3
-                .listObjectsV2Paginator { it.bucket(settings.bucket).prefix(prefix) }
-                .contents()
-                .map { StoredObject(it.key(), it.size(), it.lastModified()) }
+                .listObjectsV2Paginator { it.bucket(settings.bucket).prefix(prefix).delimiter(FOLDER_END) }
+                .commonPrefixes()
+                .mapTo(LinkedHashSet()) { it.prefix().removePrefix(prefix).removeSuffix(FOLDER_END) }
         }
 
     override fun delete(key: String) {
         calling("Deleting $key") { s3.deleteObject { it.bucket(settings.bucket).key(key) } }
+    }
+
+    // One by one: a request that deletes many needs a checksum, and S3-compatible stores do not agree on which.
+    override fun deleteAll(keys: Collection<String>) {
+        val deleted =
+            Executors.newFixedThreadPool(DELETES_AT_ONCE, Thread.ofVirtual().factory()).use { pool ->
+                pool.invokeAll(keys.map { key -> Callable { delete(key) } })
+            }
+        try {
+            deleted.forEach { it.get() }
+        } catch (e: ExecutionException) {
+            throw e.cause ?: e
+        }
     }
 
     override fun abortStaleUploads(cutoff: Instant): Int {
@@ -179,6 +205,11 @@ class S3ObjectStore(
         } catch (e: SdkException) {
             throw StorageException("$what failed", e)
         }
+
+    private companion object {
+        const val FOLDER_END = "/"
+        const val DELETES_AT_ONCE = 16
+    }
 }
 
 class StorageException(

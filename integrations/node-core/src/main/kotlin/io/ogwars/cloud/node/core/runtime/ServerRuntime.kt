@@ -13,11 +13,17 @@ import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
 import io.ogwars.cloud.sdk.OgCloudServer
 import io.ogwars.cloud.sdk.RuntimeNpcs
+import java.nio.file.Path
+import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.Executor
 import java.util.concurrent.ScheduledExecutorService
 
-/** A game server's runtime on any platform: ranks of the players here, game state, and NPC updates. */
+/**
+ * A game server's runtime on any platform: ranks of the players here, game state, NPC updates, and worlds that stay still
+ * while they are read. [data] is the server's directory, where it runs; [files] looks into it, on a thread of its own, so
+ * that a volume that hangs does not silence the heartbeats.
+ */
 class ServerRuntime(
     identity: NodeIdentity,
     private val platform: ServerPlatform,
@@ -27,6 +33,9 @@ class ServerRuntime(
     scheduler: ScheduledExecutorService,
     callbacks: Executor,
     npcs: RuntimeNpcs,
+    data: Path = Path.of(""),
+    private val files: ScheduledExecutorService = daemonScheduler("ogcloud-files"),
+    nanoTime: () -> Long = System::nanoTime,
     sessionOf: (SessionListener) -> NodeSession,
 ) : NodeRuntime(identity, platform, queries, messages, texts, scheduler, callbacks, sessionOf) {
     private val server =
@@ -35,6 +44,19 @@ class ServerRuntime(
         }
     override val api: OgCloudServer = server
     override val gameState get() = server.gameState.toProto()
+    private val worldHold = WorldHold(data, platform, nanoTime)
+
+    override fun startTasks() = every(HOLD_CHECK, "world hold", files, worldHold::check)
+
+    /** On the server thread, before the server saves its worlds a last time. */
+    override fun close() {
+        worldHold.close()
+        super.close()
+        files.shutdown()
+    }
+
+    /** On the server thread, before the server saves [world] and forgets it. */
+    fun unloading(world: ServerWorld) = worldHold.unloading(world)
 
     fun joined(player: UUID) = loadRank(player)
 
@@ -47,4 +69,8 @@ class ServerRuntime(
     override fun welcomed(welcome: Welcome) = platform.welcomed()
 
     override fun npcChanged(update: NpcUpdated) = platform.npcChanged(update)
+
+    private companion object {
+        val HOLD_CHECK: Duration = Duration.ofSeconds(1)
+    }
 }

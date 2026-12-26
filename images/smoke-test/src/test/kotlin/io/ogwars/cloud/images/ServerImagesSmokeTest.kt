@@ -1,6 +1,7 @@
 package io.ogwars.cloud.images
 
 import io.ogwars.cloud.contracts.PodEnv
+import io.ogwars.cloud.contracts.SaveHold
 import io.ogwars.cloud.controller.kube.PodLayout
 import io.ogwars.cloud.controller.runtime.GeneratedConfigs
 import io.ogwars.cloud.domain.runtime.Platform
@@ -8,12 +9,14 @@ import io.ogwars.cloud.domain.runtime.ProfileRole
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.runtime.RuntimeProfiles
 import io.kotest.assertions.nondeterministic.eventually
+import io.kotest.matchers.longs.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.longs.shouldBeInRange
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.runBlocking
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.junit.jupiter.api.Named
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -64,6 +67,7 @@ class ServerImagesSmokeTest {
                 server.execInContainer("cat", "/data/$VELOCITY_CONFIG").stdout shouldBe velocityToml
             } else {
                 refusesForgedLogins(server, profile)
+                answersTheTemplateAgent(server, profile)
             }
         }
     }
@@ -88,6 +92,46 @@ class ServerImagesSmokeTest {
         server.logs shouldContain "unknown forwarding token"
         forwarded shouldBe LoginAnswer.Taken
     }
+
+    /**
+     * The template agent's request (D-0323): the server writes its world and answers. Stopped before the request is gone, it
+     * still writes its world a last time. That nothing is written in between is not looked at here.
+     */
+    private fun answersTheTemplateAgent(
+        server: GenericContainer<*>,
+        profile: RuntimeProfile,
+    ) {
+        val request = "/data/${SaveHold.REQUEST_FILE}"
+        // The template loader made the directory in a pod.
+        val ask = "mkdir -p $(dirname $request) && echo 'smoke ${SaveHold.WRITE_FIRST}' > $request"
+        server.execInContainer("sh", "-c", ask).exitCode shouldBe 0
+        val asked = written(server, SaveHold.REQUEST_FILE)
+        runBlocking {
+            eventually(SaveHold.ANSWER_SECONDS.seconds) {
+                server.execInContainer("cat", "/data/${SaveHold.ANSWER_FILE}").stdout.trim() shouldBe "smoke"
+            }
+        }
+        // Each region of Folia saves only its own chunks, so there the files are what it saved last.
+        if (profile.platform != Platform.FOLIA) written(server, LEVEL) shouldBeGreaterThanOrEqual asked
+        server.logs shouldNotContain "could not be written before they are read"
+        val answered = written(server, SaveHold.ANSWER_FILE)
+
+        server.dockerClient
+            .stopContainerCmd(server.containerId)
+            .withTimeout(STOP_SECONDS)
+            .exec()
+
+        written(server, LEVEL) shouldBeGreaterThanOrEqual answered
+    }
+
+    /** When a file below /data was last written; also of a container that has stopped. */
+    private fun written(
+        server: GenericContainer<*>,
+        file: String,
+    ): Long =
+        TarArchiveInputStream(
+            server.dockerClient.copyArchiveFromContainerCmd(server.containerId, "/data/$file").exec(),
+        ).use { it.nextEntry.lastModifiedTime.toMillis() }
 
     /** What a server needs besides its heap hardly depends on its limit, so small ones must not give the heap most. */
     @ParameterizedTest
@@ -190,6 +234,8 @@ class ServerImagesSmokeTest {
 
         private const val VELOCITY_CONFIG = "velocity.toml"
         private val velocityToml = GeneratedConfigs.velocityToml(onlineMode = true)
+        private const val LEVEL = "world/level.dat"
+        private const val STOP_SECONDS = 60
         private const val DONE = ".*Done \\(.*"
         private const val MEBIBYTE = 1024L * 1024
         private const val LARGEST_REGION_MB = 8L

@@ -61,7 +61,7 @@ abstract class NodeRuntime(
 
     fun start() {
         session.start()
-        every(HEARTBEAT, "heartbeat", ::heartbeat)
+        every(HEARTBEAT, "heartbeat", task = ::heartbeat)
         every(RANK_RETRY, "rank retry") { permissions.reloadPending().whenComplete(::reloaded) }
         every(RANK_REFRESH, "rank refresh") { permissions.reloadAll().whenComplete(::reloaded) }
         startTasks()
@@ -101,11 +101,12 @@ abstract class NodeRuntime(
     protected fun every(
         interval: Duration,
         name: String,
+        on: ScheduledExecutorService = scheduler,
         task: () -> Unit,
     ) {
         val guarded =
             Runnable { runCatching(task).onFailure { log.log(System.Logger.Level.WARNING, "The $name failed", it) } }
-        tasks += scheduler.scheduleAtFixedRate(guarded, interval.toMillis(), interval.toMillis(), TimeUnit.MILLISECONDS)
+        tasks += on.scheduleAtFixedRate(guarded, interval.toMillis(), interval.toMillis(), TimeUnit.MILLISECONDS)
     }
 
     /** The state of the game a backend runs; every heartbeat carries it (D-0326). */

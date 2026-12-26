@@ -11,5 +11,6 @@ export type TemplateVersionViewSource = typeof TemplateVersionViewSource[keyof t
 export const TemplateVersionViewSource = {
   UPLOAD: 'UPLOAD',
   PUSH: 'PUSH',
+  BACKGROUND: 'BACKGROUND',
   IMPORT: 'IMPORT',
 } as const;

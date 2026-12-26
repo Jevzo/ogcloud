@@ -154,6 +154,17 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
   the dashboard and Prometheus say when a backup fails or stays away ([backups](backups.md), D-0336). An install with a
   `backup.schedule` or `backup.templates.schedule` of its own also sets the `maxAge` beside it, to more than the time
   between two runs.
+- Upgrading from 2.0.0-alpha.12 or older: servers save their files in parts and send only what changed (D-0323). STATIC
+  servers do so every 30 minutes while they run (`controller.pods.staticSaveInterval`) and when they stop, for which
+  they get up to 10 minutes (`controller.pods.staticTerminationGracePeriod`):
+  - Draining a node, or a restart or rollout of such a group, can take that much longer.
+  - A save made while the server runs becomes the group's active version, so it replaces an upload you made meanwhile.
+    Change such a group's template while its server is stopped.
+  - Servers that started before the upgrade still send one archive, and save nothing until they stop.
+  - For the moment the files are read, the server does not save its worlds. A plugin that switches a world's saving off for
+    itself, as some do for lobbies, finds it on again afterwards.
+  - The two helpers in a STATIC server's pod may use up to 512Mi each, but ask for no more than before.
+  - An install with its own `backup.templates.resources` gives the copy at least 512Mi.
 - Upgrading a k3s install (`deploy/k3s/install.sh`) from 2.0.0-alpha.10 or older: Traefik's and the load balancer's
   Services no longer open node ports, which answered from the internet past `ufw` (D-0290). Kubernetes keeps the ports
   a Service already has, so close them once, after the upgrade:

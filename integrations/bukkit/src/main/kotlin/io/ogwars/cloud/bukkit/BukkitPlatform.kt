@@ -6,9 +6,11 @@ import io.ogwars.cloud.node.core.format.TeamTablist
 import io.ogwars.cloud.node.core.runtime.HeartbeatSample
 import io.ogwars.cloud.node.core.runtime.OnlinePlayer
 import io.ogwars.cloud.node.core.runtime.ServerPlatform
+import io.ogwars.cloud.node.core.runtime.ServerWorld
 import io.ogwars.cloud.npc.NpcHub
 import io.ogwars.cloud.text.RichText
 import org.bukkit.Server
+import org.bukkit.World
 import org.bukkit.entity.Player
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -66,6 +68,12 @@ class BukkitPlatform(
         }
     }
 
+    override fun onServerThread(task: () -> Unit) = line.global(task)
+
+    override fun worlds(): List<ServerWorld> = server.worlds.map(::BukkitWorld)
+
+    override fun writeWorlds() = line.writeWorlds(server)
+
     override fun npcChanged(update: NpcUpdated) = npcs.refresh()
 
     override fun welcomed() = npcs.refresh()
@@ -73,5 +81,16 @@ class BukkitPlatform(
     override fun settingsChanged(settings: NetworkSettingsUpdated) =
         line.global {
             tablist.enable(settings.tablistEnabled)
+        }
+}
+
+/** On 1.8 the regular autosave ignores [autoSave]; only chunks that are unloaded wait for it. */
+internal data class BukkitWorld(
+    private val world: World,
+) : ServerWorld {
+    override var autoSave: Boolean
+        get() = world.isAutoSave
+        set(value) {
+            world.isAutoSave = value
         }
 }

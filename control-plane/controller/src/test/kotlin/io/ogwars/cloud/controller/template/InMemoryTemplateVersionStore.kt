@@ -23,4 +23,15 @@ class InMemoryTemplateVersionStore : TemplateVersionStore {
     override fun delete(id: UUID) {
         versions.remove(id)
     }
+
+    /** What happens before the lock is taken, such as a save or a cleanup that came first. */
+    var beforeExclusively: () -> Unit = {}
+
+    override fun <T> exclusively(
+        groupId: GroupId,
+        work: () -> T,
+    ): T {
+        beforeExclusively()
+        return work()
+    }
 }

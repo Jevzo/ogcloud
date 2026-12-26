@@ -99,13 +99,15 @@ spec:
       value: "/var/run/secrets/ogcloud/gateway/ca.crt"
     - name: "OGCLOUD_LOG_LEVEL"
       value: "info"
+    - name: "GOMEMLIMIT"
+      value: "400MiB"
     - name: "OGCLOUD_PROFILE_ID"
       value: "paper-26.3"
     image: "ghcr.io/jevzo/ogcloud/template-loader:2.0.0"
     name: "template-loader"
     resources:
       limits:
-        memory: "128Mi"
+        memory: "512Mi"
       requests:
         memory: "64Mi"
         cpu: "50m"
@@ -139,15 +141,19 @@ spec:
       value: "/var/run/secrets/ogcloud/gateway/ca.crt"
     - name: "OGCLOUD_LOG_LEVEL"
       value: "info"
+    - name: "GOMEMLIMIT"
+      value: "400MiB"
     - name: "OGCLOUD_PUSH_ON_SHUTDOWN"
       value: "true"
     - name: "OGCLOUD_PUSH_TIMEOUT"
-      value: "80s"
+      value: "590s"
+    - name: "OGCLOUD_SAVE_INTERVAL"
+      value: "1800s"
     image: "ghcr.io/jevzo/ogcloud/template-loader:2.0.0"
     name: "template-agent"
     resources:
       limits:
-        memory: "128Mi"
+        memory: "512Mi"
       requests:
         memory: "64Mi"
         cpu: "50m"
@@ -162,9 +168,6 @@ spec:
     - mountPath: "/data"
       name: "data"
       readOnly: false
-    - mountPath: "/tmp"
-      name: "tmp"
-      readOnly: false
     - mountPath: "/var/run/secrets/ogcloud/gateway"
       name: "gateway-token"
       readOnly: true
@@ -178,7 +181,7 @@ spec:
     seccompProfile:
       type: "RuntimeDefault"
   serviceAccountName: "ogcloud-server"
-  terminationGracePeriodSeconds: 90
+  terminationGracePeriodSeconds: 600
   tolerations:
   - effect: "NoSchedule"
     key: "cloud.ogwars.io/game"

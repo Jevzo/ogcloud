@@ -53,6 +53,38 @@ func TestAServerThatAsksTooOftenIsRefusedAloneAndForThatQueryOnly(t *testing.T) 
 	}
 }
 
+// Every group waits for the controller to compare these, so no server may fill that queue (D-0323).
+func TestSavesHaveLimitsOfTheirOwn(t *testing.T) {
+	h := start(t, patience)
+	ctx := as(t, lobbyToken)
+	for name, test := range map[string]struct {
+		burst float64
+		call  func() error
+	}{
+		"registering": {saveRate.Burst, func() error {
+			_, err := h.agents.CompleteTemplateSave(ctx, &nodev1.CompleteTemplateSaveRequest{SaveId: "none"})
+			return err
+		}},
+		"new lists": {saveRate.Burst, func() error {
+			_, err := h.agents.CreateTemplateSave(ctx, &nodev1.CreateTemplateSaveRequest{SizeBytes: 1})
+			return err
+		}},
+		"downloads": {partDownloadRate.Burst, func() error {
+			_, err := h.agents.GetTemplatePartDownloads(ctx, &nodev1.GetTemplatePartDownloadsRequest{})
+			return err
+		}},
+	} {
+		for i := range int(test.burst) {
+			if code := status.Code(test.call()); code == codes.ResourceExhausted {
+				t.Fatalf("%s: refused after %d", name, i)
+			}
+		}
+		if code := status.Code(test.call()); code != codes.ResourceExhausted {
+			t.Errorf("%s past the limit: %v", name, code)
+		}
+	}
+}
+
 func TestAPluginsQueriesDoNotHoldUpLogins(t *testing.T) {
 	h := start(t, patience)
 	last := codes.OK

@@ -153,9 +153,6 @@ class InMemoryGroupStore(
     private val groups = groups.associate { it.id to Revisioned(it, 0) }.toMutableMap()
     private val deleted = mutableMapOf<GroupId, Pair<Revisioned<Group>, Instant>>()
 
-    /** Runs once, right before the next update: somebody else's edit in between. */
-    var beforeUpdate: (() -> Unit)? = null
-
     override fun findAll() = groups.values.toList()
 
     override fun find(id: GroupId) = groups[id]
@@ -168,9 +165,20 @@ class InMemoryGroupStore(
         expectedVersion: Long,
         group: Group,
     ) {
-        beforeUpdate.also { beforeUpdate = null }?.invoke()
-        groups.update(group.id, expectedVersion, group)
+        val active = groups[group.id]?.value?.activeTemplateVersionId
+        groups.update(group.id, expectedVersion, group.copy(activeTemplateVersionId = active))
     }
+
+    override fun promoteTemplate(
+        id: GroupId,
+        versionId: UUID,
+    ) {
+        val group = groups[id] ?: throw NoSuchElementException("Group $id does not exist")
+        groups[id] = group.startingFrom(versionId)
+    }
+
+    private fun Revisioned<Group>.startingFrom(versionId: UUID) =
+        Revisioned(value.copy(activeTemplateVersionId = versionId), revision)
 
     override fun softDelete(
         id: GroupId,
@@ -187,7 +195,7 @@ class InMemoryGroupStore(
         fun replaced(group: Revisioned<Group>): Revisioned<Group>? =
             group.value
                 .takeIf { it.activeTemplateVersionId == from }
-                ?.let { Revisioned(it.copy(activeTemplateVersionId = to), group.revision + 1) }
+                ?.let { group.startingFrom(to) }
         groups[id]?.let(::replaced)?.let {
             groups[id] = it
             return true

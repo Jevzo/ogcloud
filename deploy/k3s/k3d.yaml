@@ -21,6 +21,9 @@ api:
       cpu: 200m
       memory: 640Mi
 controller:
+  pods:
+    # The scenarios wait for a STATIC server's regular save.
+    staticSaveInterval: 1m
   resources:
     requests:
       cpu: 200m

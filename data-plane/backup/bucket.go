@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -31,12 +32,7 @@ func NewBucket(s objects.Settings) *Bucket {
 // List returns every object under prefix.
 func (b *Bucket) List(ctx context.Context, prefix string) ([]Object, error) {
 	var listed []Object
-	pages := s3.NewListObjectsV2Paginator(b.client, &s3.ListObjectsV2Input{Bucket: &b.name, Prefix: &prefix})
-	for pages.HasMorePages() {
-		page, err := pages.NextPage(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("list %s/%s: %w", b.name, prefix, err)
-		}
+	err := b.pages(ctx, &s3.ListObjectsV2Input{Prefix: &prefix}, func(page *s3.ListObjectsV2Output) {
 		for _, object := range page.Contents {
 			listed = append(listed, Object{
 				Key:      aws.ToString(object.Key),
@@ -44,45 +40,116 @@ func (b *Bucket) List(ctx context.Context, prefix string) ([]Object, error) {
 				Modified: aws.ToTime(object.LastModified),
 			})
 		}
+	})
+	return listed, err
+}
+
+// names calls each with what comes after prefix in every key; a large world has too many parts to hold a list of them.
+func (b *Bucket) names(ctx context.Context, prefix string, each func(name string)) error {
+	return b.pages(ctx, &s3.ListObjectsV2Input{Prefix: &prefix}, func(page *s3.ListObjectsV2Output) {
+		for _, object := range page.Contents {
+			each(strings.TrimPrefix(aws.ToString(object.Key), prefix))
+		}
+	})
+}
+
+// folders returns the names right under prefix that hold objects.
+func (b *Bucket) folders(ctx context.Context, prefix string) ([]string, error) {
+	var folders []string
+	input := &s3.ListObjectsV2Input{Prefix: &prefix, Delimiter: aws.String("/")}
+	err := b.pages(ctx, input, func(page *s3.ListObjectsV2Output) {
+		for _, folder := range page.CommonPrefixes {
+			folders = append(folders, strings.TrimSuffix(strings.TrimPrefix(aws.ToString(folder.Prefix), prefix), "/"))
+		}
+	})
+	return folders, err
+}
+
+func (b *Bucket) pages(ctx context.Context, input *s3.ListObjectsV2Input, each func(page *s3.ListObjectsV2Output)) error {
+	input.Bucket = &b.name
+	pages := s3.NewListObjectsV2Paginator(b.client, input)
+	for pages.HasMorePages() {
+		page, err := pages.NextPage(ctx)
+		if err != nil {
+			return fmt.Errorf("list %s/%s: %w", b.name, aws.ToString(input.Prefix), err)
+		}
+		each(page)
 	}
-	return listed, nil
+	return nil
+}
+
+// errNotStored is the failure to read an object that is not there.
+var errNotStored = errors.New("not stored")
+
+// open reads key; its size is the one S3 announced.
+func (b *Bucket) open(ctx context.Context, key string) (io.ReadCloser, int64, error) {
+	object, err := b.client.GetObject(ctx, &s3.GetObjectInput{Bucket: &b.name, Key: &key})
+	var missing *types.NoSuchKey
+	if errors.As(err, &missing) {
+		return nil, 0, fmt.Errorf("read %s/%s: %w", b.name, key, errNotStored)
+	}
+	if err != nil {
+		return nil, 0, fmt.Errorf("read %s/%s: %w", b.name, key, err)
+	}
+	if object.ContentLength == nil {
+		_ = object.Body.Close()
+		return nil, 0, fmt.Errorf("read %s/%s: the response names no size", b.name, key)
+	}
+	return object.Body, *object.ContentLength, nil
+}
+
+// read returns all of key, which holds at most limit bytes.
+func (b *Bucket) read(ctx context.Context, key string, limit int64) ([]byte, error) {
+	body, size, err := b.open(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = body.Close() }()
+	if size > limit {
+		return nil, fmt.Errorf("read %s/%s: %d bytes, more than %d", b.name, key, size, limit)
+	}
+	content, err := readExactly(body, size)
+	if err != nil {
+		return nil, fmt.Errorf("read %s/%s: %w", b.name, key, err)
+	}
+	return content, nil
+}
+
+func (b *Bucket) put(ctx context.Context, key string, content []byte) error {
+	if _, err := b.client.PutObject(ctx, &s3.PutObjectInput{
+		Bucket: &b.name, Key: &key, Body: bytes.NewReader(content),
+	}); err != nil {
+		return fmt.Errorf("write %s/%s: %w", b.name, key, err)
+	}
+	return nil
 }
 
 // copyTo streams key into target in parts held in memory one at a time: the two buckets may sit behind different
 // endpoints, so S3 cannot copy server-side, and one PUT holds at most 5 GiB while templates may reach 20 (D-0103).
 func (b *Bucket) copyTo(ctx context.Context, key string, target *Bucket) error {
-	object, err := b.client.GetObject(ctx, &s3.GetObjectInput{Bucket: &b.name, Key: &key})
+	body, size, err := b.open(ctx, key)
 	if err != nil {
-		return fmt.Errorf("read %s/%s: %w", b.name, key, err)
+		return err
 	}
-	defer func() { _ = object.Body.Close() }()
-	if object.ContentLength == nil {
-		return fmt.Errorf("read %s/%s: the response names no size", b.name, key)
-	}
-	size := *object.ContentLength
+	defer func() { _ = body.Close() }()
 	if size <= partSize {
-		content, err := readExactly(object.Body, size)
+		content, err := readExactly(body, size)
 		if err != nil {
 			return fmt.Errorf("read %s/%s: %w", b.name, key, err)
 		}
-		if _, err := target.client.PutObject(ctx, &s3.PutObjectInput{
-			Bucket: &target.name, Key: &key, Body: bytes.NewReader(content),
-		}); err != nil {
-			return fmt.Errorf("write %s/%s: %w", target.name, key, err)
-		}
-		return nil
+		return target.put(ctx, key, content)
 	}
-	return target.putInParts(ctx, key, object.Body, size)
+	return target.putInParts(ctx, key, body, size)
 }
 
 // readExactly reads all of body and fails unless it held size bytes, so a download cut short is never stored.
 func readExactly(body io.Reader, size int64) ([]byte, error) {
-	content, err := io.ReadAll(io.LimitReader(body, size+1))
-	if err != nil {
-		return nil, fmt.Errorf("read %d bytes: %w", size, err)
+	content := make([]byte, size)
+	if read, err := io.ReadFull(body, content); err != nil {
+		return nil, fmt.Errorf("read %d of %d bytes: %w", read, size, err)
 	}
-	if int64(len(content)) != size {
-		return nil, fmt.Errorf("read %d of %d bytes", len(content), size)
+	if _, err := io.ReadFull(body, make([]byte, 1)); !errors.Is(err, io.EOF) {
+		return nil, errors.Join(fmt.Errorf("the object does not end after the %d bytes announced", size), err)
 	}
 	return content, nil
 }
@@ -155,10 +222,8 @@ func eachPart(body io.Reader, size int64, buffer []byte, put func(number int32, 
 // putEmpty writes an empty object at each key.
 func (b *Bucket) putEmpty(ctx context.Context, keys []string) error {
 	for _, key := range keys {
-		if _, err := b.client.PutObject(ctx, &s3.PutObjectInput{
-			Bucket: &b.name, Key: aws.String(key), Body: bytes.NewReader(nil),
-		}); err != nil {
-			return fmt.Errorf("write %s/%s: %w", b.name, key, err)
+		if err := b.put(ctx, key, nil); err != nil {
+			return err
 		}
 	}
 	return nil

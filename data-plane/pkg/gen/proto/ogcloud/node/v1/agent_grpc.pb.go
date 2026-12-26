@@ -19,23 +19,36 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	TemplateAgentService_GetPodAssets_FullMethodName           = "/ogcloud.node.v1.TemplateAgentService/GetPodAssets"
-	TemplateAgentService_CreateTemplateUpload_FullMethodName   = "/ogcloud.node.v1.TemplateAgentService/CreateTemplateUpload"
-	TemplateAgentService_CompleteTemplateUpload_FullMethodName = "/ogcloud.node.v1.TemplateAgentService/CompleteTemplateUpload"
+	TemplateAgentService_GetPodAssets_FullMethodName             = "/ogcloud.node.v1.TemplateAgentService/GetPodAssets"
+	TemplateAgentService_GetTemplatePartDownloads_FullMethodName = "/ogcloud.node.v1.TemplateAgentService/GetTemplatePartDownloads"
+	TemplateAgentService_ListTemplateParts_FullMethodName        = "/ogcloud.node.v1.TemplateAgentService/ListTemplateParts"
+	TemplateAgentService_CreateTemplatePartUpload_FullMethodName = "/ogcloud.node.v1.TemplateAgentService/CreateTemplatePartUpload"
+	TemplateAgentService_CreateTemplateSave_FullMethodName       = "/ogcloud.node.v1.TemplateAgentService/CreateTemplateSave"
+	TemplateAgentService_CompleteTemplateSave_FullMethodName     = "/ogcloud.node.v1.TemplateAgentService/CompleteTemplateSave"
+	TemplateAgentService_CreateTemplateUpload_FullMethodName     = "/ogcloud.node.v1.TemplateAgentService/CreateTemplateUpload"
+	TemplateAgentService_CompleteTemplateUpload_FullMethodName   = "/ogcloud.node.v1.TemplateAgentService/CompleteTemplateUpload"
 )
 
 // TemplateAgentServiceClient is the client API for TemplateAgentService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// Calls of the template loader (init container) and push agent (sidecar). Pods never hold
-// object-storage credentials, only presigned URLs (D-0010).
+// Calls of the template loader (init container) and its agent (sidecar), always about the pod's own group. Pods never
+// hold object-storage credentials, only presigned URLs (D-0010).
 type TemplateAgentServiceClient interface {
 	// Everything the init container downloads before the server starts.
 	GetPodAssets(ctx context.Context, in *GetPodAssetsRequest, opts ...grpc.CallOption) (*GetPodAssetsResponse, error)
-	// Starts a template upload and returns a presigned URL for the archive.
+	// URLs of the parts of a template saved in parts (D-0323).
+	GetTemplatePartDownloads(ctx context.Context, in *GetTemplatePartDownloadsRequest, opts ...grpc.CallOption) (*GetTemplatePartDownloadsResponse, error)
+	// A save (D-0323): list the parts that are stored, upload the missing ones, then the version's list.
+	ListTemplateParts(ctx context.Context, in *ListTemplatePartsRequest, opts ...grpc.CallOption) (*ListTemplatePartsResponse, error)
+	CreateTemplatePartUpload(ctx context.Context, in *CreateTemplatePartUploadRequest, opts ...grpc.CallOption) (*CreateTemplatePartUploadResponse, error)
+	CreateTemplateSave(ctx context.Context, in *CreateTemplateSaveRequest, opts ...grpc.CallOption) (*CreateTemplateSaveResponse, error)
+	// Registers the uploaded list as a new template version (D-0042). ABORTED means that parts it names are not stored,
+	// or not any more: save again.
+	CompleteTemplateSave(ctx context.Context, in *CompleteTemplateSaveRequest, opts ...grpc.CallOption) (*CompleteTemplateSaveResponse, error)
+	// Saves as one archive, for servers started by the release before the parts; both calls go with the next one.
 	CreateTemplateUpload(ctx context.Context, in *CreateTemplateUploadRequest, opts ...grpc.CallOption) (*CreateTemplateUploadResponse, error)
-	// Registers the uploaded archive as a new template version (D-0042).
 	CompleteTemplateUpload(ctx context.Context, in *CompleteTemplateUploadRequest, opts ...grpc.CallOption) (*CompleteTemplateUploadResponse, error)
 }
 
@@ -51,6 +64,56 @@ func (c *templateAgentServiceClient) GetPodAssets(ctx context.Context, in *GetPo
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetPodAssetsResponse)
 	err := c.cc.Invoke(ctx, TemplateAgentService_GetPodAssets_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *templateAgentServiceClient) GetTemplatePartDownloads(ctx context.Context, in *GetTemplatePartDownloadsRequest, opts ...grpc.CallOption) (*GetTemplatePartDownloadsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTemplatePartDownloadsResponse)
+	err := c.cc.Invoke(ctx, TemplateAgentService_GetTemplatePartDownloads_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *templateAgentServiceClient) ListTemplateParts(ctx context.Context, in *ListTemplatePartsRequest, opts ...grpc.CallOption) (*ListTemplatePartsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListTemplatePartsResponse)
+	err := c.cc.Invoke(ctx, TemplateAgentService_ListTemplateParts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *templateAgentServiceClient) CreateTemplatePartUpload(ctx context.Context, in *CreateTemplatePartUploadRequest, opts ...grpc.CallOption) (*CreateTemplatePartUploadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateTemplatePartUploadResponse)
+	err := c.cc.Invoke(ctx, TemplateAgentService_CreateTemplatePartUpload_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *templateAgentServiceClient) CreateTemplateSave(ctx context.Context, in *CreateTemplateSaveRequest, opts ...grpc.CallOption) (*CreateTemplateSaveResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateTemplateSaveResponse)
+	err := c.cc.Invoke(ctx, TemplateAgentService_CreateTemplateSave_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *templateAgentServiceClient) CompleteTemplateSave(ctx context.Context, in *CompleteTemplateSaveRequest, opts ...grpc.CallOption) (*CompleteTemplateSaveResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CompleteTemplateSaveResponse)
+	err := c.cc.Invoke(ctx, TemplateAgentService_CompleteTemplateSave_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -81,14 +144,22 @@ func (c *templateAgentServiceClient) CompleteTemplateUpload(ctx context.Context,
 // All implementations must embed UnimplementedTemplateAgentServiceServer
 // for forward compatibility.
 //
-// Calls of the template loader (init container) and push agent (sidecar). Pods never hold
-// object-storage credentials, only presigned URLs (D-0010).
+// Calls of the template loader (init container) and its agent (sidecar), always about the pod's own group. Pods never
+// hold object-storage credentials, only presigned URLs (D-0010).
 type TemplateAgentServiceServer interface {
 	// Everything the init container downloads before the server starts.
 	GetPodAssets(context.Context, *GetPodAssetsRequest) (*GetPodAssetsResponse, error)
-	// Starts a template upload and returns a presigned URL for the archive.
+	// URLs of the parts of a template saved in parts (D-0323).
+	GetTemplatePartDownloads(context.Context, *GetTemplatePartDownloadsRequest) (*GetTemplatePartDownloadsResponse, error)
+	// A save (D-0323): list the parts that are stored, upload the missing ones, then the version's list.
+	ListTemplateParts(context.Context, *ListTemplatePartsRequest) (*ListTemplatePartsResponse, error)
+	CreateTemplatePartUpload(context.Context, *CreateTemplatePartUploadRequest) (*CreateTemplatePartUploadResponse, error)
+	CreateTemplateSave(context.Context, *CreateTemplateSaveRequest) (*CreateTemplateSaveResponse, error)
+	// Registers the uploaded list as a new template version (D-0042). ABORTED means that parts it names are not stored,
+	// or not any more: save again.
+	CompleteTemplateSave(context.Context, *CompleteTemplateSaveRequest) (*CompleteTemplateSaveResponse, error)
+	// Saves as one archive, for servers started by the release before the parts; both calls go with the next one.
 	CreateTemplateUpload(context.Context, *CreateTemplateUploadRequest) (*CreateTemplateUploadResponse, error)
-	// Registers the uploaded archive as a new template version (D-0042).
 	CompleteTemplateUpload(context.Context, *CompleteTemplateUploadRequest) (*CompleteTemplateUploadResponse, error)
 	mustEmbedUnimplementedTemplateAgentServiceServer()
 }
@@ -102,6 +173,21 @@ type UnimplementedTemplateAgentServiceServer struct{}
 
 func (UnimplementedTemplateAgentServiceServer) GetPodAssets(context.Context, *GetPodAssetsRequest) (*GetPodAssetsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetPodAssets not implemented")
+}
+func (UnimplementedTemplateAgentServiceServer) GetTemplatePartDownloads(context.Context, *GetTemplatePartDownloadsRequest) (*GetTemplatePartDownloadsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTemplatePartDownloads not implemented")
+}
+func (UnimplementedTemplateAgentServiceServer) ListTemplateParts(context.Context, *ListTemplatePartsRequest) (*ListTemplatePartsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListTemplateParts not implemented")
+}
+func (UnimplementedTemplateAgentServiceServer) CreateTemplatePartUpload(context.Context, *CreateTemplatePartUploadRequest) (*CreateTemplatePartUploadResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateTemplatePartUpload not implemented")
+}
+func (UnimplementedTemplateAgentServiceServer) CreateTemplateSave(context.Context, *CreateTemplateSaveRequest) (*CreateTemplateSaveResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateTemplateSave not implemented")
+}
+func (UnimplementedTemplateAgentServiceServer) CompleteTemplateSave(context.Context, *CompleteTemplateSaveRequest) (*CompleteTemplateSaveResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CompleteTemplateSave not implemented")
 }
 func (UnimplementedTemplateAgentServiceServer) CreateTemplateUpload(context.Context, *CreateTemplateUploadRequest) (*CreateTemplateUploadResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateTemplateUpload not implemented")
@@ -144,6 +230,96 @@ func _TemplateAgentService_GetPodAssets_Handler(srv interface{}, ctx context.Con
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(TemplateAgentServiceServer).GetPodAssets(ctx, req.(*GetPodAssetsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TemplateAgentService_GetTemplatePartDownloads_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTemplatePartDownloadsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TemplateAgentServiceServer).GetTemplatePartDownloads(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TemplateAgentService_GetTemplatePartDownloads_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TemplateAgentServiceServer).GetTemplatePartDownloads(ctx, req.(*GetTemplatePartDownloadsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TemplateAgentService_ListTemplateParts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListTemplatePartsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TemplateAgentServiceServer).ListTemplateParts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TemplateAgentService_ListTemplateParts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TemplateAgentServiceServer).ListTemplateParts(ctx, req.(*ListTemplatePartsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TemplateAgentService_CreateTemplatePartUpload_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateTemplatePartUploadRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TemplateAgentServiceServer).CreateTemplatePartUpload(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TemplateAgentService_CreateTemplatePartUpload_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TemplateAgentServiceServer).CreateTemplatePartUpload(ctx, req.(*CreateTemplatePartUploadRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TemplateAgentService_CreateTemplateSave_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateTemplateSaveRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TemplateAgentServiceServer).CreateTemplateSave(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TemplateAgentService_CreateTemplateSave_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TemplateAgentServiceServer).CreateTemplateSave(ctx, req.(*CreateTemplateSaveRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TemplateAgentService_CompleteTemplateSave_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CompleteTemplateSaveRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TemplateAgentServiceServer).CompleteTemplateSave(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TemplateAgentService_CompleteTemplateSave_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TemplateAgentServiceServer).CompleteTemplateSave(ctx, req.(*CompleteTemplateSaveRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -194,6 +370,26 @@ var TemplateAgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetPodAssets",
 			Handler:    _TemplateAgentService_GetPodAssets_Handler,
+		},
+		{
+			MethodName: "GetTemplatePartDownloads",
+			Handler:    _TemplateAgentService_GetTemplatePartDownloads_Handler,
+		},
+		{
+			MethodName: "ListTemplateParts",
+			Handler:    _TemplateAgentService_ListTemplateParts_Handler,
+		},
+		{
+			MethodName: "CreateTemplatePartUpload",
+			Handler:    _TemplateAgentService_CreateTemplatePartUpload_Handler,
+		},
+		{
+			MethodName: "CreateTemplateSave",
+			Handler:    _TemplateAgentService_CreateTemplateSave_Handler,
+		},
+		{
+			MethodName: "CompleteTemplateSave",
+			Handler:    _TemplateAgentService_CompleteTemplateSave_Handler,
 		},
 		{
 			MethodName: "CreateTemplateUpload",

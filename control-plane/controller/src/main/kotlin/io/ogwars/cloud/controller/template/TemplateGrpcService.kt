@@ -34,6 +34,10 @@ class TemplateGrpcService(
                 Status.NOT_FOUND.withDescription(e.message)
             } catch (e: IllegalArgumentException) {
                 Status.INVALID_ARGUMENT.withDescription(e.message)
+            } catch (e: PartsMissingException) {
+                Status.ABORTED.withDescription(e.message)
+            } catch (e: SaveInProgressException) {
+                Status.UNAVAILABLE.withDescription(e.message)
             }
         response.onError(status.asRuntimeException())
     }

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,11 +16,14 @@ import (
 // retention (D-0186).
 const markPrefix = "templates-gone/"
 
-// namedFailures is how many archives that could not be copied an error names.
-const namedFailures = 5
-
 // restoredPrefix holds, in the target, one empty object per restored cluster, named like its PostgreSQL's archive.
 const restoredPrefix = "templates-restored/"
+
+// Templates are the template versions of a cluster and their copies.
+type Templates struct {
+	Data, Target *Bucket
+	Logger       *slog.Logger
+}
 
 // Result counts what one run did.
 type Result struct {
@@ -27,52 +32,67 @@ type Result struct {
 	Pruned int
 }
 
-// BackUp copies new template archives from data into target, marks copies whose source went and prunes those
-// marked longer than retention ago.
-func BackUp(ctx context.Context, data, target *Bucket, now time.Time, retention time.Duration) (Result, error) {
-	source, copies, err := listBoth(ctx, data, target)
+// BackUp copies new template versions, marks copies whose source went, prunes those marked longer than retention ago and
+// background saves that a newer one replaced, and then the parts nothing names any more. A version that cannot be copied
+// fails the run at its end, and holds nothing else up.
+func (t Templates) BackUp(ctx context.Context, now time.Time, retention time.Duration) (Result, error) {
+	source, before, err := listBoth(ctx, t.Data, t.Target)
 	if err != nil {
 		return Result{}, err
 	}
-	marks, err := listMarks(ctx, target)
-	if err != nil {
-		return Result{}, err
-	}
-	plan, lost := PlanBackup(source, copies, marks, now, retention)
 	var result Result
-	result.Copied, err = copyAll(ctx, plan.Copy, data, target)
-	if err := errors.Join(lost, err); err != nil {
-		return result, err
+	copied, copyErr := copier{from: t.Data, to: t.Target, logger: t.Logger}.copyAll(ctx, source, before)
+	result.Copied = copied
+	copies, err := t.Target.List(ctx, templateobjects.Prefix)
+	if err != nil {
+		return result, errors.Join(copyErr, err)
 	}
-	if err := target.putEmpty(ctx, markKeys(plan.Mark)); err != nil {
-		return result, err
+	background, err := t.backgroundSaves(ctx, source, copies)
+	if err != nil {
+		return result, errors.Join(copyErr, err)
+	}
+	if sourceLost(source, before, background) {
+		return result, errors.Join(ErrSourceLost, copyErr)
+	}
+	marks, err := listMarks(ctx, t.Target)
+	if err != nil {
+		return result, errors.Join(copyErr, err)
+	}
+	return result, errors.Join(copyErr, t.prune(ctx, PlanPrune(source, copies, marks, background, now, retention), &result))
+}
+
+func (t Templates) prune(ctx context.Context, plan Plan, result *Result) error {
+	if err := t.Target.putEmpty(ctx, markKeys(plan.Mark)); err != nil {
+		return err
 	}
 	result.Marked = len(plan.Mark)
 	// The copy goes before its mark, so a failed run leaves the mark to prune the copy next time.
-	if err := target.delete(ctx, plan.Prune); err != nil {
-		return result, err
+	if err := t.Target.delete(ctx, plan.Prune); err != nil {
+		return err
 	}
 	result.Pruned = len(plan.Prune)
-	return result, target.delete(ctx, markKeys(append(plan.Prune, plan.Unmark...)))
+	if err := t.Target.delete(ctx, markKeys(slices.Concat(plan.Prune, plan.Unmark))); err != nil {
+		return err
+	}
+	return t.pruneParts(ctx, plan.Prune)
 }
 
-// Restore copies the archives data lacks back from target. Its mark in data tells the controller to look for versions
-// whose archive no backup had (D-0336), the one in target ends AwaitRestore for the cluster restored as restoredAs.
-func Restore(ctx context.Context, target, data *Bucket, restoredAs string) (Result, error) {
-	copies, present, err := listBoth(ctx, target, data)
+// Restore copies back what the data bucket lacks of the copied versions. Its mark there tells the controller to look for
+// versions that no backup had (D-0336), the one in the target ends AwaitRestore for the cluster restored as restoredAs.
+func (t Templates) Restore(ctx context.Context, restoredAs string) (Result, error) {
+	copies, present, err := listBoth(ctx, t.Target, t.Data)
 	if err != nil {
 		return Result{}, err
 	}
-	plan := PlanRestore(copies, present)
-	copied, err := copyAll(ctx, plan.Copy, target, data)
+	copied, err := copier{from: t.Target, to: t.Data, logger: t.Logger}.copyAll(ctx, copies, present)
 	result := Result{Copied: copied}
 	if err != nil {
 		return result, err
 	}
-	if err := data.putEmpty(ctx, []string{templateobjects.RestoredMark}); err != nil || restoredAs == "" {
+	if err := t.Data.putEmpty(ctx, []string{templateobjects.RestoredMark}); err != nil || restoredAs == "" {
 		return result, err
 	}
-	return result, target.putEmpty(ctx, []string{restoredPrefix + restoredAs})
+	return result, t.Target.putEmpty(ctx, []string{restoredPrefix + restoredAs})
 }
 
 // AwaitRestore returns once the cluster restored as restoredAs has its templates back. A copy that ran before would take
@@ -125,27 +145,4 @@ func markKeys(keys []string) []string {
 		marks = append(marks, markPrefix+key)
 	}
 	return marks
-}
-
-// copyAll returns how many archives it copied. It goes on past one that cannot be copied, so that one never keeps the
-// others from being backed up.
-func copyAll(ctx context.Context, keys []string, from, to *Bucket) (int, error) {
-	copied := 0
-	var failures []error
-	for _, key := range keys {
-		if ctx.Err() != nil {
-			failures = append(failures, ctx.Err())
-			break
-		}
-		if err := from.copyTo(ctx, key, to); err != nil {
-			failures = append(failures, err)
-			continue
-		}
-		copied++
-	}
-	if len(failures) == 0 {
-		return copied, nil
-	}
-	reasons := errors.Join(failures[:min(len(failures), namedFailures)]...)
-	return copied, fmt.Errorf("%d of %d archives copied: %w", copied, len(keys), reasons)
 }

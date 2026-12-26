@@ -1,5 +1,6 @@
 package io.ogwars.cloud.controller.config
 
+import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.ImageOverride
 import org.springframework.boot.context.properties.ConfigurationProperties
 import java.time.Duration
@@ -28,19 +29,26 @@ data class PodProperties(
     val staticStorageClass: String? = null,
     /** What the template loader and the agent log: debug, info, warn or error. */
     val loaderLogLevel: String = "info",
-    /** Long enough for a STATIC server to push its template on shutdown (D-0042). */
     val terminationGracePeriod: Duration = Duration.ofSeconds(90),
+    /** STATIC servers save what changed since the last time before they are gone (D-0323). */
+    val staticTerminationGracePeriod: Duration = Duration.ofMinutes(10),
+    /** How often a running STATIC server is saved; zero for never. */
+    val staticSaveInterval: Duration = Duration.ofMinutes(30),
     /** The tainted game node pool on Hetzner (D-0047); unset on minikube. */
     val gamePool: GamePool? = null,
     val priorityClasses: PriorityClasses = PriorityClasses(),
 ) {
+    fun gracePeriod(type: GroupType): Duration =
+        if (type == GroupType.STATIC) staticTerminationGracePeriod else terminationGracePeriod
+
     /** A push gives up a moment before its pod is killed, so that the pod still says why. */
-    val pushTimeout: Duration get() = terminationGracePeriod - PUSH_RESERVE
+    fun pushTimeout(type: GroupType): Duration = gracePeriod(type) - PUSH_RESERVE
 
     init {
-        require(
-            terminationGracePeriod > PUSH_RESERVE,
-        ) { "terminationGracePeriod must be over ${PUSH_RESERVE.seconds}s" }
+        require(minOf(terminationGracePeriod, staticTerminationGracePeriod) > PUSH_RESERVE) {
+            "The termination grace periods must be over ${PUSH_RESERVE.seconds}s"
+        }
+        require(!staticSaveInterval.isNegative) { "staticSaveInterval must not be negative" }
         ImageOverride.checkPrefixes(allowedImagePrefixes)
         require(gatewayTokenTtl >= MIN_TOKEN_TTL) { "gatewayTokenTtl must be at least 10 minutes (Kubernetes minimum)" }
     }

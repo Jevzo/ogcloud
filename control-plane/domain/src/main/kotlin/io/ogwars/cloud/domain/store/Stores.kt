@@ -36,10 +36,22 @@ interface GroupStore {
     /** Throws [ConflictException] if the id is taken, also by a deleted group awaiting its purge. */
     fun create(group: Group)
 
-    /** Replaces the group if it still has [expectedVersion]; otherwise throws [StaleUpdateException]. */
+    /**
+     * Replaces the group, all but its active template, if it still has [expectedVersion]; otherwise throws
+     * [StaleUpdateException].
+     */
     fun update(
         expectedVersion: Long,
         group: Group,
+    )
+
+    /**
+     * Makes [versionId] the group's active template (D-0042); throws [NoSuchElementException] if there is no such group. Its
+     * version stays, since the next save of a running world must not refuse what somebody changes on the group's page.
+     */
+    fun promoteTemplate(
+        id: GroupId,
+        versionId: UUID,
     )
 
     /** False if no active group has [id]; throws [ConflictException] for the network's default group. */
@@ -51,7 +63,7 @@ interface GroupStore {
     /** False if no deleted group has [id]. */
     fun restore(id: GroupId): Boolean
 
-    /** Makes [to] the template of a group, deleted or not, that starts from [from]; false if it does not. */
+    /** As [promoteTemplate], also for a deleted group, if it starts from [from]; false if it does not. */
     fun replaceTemplate(
         id: GroupId,
         from: UUID,
@@ -176,6 +188,15 @@ interface TemplateVersionStore {
 
     /** Throws [ConflictException] while the version is its group's active one (D-0042). */
     fun delete(id: UUID)
+
+    /**
+     * Runs [work] while nobody else, on no replica, does so for that group: parts that a new version counts on must not
+     * be cleaned up in the same moment (D-0323). What [work] adds here counts once it returned.
+     */
+    fun <T> exclusively(
+        groupId: GroupId,
+        work: () -> T,
+    ): T
 }
 
 interface NpcStore {

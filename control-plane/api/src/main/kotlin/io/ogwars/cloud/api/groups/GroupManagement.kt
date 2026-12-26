@@ -56,7 +56,7 @@ class GroupManagement(
         settings: GroupSettings,
     ): Revisioned<Group> {
         require(id.value !in RESERVED_IDS) { "'$id' is taken by a page of the dashboard; choose another id" }
-        val group = validated(settings.toGroup(id, type, activeTemplateVersionId = null))
+        val group = validated(settings.toGroup(id, type))
         groups.create(group)
         announcements.group(actor, id)
         return get(id)
@@ -69,8 +69,8 @@ class GroupManagement(
         settings: GroupSettings,
     ): Revisioned<Group> {
         val current = get(id).value
-        // Templates are promoted by their own endpoints, never through settings.
-        groups.update(expectedVersion, validated(settings.toGroup(id, current.type, current.activeTemplateVersionId)))
+        // The group keeps its active template, which only promotions change.
+        groups.update(expectedVersion, validated(settings.toGroup(id, current.type)))
         announcements.group(actor, id)
         return get(id)
     }

@@ -7,3 +7,9 @@ abstract class ApiException(
     val status: HttpStatus,
     message: String,
 ) : RuntimeException(message)
+
+/** A file could not be sent, or not to its end. */
+class DownloadFailedException(
+    message: String,
+    cause: Exception,
+) : RuntimeException(message, cause)

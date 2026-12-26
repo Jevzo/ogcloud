@@ -14,7 +14,6 @@ import io.ogwars.cloud.domain.store.Revisioned
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Duration
 import java.time.Instant
-import java.util.UUID
 
 // Bounds in the contract let the forms mark a field before anything is sent; the domain checks them again (D-0331).
 data class ScalingView(
@@ -119,7 +118,6 @@ data class RestartRequest(
 fun GroupSettings.toGroup(
     id: GroupId,
     type: GroupType,
-    activeTemplateVersionId: UUID?,
 ) = Group(
     id = id,
     type = type,
@@ -131,7 +129,6 @@ fun GroupSettings.toGroup(
     jvmFlags = jvmFlags,
     imageOverride = image?.toDomain(),
     storageSize = storageSize,
-    activeTemplateVersionId = activeTemplateVersionId,
 )
 
 fun DeletedGroup.toView() = DeletedGroupView(group.toView(), deletedAt)

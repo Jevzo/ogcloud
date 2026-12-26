@@ -1,0 +1,26 @@
+# How the template agent asks the server beside it to save its worlds as little as it can while a save reads them (D-0323):
+# two files in .ogcloud. Regenerate with `mise run gen` after editing.
+object: SaveHold
+doc: The files with which the template agent has a running server hold the saving of its worlds back.
+constants:
+  - name: requestFile
+    value: .ogcloud/hold
+    doc: The agent writes an id here; the server stops saving and answers. The file goes when the save has read all.
+  - name: writeFirst
+    value: write
+    doc: Behind the id when the server is to write its worlds out first. Regular saves take what it saved last, since writing a large world at once makes it stutter.
+  - name: answerFile
+    value: .ogcloud/held
+    doc: The server writes the request's id here once its worlds are not saved any more. Some files still are, such as the players', so a save reads again what changed meanwhile.
+  - name: settleSeconds
+    type: int
+    value: "10"
+    doc: How long the server gives the writes under way before it answers.
+  - name: answerSeconds
+    type: int
+    value: "30"
+    doc: How long the agent waits for the answer before it saves anyway, as from a server that is still loading.
+  - name: limitSeconds
+    type: int
+    value: "600"
+    doc: The server saves again after this long even if the request is still there, as when the agent died.

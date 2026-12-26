@@ -71,7 +71,7 @@ class VanillaNode(
             pod.connection.callbacks,
             // Clicks arrive on the server thread already; handlers from other threads go there too.
             HubRuntimeNpcs(npcs) { _, task -> server.execute(task) },
-            pod.connection::session,
+            sessionOf = pod.connection::session,
         )
     private val chatFormat = ChatFormat(pod.messages, pod.texts)
     private val commands =

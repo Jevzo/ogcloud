@@ -1,6 +1,7 @@
 package io.ogwars.cloud.node.core.runtime
 
 import io.ogwars.cloud.contracts.NodeErrors
+import io.ogwars.cloud.contracts.SaveHold
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
 import io.ogwars.cloud.contracts.events.v1.NodeCommand
 import io.ogwars.cloud.contracts.events.v1.NpcUpdated
@@ -28,10 +29,15 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.mockk
+import io.mockk.verify
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
 import java.util.UUID
 import java.util.concurrent.CompletionException
 import java.util.function.Consumer
+import kotlin.io.path.createParentDirectories
+import kotlin.io.path.writeText
 
 class ServerRuntimeTest {
     private val messages = Messages.load()
@@ -52,6 +58,39 @@ class ServerRuntimeTest {
         ) { listener -> FakeSession(listener).also { session = it } }
     private val api = runtime.api
     private val steve = UUID.randomUUID()
+
+    @Test
+    fun `a stopping server lets go of its worlds`(
+        @TempDir data: Path,
+    ) {
+        var now = 0L
+        val world = FakeWorld(true).also { platform.loadedWorlds += it }
+        val files = ManualScheduler()
+        val stopping =
+            ServerRuntime(
+                NodeIdentity("s-1", "smp", GroupType.STATIC, 50),
+                platform,
+                queries,
+                messages,
+                StoredTexts(),
+                ManualScheduler().executor,
+                Runnable::run,
+                mockk(),
+                data,
+                files.executor,
+                { now },
+            ) { FakeSession(it) }
+        stopping.start()
+        data.resolve(SaveHold.REQUEST_FILE).createParentDirectories().writeText("first")
+
+        files.runAll()
+        platform.tick()
+        world.autoSave shouldBe false
+
+        stopping.close()
+        world.autoSave shouldBe true
+        verify { files.executor.shutdown() }
+    }
 
     init {
         runtime.start()
