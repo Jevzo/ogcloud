@@ -1,6 +1,7 @@
 package io.ogwars.cloud.controller.readmodel
 
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
+import io.ogwars.cloud.controller.lifecycle.update
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.npc.Npc
 import io.ogwars.cloud.domain.permission.PermissionGroup
@@ -55,7 +56,7 @@ class InMemoryPermissionGroupStore(
         expectedVersion: Long,
         group: PermissionGroup,
     ) {
-        groups[group.id] = Revisioned(group, expectedVersion + 1)
+        groups.update(group.id, expectedVersion, group)
     }
 
     override fun delete(id: String): List<UUID> {
@@ -65,22 +66,22 @@ class InMemoryPermissionGroupStore(
 }
 
 class InMemoryNpcStore : NpcStore {
-    private val npcs = mutableMapOf<UUID, Npc>()
+    private val npcs = mutableMapOf<UUID, Revisioned<Npc>>()
 
-    override fun findAll() = npcs.values.map { Revisioned(it, 0) }
+    override fun findAll() = npcs.values.toList()
 
     override fun findByGroup(groupId: GroupId) = findAll().filter { it.value.groupId == groupId }
 
-    override fun find(id: UUID) = npcs[id]?.let { Revisioned(it, 0) }
+    override fun find(id: UUID) = npcs[id]
 
     override fun create(npc: Npc) {
-        npcs[npc.id] = npc
+        npcs[npc.id] = Revisioned(npc, 0)
     }
 
     override fun update(
         expectedVersion: Long,
         npc: Npc,
-    ) = create(npc)
+    ) = npcs.update(npc.id, expectedVersion, npc)
 
     override fun delete(id: UUID) {
         npcs.remove(id)

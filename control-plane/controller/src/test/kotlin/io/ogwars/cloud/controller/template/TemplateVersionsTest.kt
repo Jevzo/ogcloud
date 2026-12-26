@@ -49,6 +49,18 @@ class TemplateVersionsTest {
         ActiveTemplate.parseFrom(readModels.get(ReadModelKind.ACTIVE_TEMPLATE, "smp")).objectKey shouldBe key
     }
 
+    // The push of a stopping world must win over an admin's save in the same moment, and lose nothing of it (D-0123).
+    @Test
+    fun `a push whose group is edited in the same moment is still promoted, and the edit stays`() {
+        val server = f.request(smp)
+        f.groupStore.beforeUpdate = { f.groupStore.update(0, smp.copy(maintenance = true)) }
+
+        val registered = versions.register(server, uploaded("smp"), SHA, SIZE)
+
+        registered.promoted shouldBe true
+        f.groupStore.find(smp.id)?.value shouldBe smp.copy(maintenance = true, activeTemplateVersionId = registered.id)
+    }
+
     @Test
     fun `a push on shutdown counts after the server's record ended, as long as its pod exists`() {
         val server = f.request(smp)
@@ -85,7 +97,7 @@ class TemplateVersionsTest {
         val server = f.request(smp)
         val key = uploaded("smp")
         val first = versions.register(server, key, SHA, SIZE)
-        f.groupStore.update(0, smp)
+        f.groupStore.update(1, smp)
 
         versions.register(server, key, SHA, SIZE) shouldBe RegisteredVersion(first.id, promoted = true)
 

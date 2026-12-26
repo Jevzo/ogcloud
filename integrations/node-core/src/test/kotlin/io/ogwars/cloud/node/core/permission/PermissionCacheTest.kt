@@ -86,6 +86,20 @@ class PermissionCacheTest {
         cache.decide(steve, "lobby.fly", permissionSystemEnabled = true) shouldBe Decision.ALLOW
     }
 
+    // While the gateway is away, players join without a rank and must not stay so until they leave.
+    @Test
+    fun `a rank that failed to load is there after the next retry`() {
+        queries.pendingProfiles[steve] = CompletableFuture.failedFuture(IllegalStateException("the gateway is away"))
+        cache.load(steve).handle { _, _ -> }.join()
+        cache.rank(steve) shouldBe null
+        queries.profiles[steve] = profile("default", 1)
+
+        cache.reloadPending().join() shouldContainExactly setOf(steve)
+
+        cache.rank(steve)?.group?.permissionGroupId shouldBe "default"
+        cache.reloadPending().join() shouldBe emptySet()
+    }
+
     @Test
     fun `a rank that loads after its player left is dropped`() {
         val answer = CompletableFuture<PlayerProfile?>()
