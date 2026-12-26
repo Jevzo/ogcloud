@@ -220,40 +220,47 @@ class PodSpecBuilder(
         server: Server,
         profile: RuntimeProfile,
     ): Container =
-        ContainerBuilder()
-            .withName(PodLayout.LOADER_CONTAINER)
-            .withImage(platformImage(TEMPLATE_LOADER_IMAGE))
-            .withArgs("load")
-            .withEnv(
-                // The loader asks the gateway for the template (D-0081) and applies the profile's overlays (D-0119).
-                loaderEnv(server) + EnvVar(PodEnv.PROFILE_ID, profile.id, null),
-            ).withResources(sidecarMemory(server).resources())
-            .withSecurityContext(restricted())
-            .withVolumeMounts(
-                mount(DATA_VOLUME, PodLayout.DATA_PATH),
-                mount(GATEWAY_TOKEN_VOLUME, PodLayout.GATEWAY_TOKEN_PATH, readOnly = true),
-            ).build()
+        // It asks the gateway for the template (D-0081) and applies the profile's overlays (D-0119).
+        templateContainer(
+            PodLayout.LOADER_CONTAINER,
+            "load",
+            server,
+            listOf(EnvVar(PodEnv.PROFILE_ID, profile.id, null)),
+        ).build()
 
     // A native sidecar (restartPolicy Always) is stopped only after the server container exited, so its push on
     // shutdown sees the saved files.
     // STATIC servers push their files on shutdown, so their template survives the volume (D-0042).
     private fun templateAgent(server: Server): Container =
+        templateContainer(
+            PodLayout.AGENT_CONTAINER,
+            "agent",
+            server,
+            listOfNotNull(
+                EnvVar(PodEnv.PUSH_ON_SHUTDOWN, (server.groupType == GroupType.STATIC).toString(), null),
+                seconds(PodEnv.PUSH_TIMEOUT, settings.pushTimeout(server.groupType)),
+                saveInterval(server),
+            ),
+        ).withRestartPolicy("Always").build()
+
+    /** Runs [command] of the template loader's image beside the server's files. */
+    private fun templateContainer(
+        name: String,
+        command: String,
+        server: Server,
+        env: List<EnvVar>,
+    ): ContainerBuilder =
         ContainerBuilder()
-            .withName(PodLayout.AGENT_CONTAINER)
+            .withName(name)
             .withImage(platformImage(TEMPLATE_LOADER_IMAGE))
-            .withArgs("agent")
-            .withRestartPolicy("Always")
-            .withEnv(
-                loaderEnv(server) +
-                    EnvVar(PodEnv.PUSH_ON_SHUTDOWN, (server.groupType == GroupType.STATIC).toString(), null) +
-                    seconds(PodEnv.PUSH_TIMEOUT, settings.pushTimeout(server.groupType)) +
-                    listOfNotNull(saveInterval(server)),
-            ).withResources(sidecarMemory(server).resources())
+            .withArgs(command)
+            .withEnv(loaderEnv(server) + env)
+            .withResources(sidecarMemory(server).resources())
             .withSecurityContext(restricted())
             .withVolumeMounts(
                 mount(DATA_VOLUME, PodLayout.DATA_PATH),
                 mount(GATEWAY_TOKEN_VOLUME, PodLayout.GATEWAY_TOKEN_PATH, readOnly = true),
-            ).build()
+            )
 
     /** Only STATIC servers are saved while they run (D-0323); an unset interval means never. */
     private fun saveInterval(server: Server): EnvVar? =
