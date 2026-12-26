@@ -78,6 +78,7 @@ jobs:
               - *shared
               - "**/*.ts"
               - "**/*.tsx"
+              - "**/*.js"
               - "**/*.json"
               - "**/*.jsonc"
               - package.json
@@ -101,6 +102,10 @@ jobs:
               - .github/workflows/desktop.yml
               - .github/actions/setup-desktop/**
               - apps/desktop/**
+              # What signs and describes its updates.
+              - deploy/release/desktop.sh
+              - data-plane/pkg/cmd/release/**
+              - data-plane/pkg/release/**
               # What its own pages are built from.
               - packages/**
               - pnpm-lock.yaml

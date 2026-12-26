@@ -34,7 +34,9 @@ notification. It installs nothing by itself. It takes only packages signed with 
 only versions newer than its own. An alpha moves on to the real release once there is one; a real release never moves to
 an alpha.
 
-On Linux an installed `.deb` or `.rpm` asks for your password to update.
+On Linux an installed `.deb` or `.rpm` asks for your password to update. Installing a real release's `.deb` by hand over an
+alpha is a downgrade to `apt`, which sorts `2.0.0-alpha.N` after `2.0.0`: add `--allow-downgrades`. The app's own update
+does not mind.
 
 ## What it keeps, and where
 
@@ -49,8 +51,8 @@ works, but asks you to sign in again after every start.
 
 ## When something is off
 
-- **"Cannot reach" a network:** the app says why. It opens the dashboard at the address you gave it, so a browser on the same
+- **A network "did not open":** the app says why. It opens the dashboard at the address you gave it, so a browser on the same
   machine should reach it too.
 - **No tray icon on GNOME:** it shows tray icons only with an extension such as AppIndicator. There the app quits with its
-  last window, unless you switch "Keep running" on in its settings.
+  last window, unless you switch "Keep running without a window" on in its settings.
 - **No notifications:** the system may have been told not to show them; look in its notification settings for OgCloud.

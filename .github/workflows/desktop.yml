@@ -1,9 +1,8 @@
 name: Desktop app
 
-# Packages the desktop app on each system it is for, has it update itself there, starts it and runs its tests. Pull
-# requests that touch it run this through ci.yml, pushes with the heavy tests, so no release is cut from a commit that
-# works on only some of them (D-0276). The publish workflow names a version and gets that version's packages instead,
-# built the same way on the same systems.
+# Packages the desktop app on each system it is for, has it update itself there, starts it and runs its tests: for pull
+# requests that touch it through ci.yml, for pushes with the heavy tests, so releases work on all of them (D-0276).
+# The publish workflow names a version and gets that version's packages instead, built the same way.
 on:
   workflow_call:
     inputs:

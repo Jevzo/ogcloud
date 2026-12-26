@@ -1,9 +1,8 @@
 name: Publish
 
 # Publishes one version: images for both architectures, the chart, the desktop app and, for real releases, the SDK
-# (D-0193 to D-0197, D-0346). Started by hand, without a version, it is a dry run under 0.0.0-dryrun-<commit>: the
-# cleanup removes its images and chart, its desktop packages stay with the run, and its SDK stays an unreleased
-# deployment to drop in the Central Portal.
+# (D-0193 to D-0197, D-0346). Started by hand, without a version, it is a dry run under 0.0.0-dryrun-<commit>;
+# docs/runbooks/releases.md says what becomes of its parts.
 on:
   workflow_call:
     inputs:

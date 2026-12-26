@@ -42,9 +42,11 @@ updates() {
 }
 
 release() {
-  local tag=v$version name=ogcloud-desktop-$version packages=() package
+  local tag=v$version name=ogcloud-desktop-$version packages=() package draft
+  # On a line of its own: a failed call inside a test or beside `local` would count as "public already".
+  draft=$(gh release view "$tag" --repo "$REPOSITORY" --json isDraft --jq .isDraft)
   # A run that is repeated after the release went public has nothing left to add: it cannot change any more.
-  if [[ $(gh release view "$tag" --repo "$REPOSITORY" --json isDraft --jq .isDraft) != true ]]; then
+  if [[ $draft != true ]]; then
     echo "$tag is public already"
     return
   fi
@@ -62,8 +64,13 @@ release() {
   gh release edit "$tag" --repo "$REPOSITORY" --draft=false
 }
 
+# newer <a> <b>: whether version a comes after b. sort puts a "~" before the end of a version, as an alpha needs.
+newer() {
+  [[ $1 != "$2" && $(printf '%s\n' "${1/-/\~}" "${2/-/\~}" | sort --version-sort | tail -1) == "${1/-/\~}" ]]
+}
+
 announce() {
-  local channels=(preview) channel there=0
+  local channels=(preview) channel known there=0
   # Whoever runs an alpha moves on to the real release.
   [[ $version == *-* ]] || channels+=(stable)
   cd "$(mktemp -d)"
@@ -76,7 +83,14 @@ announce() {
     *) fail "cannot reach $REPOSITORY" ;;
   esac
   for channel in "${channels[@]}"; do
-    cp "$folder/updates.json" "$channel.json"
+    known=0
+    [[ ! -f $channel.json ]] || known=$(jq --raw-output .version "$channel.json")
+    # As when an older release's run is repeated.
+    if newer "$known" "$version"; then
+      echo "Installed apps on $channel know $known already"
+    else
+      cp "$folder/updates.json" "$channel.json"
+    fi
   done
   git add .
   if git diff --cached --quiet; then
