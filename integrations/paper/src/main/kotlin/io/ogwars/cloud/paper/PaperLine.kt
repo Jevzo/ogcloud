@@ -4,6 +4,8 @@ import io.ogwars.cloud.bukkit.BukkitLine
 import io.ogwars.cloud.text.RichText
 import io.ogwars.cloud.text.toComponent
 import org.bukkit.Location
+import org.bukkit.Server
+import org.bukkit.World
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
@@ -41,6 +43,18 @@ internal class PaperLine(
         plugin.server.globalRegionScheduler.runAtFixedRate(plugin, { task.run() }, SECOND_TICKS, SECOND_TICKS)
     }
 
+    /** The API writes no level.dat and none of what all worlds share, such as game rules; Minecraft's own command does. */
+    override fun writeWorlds(server: Server) {
+        when {
+            // Each region saves only its own chunks, and Folia has no command to save them all.
+            folia -> Unit
+
+            server.worlds.all(World::isAutoSave) -> server.dispatchCommand(server.createCommandSender {}, SAVE_ALL)
+
+            else -> super.writeWorlds(server)
+        }
+    }
+
     override fun refreshCommands(player: Player) = player.updateCommands()
 
     override fun send(
@@ -50,5 +64,6 @@ internal class PaperLine(
 
     private companion object {
         const val SECOND_TICKS = 20L
+        const val SAVE_ALL = "minecraft:save-all"
     }
 }

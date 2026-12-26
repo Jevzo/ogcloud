@@ -6,11 +6,13 @@ import io.ogwars.cloud.node.core.format.TeamTablist
 import io.ogwars.cloud.node.core.runtime.HeartbeatSample
 import io.ogwars.cloud.node.core.runtime.OnlinePlayer
 import io.ogwars.cloud.node.core.runtime.ServerPlatform
+import io.ogwars.cloud.node.core.runtime.ServerWorld
 import io.ogwars.cloud.node.core.runtime.TickWindow
 import io.ogwars.cloud.npc.NpcHub
 import io.ogwars.cloud.text.RichText
 import net.minecraft.commands.Commands
 import net.minecraft.server.MinecraftServer
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -71,6 +73,14 @@ class VanillaPlatform(
         }
     }
 
+    override fun onServerThread(task: () -> Unit) = server.execute(task)
+
+    override fun worlds(): List<ServerWorld> = server.allLevels.map(::VanillaWorld)
+
+    override fun writeWorlds() {
+        server.saveEverything(true, false, false)
+    }
+
     override fun npcChanged(update: NpcUpdated) = npcs.refresh()
 
     override fun welcomed() = npcs.refresh()
@@ -78,5 +88,15 @@ class VanillaPlatform(
     override fun settingsChanged(settings: NetworkSettingsUpdated) =
         server.execute {
             tablist.enable(settings.tablistEnabled)
+        }
+}
+
+private class VanillaWorld(
+    private val level: ServerLevel,
+) : ServerWorld {
+    override var autoSave: Boolean
+        get() = !level.noSave
+        set(value) {
+            level.noSave = !value
         }
 }

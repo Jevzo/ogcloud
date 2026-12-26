@@ -2,6 +2,8 @@ package io.ogwars.cloud.bukkit
 
 import io.ogwars.cloud.text.RichText
 import org.bukkit.Location
+import org.bukkit.Server
+import org.bukkit.World
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 
@@ -29,6 +31,12 @@ interface BukkitLine {
 
     /** Runs [task] every second on the main thread, on a server where rank teams and a game's own can meet (Paper). */
     fun everySecond(task: Runnable) = Unit
+
+    /** Writes the players out, and the worlds but for those whose saving somebody turned off. */
+    fun writeWorlds(server: Server) {
+        server.savePlayers()
+        server.worlds.filter(World::isAutoSave).forEach(World::save)
+    }
 
     /** Sends a player's command tree again after their permissions changed; 1.8 clients have none. */
     fun refreshCommands(player: Player) = Unit

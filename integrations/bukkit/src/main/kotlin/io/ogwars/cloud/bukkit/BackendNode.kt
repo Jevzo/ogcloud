@@ -54,7 +54,7 @@ class BackendNode(
             pod.scheduler,
             pod.connection.callbacks,
             HubRuntimeNpcs(npcs) { player, task -> server.getPlayer(player)?.let { line.player(it, task) } },
-            pod.connection::session,
+            sessionOf = pod.connection::session,
         )
 
     /** Registers the shared listeners, [extras] and `/ogcloud`, installs the SDK and connects. */

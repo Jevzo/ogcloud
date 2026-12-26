@@ -85,8 +85,23 @@ interface ProxyPlatform :
     )
 }
 
+/** A world of a game server. */
+interface ServerWorld {
+    /** Whether the server saves this world by itself; may be set on any thread. */
+    var autoSave: Boolean
+}
+
 /** A game server behind the proxies, on any platform. */
 interface ServerPlatform : NodePlatform {
+    /** Runs [task] where the platform allows work on the whole server. */
+    fun onServerThread(task: () -> Unit)
+
+    /** The worlds loaded now; asked for on the server thread. */
+    fun worlds(): List<ServerWorld>
+
+    /** Writes the worlds and players out as a regular save does; asked for on the server thread. */
+    fun writeWorlds()
+
     /** A managed NPC of this server's group changed (T-0506). */
     fun npcChanged(update: NpcUpdated) = Unit
 
