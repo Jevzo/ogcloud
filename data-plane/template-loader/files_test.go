@@ -5,17 +5,13 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
-	"strings"
 	"testing"
 
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
@@ -173,115 +169,5 @@ func TestDownloadsMustMatchTheirChecksum(t *testing.T) {
 	}
 	if leftovers, _ := os.ReadDir(filepath.Join(dir, "plugins")); len(leftovers) != 1 {
 		t.Errorf("plugins holds %d files; the tampered one must not stay", len(leftovers))
-	}
-}
-
-// meddling changes the data directory once the archive has reached a size, as a server that plays on does.
-type meddling struct {
-	bytes.Buffer
-	after  int
-	meddle func()
-}
-
-func (m *meddling) Write(p []byte) (int, error) {
-	if m.meddle != nil && m.Len() >= m.after {
-		m.meddle()
-		m.meddle = nil
-	}
-	return m.Buffer.Write(p) //nolint:wrapcheck // never fails.
-}
-
-// The server may rename, delete or rewrite any file while it is packed; one of them must not fail the whole push.
-func TestAPushTakesARunningServerAsItIs(t *testing.T) {
-	// Random bytes, so the archive grows with every file.
-	noise := func(size int) []byte {
-		content := make([]byte, size)
-		_, _ = rand.Read(content)
-		return content
-	}
-	before := map[string]string{
-		"a.dat": string(noise(1 << 20)), "b.dat": "before", "m/c.dat": "beside", "z.dat": "last",
-	}
-	without := func(name string) map[string]string {
-		rest := maps.Clone(before)
-		delete(rest, name)
-		return rest
-	}
-	shrunk := maps.Clone(before)
-	shrunk["b.dat"] = "ab"
-	for name, tt := range map[string]struct {
-		meddle  func(dir string) error
-		want    map[string]string
-		changed []string
-	}{
-		"a file is deleted":      {func(dir string) error { return os.Remove(filepath.Join(dir, "b.dat")) }, without("b.dat"), []string{"b.dat"}},
-		"a directory is deleted": {func(dir string) error { return os.RemoveAll(filepath.Join(dir, "m")) }, without("m/c.dat"), []string{"m"}},
-		"a file is rewritten":    {func(dir string) error { return os.WriteFile(filepath.Join(dir, "b.dat"), []byte("ab"), 0o600) }, shrunk, nil},
-	} {
-		t.Run(name, func(t *testing.T) {
-			root, dir := dataRoot(t)
-			for file, content := range before {
-				if err := writeFile(root, file, strings.NewReader(content)); err != nil {
-					t.Fatal(err)
-				}
-			}
-			// The first file is being packed, and the ones beside it are listed already.
-			out := &meddling{after: 1 << 10}
-			out.meddle = func() {
-				if err := tt.meddle(dir); err != nil {
-					t.Error(err)
-				}
-			}
-
-			left, err := pack(root, out, excluder{})
-			if err != nil {
-				t.Fatalf("pack: %v", err)
-			}
-			if !slices.Equal(left.changed, tt.changed) {
-				t.Errorf("reported %v as changed, want %v", left.changed, tt.changed)
-			}
-
-			got := contents(t, out.Bytes())
-			for file := range before {
-				if got[file] != tt.want[file] {
-					t.Errorf("%s has %d bytes, want %d", file, len(got[file]), len(tt.want[file]))
-				}
-			}
-			if len(got) != len(tt.want) {
-				t.Errorf("the archive holds %d files, want %d", len(got), len(tt.want))
-			}
-		})
-	}
-}
-
-// A file cut while it is read keeps the size its header already names.
-func TestAFileThatShrinksWhileItIsReadIsFilledUp(t *testing.T) {
-	root, dir := dataRoot(t)
-	content := make([]byte, 4<<20)
-	_, _ = rand.Read(content)
-	if err := writeFile(root, "r.0.0.mca", bytes.NewReader(content)); err != nil {
-		t.Fatal(err)
-	}
-	if err := writeFile(root, "z.dat", strings.NewReader("after")); err != nil {
-		t.Fatal(err)
-	}
-	out := &meddling{after: 1 << 10}
-	out.meddle = func() {
-		if err := os.Truncate(filepath.Join(dir, "r.0.0.mca"), 2<<20); err != nil {
-			t.Error(err)
-		}
-	}
-
-	left, err := pack(root, out, excluder{})
-	if err != nil {
-		t.Fatalf("pack: %v", err)
-	}
-	if !slices.Equal(left.changed, []string{"r.0.0.mca"}) {
-		t.Errorf("reported %v as changed", left.changed)
-	}
-
-	got := contents(t, out.Bytes())
-	if len(got["r.0.0.mca"]) != len(content) || got["z.dat"] != "after" {
-		t.Errorf("r.0.0.mca has %d bytes, z.dat is %q", len(got["r.0.0.mca"]), got["z.dat"])
 	}
 }

@@ -37,7 +37,7 @@ constants:
     doc: How long the save on shutdown may take, as a Go duration; a little less than the pod's grace period (D-0320).
   - name: saveInterval
     value: OGCLOUD_SAVE_INTERVAL
-    doc: How often the agent saves a running STATIC server, as a Go duration; 0s for never (D-0323).
+    doc: How often the agent saves a running STATIC server, as a Go duration; unset for never (D-0323).
   - name: loaderLogLevel
     value: OGCLOUD_LOG_LEVEL
     doc: What the template loader and the agent log, debug, info, warn or error.

@@ -1,0 +1,294 @@
+package templateloader
+
+import (
+	"context"
+	"maps"
+	"math/rand/v2"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jevzo/ogcloud/data-plane/pkg/savehold"
+	"github.com/jevzo/ogcloud/data-plane/pkg/templateobjects"
+	"github.com/jevzo/ogcloud/data-plane/pkg/templateparts"
+)
+
+// region returns a world file of as many parts, which nothing compresses.
+func region(parts int) string {
+	source := rand.NewChaCha8([32]byte{byte(parts)})
+	content := make([]byte, parts*templateobjects.PartBytes)
+	_, _ = source.Read(content)
+	return string(content)
+}
+
+func push(t *testing.T, agent *Agent) string {
+	t.Helper()
+	id, err := agent.Push(context.Background())
+	if err != nil {
+		t.Fatalf("Push: %v", err)
+	}
+	return id
+}
+
+func TestASaveSendsOnlyWhatChanged(t *testing.T) {
+	agent, gateway, dir := startAgent(t, true, false)
+	world := region(3)
+	write(t, agent.Data, "world/region/r.0.0.mca", world)
+	push(t, agent)
+	if sent := gateway.store.uploaded(partsPath); len(sent) != len(gateway.store.version(t, "s-1").Parts) || len(sent) < 4 {
+		t.Errorf("the first save sent %d parts", len(sent))
+	}
+
+	// One block of the region changes, as when a chunk is saved.
+	changed := world[:templateobjects.PartBytes+4096] + strings.Repeat("x", 4096) + world[templateobjects.PartBytes+8192:]
+	write(t, agent.Data, "world/region/r.0.0.mca", changed)
+	age(t, agent.Data, "world/region/r.0.0.mca", time.Now().Add(-time.Minute))
+	push(t, agent)
+
+	if sent := gateway.store.uploaded(partsPath); len(sent) != 1 {
+		t.Errorf("a changed block sent %d parts", len(sent))
+	}
+	want := maps.Clone(savedFiles)
+	want["world/region/r.0.0.mca"] = changed
+	if got := gateway.store.contents(t, "s-2"); !maps.Equal(got, want) {
+		t.Error("the second save does not hold the server's files")
+	}
+
+	// Files that nobody wrote to are not even read: this one keeps its size and its time.
+	info, err := os.Stat(filepath.Join(dir, "world", "level.dat"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, agent.Data, "world/level.dat", "LEVEL")
+	age(t, agent.Data, "world/level.dat", info.ModTime())
+	push(t, agent)
+	if got := gateway.store.contents(t, "s-3"); got["world/level.dat"] != "level" {
+		t.Error("a file without a newer time was read again")
+	}
+}
+
+// File systems count time in steps, so a write right after a save may leave a file's time as it was.
+func TestAFileWrittenJustBeforeASaveIsReadAgainInTheNext(t *testing.T) {
+	agent, gateway, _ := startAgent(t, true, false)
+	now := time.Now()
+	age(t, agent.Data, "world/level.dat", now)
+	push(t, agent)
+	write(t, agent.Data, "world/level.dat", "LEVEL")
+	age(t, agent.Data, "world/level.dat", now)
+
+	push(t, agent)
+
+	if got := gateway.store.contents(t, "s-2"); got["world/level.dat"] != "LEVEL" {
+		t.Errorf("level.dat = %q", got["world/level.dat"])
+	}
+}
+
+// The index only saves work: what it says about a part that is gone, or a damaged index, costs time and nothing else.
+func TestPartsThatWentMissingAreSentAgain(t *testing.T) {
+	for name, tt := range map[string]struct {
+		lose  func(agent *Agent, gateway *fakeGateway)
+		sends int
+	}{
+		"before the save":        {func(_ *Agent, g *fakeGateway) { g.store.remove(partsPath + g.store.partNames()[0]) }, 1},
+		"while it is registered": {func(_ *Agent, g *fakeGateway) { g.vanishing = g.store.partNames()[0] }, 1},
+		"with the index damaged": {func(a *Agent, _ *fakeGateway) {
+			if err := writeFile(a.Data, indexFile, strings.NewReader(indexMark+"nonsense")); err != nil {
+				panic(err)
+			}
+		}, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			agent, gateway, _ := startAgent(t, true, false)
+			push(t, agent)
+			gateway.store.uploaded(partsPath)
+			tt.lose(agent, gateway)
+
+			id := push(t, agent)
+
+			if sent := gateway.store.uploaded(partsPath); len(sent) != tt.sends {
+				t.Errorf("sent %d parts again, want %d", len(sent), tt.sends)
+			}
+			if got := gateway.store.contents(t, id); !maps.Equal(got, savedFiles) {
+				t.Errorf("saved %v", got)
+			}
+		})
+	}
+}
+
+// The server may delete, shorten or rewrite any file between listing and reading it; none of that may fail a save.
+func TestASaveTakesARunningServerAsItIs(t *testing.T) {
+	big := region(2)
+	for name, tt := range map[string]struct {
+		meddle func(dir string) error
+		path   string
+		want   string
+		gone   bool
+	}{
+		"a small file is deleted": {func(dir string) error { return os.Remove(filepath.Join(dir, "world", "level.dat")) }, "world/level.dat", "", true},
+		"a small file is cut":     {func(dir string) error { return os.Truncate(filepath.Join(dir, "world", "level.dat"), 2) }, "world/level.dat", "le", false},
+		"a world file is deleted": {func(dir string) error { return os.Remove(filepath.Join(dir, "world", "r.0.0.mca")) }, "world/r.0.0.mca", "", true},
+		"a world file is cut": {func(dir string) error {
+			return os.Truncate(filepath.Join(dir, "world", "r.0.0.mca"), templateobjects.PartBytes+10)
+		}, "world/r.0.0.mca", big[:templateobjects.PartBytes+10], false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			agent, gateway, dir := startAgent(t, true, false)
+			write(t, agent.Data, "world/r.0.0.mca", big)
+			skip, err := newExcluder(agent.Data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			found, err := scan(agent.Data, skip)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := tt.meddle(dir); err != nil {
+				t.Fatal(err)
+			}
+
+			saving := &save{Agent: agent, index: newPartIndex()}
+			version, _, err := saving.sendParts(context.Background(), found, &partSet{names: map[templateparts.Sum]struct{}{}})
+			if err != nil {
+				t.Fatalf("sendParts: %v", err)
+			}
+
+			list, err := version.Marshal()
+			if err != nil {
+				t.Fatal(err)
+			}
+			gateway.store.objects[listsPath+"meddled"] = list
+			got := gateway.store.contents(t, "meddled")
+			if content, there := got[tt.path]; there == tt.gone || content != tt.want {
+				t.Errorf("%s: there %t with %d bytes, want %d", tt.path, there, len(content), len(tt.want))
+			}
+			if got["server.properties"] != "motd=hi" || len(got) != len(savedFiles)+1-map[bool]int{true: 1}[tt.gone] {
+				t.Errorf("the other files are %v", slices.Sorted(maps.Keys(got)))
+			}
+			if again := saving.index; len(again.parts) == 0 {
+				t.Error("the parts nobody touched are not remembered")
+			}
+		})
+	}
+}
+
+func TestARunningServerIsSavedRegularlyAsLongAsItChanges(t *testing.T) {
+	agent, gateway, dir := startAgent(t, true, false)
+	agent.SaveInterval = 30 * time.Minute
+	rounds := 0
+	agent.Pause = func(_ context.Context, wait time.Duration) error {
+		if wait != agent.SaveInterval {
+			t.Errorf("paused %v", wait)
+		}
+		rounds++
+		switch rounds {
+		case 4:
+			write(t, agent.Data, "world/level.dat", "later")
+		case 5:
+			return context.Canceled
+		}
+		return nil
+	}
+
+	agent.saveRegularly(context.Background())
+
+	if len(gateway.registrations) != 2 {
+		t.Errorf("4 rounds registered %v; the server changed once after the first", gateway.registrations)
+	}
+	if version := gateway.store.version(t, gateway.lastSave(t)); !version.Background {
+		t.Error("nothing says that nobody asked for it")
+	}
+	if got := gateway.store.contents(t, gateway.lastSave(t)); got["world/level.dat"] != "later" {
+		t.Errorf("saved %v", got)
+	}
+	if saved(dir) {
+		t.Error("the volume of a running server counts as saved")
+	}
+}
+
+func TestAFailedRegularSaveWaitsForTheNextOne(t *testing.T) {
+	agent, gateway, _ := startAgent(t, true, false)
+	agent.SaveInterval = time.Hour
+	gateway.registersAway = runningTries
+	rounds := 0
+	agent.Pause = func(_ context.Context, wait time.Duration) error {
+		if wait != agent.SaveInterval {
+			return nil
+		}
+		if rounds++; rounds == 3 {
+			return context.Canceled
+		}
+		return nil
+	}
+
+	agent.saveRegularly(context.Background())
+
+	if len(gateway.registrations) != 1 {
+		t.Errorf("registered %v; the first round fails and the second one saves", gateway.registrations)
+	}
+}
+
+func TestTheServerHoldsItsSavingBackWhileItIsRead(t *testing.T) {
+	agent, gateway, dir := startAgent(t, true, true)
+	agent.HoldServer = true
+	request := filepath.Join(dir, filepath.FromSlash(savehold.RequestFile))
+	asked := func() bool { _, err := os.Stat(request); return err == nil }
+	// The server beside it writes its world out once it is asked to, and answers.
+	var once sync.Once
+	agent.Pause = func(ctx context.Context, wait time.Duration) error {
+		once.Do(func() {
+			id, err := os.ReadFile(request) //nolint:gosec // G304: the test's own directory.
+			if err != nil || wait > time.Second {
+				t.Errorf("the server was not asked: %v", err)
+			}
+			write(t, agent.Data, "world/level.dat", "written out")
+			write(t, agent.Data, savehold.AnswerFile, string(id))
+		})
+		return ctx.Err()
+	}
+	gateway.store.onUpload = func() {
+		if !asked() {
+			t.Error("the server may save while its files are read")
+		}
+		gateway.store.onUpload = nil
+	}
+
+	id := push(t, agent)
+
+	if got := gateway.store.contents(t, id); got["world/level.dat"] != "written out" {
+		t.Errorf("saved %v", got)
+	}
+	if asked() {
+		t.Error("the server is held back after the save")
+	}
+
+	// Nobody is left to answer once it has stopped.
+	agent.Pause = func(context.Context, time.Duration) error { t.Error("waited for a stopped server"); return nil }
+	if err := agent.saveStopped(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAServerThatDoesNotAnswerIsSavedAsItIs(t *testing.T) {
+	agent, gateway, dir := startAgent(t, true, false)
+	agent.HoldServer = true
+	// The answer to an earlier request counts for nothing.
+	write(t, agent.Data, savehold.AnswerFile, "earlier")
+	waited := time.Duration(0)
+	agent.Pause = func(ctx context.Context, wait time.Duration) error { waited += wait; return ctx.Err() }
+
+	id := push(t, agent)
+
+	if waited != savehold.AnswerSeconds*time.Second {
+		t.Errorf("waited %v for the server", waited)
+	}
+	if got := gateway.store.contents(t, id); !maps.Equal(got, savedFiles) {
+		t.Errorf("saved %v", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(savehold.RequestFile))); err == nil {
+		t.Error("the request is still there")
+	}
+}

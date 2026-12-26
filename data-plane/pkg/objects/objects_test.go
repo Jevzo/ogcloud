@@ -3,6 +3,7 @@ package objects
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,9 +13,9 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/service/s3"
-	"golang.org/x/sync/errgroup"
 
 	"github.com/jevzo/ogcloud/data-plane/internal/tests3"
+	"github.com/jevzo/ogcloud/data-plane/pkg/parallel"
 )
 
 func TestPresignedURLsUploadAndDownloadWithoutCredentials(t *testing.T) {
@@ -69,13 +70,10 @@ func TestStoredObjectsAreFoundAndListedPageByPage(t *testing.T) {
 		AccessKey: tests3.AccessKey, SecretKey: tests3.SecretKey, PathStyle: true,
 	}, time.Minute)
 	const count = pageSize + 5
-	var writes errgroup.Group
-	writes.SetLimit(32)
-	for i := range count {
-		writes.Go(func() error { return put(ctx, store, fmt.Sprintf("parts/lobby/%05d", i)) })
-	}
-	writes.Go(func() error { return put(ctx, store, "parts/lobby-2/other") })
-	if err := writes.Wait(); err != nil {
+	err := parallel.Each(ctx, 32, count, func(ctx context.Context, i int) error {
+		return put(ctx, store, fmt.Sprintf("parts/lobby/%05d", i))
+	})
+	if err := errors.Join(err, put(ctx, store, "parts/lobby-2/other")); err != nil {
 		t.Fatalf("write: %v", err)
 	}
 

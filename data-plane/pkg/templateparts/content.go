@@ -59,6 +59,10 @@ func Unpack(stored io.Reader, part Part, buffer []byte) ([]byte, error) {
 	defer func() { _ = unzipped.Close() }()
 	content := buffer[:min(part.Size, templateobjects.PartBytes)]
 	if _, err := io.ReadFull(unzipped, content); err != nil {
+		// Only a gzip that arrived whole ends with EOF, so this one was stored too short.
+		if _, end := unzipped.Read(make([]byte, 1)); errors.Is(end, io.EOF) {
+			return nil, fmt.Errorf("%w: %s: shorter than announced", ErrContent, part.Sum)
+		}
 		return nil, broken(part, err)
 	}
 	// One byte more would mean that it is longer than the manifest says; reading it also checks the end of the gzip.

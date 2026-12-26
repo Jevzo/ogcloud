@@ -53,18 +53,20 @@ func TestADownloadThatBrokeOffIsNoDamage(t *testing.T) {
 	buffer := make([]byte, templateobjects.PartBytes)
 	damaged := bytes.Clone(stored.Bytes())
 	damaged[len(damaged)/2] ^= 0xff
-	longer := part
+	longer, shorter := part, part
 	longer.Size--
+	shorter.Size++
 	tests := map[string]struct {
 		stored io.Reader
 		part   Part
 		damage bool
 	}{
-		"broken off":            {bytes.NewReader(stored.Bytes()[:20_000]), part, false},
-		"a flipped byte":        {bytes.NewReader(damaged), part, true},
-		"another part":          {bytes.NewReader(stored.Bytes()), Part{Sum: SumOf([]byte("x")), Size: part.Size}, true},
-		"longer than announced": {bytes.NewReader(stored.Bytes()), longer, true},
-		"an error page":         {strings.NewReader("<html>not found, and a few bytes more</html>"), part, true},
+		"broken off":             {bytes.NewReader(stored.Bytes()[:20_000]), part, false},
+		"a flipped byte":         {bytes.NewReader(damaged), part, true},
+		"another part":           {bytes.NewReader(stored.Bytes()), Part{Sum: SumOf([]byte("x")), Size: part.Size}, true},
+		"longer than announced":  {bytes.NewReader(stored.Bytes()), longer, true},
+		"shorter than announced": {bytes.NewReader(stored.Bytes()), shorter, true},
+		"an error page":          {strings.NewReader("<html>not found, and a few bytes more</html>"), part, true},
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {

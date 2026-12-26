@@ -23,7 +23,11 @@ import (
 	"github.com/jevzo/ogcloud/data-plane/pkg/runtimeprofiles"
 )
 
-type fakeAssets struct{ response *nodev1.GetPodAssetsResponse }
+// fakeAssets names what a pod gets; its templates are archives.
+type fakeAssets struct {
+	AssetSource
+	response *nodev1.GetPodAssetsResponse
+}
 
 func (f *fakeAssets) GetPodAssets(context.Context, *nodev1.GetPodAssetsRequest, ...grpc.CallOption) (*nodev1.GetPodAssetsResponse, error) {
 	return f.response, nil
@@ -66,7 +70,7 @@ func TestLoadingExtractsInstallsAndPatches(t *testing.T) {
 	server := storage(t, map[string][]byte{"/template": template, "/jar": jar})
 	root, dir := dataRoot(t)
 	loader := &Loader{
-		Assets: &fakeAssets{&nodev1.GetPodAssetsResponse{
+		Assets: &fakeAssets{response: &nodev1.GetPodAssetsResponse{
 			Template:  download(server, "/template", template),
 			Artifacts: []*nodev1.BundleArtifact{{Path: "plugins/ogcloud.jar", Download: download(server, "/jar", jar)}},
 		}},
@@ -95,7 +99,7 @@ func TestAVolumeHoldingTheTemplateIsKeptAndAnotherTemplateReplacesIt(t *testing.
 	second := archive(t, entry{name: "world/level.dat", typeflag: tar.TypeReg, content: "v2"})
 	server := storage(t, map[string][]byte{"/first": first, "/second": second})
 	root, dir := dataRoot(t)
-	assets := &fakeAssets{&nodev1.GetPodAssetsResponse{Template: download(server, "/first", first)}}
+	assets := &fakeAssets{response: &nodev1.GetPodAssetsResponse{Template: download(server, "/first", first)}}
 	loader := &Loader{Assets: assets, HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(), Pause: noPause}
 	level := filepath.Join(dir, "world", "level.dat")
 
@@ -148,7 +152,7 @@ func TestAVolumeWithUnsavedPlayIsNeverWiped(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			root, dir := dataRoot(t)
-			assets := &fakeAssets{&nodev1.GetPodAssetsResponse{Template: tt.initial}}
+			assets := &fakeAssets{response: &nodev1.GetPodAssetsResponse{Template: tt.initial}}
 			loader := &Loader{Assets: assets, HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(), Pause: noPause}
 			level := filepath.Join(dir, "world", "level.dat")
 			if err := loader.Run(context.Background()); err != nil {
@@ -188,7 +192,7 @@ func TestAHalfReplacedVolumeIsFilledAgain(t *testing.T) {
 	second := archive(t, entry{name: "world/level.dat", typeflag: tar.TypeReg, content: "v2"})
 	server := storage(t, map[string][]byte{"/first": first})
 	root, dir := dataRoot(t)
-	assets := &fakeAssets{&nodev1.GetPodAssetsResponse{Template: download(server, "/first", first)}}
+	assets := &fakeAssets{response: &nodev1.GetPodAssetsResponse{Template: download(server, "/first", first)}}
 	loader := &Loader{Assets: assets, HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(), Pause: noPause}
 	if err := loader.load(context.Background()); err != nil {
 		t.Fatal(err)
@@ -209,47 +213,13 @@ func TestAHalfReplacedVolumeIsFilledAgain(t *testing.T) {
 	}
 }
 
-// What a push stores is what the next volume starts from.
-func TestAPushedServerLoadsIntoAnEmptyVolumeAsItWas(t *testing.T) {
-	agent, _, received, _ := startAgent(t, true, true)
-	region := strings.Repeat("0123456789abcdef", 1<<16)
-	for name, content := range map[string]string{"world/region/r.0.0.mca": region, "world/empty.dat": ""} {
-		if err := writeFile(agent.Data, name, strings.NewReader(content)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := agent.Data.MkdirAll("world/datapacks", 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := shutDown(t, agent); err != nil {
-		t.Fatal(err)
-	}
-	server := storage(t, map[string][]byte{"/pushed": received.last()})
-	root, dir := dataRoot(t)
-	loader := &Loader{Assets: &fakeAssets{&nodev1.GetPodAssetsResponse{Template: download(server, "/pushed", received.last())}},
-		HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 30, Logger: quiet(), Pause: noPause}
-
-	if err := loader.Run(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-
-	for name, want := range map[string]string{"world/region/r.0.0.mca": region, "world/empty.dat": "", "world/level.dat": "level", "plugins/Essentials.jar": "group"} {
-		if got, err := root.ReadFile(name); err != nil || string(got) != want {
-			t.Errorf("%s: %d bytes, %v; want %d bytes", name, len(got), err, len(want))
-		}
-	}
-	if info, err := os.Stat(filepath.Join(dir, "world", "datapacks")); err != nil || !info.IsDir() {
-		t.Errorf("the empty directory did not come back: %v", err)
-	}
-}
-
 func TestATamperedTemplateLeavesNothingBehind(t *testing.T) {
 	template := archive(t, entry{name: "world/level.dat", typeflag: tar.TypeReg, content: "v1"})
 	server := storage(t, map[string][]byte{"/t": template})
 	root, dir := dataRoot(t)
 	tampered := download(server, "/t", template)
 	tampered.Sha256 = sum([]byte("something else"))
-	loader := &Loader{Assets: &fakeAssets{&nodev1.GetPodAssetsResponse{Template: tampered}}, HTTP: server.Client(), Data: root,
+	loader := &Loader{Assets: &fakeAssets{response: &nodev1.GetPodAssetsResponse{Template: tampered}}, HTTP: server.Client(), Data: root,
 		Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(), Pause: noPause}
 	// One attempt; Run would retry until its context ends.
 	err := loader.load(context.Background())
@@ -273,7 +243,7 @@ func TestBundlePathsMustStayInsideAndOutOfTheLoadersOwnDirectory(t *testing.T) {
 	} {
 		root, _ := dataRoot(t)
 		artifact := &nodev1.BundleArtifact{Path: bundlePath, Download: download(server, "/jar", jar)}
-		loader := &Loader{Assets: &fakeAssets{&nodev1.GetPodAssetsResponse{Artifacts: []*nodev1.BundleArtifact{artifact}}},
+		loader := &Loader{Assets: &fakeAssets{response: &nodev1.GetPodAssetsResponse{Artifacts: []*nodev1.BundleArtifact{artifact}}},
 			HTTP: server.Client(), Data: root, Profile: paper(t), Logger: quiet(), Pause: noPause}
 
 		if err := loader.Run(context.Background()); !errors.Is(err, want) {
@@ -282,7 +252,10 @@ func TestBundlePathsMustStayInsideAndOutOfTheLoadersOwnDirectory(t *testing.T) {
 	}
 }
 
-type refusingAssets struct{ calls int }
+type refusingAssets struct {
+	AssetSource
+	calls int
+}
 
 func (r *refusingAssets) GetPodAssets(context.Context, *nodev1.GetPodAssetsRequest, ...grpc.CallOption) (*nodev1.GetPodAssetsResponse, error) {
 	r.calls++
@@ -299,11 +272,11 @@ func TestPermanentFailuresAreNotRetried(t *testing.T) {
 	notGzip, notTar, cut := []byte("no archive at all"), gzipped(t, []byte("no tar")), template[:len(template)/2]
 	broken := storage(t, map[string][]byte{"/not-gzip": notGzip, "/not-tar": notTar, "/cut": cut})
 	unpackable := func(objectPath string, content []byte) AssetSource {
-		return &fakeAssets{&nodev1.GetPodAssetsResponse{Template: download(broken, objectPath, content)}}
+		return &fakeAssets{response: &nodev1.GetPodAssetsResponse{Template: download(broken, objectPath, content)}}
 	}
 	for name, assets := range map[string]AssetSource{
 		"refused token":     refusing,
-		"tampered template": &fakeAssets{&nodev1.GetPodAssetsResponse{Template: tampered}},
+		"tampered template": &fakeAssets{response: &nodev1.GetPodAssetsResponse{Template: tampered}},
 		"not gzipped":       unpackable("/not-gzip", notGzip),
 		"no tar inside":     unpackable("/not-tar", notTar),
 		"uploaded cut off":  unpackable("/cut", cut),
@@ -363,7 +336,7 @@ func TestOutagesAreWaitedOut(t *testing.T) {
 	template := archive(t, entry{name: "world/level.dat", typeflag: tar.TypeReg, content: "v1"})
 	server := storage(t, map[string][]byte{"/t": template})
 	root, dir := dataRoot(t)
-	assets := &flakyAssets{fakeAssets{&nodev1.GetPodAssetsResponse{Template: download(server, "/t", template)}}, 2}
+	assets := &flakyAssets{fakeAssets{response: &nodev1.GetPodAssetsResponse{Template: download(server, "/t", template)}}, 2}
 	var pauses []time.Duration
 	loader := &Loader{
 		Assets: assets, HTTP: &http.Client{Transport: &brokenOnce{RoundTripper: http.DefaultTransport}}, Data: root,
@@ -392,15 +365,10 @@ func TestAFailedTransferDoesNotNameItsPresignedAddress(t *testing.T) {
 	server.Close()
 	root, _ := dataRoot(t)
 	address := server.URL + "/templates/lobby/t.tar.gz?X-Amz-Signature=secret"
-	archive, err := os.CreateTemp(t.TempDir(), "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = archive.Close() }()
 
 	for transfer, err := range map[string]error{
 		"download": install(context.Background(), http.DefaultClient, root, "x", &nodev1.Download{Url: address}),
-		"upload":   (&Agent{HTTP: http.DefaultClient}).put(context.Background(), address, archive, 0),
+		"upload":   (&save{Agent: &Agent{HTTP: http.DefaultClient}}).put(context.Background(), address, nil),
 	} {
 		if err == nil || strings.Contains(err.Error(), "secret") {
 			t.Errorf("%s: %v, want an error without the signature", transfer, err)
@@ -426,7 +394,7 @@ func TestATemplateThatCannotBePatchedFailsTheStartUntilAnotherOneComes(t *testin
 	repaired := archive(t, entry{name: "spigot.yml", typeflag: tar.TypeReg, content: "settings:\n  bungeecord: false\n"})
 	server := storage(t, map[string][]byte{"/t": unreadable, "/repaired": repaired})
 	root, _ := dataRoot(t)
-	assets := &fakeAssets{&nodev1.GetPodAssetsResponse{Template: download(server, "/t", unreadable)}}
+	assets := &fakeAssets{response: &nodev1.GetPodAssetsResponse{Template: download(server, "/t", unreadable)}}
 	loader := &Loader{Assets: assets, HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(), Pause: noPause}
 
 	for range 2 {
@@ -444,7 +412,7 @@ func TestATemplateThatCannotBePatchedFailsTheStartUntilAnotherOneComes(t *testin
 // No template may replace unsaved play (D-0320), so one broken file must not keep it from ever starting again.
 func TestASettingsFileAServerLeftBrokenIsSetAside(t *testing.T) {
 	root, _ := dataRoot(t)
-	loader := &Loader{Assets: &fakeAssets{&nodev1.GetPodAssetsResponse{}}, Data: root, Profile: paper(t), Logger: quiet(), Pause: noPause}
+	loader := &Loader{Assets: &fakeAssets{response: &nodev1.GetPodAssetsResponse{}}, Data: root, Profile: paper(t), Logger: quiet(), Pause: noPause}
 	if err := loader.Run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -496,7 +464,7 @@ func TestBundleFilesTheCatalogDroppedAreRemoved(t *testing.T) {
 	jar := []byte("via")
 	server := storage(t, map[string][]byte{"/jar": jar})
 	root, dir := dataRoot(t)
-	assets := &fakeAssets{&nodev1.GetPodAssetsResponse{Artifacts: []*nodev1.BundleArtifact{
+	assets := &fakeAssets{response: &nodev1.GetPodAssetsResponse{Artifacts: []*nodev1.BundleArtifact{
 		{Path: "plugins/ViaVersion.jar", Download: download(server, "/jar", jar)},
 		{Path: "plugins/Old Plugin.jar", Download: download(server, "/jar", jar)},
 	}}}
@@ -527,7 +495,7 @@ func TestAFileTheNewTemplateBringsIsNotTakenForAnOldBundleFile(t *testing.T) {
 	template := archive(t, entry{name: "plugins/ViaVersion.jar", typeflag: tar.TypeReg, content: "the owner's"})
 	server := storage(t, map[string][]byte{"/jar": jar, "/t": template})
 	root, dir := dataRoot(t)
-	assets := &fakeAssets{&nodev1.GetPodAssetsResponse{Artifacts: []*nodev1.BundleArtifact{
+	assets := &fakeAssets{response: &nodev1.GetPodAssetsResponse{Artifacts: []*nodev1.BundleArtifact{
 		{Path: "plugins/ViaVersion.jar", Download: download(server, "/jar", jar)},
 	}}}
 	loader := &Loader{Assets: assets, HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(), Pause: noPause}
@@ -554,7 +522,7 @@ func TestLinksOnAVolumeCannotRedirectWrites(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(dir, "plugins")); err != nil {
 		t.Fatal(err)
 	}
-	loader := &Loader{Assets: &fakeAssets{&nodev1.GetPodAssetsResponse{Artifacts: []*nodev1.BundleArtifact{
+	loader := &Loader{Assets: &fakeAssets{response: &nodev1.GetPodAssetsResponse{Artifacts: []*nodev1.BundleArtifact{
 		{Path: "plugins/ogcloud.jar", Download: download(server, "/jar", jar)},
 	}}}, HTTP: server.Client(), Data: root, Profile: paper(t), MaxExtractBytes: 1 << 20, Logger: quiet(), Pause: noPause}
 
