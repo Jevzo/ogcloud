@@ -36,7 +36,7 @@ func TestBackups(t *testing.T) {
 		"a version whose parts cannot be copied is not there":             noListWithoutItsParts,
 		"a background save replaced meanwhile is no failure":              replacedMeanwhile,
 		"a restore brings versions back with their parts":                 restoreBringsParts,
-		"a restore does not come again with every upgrade":               restoredOnce,
+		"a restore does not come again with every upgrade":                restoredOnce,
 		"a version that lost parts gets them back":                        lostPartsComeBack,
 		"a part taken away while its version is copied comes again":       partTakenMeanwhile,
 		"what cannot be copied or read keeps nothing from being pruned":   pruningGoesOn,
