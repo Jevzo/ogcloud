@@ -20,6 +20,8 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers")
     testImplementation("org.testcontainers:testcontainers-kafka")
     testImplementation("org.apache.kafka:kafka-clients")
+    // Kotest's eventually is a suspend function; coroutines already come in through Kotest.
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-core")
 }
 
 tasks.test {
