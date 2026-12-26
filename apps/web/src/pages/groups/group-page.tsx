@@ -152,10 +152,10 @@ function GroupEditor({ view }: { view: GroupView }) {
   const { form, changes, saving } = useViewSettingsForm({
     view,
     schema: SettingsForm,
-    save: (settings, base) =>
+    save: (body, base) =>
       update.mutateAsync({
         id: base.id,
-        data: keepingMaintenance(settings, base),
+        data: keepingMaintenance(body, base),
       }),
     ...outcome,
   });

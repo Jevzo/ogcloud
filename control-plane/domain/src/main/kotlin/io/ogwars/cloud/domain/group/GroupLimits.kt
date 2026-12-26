@@ -8,7 +8,9 @@ object GroupLimits {
     /** The whole network is designed for 300 servers (D-0053, D-0327). */
     const val MAX_SERVERS = 1_000
 
-    val MAX_WAIT: Duration = Duration.ofDays(1)
+    /** A day. */
+    const val MAX_WAIT_SECONDS = 86_400L
+    private val MAX_WAIT: Duration = Duration.ofSeconds(MAX_WAIT_SECONDS)
 
     /** As exact as thresholds are stored. */
     private const val THRESHOLD_DECIMALS = 3

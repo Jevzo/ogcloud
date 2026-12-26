@@ -127,8 +127,8 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
   const { form, changes, saving } = useViewSettingsForm({
     view,
     schema: SettingsForm,
-    save: (settings, base) =>
-      update.mutateAsync({ data: keepingMaintenance(settings, base) }),
+    save: (body, base) =>
+      update.mutateAsync({ data: keepingMaintenance(body, base) }),
     ...outcome,
   });
   const settings = useStore(form.store, (state) => state.values.settings);

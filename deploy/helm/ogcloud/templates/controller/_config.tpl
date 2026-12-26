@@ -83,7 +83,6 @@ ogcloud:
           audit-log: {{ .Values.retention.auditLog }}
           scaling-log: {{ .Values.retention.scalingLog }}
           finished-job: {{ .Values.retention.finishedJobs }}
-          stale-credential: {{ .Values.retention.staleCredentials }}
   {{- include "ogcloud.springDependencies" (dict "root" . "user" "controller") | nindent 2 }}
 {{- include "ogcloud.springMonitoring" . }}
 {{- end -}}

@@ -130,10 +130,10 @@ data class SetupStatus(
 
 data class SetupRequest(
     val setupToken: String,
-    @field:Schema(minLength = AccountNames.MIN_USERNAME, maxLength = AccountNames.MAX_USERNAME)
-    val username: String,
     @field:Schema(minLength = 1, maxLength = AccountNames.MAX_EMAIL)
     val email: String,
+    @field:Schema(minLength = AccountNames.MIN_USERNAME, maxLength = AccountNames.MAX_USERNAME)
+    val username: String,
     @field:Schema(minLength = PasswordPolicy.MIN_LENGTH)
     val password: String,
 ) {

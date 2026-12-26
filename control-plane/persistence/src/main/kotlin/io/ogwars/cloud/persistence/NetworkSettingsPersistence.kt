@@ -1,6 +1,7 @@
 package io.ogwars.cloud.persistence
 
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.network.NetworkSettings
 import io.ogwars.cloud.domain.network.RoutingStrategy
 import io.ogwars.cloud.domain.store.NetworkSettingsStore
@@ -59,13 +60,18 @@ class JdbcNetworkSettingsStore(
     ) {
         // After the lock, a group deleted meanwhile is seen as gone.
         if (lockNetworkSettings(jdbc) != settings.defaultGroupId.value) {
-            val exists =
+            val type =
                 jdbc
-                    .sql("select exists (select 1 from groups where id = :id and deleted_at is null)")
+                    .sql("select type from groups where id = :id and deleted_at is null")
                     .param("id", settings.defaultGroupId.value)
-                    .query(Boolean::class.java)
-                    .single()
-            require(exists) { "The default group ${settings.defaultGroupId} does not exist" }
+                    .query(String::class.java)
+                    .optional()
+                    .orElseThrow {
+                        IllegalArgumentException("The default group ${settings.defaultGroupId} does not exist")
+                    }
+            require(type != GroupType.PROXY.name) {
+                "The default group ${settings.defaultGroupId} runs proxies; players can only be on game servers"
+            }
         }
         try {
             write(expectedVersion, settings)

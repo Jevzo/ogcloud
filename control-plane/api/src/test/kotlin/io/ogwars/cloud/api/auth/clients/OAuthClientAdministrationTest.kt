@@ -142,8 +142,10 @@ class OAuthClientAdministrationTest(
             listOf(UNAUTHORIZED, OK)
     }
 
-    private fun waitingForALock(): Int =
-        jdbc
+    private fun waitingForALock(): Int {
+        // Within a transaction PostgreSQL otherwise shows the activity as it was at the first look.
+        jdbc.sql("select pg_stat_clear_snapshot()").query().singleRow()
+        return jdbc
             .sql(
                 """
                 select count(*) from pg_stat_activity
@@ -151,6 +153,7 @@ class OAuthClientAdministrationTest(
                 """.trimIndent(),
             ).query(Int::class.java)
             .single()
+    }
 
     @Test
     fun `names no column could hold are refused`() {

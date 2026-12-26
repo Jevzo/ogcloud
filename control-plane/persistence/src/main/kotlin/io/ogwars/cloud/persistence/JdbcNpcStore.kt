@@ -7,6 +7,8 @@ import io.ogwars.cloud.domain.npc.Npc
 import io.ogwars.cloud.domain.npc.NpcAction
 import io.ogwars.cloud.domain.npc.NpcSkin
 import io.ogwars.cloud.domain.store.NpcStore
+import io.ogwars.cloud.domain.store.Revisioned
+import io.ogwars.cloud.domain.store.StaleUpdateException
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
@@ -21,38 +23,40 @@ class JdbcNpcStore(
 ) : NpcStore {
     private val npcMapper =
         RowMapper { rs, _ ->
-            Npc(
-                id = rs.uuid("id"),
-                groupId = GroupId(rs.getString("group_id")),
-                location =
-                    Location(
-                        world = rs.getString("world"),
-                        x = rs.getDouble("x"),
-                        y = rs.getDouble("y"),
-                        z = rs.getDouble("z"),
-                        yaw = rs.getFloat("yaw"),
-                        pitch = rs.getFloat("pitch"),
-                    ),
-                title = rs.getString("title"),
-                subtitle = rs.getString("subtitle"),
-                skin = rs.getString("skin_texture")?.let { NpcSkin(it, rs.getString("skin_signature")) },
-                lookAtPlayers = rs.getBoolean("look_at_players"),
-                leftClick = rs.getString("left_click")?.let(::readAction),
-                rightClick = rs.getString("right_click")?.let(::readAction),
-            )
+            val npc =
+                Npc(
+                    id = rs.uuid("id"),
+                    groupId = GroupId(rs.getString("group_id")),
+                    location =
+                        Location(
+                            world = rs.getString("world"),
+                            x = rs.getDouble("x"),
+                            y = rs.getDouble("y"),
+                            z = rs.getDouble("z"),
+                            yaw = rs.getFloat("yaw"),
+                            pitch = rs.getFloat("pitch"),
+                        ),
+                    title = rs.getString("title"),
+                    subtitle = rs.getString("subtitle"),
+                    skin = rs.getString("skin_texture")?.let { NpcSkin(it, rs.getString("skin_signature")) },
+                    lookAtPlayers = rs.getBoolean("look_at_players"),
+                    leftClick = rs.getString("left_click")?.let(::readAction),
+                    rightClick = rs.getString("right_click")?.let(::readAction),
+                )
+            Revisioned(npc, rs.getLong("version"))
         }
 
-    override fun findAll(): List<Npc> =
+    override fun findAll(): List<Revisioned<Npc>> =
         jdbc.sql("select * from npcs order by group_id, created_at").query(npcMapper).list()
 
-    override fun findByGroup(groupId: GroupId): List<Npc> =
+    override fun findByGroup(groupId: GroupId): List<Revisioned<Npc>> =
         jdbc
             .sql("select * from npcs where group_id = :group order by created_at")
             .param("group", groupId.value)
             .query(npcMapper)
             .list()
 
-    override fun find(id: UUID): Npc? =
+    override fun find(id: UUID): Revisioned<Npc>? =
         jdbc
             .sql("select * from npcs where id = :id")
             .param("id", id)
@@ -60,8 +64,7 @@ class JdbcNpcStore(
             .optional()
             .orElse(null)
 
-    override fun save(npc: Npc) {
-        val now = clock.instant().toTimestamp()
+    override fun create(npc: Npc) {
         jdbc
             .sql(
                 """
@@ -69,31 +72,51 @@ class JdbcNpcStore(
                     skin_signature, look_at_players, left_click, right_click, created_at, updated_at)
                 values (:id, :group, :world, :x, :y, :z, :yaw, :pitch, :title, :subtitle, :skinTexture,
                     :skinSignature, :lookAt, cast(:left as jsonb), cast(:right as jsonb), :now, :now)
-                on conflict (id) do update set group_id = excluded.group_id, world = excluded.world,
-                    x = excluded.x, y = excluded.y, z = excluded.z, yaw = excluded.yaw, pitch = excluded.pitch,
-                    title = excluded.title, subtitle = excluded.subtitle, skin_texture = excluded.skin_texture,
-                    skin_signature = excluded.skin_signature, look_at_players = excluded.look_at_players,
-                    left_click = excluded.left_click, right_click = excluded.right_click,
-                    updated_at = excluded.updated_at, version = npcs.version + 1
+                on conflict (id) do nothing
                 """.trimIndent(),
-            ).param("id", npc.id)
-            .param("group", npc.groupId.value)
-            .param("world", npc.location.world)
-            .param("x", npc.location.x)
-            .param("y", npc.location.y)
-            .param("z", npc.location.z)
-            .param("yaw", npc.location.yaw)
-            .param("pitch", npc.location.pitch)
-            .param("title", npc.title)
-            .param("subtitle", npc.subtitle)
-            .param("skinTexture", npc.skin?.texture)
-            .param("skinSignature", npc.skin?.signature)
-            .param("lookAt", npc.lookAtPlayers)
-            .param("left", npc.leftClick?.let(::writeAction))
-            .param("right", npc.rightClick?.let(::writeAction))
-            .param("now", now)
+            ).params(columnsOf(npc))
             .update()
     }
+
+    override fun update(
+        expectedVersion: Long,
+        npc: Npc,
+    ) {
+        val updated =
+            jdbc
+                .sql(
+                    """
+                    update npcs set group_id = :group, world = :world, x = :x, y = :y, z = :z, yaw = :yaw,
+                        pitch = :pitch, title = :title, subtitle = :subtitle, skin_texture = :skinTexture,
+                        skin_signature = :skinSignature, look_at_players = :lookAt, left_click = cast(:left as jsonb),
+                        right_click = cast(:right as jsonb), updated_at = :now, version = version + 1
+                    where id = :id and version = :expected
+                    """.trimIndent(),
+                ).params(columnsOf(npc))
+                .param("expected", expectedVersion)
+                .update()
+        if (updated == 0) throw StaleUpdateException("NPC ${npc.id} changed since version $expectedVersion")
+    }
+
+    private fun columnsOf(npc: Npc): Map<String, Any?> =
+        mapOf(
+            "id" to npc.id,
+            "group" to npc.groupId.value,
+            "world" to npc.location.world,
+            "x" to npc.location.x,
+            "y" to npc.location.y,
+            "z" to npc.location.z,
+            "yaw" to npc.location.yaw,
+            "pitch" to npc.location.pitch,
+            "title" to npc.title,
+            "subtitle" to npc.subtitle,
+            "skinTexture" to npc.skin?.texture,
+            "skinSignature" to npc.skin?.signature,
+            "lookAt" to npc.lookAtPlayers,
+            "left" to npc.leftClick?.let(::writeAction),
+            "right" to npc.rightClick?.let(::writeAction),
+            "now" to clock.instant().toTimestamp(),
+        )
 
     override fun delete(id: UUID) {
         jdbc.sql("delete from npcs where id = :id").param("id", id).update()

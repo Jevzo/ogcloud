@@ -16,7 +16,6 @@ import type {
   CurrentPasswordRequest,
   DeletedGroupView,
   EventStreamParams,
-  EventTicket,
   GroupView,
   JobEvent,
   JobListParams,
@@ -70,15 +69,18 @@ import type {
   SetupRequest,
   SetupStatus,
   SignInRulesView,
+  TemplateDownloadGetParams,
   TemplateVersionView,
   TextPreview,
   TextPreviewRequest,
+  Ticket,
   TotpCodeRequest,
   TotpEnrollment,
   TotpSetup,
   TransferRequest,
   UpdateGroupRequest,
   UpdateNetworkSettingsRequest,
+  UpdateNpcRequest,
   UpdateOAuthClientRequest,
   UpdatePermissionGroupRequest,
   UpdateRoleRequest,
@@ -1020,12 +1022,12 @@ export const getNpcUpdateUrl = (id: string,) => {
 }
 
 export const npcUpdate = async (id: string,
-    npcSettings: NpcSettings, options?: Parameters<typeof request>[1]): Promise<npcUpdateResponse> => {
+    updateNpcRequest: UpdateNpcRequest, options?: Parameters<typeof request>[1]): Promise<npcUpdateResponse> => {
 
   return request<npcUpdateResponse>(getNpcUpdateUrl(id),
   {
     ...options,
-    ...jsonRequestOptions('PUT', npcSettings, options?.headers)
+    ...jsonRequestOptions('PUT', updateNpcRequest, options?.headers)
   }
 );}
 
@@ -2724,6 +2726,41 @@ export const templateUpload = async (groupId: string,
 
 
 
+export type templateDownloadTicketResponse200 = {
+  data: Ticket
+  status: 200
+}
+
+export type templateDownloadTicketResponseSuccess = (templateDownloadTicketResponse200) & {
+  headers: Headers;
+};
+;
+
+export type templateDownloadTicketResponse = (templateDownloadTicketResponseSuccess)
+
+export const getTemplateDownloadTicketUrl = (groupId: string,
+    versionId: string,) => {
+
+
+
+
+  return `/api/v1/groups/${groupId}/templates/${versionId}/download-ticket`
+}
+
+export const templateDownloadTicket = async (groupId: string,
+    versionId: string, options?: Parameters<typeof request>[1]): Promise<templateDownloadTicketResponse> => {
+
+  return request<templateDownloadTicketResponse>(getTemplateDownloadTicketUrl(groupId,versionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
 export type importUploadResponse202 = {
   data: JobView
   status: 202
@@ -2825,7 +2862,7 @@ export const importModrinth = async (groupId: string,
 
 
 export type eventTicketResponse200 = {
-  data: EventTicket
+  data: Ticket
   status: 200
 }
 
@@ -2944,6 +2981,46 @@ export const getMfaSetupUrl = () => {
 export const mfaSetup = async ( options?: Parameters<typeof request>[1]): Promise<mfaSetupResponse> => {
 
   return request<mfaSetupResponse>(getMfaSetupUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type templateDownloadGetResponse200 = {
+  data: void
+  status: 200
+}
+
+export type templateDownloadGetResponseSuccess = (templateDownloadGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type templateDownloadGetResponse = (templateDownloadGetResponseSuccess)
+
+export const getTemplateDownloadGetUrl = (params: TemplateDownloadGetParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/template-downloads?${stringifiedParams}` : `/api/v1/template-downloads`
+}
+
+export const templateDownloadGet = async (params: TemplateDownloadGetParams, options?: Parameters<typeof request>[1]): Promise<templateDownloadGetResponse> => {
+
+  return request<templateDownloadGetResponse>(getTemplateDownloadGetUrl(params),
   {
     ...options,
     method: 'GET'

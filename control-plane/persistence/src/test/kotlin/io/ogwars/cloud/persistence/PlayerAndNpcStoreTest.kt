@@ -12,6 +12,9 @@ import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.NpcStore
 import io.ogwars.cloud.domain.store.PlayerStore
+import io.ogwars.cloud.domain.store.Revisioned
+import io.ogwars.cloud.domain.store.StaleUpdateException
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -158,12 +161,17 @@ class PlayerAndNpcStoreTest(
                 rightClick = NpcAction.Transfer(GroupId("bedwars"), null),
             )
 
-        npcs.save(npc)
-        npcs.save(npc.copy(title = "<green>Bedwars 4x4"))
+        npcs.create(npc)
+        npcs.update(expectedVersion = 0, npc.copy(title = "<green>Bedwars 4x4"))
+        // An in-game create that Kafka delivers again undoes nothing.
+        npcs.create(npc)
 
-        npcs.findByGroup(GroupId("hub")) shouldContainExactly listOf(npc.copy(title = "<green>Bedwars 4x4"))
-        npcs.findAll() shouldContainExactly listOf(npc.copy(title = "<green>Bedwars 4x4"))
+        npcs.findByGroup(GroupId("hub")) shouldContainExactly
+            listOf(Revisioned(npc.copy(title = "<green>Bedwars 4x4"), 1))
+        npcs.findAll() shouldBe npcs.findByGroup(GroupId("hub"))
+        shouldThrow<StaleUpdateException> { npcs.update(expectedVersion = 0, npc) }
         npcs.delete(npc.id)
+        shouldThrow<StaleUpdateException> { npcs.update(expectedVersion = 1, npc) }
         npcs.find(npc.id) shouldBe null
     }
 }

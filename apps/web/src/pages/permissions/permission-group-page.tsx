@@ -92,6 +92,7 @@ function PermissionGroupEditor({ view }: { view: PermissionGroupView }) {
   });
   const outcome = useDetailSave<PermissionGroupView>(
     getPermissionGroupGetQueryKey(view.id),
+    getPermissionGroupListQueryKey()[0],
   );
   const validators = {
     chatPrefix: useTextValidator("CHAT_PREFIX"),
@@ -103,16 +104,8 @@ function PermissionGroupEditor({ view }: { view: PermissionGroupView }) {
   const { form, changes, saving } = useViewSettingsForm({
     view,
     schema: SettingsForm,
-    save: (settings, base) =>
-      update.mutateAsync({
-        id: base.id,
-        data: { settings, version: base.version },
-      }),
-    onSaved: (answer) => {
-      void invalidatePaths(client, [getPermissionGroupListQueryKey()[0]]);
-      outcome.onSaved(answer);
-    },
-    onFailed: outcome.onFailed,
+    save: (data, { id }) => update.mutateAsync({ id, data }),
+    ...outcome,
   });
   const display = useStore(
     form.store,

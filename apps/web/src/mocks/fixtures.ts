@@ -787,6 +787,7 @@ const npc = (
     leftClick: null,
     rightClick: target === null ? null : { groupId: target },
   },
+  version: 0,
 });
 
 export const npcs: NpcView[] = [

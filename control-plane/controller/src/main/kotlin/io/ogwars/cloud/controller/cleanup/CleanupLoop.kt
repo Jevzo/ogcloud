@@ -8,6 +8,7 @@ import io.ogwars.cloud.controller.kube.PodSpecBuilder
 import io.ogwars.cloud.controller.leader.LeaderLoop
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.job.JobKinds
+import io.ogwars.cloud.domain.retention.RetentionKind
 import io.ogwars.cloud.domain.retention.RetentionPolicy
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.runtime.RuntimeProfiles
@@ -76,7 +77,7 @@ class CleanupLoop(
     }
 
     private fun records(now: Instant): Int =
-        retention.kinds.sumOf { kind ->
+        RetentionKind.entries.sumOf { kind ->
             val cutoff = policy.cutoff(kind, now)
             if (properties.dryRun) return@sumOf retention.countOlderThan(kind, cutoff).toInt()
             var deleted = 0

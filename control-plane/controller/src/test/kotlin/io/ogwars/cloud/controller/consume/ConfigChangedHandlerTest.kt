@@ -211,7 +211,7 @@ class ConfigChangedHandlerTest {
     @Test
     fun `an NPC change rebuilds its group's NPC list`() {
         val npc = Npc(UUID.randomUUID(), GroupId("lobby"), Location("world", 1.0, 64.0, 2.0), title = "Bedwars")
-        npcs.save(npc)
+        npcs.create(npc)
 
         handler.handle(change("lobby") { setNpc(entity(npc.id.toString())) })
 
@@ -421,7 +421,7 @@ class ConfigChangedHandlerTest {
         sync.resyncAll()
         broadcasts.sent.clear()
         val npc = Npc(UUID(7, 1), GroupId("lobby"), Location("world", 0.0, 64.0, 0.0), title = "Shop")
-        npcs.save(npc)
+        npcs.create(npc)
 
         sync.resyncAll()
 

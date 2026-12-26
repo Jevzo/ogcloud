@@ -141,6 +141,7 @@ export const placeholderNpc: NpcView = {
     leftClick: { groupId: "lobby" },
     rightClick: null,
   },
+  version: 0,
 };
 
 export const placeholderScaling: ScalingLogView = {

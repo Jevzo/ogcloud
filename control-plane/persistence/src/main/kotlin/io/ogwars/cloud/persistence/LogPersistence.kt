@@ -234,8 +234,6 @@ class JdbcScalingLogStore(
 class JdbcRetentionStore(
     private val jdbc: JdbcClient,
 ) : RetentionStore {
-    override val kinds: Set<RetentionKind> get() = targets.keys
-
     override fun countOlderThan(
         kind: RetentionKind,
         cutoff: Instant,
@@ -262,16 +260,11 @@ class JdbcRetentionStore(
             .update()
     }
 
-    private fun target(kind: RetentionKind) =
-        targets[kind] ?: throw UnsupportedOperationException("No table holds $kind yet")
-
-    private companion object {
-        // Credentials (tokens, OTPs, push registrations) join with their own tables in later migrations.
-        val targets: Map<RetentionKind, Pair<String, String>> =
-            mapOf(
-                RetentionKind.AUDIT_LOG to ("audit_log" to "occurred_at"),
-                RetentionKind.SCALING_LOG to ("scaling_log" to "occurred_at"),
-                RetentionKind.FINISHED_JOB to ("jobs" to "finished_at"),
-            )
-    }
+    /** The table that holds [kind], and the column its age counts from. */
+    private fun target(kind: RetentionKind): Pair<String, String> =
+        when (kind) {
+            RetentionKind.AUDIT_LOG -> "audit_log" to "occurred_at"
+            RetentionKind.SCALING_LOG -> "scaling_log" to "occurred_at"
+            RetentionKind.FINISHED_JOB -> "jobs" to "finished_at"
+        }
 }

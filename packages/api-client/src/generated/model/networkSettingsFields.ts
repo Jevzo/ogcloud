@@ -12,6 +12,7 @@ export interface NetworkSettingsFields {
   maintenanceMotd: string;
   versionName: string;
   maintenanceVersionName: string;
+  /** @minimum 1 */
   maxPlayers: number;
   defaultGroupId: string;
   routingStrategy: NetworkSettingsFieldsRoutingStrategy;

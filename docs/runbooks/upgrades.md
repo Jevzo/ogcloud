@@ -141,7 +141,10 @@ restoring PostgreSQL. Its root Secrets never change on an upgrade.
   settings (D-0328). An existing group with another flag keeps it until its next edit, which the API refuses with the
   flag's name.
 - Upgrading from 2.0.0-alpha.12 or older: the chart refuses values it does not know, which it ignored before, and times in
-  `retention` without a unit. The switches for an external PostgreSQL, Kafka or Valkey, which never worked, are gone (D-0334).
+  `retention` without a unit. The switches for an external PostgreSQL, Kafka or Valkey, which never worked, are gone
+  (D-0334), and so is `retention.staleCredentials`, which nothing read.
+- Upgrading from 2.0.0-alpha.12 or older: scripts that save NPCs or OAuth clients send the `version` they read, as for
+  groups; a stale one answers 409 (D-0331).
 - Upgrading from 2.0.0-alpha.12 or older: with backups on, the templates are copied every hour instead of once a day, and
   the dashboard and Prometheus say when a backup fails or stays away ([backups](backups.md), D-0336). An install with a
   `backup.schedule` or `backup.templates.schedule` of its own also sets the `maxAge` beside it, to more than the time

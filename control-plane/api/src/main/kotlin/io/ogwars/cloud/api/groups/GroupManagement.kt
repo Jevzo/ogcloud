@@ -60,6 +60,7 @@ class GroupManagement(
         type: GroupType,
         settings: GroupSettings,
     ): Revisioned<Group> {
+        require(id.value !in RESERVED_IDS) { "'$id' is taken by a page of the dashboard; choose another id" }
         val group = validated(settings.toGroup(id, type, activeTemplateVersionId = null))
         groups.create(group)
         announcements.group(actor, id)
@@ -211,6 +212,9 @@ class GroupManagement(
 
     private companion object {
         const val MAINTENANCE_ATTEMPTS = 3
+
+        /** `/groups/deleted` and `/groups/new` lead elsewhere, so nobody could open these groups. */
+        val RESERVED_IDS = setOf("deleted", "new")
     }
 }
 

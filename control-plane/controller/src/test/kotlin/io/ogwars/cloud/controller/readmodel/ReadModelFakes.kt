@@ -67,15 +67,20 @@ class InMemoryPermissionGroupStore(
 class InMemoryNpcStore : NpcStore {
     private val npcs = mutableMapOf<UUID, Npc>()
 
-    override fun findAll() = npcs.values.toList()
+    override fun findAll() = npcs.values.map { Revisioned(it, 0) }
 
-    override fun findByGroup(groupId: GroupId) = npcs.values.filter { it.groupId == groupId }
+    override fun findByGroup(groupId: GroupId) = findAll().filter { it.value.groupId == groupId }
 
-    override fun find(id: UUID) = npcs[id]
+    override fun find(id: UUID) = npcs[id]?.let { Revisioned(it, 0) }
 
-    override fun save(npc: Npc) {
+    override fun create(npc: Npc) {
         npcs[npc.id] = npc
     }
+
+    override fun update(
+        expectedVersion: Long,
+        npc: Npc,
+    ) = create(npc)
 
     override fun delete(id: UUID) {
         npcs.remove(id)

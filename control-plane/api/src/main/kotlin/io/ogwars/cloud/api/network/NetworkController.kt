@@ -31,6 +31,7 @@ data class NetworkSettingsFields(
     val maintenanceMotd: String,
     val versionName: String,
     val maintenanceVersionName: String,
+    @field:Schema(minimum = "1")
     val maxPlayers: Int,
     val defaultGroupId: String,
     val routingStrategy: RoutingStrategy,

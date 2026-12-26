@@ -94,6 +94,17 @@ class LiveDataTest(
     }
 
     @Test
+    fun `a STATIC group gets no second server`() {
+        jdbc.sql("update network_settings set eula_accepted_at = now()").update()
+        val static = "$groupId-smp"
+        groups.create(group(GroupType.STATIC, id = static))
+
+        oauth.call("POST", SERVERS, admin, mapOf("groupId" to static)).statusCode() shouldBe ACCEPTED
+        servers.create(server(group = static, id = UUID.randomUUID(), groupType = GroupType.STATIC))
+        oauth.call("POST", SERVERS, admin, mapOf("groupId" to static)).statusCode() shouldBe CONFLICT
+    }
+
+    @Test
     fun `stops, kills and template pushes go to existing servers only`() {
         val backend = UUID.randomUUID()
         val proxy = UUID.randomUUID()
@@ -174,6 +185,20 @@ class LiveDataTest(
             KafkaTopics.PLAYER_TRANSFER,
         ) { TransferRequested.parseFrom(it).playerUuid == player.toString() } shouldBe
             true
+    }
+
+    @Test
+    fun `nobody is moved onto a proxy`() {
+        val player = UUID.randomUUID()
+        online(player, "Proxied${player.toString().take(6)}")
+        val proxies = "$groupId-px"
+        groups.create(group(GroupType.PROXY, id = proxies))
+        val proxy = server(group = proxies, id = UUID.randomUUID(), groupType = GroupType.PROXY)
+        servers.create(proxy)
+
+        listOf(transfer(groupId = proxies), transfer() + ("serverId" to proxy.id)).forEach { destination ->
+            oauth.call("POST", "$PLAYERS/$player/transfer", admin, destination).statusCode() shouldBe BAD_REQUEST
+        }
     }
 
     @Test

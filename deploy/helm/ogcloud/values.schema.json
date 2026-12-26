@@ -373,7 +373,6 @@
         "auditLog": { "$ref": "#/definitions/duration" },
         "scalingLog": { "$ref": "#/definitions/duration" },
         "finishedJobs": { "$ref": "#/definitions/duration" },
-        "staleCredentials": { "$ref": "#/definitions/duration" },
         "backups": {
           "description": "Days, such as 14d.",
           "type": "string",

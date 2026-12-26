@@ -7,7 +7,6 @@ import {
 } from "@ogcloud/api-client/react";
 import { UserUpdateBody } from "@ogcloud/api-client/zod";
 import { Badge, Button, Card, Loading, PageHeader, Value } from "@ogcloud/ui";
-import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { KeyRound, LogOut, UserRound, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -21,7 +20,6 @@ import { IdentityCard } from "../../identity-card.tsx";
 import { MoreMenu } from "../../more-menu.tsx";
 import { isOwner, useIsOwner, useMe } from "../../permissions.ts";
 import { placeholderUser } from "../../placeholders.ts";
-import { invalidatePaths } from "../../queries.ts";
 import { usePrivacyActions } from "../privacy/privacy-actions.tsx";
 import { useRoleNames } from "./role-names.ts";
 import { groupsOf, useUserActions } from "./user-actions.tsx";
@@ -77,7 +75,6 @@ export function UserPage() {
 function UserEditor({ user }: { user: UserView }) {
   const { t } = useTranslation("web");
   const navigate = useNavigate();
-  const queries = useQueryClient();
   const me = useMe();
   const callerIsOwner = useIsOwner();
   const roles = useRoleNames();
@@ -85,12 +82,11 @@ function UserEditor({ user }: { user: UserView }) {
   const actions = useUserActions(leave);
   const privacy = usePrivacyActions(leave);
   const canWrite = actions.canManage(user);
-  const update = useUserUpdate({
-    mutation: {
-      onSettled: () => invalidatePaths(queries, [getUserListQueryKey()[0]]),
-    },
-  });
-  const outcome = useDetailSave<UserView>(getUserGetQueryKey(user.id));
+  const update = useUserUpdate();
+  const outcome = useDetailSave<UserView>(
+    getUserGetQueryKey(user.id),
+    getUserListQueryKey()[0],
+  );
 
   const { form, changes, saving } = useSettingsForm({
     view: user,

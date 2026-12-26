@@ -10,6 +10,7 @@ import io.ogwars.cloud.contracts.events.v1.NodeCommand
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.player.Player
 import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
@@ -52,8 +53,12 @@ class LiveServers(
         actor: Actor,
         groupId: GroupId,
     ): UUID {
-        groups.find(groupId) ?: throw NoSuchElementException("Group $groupId does not exist")
+        val group = groups.find(groupId)?.value ?: throw NoSuchElementException("Group $groupId does not exist")
         if (!network.load().value.eulaAccepted) throw ConflictException("An owner must accept the Minecraft EULA first")
+        // The controller would drop the request without a word, and the caller would wait for a server that never comes.
+        if (group.type == GroupType.STATIC && servers.listByGroup(groupId).isNotEmpty()) {
+            throw ConflictException("Group $groupId is STATIC and has its one server already")
+        }
         val id = ids.next()
         commands.requestServer(actor, id, groupId)
         return id
@@ -161,18 +166,23 @@ class Transfers(
         request: TransferRequest,
     ) = commands.transferAll(actor, servers.get(serverId).id, destination(request))
 
+    private fun group(id: GroupId) = groups.find(id)?.value
+
     private fun destination(request: TransferRequest): TransferDestination {
         val given = listOfNotNull(request.serverId, request.groupId, request.kickMessage)
         require(given.size == 1) { "Give exactly one of serverId, groupId and kickMessage" }
         return when {
             request.serverId != null -> {
-                TransferDestination.Server(servers.get(request.serverId).id)
+                val server = servers.get(request.serverId)
+                group(server.groupId)?.requireBackend()
+                TransferDestination.Server(server.id)
             }
 
             request.groupId != null -> {
-                val group = GroupId(request.groupId)
-                groups.find(group) ?: throw NoSuchElementException("Group $group does not exist")
-                TransferDestination.Group(group, request.routingStrategy)
+                val id = GroupId(request.groupId)
+                val group = group(id) ?: throw NoSuchElementException("Group $id does not exist")
+                group.requireBackend()
+                TransferDestination.Group(id, request.routingStrategy)
             }
 
             else -> {

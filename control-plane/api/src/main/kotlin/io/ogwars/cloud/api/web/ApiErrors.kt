@@ -3,6 +3,7 @@ package io.ogwars.cloud.api.web
 import io.ogwars.cloud.api.auth.HeldBackException
 import io.ogwars.cloud.api.auth.users.WrongSetupTokenException
 import io.ogwars.cloud.api.events.ShuttingDownException
+import io.ogwars.cloud.api.events.TooManyStreamsException
 import io.ogwars.cloud.api.templates.UploadTooLargeException
 import io.ogwars.cloud.api.text.TextErrorView
 import io.ogwars.cloud.domain.store.ConflictException
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import java.security.Principal
+import java.sql.SQLException
 
 /**
  * Domain failures of the REST API as RFC 9457 problem details; everything else, the HTML login pages included,
@@ -54,11 +56,19 @@ class ApiErrors {
     @ExceptionHandler(DataIntegrityViolationException::class)
     fun contradicted(e: DataIntegrityViolationException): ProblemDetail {
         log.warn("The database refused a change", e)
+        // Class 22: a value no column can hold, however often the caller tries.
+        if ((e.mostSpecificCause as? SQLException)?.sqlState?.startsWith(DATA_EXCEPTION) == true) {
+            return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "A value cannot be stored")
+        }
         return ProblemDetail.forStatusAndDetail(
             HttpStatus.CONFLICT,
             "Something this change depends on has changed meanwhile; reload and try again",
         )
     }
+
+    /** One caller holds as many event streams as they may. */
+    @ExceptionHandler(TooManyStreamsException::class)
+    fun tooManyStreams(e: TooManyStreamsException): ProblemDetail = problem(HttpStatus.TOO_MANY_REQUESTS, e)
 
     /** A command could not be handed to Kafka; nothing was saved, so retrying is safe. */
     @ExceptionHandler(PublishException::class)
@@ -90,6 +100,7 @@ class ApiErrors {
 
     private companion object {
         const val TEXT_ERRORS = "textErrors"
+        const val DATA_EXCEPTION = "22"
     }
 
     private fun problem(

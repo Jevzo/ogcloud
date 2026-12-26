@@ -137,7 +137,7 @@ class ReadModelSync(
         readModels.put(
             ReadModelKind.NPCS_BY_GROUP,
             groupId.value,
-            ReadModelMessages.npcs(npcs.findByGroup(groupId)).toByteArray(),
+            ReadModelMessages.npcs(npcsOf(groupId)).toByteArray(),
         )
         broadcasts.npc(npcId, groupId.value, deleted)
     }
@@ -197,7 +197,7 @@ class ReadModelSync(
 
     private fun resyncNpcs(groupId: GroupId) {
         val stored = readModels.get(ReadModelKind.NPCS_BY_GROUP, groupId.value)
-        val current = ReadModelMessages.npcs(npcs.findByGroup(groupId))
+        val current = ReadModelMessages.npcs(npcsOf(groupId))
         val write = ReadModelWrite.Replace(stored)
         if (!readModels.write(ReadModelKind.NPCS_BY_GROUP, groupId.value, current.toByteArray(), write)) return
         val before =
@@ -230,4 +230,6 @@ class ReadModelSync(
     private companion object {
         const val MAX_ATTEMPTS = 10
     }
+
+    private fun npcsOf(groupId: GroupId) = npcs.findByGroup(groupId).map { it.value }
 }

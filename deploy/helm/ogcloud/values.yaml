@@ -423,7 +423,6 @@ retention:
   auditLog: 90d
   scalingLog: 30d
   finishedJobs: 30d
-  staleCredentials: 30d
   # PostgreSQL backups and template copies (D-0043).
   backups: 14d
   # Finished bootstrap Jobs are removed after this many seconds.

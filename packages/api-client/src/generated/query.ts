@@ -35,7 +35,6 @@ import type {
   CurrentPasswordRequest,
   DeletedGroupView,
   EventStreamParams,
-  EventTicket,
   GroupView,
   JobEvent,
   JobListParams,
@@ -89,15 +88,18 @@ import type {
   SetupRequest,
   SetupStatus,
   SignInRulesView,
+  TemplateDownloadGetParams,
   TemplateVersionView,
   TextPreview,
   TextPreviewRequest,
+  Ticket,
   TotpCodeRequest,
   TotpEnrollment,
   TotpSetup,
   TransferRequest,
   UpdateGroupRequest,
   UpdateNetworkSettingsRequest,
+  UpdateNpcRequest,
   UpdateOAuthClientRequest,
   UpdatePermissionGroupRequest,
   UpdateRoleRequest,
@@ -1962,18 +1964,18 @@ export const getNpcUpdateUrl = (id: string,) => {
 }
 
 export const useNpcUpdateHook = (): (id: string,
-    npcSettings: NpcSettings, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<npcUpdateResponse> => {
+    updateNpcRequest: UpdateNpcRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<npcUpdateResponse> => {
 
       const customFetcher = useApiRequest();
       return (id: string,
-    npcSettings: NpcSettings, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+    updateNpcRequest: UpdateNpcRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
 
         return customFetcher(getNpcUpdateUrl(id),
   {
     ...options,
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(npcSettings)
+    body: JSON.stringify(updateNpcRequest)
   }
 );
       }
@@ -2013,9 +2015,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type NpcUpdateMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useNpcUpdateHook>>>>
-    export type NpcUpdateMutationBody = NpcSettings
+    export type NpcUpdateMutationBody = UpdateNpcRequest
     export type NpcUpdateMutationError = unknown
-    export type NpcUpdateMutationVariables = {id: string;data: NpcSettings}
+    export type NpcUpdateMutationVariables = {id: string;data: UpdateNpcRequest}
 
     export const useNpcUpdate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNpcUpdateHook>>>, TError,NpcUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
@@ -6786,6 +6788,94 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(useTemplateUploadMutationOptions(options), queryClient);
     }
 
+export type templateDownloadTicketResponse200 = {
+  data: Ticket
+  status: 200
+}
+
+export type templateDownloadTicketResponseSuccess = (templateDownloadTicketResponse200) & {
+  headers: Headers;
+};
+;
+
+export type templateDownloadTicketResponse = (templateDownloadTicketResponseSuccess)
+
+export const getTemplateDownloadTicketUrl = (groupId: string,
+    versionId: string,) => {
+
+
+
+
+  return `/api/v1/groups/${groupId}/templates/${versionId}/download-ticket`
+}
+
+export const useTemplateDownloadTicketHook = (): (groupId: string,
+    versionId: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<templateDownloadTicketResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (groupId: string,
+    versionId: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getTemplateDownloadTicketUrl(groupId,versionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getTemplateDownloadTicketMutationKey = () => ['templateDownloadTicket'] as const;
+
+export const useTemplateDownloadTicketMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadTicketHook>>>, TError,TemplateDownloadTicketMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadTicketHook>>>, TError,TemplateDownloadTicketMutationVariables, TContext> => {
+
+const mutationKey = getTemplateDownloadTicketMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const templateDownloadTicket =  useTemplateDownloadTicketHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadTicketHook>>>, TemplateDownloadTicketMutationVariables> = (props) => {
+          const {groupId,versionId} = props ?? {};
+
+          return  templateDownloadTicket(groupId,versionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TemplateDownloadTicketMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadTicketHook>>>>
+
+    export type TemplateDownloadTicketMutationError = unknown
+    export type TemplateDownloadTicketMutationVariables = {groupId: string;versionId: string}
+
+    export const useTemplateDownloadTicket = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadTicketHook>>>, TError,TemplateDownloadTicketMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useTemplateDownloadTicketHook>>>,
+        TError,
+        TemplateDownloadTicketMutationVariables,
+        TContext
+      > => {
+      return useMutation(useTemplateDownloadTicketMutationOptions(options), queryClient);
+    }
+
 export type importUploadResponse202 = {
   data: JobView
   status: 202
@@ -7048,7 +7138,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     }
 
 export type eventTicketResponse200 = {
-  data: EventTicket
+  data: Ticket
   status: 200
 }
 
@@ -7431,6 +7521,125 @@ export function useMfaSetup<TData = Awaited<ReturnType<ReturnType<typeof useMfaS
   const queryOptions = useMfaSetupQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useMfaSetupHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type templateDownloadGetResponse200 = {
+  data: void
+  status: 200
+}
+
+export type templateDownloadGetResponseSuccess = (templateDownloadGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type templateDownloadGetResponse = (templateDownloadGetResponseSuccess)
+
+export const getTemplateDownloadGetUrl = (params: TemplateDownloadGetParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/template-downloads?${stringifiedParams}` : `/api/v1/template-downloads`
+}
+
+export const useTemplateDownloadGetHook = (): (params: TemplateDownloadGetParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<templateDownloadGetResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (params: TemplateDownloadGetParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getTemplateDownloadGetUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getTemplateDownloadGetQueryKey = (params?: TemplateDownloadGetParams,) => {
+    const queryKey = [
+    `/api/v1/template-downloads`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, unknown>;
+    }
+
+
+export const useTemplateDownloadGetQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError = unknown>(params: TemplateDownloadGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getTemplateDownloadGetQueryKey(params);
+
+  const templateDownloadGet =  useTemplateDownloadGetHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>> = ({ signal }) => templateDownloadGet(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError> }
+}
+
+export type TemplateDownloadGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>>
+export type TemplateDownloadGetQueryError = unknown
+
+
+export function useTemplateDownloadGet<TData = Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError = unknown>(
+ params: TemplateDownloadGetParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError> }
+export function useTemplateDownloadGet<TData = Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError = unknown>(
+ params: TemplateDownloadGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError> }
+export function useTemplateDownloadGet<TData = Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError = unknown>(
+ params: TemplateDownloadGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError> }
+export function useTemplateDownloadGet<TData = Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError = unknown>(
+ params: TemplateDownloadGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError> } {
+
+  const queryOptions = useTemplateDownloadGetQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

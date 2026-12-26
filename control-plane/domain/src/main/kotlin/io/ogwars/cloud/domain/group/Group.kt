@@ -112,6 +112,10 @@ data class Group(
         }
     }
 
+    /** Players and NPCs are on backends; a proxy only passes players on. */
+    fun requireBackend() =
+        require(type != GroupType.PROXY) { "Group $id runs proxies; players can only be on game servers" }
+
     private companion object {
         val WHITESPACE = Regex("\\s+")
         const val UNSAFE = "'\"$`\\"

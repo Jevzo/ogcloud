@@ -31,7 +31,7 @@ data class OAuthClientView(
     /** The dashboard, desktop and mobile apps; OgCloud manages them itself. */
     val firstParty: Boolean,
     val createdAt: Instant,
-    /** Present it when updating; a stale one is refused with 409 (D-0069). */
+    /** What an update names, so nobody's change undoes another's unseen (D-0331). */
     val version: Long,
 )
 

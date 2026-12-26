@@ -8,7 +8,6 @@ import {
 import { NpcUpdateBody } from "@ogcloud/api-client/zod";
 import { Card, Loading, PageHeader, Value } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
-import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { Bot, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -20,14 +19,13 @@ import { IdentityCard } from "../../identity-card.tsx";
 import { MoreMenu } from "../../more-menu.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderNpc } from "../../placeholders.ts";
-import { invalidatePaths } from "../../queries.ts";
 import { useBackendGroupIds } from "../groups/group-ids.ts";
 import { useDeleteNpc } from "./npc-delete.tsx";
 import { NpcFields } from "./npc-fields.tsx";
 import { NpcLook } from "./npc-look.tsx";
 
 const SettingsForm = contractSchema<{ settings: NpcSettings }>(
-  z.object({ settings: NpcUpdateBody }),
+  z.object({ settings: NpcUpdateBody.shape.settings }),
 );
 
 /** One NPC's page: its look, place and clicks edited in place, its nametag previewed beside them. */
@@ -66,22 +64,19 @@ export function NpcPage() {
 function NpcEditor({ view }: { view: NpcView }) {
   const { t } = useTranslation("web");
   const navigate = useNavigate();
-  const client = useQueryClient();
   const canWrite = useCan("npcs:write");
   const groupIds = useBackendGroupIds();
   const update = useNpcUpdate();
-  const outcome = useDetailSave<NpcView>(getNpcGetQueryKey(view.id));
+  const outcome = useDetailSave<NpcView>(
+    getNpcGetQueryKey(view.id),
+    getNpcListQueryKey()[0],
+  );
   const remove = useDeleteNpc(() => void navigate({ to: "/npcs" }));
   const { form, changes, saving } = useViewSettingsForm({
     view,
     schema: SettingsForm,
-    save: (settings, base) =>
-      update.mutateAsync({ id: base.id, data: settings }),
-    onSaved: (answer) => {
-      void invalidatePaths(client, [getNpcListQueryKey()[0]]);
-      outcome.onSaved(answer);
-    },
-    onFailed: outcome.onFailed,
+    save: (data, { id }) => update.mutateAsync({ id, data }),
+    ...outcome,
   });
   const look = useStore(form.store, (state) => ({
     title: state.values.settings.title,

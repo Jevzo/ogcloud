@@ -179,6 +179,7 @@ export const NpcUpdateParams = zod.object({
 })
 
 export const NpcUpdateBody = zod.object({
+  "settings": zod.object({
   "groupId": zod.string(),
   "location": zod.object({
   "world": zod.string(),
@@ -203,6 +204,8 @@ export const NpcUpdateBody = zod.object({
   "groupId": zod.string(),
   "routingStrategy": zod.union([zod.literal('LEAST_FILLED'),zod.literal('MOST_FILLED'),zod.literal('BALANCED'),zod.literal('ROUND_ROBIN'),zod.literal(null)]).nullish()
 }),zod.null()]).optional()
+}),
+  "version": zod.int()
 })
 
 export const NpcUpdateResponse = zod.unknown()
@@ -218,6 +221,10 @@ export const NpcDeleteResponse = zod.void()
 export const NetworkGetResponse = zod.unknown()
 
 
+export const networkUpdateBodySettingsMaxPlayersMin = 1;
+
+
+
 export const NetworkUpdateBody = zod.object({
   "settings": zod.object({
   "maintenance": zod.boolean(),
@@ -225,7 +232,7 @@ export const NetworkUpdateBody = zod.object({
   "maintenanceMotd": zod.string(),
   "versionName": zod.string(),
   "maintenanceVersionName": zod.string(),
-  "maxPlayers": zod.int(),
+  "maxPlayers": zod.int().min(networkUpdateBodySettingsMaxPlayersMin),
   "defaultGroupId": zod.string(),
   "routingStrategy": zod.enum(['LEAST_FILLED', 'MOST_FILLED', 'BALANCED', 'ROUND_ROBIN']),
   "permissionSystemEnabled": zod.boolean(),
@@ -298,31 +305,58 @@ export const GroupUpdateParams = zod.object({
   "id": zod.string()
 })
 
+export const groupUpdateBodySettingsScalingMinOnlineMin = 0;
+export const groupUpdateBodySettingsScalingMinOnlineMax = 1000;
+
+export const groupUpdateBodySettingsScalingMaxInstancesMin = 0;
+export const groupUpdateBodySettingsScalingMaxInstancesMax = 1000;
+
+export const groupUpdateBodySettingsScalingPlayersPerServerMin = 1;
+
+export const groupUpdateBodySettingsScalingScaleUpThresholdMin = 0;
+export const groupUpdateBodySettingsScalingScaleUpThresholdMax = 1;
+
+export const groupUpdateBodySettingsScalingScaleDownThresholdMin = 0;
+export const groupUpdateBodySettingsScalingScaleDownThresholdMax = 1;
+
+export const groupUpdateBodySettingsScalingCooldownSecondsMin = 0;
+export const groupUpdateBodySettingsScalingCooldownSecondsMax = 86400;
+
+export const groupUpdateBodySettingsDrainTimeoutSecondsMin = 0;
+export const groupUpdateBodySettingsDrainTimeoutSecondsMax = 86400;
+
+export const groupUpdateBodySettingsResourcesMemoryRequestRegExp = new RegExp('^(\\d{1,40}(?:\\.\\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\\d{1,2}))?$');
+export const groupUpdateBodySettingsResourcesMemoryLimitRegExp = new RegExp('^(\\d{1,40}(?:\\.\\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\\d{1,2}))?$');
+export const groupUpdateBodySettingsResourcesCpuRequestRegExp = new RegExp('^(\\d{1,40}(?:\\.\\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\\d{1,2}))?$');
+export const groupUpdateBodySettingsResourcesCpuLimitRegExp = new RegExp('^(\\d{1,40}(?:\\.\\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\\d{1,2}))?$');
+export const groupUpdateBodySettingsStorageSizeRegExp = new RegExp('^(\\d{1,40}(?:\\.\\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\\d{1,2}))?$');
+
+
 export const GroupUpdateBody = zod.object({
   "settings": zod.object({
   "profileId": zod.string(),
   "scaling": zod.object({
-  "minOnline": zod.int(),
-  "maxInstances": zod.int(),
-  "playersPerServer": zod.int(),
-  "scaleUpThreshold": zod.number(),
-  "scaleDownThreshold": zod.number(),
-  "cooldownSeconds": zod.int()
+  "minOnline": zod.int().min(groupUpdateBodySettingsScalingMinOnlineMin).max(groupUpdateBodySettingsScalingMinOnlineMax),
+  "maxInstances": zod.int().min(groupUpdateBodySettingsScalingMaxInstancesMin).max(groupUpdateBodySettingsScalingMaxInstancesMax),
+  "playersPerServer": zod.int().min(groupUpdateBodySettingsScalingPlayersPerServerMin),
+  "scaleUpThreshold": zod.number().min(groupUpdateBodySettingsScalingScaleUpThresholdMin).max(groupUpdateBodySettingsScalingScaleUpThresholdMax),
+  "scaleDownThreshold": zod.number().min(groupUpdateBodySettingsScalingScaleDownThresholdMin).max(groupUpdateBodySettingsScalingScaleDownThresholdMax),
+  "cooldownSeconds": zod.int().min(groupUpdateBodySettingsScalingCooldownSecondsMin).max(groupUpdateBodySettingsScalingCooldownSecondsMax)
 }),
-  "drainTimeoutSeconds": zod.int(),
+  "drainTimeoutSeconds": zod.int().min(groupUpdateBodySettingsDrainTimeoutSecondsMin).max(groupUpdateBodySettingsDrainTimeoutSecondsMax),
   "maintenance": zod.boolean(),
   "resources": zod.object({
-  "memoryRequest": zod.string(),
-  "memoryLimit": zod.string(),
-  "cpuRequest": zod.string(),
-  "cpuLimit": zod.string().nullish()
+  "memoryRequest": zod.string().regex(groupUpdateBodySettingsResourcesMemoryRequestRegExp),
+  "memoryLimit": zod.string().regex(groupUpdateBodySettingsResourcesMemoryLimitRegExp),
+  "cpuRequest": zod.string().regex(groupUpdateBodySettingsResourcesCpuRequestRegExp),
+  "cpuLimit": zod.string().regex(groupUpdateBodySettingsResourcesCpuLimitRegExp).nullish()
 }),
   "jvmFlags": zod.string(),
   "image": zod.union([zod.object({
   "image": zod.string(),
   "pullSecretRef": zod.string().nullish()
 }),zod.null()]).optional(),
-  "storageSize": zod.string().nullish()
+  "storageSize": zod.string().regex(groupUpdateBodySettingsStorageSizeRegExp).nullish()
 }),
   "version": zod.int()
 })
@@ -399,11 +433,11 @@ export const TextPreviewResponse = zod.unknown()
 export const SetupStatusResponse = zod.unknown()
 
 
-export const setupCompleteBodyUsernameMin = 3;
-export const setupCompleteBodyUsernameMax = 32;
-
 export const setupCompleteBodyEmailMin = 1;
 export const setupCompleteBodyEmailMax = 254;
+
+export const setupCompleteBodyUsernameMin = 3;
+export const setupCompleteBodyUsernameMax = 32;
 
 export const setupCompleteBodyPasswordMin = 12;
 
@@ -411,8 +445,8 @@ export const setupCompleteBodyPasswordMin = 12;
 
 export const SetupCompleteBody = zod.object({
   "setupToken": zod.string(),
-  "username": zod.string().min(setupCompleteBodyUsernameMin).max(setupCompleteBodyUsernameMax),
   "email": zod.string().min(setupCompleteBodyEmailMin).max(setupCompleteBodyEmailMax),
+  "username": zod.string().min(setupCompleteBodyUsernameMin).max(setupCompleteBodyUsernameMax),
   "password": zod.string().min(setupCompleteBodyPasswordMin)
 })
 
@@ -473,8 +507,12 @@ export const RuntimeRolloutParams = zod.object({
   "profileId": zod.string()
 })
 
+export const runtimeRolloutBodyBatchSizeMin = 1;
+
+
+
 export const RuntimeRolloutBody = zod.object({
-  "batchSize": zod.int().nullish()
+  "batchSize": zod.int().min(runtimeRolloutBodyBatchSizeMin).nullish()
 })
 
 export const RuntimeRolloutResponse = zod.void()
@@ -611,8 +649,12 @@ export const NpcCreateBody = zod.object({
 export const NpcCreateResponse = zod.void()
 
 
+export const networkRestartBodyBatchSizeMin = 1;
+
+
+
 export const NetworkRestartBody = zod.object({
-  "batchSize": zod.int().nullish()
+  "batchSize": zod.int().min(networkRestartBodyBatchSizeMin).nullish()
 })
 
 export const NetworkRestartResponse = zod.void()
@@ -666,6 +708,31 @@ export const GroupListResponse = zod.unknown()
 
 
 export const groupCreateBodyIdRegExp = new RegExp('^[a-z]([a-z0-9-]{0,28}[a-z0-9])?$');
+export const groupCreateBodySettingsScalingMinOnlineMin = 0;
+export const groupCreateBodySettingsScalingMinOnlineMax = 1000;
+
+export const groupCreateBodySettingsScalingMaxInstancesMin = 0;
+export const groupCreateBodySettingsScalingMaxInstancesMax = 1000;
+
+export const groupCreateBodySettingsScalingPlayersPerServerMin = 1;
+
+export const groupCreateBodySettingsScalingScaleUpThresholdMin = 0;
+export const groupCreateBodySettingsScalingScaleUpThresholdMax = 1;
+
+export const groupCreateBodySettingsScalingScaleDownThresholdMin = 0;
+export const groupCreateBodySettingsScalingScaleDownThresholdMax = 1;
+
+export const groupCreateBodySettingsScalingCooldownSecondsMin = 0;
+export const groupCreateBodySettingsScalingCooldownSecondsMax = 86400;
+
+export const groupCreateBodySettingsDrainTimeoutSecondsMin = 0;
+export const groupCreateBodySettingsDrainTimeoutSecondsMax = 86400;
+
+export const groupCreateBodySettingsResourcesMemoryRequestRegExp = new RegExp('^(\\d{1,40}(?:\\.\\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\\d{1,2}))?$');
+export const groupCreateBodySettingsResourcesMemoryLimitRegExp = new RegExp('^(\\d{1,40}(?:\\.\\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\\d{1,2}))?$');
+export const groupCreateBodySettingsResourcesCpuRequestRegExp = new RegExp('^(\\d{1,40}(?:\\.\\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\\d{1,2}))?$');
+export const groupCreateBodySettingsResourcesCpuLimitRegExp = new RegExp('^(\\d{1,40}(?:\\.\\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\\d{1,2}))?$');
+export const groupCreateBodySettingsStorageSizeRegExp = new RegExp('^(\\d{1,40}(?:\\.\\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\\d{1,2}))?$');
 
 
 export const GroupCreateBody = zod.object({
@@ -674,27 +741,27 @@ export const GroupCreateBody = zod.object({
   "settings": zod.object({
   "profileId": zod.string(),
   "scaling": zod.object({
-  "minOnline": zod.int(),
-  "maxInstances": zod.int(),
-  "playersPerServer": zod.int(),
-  "scaleUpThreshold": zod.number(),
-  "scaleDownThreshold": zod.number(),
-  "cooldownSeconds": zod.int()
+  "minOnline": zod.int().min(groupCreateBodySettingsScalingMinOnlineMin).max(groupCreateBodySettingsScalingMinOnlineMax),
+  "maxInstances": zod.int().min(groupCreateBodySettingsScalingMaxInstancesMin).max(groupCreateBodySettingsScalingMaxInstancesMax),
+  "playersPerServer": zod.int().min(groupCreateBodySettingsScalingPlayersPerServerMin),
+  "scaleUpThreshold": zod.number().min(groupCreateBodySettingsScalingScaleUpThresholdMin).max(groupCreateBodySettingsScalingScaleUpThresholdMax),
+  "scaleDownThreshold": zod.number().min(groupCreateBodySettingsScalingScaleDownThresholdMin).max(groupCreateBodySettingsScalingScaleDownThresholdMax),
+  "cooldownSeconds": zod.int().min(groupCreateBodySettingsScalingCooldownSecondsMin).max(groupCreateBodySettingsScalingCooldownSecondsMax)
 }),
-  "drainTimeoutSeconds": zod.int(),
+  "drainTimeoutSeconds": zod.int().min(groupCreateBodySettingsDrainTimeoutSecondsMin).max(groupCreateBodySettingsDrainTimeoutSecondsMax),
   "maintenance": zod.boolean(),
   "resources": zod.object({
-  "memoryRequest": zod.string(),
-  "memoryLimit": zod.string(),
-  "cpuRequest": zod.string(),
-  "cpuLimit": zod.string().nullish()
+  "memoryRequest": zod.string().regex(groupCreateBodySettingsResourcesMemoryRequestRegExp),
+  "memoryLimit": zod.string().regex(groupCreateBodySettingsResourcesMemoryLimitRegExp),
+  "cpuRequest": zod.string().regex(groupCreateBodySettingsResourcesCpuRequestRegExp),
+  "cpuLimit": zod.string().regex(groupCreateBodySettingsResourcesCpuLimitRegExp).nullish()
 }),
   "jvmFlags": zod.string(),
   "image": zod.union([zod.object({
   "image": zod.string(),
   "pullSecretRef": zod.string().nullish()
 }),zod.null()]).optional(),
-  "storageSize": zod.string().nullish()
+  "storageSize": zod.string().regex(groupCreateBodySettingsStorageSizeRegExp).nullish()
 })
 })
 
@@ -712,8 +779,12 @@ export const GroupRestartParams = zod.object({
   "id": zod.string()
 })
 
+export const groupRestartBodyBatchSizeMin = 1;
+
+
+
 export const GroupRestartBody = zod.object({
-  "batchSize": zod.int().nullish()
+  "batchSize": zod.int().min(groupRestartBodyBatchSizeMin).nullish()
 })
 
 export const GroupRestartResponse = zod.void()
@@ -738,6 +809,14 @@ export const TemplateUploadParams = zod.object({
 })
 
 export const TemplateUploadResponse = zod.void()
+
+
+export const TemplateDownloadTicketParams = zod.object({
+  "groupId": zod.string(),
+  "versionId": zod.uuid()
+})
+
+export const TemplateDownloadTicketResponse = zod.unknown()
 
 
 export const ImportUploadParams = zod.object({
@@ -791,6 +870,13 @@ export const MfaSetupResponse = zod.object({
   "secret": zod.string(),
   "uri": zod.string()
 })
+
+
+export const TemplateDownloadGetQueryParams = zod.object({
+  "ticket": zod.string()
+})
+
+export const TemplateDownloadGetResponse = zod.unknown()
 
 
 export const ServerGetParams = zod.object({

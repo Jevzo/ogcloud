@@ -75,13 +75,12 @@ class CleanupLoopTest {
 
         records.deletes shouldContainExactly
             listOf(RetentionKind.AUDIT_LOG to 1000, RetentionKind.AUDIT_LOG to 1000, RetentionKind.AUDIT_LOG to 500) +
-            listOf(RetentionKind.SCALING_LOG to 1, RetentionKind.FINISHED_JOB to 1, RetentionKind.STALE_CREDENTIAL to 1)
+            listOf(RetentionKind.SCALING_LOG to 1, RetentionKind.FINISHED_JOB to 1)
         records.cutoffs.mapValues { Duration.between(it.value, f.clock.instant()).toDays() } shouldBe
             mapOf(
                 RetentionKind.AUDIT_LOG to 90L,
                 RetentionKind.SCALING_LOG to 30L,
                 RetentionKind.FINISHED_JOB to 30L,
-                RetentionKind.STALE_CREDENTIAL to 30L,
             )
     }
 
@@ -362,8 +361,6 @@ class CleanupLoopTest {
         private val remaining = pending.toMutableMap()
         val deletes = mutableListOf<Pair<RetentionKind, Int>>()
         val cutoffs = mutableMapOf<RetentionKind, Instant>()
-
-        override val kinds = pending.keys
 
         override fun countOlderThan(
             kind: RetentionKind,

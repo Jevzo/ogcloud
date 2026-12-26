@@ -64,6 +64,10 @@ class GroupAdministrationTest(
         oauth.call("POST", GROUPS, admin, create(groupId(), profileId = "paper-0.1")).statusCode() shouldBe BAD_REQUEST
         oauth.call("POST", GROUPS, admin, create(groupId(), type = "PROXY")).statusCode() shouldBe BAD_REQUEST
         oauth.call("POST", GROUPS, admin, create("Not A Label")).statusCode() shouldBe BAD_REQUEST
+        // Their pages lead elsewhere, so nobody could open these groups.
+        listOf("deleted", "new").forEach {
+            oauth.call("POST", GROUPS, admin, create(it)).statusCode() shouldBe BAD_REQUEST
+        }
         val foreignImage = create(groupId(), image = "docker.io/evil/paper:latest")
         oauth.call("POST", GROUPS, admin, foreignImage).statusCode() shouldBe BAD_REQUEST
         listOf(

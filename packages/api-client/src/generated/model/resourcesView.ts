@@ -6,9 +6,15 @@
  */
 
 export interface ResourcesView {
+  /** @pattern ^(\d{1,40}(?:\.\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\d{1,2}))?$ */
   memoryRequest: string;
+  /** @pattern ^(\d{1,40}(?:\.\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\d{1,2}))?$ */
   memoryLimit: string;
+  /** @pattern ^(\d{1,40}(?:\.\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\d{1,2}))?$ */
   cpuRequest: string;
-  /** @nullable */
+  /**
+     * @nullable
+     * @pattern ^(\d{1,40}(?:\.\d{1,40})?)(?:(Ki|Mi|Gi|Ti|Pi|Ei|m|k|M|G|T|P|E)|[eE](-?\d{1,2}))?$
+     */
   cpuLimit?: string | null;
 }

@@ -14,6 +14,7 @@ import io.ogwars.cloud.domain.npc.NpcAction
 import io.ogwars.cloud.domain.npc.NpcSkin
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.NpcStore
+import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.domain.user.ApiPermission
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -80,21 +81,27 @@ data class NpcSettings(
 data class NpcView(
     val id: UUID,
     val settings: NpcSettings,
+    val version: Long,
 )
 
-internal fun Npc.toView() =
-    NpcView(
-        id,
-        NpcSettings(
-            groupId.value,
-            LocationView(location.world, location.x, location.y, location.z, location.yaw, location.pitch),
-            title,
-            subtitle,
-            skin?.let { SkinView(it.texture, it.signature) },
-            lookAtPlayers,
-            leftClick?.toView(),
-            rightClick?.toView(),
-        ),
+data class UpdateNpcRequest(
+    val settings: NpcSettings,
+    /** The version read; a stale one is refused with 409 (D-0069). */
+    val version: Long,
+)
+
+private fun Revisioned<Npc>.toView() = NpcView(value.id, value.toSettings(), revision)
+
+internal fun Npc.toSettings() =
+    NpcSettings(
+        groupId.value,
+        LocationView(location.world, location.x, location.y, location.z, location.yaw, location.pitch),
+        title,
+        subtitle,
+        skin?.let { SkinView(it.texture, it.signature) },
+        lookAtPlayers,
+        leftClick?.toView(),
+        rightClick?.toView(),
     )
 
 private fun NpcAction.toView() =
@@ -112,50 +119,46 @@ class NpcManagement(
     private val announcements: Announcements,
     private val ids: IdGenerator,
 ) {
-    fun list(groupId: GroupId?): List<Npc> = groupId?.let(npcs::findByGroup) ?: npcs.findAll()
+    fun list(groupId: GroupId?): List<Revisioned<Npc>> = groupId?.let(npcs::findByGroup) ?: npcs.findAll()
 
-    fun find(id: UUID): Npc? = npcs.find(id)
+    fun find(id: UUID): Revisioned<Npc>? = npcs.find(id)
 
-    fun get(id: UUID): Npc = find(id) ?: throw NoSuchElementException("NPC $id does not exist")
+    fun get(id: UUID): Revisioned<Npc> = find(id) ?: throw NoSuchElementException("NPC $id does not exist")
 
     fun create(
         actor: Actor,
         settings: NpcSettings,
-    ): Npc = create(actor, settings.toDomain(ids.next()))
+    ): Revisioned<Npc> = create(actor, settings.toDomain(ids.next()))
 
     /** Saves [npc] under its own id, so a redelivered in-game create cannot add a second NPC. */
     fun create(
         actor: Actor,
         npc: Npc,
-    ): Npc {
-        npcs.save(validated(npc))
+    ): Revisioned<Npc> {
+        npcs.create(validated(npc))
         announcements.npc(actor, npc.groupId, npc.id)
-        return npc
+        return get(npc.id)
     }
 
+    /** Only against the version the caller read, so nobody's edit undoes another's unseen (D-0331). */
     fun update(
         actor: Actor,
-        id: UUID,
-        settings: NpcSettings,
-    ): Npc = update(actor, settings.toDomain(id))
-
-    fun update(
-        actor: Actor,
+        expectedVersion: Long,
         npc: Npc,
-    ): Npc {
-        val previous = get(npc.id)
-        npcs.save(validated(npc))
+    ): Revisioned<Npc> {
+        val previous = get(npc.id).value
+        npcs.update(expectedVersion, validated(npc))
         // Moved to another group: the old group's servers drop it.
         if (previous.groupId != npc.groupId) announcements.npc(actor, previous.groupId, npc.id, deleted = true)
         announcements.npc(actor, npc.groupId, npc.id)
-        return npc
+        return get(npc.id)
     }
 
     fun delete(
         actor: Actor,
         id: UUID,
     ) {
-        val npc = get(id)
+        val npc = get(id).value
         npcs.delete(id)
         announcements.npc(actor, npc.groupId, id, deleted = true)
     }
@@ -169,8 +172,8 @@ class NpcManagement(
                 }
             }
         (listOf(npc.groupId) + targets).forEach {
-            groups.find(it)
-                ?: throw IllegalArgumentException("Group $it does not exist")
+            val group = groups.find(it) ?: throw IllegalArgumentException("Group $it does not exist")
+            group.value.requireBackend()
         }
         return npc
     }
@@ -206,10 +209,13 @@ class NpcController(
     @PutMapping("/{id}")
     fun update(
         @PathVariable id: UUID,
-        @RequestBody settings: NpcSettings,
+        @RequestBody request: UpdateNpcRequest,
     ): NpcView {
         val before = npcs.get(id).toView()
-        return npcs.update(actors.current(), id, settings).toView().also { notes.changed(before.settings, it.settings) }
+        return npcs
+            .update(actors.current(), request.version, request.settings.toDomain(id))
+            .toView()
+            .also { notes.changed(before.settings, it.settings) }
     }
 
     @Requires(ApiPermission.NPCS_WRITE)

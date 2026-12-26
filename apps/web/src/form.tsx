@@ -23,8 +23,11 @@ import { textProblem, useTextPreview } from "./texts.ts";
 
 const { fieldContext, formContext, useFieldContext } = createFormHookContexts();
 
-/** The field's first problem, once it was touched or the form was submitted. */
-function useFieldError(): string | undefined {
+/**
+ * The field's first problem, once it was touched or the form was submitted. A field that shows its value multiplied by
+ * [scale] shows the contract's bounds so too.
+ */
+function useFieldError(scale = 1): string | undefined {
   const field = useFieldContext<unknown>();
   const errors = useStore(field.store, (state) => state.meta.errors);
   const touched = useStore(field.store, (state) => state.meta.isTouched);
@@ -32,13 +35,18 @@ function useFieldError(): string | undefined {
     field.form.store,
     (state) => state.submissionAttempts > 0,
   );
+  const { t } = useTranslation("web");
   if (!touched && !submitted) return undefined;
   const first: unknown = errors[0];
   if (typeof first === "string") return first;
-  if (typeof first === "object" && first !== null && "message" in first) {
-    return String(first.message);
+  if (typeof first !== "object" || first === null) return undefined;
+  if (scale !== 1 && "maximum" in first) {
+    return t("forms.atMost", { limit: String(Number(first.maximum) * scale) });
   }
-  return undefined;
+  if (scale !== 1 && "minimum" in first) {
+    return t("forms.atLeast", { limit: String(Number(first.minimum) * scale) });
+  }
+  return "message" in first ? String(first.message) : undefined;
 }
 
 interface TextFieldProps {
@@ -116,7 +124,7 @@ function shown(value: number, scale: number): string {
 function NumberField({ label, hint, suffix, scale = 1 }: NumberFieldProps) {
   const field = useFieldContext<number>();
   const { t } = useTranslation("web");
-  const error = useFieldError();
+  const error = useFieldError(scale);
   const [typed, setTyped] = useState<string | null>(null);
   const value = field.state.value;
   // Whatever else sets the value, such as Discard, also replaces what was typed.
@@ -356,15 +364,13 @@ function sameFields(one: object, other: object): boolean {
   );
 }
 
-/** The version a save must be based on (D-0069); clients and NPCs have none. */
-export function versionOf(view: object): number {
-  return "version" in view && typeof view.version === "number"
-    ? view.version
-    : 0;
+/** What an editor edits carries the version a save must be based on (D-0069). */
+export interface Versioned {
+  version: number;
 }
 
 interface SettingsFormOptions<
-  V extends object,
+  V extends Versioned,
   S extends object,
   A extends { data: V },
 > {
@@ -384,11 +390,11 @@ interface SettingsFormOptions<
 /**
  * An in-place editor for a resource's settings: the form, how many values changed and whether it is saving. Edits start
  * from `view`; a newer view replaces it while nothing is edited, or when it shows the same on the form, as after
- * maintenance started, so a refetch never drops edits. `save` gets `base`, the view the edits started from: versioned
- * resources send its version, so a stale save is refused (D-0069, D-0210).
+ * maintenance started, so a refetch never drops edits. `save` gets `base`, the view the edits started from, whose version
+ * makes a stale save be refused (D-0069, D-0210).
  */
 export function useSettingsForm<
-  V extends object,
+  V extends Versioned,
   S extends object,
   A extends { data: V },
 >({
@@ -440,7 +446,7 @@ export function useSettingsForm<
     }
   }, [start, form, settingsOf]);
   useEffect(() => {
-    if (view === seen || versionOf(view) < versionOf(base)) return;
+    if (view === seen || view.version < base.version) return;
     const sent = settingsOf(base);
     if (changes === 0 || sameFields(sent, settingsOf(view))) {
       setStart({ base: view, seen: view, sent });
@@ -451,13 +457,29 @@ export function useSettingsForm<
 
 const settingsField = <S,>(view: { settings: S }): S => view.settings;
 
-/** {@link useSettingsForm} for a view that holds its settings as `settings`, as groups, NPCs and the network do. */
+interface VersionedSettings<S> extends Versioned {
+  settings: S;
+}
+
+/**
+ * {@link useSettingsForm} for a view that holds its settings as `settings`, as groups, NPCs and the network do; `save`
+ * gets the request's body, the settings with the version they are based on.
+ */
 export function useViewSettingsForm<
-  V extends { settings: S },
+  V extends VersionedSettings<S>,
   S extends object,
   A extends { data: V },
->(options: Omit<SettingsFormOptions<V, S, A>, "settingsOf">) {
-  return useSettingsForm<V, S, A>({ ...options, settingsOf: settingsField });
+>({
+  save,
+  ...options
+}: Omit<SettingsFormOptions<V, S, A>, "settingsOf" | "save"> & {
+  save: (body: VersionedSettings<S>, base: V) => Promise<A>;
+}) {
+  return useSettingsForm<V, S, A>({
+    ...options,
+    settingsOf: settingsField,
+    save: (settings, base) => save({ settings, version: base.version }, base),
+  });
 }
 
 /**
@@ -465,11 +487,11 @@ export function useViewSettingsForm<
  * had it, so a save never switches maintenance (groups, the network).
  */
 export function keepingMaintenance<S extends { maintenance: boolean }>(
-  settings: S,
-  base: { settings: S; version: number },
-): { settings: S; version: number } {
+  { settings, version }: VersionedSettings<S>,
+  base: VersionedSettings<S>,
+): VersionedSettings<S> {
   return {
     settings: { ...settings, maintenance: base.settings.maintenance },
-    version: base.version,
+    version,
   };
 }

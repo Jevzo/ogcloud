@@ -15,7 +15,15 @@ data class Location(
     val z: Double,
     val yaw: Float = 0f,
     val pitch: Float = 0f,
-)
+) {
+    fun requireValid() {
+        require(world.isNotBlank() && world.none(Char::isISOControl)) { "The location names no world" }
+        // JSON writes neither infinity nor NaN as a number, so the API could not give such a place back.
+        require(listOf(x, y, z).all(Double::isFinite) && yaw.isFinite() && pitch.isFinite()) {
+            "The location's coordinates must be numbers"
+        }
+    }
+}
 
 data class NpcSkin(
     val texture: String,
@@ -42,8 +50,9 @@ data class Npc(
     val leftClick: NpcAction? = null,
     val rightClick: NpcAction? = null,
 ) {
-    /** Refuses what players could not be shown, before the NPC is saved: its texts (D-0205) and its skin. */
+    /** Refuses what players could not be shown, before the NPC is saved: its place, texts (D-0205) and skin. */
     fun requireValid() {
+        location.requireValid()
         requireTexts(
             FieldText("title", TextField.NPC_TITLE, title),
             FieldText("subtitle", TextField.NPC_SUBTITLE, subtitle),
