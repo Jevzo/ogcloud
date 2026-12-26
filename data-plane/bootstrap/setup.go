@@ -31,9 +31,9 @@ const (
 	breakGlassClientID     = "clientId"
 	breakGlassClientSecret = "clientSecret"
 	breakGlassTokenTTL     = 15 * time.Minute
-	// firstRunTime bounds what follows the one-time bootstrap, which goes on when the pod is told to stop: the kubelet's
-	// grace ends it otherwise.
-	firstRunTime = 5 * time.Minute
+	// firstRunTime bounds the one-time bootstrap and what follows it, which go on when the pod is told to stop: a little
+	// less than the Job's grace period, after which the kubelet would end them.
+	firstRunTime = 5*time.Minute - 10*time.Second
 	// Identities get project roles; in the organization they hold nothing.
 	organizationNoAccess = "no-access"
 	organizationAdmin    = "admin"
@@ -156,6 +156,12 @@ func (s *Setup) bootstrapInstance(ctx context.Context) (state, error) {
 	if _, err := s.ReadFile(setup.ServiceAccountTokenFile); err != nil {
 		return state{}, fmt.Errorf("read the service-account token: %w", err)
 	}
+	if err := ctx.Err(); err != nil {
+		return state{}, fmt.Errorf("bootstrap infisical: %w", err)
+	}
+	// From here on nothing may break off: Infisical answers only once, and with the only admin token there is.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), firstRunTime)
+	defer cancel()
 	booted, err := s.API.Bootstrap(ctx, email, password, setup.Organization)
 	if errors.Is(err, infisical.ErrAlreadyBootstrapped) {
 		return state{}, fmt.Errorf("infisical is set up but the state ConfigMap %s is missing; restore it or reinstall Infisical: %w",
@@ -164,8 +170,6 @@ func (s *Setup) bootstrapInstance(ctx context.Context) (state, error) {
 	if err != nil {
 		return state{}, fmt.Errorf("bootstrap infisical: %w", err)
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), firstRunTime)
-	defer cancel()
 	admin := s.API.WithToken(booted.AdminToken)
 	// Saved before the identity goes: a run killed in between leaves its id behind instead of an admin nobody knows of.
 	created := state{organizationID: booted.OrganizationID, pendingRevocation: booted.AdminIdentityID}
