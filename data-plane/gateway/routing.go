@@ -12,6 +12,7 @@ import (
 	internalv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1"
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
 	"github.com/jevzo/ogcloud/data-plane/pkg/kafkatopics"
+	"github.com/jevzo/ogcloud/data-plane/pkg/logging"
 )
 
 // Topics lists what every gateway replica reads in full (D-0081, D-0116).
@@ -26,6 +27,7 @@ var errUnroutable = errors.New("nothing to route")
 type Router struct {
 	Dependencies
 	options Options
+	quiet   *logging.Quiet
 }
 
 // NewRouter routes to dependencies.Sessions; deliveries unanswered within the options' timeouts count as
@@ -34,7 +36,7 @@ func NewRouter(dependencies Dependencies, options Options) (*Router, error) {
 	if err := options.validate(); err != nil {
 		return nil, err
 	}
-	return &Router{Dependencies: dependencies, options: options}, nil
+	return &Router{Dependencies: dependencies, options: options, quiet: logging.NewQuiet(dependencies.Logger, dependencies.Now)}, nil
 }
 
 // Handle routes one record; one that cannot be routed is logged and counted.
@@ -148,10 +150,16 @@ func (r *Router) linkCode(ctx context.Context, code *eventsv1.LinkCodeIssued) er
 
 func (r *Router) live(_ context.Context, message *eventsv1.LiveChannelMessage) error {
 	targets := r.Sessions.Select(func(s *Session) bool { return s.isNode() && s.live.has(message.GetChannel()) })
-	r.send(targets, &nodev1.SessionResponse{Message: &nodev1.SessionResponse_LiveMessage{LiveMessage: &nodev1.LiveChannelDelivery{
+	delivery := &nodev1.SessionResponse{Message: &nodev1.SessionResponse_LiveMessage{LiveMessage: &nodev1.LiveChannelDelivery{
 		Channel: message.GetChannel(), SenderServerId: message.GetSenderServerId(),
 		TypeId: message.GetTypeId(), Payload: message.GetPayload(),
-	}}})
+	}}}
+	for _, session := range targets {
+		if !session.offer(delivery) {
+			r.Metrics.liveDropped.Inc()
+			r.quiet.Warn(session.Peer.ServerID, "a server is too slow for its live channels, messages are lost", "serverId", session.Peer.ServerID)
+		}
+	}
 	return nil
 }
 

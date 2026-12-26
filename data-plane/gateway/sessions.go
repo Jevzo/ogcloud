@@ -52,6 +52,11 @@ func (s *Session) Send(message *nodev1.SessionResponse) bool {
 	}
 }
 
+// offer is Send for what may get lost: it leaves half of the queue to everything else, whose loss ends the session.
+func (s *Session) offer(message *nodev1.SessionResponse) bool {
+	return len(s.out) < cap(s.out)/2 && s.Send(message)
+}
+
 // isNode is true for proxies and backends, the sessions that run game code.
 func (s *Session) isNode() bool {
 	return s.NodeType == eventsv1.NodeType_NODE_TYPE_PROXY || s.NodeType == eventsv1.NodeType_NODE_TYPE_BACKEND

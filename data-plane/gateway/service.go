@@ -160,6 +160,7 @@ func NewServer(auth *Authenticator, service *Service, agents *AgentService, opts
 			Timeout: sessionkeepalive.PongTimeoutSeconds * time.Second,
 		}),
 		grpc.MaxConcurrentStreams(maxStreams),
+		grpc.MaxRecvMsgSize(maxMessageBytes),
 		grpc.ChainUnaryInterceptor(auth.UnaryInterceptor(), service.limitQueries),
 		grpc.ChainStreamInterceptor(auth.StreamInterceptor(), service.limitSessions), //nolint:contextcheck // a stream's handler uses the stream's own context.
 	)...)

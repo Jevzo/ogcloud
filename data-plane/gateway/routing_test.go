@@ -161,6 +161,33 @@ func TestLiveMessagesReachSubscribersOnly(t *testing.T) {
 	}
 }
 
+// Live messages may get lost, a session may not: servers whose session ends again and again are stopped.
+func TestAFloodedLiveChannelLeavesRoomForEverythingElse(t *testing.T) {
+	n := newNetwork(t)
+	lobby := n.sessions["lobby-1"]
+	if err := lobby.live.subscribe("party:invites", true); err != nil {
+		t.Fatal(err)
+	}
+	ended := false
+	lobby.cancel = func(error) { ended = true }
+
+	for range 2 * cap(lobby.out) {
+		n.handle(t, kafkatopics.LiveChannel, &eventsv1.LiveChannelMessage{Channel: "party:invites", SenderServerId: "bedwars-1", TypeId: "Invite"})
+	}
+	n.handle(t, kafkatopics.ServerLifecycle, &eventsv1.ServerLifecycleChanged{ServerId: "bedwars-1"})
+
+	if ended {
+		t.Error("a flooded live channel ended its subscriber's session")
+	}
+	got := n.received()["lobby-1"]
+	if last := got[len(got)-1]; last.GetServerLifecycle() == nil || len(got) != cap(lobby.out)/2+1 {
+		t.Errorf("%d messages, the last one %v; want half a queue of live ones and the lifecycle change", len(got), last)
+	}
+	if lost := testutil.ToFloat64(n.router.Metrics.liveDropped); lost != float64(2*cap(lobby.out)-cap(lobby.out)/2) {
+		t.Errorf("%v live messages counted as dropped", lost)
+	}
+}
+
 func TestDeliveriesAreAnsweredOrTimeOut(t *testing.T) {
 	n := newNetwork(t)
 	metrics := n.router.Metrics

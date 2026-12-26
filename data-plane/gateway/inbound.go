@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jevzo/ogcloud/data-plane/pkg/nodeerrors"
 
@@ -56,6 +57,10 @@ const (
 	maxArrivals = 64
 	// maxReportedPlayers is more than any server holds; the controller's counts are signed, and whole networks are summed.
 	maxReportedPlayers = 100_000
+	// maxDestinationID is more than any server or group id has.
+	maxDestinationID = 64
+	// maxKickMessage is what a text may have (D-0205), in characters.
+	maxKickMessage = 2048
 )
 
 var (
@@ -215,7 +220,7 @@ func (s *Service) transfer(ctx context.Context, session *Session, transfer *even
 		// Only the controller moves everyone off a server or proxy (D-0208).
 		s.reject(session, messageTransfer, rejectNodeType)
 		return
-	case !uuidText.MatchString(transfer.GetPlayerUuid()) || transfer.GetDestination() == nil:
+	case !uuidText.MatchString(transfer.GetPlayerUuid()) || !validDestination(transfer):
 		s.reject(session, messageTransfer, rejectInvalid)
 		return
 	}
@@ -238,6 +243,11 @@ func (s *Service) transfer(ctx context.Context, session *Session, transfer *even
 		}
 	}
 	s.settleTransfer(ctx, session, transfer, refusal)
+}
+
+func validDestination(transfer *eventsv1.TransferRequested) bool {
+	return transfer.GetDestination() != nil && len(transfer.GetServerId()) <= maxDestinationID &&
+		len(transfer.GetGroupId()) <= maxDestinationID && utf8.RuneCountInString(transfer.GetKickMessage()) <= maxKickMessage
 }
 
 // settleTransfer publishes a backend's transfer, or drops it when there is a refusal.

@@ -2,10 +2,13 @@ package gateway
 
 import (
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 
@@ -222,6 +225,29 @@ func TestNodesKickOnlyWhomTheirNodeTypeMayAndNeverMoveAWholeServer(t *testing.T)
 	}
 }
 
+// Kafka keeps every transfer for days and a proxy looks its destination up, so a plugin may not fill either.
+func TestTransfersNameTheirDestinationInBounds(t *testing.T) {
+	h := start(t, patience)
+	proxy := h.welcomed(t, proxyToken, eventsv1.NodeType_NODE_TYPE_PROXY)
+	transfer := func(request *eventsv1.TransferRequested) *nodev1.SessionRequest {
+		request.Subject = &eventsv1.TransferRequested_PlayerUuid{PlayerUuid: visitorUUID}
+		return &nodev1.SessionRequest{Message: &nodev1.SessionRequest_Transfer{Transfer: request}}
+	}
+
+	send(t, proxy, transfer(&eventsv1.TransferRequested{Destination: &eventsv1.TransferRequested_KickMessage{KickMessage: strings.Repeat("ü", maxKickMessage)}}))
+	send(t, proxy, transfer(&eventsv1.TransferRequested{Destination: &eventsv1.TransferRequested_KickMessage{KickMessage: strings.Repeat("ü", maxKickMessage+1)}}))
+	send(t, proxy, transfer(&eventsv1.TransferRequested{Destination: &eventsv1.TransferRequested_GroupId{GroupId: strings.Repeat("g", maxDestinationID+1)}}))
+	send(t, proxy, transfer(&eventsv1.TransferRequested{Destination: &eventsv1.TransferRequested_ServerId{ServerId: strings.Repeat("s", maxDestinationID+1)}}))
+	published := h.settle(t, proxy)
+
+	if len(published) != 1 {
+		t.Errorf("published %d transfers, want only the one within the bounds", len(published))
+	}
+	if got := testutil.ToFloat64(h.metrics.rejected.WithLabelValues(messageTransfer, rejectInvalid)); got != 3 {
+		t.Errorf("refusals = %v, want 3", got)
+	}
+}
+
 func TestABackendMovesOnlyThePlayersOnIt(t *testing.T) {
 	h := start(t, patience)
 	h.state.sessions[visitorUUID] = &internalv1.PlayerSession{PlayerUuid: visitorUUID, ProxyId: "s-other-proxy", ServerId: "s-lobby"}
@@ -363,6 +389,28 @@ func TestProxiesSnapshotTheirPlayers(t *testing.T) {
 	if len(published) != 1 || published[0].topic != kafkatopics.PlayerSnapshot || published[0].key != "s-proxy" ||
 		published[0].event.(*eventsv1.ProxyPlayersSnapshot).GetProxyId() != "s-proxy" {
 		t.Errorf("published %+v; only the proxy's valid snapshot counts", published)
+	}
+}
+
+// All players of the largest network OgCloud is made for (D-0053) on one proxy still fit into its snapshot.
+func TestAMessageMayBeAsLargeAsAProxysPlayersNeedAndNoLarger(t *testing.T) {
+	h := start(t, patience)
+	proxy := h.welcomed(t, proxyToken, eventsv1.NodeType_NODE_TYPE_PROXY)
+	snapshot := func(players int) *nodev1.SessionRequest {
+		player := &eventsv1.SnapshotPlayer{PlayerUuid: visitorUUID, PlayerName: "SixteenCharacter", ServerId: adminUUID}
+		return &nodev1.SessionRequest{Message: &nodev1.SessionRequest_PlayerSnapshot{PlayerSnapshot: &nodev1.PlayerSnapshot{
+			Players: slices.Repeat([]*eventsv1.SnapshotPlayer{player}, players),
+		}}}
+	}
+
+	send(t, proxy, snapshot(5_000))
+	if published := h.settle(t, proxy); len(published) != 1 {
+		t.Fatalf("published %d snapshots, want the one of 5,000 players", len(published))
+	}
+
+	send(t, proxy, snapshot(20_000))
+	if got := code(t, proxy); got != codes.ResourceExhausted {
+		t.Errorf("a message of 2 MB: %v", got)
 	}
 }
 
