@@ -38,7 +38,8 @@ abstract class RestartJob(
             }
 
             RollResult.Finished -> {
-                JobStep.Succeeded("restarted ${phases.size} phases")
+                val restarted = phases.flatten()
+                JobStep.Succeeded("restarted ${restarted.singleOrNull() ?: counted(restarted.size, "group")}")
             }
 
             is RollResult.Failed -> {

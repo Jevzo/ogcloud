@@ -23,7 +23,7 @@ class JvmFlagsTest {
         shouldNotThrowAny { JvmFlags.check(flags) }
     }
 
-    // Each of these gives whoever may edit a group more than that (D-0328).
+    // Most of these give whoever may edit a group more than that (D-0328).
     @ParameterizedTest
     @ValueSource(
         strings = [
@@ -44,6 +44,13 @@ class JvmFlagsTest {
             "-Dusing.aikars.flagsmojang.sessionserver=x",
             "-D",
             "@/data/arguments",
+            // The entrypoint would pass these on mangled (D-0143).
+            "Xmx2G",
+            "-Dfile.encoding='UTF-8'",
+            "-Dfile.encoding=\"UTF-8\"",
+            "-Duser.timezone=\$TZ",
+            "-Duser.timezone=`date`",
+            "-Dfile.encoding=C:\\x",
         ],
     )
     fun `anything else is refused`(flag: String) {

@@ -3,6 +3,7 @@ package io.ogwars.cloud.controller.imports
 import io.ogwars.cloud.controller.config.ImportProperties
 import io.ogwars.cloud.controller.jobs.JobHandler
 import io.ogwars.cloud.controller.jobs.JobStep
+import io.ogwars.cloud.controller.jobs.inWords
 import io.ogwars.cloud.domain.job.Job
 import io.ogwars.cloud.domain.job.JobKinds
 import org.springframework.stereotype.Component
@@ -50,7 +51,7 @@ class PackImportJob(
     ): JobStep {
         val deadline = state.since?.plus(properties.attemptTimeout)
         if (deadline != null && clock.instant().isAfter(deadline)) {
-            return brokenOff(job, "took longer than ${properties.attemptTimeout.toMinutes()} minutes")
+            return brokenOff(job, "took longer than ${properties.attemptTimeout.inWords()}")
         }
         return JobStep.Continue(job.progress, state.progress.done, state.progress.total, state.progress.message)
     }
@@ -60,11 +61,12 @@ class PackImportJob(
         reason: String,
     ): JobStep {
         worker.drop(job.id)
-        val attempt = attempts(job)
+        // The attempt is running even when saving its number failed.
+        val attempt = attempts(job).coerceAtLeast(1)
         if (attempt >= MAX_ATTEMPTS) return JobStep.Failed("Attempt $attempt failed as well: $reason")
         val retryAt = clock.instant().plus(RETRY_DELAY.multipliedBy(attempt.toLong()))
         return JobStep.Continue(
-            job.progress + (RETRY_AT to retryAt.toString()),
+            job.progress + mapOf(ATTEMPT to attempt.toString(), RETRY_AT to retryAt.toString()),
             0,
             0,
             "Attempt $attempt failed, trying again soon: $reason",

@@ -120,7 +120,7 @@ class RollingRestart(
             val planned = state.list(BATCH).map { entry(groupOf(it), ids.next()) }
             return running(
                 state + mapOf(NEW to planned.joinedList(), STAGE to REPLACE),
-                "$label: replacing ${planned.size} servers",
+                "$label: replacing ${counted(planned.size, "server")}",
             )
         }
 
@@ -142,21 +142,23 @@ class RollingRestart(
             return advance(
                 state + (NEW to requested.joinedList()),
                 REPLACE,
-                "$label: waiting for ${requested.size} replacements",
+                "$label: waiting for ${counted(requested.size, "replacement")}",
             )
         }
 
         fun waitForReplacements(): RollResult {
             val pending = state.list(NEW)
-            val crashed = pending.filter { servers.get(idOf(it)) == null || failures.isPaused(GroupId(groupOf(it))) }
-            if (crashed.isNotEmpty()) return giveUp(crashed, "did not start")
+            val paused = pending.filter { failures.isPaused(GroupId(groupOf(it))) }
+            if (paused.isNotEmpty()) return giveUp(paused, "did not start: they keep failing, so the group is paused")
+            val gone = pending.filter { servers.get(idOf(it)) == null }
+            if (gone.isNotEmpty()) return giveUp(gone, "did not start: they ended before they ran")
             val starting = pending.filterNot { servers.get(idOf(it))?.value?.let(::hasRun) == true }
             // What ran once did start, however soon it ends again.
             val left = state + (NEW to starting.joinedList())
             if (starting.isEmpty()) return advance(left, WAIT_NEW, "$label: replacements running")
             val limit = properties.timeouts.untilRunning
-            if (waited() > limit) return giveUp(starting, "did not start within $limit")
-            return running(left, "$label: waiting for ${starting.size} replacements")
+            if (waited() > limit) return giveUp(starting, "did not start within ${limit.inWords()}")
+            return running(left, "$label: waiting for ${counted(starting.size, "replacement")}")
         }
 
         fun stopOld(): RollResult {
@@ -176,9 +178,12 @@ class RollingRestart(
             stopEach(remaining.filter { it.state == ServerState.RUNNING }.map { it.id })
             val limit = if (options.graceful) GRACEFUL_STOP_TIMEOUT else STOP_TIMEOUT
             if (waited() > limit) {
-                return giveUp(remaining.map { entry(it.groupId.value, it.id) }, "did not stop within $limit")
+                return giveUp(
+                    remaining.map { entry(it.groupId.value, it.id) },
+                    "did not stop within ${limit.inWords()}",
+                )
             }
-            return running(state, "$label: waiting for ${remaining.size} old servers to stop")
+            return running(state, "$label: waiting for ${counted(remaining.size, "old server")} to stop")
         }
 
         private fun hasRun(server: Server) = server.state == ServerState.RUNNING || server.lastHeartbeatAt != null
@@ -239,7 +244,7 @@ class RollingRestart(
                         NEW to "",
                         STAGE to stages.first(),
                     )
-            return running(next, "$label: ${batch.size} servers next")
+            return running(next, "$label: ${counted(batch.size, "server")} next")
         }
 
         private fun needsReplacing(entry: String): Boolean {

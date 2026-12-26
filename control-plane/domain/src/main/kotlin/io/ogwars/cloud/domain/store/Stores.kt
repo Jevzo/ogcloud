@@ -262,6 +262,9 @@ interface ScalingLogStore {
 interface RuntimeArtifactStore {
     fun findByProfile(profileId: String): List<RuntimeArtifact>
 
+    /** The profiles that have artifacts, also ones OgCloud no longer has. */
+    fun profileIds(): Set<String>
+
     fun save(artifact: RuntimeArtifact)
 
     fun delete(

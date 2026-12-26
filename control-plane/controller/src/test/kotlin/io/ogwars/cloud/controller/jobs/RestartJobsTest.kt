@@ -25,6 +25,7 @@ class RestartJobsTest {
         val done = j.runToEnd(j.runner(*j.restartHandlers()), job)
 
         done.state shouldBe JobState.SUCCEEDED
+        done.message shouldBe "restarted bedwars"
         val now =
             j.f.servers
                 .listByGroup(bedwars.id)
@@ -147,6 +148,7 @@ class RestartJobsTest {
         val done = j.runToEnd(j.runner(*j.restartHandlers()), job, failing = replacements)
 
         done.state shouldBe JobState.FAILED
+        done.message shouldContain "servers of bedwars did not start: "
         j.f.servers
             .get(old)
             ?.value
@@ -166,7 +168,7 @@ class RestartJobsTest {
                 ?.message
                 .orEmpty()
         }
-        while ("replacements" !in message()) runner.runOnce()
+        while ("replacement" !in message()) runner.runOnce()
 
         j.f.clock.advance(j.f.properties.timeouts.untilRunning)
         runner.runOnce()

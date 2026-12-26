@@ -74,6 +74,19 @@ class RuntimeBundles(
                     .increment()
             }
         }
+        forgetRemovedProfiles()
+    }
+
+    /** Profiles this release no longer has: the cleanup deletes their files, so no manifest may name them any more. */
+    private fun forgetRemovedProfiles() {
+        val known = RuntimeProfiles.ALL.map { it.id }.toSet()
+        (readModels.ids(ReadModelKind.RUNTIME_BUNDLE) - known).forEach {
+            log.info("Forgetting the runtime bundle of {}, a profile OgCloud no longer has", it)
+            readModels.delete(ReadModelKind.RUNTIME_BUNDLE, it)
+        }
+        (artifacts.profileIds() - known).forEach { profileId ->
+            artifacts.findByProfile(profileId).forEach { artifacts.delete(profileId, it.path) }
+        }
     }
 
     private fun sync(profile: RuntimeProfile) {

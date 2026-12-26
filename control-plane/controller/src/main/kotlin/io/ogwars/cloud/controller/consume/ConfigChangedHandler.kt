@@ -6,6 +6,7 @@ import io.ogwars.cloud.controller.readmodel.PlayerPermissions
 import io.ogwars.cloud.controller.readmodel.ReadModelSync
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.messaging.NonRetryableEventException
+import io.ogwars.cloud.messaging.toGroupId
 import io.ogwars.cloud.messaging.toUuid
 import org.springframework.stereotype.Component
 
@@ -35,11 +36,4 @@ class ConfigChangedHandler(
             )
         }
     }
-
-    private fun String.toGroupId(): GroupId =
-        try {
-            GroupId(this)
-        } catch (e: IllegalArgumentException) {
-            throw NonRetryableEventException("Invalid group id '$this'", e)
-        }
 }

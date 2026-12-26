@@ -212,7 +212,7 @@ class JdbcScalingLogStore(
             .sql(
                 """
                 select * from scaling_log
-                where id < :before and (cast(:group as text) is null or group_id = :group)
+                where id < :before ${if (groupId == null) "" else "and group_id = :group"}
                 order by id desc limit :limit
                 """.trimIndent(),
             ).param("before", before ?: MAX_ID)

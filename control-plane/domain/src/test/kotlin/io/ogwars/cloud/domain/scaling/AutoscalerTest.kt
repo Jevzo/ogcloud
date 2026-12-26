@@ -192,7 +192,7 @@ class AutoscalerTest {
         }
 
         @Test
-        fun `minOnline start is all or nothing within maxInstances`() {
+        fun `minOnline starts nothing while enough draining proxies can come back`() {
             val tight = group(type = GroupType.PROXY, id = "proxy", scaling = scaling(min = 3, max = 3, players = 100))
             val draining = (1..2).map { scaledDown(it) }.toTypedArray()
 

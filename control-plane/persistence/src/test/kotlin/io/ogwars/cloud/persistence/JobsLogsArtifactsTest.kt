@@ -195,6 +195,7 @@ class JobsLogsArtifactsTest(
 
         artifacts.findByProfile("velocity") shouldContainExactly
             listOf(via.copy(objectKey = "runtime/b", sizeBytes = 20))
+        artifacts.profileIds() shouldBe setOf("velocity")
         artifacts.delete("velocity", "plugins/ViaVersion.jar")
         artifacts.findByProfile("velocity") shouldBe emptyList()
     }

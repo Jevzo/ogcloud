@@ -12,6 +12,7 @@ import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.ServerStateStore
 import io.ogwars.cloud.messaging.NonRetryableEventException
 import io.ogwars.cloud.messaging.actor
+import io.ogwars.cloud.messaging.toGroupId
 import io.ogwars.cloud.messaging.toUuid
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
@@ -84,13 +85,6 @@ class ServerCommandHandler(
     ): Boolean =
         servers.listByGroup(group.id).count { it.value.id != id && it.value.state != ServerState.STOPPED } >=
             group.scaling.maxInstances
-
-    private fun String.toGroupId(): GroupId =
-        try {
-            GroupId(this)
-        } catch (e: IllegalArgumentException) {
-            throw NonRetryableEventException("Invalid group id '$this'", e)
-        }
 
     private companion object {
         const val DEFAULT_REASON = "requested"
