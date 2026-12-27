@@ -40,8 +40,8 @@ const plain = (spans: readonly TextSpanView[]) =>
 
 const ENTRIES: readonly (readonly GameSpan[])[] = [
   [{ text: "mira", color: minecraftColours.gold }],
-  [{ text: "kiwibear", color: minecraftColours.red }],
-  [{ text: "Tobbe04", color: minecraftColours.gray }],
+  [{ text: "TestoThorsten", color: minecraftColours.red }],
+  [{ text: "kiwibear", color: minecraftColours.gray }],
   [{ text: "redstoneRita", color: minecraftColours.gray }],
 ];
 

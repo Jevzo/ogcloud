@@ -515,8 +515,8 @@ export const deletedGroups: DeletedGroupView[] = [
 
 const NAMES = [
   "mira",
+  "TestoThorsten",
   "kiwibear",
-  "Tobbe04",
   "redstoneRita",
   "Nachtfalke",
   "pixelpaul",
@@ -836,7 +836,7 @@ export const auditEntries: AuditEntryView[] = [
     "PUT /api/v1/players/{uuid}/rank",
     "players",
     "5f1c2a9e-3b7d-4e8f-a1c2-9d8e7f6a5b02",
-    "player:kiwibear",
+    "player:TestoThorsten",
     31,
   ],
   [

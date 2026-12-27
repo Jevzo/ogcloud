@@ -186,11 +186,12 @@ export function TablistPreview({
       <div className="whitespace-pre-wrap">
         <GameText spans={header} defaultColour={gameLook.text} />
       </div>
-      <div className="my-1.5 grid grid-cols-2 gap-0.5 text-left">
+      {/* Each column as wide as its longest name, so a narrow panel cuts none. */}
+      <div className="my-1.5 grid grid-cols-[auto_auto] gap-0.5 text-left">
         {entries.map((spans, index) => (
           <div
             key={index}
-            className="truncate px-1.5"
+            className="truncate px-1"
             style={{ backgroundColor: gameLook.tablistEntry }}
           >
             <GameText spans={spans} defaultColour={gameLook.text} />
