@@ -147,7 +147,6 @@ It comes to Maven Central as `io.ogwars.cloud:ogcloud-sdk` with 2.0. Until then,
 **In progress**
 - [ ] Bedrock with a real device and Xbox sign-in
 - [ ] Desktop app with tray status and notifications
-- [ ] The first live install on Hetzner: built and checked offline, paused to save costs
 
 **Coming next**
 - [ ] Documentation site: installing, the SDK, moving from 1.x
@@ -155,6 +154,7 @@ It comes to Maven Central as `io.ogwars.cloud:ogcloud-sdk` with 2.0. Until then,
 - [ ] **2.0**, which replaces 1.x on `main` and brings the SDK to Maven Central
 
 **Later**
+- [ ] The first live install on Hetzner: built and checked offline, paused to save costs
 - [ ] Minecraft 26.4, once Paper, Folia and NeoForge have stable builds for it
 - [ ] Mobile app with push alerts
 
