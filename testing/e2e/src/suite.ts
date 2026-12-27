@@ -9,8 +9,12 @@ import {
   networkGet,
   networkUpdate,
   type OnlinePlayerView,
+  type PermissionGroupSettings,
+  permissionGroupCreate,
+  permissionGroupDelete,
   playerOnline,
   playerTransfer,
+  rankSet,
   serverGet,
   serverList,
 } from "@ogcloud/api-client";
@@ -105,6 +109,57 @@ export async function onlinePlayer(
     "Listing the online players",
   );
   return online.items.find((player) => player.name === name);
+}
+
+/** Gives the named player a rank of their own, which goes when the test ends; returns their uuid. */
+export async function giveRank(
+  t: TestContext,
+  api: Call,
+  name: string,
+  rank: { readonly id: string } & Partial<
+    Pick<PermissionGroupSettings, "display" | "permissions">
+  >,
+): Promise<string> {
+  const { id, ...looks } = rank;
+  expectStatus(
+    await permissionGroupCreate(
+      {
+        id,
+        settings: {
+          name: id,
+          weight: 5,
+          defaultGroup: false,
+          display: {
+            chatPrefix: "",
+            chatSuffix: "",
+            nameFormat: "{name}",
+            tabPrefix: "",
+          },
+          permissions: {},
+          ...looks,
+        },
+      },
+      api,
+    ),
+    201,
+    `Creating the rank ${id}`,
+  );
+  t.after(async () =>
+    expectStatus(
+      await permissionGroupDelete(id, api),
+      204,
+      `Deleting the rank ${id}`,
+    ),
+  );
+  const { uuid } = await eventually(`${name} to be online`, () =>
+    onlinePlayer(api, name),
+  );
+  expectStatus(
+    await rankSet(uuid, { permissionGroupId: id, duration: "-1" }, api),
+    200,
+    `Giving ${name} the rank ${id}`,
+  );
+  return uuid;
 }
 
 /** The group of the backend the named player is on, once the API reports one. */
