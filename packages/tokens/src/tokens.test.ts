@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { renderCss, stylesheetUrl } from "./css.ts";
+import { stylesheets, stylesheetUrl } from "./css.ts";
 import { type ThemeColours, themeNames, themes } from "./tokens.ts";
 
 const TEXT_MINIMUM = 4.5;
@@ -44,13 +44,15 @@ function assertContrast(
   );
 }
 
-test("the committed stylesheet matches the tokens", () => {
-  assert.equal(
-    readFileSync(stylesheetUrl, "utf8"),
-    renderCss(),
-    "run `mise run gen:tokens` and commit the result",
-  );
-});
+for (const [name, render] of Object.entries(stylesheets)) {
+  test(`the committed ${name} matches the tokens`, () => {
+    assert.equal(
+      readFileSync(stylesheetUrl(name), "utf8"),
+      render(),
+      "run `mise run gen:tokens` and commit the result",
+    );
+  });
+}
 
 for (const name of themeNames) {
   const colours = themes[name].colours;
