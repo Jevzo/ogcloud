@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://ogcloud.dev"><b>Website</b></a> &nbsp;&nbsp;
   <a href="https://docs.ogcloud.dev"><b>Documentation</b></a>
 </p>
 
@@ -144,12 +145,13 @@ server.getLiveChannels().subscribe("party", message -> handle(message.payload())
 - [x] Bedrock players, tested with an automated client
 - [x] World saves that send only what changed, every 30 minutes while a server runs
 - [x] Desktop app with tray status and notifications, not signed by Apple or Microsoft yet
+- [x] [Website](https://ogcloud.dev) with a small network to play with
 
 **In progress**
 - [ ] Bedrock with a real device and Xbox sign-in
 - [ ] Documentation site: installing, running, the dashboard, plugins and moving from 1.x are there; the list of every API
   call follows
-- [ ] Landing page
+- [ ] A demo of the dashboard with made-up players, open to everybody
 
 **Coming next**
 - [ ] **2.0**, which replaces 1.x on `main` and brings the SDK to Maven Central
