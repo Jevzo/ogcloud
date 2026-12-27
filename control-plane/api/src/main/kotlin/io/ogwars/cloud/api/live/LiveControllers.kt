@@ -24,8 +24,12 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
+const val SERVERS_PATH = "/api/v1/servers"
+const val COMMANDS_PATH = "/api/v1/commands"
+const val PLAYERS_PATH = "/api/v1/players"
+
 @RestController
-@RequestMapping("/api/v1/servers")
+@RequestMapping(SERVERS_PATH)
 class ServerController(
     private val servers: LiveServers,
     private val transfers: Transfers,
@@ -93,7 +97,7 @@ class ServerController(
 }
 
 @RestController
-@RequestMapping("/api/v1/commands")
+@RequestMapping(COMMANDS_PATH)
 class CommandController(
     private val servers: LiveServers,
     private val actors: CurrentActor,
@@ -116,7 +120,7 @@ class CommandController(
 }
 
 @RestController
-@RequestMapping("/api/v1/players")
+@RequestMapping(PLAYERS_PATH)
 class PlayerController(
     private val players: LivePlayers,
     private val transfers: Transfers,

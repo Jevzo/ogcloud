@@ -239,6 +239,7 @@ interface JobStore {
 }
 
 interface AuditLogStore {
+    /** An entry whose id is there already stays as it is, so what Kafka tells twice stands once. */
     fun append(entry: AuditEntry)
 
     /** Entries matching [filter], newest first, below [before]; ids are UUIDv7 (D-0064). */

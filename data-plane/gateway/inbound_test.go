@@ -201,6 +201,57 @@ func TestConsoleCommandsNeedAnAdminOnTheSendingProxy(t *testing.T) {
 	}
 }
 
+// What an admin moves in game stands in the audit log under their name (D-0352), so a proxy cannot just claim one.
+func TestAdminsMovesNeedTheRightOnTheSendingProxy(t *testing.T) {
+	h := start(t, patience)
+	h.state.sessions[adminUUID] = &internalv1.PlayerSession{PlayerUuid: adminUUID, ProxyId: "s-proxy", PermissionGroupId: "admin"}
+	h.state.sessions[visitorUUID] = &internalv1.PlayerSession{PlayerUuid: visitorUUID, ProxyId: "s-proxy", PermissionGroupId: "default"}
+	h.state.sessions[elsewhereUUID] = &internalv1.PlayerSession{PlayerUuid: elsewhereUUID, ProxyId: "s-other", PermissionGroupId: "admin"}
+	h.state.models[string(valkeykeys.ReadModelPermissionGroup)+":admin"] = marshal(t, &nodev1.PermissionGroup{Permissions: []string{permissionnodes.AdminPlayer}})
+	h.state.models[string(valkeykeys.ReadModelPermissionGroup)+":default"] = marshal(t, &nodev1.PermissionGroup{Permissions: []string{permissionnodes.AdminCommand}})
+	proxy := h.welcomed(t, proxyToken, eventsv1.NodeType_NODE_TYPE_PROXY)
+	backend := h.welcomed(t, lobbyToken, eventsv1.NodeType_NODE_TYPE_BACKEND)
+	move := func(actor string, transfer *eventsv1.TransferRequested) *nodev1.SessionRequest {
+		return &nodev1.SessionRequest{Message: &nodev1.SessionRequest_AdminTransfer{AdminTransfer: &nodev1.AdminTransferRequest{ActingPlayerUuid: actor, Transfer: transfer}}}
+	}
+	toBedwars := func() *eventsv1.TransferRequested {
+		return &eventsv1.TransferRequested{
+			Subject:     &eventsv1.TransferRequested_PlayerUuid{PlayerUuid: visitorUUID},
+			Destination: &eventsv1.TransferRequested_GroupId{GroupId: "bedwars"},
+		}
+	}
+	wholeServer := &eventsv1.TransferRequested{
+		Subject: &eventsv1.TransferRequested_FromServerId{FromServerId: "s-lobby"}, Destination: &eventsv1.TransferRequested_GroupId{GroupId: "bedwars"},
+	}
+
+	send(t, backend, move(adminUUID, toBedwars()))
+	if published := h.settle(t, backend); len(published) != 0 {
+		t.Errorf("a backend moved a player for an admin: %v", published)
+	}
+	for _, request := range []*nodev1.SessionRequest{
+		move(visitorUUID, toBedwars()), move(elsewhereUUID, toBedwars()),
+		move("jevzo", toBedwars()), move(adminUUID, wholeServer), move(adminUUID, nil),
+		move(adminUUID, toBedwars()),
+	} {
+		send(t, proxy, request)
+	}
+
+	published := h.settle(t, proxy)
+	if len(published) != 1 {
+		t.Fatalf("published %v", published)
+	}
+	moved, ok := published[0].event.(*eventsv1.TransferRequested)
+	if !ok || published[0].topic != kafkatopics.PlayerTransfer || published[0].key != visitorUUID ||
+		moved.GetGroupId() != "bedwars" || moved.GetMetadata().GetActor().GetPlayerUuid() != adminUUID {
+		t.Errorf("published %+v", published[0])
+	}
+	for reason, want := range map[string]float64{errNotPermitted.Error(): 1, errPlayerElsewhere.Error(): 1, rejectInvalid: 3, rejectNodeType: 1} {
+		if got := testutil.ToFloat64(h.metrics.rejected.WithLabelValues(messageAdminTransfer, reason)); got != want {
+			t.Errorf("%v moves refused as %q, want %v", got, reason, want)
+		}
+	}
+}
+
 func TestLivePublishesFromNodesReachKafka(t *testing.T) {
 	h := start(t, patience)
 	backend := h.welcomed(t, lobbyToken, eventsv1.NodeType_NODE_TYPE_BACKEND)

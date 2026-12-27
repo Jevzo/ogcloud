@@ -52,6 +52,7 @@ message SessionRequest {
     PlayerSnapshot player_snapshot = 11;
     NpcChangeRequest npc_change = 12;
     AdminRequest admin_request = 13;
+    AdminTransferRequest admin_transfer = 14;
   }
 }
 
@@ -147,6 +148,14 @@ message NodeCommandRequest {
   // Must be connected through the sending proxy and hold ogcloud.admin.command.
   string acting_player_uuid = 1;
   ogcloud.events.v1.NodeCommand command = 2;
+}
+
+// A single player's move on behalf of an in-game admin, who then stands in the audit log (D-0352); only proxies may
+// send one. What plugins move goes as a plain transfer.
+message AdminTransferRequest {
+  // Must be connected through the sending proxy and hold ogcloud.admin.player.
+  string acting_player_uuid = 1;
+  ogcloud.events.v1.TransferRequested transfer = 2;
 }
 
 // A proxy's online players, every 60 seconds (D-0130).

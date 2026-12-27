@@ -192,10 +192,21 @@ class ProxyCommandsTest {
         run("player transfer Steve bedwars")
         run("player transfer Steve nowhere")
 
+        val request = session.sent.single { it.hasAdminTransfer() }.adminTransfer
+        request.actingPlayerUuid shouldBe admin.player.toString()
+        request.transfer.playerUuid shouldBe steve.toString()
+        request.transfer.groupId shouldBe "bedwars"
+        admin.replies shouldContain said(Message.TARGET_NOT_FOUND, "target" to "nowhere")
+    }
+
+    @Test
+    fun `the proxy's console moves players in nobody's name`() {
+        runtime.commands.execute(Admin(player = null), "player transfer Steve bedwars".split(" "))
+
+        session.sent.none { it.hasAdminTransfer() } shouldBe true
         session.sent
             .single { it.hasTransfer() }
             .transfer.groupId shouldBe "bedwars"
-        admin.replies shouldContain said(Message.TARGET_NOT_FOUND, "target" to "nowhere")
     }
 
     @Test
@@ -212,7 +223,7 @@ class ProxyCommandsTest {
         run("player transfer Steve proxy-1")
         run("player transfer Steve proxy")
 
-        session.sent.none { it.hasTransfer() } shouldBe true
+        session.sent.none { it.hasTransfer() || it.hasAdminTransfer() } shouldBe true
         admin.replies shouldBe
             listOf("proxy-1", "proxy").map { said(Message.TARGET_PROXY, "target" to it) }
     }

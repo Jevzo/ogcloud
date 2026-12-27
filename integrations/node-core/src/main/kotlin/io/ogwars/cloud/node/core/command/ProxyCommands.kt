@@ -10,6 +10,7 @@ import io.ogwars.cloud.contracts.events.v1.RequestServer
 import io.ogwars.cloud.contracts.events.v1.StopServer
 import io.ogwars.cloud.contracts.events.v1.TransferRequested
 import io.ogwars.cloud.contracts.node.v1.AdminRequest
+import io.ogwars.cloud.contracts.node.v1.AdminTransferRequest
 import io.ogwars.cloud.contracts.node.v1.GroupInfo
 import io.ogwars.cloud.contracts.node.v1.GroupMaintenanceChange
 import io.ogwars.cloud.contracts.node.v1.NetworkMaintenanceChange
@@ -353,11 +354,24 @@ class ProxyCommands(
                     group != null -> request.setGroupId(target)
                     else -> return@answer reply(call, Message.TARGET_NOT_FOUND, "target" to target)
                 }
-                sendOrFail(call, SessionRequest.newBuilder().setTransfer(request).build()) {
+                sendOrFail(call, moveBy(call, request)) {
                     reply(call, Message.PLAYER_TRANSFERRING, "player" to location.playerName, "target" to target)
                 }
             }
         }
+    }
+
+    /** A player's move goes out under their name, for the audit log (D-0352); the console has none. */
+    private fun moveBy(
+        call: Invocation,
+        transfer: TransferRequested.Builder,
+    ): SessionRequest {
+        val request = SessionRequest.newBuilder()
+        val admin = call.sender.player ?: return request.setTransfer(transfer).build()
+        return request
+            .setAdminTransfer(
+                AdminTransferRequest.newBuilder().setActingPlayerUuid(admin.toString()).setTransfer(transfer),
+            ).build()
     }
 
     private fun networkInfo(call: Invocation) {

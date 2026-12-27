@@ -29,6 +29,7 @@ const (
 	messageGameState      = "game_state"
 	messagePlayerActivity = "player_activity"
 	messageTransfer       = "transfer"
+	messageAdminTransfer  = "admin_transfer"
 	messageNodeCommand    = "node_command"
 	messageServerCommand  = "server_command"
 	messageLiveSubscribe  = "live_subscription"
@@ -93,6 +94,10 @@ func (s *Service) handle(ctx context.Context, session *Session, request *nodev1.
 	case *nodev1.SessionRequest_Transfer:
 		if s.permits(session, messageTransfer, proxiesAndBackends) {
 			s.transfer(ctx, session, message.Transfer)
+		}
+	case *nodev1.SessionRequest_AdminTransfer:
+		if s.permits(session, messageAdminTransfer, proxies) {
+			s.adminTransfer(ctx, session, message.AdminTransfer)
 		}
 	case *nodev1.SessionRequest_NodeCommand:
 		if s.permits(session, messageNodeCommand, proxies) {
@@ -220,13 +225,13 @@ func (s *Service) transfer(ctx context.Context, session *Session, transfer *even
 		// Only the controller moves everyone off a server or proxy (D-0208).
 		s.reject(session, messageTransfer, rejectNodeType)
 		return
-	case !uuidText.MatchString(transfer.GetPlayerUuid()) || !validDestination(transfer):
+	case !validMove(transfer):
 		s.reject(session, messageTransfer, rejectInvalid)
 		return
 	}
 	// A proxy moves and kicks any player, a backend only a player on it (D-0208, D-0296).
 	if isProxy(session) {
-		s.emitTransfer(ctx, session, transfer)
+		s.emitTransfer(ctx, session, messageTransfer, actingServer(session), transfer)
 		return
 	}
 	refusal := s.checkOwnPlayer(ctx, session, transfer.GetPlayerUuid())
@@ -245,8 +250,24 @@ func (s *Service) transfer(ctx context.Context, session *Session, transfer *even
 	s.settleTransfer(ctx, session, transfer, refusal)
 }
 
-func validDestination(transfer *eventsv1.TransferRequested) bool {
-	return transfer.GetDestination() != nil && len(transfer.GetServerId()) <= maxDestinationID &&
+// adminTransfer publishes a move by an in-game admin connected through the sending proxy, whom the audit log then names
+// (D-0352).
+func (s *Service) adminTransfer(ctx context.Context, session *Session, request *nodev1.AdminTransferRequest) {
+	admin := request.GetActingPlayerUuid()
+	if !uuidText.MatchString(admin) || !validMove(request.GetTransfer()) {
+		s.reject(session, messageAdminTransfer, rejectInvalid)
+		return
+	}
+	if err := s.adminCheck(ctx, session, admin, permissionnodes.AdminPlayer); err != nil {
+		s.reject(session, messageAdminTransfer, err.Error())
+		return
+	}
+	s.emitTransfer(ctx, session, messageAdminTransfer, events.Player(admin), request.GetTransfer())
+}
+
+// validMove reports whether a transfer names one player and a destination within bounds.
+func validMove(transfer *eventsv1.TransferRequested) bool {
+	return uuidText.MatchString(transfer.GetPlayerUuid()) && transfer.GetDestination() != nil && len(transfer.GetServerId()) <= maxDestinationID &&
 		len(transfer.GetGroupId()) <= maxDestinationID && utf8.RuneCountInString(transfer.GetKickMessage()) <= maxKickMessage
 }
 
@@ -256,11 +277,11 @@ func (s *Service) settleTransfer(ctx context.Context, session *Session, transfer
 		s.reject(session, messageTransfer, refusal)
 		return
 	}
-	s.emitTransfer(ctx, session, transfer)
+	s.emitTransfer(ctx, session, messageTransfer, actingServer(session), transfer)
 }
 
-func (s *Service) emitTransfer(ctx context.Context, session *Session, transfer *eventsv1.TransferRequested) {
-	s.emit(ctx, session, messageTransfer, kafkatopics.PlayerTransfer, transfer.GetPlayerUuid(), actingServer(session),
+func (s *Service) emitTransfer(ctx context.Context, session *Session, message string, actor *eventsv1.Actor, transfer *eventsv1.TransferRequested) {
+	s.emit(ctx, session, message, kafkatopics.PlayerTransfer, transfer.GetPlayerUuid(), actor,
 		func(metadata *eventsv1.EventMetadata) proto.Message {
 			transfer.Metadata = metadata
 			return transfer
