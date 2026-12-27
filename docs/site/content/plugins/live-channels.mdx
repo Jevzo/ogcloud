@@ -23,5 +23,8 @@ Whatever must not get lost belongs into a database of your own.
 | Messages from one server | 200 a second; more are dropped |
 | Channels a server listens to | 64 |
 
+A wrong name, a type longer than 256 characters or a message that is too large throws an `IllegalArgumentException`, one channel too
+many an `IllegalStateException`. While the server is not connected to the network, a message is dropped without an error.
+
 Your listener runs on a thread of OgCloud's, one message after the other. Hand long work to a thread of your own, or the next
 messages wait.

@@ -4,8 +4,8 @@ description: Put a figure into the world that does something when a player click
 ---
 
 <Callout title="You may not need code">
-  An NPC that sends players to a group is made in the dashboard under **NPCs**, or in game with `/ogcloud npc create`. It shows
-  live player counts, and every server of the group has it.
+  An NPC that sends players to a group is best made in the dashboard, under **NPCs**. Every server of the group has it, and with
+  `{players}` in its title it shows how many play there.
 </Callout>
 
 For everything else, your plugin makes its own:
@@ -15,6 +15,8 @@ For everything else, your plugin makes its own:
 It is there for all players on this server until you call `despawn()` or the server stops. Nothing of it is saved.
 
 - **Titles** use [colours and gradients](/plugins/texts/). `spawn()` throws an `IllegalArgumentException` if there is a mistake in one.
+  `{players}` always shows 0 here: count yourself, and spawn the NPC again under the same name, which replaces it.
+- **The location** has to be set, or `spawn()` throws an `IllegalStateException`.
 - **The world** is named as on Paper, on Fabric and NeoForge too: `world`, `world_nether` and `world_the_end`.
 - **A skin** is a signed texture, as Mojang's servers hand it out: `.skin(texture, signature)`.
 - **The click** runs on the player's own thread, so you may touch the game in it.

@@ -29,7 +29,7 @@ A sign-in lasts an hour.
 Leave `OGCLOUD_GRAFANA_HOST` out, and Grafana is reachable through SSH only. Run this on your own computer, and keep it open:
 
 ```sh
-ssh -L 3000:localhost:3000 root@dash.example.com \
+ssh -t -L 3000:localhost:3000 root@dash.example.com \
   kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80
 ```
 
@@ -43,7 +43,7 @@ kubectl -n monitoring get secret kube-prometheus-stack-grafana -o jsonpath='{.da
 
 | Dashboard | Shows |
 | --- | --- |
-| **OgCloud** | Players and servers by group, TPS and the slowest tick, memory, and connections to the load balancer |
+| **OgCloud** | Players by group, how many servers run, TPS and the slowest tick, memory, and connections to the load balancer |
 | **OgCloud logs** | What every part and every game server wrote, with a search |
 | **OgCloud traces** | Slow and failed requests, step by step. One in ten is recorded |
 

@@ -18,4 +18,7 @@ This is for dynamic groups. A static server keeps running whatever its state is.
 You do not have to end the server yourself after `ENDING`, nor reset its world. Each server of a dynamic group plays one round and
 starts fresh from the template the next time.
 
-If you never set a state, every server counts as free for ever, and an empty place in a running round looks like a place to join.
+If you never set a state, every server counts as free for ever, and no new one starts when all of them play.
+
+The state is about how many servers run. It does not keep players out of a running round:
+[Move a player](/plugins/servers-and-players/#move-a-player) shows how to do that.

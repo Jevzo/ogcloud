@@ -14,8 +14,8 @@ to a Java account.
 ## Turn it on
 
 <Callout type="warn">
-  Turning Bedrock on or off replaces every proxy and the load balancer. Both keep the players they have for a while, but pick a
-  quiet hour.
+  Turning Bedrock on or off replaces every proxy and the load balancer. An old proxy stays until its last player has left, the old
+  load balancer for an hour at most. Pick a quiet hour.
 </Callout>
 
 1. Open the ports:
@@ -37,7 +37,10 @@ to a Java account.
 On Hetzner, set `bedrock = { enabled = true }` for the module instead. It adds a small machine just for Geyser. Everywhere, players
 reach Geyser over IPv4 only.
 
-Without `hostname` it works too, but players have to confirm the server's key once.
+Without `hostname` it works too, but players have to confirm the server's key once. The certificate comes from the same place as the
+[dashboard's](/install/domain/): if that one is OgCloud's own, players confirm the key all the same.
+
+On a new install no proxy starts before Floodgate is downloaded, which takes a moment.
 
 Players add a server with the address `play.example.com` and the port `19132`.
 
@@ -53,7 +56,8 @@ So players see the address of the machine Geyser runs on. With several machines,
 ## How many players
 
 One Geyser with its 2 GiB held 95 players standing in one spot, the worst case, and used 1.4 cores for it. For more players, raise
-`bedrock.resources.limits.memory`, or `bedrock.replicas`. Each further one needs the next UDP port: 30131, 30132 and so on.
+`bedrock.resources.limits.memory`, or `bedrock.replicas`. Each further one needs the next UDP port: 30131, 30132 and so on. On Hetzner
+there is only one: raise `server_type` in `bedrock = { … }` and `bedrock.resources` instead.
 
 When Geyser runs out of memory it restarts, and its players join again.
 
@@ -84,11 +88,12 @@ build, or you stay on yours.
 
 Both are in [Infisical](/run/secrets/), in the project `ogcloud`.
 
-- **`FLOODGATE_KEY`:** whoever has it can join as any Bedrock player. Replace it with the output of `openssl rand -base64 16`.
+- **`FLOODGATE_KEY`:** whoever has it can join as any Bedrock player. Replace it with the output of `openssl rand -base64 16`,
+  without a line break at the end.
   Geyser restarts by itself. The proxies need a push: Network › Runtimes › velocity › Roll out. In between, Bedrock players
   cannot join.
 - **`GEYSER_IDENTITY`:** the key players confirm when there is no certificate. Replace it with the output of
-  `openssl ecparam -name secp384r1 -genkey -noout`. Those players confirm it once more.
+  `openssl ecparam -name secp384r1 -genkey -noout`. Geyser restarts by itself, and those players confirm it once more.
 
 ## When players cannot join
 
@@ -97,7 +102,7 @@ Both are in [Infisical](/run/secrets/), in the project `ogcloud`.
 | The server is in the list, but the join fails | UDP does not get through. Check the firewall for port 30130, and that `advertiseAddresses` is the right address |
 | The server is not in the list | TCP 19132 is closed, or Geyser is not ready: `kubectl -n ogcloud get pods -l app.kubernetes.io/component=geyser` |
 | "Outdated server" or "outdated client" | [A newer Geyser](#when-bedrock-gets-an-update) is needed |
-| A key to confirm on every new device | There is no certificate: `kubectl -n ogcloud describe certificate ogcloud-bedrock` says why |
+| A key to confirm on every new device | There is no certificate, or it is OgCloud's own. `kubectl -n ogcloud describe certificate ogcloud-bedrock` shows its issuer and what is wrong |
 | Java players cannot join either, and no proxy starts | Floodgate could not be downloaded. The controller's log says "Runtime bundle of velocity is not updated" and why. Turn Bedrock off, or correct `bedrock.floodgate` |
 | "Already logged in" after a crash | The network notices after about 25 seconds that a client is gone. Try again |
 | The join takes several seconds | The client also tries port 443. A firewall that swallows it instead of refusing makes it wait |

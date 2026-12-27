@@ -63,10 +63,11 @@ final class ServersAndPlayers {
     void request() {
         //#region request
         server.requestServer("bedwars").whenComplete((serverId, error) -> {
-            if (error != null) {
-                plugin.getLogger().warning("No new server: " + error.getMessage());
-            } else {
+            if (error == null) {
                 plugin.getLogger().info(serverId + " is starting");
+            } else {
+                // Java wraps what went wrong; the cause is OgCloud's own reason.
+                plugin.getLogger().warning("No new server: " + error.getCause().getMessage());
             }
         });
         //#endregion

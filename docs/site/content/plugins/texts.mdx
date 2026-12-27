@@ -10,7 +10,7 @@ them.
 <gradient:#e0a12b:#b3204a>OgCloud</gradient> <gray>play with friends
 ```
 
-The dashboard shows every text as the game draws it while you type.
+The dashboard shows nearly every text as the game draws it while you type.
 
 ## Tags
 
@@ -58,12 +58,13 @@ ones:
 - An unknown tag, or a `<` that begins none
 - A closing tag that closes nothing
 - A placeholder this text does not have
-- The old `§` codes. Codes with `&` are not known either, and show as they are
+- The old `§` codes, and other characters nobody sees. Codes with `&` are not known either, and show as they are
+- A rank's name format without `{name}`
 - More than 2,048 characters
 - So many colour changes in the server list's text that clients could not read it, about 750 letters in `<rainbow>`
 
 ## Older versions
 
 Minecraft before 1.16 knows only the 16 colours. Players on such a version see the nearest one for every letter of a gradient. On
-1.8.8 servers, a rank's prefix in tablist and nametag has room for 16 characters, so there a gradient becomes its first colour and
-the rest is cut.
+1.8.8 servers, a rank's prefix in tablist and nametag has room for 16 characters. Every colour in it takes two of them, and so does the
+name's own. So there a gradient becomes its first colour, and what does not fit is cut.

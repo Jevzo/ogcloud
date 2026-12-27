@@ -24,11 +24,14 @@ Then name it in your plugin's build. It must not end up inside your jar, since O
 ```kotlin title="build.gradle.kts"
 repositories {
     mavenLocal()
+    mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
 }
 
 dependencies {
     compileOnly("io.ogwars.cloud:ogcloud-sdk:@@RELEASE@@")
+    // For a proxy: com.velocitypowered:velocity-api:@@VELOCITY@@, as an annotationProcessor too.
+    compileOnly("io.papermc.paper:paper-api:@@PAPER@@")
 }
 
 java {
@@ -49,9 +52,19 @@ Your plugin has to start after OgCloud's.
 | Fabric | `fabric.mod.json` | `"depends": { "ogcloud": "*" }` |
 | NeoForge | `neoforge.mods.toml` | `[[dependencies.yourmod]]` with `modId = "ogcloud"` and `type = "required"` |
 
+On Folia, your `plugin.yml` also says `folia-supported: true`, once your plugin is.
+
 ## A first plugin
 
 On a game server:
+
+```yaml title="plugin.yml"
+name: Example
+version: "1.0"
+main: com.example.ExamplePlugin
+api-version: "26.3"
+depend: [OgCloud]
+```
 
 <include>../../../examples/src/main/java/com/example/ExamplePlugin.java</include>
 
@@ -60,23 +73,32 @@ On a proxy:
 <include>../../../examples/src/main/java/com/example/ExampleProxyPlugin.java</include>
 
 Call `OgCloud.server()` or `OgCloud.proxy()` when your plugin is enabled, not earlier. In a mod, wait until the server has started.
+Too early, or on the wrong side, they throw an `IllegalStateException`.
 
-`onReady` runs once the server is connected to the network, or at once if it already is. Before that, questions and requests fail.
+`onReady` runs once, when the server has connected to the network for the first time, or at once if it already has. Before that,
+questions and requests fail.
 
 ## Try it
 
 The quickest way is [OgCloud on your own machine](/try-it/):
 
-1. Put your jar into a folder `plugins` (`mods` on Fabric and NeoForge), and pack it: `tar -czf template.tar.gz plugins`.
+1. Put your jar into a folder `plugins` (`mods` on Fabric and NeoForge), and pack it: `tar -czf template.tar.gz plugins`. On a Mac,
+   write `COPYFILE_DISABLE=1` in front, or it adds files of its own.
 2. Upload that under Groups › your group › Templates, and make it active.
 3. Restart the group. Its servers start with your plugin.
 
 If your group has a template already, download it first and add the jar to it. A new version replaces the old one as a whole.
 
+This is for a dynamic group. A static server saves its files when it stops, and that save would replace your upload. There, start the
+group's maintenance, stop the server, wait until it is gone, then upload, and end the maintenance.
+
 ## Good to know
 
-- **Threads.** Answers come on a thread of OgCloud's, not on the game's. Go back to the game's before you touch players or the
-  world. [An example](/plugins/servers-and-players/#back-to-the-games-thread).
-- **Errors.** What can go wrong ends as an `OgCloudException` in the future you get, with a reason you can log.
+- **Threads.** Answers and `onReady` come on a thread of OgCloud's, not on the game's. Go back to the game's before you touch players
+  or the world. [An example](/plugins/servers-and-players/#back-to-the-games-thread).
+- **Errors.** What can go wrong ends as an `OgCloudException` in the future you get, with a reason you can log. In `whenComplete` and
+  `exceptionally`, Java may wrap it in a `CompletionException`; `getCause()` is the one you want.
+- **PandaSpigot.** The examples are written for Paper and Folia. On 1.8.8 use `Bukkit.getScheduler().runTask(plugin, …)` to get back to
+  the game's thread, and plain strings instead of `Component`.
 - **What a plugin may do.** One on a game server moves, kicks and stops only what is its own: its players and its server. One on a
-  proxy reaches every player of the network.
+  proxy reaches every player of the network. The limits on these pages count for all plugins of a server together.
