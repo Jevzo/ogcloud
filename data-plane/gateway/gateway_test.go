@@ -465,7 +465,7 @@ func TestHeartbeatsBecomeNodeHeartbeatEvents(t *testing.T) {
 	}
 
 	err := stream.Send(&nodev1.SessionRequest{Message: &nodev1.SessionRequest_Heartbeat{Heartbeat: &nodev1.Heartbeat{
-		Players: 3, Tps: 19.9, GameState: eventsv1.GameState_GAME_STATE_INGAME,
+		Players: 3, Tps: 19.9, Mspt: 12.5, MemoryUsedBytes: 512, MemoryMaxBytes: 1024, GameState: eventsv1.GameState_GAME_STATE_INGAME,
 	}}})
 	if err != nil {
 		t.Fatalf("send: %v", err)
@@ -475,7 +475,8 @@ func TestHeartbeatsBecomeNodeHeartbeatEvents(t *testing.T) {
 	case event := <-h.published.events:
 		heartbeat, ok := event.event.(*eventsv1.NodeHeartbeat)
 		if event.topic != kafkatopics.NodeHeartbeat || event.key != "s-lobby" || !ok ||
-			heartbeat.GetPlayers() != 3 || heartbeat.GetGameState() != eventsv1.GameState_GAME_STATE_INGAME || heartbeat.GetNodeType() != eventsv1.NodeType_NODE_TYPE_BACKEND ||
+			heartbeat.GetPlayers() != 3 || heartbeat.GetGameState() != eventsv1.GameState_GAME_STATE_INGAME ||
+			heartbeat.GetTps() != 19.9 || heartbeat.GetMspt() != 12.5 || heartbeat.GetMemoryUsedBytes() != 512 || heartbeat.GetMemoryMaxBytes() != 1024 ||
 			heartbeat.GetMetadata().GetProducer() != "gateway" {
 			t.Errorf("published %+v", event)
 		}

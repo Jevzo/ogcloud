@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { GIB, MIB } from "./quantity.ts";
 
 const SECOND_MS = 1_000;
 const BYTE_UNITS = [
@@ -27,6 +28,10 @@ export interface Formats {
   percent: (share: number) => string;
   /** A size in the largest fitting unit: "812 kB", "1.4 GB". */
   bytes: (value: number) => string;
+  /** Memory in the units a group's limit is set in: "612 MiB", "1.3 GiB". */
+  memory: (bytes: number) => string;
+  /** A measured value to one decimal, also a round one: "20.0". */
+  tenths: (value: number) => string;
   /** A time of day, such as a chart's axis labels. */
   clock: (at: Date) => string;
   /** A date alone: "Nov 12, 2026". */
@@ -56,6 +61,10 @@ export function useFormat(): Formats {
           maximumFractionDigits: 1,
         }),
     );
+    const tenths = new Intl.NumberFormat(i18n.language, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
     const percent = new Intl.NumberFormat(i18n.language, {
       style: "percent",
       maximumFractionDigits: 0,
@@ -108,6 +117,11 @@ export function useFormat(): Formats {
         );
         return bytes[step]?.format(value / BYTE_STEP ** step) ?? String(value);
       },
+      memory: (value) =>
+        value < GIB
+          ? `${number.format(Math.round(value / MIB))} MiB`
+          : `${tenths.format(value / GIB)} GiB`,
+      tenths: (value) => tenths.format(value),
       percent: (share) => percent.format(share),
       clock: (at) => clock.format(at),
       date: (at) => date.format(at),

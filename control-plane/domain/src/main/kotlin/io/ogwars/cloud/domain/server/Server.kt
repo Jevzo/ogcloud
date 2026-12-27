@@ -46,6 +46,8 @@ data class Server(
     val scaledDown: Boolean = false,
     val startedAt: Instant? = null,
     val lastHeartbeatAt: Instant? = null,
+    /** From its last heartbeat (D-0355). */
+    val vitals: ServerVitals? = null,
     /** Pod address, known once the pod is scheduled. */
     val host: String? = null,
     val port: Int? = null,
@@ -62,6 +64,13 @@ data class Server(
 
     /** Its record was lost and rebuilt from its pod, which had started before, and it has not reported since. */
     val isRestored: Boolean get() = state == ServerState.STARTING && startedAt?.isBefore(stateSince) == true
+
+    /** Its [vitals] as of [now]: none once it stops, or while no heartbeat comes that would renew them. */
+    fun currentVitals(now: Instant): ServerVitals? =
+        vitals.takeIf {
+            (state == ServerState.RUNNING || state == ServerState.DRAINING) &&
+                lastHeartbeatAt?.isAfter(now.minus(ServerVitals.VALID_FOR)) == true
+        }
 
     /** Moves to [target], or fails when the transition table does not allow it. */
     fun transitionTo(

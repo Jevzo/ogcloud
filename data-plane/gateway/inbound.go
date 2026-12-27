@@ -170,12 +170,14 @@ func (s *Service) heartbeat(ctx context.Context, session *Session, heartbeat *no
 	serverID := session.Peer.ServerID
 	s.emit(ctx, session, messageHeartbeat, kafkatopics.NodeHeartbeat, serverID, events.System(component),
 		func(metadata *eventsv1.EventMetadata) proto.Message {
-			return &eventsv1.NodeHeartbeat{
-				Metadata: metadata, ServerId: serverID, NodeType: session.NodeType,
-				Players: heartbeat.GetPlayers(), MaxPlayers: heartbeat.GetMaxPlayers(), Tps: heartbeat.GetTps(),
-				Mspt: heartbeat.GetMspt(), MemoryUsedBytes: heartbeat.GetMemoryUsedBytes(), MemoryMaxBytes: heartbeat.GetMemoryMaxBytes(),
-				GameState: heartbeat.GetGameState(),
+			event := &eventsv1.NodeHeartbeat{
+				Metadata: metadata, ServerId: serverID, Players: heartbeat.GetPlayers(), MaxPlayers: heartbeat.GetMaxPlayers(),
+				MemoryUsedBytes: heartbeat.GetMemoryUsedBytes(), MemoryMaxBytes: heartbeat.GetMemoryMaxBytes(), GameState: heartbeat.GetGameState(),
 			}
+			if !isProxy(session) {
+				event.Tps, event.Mspt = proto.Float64(heartbeat.GetTps()), proto.Float64(heartbeat.GetMspt())
+			}
+			return event
 		})
 }
 

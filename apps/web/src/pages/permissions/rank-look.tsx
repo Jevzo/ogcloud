@@ -26,9 +26,9 @@ function useRankSpans(display: RankDisplayView, client: Client) {
 }
 
 const OTHERS: readonly (readonly GameSpan[])[] = [
-  [{ text: "Tobbe04", color: minecraftColours.gray }],
-  [{ text: "redstoneRita", color: minecraftColours.gray }],
+  [{ text: "TestoThorsten", color: minecraftColours.gray }],
   [{ text: "kiwibear", color: minecraftColours.gray }],
+  [{ text: "redstoneRita", color: minecraftColours.gray }],
 ];
 
 /** How a rank looks in chat, in the tablist and over a player's head, on 1.16+ and on older clients (D-0200). */

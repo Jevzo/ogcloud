@@ -11,6 +11,7 @@ import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.server.ServerState
+import io.ogwars.cloud.domain.server.ServerVitals
 import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.domain.server.server
 import io.ogwars.cloud.domain.session.PlayerSession
@@ -61,7 +62,13 @@ class LiveDataTest(
 
     @Test
     fun `servers are listed from the live state and filtered`() {
-        val runningServer = server(group = groupId, id = UUID.randomUUID())
+        val runningServer =
+            server(
+                group = groupId,
+                id = UUID.randomUUID(),
+                lastHeartbeatAt = Instant.now(),
+                vitals = ServerVitals(19.9, null, 512, 1_024),
+            )
         val running = servers.create(runningServer)
         servers.create(
             server(group = groupId, id = UUID.randomUUID(), state = ServerState.STARTING),
@@ -71,7 +78,10 @@ class LiveDataTest(
 
         running shouldBe true
         listed.size shouldBe 1
-        (listed.single() as Map<*, *>)["displayName"] shouldBe runningServer.displayName
+        val shown = listed.single() as Map<*, *>
+        shown["displayName"] shouldBe runningServer.displayName
+        shown["vitals"] shouldBe
+            mapOf("tps" to 19.9, "mspt" to null, "memoryUsedBytes" to 512, "memoryMaxBytes" to 1_024)
         oauth.call("GET", "$SERVERS/${UUID.randomUUID()}", admin).statusCode() shouldBe NOT_FOUND
     }
 

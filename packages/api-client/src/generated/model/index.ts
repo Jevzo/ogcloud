@@ -109,6 +109,7 @@ export * from './serverView.ts';
 export * from './serverViewGameState.ts';
 export * from './serverViewGroupType.ts';
 export * from './serverViewState.ts';
+export * from './serverVitalsView.ts';
 export * from './sessionView.ts';
 export * from './setRankRequest.ts';
 export * from './setupRequest.ts';

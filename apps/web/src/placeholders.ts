@@ -65,6 +65,12 @@ export const placeholderServer: ServerView = {
   gameState: "LOBBY",
   startedAt: AT,
   lastHeartbeatAt: AT,
+  vitals: {
+    tps: 20,
+    mspt: 10,
+    memoryUsedBytes: 640 * 2 ** 20,
+    memoryMaxBytes: 1.5 * 2 ** 30,
+  },
 };
 
 export const placeholderGroupOverview: GroupOverview = {

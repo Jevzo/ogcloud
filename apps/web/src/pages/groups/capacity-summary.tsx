@@ -3,9 +3,8 @@ import { Card } from "@ogcloud/ui";
 import { useTranslation } from "react-i18next";
 import { DetailRow, Details } from "../../details.tsx";
 import { type Formats, useFormat } from "../../format.ts";
-import { quantityOf } from "../../quantity.ts";
+import { GIB, quantityOf } from "../../quantity.ts";
 
-const GIB = 2 ** 30;
 const HUNDREDTHS = 100;
 const UNKNOWN = "—";
 

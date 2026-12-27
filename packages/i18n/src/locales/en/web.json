@@ -1235,6 +1235,13 @@
       "STARTING": "Starting",
       "STOPPED": "Stopped",
       "STOPPING": "Stopping"
+    },
+    "vitals": {
+      "heap": "/ {{max}} heap",
+      "lagging": "Lagging",
+      "memory": "Memory",
+      "tick": "{{millis}} ms per tick",
+      "tps": "TPS"
     }
   },
   "setup": {

@@ -3104,6 +3104,10 @@ components:
           - string
           - "null"
           format: date-time
+        vitals:
+          oneOf:
+          - $ref: "#/components/schemas/ServerVitalsView"
+          - type: "null"
       required:
       - displayName
       - groupId
@@ -3115,6 +3119,28 @@ components:
       - runtime
       - state
       - stateSince
+    ServerVitalsView:
+      type: object
+      properties:
+        tps:
+          type:
+          - number
+          - "null"
+          format: double
+        mspt:
+          type:
+          - number
+          - "null"
+          format: double
+        memoryUsedBytes:
+          type: integer
+          format: int64
+        memoryMaxBytes:
+          type: integer
+          format: int64
+      required:
+      - memoryMaxBytes
+      - memoryUsedBytes
     PlayerSummary:
       type: object
       properties:

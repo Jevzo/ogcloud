@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import java.time.Clock
 import java.util.UUID
 
 const val SERVERS_PATH = "/api/v1/servers"
@@ -35,19 +36,20 @@ class ServerController(
     private val transfers: Transfers,
     private val actors: CurrentActor,
     private val notes: AuditNotes,
+    private val clock: Clock,
 ) {
     @Requires(ApiPermission.SERVERS_READ)
     @GetMapping
     fun list(
         @RequestParam groupId: String?,
         @RequestParam state: ServerState?,
-    ): List<ServerView> = servers.list(groupId.orLeftOut()?.let(::GroupId), state).map { it.toView() }
+    ): List<ServerView> = servers.list(groupId.orLeftOut()?.let(::GroupId), state).map { it.toView(clock.instant()) }
 
     @Requires(ApiPermission.SERVERS_READ)
     @GetMapping("/{id}")
     fun get(
         @PathVariable id: UUID,
-    ): ServerView = servers.get(id).toView()
+    ): ServerView = servers.get(id).toView(clock.instant())
 
     @Requires(ApiPermission.SERVERS_COMMAND)
     @PostMapping

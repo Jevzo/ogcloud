@@ -7,6 +7,7 @@ import io.ogwars.cloud.contracts.events.v1.PlayerActivity.ActivityCase
 import io.ogwars.cloud.contracts.toInstant
 import io.ogwars.cloud.controller.lifecycle.LifecycleService
 import io.ogwars.cloud.controller.lifecycle.ServerEvents
+import io.ogwars.cloud.domain.server.ServerVitals
 import io.ogwars.cloud.domain.store.SessionStore
 import io.ogwars.cloud.livestate.toDomain
 import io.ogwars.cloud.messaging.NonRetryableEventException
@@ -14,7 +15,7 @@ import io.ogwars.cloud.messaging.toUuid
 import org.springframework.stereotype.Component
 import java.time.Duration
 
-/** `ogcloud.node.heartbeat`: player counts and liveness; the first heartbeat makes a server RUNNING. */
+/** `ogcloud.node.heartbeat`: player counts, vitals and liveness; the first heartbeat makes a server RUNNING. */
 @Component
 class HeartbeatHandler(
     private val lifecycle: LifecycleService,
@@ -26,8 +27,18 @@ class HeartbeatHandler(
             heartbeat.maxPlayers,
             heartbeat.metadata.occurredAt.toInstant(),
             heartbeat.gameState.toDomain(),
+            heartbeat.vitals().takeIf { it.isPlausible },
         )
     }
+
+    private fun NodeHeartbeat.vitals() =
+        ServerVitals(
+            if (hasTps()) tps else null,
+            // 0 while there was nothing to measure.
+            mspt.takeIf { it > 0 },
+            memoryUsedBytes,
+            memoryMaxBytes,
+        )
 }
 
 /** `ogcloud.server.gamestate` from DYNAMIC servers. */

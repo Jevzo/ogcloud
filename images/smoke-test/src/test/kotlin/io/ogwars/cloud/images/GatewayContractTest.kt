@@ -123,14 +123,25 @@ class GatewayContractTest {
 
     @Test
     fun `heartbeats reach Kafka as the controller reads them`() {
-        session.send(
-            SessionRequest.newBuilder().setHeartbeat(Heartbeat.newBuilder().setPlayers(3).setMaxPlayers(20)).build(),
-        )
+        val sent =
+            Heartbeat
+                .newBuilder()
+                .setPlayers(3)
+                .setMaxPlayers(20)
+                .setTps(19.9)
+                .setMspt(12.5)
+                .setMemoryUsedBytes(512)
+                .setMemoryMaxBytes(1_024)
+        session.send(SessionRequest.newBuilder().setHeartbeat(sent).build())
 
         val heartbeat =
             consume(KafkaTopics.NODE_HEARTBEAT) { NodeHeartbeat.parseFrom(it).takeIf { h -> h.players == 3 } }
-        heartbeat.nodeType shouldBe NodeType.NODE_TYPE_BACKEND
         heartbeat.serverId shouldBe welcome.serverId
+        heartbeat.maxPlayers shouldBe 20
+        heartbeat.tps shouldBe 19.9
+        heartbeat.mspt shouldBe 12.5
+        heartbeat.memoryUsedBytes shouldBe 512
+        heartbeat.memoryMaxBytes shouldBe 1_024
     }
 
     @Test

@@ -11,6 +11,7 @@ import { RecordDrawer } from "../../record-drawer.tsx";
 import { GroupLink } from "../groups/group-status.tsx";
 import type { useServerActions } from "./server-actions.tsx";
 import { ServerStateBadge } from "./server-state.tsx";
+import { VitalsRows } from "./server-vitals.tsx";
 
 /** A server's key facts beside the list, with its everyday actions and the way to its page (D-0231). */
 export function ServerDrawer({
@@ -62,6 +63,7 @@ export function ServerDrawer({
       <DetailRow label={t("servers.columns.players")}>
         <Load value={server.players} max={server.maxPlayers} />
       </DetailRow>
+      {server.vitals == null ? null : <VitalsRows vitals={server.vitals} />}
       <DetailRow label={t("servers.detail.since")}>
         <Ago at={server.stateSince} className="" />
       </DetailRow>

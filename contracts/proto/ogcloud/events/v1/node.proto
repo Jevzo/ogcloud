@@ -9,14 +9,16 @@ option java_package = "io.ogwars.cloud.contracts.events.v1";
 
 // Topic ogcloud.node.heartbeat, key server_id. Published by the gateway for each node.
 message NodeHeartbeat {
+  reserved 3;
+  reserved "node_type";
   EventMetadata metadata = 1;
   string server_id = 2;
-  NodeType node_type = 3;
   uint32 players = 4;
   uint32 max_players = 5;
-  // Backends only.
-  double tps = 6;
-  double mspt = 7;
+  // Backends only: ticks per second, and milliseconds per tick, 0 while none was measured.
+  optional double tps = 6;
+  optional double mspt = 7;
+  // Java's heap.
   uint64 memory_used_bytes = 8;
   uint64 memory_max_bytes = 9;
   GameState game_state = 10;

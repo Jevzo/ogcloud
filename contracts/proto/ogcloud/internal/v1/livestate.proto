@@ -32,6 +32,18 @@ message ServerRecord {
   google.protobuf.Timestamp game_state_at = 15;
   // It drains because the autoscaler has too many, which alone may bring it back (D-0324).
   bool scaled_down = 16;
+  // From its last heartbeat (D-0355); unset before the first.
+  ServerVitals vitals = 17;
+}
+
+// How a server is doing, as its last heartbeat told.
+message ServerVitals {
+  // Backends only: ticks per second, and milliseconds per tick once one was measured.
+  optional double tps = 1;
+  optional double mspt = 2;
+  // Java's heap.
+  uint64 memory_used_bytes = 3;
+  uint64 memory_max_bytes = 4;
 }
 
 // Online player session (key "session:<uuid>", field "data").

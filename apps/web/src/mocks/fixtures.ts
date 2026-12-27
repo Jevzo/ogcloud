@@ -19,11 +19,13 @@ import type {
   RuntimeProfileView,
   ScalingLogView,
   ServerView,
+  ServerVitalsView,
   TemplateVersionView,
   TextPreview,
   TextPreviewRequest,
   UserView,
 } from "@ogcloud/api-client";
+import { MIB } from "../quantity.ts";
 
 // Fixed answers for the screenshots, so pages look the same on every run; everything else comes from orval's mocks.
 
@@ -278,6 +280,18 @@ const FLEETS: readonly Fleet[] = [
   },
 ];
 
+/** Every seventh server lags a little; proxies have no ticks. */
+function vitalsOf(fleet: Fleet, index: number): ServerVitalsView {
+  const proxy = fleet.type === "PROXY";
+  const lagging = index % 7 === 3;
+  return {
+    tps: proxy ? null : lagging ? 16.4 : 20 - (index % 3) * 0.1,
+    mspt: proxy ? null : lagging ? 61 : 14.2 + index * 1.7,
+    memoryUsedBytes: (418 + index * 61) * MIB,
+    memoryMaxBytes: 1_348 * MIB,
+  };
+}
+
 /** The 25 live servers the overview counts, with ids that look like the controller's UUIDv7s. */
 export const servers: readonly ServerView[] = FLEETS.flatMap((fleet, f) =>
   fleet.players.map((players, index) => {
@@ -304,6 +318,7 @@ export const servers: readonly ServerView[] = FLEETS.flatMap((fleet, f) =>
           : null,
       startedAt: started,
       lastHeartbeatAt: state === "STARTING" ? null : minutesAgo(0.05),
+      vitals: state === "STARTING" ? null : vitalsOf(fleet, index),
     };
   }),
 );
@@ -499,8 +514,8 @@ export const deletedGroups: DeletedGroupView[] = [
 
 const NAMES = [
   "mira",
+  "TestoThorsten",
   "kiwibear",
-  "Tobbe04",
   "redstoneRita",
   "Nachtfalke",
   "pixelpaul",
@@ -820,7 +835,7 @@ export const auditEntries: AuditEntryView[] = [
     "PUT /api/v1/players/{uuid}/rank",
     "players",
     "5f1c2a9e-3b7d-4e8f-a1c2-9d8e7f6a5b02",
-    "player:kiwibear",
+    "player:TestoThorsten",
     31,
   ],
   [

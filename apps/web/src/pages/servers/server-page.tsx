@@ -26,6 +26,7 @@ import { usePlayerActions } from "../players/player-actions.tsx";
 import { OnlineTable } from "../players/players-page.tsx";
 import { SERVER_ACTION_ICONS, useServerActions } from "./server-actions.tsx";
 import { ServerStateBadge } from "./server-state.tsx";
+import { VitalsTiles } from "./server-vitals.tsx";
 
 // Its everyday actions are buttons; the others stand in the menu before them.
 const SHOWN_ACTIONS = ["command", "move", "stop"] as const;
@@ -80,15 +81,21 @@ export function ServerPage() {
         />
         <div className="grid grid-cols-[minmax(0,1fr)_minmax(var(--container-side-min),0.6fr)] items-start gap-6">
           <div className="flex min-w-0 flex-col gap-6">
-            <KpiTile
-              label={t("servers.columns.players")}
-              value={view.players}
-              format={format.number}
-              caption={t("groups.limit", {
-                max: format.number(view.maxPlayers),
-              })}
-              warn={isNearlyFull(view.players, view.maxPlayers)}
-            />
+            {/* As many columns as the server has tiles. */}
+            <div className="grid auto-cols-fr grid-flow-col gap-6">
+              <KpiTile
+                label={t("servers.columns.players")}
+                value={view.players}
+                format={format.number}
+                caption={t("groups.limit", {
+                  max: format.number(view.maxPlayers),
+                })}
+                warn={isNearlyFull(view.players, view.maxPlayers)}
+              />
+              {view.vitals == null ? null : (
+                <VitalsTiles vitals={view.vitals} />
+              )}
+            </div>
             {canSeePlayers ? (
               <Card
                 flush

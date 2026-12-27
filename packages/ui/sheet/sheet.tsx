@@ -805,7 +805,7 @@ function Game() {
                   { text: "VIP ", color: minecraftColours.green },
                   { text: "kiwibear" },
                 ],
-                [{ text: "Tobbe04", color: minecraftColours.gray }],
+                [{ text: "TestoThorsten", color: minecraftColours.gray }],
                 [{ text: "redstoneRita", color: minecraftColours.gray }],
               ]}
               footer={[

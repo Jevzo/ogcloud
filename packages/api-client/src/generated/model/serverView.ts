@@ -7,6 +7,7 @@
 import type { ServerViewGameState } from './serverViewGameState.ts';
 import type { ServerViewGroupType } from './serverViewGroupType.ts';
 import type { ServerViewState } from './serverViewState.ts';
+import type { ServerVitalsView } from './serverVitalsView.ts';
 
 export interface ServerView {
   id: string;
@@ -25,4 +26,5 @@ export interface ServerView {
   startedAt?: string | null;
   /** @nullable */
   lastHeartbeatAt?: string | null;
+  vitals?: ServerVitalsView | null;
 }

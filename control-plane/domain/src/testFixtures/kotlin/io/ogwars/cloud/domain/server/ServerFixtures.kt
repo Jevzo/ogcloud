@@ -19,6 +19,7 @@ fun server(
     startedAt: Instant? = null,
     lastHeartbeatAt: Instant? = null,
     profileId: String = defaultProfile(groupType),
+    vitals: ServerVitals? = null,
 ) = Server(
     id = id,
     groupId = GroupId(group),
@@ -31,4 +32,5 @@ fun server(
     gameState = gameState,
     startedAt = startedAt,
     lastHeartbeatAt = lastHeartbeatAt,
+    vitals = vitals,
 )
