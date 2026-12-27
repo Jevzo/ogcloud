@@ -151,12 +151,13 @@ server.getLiveChannels().subscribe("party", message -> handle(message.payload())
   call follows
 
 **Coming next**
-- [ ] Discord bot
+- [ ] Landing page
 - [ ] **2.0**, which replaces 1.x on `main` and brings the SDK to Maven Central
 
 **Later**
 - [ ] The first live install on Hetzner: built and checked offline, paused to save costs
 - [ ] Minecraft 26.4, once Paper, Folia and NeoForge have stable builds for it
+- [ ] Discord bot
 - [ ] Mobile app with push alerts
 
 Coming from 1.x: version 2 has a new API, plugin API and data model, and takes over no data from 1.x.
