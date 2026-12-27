@@ -19,6 +19,7 @@ import type {
   RuntimeProfileView,
   ScalingLogView,
   ServerView,
+  ServerVitalsView,
   TemplateVersionView,
   TextPreview,
   TextPreviewRequest,
@@ -278,6 +279,20 @@ const FLEETS: readonly Fleet[] = [
   },
 ];
 
+const MIB = 2 ** 20;
+
+/** Every seventh server lags a little; proxies have no ticks. */
+function vitalsOf(fleet: Fleet, index: number): ServerVitalsView {
+  const proxy = fleet.type === "PROXY";
+  const lagging = index % 7 === 3;
+  return {
+    tps: proxy ? null : lagging ? 16.4 : 20 - (index % 3) * 0.1,
+    mspt: proxy ? null : lagging ? 61 : 14.2 + index * 1.7,
+    memoryUsedBytes: (418 + index * 61) * MIB,
+    memoryMaxBytes: 1_348 * MIB,
+  };
+}
+
 /** The 25 live servers the overview counts, with ids that look like the controller's UUIDv7s. */
 export const servers: readonly ServerView[] = FLEETS.flatMap((fleet, f) =>
   fleet.players.map((players, index) => {
@@ -304,6 +319,7 @@ export const servers: readonly ServerView[] = FLEETS.flatMap((fleet, f) =>
           : null,
       startedAt: started,
       lastHeartbeatAt: state === "STARTING" ? null : minutesAgo(0.05),
+      vitals: state === "STARTING" ? null : vitalsOf(fleet, index),
     };
   }),
 );

@@ -30,6 +30,7 @@ import { RequestServerDialog } from "./request-server-dialog.tsx";
 import { useServerActions } from "./server-actions.tsx";
 import { ServerDrawer } from "./server-drawer.tsx";
 import { ServerStateBadge } from "./server-state.tsx";
+import { Tps } from "./server-vitals.tsx";
 
 const PHASES = {
   all: [],
@@ -100,6 +101,13 @@ export function ServersPage() {
           <Load value={cell.getValue()} max={cell.row.original.maxPlayers} />
         ),
       }),
+      columns.accessor((server) => server.vitals?.tps ?? undefined, {
+        id: "tps",
+        header: () => t("servers.vitals.tps"),
+        meta: { numeric: true },
+        sortUndefined: "last",
+        cell: (cell) => <Tps tps={cell.getValue()} />,
+      }),
       columns.accessor("gameState", {
         header: () => t("servers.columns.game"),
         cell: (cell) => {
@@ -113,10 +121,6 @@ export function ServersPage() {
       }),
       columns.accessor("startedAt", {
         header: () => t("servers.columns.started"),
-        cell: (cell) => <Ago at={cell.getValue()} />,
-      }),
-      columns.accessor("lastHeartbeatAt", {
-        header: () => t("servers.columns.heartbeat"),
         cell: (cell) => <Ago at={cell.getValue()} />,
       }),
     ]);

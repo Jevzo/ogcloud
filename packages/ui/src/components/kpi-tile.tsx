@@ -30,6 +30,8 @@ interface KpiTileProps {
   breakdown?: readonly Segment[] | undefined;
   /** Warning colours for a value that needs a look, such as paused groups. */
   warn?: boolean;
+  /** For a value that moves all the time, such as used memory: its changes do not flash. */
+  restless?: boolean;
   className?: string;
 }
 
@@ -54,11 +56,12 @@ export function KpiTile({
   history,
   breakdown,
   warn = false,
+  restless = false,
   className,
 }: KpiTileProps) {
   const loading = useLoading();
   const shown = useCountUp(value, !loading);
-  const flashes = useFlashes(value, !loading);
+  const flashes = useFlashes(value, !loading && !restless);
   const TrendIcon = delta === undefined ? null : TREND_ICONS[delta.trend];
   return (
     <section
@@ -174,8 +177,10 @@ function useCountUp(target: number, ready: boolean): number {
     let frame = 0;
     const step = (now: number) => {
       const progress = Math.min(1, (now - start) / motion.countUpMs);
-      // Ease out, so the count settles instead of stopping hard.
-      setShown(Math.round(target * (1 - (1 - progress) ** 3)));
+      // Ease out, so the count settles instead of stopping hard; on the way it counts whole numbers.
+      setShown(
+        progress < 1 ? Math.round(target * (1 - (1 - progress) ** 3)) : target,
+      );
       if (progress < 1) frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
