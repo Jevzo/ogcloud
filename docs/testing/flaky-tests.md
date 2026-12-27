@@ -26,7 +26,6 @@ whose runs left no log.
 | every `@ApiTest` class (144 tests) | `control-plane/api`, a local run on macOS | 2 | 12-22, 12-26 | The first context failed and Spring skipped the rest: Valkey's client read an HTTP answer (`Invalid first byte: 72 (H)`) on its container's mapped port. The same code passed in the next run | Shown on 12-26: a local program (Freelens' proxy) listened on 127.0.0.1 at the very port Docker had picked on all addresses, which macOS allows, and `localhost` reached that one. Only a developer's machine has this; run it again |
 | `ControllerConsumersTest` › a requested server starts running once its heartbeats arrive; a request for an unknown group is dead-lettered | `control-plane/controller`, a local run on macOS beside four other modules' containers | 1 | 12-26 | `Topic ogcloud.server.command not present in metadata after 5000 ms`, twice in a row; the same code passed in the runs before and after | Open; the machine was busy, the cause is not shown |
 | `TestEveryBroadcastHearsAllRecordsFromItsStartOnAndNoOldOnes` | `data-plane/pkg/kafka`, go | 1 | 12-26 | `replica 0 never heard the record published after its start`, the same for replica 1 (run 52008342043) | Open; the cause is shown and reported as twmb/franz-go#1679, with a test that fails every time. franz-go asks Kafka for the first record since the start and then for the end of the log (`buildListReq`, in 1.22.5 too), and a record that lands between the two is skipped. Reproduced on 12-26, once in 600 starts with a record published at the same moment. A gateway that starts in that moment misses that one message |
-| the desktop app updating itself (`update-test.sh`) on Windows x64 | `apps/desktop`, desktop-systems | 1 | 12-26 | `the app never said 'OgCloud 0.0.2 starts'`: "Update" was pressed without an error, and for 180 s nothing followed (run 52017609344). The next run passed with the same press (52028960128), but on newer app code | Open, the cause is not shown. The app logs each step of an update from then on, and a failure keeps the running programs and a picture of the screen |
 
 ### End-to-end scenarios (k3d jobs: k3s, restore, upgrade)
 
@@ -40,7 +39,7 @@ whose runs left no log.
 
 | Cause | Count | Dates (2026) | What it shows | Status |
 |---|---|---|---|---|
-| Maven Central rate limit | 12 | 11-20, 11-23, 11-29, 12-01, 12-16, 12-17, 12-19 ×5, 12-20 (noted) | `Received status code 429 from server: Too Many Requests` while Gradle resolves | Mitigated by the Gradle cache on pushes (D-0249, 12-20) |
+| Maven Central or Plugin Portal rate limit | 13 | 11-20, 11-23, 11-29, 12-01, 12-16, 12-17, 12-19 ×5, 12-20 (noted), 12-27 | `Received status code 429 from server: Too Many Requests` while Gradle resolves | Mitigated by the Gradle cache on pushes (D-0249, 12-20) |
 | Docker Hub refusing pulls | 9 | 12-16 ×7, 12-24, 12-26 | `401 authentication required` for every Testcontainers image; on 12-24 `403 Forbidden` from auth.docker.io for the restore drill's SeaweedFS (run 51552462329, passed on its rerun); on 12-26 `502 Bad Gateway` for the server images' Temurin base on arm64 (run 51944202404) | Outage |
 | GitHub release downloads | 4 | 12-01 ×4 | `helm pull` of a chart from GitHub releases: `618 jwt:expired` | Outage |
 | Plugin Portal without `kotlin-stdlib` | 2 | 11-19, 11-20 | build-logic's `kotlin-stdlib` not found on plugins.gradle.org while Central answered 429 | Mitigated by D-0249 |
@@ -48,5 +47,6 @@ whose runs left no log.
 | GitHub's raw file host refusing downloads | 1 | 12-26 | `check:chart`: kubeconform got none of 126 pinned schemas from raw.githubusercontent.com, `giving up after 3 attempt(s)` (run 52000516992); the same job passed half an hour before | Outage |
 | HTTP 502 from a repository | 1 | 11-16 | `Received status code 502 from server: Bad Gateway` | Outage |
 | repo.papermc.io outage | 1 | 11-16 (noted) | The server images' Paper download failed | Outage |
-| No macOS runner | 2 | 12-26 ×2 | `The job was not acquired by Runner of type hosted even after multiple attempts` after 15 minutes, with GitHub's note on short macOS arm64 capacity (runs 52003687057 and 52015144230, the desktop app's macOS build) | Outage |
+| The runner failing to hash a file | 1 | 12-27 | `hashFiles('apps/desktop/src-tauri/Cargo.lock') failed` in the clean-up of the cache step on Windows x64, after the job's own steps had passed (run 52043583748) | Not shown |
+| No macOS runner | 3 | 12-26 ×2, 12-27 | `The job was not acquired by Runner of type hosted even after multiple attempts` after 15 minutes, with GitHub's note on short macOS arm64 capacity (runs 52003687057, 52015144230 and 52031978472, the desktop app's macOS build) | Outage |
 | Runner lost or stopped | 3 | 12-19 ×3 (noted) | A stalled runner, a lost runner after 72 minutes, a SIGTERM after 51 minutes, without logs | Two of them probably the same memory starvation as the node freeze |

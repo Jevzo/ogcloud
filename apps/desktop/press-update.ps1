@@ -16,7 +16,8 @@ foreach ($second in 1..60) {
         # The page shows what is in it only once somebody has asked.
         $button = if ($window) { $window.FindFirst($scope::Descendants, (Named "Update")) }
         if ($button -and $button.Current.IsEnabled) {
-            # On a machine's first start, a press this early often gives the button the focus, but the page no click.
+            # On a machine's first start, a press the moment the button is there often gives it the focus, but the page no
+            # click. Asking above whether it takes one was enough to help; the next round makes sure.
             $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
             $presses++
         } elseif ($presses) {
