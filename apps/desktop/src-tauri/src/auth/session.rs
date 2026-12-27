@@ -6,7 +6,7 @@ use std::{
 
 use tauri_plugin_log::log;
 use tokio::{
-    sync::{Mutex, Notify, watch},
+    sync::{Mutex, watch},
     task::spawn_blocking,
     time::timeout,
 };
@@ -36,13 +36,16 @@ pub struct Session {
     vault: Arc<dyn Vault>,
     clock: Clock,
     login: Mutex<Login>,
-    newer_sign_in: Notify,
+    /// Sent when a sign-in that still waits for its browser is to end.
+    overtaken: watch::Sender<()>,
     logins: watch::Sender<()>,
 }
 
 enum Login {
-    /// The password store was not asked yet.
-    Unread,
+    /// The password store was not asked yet, or refused.
+    Unread {
+        refused: bool,
+    },
     SignedOut,
     SignedIn {
         refresh: String,
@@ -67,8 +70,8 @@ impl Session {
             authority: Authority::new(origin)?,
             vault,
             clock,
-            login: Mutex::new(Login::Unread),
-            newer_sign_in: Notify::new(),
+            login: Mutex::new(Login::Unread { refused: false }),
+            overtaken: watch::Sender::default(),
             logins: watch::Sender::default(),
         })
     }
@@ -78,14 +81,14 @@ impl Session {
         self.logins.subscribe()
     }
 
-    /// Signs somebody in through the browser that [open] shows the page in. A second call ends the first one's wait.
+    /// Signs somebody in through the browser that [open] shows the page in. A second call and a sign-out end its wait.
     pub async fn sign_in<E: Display>(
         &self,
         open: impl FnOnce(&Url) -> Result<(), E>,
         pages: &AnswerPages,
     ) -> Result<(), AuthError> {
-        self.newer_sign_in.notify_waiters();
-        let replaced = self.newer_sign_in.notified();
+        self.overtaken.send_replace(());
+        let mut overtaken = self.overtaken.subscribe();
         let challenge = Challenge::new()?;
         let callback = Callback::listen().await?;
         let redirect = callback.redirect().clone();
@@ -95,9 +98,12 @@ impl Session {
             code = timeout(SIGN_IN_PATIENCE, callback.code(&challenge.state, pages)) => {
                 code.map_err(|_| AuthError::TimedOut)??
             }
-            () = replaced => return Err(AuthError::Replaced),
+            _ = overtaken.changed() => return Err(AuthError::Replaced),
         };
         let mut login = self.login.lock().await;
+        if overtaken.has_changed().unwrap_or(true) {
+            return Err(AuthError::Replaced);
+        }
         let tokens = self
             .authority
             .exchange(&code, &challenge, &redirect)
@@ -123,6 +129,7 @@ impl Session {
 
     /// Ends the login at the network and here. When the network cannot be asked, the login stays, to try again.
     pub async fn sign_out(&self) -> Result<(), AuthError> {
+        self.overtaken.send_replace(());
         let mut login = self.login.lock().await;
         self.read(&mut login).await?;
         if let Login::SignedIn { refresh, .. } = &*login {
@@ -138,6 +145,7 @@ impl Session {
 
     /// Forgets the login here, for a network that cannot be told.
     pub async fn discard(&self) {
+        self.overtaken.send_replace(());
         self.drop_login(&mut *self.login.lock().await).await;
     }
 
@@ -154,7 +162,7 @@ impl Session {
         }
         let renewed = match self.authority.renew(refresh).await {
             // The answer may have been lost, and the network takes the same token again only for a moment (D-0312).
-            Err(AuthError::Unreachable { cause, .. }) if !cause.is_connect() => {
+            Err(AuthError::Unreachable { cause, .. }) if !cause.never_arrived() => {
                 self.authority.renew(refresh).await
             }
             answered => answered,
@@ -172,13 +180,18 @@ impl Session {
     }
 
     async fn read(&self, login: &mut Login) -> Result<(), AuthError> {
-        if matches!(login, Login::Unread) {
+        if let Login::Unread { refused } = login {
             let network = self.network;
+            let refused_before = std::mem::replace(refused, true);
             let stored = self.with_vault(move |vault| vault.read(network)).await?;
             *login = stored.map_or(Login::SignedOut, |refresh| Login::SignedIn {
                 refresh,
                 access: None,
             });
+            if refused_before {
+                // The watcher gave up on the locked store and waits for news of the login.
+                self.logins.send_replace(());
+            }
         }
         Ok(())
     }

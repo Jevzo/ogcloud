@@ -12,6 +12,7 @@ const CLIENT: &str = "ogcloud-desktop";
 const AUTHORIZE: &str = "/oauth2/authorize";
 const TOKEN: &str = "/oauth2/token";
 const REVOKE: &str = "/oauth2/revoke";
+
 /// A network's authorization server (D-0012).
 pub struct Authority {
     http: Client,
@@ -84,10 +85,7 @@ impl Authority {
     }
 
     async fn tokens(&self, grant: &[(&str, &str)]) -> Result<Tokens, AuthError> {
-        let answer: TokenAnswer = self
-            .post(TOKEN, grant)
-            .await?
-            .json()
+        let answer: TokenAnswer = http::read(self.post(TOKEN, grant).await?)
             .await
             .map_err(|cause| AuthError::Unreachable { path: TOKEN, cause })?;
         Ok(Tokens {
@@ -109,7 +107,10 @@ impl Authority {
             .form(&form)
             .send()
             .await
-            .map_err(|cause| AuthError::Unreachable { path, cause })?;
+            .map_err(|cause| AuthError::Unreachable {
+                path,
+                cause: cause.into(),
+            })?;
         match answer.status() {
             // A refused grant (400) or client (401) ends the login (RFC 6749 §5.2).
             status @ (StatusCode::BAD_REQUEST | StatusCode::UNAUTHORIZED) => Err(

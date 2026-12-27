@@ -226,3 +226,20 @@ async fn a_locked_password_store_is_asked_once() {
     );
     assert_eq!(network.asked(), [""; 0]);
 }
+
+#[tokio::test]
+async fn a_password_store_opened_later_ends_the_wait() {
+    let network = FakeNetwork::start().await;
+    network.counts(5, &[]);
+    network.knows("before");
+    let vault = FakeVault::holding(NETWORK, "before");
+    vault.is_broken(true);
+    let mut watcher = Watcher::new(&network, Arc::clone(&vault), NEVER);
+    assert_eq!(watcher.hears().await, News::Standing(Standing::SignedOut));
+
+    vault.is_broken(false);
+    let window = watcher.session.access_token().await;
+
+    window.expect("a token");
+    watcher.hears_until(&online(5, &[])).await;
+}

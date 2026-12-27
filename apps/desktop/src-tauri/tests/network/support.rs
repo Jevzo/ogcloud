@@ -39,6 +39,8 @@ pub enum Fault {
     LostAnswer,
     /// The network does nothing but answer with this.
     Status(u16),
+    /// The answer goes on for as long as somebody reads it.
+    Endless,
     /// The answer waits for a word: the first end tells that the request is in, the second lets the answer go.
     Held(oneshot::Sender<()>, oneshot::Receiver<()>),
 }
@@ -277,6 +279,13 @@ async fn serve(mut stream: TcpStream, shared: Arc<Mutex<State>>) {
         Some(Fault::Status(status)) => (status, String::new()),
         Some(Fault::LostAnswer) => {
             lock(&shared).answer(&request);
+            return;
+        }
+        Some(Fault::Endless) => {
+            let mut written = stream.write_all(b"HTTP/1.1 200 X\r\n\r\n\"").await;
+            while written.is_ok() {
+                written = stream.write_all(&[b'x'; 64 * 1024]).await;
+            }
             return;
         }
         Some(Fault::Held(arrived, released)) => {

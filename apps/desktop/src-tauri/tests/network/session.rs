@@ -151,6 +151,24 @@ async fn a_newer_sign_in_ends_the_older_ones_wait() {
 }
 
 #[tokio::test]
+async fn no_sign_in_outlives_its_network() {
+    let network = FakeNetwork::start().await;
+    let app = App::new(&network, Arc::default());
+
+    let (signed_in, ()) = signs_in(&app.session, &network, async || {
+        app.session.sign_out().await.expect("nothing to do yet");
+        app.session.discard().await;
+        // Nobody may listen there any more.
+        let _ = reqwest::get(network.way_back(("code", CODE))).await;
+    })
+    .await;
+
+    assert!(matches!(signed_in, Err(AuthError::Replaced)));
+    assert_eq!(app.vault.held(NETWORK), None);
+    assert!(!network.has_login());
+}
+
+#[tokio::test]
 async fn a_browser_that_does_not_open_is_named() {
     let network = FakeNetwork::start().await;
     let app = App::new(&network, Arc::default());

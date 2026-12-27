@@ -1,5 +1,8 @@
+use std::time::Duration;
+
 use crate::support::{FakeNetwork, Fault};
 use ogcloud_desktop::greeting::{GreetingError, has_dashboard, is_ogcloud};
+use tokio::time::timeout;
 
 #[tokio::test]
 async fn an_ogcloud_is_known_by_its_setup() {
@@ -20,6 +23,18 @@ async fn another_website_is_no_network() {
             "{status}: {greeting:?}"
         );
     }
+}
+
+#[tokio::test]
+async fn nobody_reads_an_answer_that_does_not_end() {
+    let network = FakeNetwork::start().await;
+    network.next(Fault::Endless);
+    let origin = network.origin();
+    let greeting = timeout(Duration::from_secs(5), is_ogcloud(&origin)).await;
+    assert!(
+        matches!(greeting, Ok(Err(GreetingError::SomethingElse))),
+        "{greeting:?}"
+    );
 }
 
 #[tokio::test]

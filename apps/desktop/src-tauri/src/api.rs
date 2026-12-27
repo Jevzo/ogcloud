@@ -1,41 +1,38 @@
 //! What the app itself asks of a network, beside the dashboard in its window.
 
-use std::{collections::VecDeque, sync::Arc, time::Duration};
+use std::{collections::VecDeque, sync::Arc};
 
 use reqwest::{Client, Method, Response, StatusCode};
 use serde::de::DeserializeOwned;
 use tauri_plugin_log::log;
-use tokio::time::{Instant, timeout_at};
 
 use crate::{
     auth::{AuthError, Session},
     contract::{OverviewView, Ticket},
     events::{Event, EventReader},
-    http,
+    http::{self, NoAnswer},
     origin::Origin,
+    refusal::explained,
 };
 
 const OVERVIEW: &str = "/api/v1/overview";
 const TICKETS: &str = "/api/v1/events/tickets";
 const EVENTS: &str = "/api/v1/events";
 
-/// The network ends a stream after 5 minutes at most (D-0330).
-const LONGEST_STREAM: Duration = Duration::from_secs(10 * 60);
-/// The network says something every 25 seconds, so a stream this quiet is dead, as after the computer slept.
-const LONGEST_SILENCE: Duration = Duration::from_secs(60);
 const LARGEST_EVENT: usize = 1024 * 1024;
 
 pub struct Api {
     http: Client,
+    streams: Client,
     origin: Origin,
     session: Arc<Session>,
 }
 
 impl Api {
     pub fn new(origin: Origin, session: Arc<Session>) -> Result<Self, reqwest::Error> {
-        let http = http::client(&origin)?;
         Ok(Self {
-            http,
+            http: http::client(&origin)?,
+            streams: http::stream_client(&origin)?,
             origin,
             session,
         })
@@ -61,13 +58,11 @@ impl Api {
         let Ticket { ticket } = read(TICKETS, self.ask(Method::POST, TICKETS).await?).await?;
         let mut address = self.origin.at(EVENTS);
         address.query_pairs_mut().append_pair("ticket", &ticket);
-        let request = self.http.get(address).timeout(LONGEST_STREAM);
-        let answer = checked(EVENTS, request.send().await)?;
+        let answer = checked(EVENTS, self.streams.get(address).send().await)?;
         Ok(EventStream {
             answer,
             reader: EventReader::default(),
             waiting: VecDeque::new(),
-            silent_until: Instant::now() + LONGEST_SILENCE,
         })
     }
 
@@ -102,7 +97,10 @@ fn checked(
     path: &'static str,
     answer: Result<Response, reqwest::Error>,
 ) -> Result<Response, AuthError> {
-    let answer = answer.map_err(|cause| unreachable(path, cause))?;
+    let answer = answer.map_err(|cause| AuthError::Unreachable {
+        path,
+        cause: cause.into(),
+    })?;
     match answer.status() {
         status if status.is_success() => Ok(answer),
         status => Err(AuthError::Failed { path, status }),
@@ -110,23 +108,14 @@ fn checked(
 }
 
 async fn read<T: DeserializeOwned>(path: &'static str, answer: Response) -> Result<T, AuthError> {
-    let read = answer.json().await;
-    read.map_err(|cause| unreachable(path, cause))
-}
-
-/// The error's own address could carry a ticket into the log.
-fn unreachable(path: &'static str, cause: reqwest::Error) -> AuthError {
-    AuthError::Unreachable {
-        path,
-        cause: cause.without_url(),
-    }
+    let read = http::read(answer).await;
+    read.map_err(|cause| AuthError::Unreachable { path, cause })
 }
 
 pub struct EventStream {
     answer: Response,
     reader: EventReader,
     waiting: VecDeque<Event>,
-    silent_until: Instant,
 }
 
 impl EventStream {
@@ -137,18 +126,12 @@ impl EventStream {
             if let Some(event) = self.waiting.pop_front() {
                 return Some(event);
             }
-            match timeout_at(self.silent_until, self.answer.chunk()).await {
-                Ok(Ok(Some(piece))) => {
-                    self.silent_until = Instant::now() + LONGEST_SILENCE;
-                    self.waiting.extend(self.reader.read(&piece));
-                }
-                Ok(Ok(None)) => return None,
-                Ok(Err(error)) => {
-                    log::info!("An event stream broke off: {}", error.without_url());
-                    return None;
-                }
-                Err(_) => {
-                    log::info!("An event stream fell silent");
+            match self.answer.chunk().await {
+                Ok(Some(piece)) => self.waiting.extend(self.reader.read(&piece)),
+                Ok(None) => return None,
+                Err(error) => {
+                    let error = explained(&NoAnswer::from(error));
+                    log::info!("An event stream broke off: {error}");
                     return None;
                 }
             }

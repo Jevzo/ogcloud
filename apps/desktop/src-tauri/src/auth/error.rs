@@ -1,6 +1,7 @@
 use reqwest::StatusCode;
 
 use super::VaultError;
+use crate::http::NoAnswer;
 
 /// Why a network gave no access token, or a sign-in or sign-out did not go through.
 #[derive(Debug, thiserror::Error)]
@@ -12,7 +13,7 @@ pub enum AuthError {
     Unreachable {
         path: &'static str,
         #[source]
-        cause: reqwest::Error,
+        cause: NoAnswer,
     },
     /// Something other than tokens or a refusal, such as 429 from the rate limit.
     #[error("{path} answered {status}")]

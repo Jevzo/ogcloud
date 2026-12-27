@@ -3,7 +3,10 @@
 use reqwest::StatusCode;
 use serde::Deserialize;
 
-use crate::{http, origin::Origin};
+use crate::{
+    http::{self, NoAnswer},
+    origin::Origin,
+};
 
 /// Open to everybody on every OgCloud, since a fresh install's first visitor needs it (D-0094).
 const SETUP: &str = "/api/v1/setup";
@@ -15,7 +18,7 @@ pub enum GreetingError {
     Unreachable {
         path: &'static str,
         #[source]
-        cause: reqwest::Error,
+        cause: NoAnswer,
     },
     #[error("{path} answered {status}")]
     Failed {
@@ -40,7 +43,7 @@ pub async fn is_ogcloud(origin: &Origin) -> Result<(), GreetingError> {
             path: SETUP,
             status,
         }),
-        status if status.is_success() => match answer.json::<SetupStatus>().await {
+        status if status.is_success() => match http::read::<SetupStatus>(answer).await {
             Ok(_) => Ok(()),
             Err(_) => Err(GreetingError::SomethingElse),
         },
@@ -61,7 +64,10 @@ pub async fn has_dashboard(origin: &Origin) -> Result<(), GreetingError> {
 }
 
 async fn get(origin: &Origin, path: &'static str) -> Result<reqwest::Response, GreetingError> {
-    let unreachable = |cause| GreetingError::Unreachable { path, cause };
+    let unreachable = |cause: reqwest::Error| GreetingError::Unreachable {
+        path,
+        cause: cause.into(),
+    };
     let client = http::client(origin).map_err(unreachable)?;
     client
         .get(origin.at(path))
