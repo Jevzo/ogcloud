@@ -175,13 +175,21 @@ async fn a_newer_sign_in_ends_the_older_ones_wait() {
 }
 
 #[tokio::test]
+async fn no_sign_in_outlives_a_sign_out() {
+    no_sign_in_outlives(async |session| session.sign_out().await.expect("nothing to do yet")).await;
+}
+
+#[tokio::test]
 async fn no_sign_in_outlives_its_network() {
+    no_sign_in_outlives(async |session| session.discard().await).await;
+}
+
+async fn no_sign_in_outlives(end: impl AsyncFnOnce(&Session)) {
     let network = FakeNetwork::start().await;
     let app = App::new(&network, Arc::default());
 
     let (signed_in, ()) = signs_in(&app.session, &network, async || {
-        app.session.sign_out().await.expect("nothing to do yet");
-        app.session.discard().await;
+        end(&app.session).await;
         // Nobody may listen there any more.
         let _ = reqwest::get(network.way_back(("code", CODE))).await;
     })
@@ -190,6 +198,35 @@ async fn no_sign_in_outlives_its_network() {
     assert!(matches!(signed_in, Err(AuthError::Replaced)));
     assert_eq!(app.vault.held(NETWORK), None);
     assert!(!network.has_login());
+}
+
+/// The browser is back already, but the sign-in still has to wait for a renewal.
+#[tokio::test]
+async fn a_sign_out_wins_over_a_code_that_nobody_used_yet() {
+    let network = FakeNetwork::start().await;
+    let app = App::signed_in(&network);
+    let (arrived, arrives) = oneshot::channel();
+    let (release, released) = oneshot::channel();
+    network.next(Fault::Held(arrived, released));
+
+    let (signed_in, ()) = signs_in(&app.session, &network, async || {
+        let renewal = tokio::spawn({
+            let session = Arc::clone(&app.session);
+            async move { session.access_token().await }
+        });
+        arrives.await.expect("a renewal");
+        browse(network.way_back(("code", CODE))).await;
+        let (signed_out, ()) = tokio::join!(app.session.sign_out(), async {
+            release.send(()).expect("a waiting renewal");
+        });
+        signed_out.expect("a sign-out");
+        renewal.await.expect("a renewal").expect("a token");
+    })
+    .await;
+
+    assert!(matches!(signed_in, Err(AuthError::Replaced)));
+    assert!(!network.asked().contains(&EXCHANGE.to_owned()));
+    assert_eq!(app.vault.held(NETWORK), None);
 }
 
 #[tokio::test]

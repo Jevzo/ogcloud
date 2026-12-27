@@ -14,7 +14,11 @@ use ogcloud_desktop::{
     watch::{News, Pace, Standing, Summary, watch},
 };
 use serde_json::json;
-use tokio::{sync::mpsc, task::JoinHandle, time::timeout};
+use tokio::{
+    sync::mpsc,
+    task::JoinHandle,
+    time::{self, timeout},
+};
 use uuid::Uuid;
 
 const NETWORK: Uuid = Uuid::from_u128(1);
@@ -152,6 +156,17 @@ async fn a_stream_that_ends_is_opened_again() {
     let (network, mut watcher) = with_five_players().await;
     network.counts(8, &[]);
     network.ends_stream();
+    assert_eq!(watcher.hears().await, online(8, &[]));
+}
+
+/// As after the computer slept: the connection looks open, but nothing comes any more.
+#[tokio::test]
+async fn a_stream_that_falls_silent_is_opened_again() {
+    let (network, mut watcher) = with_five_players().await;
+    network.counts(8, &[]);
+    time::pause();
+    time::advance(Duration::from_secs(61)).await;
+    time::resume();
     assert_eq!(watcher.hears().await, online(8, &[]));
 }
 

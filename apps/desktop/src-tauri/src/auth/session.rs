@@ -36,8 +36,8 @@ pub struct Session {
     vault: Arc<dyn Vault>,
     clock: Clock,
     login: Mutex<Login>,
-    /// Sent when a sign-in that still waits for its browser is to end.
-    overtaken: watch::Sender<()>,
+    /// Counts whatever ends a sign-in that still waits for its browser.
+    overtaking: watch::Sender<u64>,
     logins: watch::Sender<()>,
 }
 
@@ -71,7 +71,7 @@ impl Session {
             vault,
             clock,
             login: Mutex::new(Login::Unread { refused: false }),
-            overtaken: watch::Sender::default(),
+            overtaking: watch::Sender::default(),
             logins: watch::Sender::default(),
         })
     }
@@ -87,8 +87,8 @@ impl Session {
         open: impl FnOnce(&Url) -> Result<(), E>,
         pages: &AnswerPages,
     ) -> Result<(), AuthError> {
-        self.overtaken.send_replace(());
-        let mut overtaken = self.overtaken.subscribe();
+        let turn = self.overtake();
+        let mut overtaking = self.overtaking.subscribe();
         let challenge = Challenge::new()?;
         let callback = Callback::listen().await?;
         let redirect = callback.redirect().clone();
@@ -99,10 +99,10 @@ impl Session {
             code = timeout(SIGN_IN_PATIENCE, answer) => {
                 code.map_err(|_| AuthError::TimedOut)??
             }
-            _ = overtaken.changed() => return Err(AuthError::Replaced),
+            _ = overtaking.wait_for(|newest| *newest != turn) => return Err(AuthError::Replaced),
         };
         let mut login = self.login.lock().await;
-        if overtaken.has_changed().unwrap_or(true) {
+        if *self.overtaking.borrow() != turn {
             return Err(AuthError::Replaced);
         }
         let tokens = self
@@ -112,6 +112,15 @@ impl Session {
         self.keep(&mut login, tokens).await;
         self.logins.send_replace(());
         Ok(())
+    }
+
+    fn overtake(&self) -> u64 {
+        let mut turn = 0;
+        self.overtaking.send_modify(|newest| {
+            *newest += 1;
+            turn = *newest;
+        });
+        turn
     }
 
     /// An access token that is good for a while, renewed when it is about to end.
@@ -130,7 +139,7 @@ impl Session {
 
     /// Ends the login at the network and here. When the network cannot be asked, the login stays, to try again.
     pub async fn sign_out(&self) -> Result<(), AuthError> {
-        self.overtaken.send_replace(());
+        self.overtake();
         let mut login = self.login.lock().await;
         self.read(&mut login).await?;
         if let Login::SignedIn { refresh, .. } = &*login {
@@ -146,7 +155,7 @@ impl Session {
 
     /// Forgets the login here, for a network that cannot be told.
     pub async fn discard(&self) {
-        self.overtaken.send_replace(());
+        self.overtake();
         self.drop_login(&mut *self.login.lock().await).await;
     }
 
