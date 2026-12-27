@@ -13,11 +13,14 @@
   <a href="https://github.com/Jevzo/ogcloud/releases"><img alt="Newest release" src="https://img.shields.io/github/v/release/Jevzo/ogcloud?include_prereleases&filter=v2.*&label=release"></a>
   <a href="https://github.com/Jevzo/ogcloud/actions/workflows/ci.yml?query=branch%3Av2"><img alt="CI on v2" src="https://github.com/Jevzo/ogcloud/actions/workflows/ci.yml/badge.svg?branch=v2"></a>
   <a href="https://github.com/Jevzo/ogcloud/actions/workflows/heavy.yml?query=branch%3Av2"><img alt="Heavy tests on v2" src="https://github.com/Jevzo/ogcloud/actions/workflows/heavy.yml/badge.svg?branch=v2"></a>
+  <a href="https://discord.gg/pE9gCBm822"><img alt="Join the Discord" src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white"></a>
 </p>
 
 > **Status: alpha.** OgCloud 2 is a rewrite from scratch on the `v2` branch, released as `2.0.0-alpha.N`. A public
 > test network runs on it, but expect changes until 2.0. OgCloud 1.x stays on `main` until then and gets no further updates.
 > [What is done and what is coming](#progress) is listed below.
+
+Questions, ideas or trouble with an install? Come to the [Discord](https://discord.gg/pE9gCBm822).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-overview-dark.png">
