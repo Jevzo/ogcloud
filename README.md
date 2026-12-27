@@ -149,9 +149,9 @@ server.getLiveChannels().subscribe("party", message -> handle(message.payload())
 - [ ] Bedrock with a real device and Xbox sign-in
 - [ ] Documentation site: installing, running, the dashboard, plugins and moving from 1.x are there; the list of every API
   call follows
+- [ ] Landing page
 
 **Coming next**
-- [ ] Landing page
 - [ ] **2.0**, which replaces 1.x on `main` and brings the SDK to Maven Central
 
 **Later**

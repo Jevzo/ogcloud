@@ -8,14 +8,16 @@
   "files": {
     "ignoreUnknown": true,
     // Generated and drift-checked: the bake file from the runtime profile catalog (D-0139), the API client and the
-    // desktop app's schemas from the OpenAPI contract (D-0163), the docs site's routes from its files.
+    // desktop app's schemas from the OpenAPI contract (D-0163), the docs site's and the landing page's
+    // routes from their files.
     "includes": [
       "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc}",
       "!images/docker-bake.json",
       "!apps/desktop/src-tauri/contract.gen.json",
       "!packages/api-client/src/generated",
       "!packages/api-client/src/.generated-next",
-      "!docs/site/src/generated"
+      "!docs/site/src/generated",
+      "!apps/landing/src/generated"
     ]
   },
   "formatter": {

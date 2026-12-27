@@ -1,0 +1,352 @@
+/* The landing page on OgCloud's tokens (D-0357): the dashboard's colours and typeface, with sizes for a page one reads. */
+@import "tailwindcss";
+@import "@ogcloud/tokens/tokens.css";
+@import "@ogcloud/ui/fonts.css";
+
+@theme {
+  /* Both sentences fit on one line of a large screen, and one of them on a phone's. */
+  --text-display: max(min(9.2vw, 3rem), min(5.75vw, 5.9rem));
+  --text-display--line-height: 0.98;
+  --text-display--letter-spacing: -0.03em;
+  --text-display--font-weight: 640;
+  --text-section: clamp(1.875rem, 3vw, 2.75rem);
+  --text-section--line-height: 1.08;
+  --text-section--letter-spacing: -0.02em;
+  --text-section--font-weight: 620;
+  --text-lead: clamp(1.125rem, 1.4vw, 1.375rem);
+  --text-lead--line-height: 1.45;
+  --text-subhead: 1.3125rem;
+  --text-subhead--line-height: 1.3;
+  --text-subhead--letter-spacing: -0.01em;
+  --text-copy: 1.0625rem;
+  --text-copy--line-height: 1.6;
+  --text-note: 0.9375rem;
+  --text-note--line-height: 1.55;
+  --text-action: 1.0625rem;
+  --text-action--line-height: 1.5rem;
+  --container-page: 1600px;
+  --container-prose: 40rem;
+  --container-hero: 27rem;
+}
+
+@layer base {
+  html {
+    background-color: var(--og-page);
+    color: var(--og-text);
+    font-family: var(--font-sans);
+    font-size: 100%;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    font-size: var(--text-copy);
+    line-height: var(--text-copy--line-height);
+  }
+
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background-color: var(--og-accent-soft);
+    color: var(--og-text);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--og-accent);
+    outline-offset: 3px;
+  }
+}
+
+@utility text-link {
+  color: var(--og-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+
+  &:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+/* The page's measure, and the room above each of its parts. */
+@utility wide {
+  width: 100%;
+  max-width: var(--container-page);
+  margin-inline: auto;
+  padding-inline: clamp(1.25rem, 4vw, 3.5rem);
+}
+
+@utility part {
+  padding-top: clamp(4rem, 8vw, 7.5rem);
+}
+
+/* The first screen: on a large one the network reaches under the headline and behind the text beside it. */
+.hero {
+  display: grid;
+  gap: 1.5rem;
+  padding-top: clamp(0.5rem, 2vw, 1.75rem);
+}
+
+@media (width >= 1024px) {
+  .hero {
+    grid-template: auto auto 1fr / var(--container-hero) 1fr;
+    column-gap: 0;
+  }
+
+  .hero-title { grid-column: 1 / -1; }
+  .hero-text { grid-area: 2 / 1; }
+  .hero-controls { grid-area: 3 / 1; align-self: end; }
+
+  .hero-network {
+    grid-area: 2 / 2 / span 2;
+    margin-left: -7rem;
+    margin-top: -1.25rem;
+  }
+
+  .hero > :is(.hero-title, .hero-text, .hero-controls) { position: relative; z-index: 1; }
+}
+
+/* One evening's servers. */
+.evening-lobby { --fill: var(--og-chart-1); }
+.evening-bedwars { --fill: var(--og-chart-2); }
+.evening-survival { --fill: var(--og-success); }
+rect[class^="evening-"] { fill: var(--fill); }
+rect.evening-crashed { fill: none; stroke: var(--og-danger); stroke-width: 2.5; }
+.evening-key { width: 12px; height: 12px; background: var(--fill); }
+.evening-axis { stroke: var(--og-border-strong); stroke-width: 1.5; }
+.evening-tick { stroke: var(--og-text); stroke-width: 2.5; }
+
+/*
+ * The network's drawing. A block's sides are its --side in two shades, its upper side its --block in three, so a group
+ * is one or two of the tokens' colours.
+ */
+.diorama {
+  position: relative;
+
+  & svg {
+    display: block;
+    width: 100%;
+    overflow: visible;
+  }
+
+  --lit: white;
+  --wood: #8a6a45;
+  --hop: 150ms;
+}
+
+.block-top-0 { fill: color-mix(in oklab, var(--block) var(--strength, 62%), var(--lit)); }
+.block-top-1 { fill: color-mix(in oklab, var(--block) calc(var(--strength, 62%) - 5%), var(--lit)); }
+.block-top-2 { fill: color-mix(in oklab, var(--block) calc(var(--strength, 62%) + 6%), var(--lit)); }
+.block-left { fill: color-mix(in oklab, var(--side, var(--block)) 94%, black); }
+.block-right { fill: color-mix(in oklab, var(--side, var(--block)) 72%, black); }
+
+.ground-lobby { --block: var(--og-chart-1); }
+.ground-bedwars { --block: var(--og-honey); --strength: 82%; }
+.ground-survival { --block: var(--og-success); --side: var(--wood); --strength: 72%; }
+.ground-proxy { --block: var(--og-border-strong); }
+.ground-bridge { --block: var(--og-border-strong); --side: var(--og-border-strong); }
+
+.island-shadow { fill: var(--og-text); opacity: 0.07; }
+
+.blueprint {
+  fill: none;
+  stroke: var(--og-border-control);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+}
+
+.portal { --block: #35324a; --strength: 86%; }
+.portal-light { fill: var(--og-accent); opacity: 0.55; }
+
+.trunk { --block: var(--wood); }
+.leaves { --block: var(--og-success); }
+
+/* Eight looks from four shirts of the charts' colours, and skins and hair of their own. */
+.legs { --block: #3a3f5c; }
+.shirt { --block: var(--shirt); }
+.skin { --block: var(--skin); }
+.hair { --block: var(--hair); }
+
+.look-0 { --shirt: var(--og-chart-3); --skin: #d79a73; --hair: #3a2417; }
+.look-1 { --shirt: var(--og-danger); --skin: #8c5a3c; --hair: #1f1712; }
+.look-2 { --shirt: var(--og-success); --skin: #e0b08c; --hair: #8a4a22; }
+.look-3 { --shirt: var(--og-chart-5); --skin: #c68c62; --hair: #2a2a2a; }
+.look-4 { --shirt: var(--og-chart-4); --skin: #6b452f; --hair: #1f1712; }
+.look-5 { --shirt: var(--og-info); --skin: #e0b08c; --hair: #c99a4b; }
+.look-6 { --shirt: var(--og-honey); --skin: #8c5a3c; --hair: #3a2417; }
+.look-7 { --shirt: #f1ecdf; --skin: #c68c62; --hair: #6b4a2a; }
+
+.name-tag {
+  & rect { fill: var(--og-honey); }
+  & text { fill: var(--og-on-honey); font: 15px var(--font-game); }
+}
+
+.walking { animation: hop var(--hop) var(--ease-standard) infinite alternate; }
+
+@keyframes hop {
+  to { transform: translateY(-5px); }
+}
+
+/* A server is built block by block, taken down the same way, and falls apart when it crashes. */
+[data-state="starting"] .loose {
+  animation: build 360ms var(--ease-enter) both;
+  animation-delay: calc(var(--order) * 2100ms);
+}
+
+[data-state="stopping"] .loose {
+  animation: take-down 320ms var(--ease-exit) both;
+  animation-delay: calc((1 - var(--order)) * 800ms);
+}
+
+[data-state="crashed"] .loose {
+  animation: fall 800ms var(--ease-exit) both;
+  animation-delay: calc(500ms + var(--chance) * 800ms);
+}
+
+[data-state="crashed"] .island { animation: shake 90ms linear 6 alternate; }
+[data-state="starting"] .bridge { animation: build 360ms var(--ease-enter) both; }
+
+[data-state="stopping"] :is(.bridge, .island-shadow),
+[data-state="crashed"] :is(.bridge, .island-shadow) {
+  animation: fade 300ms var(--ease-exit) 1400ms both;
+}
+
+[data-state="stopping"] :is(.bridge, .island-shadow) { animation-delay: 700ms; }
+
+@keyframes build {
+  from { transform: translateY(-46px); opacity: 0; }
+}
+
+@keyframes take-down {
+  to { transform: translateY(34px); opacity: 0; }
+}
+
+@keyframes fall {
+  to { transform: translate(var(--drift), 210px); opacity: 0; }
+}
+
+@keyframes shake {
+  from { transform: translateX(-2px); }
+  to { transform: translateX(2px); }
+}
+
+@keyframes fade {
+  to { opacity: 0; }
+}
+
+/* The area of an island and its name: for a server a button in the island's own outline. */
+.site {
+  position: absolute;
+  display: flex;
+  justify-content: center;
+  align-items: start;
+}
+
+button.site {
+  cursor: default;
+  outline: none;
+  clip-path: polygon(-12% -4%, 112% -4%, 112% 16%, 88% 42%, 100% 56%, 100% 73%, 50% 100%, 0 73%, 0 56%, 12% 42%, -12% 16%);
+}
+
+.tag {
+  /* On the game's black in both themes. */
+  --starting: #f2c158;
+  --crashed: #ff9aab;
+  display: grid;
+  padding: 2px 7px 3px;
+  background: rgb(0 0 0 / 0.7);
+  color: white;
+  font: 13px/18px var(--font-game);
+  white-space: nowrap;
+
+  & > * { grid-area: 1 / 1; text-align: center; }
+  & .warning { visibility: hidden; }
+
+  &[data-state="starting"] { color: var(--starting); }
+  &[data-state="crashed"] { color: var(--crashed); }
+}
+
+button.site[aria-disabled="false"] { cursor: pointer; }
+
+button.site[aria-disabled="false"]:is(:hover, :focus-visible) .tag {
+  background: var(--og-danger);
+  color: var(--og-on-accent);
+
+  & .count { visibility: hidden; }
+  & .warning { visibility: visible; }
+}
+
+button.site:focus-visible .tag { box-shadow: 0 0 0 2px var(--og-page), 0 0 0 5px var(--og-accent); }
+
+/* The slider that sets how many players there are. */
+.slider {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 28px;
+  cursor: pointer;
+  background: transparent;
+
+  --done: var(--og-accent);
+  --rest: var(--og-border);
+  --knob: 28px;
+
+  &::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: 4px;
+    background: linear-gradient(to right, var(--done) var(--share), var(--rest) var(--share));
+  }
+
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: var(--knob);
+    height: var(--knob);
+    margin-top: -10px;
+    border: 3px solid var(--done);
+    border-radius: 50%;
+    background: var(--og-surface);
+  }
+
+  &::-moz-range-track { height: 8px; border-radius: 4px; background: var(--rest); }
+  &::-moz-range-progress { height: 8px; border-radius: 4px; background: var(--done); }
+
+  &::-moz-range-thumb {
+    box-sizing: border-box;
+    width: var(--knob);
+    height: var(--knob);
+    border: 3px solid var(--done);
+    border-radius: 50%;
+    background: var(--og-surface);
+  }
+}
+
+/* A phone shows the middle of the drawing; its network leaves the slots at the far sides empty. */
+@media (width < 700px) {
+  .diorama {
+    width: 164%;
+    margin-inline: -32%;
+  }
+
+  .tag { font-size: 11px; line-height: 16px; padding-inline: 5px; }
+  .name-tag text { font-size: 19px; }
+  .name-tag rect { x: -86px; y: -62px; width: 172px; height: 27px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

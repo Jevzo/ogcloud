@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./landing": "./src/landing.ts",
     "./types": "./src/i18next.d.ts"
   },
   "scripts": {

@@ -1,13 +1,14 @@
 name: Heavy tests
 
 # Every image on both architectures, the k3d clusters and the desktop app: about two hours of runners. They run on every
-# push that touches more than documentation, never on pull requests (D-0247, D-0339); by hand through the CI workflow, on
+# push that touches more than documentation or the landing page, never on pull requests (D-0247, D-0339); by hand through the CI workflow, on
 # any branch.
 on:
   push:
     branches: [v2, main]
     paths-ignore:
       - docs/**
+      - apps/landing/**
       - "*.md"
   workflow_call:
     inputs:
@@ -18,7 +19,7 @@ on:
 permissions:
   contents: read
 
-# A documentation push starts no run here, so it cancels none either.
+# A push of documentation alone starts no run here, so it cancels none either.
 concurrency:
   group: heavy-${{ github.ref }}
   cancel-in-progress: true

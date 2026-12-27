@@ -2,8 +2,7 @@
 @import "tailwindcss";
 @import "fumadocs-ui/css/preset.css";
 @import "@ogcloud/tokens/variables.css";
-@import "@fontsource-variable/atkinson-hyperlegible-next";
-@import "@fontsource-variable/atkinson-hyperlegible-mono";
+@import "@ogcloud/ui/fonts.css";
 
 /* In place of Fumadocs' default-colors.css. The --og-* variables change with the theme, so nothing here is said twice. */
 @theme {

@@ -1,0 +1,216 @@
+{
+  "title": "OgCloud: servers come and go, players stay",
+  "description": "OgCloud runs a Minecraft network on your own server. It starts servers when players come, stops them when they leave, and keeps players online when one crashes.",
+  "nav": {
+    "home": "OgCloud, first page",
+    "docs": "Docs",
+    "github": "GitHub",
+    "discord": "Discord",
+    "skip": "Skip to the page"
+  },
+  "actions": {
+    "install": "Install it",
+    "discord": "Join the Discord"
+  },
+  "hero": {
+    "come": "Servers come and go.",
+    "stay": "Players stay.",
+    "lead": "OgCloud runs your Minecraft network on your own server. It starts servers when players come, stops them when they leave, and when one crashes, its players move to another one."
+  },
+  "network": {
+    "label": "A small network to play with",
+    "players": "Players online",
+    "hint": "Drag it, or click a server to crash it. A simulation of the rules OgCloud scales by, sped up.",
+    "pause": "Pause",
+    "resume": "Resume",
+    "proxy": "proxy",
+    "groups": {
+      "lobby": "lobby",
+      "bedwars": "bedwars",
+      "survival": "survival"
+    },
+    "server": "{{group}} {{players}}/{{most}}",
+    "starting": "{{group}} starting",
+    "stopping": "{{group}} stopping",
+    "crashed": "{{group}} crashed",
+    "crash": "Crash it",
+    "crashServer": "Crash {{group}} with {{players}} of {{most}} players",
+    "news": {
+      "opening": "Two lobbies, a bedwars server and a survival world. Everybody has room.",
+      "startsLoad": "The {{group}} servers are filling up, so another one starts.",
+      "startsFewest": "A new {{group}} server takes the place of the one that is gone.",
+      "startsStatic": "The survival server comes back, with its world.",
+      "stops_one": "One {{group}} server is not needed any more, so it stops.",
+      "stops_other": "{{count}} {{group}} servers are not needed any more, so they stop.",
+      "crashed_one": "A {{group}} server crashed. Its one player walks over to a lobby with room, still connected.",
+      "crashed_other": "A {{group}} server crashed. Its {{count}} players walk over to a lobby with room, still connected.",
+      "crashedEmpty": "A {{group}} server crashed. Nobody was on it.",
+      "lost_one": "A {{group}} server crashed. {{moved}} of its players found room in a lobby, one lost the connection. One more lobby would have caught them all.",
+      "lost_other": "A {{group}} server crashed. {{moved}} of its players found room in a lobby, {{count}} lost the connection. One more lobby would have caught them all.",
+      "noLobby_one": "A {{group}} server crashed. No lobby had room for its one player, who lost the connection.",
+      "noLobby_other": "A {{group}} server crashed. No lobby had room for its {{count}} players, who lost the connection."
+    }
+  },
+  "evening": {
+    "title": "One evening on a network",
+    "lead": "Each block is a server, each column a quarter of an hour. Worked out with the rules OgCloud scales by.",
+    "picture": "Servers from 6 pm to 3 am: five at the start, up to {{most}} at the busiest time, five again at the end.",
+    "legend": {
+      "lobby": "Lobbies",
+      "bedwars": "Bedwars",
+      "survival": "Survival"
+    },
+    "moments": {
+      "quiet": {
+        "time": "6 pm",
+        "text": "Two lobbies, two bedwars servers and the survival world have room for everybody."
+      },
+      "filling": {
+        "time": "7:40 pm",
+        "text": "The lobbies fill up. A third one starts before they are full, and one round of bedwars follows the next."
+      },
+      "crash": {
+        "time": "8:55 pm",
+        "text": "A bedwars server crashes in the middle of a round. Its players find themselves in the lobby, still connected, and a new server is on its way."
+      },
+      "map": {
+        "time": "10:10 pm",
+        "text": "You upload the bedwars template with a new map and make it active. Every server that starts from now on has it, and you can go back to the old one at any time."
+      },
+      "night": {
+        "time": "2 am",
+        "text": "Most players are asleep. The empty servers have stopped, and what stays is enough for the rest."
+      }
+    }
+  },
+  "dashboard": {
+    "title": "One dashboard for all of it",
+    "lead": "Who is online, what runs, what OgCloud did and why. This is the real thing, with made-up players.",
+    "overview": "The dashboard's overview: players online, running servers, groups by state and recent scaling",
+    "look": "The page of a rank, with a preview of its chat line, tablist entry and name tag",
+    "previewTitle": "See it as your players do",
+    "preview": "Ranks with gradients, the message of the day, the tablist, NPCs: every text is drawn the way Minecraft draws it, while you type.",
+    "teamTitle": "Let others help",
+    "team": "Give builders and moderators only what they need. Passkeys keep their accounts safe, and a log says who changed what.",
+    "gameTitle": "Or stay in the game",
+    "game": "Start servers, move players, set ranks and close a group with /ogcloud, without leaving Minecraft."
+  },
+  "runs": {
+    "title": "What it runs",
+    "java": {
+      "term": "Java players",
+      "text": "Any version from 1.8 to 26.3, all through one address."
+    },
+    "bedrock": {
+      "term": "Bedrock players",
+      "text": "26.60 and newer, on phones and PCs, once you turn it on."
+    },
+    "servers": {
+      "term": "Servers",
+      "text": "Paper, Folia, Fabric and NeoForge 26.3, and PandaSpigot 1.8.8, side by side in one network."
+    },
+    "modpacks": {
+      "term": "Modpacks",
+      "text": "Pick one from Modrinth, or upload a server pack from CurseForge, for Fabric or NeoForge 26.3."
+    },
+    "worlds": {
+      "term": "Worlds",
+      "text": "Survival worlds are saved every 30 minutes, and only what changed is sent."
+    }
+  },
+  "plugins": {
+    "title": "Your plugins can join in",
+    "lead": "A minigame says that its round has begun, and OgCloud keeps another server free for whoever comes next. Plugins can also start servers, move players, place NPCs and talk to each other across the network.",
+    "sdk": "One SDK for Paper, Folia, PandaSpigot, Fabric, NeoForge and Velocity.",
+    "link": "Set up the SDK"
+  },
+  "terms": {
+    "costTitle": "What it costs",
+    "cost": "Nothing, for a network of your own. Earn from your players as you like, with ranks, cosmetics or a store. What <licence>the licence</licence> rules out is selling OgCloud itself, offering it to others as hosting, or passing it on under another name.",
+    "needTitle": "What you need",
+    "need": {
+      "server": "A Linux server with nothing else on it: 6 cores, 16 GB of memory and a 100 GB SSD. 12 cores and 32 GB are more comfortable.",
+      "domain": "A domain, for the dashboard and for your players.",
+      "shell": "Some practice in a Linux shell. You do not have to know Kubernetes: <guide>the guide</guide> names every command."
+    }
+  },
+  "standing": {
+    "title": "Where it stands",
+    "lead": "OgCloud 2 is in alpha. A public test network runs on it, and things will still change before 2.0.",
+    "doneTitle": "Works today",
+    "done": {
+      "core": "Scaling, updates, backups and restores, tested with every change",
+      "web": "The dashboard, and a desktop app that watches your networks",
+      "mods": "Folia, Fabric, NeoForge and modpacks"
+    },
+    "openTitle": "Not there yet",
+    "open": {
+      "bedrock": "Bedrock has only been tried with automated clients, not with a real phone",
+      "cluster": "The setup for several machines at Hetzner is built, but has never run for real",
+      "version": "Minecraft 26.4 waits for stable builds of Paper, Folia and NeoForge"
+    },
+    "link": "All that is done and planned"
+  },
+  "end": {
+    "title": "Set it up on your own server",
+    "lead": "Stuck, or just curious? Come and ask."
+  },
+  "foot": {
+    "label": "More about OgCloud",
+    "changelog": "Changelog",
+    "licence": "Licence",
+    "imprint": "Imprint",
+    "privacy": "Privacy",
+    "note": "OgCloud is not affiliated with Mojang or Microsoft."
+  },
+  "missing": {
+    "title": "This page does not exist",
+    "pageTitle": "OgCloud: page not found",
+    "text": "It may have moved.",
+    "home": "Go to the first page"
+  },
+  "imprint": {
+    "title": "Imprint",
+    "pageTitle": "OgCloud: imprint",
+    "lead": "Responsible for ogcloud.dev and docs.ogcloud.dev:",
+    "country": "Austria",
+    "email": "Email",
+    "phone": "Phone",
+    "phoneOnRequest": "on request by email",
+    "purposeTitle": "What these sites are for",
+    "purpose": "Both are about OgCloud, software that runs Minecraft networks: what it does, how to install it and how to use it."
+  },
+  "privacy": {
+    "title": "Privacy",
+    "pageTitle": "OgCloud: privacy",
+    "lead": "This is about ogcloud.dev and docs.ogcloud.dev. Neither sets cookies, tracks you, or loads anything from other sites. <imprint>Who is responsible</imprint> for them is in the imprint.",
+    "visit": {
+      "title": "When you open a page",
+      "text": "The server that sends you the page sees your internet address, which page you want, when, and with which browser. ogcloud.dev comes from Cloudflare, docs.ogcloud.dev from GitHub, which keeps visitors' addresses in its logs for security. We keep no logs of our own. Both are companies in the United States and certified under the EU-U.S. Data Privacy Framework; how they treat what they see is in the statements of <cloudflare>Cloudflare</cloudflare> and <github>GitHub</github>."
+    },
+    "reason": {
+      "title": "Why that is allowed",
+      "text": "Without your address no page could reach you, and both companies need it to fend off attacks. That is a legitimate interest under Article 6(1)(f) of the GDPR."
+    },
+    "browser": {
+      "title": "What stays in your browser",
+      "text": "How far you scrolled, until you close the tab, and in the docs whether you chose the light or the dark look. None of it is sent to us."
+    },
+    "mail": {
+      "title": "When you write to us",
+      "text": "We use your address and what you wrote to answer you, and delete both once the matter is settled."
+    },
+    "links": {
+      "title": "Links to other sites",
+      "text": "GitHub and Discord have rules of their own, which apply once you follow a link there."
+    },
+    "networks": {
+      "title": "Networks that run OgCloud",
+      "text": "Whoever runs a network with OgCloud is responsible for its players' data, and OgCloud reports nothing about them to us. <docs>What it stores about people</docs> is in the docs."
+    },
+    "rights": {
+      "title": "Your rights",
+      "text": "You can ask what we know about you, have it corrected, deleted or its use limited, and object to it. Write to <mail>{{email}}</mail>. You can also complain to the <authority>Austrian data protection authority</authority>."
+    }
+  }
+}
