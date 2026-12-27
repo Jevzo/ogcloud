@@ -12,7 +12,7 @@ use crate::{
 const CATALOG: &str = include_str!("../../../../packages/i18n/src/locales/en/desktop.json");
 /// The dashboard's own words for alerts and problems.
 const DASHBOARD: &str = include_str!("../../../../packages/i18n/src/locales/en/web.json");
-const TOKENS: &str = include_str!("../../../../packages/tokens/src/generated/tokens.css");
+const TOKENS: &str = include_str!("../../../../packages/tokens/src/generated/variables.css");
 const ANSWER: &str = include_str!("answer.html");
 
 const CRASH_LOOP_PAUSED: &str = "group.crash-loop-paused";
