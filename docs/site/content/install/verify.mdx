@@ -28,12 +28,11 @@ docker buildx imagetools inspect ghcr.io/jevzo/ogcloud/api:@@RELEASE@@ --format 
 
 ## The desktop app
 
-The releases after 2.0.0-alpha.13 bring it. One signed file holds the checksums of all packages. For the download you need
-[gh](https://cli.github.com):
+One signed file holds the checksums of all packages. For the download you need [gh](https://cli.github.com):
 
 ```sh
-gh release download v<version> --repo Jevzo/ogcloud --pattern 'ogcloud-desktop-*'
+gh release download v@@RELEASE@@ --repo Jevzo/ogcloud --pattern 'ogcloud-desktop-*'
 cosign verify-blob --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER" \
-  --bundle ogcloud-desktop-<version>.sha256.sigstore.json ogcloud-desktop-<version>.sha256
-sha256sum --check ogcloud-desktop-<version>.sha256
+  --bundle ogcloud-desktop-@@RELEASE@@.sha256.sigstore.json ogcloud-desktop-@@RELEASE@@.sha256
+sha256sum --check ogcloud-desktop-@@RELEASE@@.sha256
 ```

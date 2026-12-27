@@ -143,10 +143,10 @@ server.getLiveChannels().subscribe("party", message -> handle(message.payload())
 - [x] Modpack import from Modrinth and CurseForge server packs
 - [x] Bedrock players, tested with an automated client
 - [x] World saves that send only what changed, every 30 minutes while a server runs
+- [x] Desktop app with tray status and notifications, not signed by Apple or Microsoft yet
 
 **In progress**
 - [ ] Bedrock with a real device and Xbox sign-in
-- [ ] Desktop app with tray status and notifications
 - [ ] Documentation site: installing, running, the dashboard, plugins and moving from 1.x are there; the list of every API
   call follows
 

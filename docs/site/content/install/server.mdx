@@ -135,8 +135,10 @@ Edit `/etc/ogcloud/values.yaml` and run the command from step 5 again, always wi
 [Upgrades](/run/upgrades/) says what to do before. Then change to the new release, here `<version>`:
 
 ```sh
-cd /opt/ogcloud && git fetch --tags && git checkout v<version>
+cd /opt/ogcloud && git fetch --tags && git checkout --force v<version>
 ```
+
+`--force` drops whatever was changed in `/opt/ogcloud`, which the installer does itself. Your settings are not in there.
 
 Now run the command from step 5 with `OGCLOUD_VERSION=<version>`. Kubernetes deletes the old release's images by itself when the
 disk gets full.
