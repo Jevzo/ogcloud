@@ -18,7 +18,8 @@ const BINARY: Record<string, number> = {
   Pi: 50,
   Ei: 60,
 };
-const MIB = 2 ** 20;
+export const MIB = 2 ** 20;
+export const GIB = 2 ** 30;
 
 /** What a Kubernetes quantity such as "1536Mi", "500m" or "2e9" stands for, or null while it is none. */
 export function quantityOf(text: string): number | null {

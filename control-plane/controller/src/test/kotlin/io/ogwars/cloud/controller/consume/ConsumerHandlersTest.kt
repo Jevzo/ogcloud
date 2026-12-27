@@ -134,6 +134,14 @@ class ConsumerHandlersTest {
         )
         f.server(id).vitals shouldBe ServerVitals(19.9, 12.5, 512, 1_024)
 
+        // Folia without players has measured no tick.
+        heartbeats.handle(
+            events.heartbeat(id, players = 0) {
+                setTps(20.0).setMspt(0.0).setMemoryUsedBytes(512).setMemoryMaxBytes(1_024)
+            },
+        )
+        f.server(id).vitals shouldBe ServerVitals(20.0, null, 512, 1_024)
+
         // A proxy sends no ticks, and what no server can have is left out.
         heartbeats.handle(events.heartbeat(id, players = 0) { setMemoryUsedBytes(512).setMemoryMaxBytes(1_024) })
         f.server(id).vitals shouldBe ServerVitals(null, null, 512, 1_024)

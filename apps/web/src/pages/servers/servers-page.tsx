@@ -106,6 +106,8 @@ export function ServersPage() {
         header: () => t("servers.vitals.tps"),
         meta: { numeric: true },
         sortUndefined: "last",
+        // The first click asks which one lags.
+        sortDescFirst: false,
         cell: (cell) => <Tps tps={cell.getValue()} />,
       }),
       columns.accessor("gameState", {

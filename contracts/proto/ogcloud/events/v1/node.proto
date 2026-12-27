@@ -15,7 +15,7 @@ message NodeHeartbeat {
   string server_id = 2;
   uint32 players = 4;
   uint32 max_players = 5;
-  // Backends only: ticks per second and milliseconds per tick.
+  // Backends only: ticks per second, and milliseconds per tick, 0 while none was measured.
   optional double tps = 6;
   optional double mspt = 7;
   // Java's heap.

@@ -63,7 +63,12 @@ class LiveDataTest(
     @Test
     fun `servers are listed from the live state and filtered`() {
         val runningServer =
-            server(group = groupId, id = UUID.randomUUID(), vitals = ServerVitals(19.9, null, 512, 1_024))
+            server(
+                group = groupId,
+                id = UUID.randomUUID(),
+                lastHeartbeatAt = Instant.now(),
+                vitals = ServerVitals(19.9, null, 512, 1_024),
+            )
         val running = servers.create(runningServer)
         servers.create(
             server(group = groupId, id = UUID.randomUUID(), state = ServerState.STARTING),

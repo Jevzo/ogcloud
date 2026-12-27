@@ -29,14 +29,16 @@ export function VitalsTiles({ vitals }: { vitals: ServerVitalsView }) {
   const format = useFormat();
   return (
     <>
-      {vitals.tps == null || vitals.mspt == null ? null : (
+      {vitals.tps == null ? null : (
         <KpiTile
           label={t("servers.vitals.tps")}
           value={vitals.tps}
           format={format.tenths}
-          caption={t("servers.vitals.tick", {
-            millis: format.tenths(vitals.mspt),
-          })}
+          caption={
+            vitals.mspt == null
+              ? undefined
+              : t("servers.vitals.tick", { millis: format.tenths(vitals.mspt) })
+          }
           warn={vitals.tps < LAGGING_BELOW}
           restless
         />

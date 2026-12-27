@@ -38,7 +38,7 @@ message ServerRecord {
 
 // How a server is doing, as its last heartbeat told.
 message ServerVitals {
-  // Backends only: ticks per second and milliseconds per tick.
+  // Backends only: ticks per second, and milliseconds per tick once one was measured.
   optional double tps = 1;
   optional double mspt = 2;
   // Java's heap.

@@ -8,6 +8,7 @@ import io.ogwars.cloud.domain.store.ServerStateStore
 import io.ogwars.cloud.domain.store.SessionStore
 import io.ogwars.cloud.domain.user.ApiPermission
 import org.springframework.stereotype.Service
+import java.time.Clock
 
 /** The dashboard's quick search over groups, servers and players; each section needs its area's read permission. */
 @Service
@@ -16,6 +17,7 @@ class Search(
     private val servers: ServerStateStore,
     private val players: PlayerStore,
     private val sessions: SessionStore,
+    private val clock: Clock,
 ) {
     fun find(query: String): SearchResult {
         val term = query.trim().lowercase()
@@ -44,7 +46,7 @@ class Search(
             .filter {
                 term in it.displayName || term in it.podName || (id.isNotEmpty() && it.id.compactHex().startsWith(id))
             }.take(MAX_HITS)
-            .map { it.toView() }
+            .map { it.toView(clock.instant()) }
     }
 
     private fun players(term: String): List<PlayerSummary> {

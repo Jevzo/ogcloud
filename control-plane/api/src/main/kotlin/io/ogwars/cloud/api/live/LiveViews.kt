@@ -28,14 +28,14 @@ data class ServerView(
     val gameState: GameState?,
     val startedAt: Instant?,
     val lastHeartbeatAt: Instant?,
-    /** From its last heartbeat; null before the first. */
+    /** From its last heartbeat; null while none came for 30 seconds, and once it stops. */
     val vitals: ServerVitalsView?,
 )
 
 data class ServerVitalsView(
     /** Ticks per second, 20 at best; null on a proxy, like [mspt]. */
     val tps: Double?,
-    /** Milliseconds a tick takes. */
+    /** Milliseconds a tick takes; null too while none was measured. */
     val mspt: Double?,
     /** Java's heap. */
     val memoryUsedBytes: Long,
@@ -44,7 +44,7 @@ data class ServerVitalsView(
 
 fun ServerVitals.toView() = ServerVitalsView(ticksPerSecond, millisPerTick, memoryUsedBytes, memoryMaxBytes)
 
-fun Server.toView() =
+fun Server.toView(now: Instant) =
     ServerView(
         id,
         displayName,
@@ -59,7 +59,7 @@ fun Server.toView() =
         gameState,
         startedAt,
         lastHeartbeatAt,
-        vitals?.toView(),
+        currentVitals(now)?.toView(),
     )
 
 data class RequestServerRequest(

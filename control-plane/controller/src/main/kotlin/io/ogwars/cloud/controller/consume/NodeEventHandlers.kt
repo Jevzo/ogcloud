@@ -34,7 +34,8 @@ class HeartbeatHandler(
     private fun NodeHeartbeat.vitals() =
         ServerVitals(
             if (hasTps()) tps else null,
-            if (hasMspt()) mspt else null,
+            // 0 while there was nothing to measure.
+            mspt.takeIf { it > 0 },
             memoryUsedBytes,
             memoryMaxBytes,
         )

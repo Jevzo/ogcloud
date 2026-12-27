@@ -19,8 +19,23 @@ class ServerVitalsTest {
             backend.copy(ticksPerSecond = Double.NaN),
             backend.copy(millisPerTick = Double.POSITIVE_INFINITY),
             backend.copy(ticksPerSecond = -1.0),
+            backend.copy(ticksPerSecond = 1e300),
+            backend.copy(millisPerTick = 1e300),
             backend.copy(memoryUsedBytes = -1),
-            backend.copy(memoryMaxBytes = 0),
-        ).map { it.isPlausible } shouldBe List(5) { false }
+            backend.copy(memoryUsedBytes = 2_048),
+            backend.copy(memoryUsedBytes = 0, memoryMaxBytes = 0),
+            backend.copy(memoryMaxBytes = Long.MAX_VALUE),
+        ).filter { it.isPlausible } shouldBe emptyList()
+    }
+
+    @Test
+    fun `a server that ends or falls silent has no current vitals`() {
+        val running = server(vitals = backend, lastHeartbeatAt = T0)
+        val soon = T0.plusSeconds(10)
+
+        running.currentVitals(soon) shouldBe backend
+        running.copy(state = ServerState.DRAINING).currentVitals(soon) shouldBe backend
+        running.copy(state = ServerState.STOPPING).currentVitals(soon) shouldBe null
+        running.currentVitals(T0.plus(ServerVitals.VALID_FOR)) shouldBe null
     }
 }

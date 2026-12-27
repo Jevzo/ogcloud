@@ -206,7 +206,7 @@ func (x *ServerRecord) GetVitals() *ServerVitals {
 // How a server is doing, as its last heartbeat told.
 type ServerVitals struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Backends only: ticks per second and milliseconds per tick.
+	// Backends only: ticks per second, and milliseconds per tick once one was measured.
 	Tps  *float64 `protobuf:"fixed64,1,opt,name=tps,proto3,oneof" json:"tps,omitempty"`
 	Mspt *float64 `protobuf:"fixed64,2,opt,name=mspt,proto3,oneof" json:"mspt,omitempty"`
 	// Java's heap.

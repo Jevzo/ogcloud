@@ -106,6 +106,23 @@ func TestNodesMaySendOnlyWhatTheirNodeTypeAllows(t *testing.T) {
 	}
 }
 
+func TestAProxysHeartbeatHasNoTicks(t *testing.T) {
+	h := start(t, patience)
+	proxy := h.welcomed(t, proxyToken, eventsv1.NodeType_NODE_TYPE_PROXY)
+
+	send(t, proxy, &nodev1.SessionRequest{Message: &nodev1.SessionRequest_Heartbeat{Heartbeat: &nodev1.Heartbeat{Players: 3, MemoryUsedBytes: 512}}})
+
+	select {
+	case published := <-h.published.events:
+		heartbeat, ok := published.event.(*eventsv1.NodeHeartbeat)
+		if !ok || heartbeat.Tps != nil || heartbeat.Mspt != nil || heartbeat.GetMemoryUsedBytes() != 512 {
+			t.Errorf("published %+v", published)
+		}
+	case <-time.After(patience):
+		t.Fatal("no heartbeat event")
+	}
+}
+
 func TestPlayerActivityNamesTheReportingProxy(t *testing.T) {
 	h := start(t, patience)
 	proxy := h.welcomed(t, proxyToken, eventsv1.NodeType_NODE_TYPE_PROXY)

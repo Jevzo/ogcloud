@@ -25,6 +25,7 @@ import type {
   TextPreviewRequest,
   UserView,
 } from "@ogcloud/api-client";
+import { MIB } from "../quantity.ts";
 
 // Fixed answers for the screenshots, so pages look the same on every run; everything else comes from orval's mocks.
 
@@ -278,8 +279,6 @@ const FLEETS: readonly Fleet[] = [
     players: [3],
   },
 ];
-
-const MIB = 2 ** 20;
 
 /** Every seventh server lags a little; proxies have no ticks. */
 function vitalsOf(fleet: Fleet, index: number): ServerVitalsView {

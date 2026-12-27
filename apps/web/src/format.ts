@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { GIB, MIB } from "./quantity.ts";
 
 const SECOND_MS = 1_000;
 const BYTE_UNITS = [
@@ -10,8 +11,6 @@ const BYTE_UNITS = [
   "terabyte",
 ] as const;
 const BYTE_STEP = 1_000;
-const MIB = 2 ** 20;
-const GIB = 2 ** 30;
 const RELATIVE_UNITS: readonly [Intl.RelativeTimeFormatUnit, number][] = [
   ["day", 86_400],
   ["hour", 3_600],

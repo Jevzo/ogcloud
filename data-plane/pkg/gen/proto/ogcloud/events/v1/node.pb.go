@@ -28,7 +28,7 @@ type NodeHeartbeat struct {
 	ServerId   string                 `protobuf:"bytes,2,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
 	Players    uint32                 `protobuf:"varint,4,opt,name=players,proto3" json:"players,omitempty"`
 	MaxPlayers uint32                 `protobuf:"varint,5,opt,name=max_players,json=maxPlayers,proto3" json:"max_players,omitempty"`
-	// Backends only: ticks per second and milliseconds per tick.
+	// Backends only: ticks per second, and milliseconds per tick, 0 while none was measured.
 	Tps  *float64 `protobuf:"fixed64,6,opt,name=tps,proto3,oneof" json:"tps,omitempty"`
 	Mspt *float64 `protobuf:"fixed64,7,opt,name=mspt,proto3,oneof" json:"mspt,omitempty"`
 	// Java's heap.
