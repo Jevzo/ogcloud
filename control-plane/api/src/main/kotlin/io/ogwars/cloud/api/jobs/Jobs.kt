@@ -2,6 +2,7 @@ package io.ogwars.cloud.api.jobs
 
 import io.ogwars.cloud.api.events.Announcements
 import io.ogwars.cloud.api.web.AnyCaller
+import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.Cursors
 import io.ogwars.cloud.api.web.Page
 import io.ogwars.cloud.api.web.callerPermissions
@@ -12,6 +13,8 @@ import io.ogwars.cloud.domain.job.JobKinds
 import io.ogwars.cloud.domain.job.JobState
 import io.ogwars.cloud.domain.store.JobStore
 import io.ogwars.cloud.domain.user.ApiPermission
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.stereotype.Service
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
@@ -106,11 +109,13 @@ class JobManagement(
     }
 }
 
+@Tag(name = ApiArea.ACTIVITY)
 @RestController
 @RequestMapping("/api/v1/jobs")
 class JobController(
     private val jobs: JobManagement,
 ) {
+    @Operation(summary = "List the jobs", description = "Those of the areas the caller may read.")
     @AnyCaller
     @GetMapping
     fun list(

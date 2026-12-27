@@ -4,9 +4,12 @@ import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.jobs.JobView
 import io.ogwars.cloud.api.jobs.toView
+import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.user.ApiPermission
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -20,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController
 
 const val GROUPS_PATH = "/api/v1/groups"
 
+@Tag(name = ApiArea.GROUPS)
 @RestController
 @RequestMapping(GROUPS_PATH)
 class GroupController(
@@ -27,21 +31,25 @@ class GroupController(
     private val actors: CurrentActor,
     private val notes: AuditNotes,
 ) {
+    @Operation(summary = "List the groups")
     @Requires(ApiPermission.GROUPS_READ)
     @GetMapping
     fun list(): List<GroupView> = groups.list().map { it.toView() }
 
     /** Soft-deleted groups, restorable until their purge. */
+    @Operation(summary = "List deleted groups that can still be restored")
     @Requires(ApiPermission.GROUPS_READ)
     @GetMapping("/deleted")
     fun deleted(): List<DeletedGroupView> = groups.deleted().map { it.toView() }
 
+    @Operation(summary = "Get a group")
     @Requires(ApiPermission.GROUPS_READ)
     @GetMapping("/{id}")
     fun get(
         @PathVariable id: String,
     ): GroupView = groups.get(GroupId(id)).toView()
 
+    @Operation(summary = "Create a group")
     @Requires(ApiPermission.GROUPS_WRITE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -52,6 +60,7 @@ class GroupController(
         return groups.create(actors.current(), GroupId(request.id), request.type, request.settings).toView()
     }
 
+    @Operation(summary = "Change a group's settings")
     @Requires(ApiPermission.GROUPS_WRITE)
     @PutMapping("/{id}")
     fun update(
@@ -65,6 +74,7 @@ class GroupController(
         }
     }
 
+    @Operation(summary = "Start or end a group's maintenance")
     @Requires(ApiPermission.GROUPS_WRITE)
     @PutMapping("/{id}/maintenance")
     fun setMaintenance(
@@ -78,6 +88,7 @@ class GroupController(
         }
     }
 
+    @Operation(summary = "Delete a group", description = "It can be restored for 7 days.")
     @Requires(ApiPermission.GROUPS_WRITE)
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -85,12 +96,14 @@ class GroupController(
         @PathVariable id: String,
     ): JobView = groups.delete(actors.current(), GroupId(id)).toView()
 
+    @Operation(summary = "Restore a deleted group")
     @Requires(ApiPermission.GROUPS_WRITE)
     @PostMapping("/{id}/restore")
     fun restore(
         @PathVariable id: String,
     ): GroupView = groups.restore(actors.current(), GroupId(id)).toView()
 
+    @Operation(summary = "Replace all of a group's servers", description = "The group has to be in maintenance.")
     @Requires(ApiPermission.GROUPS_WRITE)
     @PostMapping("/{id}/restart")
     @ResponseStatus(HttpStatus.ACCEPTED)

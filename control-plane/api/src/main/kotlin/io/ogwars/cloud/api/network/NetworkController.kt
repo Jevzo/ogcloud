@@ -7,13 +7,16 @@ import io.ogwars.cloud.api.groups.RestartRequest
 import io.ogwars.cloud.api.jobs.JobView
 import io.ogwars.cloud.api.jobs.toView
 import io.ogwars.cloud.api.web.AnyCaller
+import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.network.NetworkSettings
 import io.ogwars.cloud.domain.network.RoutingStrategy
 import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.domain.user.ApiPermission
+import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
@@ -104,6 +107,7 @@ private fun Revisioned<NetworkSettings>.toView() =
 
 const val NETWORK_PATH = "/api/v1/network"
 
+@Tag(name = ApiArea.NETWORK)
 @RestController
 @RequestMapping(NETWORK_PATH)
 class NetworkController(
@@ -111,10 +115,12 @@ class NetworkController(
     private val actors: CurrentActor,
     private val notes: AuditNotes,
 ) {
+    @Operation(summary = "Get the network settings")
     @Requires(ApiPermission.NETWORK_READ)
     @GetMapping
     fun get(): NetworkSettingsView = network.get().toView()
 
+    @Operation(summary = "Change the network settings")
     @Requires(ApiPermission.NETWORK_WRITE)
     @PutMapping
     fun update(
@@ -126,6 +132,7 @@ class NetworkController(
         }
     }
 
+    @Operation(summary = "Start or end the network's maintenance")
     @Requires(ApiPermission.NETWORK_WRITE)
     @PutMapping("/maintenance")
     fun setMaintenance(
@@ -138,10 +145,12 @@ class NetworkController(
     }
 
     /** Owners only, checked in [NetworkManagement.acceptEula]. */
+    @Operation(summary = "Accept the Minecraft EULA", description = "Only owners can.")
     @AnyCaller
     @PostMapping("/eula")
     fun acceptEula(): NetworkSettingsView = network.acceptEula(actors.current()).toView()
 
+    @Operation(summary = "Replace every server", description = "The network has to be in maintenance.")
     @Requires(ApiPermission.NETWORK_WRITE)
     @PostMapping("/restart")
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -149,6 +158,7 @@ class NetworkController(
         @RequestBody request: RestartRequest,
     ): JobView = network.restart(actors.current(), request.batchSize).toView()
 
+    @Operation(summary = "Replace the secret between proxies and servers")
     @Requires(ApiPermission.NETWORK_WRITE)
     @PostMapping("/forwarding/rotate")
     @ResponseStatus(HttpStatus.ACCEPTED)

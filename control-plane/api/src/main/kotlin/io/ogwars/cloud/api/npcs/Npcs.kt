@@ -3,6 +3,7 @@ package io.ogwars.cloud.api.npcs
 import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.events.Announcements
+import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.api.web.orLeftOut
 import io.ogwars.cloud.domain.audit.Actor
@@ -17,6 +18,8 @@ import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.NpcStore
 import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.domain.user.ApiPermission
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -180,6 +183,7 @@ class NpcManagement(
     }
 }
 
+@Tag(name = ApiArea.NPCS)
 @RestController
 @RequestMapping(NPCS_PATH)
 class NpcController(
@@ -187,18 +191,21 @@ class NpcController(
     private val actors: CurrentActor,
     private val notes: AuditNotes,
 ) {
+    @Operation(summary = "List the NPCs")
     @Requires(ApiPermission.NPCS_READ)
     @GetMapping
     fun list(
         @RequestParam groupId: String?,
     ): List<NpcView> = npcs.list(groupId.orLeftOut()?.let(::GroupId)).map { it.toView() }
 
+    @Operation(summary = "Get an NPC")
     @Requires(ApiPermission.NPCS_READ)
     @GetMapping("/{id}")
     fun get(
         @PathVariable id: UUID,
     ): NpcView = npcs.get(id).toView()
 
+    @Operation(summary = "Create an NPC")
     @Requires(ApiPermission.NPCS_WRITE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -206,6 +213,7 @@ class NpcController(
         @RequestBody settings: NpcSettings,
     ): NpcView = npcs.create(actors.current(), settings).toView().also { notes.target(it.id) }
 
+    @Operation(summary = "Change an NPC")
     @Requires(ApiPermission.NPCS_WRITE)
     @PutMapping("/{id}")
     fun update(
@@ -219,6 +227,7 @@ class NpcController(
             .also { notes.changed(before.settings, it.settings) }
     }
 
+    @Operation(summary = "Delete an NPC")
     @Requires(ApiPermission.NPCS_WRITE)
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

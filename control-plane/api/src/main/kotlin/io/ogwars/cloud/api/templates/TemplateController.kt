@@ -4,6 +4,7 @@ import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.audit.NotAudited
 import io.ogwars.cloud.api.web.Anonymous
+import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.DownloadFailedException
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.api.web.Ticket
@@ -13,8 +14,10 @@ import io.ogwars.cloud.domain.store.OneTimeKind
 import io.ogwars.cloud.domain.template.TemplateSource
 import io.ogwars.cloud.domain.template.TemplateVersion
 import io.ogwars.cloud.domain.user.ApiPermission
+import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.apache.catalina.connector.ClientAbortException
@@ -57,6 +60,7 @@ data class PromoteRequest(
 private fun TemplateVersion.toView(activeId: UUID?) =
     TemplateVersionView(id, sha256, sizeBytes, source, createdBy.toString(), createdAt, id == activeId)
 
+@Tag(name = ApiArea.TEMPLATES)
 @RestController
 @RequestMapping("/api/v1/groups/{groupId}/templates")
 class TemplateController(
@@ -65,6 +69,7 @@ class TemplateController(
     private val actors: CurrentActor,
     private val notes: AuditNotes,
 ) {
+    @Operation(summary = "List a group's template versions")
     @Requires(ApiPermission.TEMPLATES_READ)
     @GetMapping
     fun list(
@@ -75,6 +80,10 @@ class TemplateController(
     }
 
     /** The raw `.tar.gz`, streamed into storage (D-0087). STATIC groups activate it at once. */
+    @Operation(
+        summary = "Upload a template",
+        description = "The body is the `.tar.gz` itself. A static group activates it at once.",
+    )
     @Requires(ApiPermission.TEMPLATES_WRITE)
     @PostMapping(consumes = [GZIP])
     @ResponseStatus(HttpStatus.CREATED)
@@ -89,6 +98,7 @@ class TemplateController(
         return version.toView(templates.list(group).first.activeTemplateVersionId)
     }
 
+    @Operation(summary = "Download a template version")
     @Requires(ApiPermission.TEMPLATES_READ)
     @GetMapping("/{versionId}/content", produces = [GZIP])
     fun download(
@@ -98,6 +108,10 @@ class TemplateController(
     ) = templates.send(templates.version(GroupId(groupId), versionId), response)
 
     /** Lets a browser download the archive by itself through `/api/v1/template-downloads`, once and within 30 seconds. */
+    @Operation(
+        summary = "Get a ticket for a download without a token",
+        description = "It works once and within 30 seconds, at `/api/v1/template-downloads`.",
+    )
     @Requires(ApiPermission.TEMPLATES_READ)
     @NotAudited
     @PostMapping("/{versionId}/download-ticket")
@@ -108,6 +122,7 @@ class TemplateController(
         tickets.issue(OneTimeKind.TEMPLATE_DOWNLOAD, templates.version(GroupId(groupId), versionId).id.toString())
 
     /** Promotes a version, or rolls back to an older one (D-0042). */
+    @Operation(summary = "Make a template version the active one")
     @Requires(ApiPermission.TEMPLATES_WRITE)
     @PutMapping("/active")
     fun promote(
@@ -118,6 +133,7 @@ class TemplateController(
         return templates.promote(actors.current(), GroupId(groupId), request.versionId).toView(request.versionId)
     }
 
+    @Operation(summary = "Delete a template version", description = "The active one cannot be deleted.")
     @Requires(ApiPermission.TEMPLATES_WRITE)
     @DeleteMapping("/{versionId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -128,12 +144,14 @@ class TemplateController(
 }
 
 /** Downloads a browser starts by itself; it sends no headers, so the ticket is its permission (D-0331). */
+@Tag(name = ApiArea.TEMPLATES)
 @RestController
 @RequestMapping("/api/v1/template-downloads")
 class TemplateDownloadController(
     private val templates: Templates,
     private val tickets: Tickets,
 ) {
+    @Operation(summary = "Download a template version with a ticket")
     @Anonymous
     @GetMapping(produces = [GZIP])
     fun get(

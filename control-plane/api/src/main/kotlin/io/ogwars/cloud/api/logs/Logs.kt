@@ -1,5 +1,6 @@
 package io.ogwars.cloud.api.logs
 
+import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.Cursors
 import io.ogwars.cloud.api.web.Page
 import io.ogwars.cloud.api.web.Requires
@@ -14,6 +15,8 @@ import io.ogwars.cloud.domain.scaling.ScalingReason
 import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.ScalingLogStore
 import io.ogwars.cloud.domain.user.ApiPermission
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -47,6 +50,7 @@ fun ScalingLogEntry.toView() = ScalingLogView(id, occurredAt, groupId.value, act
 fun AuditEntry.toView() = AuditEntryView(id, occurredAt, actor.toString(), action, targetType, targetId, metadata)
 
 /** The audit and scaling logs, newest first (D-0104); retention trims them (D-0043). */
+@Tag(name = ApiArea.ACTIVITY)
 @RestController
 @RequestMapping("/api/v1/logs")
 class LogController(
@@ -54,6 +58,7 @@ class LogController(
     private val scaling: ScalingLogStore,
 ) {
     /** Narrowed by any of: who acted (`user:<id>` as entries show it), the exact action, the target, a time range. */
+    @Operation(summary = "List who changed what")
     @Requires(ApiPermission.LOGS_READ)
     @GetMapping("/audit")
     fun audit(
@@ -80,6 +85,7 @@ class LogController(
         return Page(page.items.map { it.toView() }, page.nextCursor)
     }
 
+    @Operation(summary = "List what the autoscaler did")
     @Requires(ApiPermission.LOGS_READ)
     @GetMapping("/scaling")
     fun scaling(

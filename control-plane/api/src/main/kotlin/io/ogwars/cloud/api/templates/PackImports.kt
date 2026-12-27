@@ -5,6 +5,7 @@ import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.jobs.JobManagement
 import io.ogwars.cloud.api.jobs.JobView
 import io.ogwars.cloud.api.jobs.toView
+import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
@@ -15,8 +16,10 @@ import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.template.PackKeys
 import io.ogwars.cloud.domain.user.ApiPermission
+import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -100,6 +103,7 @@ class PackImports(
     }
 }
 
+@Tag(name = ApiArea.TEMPLATES)
 @RestController
 @RequestMapping("/api/v1/groups/{groupId}/templates/imports")
 class PackImportController(
@@ -108,6 +112,10 @@ class PackImportController(
     private val notes: AuditNotes,
 ) {
     /** The raw `.mrpack`; the new template version gets the job's id. STATIC groups activate it at once. */
+    @Operation(
+        summary = "Import a Modrinth pack from a file",
+        description = "The body is the `.mrpack` itself. The new version gets the id of the job.",
+    )
     @Requires(ApiPermission.TEMPLATES_WRITE)
     @PostMapping(consumes = [MRPACK])
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -121,6 +129,10 @@ class PackImportController(
         )
 
     /** The raw `.zip` of a server pack, as CurseForge offers them (D-0265, D-0280). */
+    @Operation(
+        summary = "Import a CurseForge server pack",
+        description = "The body is the `.zip` itself. The new version gets the id of the job.",
+    )
     @Requires(ApiPermission.TEMPLATES_WRITE)
     @PostMapping("/server-pack", consumes = [ZIP])
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -134,6 +146,7 @@ class PackImportController(
         )
 
     /** A pack from Modrinth, which the controller downloads (D-0266). */
+    @Operation(summary = "Import a pack from Modrinth", description = "The new version gets the id of the job.")
     @Requires(ApiPermission.TEMPLATES_WRITE)
     @PostMapping("/modrinth")
     @ResponseStatus(HttpStatus.ACCEPTED)

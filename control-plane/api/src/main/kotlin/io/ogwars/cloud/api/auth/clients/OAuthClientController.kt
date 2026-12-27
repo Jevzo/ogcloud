@@ -2,10 +2,13 @@ package io.ogwars.cloud.api.auth.clients
 
 import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
+import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.domain.user.AccountNames
 import io.ogwars.cloud.domain.user.ApiPermission
+import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -30,6 +33,7 @@ data class UpdateOAuthClientRequest(
     val version: Long,
 )
 
+@Tag(name = ApiArea.OAUTH_CLIENTS)
 @RestController
 @RequestMapping("/api/v1/oauth-clients")
 class OAuthClientController(
@@ -37,10 +41,12 @@ class OAuthClientController(
     private val actors: CurrentActor,
     private val notes: AuditNotes,
 ) {
+    @Operation(summary = "List the OAuth clients")
     @Requires(ApiPermission.OAUTH_CLIENTS_READ)
     @GetMapping
     fun list(): List<OAuthClientView> = clients.list()
 
+    @Operation(summary = "Create an OAuth client", description = "Only owners can. The secret is shown only here.")
     @Requires(ApiPermission.OAUTH_CLIENTS_WRITE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -52,6 +58,7 @@ class OAuthClientController(
             notes.details(mapOf("scopes" to it.scopes.joinToString()))
         }
 
+    @Operation(summary = "Change an OAuth client", description = "Only owners can.")
     @Requires(ApiPermission.OAUTH_CLIENTS_WRITE)
     @PutMapping("/{clientId}")
     fun update(
@@ -64,12 +71,14 @@ class OAuthClientController(
             .also { notes.changed(before, it) }
     }
 
+    @Operation(summary = "Replace a client's secret", description = "Only owners can. The secret is shown only here.")
     @Requires(ApiPermission.OAUTH_CLIENTS_WRITE)
     @PostMapping("/{clientId}/secret")
     fun rotateSecret(
         @PathVariable clientId: String,
     ): OAuthClientCredentials = clients.rotateSecret(actors.current(), clientId)
 
+    @Operation(summary = "Delete an OAuth client", description = "Only owners can.")
     @Requires(ApiPermission.OAUTH_CLIENTS_WRITE)
     @DeleteMapping("/{clientId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
