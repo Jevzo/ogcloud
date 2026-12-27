@@ -110,14 +110,12 @@ class ProxyCommandsTest {
                         .newBuilder()
                         .setVersion(2)
                         .setDefaultGroupId("lobby")
-                        .setMotd("<green>Hi")
-                        .setVersionName("<gold>OgWars"),
+                        .setMotd("<green>Hi"),
                 ).build(),
         )
 
         run("network info")
 
-        admin.replies.map { it.toLegacy() } shouldContain "§8| §6OgCloud §7>§r §7Version: §6OgWars"
         admin.replies.map { it.toLegacy() } shouldContain "§8| §6OgCloud §7>§r §7MOTD: §aHi"
     }
 

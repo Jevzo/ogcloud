@@ -112,7 +112,6 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
   const validators = {
     motd: useTextValidator("MOTD"),
     maintenanceMotd: useTextValidator("MAINTENANCE_MOTD"),
-    versionName: useTextValidator("VERSION_NAME"),
     maintenanceVersionName: useTextValidator("MAINTENANCE_VERSION_NAME"),
     maintenanceKickMessage: useTextValidator("MAINTENANCE_KICK_MESSAGE"),
     tablistHeader: useTextValidator("TABLIST_HEADER"),
@@ -273,28 +272,14 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
                 />
               )}
             </form.AppField>
-            <div className="grid grid-cols-[minmax(0,1fr)_var(--container-number-field)] gap-4">
-              <form.AppField
-                name="settings.versionName"
-                validators={validators.versionName}
-              >
-                {(field) => (
-                  <field.TagTextFormField
-                    field="VERSION_NAME"
-                    label={t("network.form.versionName")}
-                    hint={t("network.form.versionNameHint")}
-                  />
-                )}
-              </form.AppField>
-              <form.AppField name="settings.maxPlayers">
-                {(field) => (
-                  <field.NumberField
-                    label={t("network.form.maxPlayers")}
-                    hint={t("network.form.maxPlayersHint")}
-                  />
-                )}
-              </form.AppField>
-            </div>
+            <form.AppField name="settings.maxPlayers">
+              {(field) => (
+                <field.NumberField
+                  label={t("network.form.maxPlayers")}
+                  hint={t("network.form.maxPlayersHint")}
+                />
+              )}
+            </form.AppField>
           </div>
         </Card>
         <Card id="network-maintenance" title={t("network.form.maintenance")}>

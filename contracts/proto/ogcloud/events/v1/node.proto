@@ -39,13 +39,12 @@ message NodeBroadcast {
 
 // The texts are in OgCloud's tag format (D-0200), except server_list's, which the controller renders.
 message NetworkSettingsUpdated {
-  reserved 4, 6;
-  reserved "maintenance_motd", "maintenance_version_name";
+  reserved 4 to 6;
+  reserved "maintenance_motd", "version_name", "maintenance_version_name";
   // Read-model version; nodes ignore anything older than what they hold.
   uint64 version = 1;
   bool maintenance = 2;
   string motd = 3;
-  string version_name = 5;
   uint32 max_players = 7;
   string default_group_id = 8;
   RoutingStrategy routing_strategy = 9;
@@ -58,13 +57,14 @@ message NetworkSettingsUpdated {
 }
 
 // Status-ping texts the controller renders, so the load balancer parses no tags (D-0202): MOTDs as JSON for 1.16+ and
-// as legacy text in nearest named colours for older clients (D-0204); version names, plain strings, always legacy.
+// as legacy text in nearest named colours for older clients (D-0204); the version name, a plain string, always legacy.
 message ServerListTexts {
+  reserved 5;
+  reserved "version_name_legacy";
   string motd_json = 1;
   string motd_legacy = 2;
   string maintenance_motd_json = 3;
   string maintenance_motd_legacy = 4;
-  string version_name_legacy = 5;
   string maintenance_version_name_legacy = 6;
 }
 

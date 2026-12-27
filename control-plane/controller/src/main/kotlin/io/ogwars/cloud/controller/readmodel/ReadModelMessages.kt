@@ -46,7 +46,6 @@ object ReadModelMessages {
             .setVersion(settings.revision)
             .setMaintenance(s.maintenance)
             .setMotd(s.motd)
-            .setVersionName(s.versionName)
             .setMaxPlayers(s.maxPlayers)
             .setDefaultGroupId(s.defaultGroupId.value)
             .setRoutingStrategy(s.routingStrategy.toProto())
@@ -76,7 +75,6 @@ object ReadModelMessages {
             .setMotdLegacy(motd.toLegacy())
             .setMaintenanceMotdJson(maintenanceMotd.toJson())
             .setMaintenanceMotdLegacy(maintenanceMotd.toLegacy())
-            .setVersionNameLegacy(stored("versionName", s.versionName).toLegacy())
             .setMaintenanceVersionNameLegacy(stored("maintenanceVersionName", s.maintenanceVersionName).toLegacy())
             .build()
     }

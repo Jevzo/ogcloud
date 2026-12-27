@@ -381,7 +381,6 @@ class ProxyCommands(
         reply(call, Message.NETWORK_INFO_MAX_PLAYERS, "max" to settings.maxPlayers)
         reply(call, Message.NETWORK_INFO_DEFAULT_GROUP, "group" to settings.defaultGroupId)
         reply(call, Message.NETWORK_INFO_MOTD, "motd" to texts.parse(settings.motd))
-        reply(call, Message.NETWORK_INFO_VERSION, "version" to texts.parse(settings.versionName))
     }
 
     private fun listPermissionGroups(call: Invocation) =

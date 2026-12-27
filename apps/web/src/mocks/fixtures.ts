@@ -718,7 +718,6 @@ export const networkSettings: NetworkSettingsView = {
     motd: "<gradient:#ff8800:#ff3d7f>OgWars Network</gradient> <gray>1.8 to 26.3\n<yellow>Bedwars season 4 is live",
     maintenanceMotd:
       "<red>We are updating the network\n<gray>Back in a few minutes",
-    versionName: "<gray>OgWars 1.8 to 26.3",
     maintenanceVersionName: "<red>Maintenance",
     maxPlayers: 5000,
     defaultGroupId: "lobby",

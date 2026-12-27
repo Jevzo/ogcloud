@@ -29,7 +29,6 @@ data class NetworkSettingsFields(
     val maintenance: Boolean,
     val motd: String,
     val maintenanceMotd: String,
-    val versionName: String,
     val maintenanceVersionName: String,
     @field:Schema(minimum = "1")
     val maxPlayers: Int,
@@ -52,7 +51,6 @@ data class NetworkSettingsFields(
             maintenance = maintenance,
             motd = motd,
             maintenanceMotd = maintenanceMotd,
-            versionName = versionName,
             maintenanceVersionName = maintenanceVersionName,
             maxPlayers = maxPlayers,
             defaultGroupId = GroupId(defaultGroupId),
@@ -88,7 +86,6 @@ private fun Revisioned<NetworkSettings>.toView() =
                 maintenance,
                 motd,
                 maintenanceMotd,
-                versionName,
                 maintenanceVersionName,
                 maxPlayers,
                 defaultGroupId.value,

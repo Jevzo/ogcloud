@@ -13,7 +13,6 @@ class ReadModelMessagesTest {
             networkSettings(
                 motd = "<gradient:#ff0000:#0000ff>OgW</gradient> <gray>\"net\"",
                 maintenanceMotd = "<red>Closed",
-                versionName = "<gold>OgWars",
                 maintenanceVersionName = "<#aa0000>Maintenance",
             )
 
@@ -30,7 +29,6 @@ class ReadModelMessagesTest {
         texts.motdLegacy shouldBe "§4O§5g§1W§r §7\"net\""
         texts.maintenanceMotdJson shouldBe """{"text":"","extra":[{"text":"Closed","color":"red"}]}"""
         texts.maintenanceMotdLegacy shouldBe "§cClosed"
-        texts.versionNameLegacy shouldBe "§6OgWars"
         texts.maintenanceVersionNameLegacy shouldBe "§4Maintenance"
     }
 

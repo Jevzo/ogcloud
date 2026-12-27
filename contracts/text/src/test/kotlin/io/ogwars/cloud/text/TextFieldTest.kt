@@ -104,7 +104,7 @@ class TextFieldTest {
     fun `fields that 1_8 caps or shows only as legacy text say so`() {
         TextField.TAB_PREFIX.collapsesOnLegacy shouldBe true
         TextField.TAB_PREFIX.legacyMaxLength shouldBe 14
-        TextField.VERSION_NAME.legacyOnly shouldBe true
+        TextField.MAINTENANCE_VERSION_NAME.legacyOnly shouldBe true
         TextField.MOTD.legacyOnly shouldBe false
         TextField.NAME_FORMAT.samples shouldBe mapOf(Placeholders.NAME to "Steve")
     }

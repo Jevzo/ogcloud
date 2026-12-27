@@ -249,7 +249,6 @@ export const placeholderNetwork: NetworkSettingsView = {
     maintenance: false,
     motd: "<gray>A Minecraft network",
     maintenanceMotd: "<gray>A Minecraft network",
-    versionName: "OgCloud",
     maintenanceVersionName: "Maintenance",
     maxPlayers: 500,
     defaultGroupId: "lobby",

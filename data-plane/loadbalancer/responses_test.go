@@ -19,7 +19,6 @@ var network = &eventsv1.NetworkSettingsUpdated{
 		MotdLegacy:                   "§6Welcome",
 		MaintenanceMotdJson:          `{"text":"","extra":[{"text":"Maintenance","color":"red"}]}`,
 		MaintenanceMotdLegacy:        "§cMaintenance",
-		VersionNameLegacy:            "OgWars",
 		MaintenanceVersionNameLegacy: "§4Closed",
 	},
 }
@@ -34,20 +33,20 @@ func TestStatusShowsTheNetworkOrWhyAClientCannotJoin(t *testing.T) {
 	}{
 		{
 			"open, 1.16 or newer", network, 777,
-			`{"version":{"name":"OgWars","protocol":777},"players":{"max":500,"online":42},` +
+			`{"version":{"name":"1.8.8-26.3","protocol":777},"players":{"max":500,"online":42},` +
 				`"description":{"text":"","extra":[{"text":"Welcome","color":"#ff8800"}]}}`,
 		},
 		{
 			"open, before 1.16", network, 47,
-			`{"version":{"name":"OgWars","protocol":47},"players":{"max":500,"online":42},"description":{"text":"§6Welcome"}}`,
+			`{"version":{"name":"1.8.8-26.3","protocol":47},"players":{"max":500,"online":42},"description":{"text":"§6Welcome"}}`,
 		},
 		{
 			"1.15.2, the last before hex", network, firstHexProtocol - 1,
-			`{"version":{"name":"OgWars","protocol":734},"players":{"max":500,"online":42},"description":{"text":"§6Welcome"}}`,
+			`{"version":{"name":"1.8.8-26.3","protocol":734},"players":{"max":500,"online":42},"description":{"text":"§6Welcome"}}`,
 		},
 		{
 			"1.16, the first with hex", network, firstHexProtocol,
-			`{"version":{"name":"OgWars","protocol":735},"players":{"max":500,"online":42},` +
+			`{"version":{"name":"1.8.8-26.3","protocol":735},"players":{"max":500,"online":42},` +
 				`"description":{"text":"","extra":[{"text":"Welcome","color":"#ff8800"}]}}`,
 		},
 		{
@@ -70,7 +69,7 @@ func TestStatusShowsTheNetworkOrWhyAClientCannotJoin(t *testing.T) {
 		},
 		{
 			"nothing rendered yet", &eventsv1.NetworkSettingsUpdated{MaxPlayers: 5}, 777,
-			`{"version":{"name":"","protocol":777},"players":{"max":5,"online":42},"description":{"text":""}}`,
+			`{"version":{"name":"1.8.8-26.3","protocol":777},"players":{"max":5,"online":42},"description":{"text":""}}`,
 		},
 	}
 	for _, tt := range tests {
