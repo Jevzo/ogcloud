@@ -20,7 +20,7 @@ class RichTextMigrationTest {
                 .sql(
                     """
                     update network_settings set tablist_header = '&7%onlinePlayers%/%maxPlayers% &cI <3 {you}',
-                        tablist_footer = '%ping% ms on %server%', version_name = 'a\b', motd = '&l<reset>&cX',
+                        tablist_footer = '%ping% ms on %server%', maintenance_version_name = 'a\b', motd = '&l<reset>&cX',
                         maintenance_motd = '&L&R', maintenance_kick_message = '&c&r&cX'
                     """.trimIndent(),
                 ).update()
@@ -53,7 +53,8 @@ class RichTextMigrationTest {
             jdbc
                 .sql(
                     """
-                    select motd, maintenance_motd, maintenance_kick_message, tablist_header, tablist_footer, version_name
+                    select motd, maintenance_motd, maintenance_kick_message, tablist_header, tablist_footer,
+                        maintenance_version_name
                     from network_settings
                     """.trimIndent(),
                 ).query { row, _ -> (1..6).map(row::getString) }
@@ -93,7 +94,6 @@ class RichTextMigrationTest {
                     mapOf(
                         "motd" to TextField.MOTD,
                         "maintenance_motd" to TextField.MAINTENANCE_MOTD,
-                        "version_name" to TextField.VERSION_NAME,
                         "maintenance_version_name" to TextField.MAINTENANCE_VERSION_NAME,
                         "tablist_header" to TextField.TABLIST_HEADER,
                         "tablist_footer" to TextField.TABLIST_FOOTER,

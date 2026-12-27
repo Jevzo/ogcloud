@@ -4,6 +4,9 @@
 provider "registry.terraform.io/hetznercloud/hcloud" {
   version = "1.72.0"
   hashes = [
+    "h1:3Zyx6KfTJu8bXz0dHSGyxmr+AfAeRzm6lCwtYO19iKI=",
+    "h1:tL9S3COYAtdZax+wCye0GVXzzJIet9NCiVlh4XJECDU=",
+    "h1:vHc7zbEuYED/QAikWNhNFeZ+n+37UZLZfepTNLGqot0=",
     "h1:y5zd9R7tWRPWWkjKY/niIWWuoWKueHvP471t9SacnyQ=",
     "zh:092d8ae79c4236bcb901dfe3f8c3e13cbdfaddf3bce5117460d454dac2e05514",
     "zh:156741cb9568fde7be99f9afd30eb0f9f45084d9b3e1e57b6438c4ee5cff8cfb",

@@ -18,7 +18,6 @@ data class NetworkSettings(
     val maintenance: Boolean,
     val motd: String,
     val maintenanceMotd: String,
-    val versionName: String,
     val maintenanceVersionName: String,
     val maxPlayers: Int,
     val defaultGroupId: GroupId,
@@ -45,7 +44,6 @@ data class NetworkSettings(
         requireTexts(
             FieldText("motd", TextField.MOTD, motd),
             FieldText("maintenanceMotd", TextField.MAINTENANCE_MOTD, maintenanceMotd),
-            FieldText("versionName", TextField.VERSION_NAME, versionName),
             FieldText("maintenanceVersionName", TextField.MAINTENANCE_VERSION_NAME, maintenanceVersionName),
             FieldText("tablistHeader", TextField.TABLIST_HEADER, tablistHeader),
             FieldText("tablistFooter", TextField.TABLIST_FOOTER, tablistFooter),

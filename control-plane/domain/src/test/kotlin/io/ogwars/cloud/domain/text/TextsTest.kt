@@ -46,7 +46,7 @@ class TextsTest {
         textBlock = """
         motd                   | {server}      | false
         maintenanceMotd        | <red>Closed   | true
-        versionName            | {ping}        | false
+        maintenanceVersionName | {ping}        | false
         maintenanceVersionName | §cOld         | false
         tablistHeader          | {ping}        | true
         tablistFooter          | {ping}        | true
@@ -63,7 +63,6 @@ class TextsTest {
             when (label) {
                 "motd" -> networkSettings(motd = text)
                 "maintenanceMotd" -> networkSettings(maintenanceMotd = text)
-                "versionName" -> networkSettings(versionName = text)
                 "maintenanceVersionName" -> networkSettings(maintenanceVersionName = text)
                 "tablistHeader" -> networkSettings(tablistHeader = text)
                 "tablistFooter" -> networkSettings(tablistFooter = text)

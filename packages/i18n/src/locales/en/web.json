@@ -646,8 +646,7 @@
       "tablist": "Tablist",
       "tablistEnabled": "Show OgCloud's tablist",
       "tablistEnabledHint": "Off, the servers keep their own tablists.",
-      "versionName": "Version name",
-      "versionNameHint": "What clients see when their version is not supported."
+      "versionName": "Version name"
     },
     "look": {
       "maintenance": "In maintenance",

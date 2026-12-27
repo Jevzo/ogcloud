@@ -1310,6 +1310,7 @@ type AdminRequest struct {
 	//	*AdminRequest_GroupMaintenance
 	//	*AdminRequest_NetworkMaintenance
 	//	*AdminRequest_Rank
+	//	*AdminRequest_Transfer
 	Change        isAdminRequest_Change `protobuf_oneof:"change"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1393,6 +1394,15 @@ func (x *AdminRequest) GetRank() *RankChange {
 	return nil
 }
 
+func (x *AdminRequest) GetTransfer() *v1.TransferRequested {
+	if x != nil {
+		if x, ok := x.Change.(*AdminRequest_Transfer); ok {
+			return x.Transfer
+		}
+	}
+	return nil
+}
+
 type isAdminRequest_Change interface {
 	isAdminRequest_Change()
 }
@@ -1409,11 +1419,18 @@ type AdminRequest_Rank struct {
 	Rank *RankChange `protobuf:"bytes,5,opt,name=rank,proto3,oneof"`
 }
 
+type AdminRequest_Transfer struct {
+	// One player's move, needs ogcloud.admin.player. The proxies carry it out; the API only records it (D-0352).
+	Transfer *v1.TransferRequested `protobuf:"bytes,6,opt,name=transfer,proto3,oneof"`
+}
+
 func (*AdminRequest_GroupMaintenance) isAdminRequest_Change() {}
 
 func (*AdminRequest_NetworkMaintenance) isAdminRequest_Change() {}
 
 func (*AdminRequest_Rank) isAdminRequest_Change() {}
+
+func (*AdminRequest_Transfer) isAdminRequest_Change() {}
 
 // The gateway's answer to one AdminRequest. Accepted means published; the API may still refuse it.
 type AdminRequestResult struct {
@@ -2037,14 +2054,15 @@ const file_ogcloud_node_v1_session_proto_rawDesc = "" +
 	"\x06create\x18\x02 \x01(\v2\x14.ogcloud.node.v1.NpcH\x00R\x06create\x123\n" +
 	"\x06update\x18\x03 \x01(\v2\x19.ogcloud.node.v1.NpcPatchH\x00R\x06update\x12$\n" +
 	"\rdelete_npc_id\x18\x04 \x01(\tH\x00R\vdeleteNpcIdB\b\n" +
-	"\x06change\"\xce\x02\n" +
+	"\x06change\"\x92\x03\n" +
 	"\fAdminRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12,\n" +
 	"\x12acting_player_uuid\x18\x02 \x01(\tR\x10actingPlayerUuid\x12V\n" +
 	"\x11group_maintenance\x18\x03 \x01(\v2'.ogcloud.node.v1.GroupMaintenanceChangeH\x00R\x10groupMaintenance\x12\\\n" +
 	"\x13network_maintenance\x18\x04 \x01(\v2).ogcloud.node.v1.NetworkMaintenanceChangeH\x00R\x12networkMaintenance\x121\n" +
-	"\x04rank\x18\x05 \x01(\v2\x1b.ogcloud.node.v1.RankChangeH\x00R\x04rankB\b\n" +
+	"\x04rank\x18\x05 \x01(\v2\x1b.ogcloud.node.v1.RankChangeH\x00R\x04rank\x12B\n" +
+	"\btransfer\x18\x06 \x01(\v2$.ogcloud.events.v1.TransferRequestedH\x00R\btransferB\b\n" +
 	"\x06change\"I\n" +
 	"\x12AdminRequestResult\x12\x1d\n" +
 	"\n" +
@@ -2228,38 +2246,39 @@ var file_ogcloud_node_v1_session_proto_depIdxs = []int32{
 	41, // 39: ogcloud.node.v1.AdminRequest.group_maintenance:type_name -> ogcloud.node.v1.GroupMaintenanceChange
 	42, // 40: ogcloud.node.v1.AdminRequest.network_maintenance:type_name -> ogcloud.node.v1.NetworkMaintenanceChange
 	43, // 41: ogcloud.node.v1.AdminRequest.rank:type_name -> ogcloud.node.v1.RankChange
-	22, // 42: ogcloud.node.v1.Delivery.transfer:type_name -> ogcloud.events.v1.TransferRequested
-	37, // 43: ogcloud.node.v1.Delivery.command:type_name -> ogcloud.events.v1.NodeCommand
-	44, // 44: ogcloud.node.v1.Delivery.link_code:type_name -> ogcloud.events.v1.LinkCodeIssued
-	36, // 45: ogcloud.node.v1.Delivery.push_template:type_name -> ogcloud.events.v1.PushTemplate
-	45, // 46: ogcloud.node.v1.ResolveLoginResponse.profile:type_name -> ogcloud.node.v1.PlayerProfile
-	1,  // 47: ogcloud.node.v1.GatewayService.Session:input_type -> ogcloud.node.v1.SessionRequest
-	20, // 48: ogcloud.node.v1.GatewayService.ResolveLogin:input_type -> ogcloud.node.v1.ResolveLoginRequest
-	46, // 49: ogcloud.node.v1.GatewayService.GetServer:input_type -> ogcloud.node.v1.GetServerRequest
-	47, // 50: ogcloud.node.v1.GatewayService.ListServers:input_type -> ogcloud.node.v1.ListServersRequest
-	48, // 51: ogcloud.node.v1.GatewayService.FindPlayer:input_type -> ogcloud.node.v1.FindPlayerRequest
-	49, // 52: ogcloud.node.v1.GatewayService.GetPlayerProfile:input_type -> ogcloud.node.v1.GetPlayerProfileRequest
-	50, // 53: ogcloud.node.v1.GatewayService.GetPermissionGroup:input_type -> ogcloud.node.v1.GetPermissionGroupRequest
-	51, // 54: ogcloud.node.v1.GatewayService.ListNpcs:input_type -> ogcloud.node.v1.ListNpcsRequest
-	52, // 55: ogcloud.node.v1.GatewayService.ListGroups:input_type -> ogcloud.node.v1.ListGroupsRequest
-	53, // 56: ogcloud.node.v1.GatewayService.ListPermissionGroups:input_type -> ogcloud.node.v1.ListPermissionGroupsRequest
-	54, // 57: ogcloud.node.v1.GatewayService.ListPlayers:input_type -> ogcloud.node.v1.ListPlayersRequest
-	2,  // 58: ogcloud.node.v1.GatewayService.Session:output_type -> ogcloud.node.v1.SessionResponse
-	21, // 59: ogcloud.node.v1.GatewayService.ResolveLogin:output_type -> ogcloud.node.v1.ResolveLoginResponse
-	55, // 60: ogcloud.node.v1.GatewayService.GetServer:output_type -> ogcloud.node.v1.GetServerResponse
-	56, // 61: ogcloud.node.v1.GatewayService.ListServers:output_type -> ogcloud.node.v1.ListServersResponse
-	57, // 62: ogcloud.node.v1.GatewayService.FindPlayer:output_type -> ogcloud.node.v1.FindPlayerResponse
-	58, // 63: ogcloud.node.v1.GatewayService.GetPlayerProfile:output_type -> ogcloud.node.v1.GetPlayerProfileResponse
-	59, // 64: ogcloud.node.v1.GatewayService.GetPermissionGroup:output_type -> ogcloud.node.v1.GetPermissionGroupResponse
-	60, // 65: ogcloud.node.v1.GatewayService.ListNpcs:output_type -> ogcloud.node.v1.ListNpcsResponse
-	61, // 66: ogcloud.node.v1.GatewayService.ListGroups:output_type -> ogcloud.node.v1.ListGroupsResponse
-	62, // 67: ogcloud.node.v1.GatewayService.ListPermissionGroups:output_type -> ogcloud.node.v1.ListPermissionGroupsResponse
-	63, // 68: ogcloud.node.v1.GatewayService.ListPlayers:output_type -> ogcloud.node.v1.ListPlayersResponse
-	58, // [58:69] is the sub-list for method output_type
-	47, // [47:58] is the sub-list for method input_type
-	47, // [47:47] is the sub-list for extension type_name
-	47, // [47:47] is the sub-list for extension extendee
-	0,  // [0:47] is the sub-list for field type_name
+	22, // 42: ogcloud.node.v1.AdminRequest.transfer:type_name -> ogcloud.events.v1.TransferRequested
+	22, // 43: ogcloud.node.v1.Delivery.transfer:type_name -> ogcloud.events.v1.TransferRequested
+	37, // 44: ogcloud.node.v1.Delivery.command:type_name -> ogcloud.events.v1.NodeCommand
+	44, // 45: ogcloud.node.v1.Delivery.link_code:type_name -> ogcloud.events.v1.LinkCodeIssued
+	36, // 46: ogcloud.node.v1.Delivery.push_template:type_name -> ogcloud.events.v1.PushTemplate
+	45, // 47: ogcloud.node.v1.ResolveLoginResponse.profile:type_name -> ogcloud.node.v1.PlayerProfile
+	1,  // 48: ogcloud.node.v1.GatewayService.Session:input_type -> ogcloud.node.v1.SessionRequest
+	20, // 49: ogcloud.node.v1.GatewayService.ResolveLogin:input_type -> ogcloud.node.v1.ResolveLoginRequest
+	46, // 50: ogcloud.node.v1.GatewayService.GetServer:input_type -> ogcloud.node.v1.GetServerRequest
+	47, // 51: ogcloud.node.v1.GatewayService.ListServers:input_type -> ogcloud.node.v1.ListServersRequest
+	48, // 52: ogcloud.node.v1.GatewayService.FindPlayer:input_type -> ogcloud.node.v1.FindPlayerRequest
+	49, // 53: ogcloud.node.v1.GatewayService.GetPlayerProfile:input_type -> ogcloud.node.v1.GetPlayerProfileRequest
+	50, // 54: ogcloud.node.v1.GatewayService.GetPermissionGroup:input_type -> ogcloud.node.v1.GetPermissionGroupRequest
+	51, // 55: ogcloud.node.v1.GatewayService.ListNpcs:input_type -> ogcloud.node.v1.ListNpcsRequest
+	52, // 56: ogcloud.node.v1.GatewayService.ListGroups:input_type -> ogcloud.node.v1.ListGroupsRequest
+	53, // 57: ogcloud.node.v1.GatewayService.ListPermissionGroups:input_type -> ogcloud.node.v1.ListPermissionGroupsRequest
+	54, // 58: ogcloud.node.v1.GatewayService.ListPlayers:input_type -> ogcloud.node.v1.ListPlayersRequest
+	2,  // 59: ogcloud.node.v1.GatewayService.Session:output_type -> ogcloud.node.v1.SessionResponse
+	21, // 60: ogcloud.node.v1.GatewayService.ResolveLogin:output_type -> ogcloud.node.v1.ResolveLoginResponse
+	55, // 61: ogcloud.node.v1.GatewayService.GetServer:output_type -> ogcloud.node.v1.GetServerResponse
+	56, // 62: ogcloud.node.v1.GatewayService.ListServers:output_type -> ogcloud.node.v1.ListServersResponse
+	57, // 63: ogcloud.node.v1.GatewayService.FindPlayer:output_type -> ogcloud.node.v1.FindPlayerResponse
+	58, // 64: ogcloud.node.v1.GatewayService.GetPlayerProfile:output_type -> ogcloud.node.v1.GetPlayerProfileResponse
+	59, // 65: ogcloud.node.v1.GatewayService.GetPermissionGroup:output_type -> ogcloud.node.v1.GetPermissionGroupResponse
+	60, // 66: ogcloud.node.v1.GatewayService.ListNpcs:output_type -> ogcloud.node.v1.ListNpcsResponse
+	61, // 67: ogcloud.node.v1.GatewayService.ListGroups:output_type -> ogcloud.node.v1.ListGroupsResponse
+	62, // 68: ogcloud.node.v1.GatewayService.ListPermissionGroups:output_type -> ogcloud.node.v1.ListPermissionGroupsResponse
+	63, // 69: ogcloud.node.v1.GatewayService.ListPlayers:output_type -> ogcloud.node.v1.ListPlayersResponse
+	59, // [59:70] is the sub-list for method output_type
+	48, // [48:59] is the sub-list for method input_type
+	48, // [48:48] is the sub-list for extension type_name
+	48, // [48:48] is the sub-list for extension extendee
+	0,  // [0:48] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_node_v1_session_proto_init() }
@@ -2313,6 +2332,7 @@ func file_ogcloud_node_v1_session_proto_init() {
 		(*AdminRequest_GroupMaintenance)(nil),
 		(*AdminRequest_NetworkMaintenance)(nil),
 		(*AdminRequest_Rank)(nil),
+		(*AdminRequest_Transfer)(nil),
 	}
 	file_ogcloud_node_v1_session_proto_msgTypes[17].OneofWrappers = []any{
 		(*Delivery_Transfer)(nil),

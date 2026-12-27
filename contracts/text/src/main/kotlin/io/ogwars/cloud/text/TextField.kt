@@ -10,7 +10,7 @@ enum class TextField(
     val collapsesOnLegacy: Boolean = false,
     /** The legacy characters 1.8 shows of it, codes included. */
     val legacyMaxLength: Int = Int.MAX_VALUE,
-    /** Every client sees it as legacy text, as the server list's version name, a plain string. */
+    /** Every client sees it as legacy text, as maintenance's version name in the server list, a plain string. */
     val legacyOnly: Boolean = false,
     /** The most characters it may take as chat-component JSON, where every colour change adds some 40. */
     private val maxJsonLength: Int = Int.MAX_VALUE,
@@ -26,7 +26,6 @@ enum class TextField(
     NAME_FORMAT(mapOf(Placeholders.NAME to "Steve"), required = setOf(Placeholders.NAME)),
     MOTD(maxJsonLength = SERVER_LIST_JSON),
     MAINTENANCE_MOTD(maxJsonLength = SERVER_LIST_JSON),
-    VERSION_NAME(legacyOnly = true),
     MAINTENANCE_VERSION_NAME(legacyOnly = true),
     TABLIST_HEADER(TABLIST_SAMPLES),
     TABLIST_FOOTER(TABLIST_SAMPLES),

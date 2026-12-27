@@ -295,7 +295,6 @@ type NetworkSettingsUpdated struct {
 	Version                 uint64           `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
 	Maintenance             bool             `protobuf:"varint,2,opt,name=maintenance,proto3" json:"maintenance,omitempty"`
 	Motd                    string           `protobuf:"bytes,3,opt,name=motd,proto3" json:"motd,omitempty"`
-	VersionName             string           `protobuf:"bytes,5,opt,name=version_name,json=versionName,proto3" json:"version_name,omitempty"`
 	MaxPlayers              uint32           `protobuf:"varint,7,opt,name=max_players,json=maxPlayers,proto3" json:"max_players,omitempty"`
 	DefaultGroupId          string           `protobuf:"bytes,8,opt,name=default_group_id,json=defaultGroupId,proto3" json:"default_group_id,omitempty"`
 	RoutingStrategy         RoutingStrategy  `protobuf:"varint,9,opt,name=routing_strategy,json=routingStrategy,proto3,enum=ogcloud.events.v1.RoutingStrategy" json:"routing_strategy,omitempty"`
@@ -356,13 +355,6 @@ func (x *NetworkSettingsUpdated) GetMaintenance() bool {
 func (x *NetworkSettingsUpdated) GetMotd() string {
 	if x != nil {
 		return x.Motd
-	}
-	return ""
-}
-
-func (x *NetworkSettingsUpdated) GetVersionName() string {
-	if x != nil {
-		return x.VersionName
 	}
 	return ""
 }
@@ -431,14 +423,13 @@ func (x *NetworkSettingsUpdated) GetServerList() *ServerListTexts {
 }
 
 // Status-ping texts the controller renders, so the load balancer parses no tags (D-0202): MOTDs as JSON for 1.16+ and
-// as legacy text in nearest named colours for older clients (D-0204); version names, plain strings, always legacy.
+// as legacy text in nearest named colours for older clients (D-0204); the version name, a plain string, always legacy.
 type ServerListTexts struct {
 	state                        protoimpl.MessageState `protogen:"open.v1"`
 	MotdJson                     string                 `protobuf:"bytes,1,opt,name=motd_json,json=motdJson,proto3" json:"motd_json,omitempty"`
 	MotdLegacy                   string                 `protobuf:"bytes,2,opt,name=motd_legacy,json=motdLegacy,proto3" json:"motd_legacy,omitempty"`
 	MaintenanceMotdJson          string                 `protobuf:"bytes,3,opt,name=maintenance_motd_json,json=maintenanceMotdJson,proto3" json:"maintenance_motd_json,omitempty"`
 	MaintenanceMotdLegacy        string                 `protobuf:"bytes,4,opt,name=maintenance_motd_legacy,json=maintenanceMotdLegacy,proto3" json:"maintenance_motd_legacy,omitempty"`
-	VersionNameLegacy            string                 `protobuf:"bytes,5,opt,name=version_name_legacy,json=versionNameLegacy,proto3" json:"version_name_legacy,omitempty"`
 	MaintenanceVersionNameLegacy string                 `protobuf:"bytes,6,opt,name=maintenance_version_name_legacy,json=maintenanceVersionNameLegacy,proto3" json:"maintenance_version_name_legacy,omitempty"`
 	unknownFields                protoimpl.UnknownFields
 	sizeCache                    protoimpl.SizeCache
@@ -498,13 +489,6 @@ func (x *ServerListTexts) GetMaintenanceMotdJson() string {
 func (x *ServerListTexts) GetMaintenanceMotdLegacy() string {
 	if x != nil {
 		return x.MaintenanceMotdLegacy
-	}
-	return ""
-}
-
-func (x *ServerListTexts) GetVersionNameLegacy() string {
-	if x != nil {
-		return x.VersionNameLegacy
 	}
 	return ""
 }
@@ -923,12 +907,11 @@ const file_ogcloud_events_v1_node_proto_rawDesc = "" +
 	"\x10permission_group\x18\x05 \x01(\v2).ogcloud.events.v1.PermissionGroupUpdatedH\x00R\x0fpermissionGroup\x12\\\n" +
 	"\x12player_permissions\x18\x06 \x01(\v2+.ogcloud.events.v1.PlayerPermissionsUpdatedH\x00R\x11playerPermissions\x121\n" +
 	"\x03npc\x18\a \x01(\v2\x1d.ogcloud.events.v1.NpcUpdatedH\x00R\x03npcB\b\n" +
-	"\x06update\"\x8f\x05\n" +
+	"\x06update\"\xf4\x04\n" +
 	"\x16NetworkSettingsUpdated\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x04R\aversion\x12 \n" +
 	"\vmaintenance\x18\x02 \x01(\bR\vmaintenance\x12\x12\n" +
-	"\x04motd\x18\x03 \x01(\tR\x04motd\x12!\n" +
-	"\fversion_name\x18\x05 \x01(\tR\vversionName\x12\x1f\n" +
+	"\x04motd\x18\x03 \x01(\tR\x04motd\x12\x1f\n" +
 	"\vmax_players\x18\a \x01(\rR\n" +
 	"maxPlayers\x12(\n" +
 	"\x10default_group_id\x18\b \x01(\tR\x0edefaultGroupId\x12M\n" +
@@ -940,15 +923,14 @@ const file_ogcloud_events_v1_node_proto_rawDesc = "" +
 	"\x0etablist_footer\x18\r \x01(\tR\rtablistFooter\x128\n" +
 	"\x18maintenance_kick_message\x18\x0e \x01(\tR\x16maintenanceKickMessage\x12C\n" +
 	"\vserver_list\x18\x0f \x01(\v2\".ogcloud.events.v1.ServerListTextsR\n" +
-	"serverListJ\x04\b\x04\x10\x05J\x04\b\x06\x10\aR\x10maintenance_motdR\x18maintenance_version_name\"\xb2\x02\n" +
+	"serverListJ\x04\b\x04\x10\aR\x10maintenance_motdR\fversion_nameR\x18maintenance_version_name\"\x9d\x02\n" +
 	"\x0fServerListTexts\x12\x1b\n" +
 	"\tmotd_json\x18\x01 \x01(\tR\bmotdJson\x12\x1f\n" +
 	"\vmotd_legacy\x18\x02 \x01(\tR\n" +
 	"motdLegacy\x122\n" +
 	"\x15maintenance_motd_json\x18\x03 \x01(\tR\x13maintenanceMotdJson\x126\n" +
-	"\x17maintenance_motd_legacy\x18\x04 \x01(\tR\x15maintenanceMotdLegacy\x12.\n" +
-	"\x13version_name_legacy\x18\x05 \x01(\tR\x11versionNameLegacy\x12E\n" +
-	"\x1fmaintenance_version_name_legacy\x18\x06 \x01(\tR\x1cmaintenanceVersionNameLegacy\"\xbc\x01\n" +
+	"\x17maintenance_motd_legacy\x18\x04 \x01(\tR\x15maintenanceMotdLegacy\x12E\n" +
+	"\x1fmaintenance_version_name_legacy\x18\x06 \x01(\tR\x1cmaintenanceVersionNameLegacyJ\x04\b\x05\x10\x06R\x13version_name_legacy\"\xbc\x01\n" +
 	"\fGroupUpdated\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x04R\aversion\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12;\n" +

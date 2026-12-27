@@ -11,12 +11,12 @@ consumerGroups: [api, controller]
 
 topics:
   # The controller runs every command except push_template, which the gateway holding the
-  # server's template agent delivers (D-0081).
+  # server's template agent delivers (D-0081). The API records what in-game admins asked for (D-0352).
   - name: ogcloud.server.command
     message: ogcloud.events.v1.ServerCommand
     key: server_id
     producers: [api, gateway]
-    consumers: [controller, gateway]
+    consumers: [api, controller, gateway]
     deadLetter: true
 
   - name: ogcloud.server.lifecycle
@@ -52,7 +52,8 @@ topics:
     message: ogcloud.events.v1.NodeCommand
     key: target
     producers: [api, gateway]
-    consumers: [gateway]
+    # The API records what in-game admins ran (D-0352).
+    consumers: [api, gateway]
 
   - name: ogcloud.player.activity
     message: ogcloud.events.v1.PlayerActivity
@@ -92,7 +93,8 @@ topics:
     message: ogcloud.events.v1.TransferRequested
     key: player_uuid or from_server_id
     producers: [api, controller, gateway]
-    consumers: [gateway]
+    # The API records whom in-game admins moved (D-0352).
+    consumers: [api, gateway]
 
   # Link codes expire after minutes; nothing older is worth keeping.
   - name: ogcloud.account.link

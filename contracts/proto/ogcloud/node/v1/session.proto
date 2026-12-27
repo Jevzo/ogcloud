@@ -176,6 +176,8 @@ message AdminRequest {
     GroupMaintenanceChange group_maintenance = 3;
     NetworkMaintenanceChange network_maintenance = 4;
     RankChange rank = 5;
+    // One player's move, needs ogcloud.admin.player. The proxies carry it out; the API only records it (D-0352).
+    ogcloud.events.v1.TransferRequested transfer = 6;
   }
 }
 

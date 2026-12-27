@@ -15,7 +15,7 @@ const (
 	NotPermitted           = "not_permitted"
 	UnknownGroup           = "unknown_group"
 	UnknownPermissionGroup = "unknown_permission_group"
-	// GroupFull A plugin asked for a server of a group that runs its maximum (D-0295).
+	// GroupFull The group runs its maximum of servers (D-0295); an in-game admin may go past it, but for a static group's one.
 	GroupFull   = "group_full"
 	RateLimited = "rate_limited"
 )

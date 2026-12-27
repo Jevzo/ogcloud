@@ -38,7 +38,8 @@ import java.util.concurrent.CompletableFuture
 
 /**
  * The proxy's `/ogcloud` command with every v1 subcommand (D-0132). Reads ask the gateway; gateway-checked changes
- * carry the acting player (D-0115, D-0117, D-0132), so only players run them. Transfers are checked here only.
+ * carry the acting player (D-0115, D-0117, D-0132), so only players run them, but for moves, which the console may ask
+ * for too.
  */
 class ProxyCommands(
     private val messages: Messages,
@@ -353,11 +354,22 @@ class ProxyCommands(
                     group != null -> request.setGroupId(target)
                     else -> return@answer reply(call, Message.TARGET_NOT_FOUND, "target" to target)
                 }
-                sendOrFail(call, SessionRequest.newBuilder().setTransfer(request).build()) {
+                move(call, request) {
                     reply(call, Message.PLAYER_TRANSFERRING, "player" to location.playerName, "target" to target)
                 }
             }
         }
+    }
+
+    /** An admin's move goes out under their name, for the audit log (D-0352); the console has none. */
+    private fun move(
+        call: Invocation,
+        transfer: TransferRequested.Builder,
+        done: () -> Unit,
+    ) = if (call.sender.player == null) {
+        sendOrFail(call, SessionRequest.newBuilder().setTransfer(transfer).build(), done)
+    } else {
+        admin(call, AdminRequest.newBuilder().setTransfer(transfer), done)
     }
 
     private fun networkInfo(call: Invocation) {
@@ -367,7 +379,6 @@ class ProxyCommands(
         reply(call, Message.NETWORK_INFO_MAX_PLAYERS, "max" to settings.maxPlayers)
         reply(call, Message.NETWORK_INFO_DEFAULT_GROUP, "group" to settings.defaultGroupId)
         reply(call, Message.NETWORK_INFO_MOTD, "motd" to texts.parse(settings.motd))
-        reply(call, Message.NETWORK_INFO_VERSION, "version" to texts.parse(settings.versionName))
     }
 
     private fun listPermissionGroups(call: Invocation) =

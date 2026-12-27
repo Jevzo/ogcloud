@@ -35,7 +35,7 @@ const (
 var unsupportedVersionMessage = fmt.Sprintf("Unsupported Minecraft version. Supported versions are %s through %s.",
 	versionOf(runtimeprofiles.MinClientProtocol), versionOf(runtimeprofiles.MaxClientProtocol))
 
-// supportedVersions is the version a status ping shows clients outside the range.
+// supportedVersions is the version a status ping names. Minecraft shows it only to clients outside the range.
 var supportedVersions = versionOf(runtimeprofiles.MinClientProtocol) + "-" + versionOf(runtimeprofiles.MaxClientProtocol)
 
 func versionOf(protocol int) string {
@@ -79,17 +79,17 @@ const firstHexProtocol = 735
 var errEncode = errors.New("encode status")
 
 // status builds the server-list entry from the texts the controller rendered, so no tags are parsed here (D-0202):
-// maintenance texts while in maintenance, the supported range for clients outside it, the network's texts otherwise.
+// maintenance's while in maintenance, the network's otherwise.
 func status(network *eventsv1.NetworkSettingsUpdated, online uint32, clientProtocol int32) (statusResponse, error) {
 	texts := network.GetServerList()
 	motdJSON, motdLegacy := texts.GetMotdJson(), texts.GetMotdLegacy()
-	version := statusVersion{Name: texts.GetVersionNameLegacy(), Protocol: clientProtocol}
+	version := statusVersion{Name: supportedVersions, Protocol: clientProtocol}
 	switch {
 	case network.GetMaintenance():
 		motdJSON, motdLegacy = texts.GetMaintenanceMotdJson(), texts.GetMaintenanceMotdLegacy()
 		version = statusVersion{Name: texts.GetMaintenanceVersionNameLegacy(), Protocol: incompatibleProtocol}
 	case !supported(clientProtocol):
-		version = statusVersion{Name: supportedVersions, Protocol: incompatibleProtocol}
+		version.Protocol = incompatibleProtocol
 	}
 	description, err := descriptionFor(motdJSON, motdLegacy, clientProtocol)
 	if err != nil {

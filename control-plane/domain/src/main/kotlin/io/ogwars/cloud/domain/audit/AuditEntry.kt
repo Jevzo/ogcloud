@@ -28,6 +28,7 @@ data class AuditEntry(
                 "subtitle",
                 "motd",
                 "maintenanceMotd",
+                // Gone since 2.0.0-alpha.15 (D-0353), but entries from before hold it for 90 days.
                 "versionName",
                 "maintenanceVersionName",
                 "maintenanceKickMessage",

@@ -220,7 +220,7 @@ func (s *Service) transfer(ctx context.Context, session *Session, transfer *even
 		// Only the controller moves everyone off a server or proxy (D-0208).
 		s.reject(session, messageTransfer, rejectNodeType)
 		return
-	case !uuidText.MatchString(transfer.GetPlayerUuid()) || !validDestination(transfer):
+	case !validMove(transfer):
 		s.reject(session, messageTransfer, rejectInvalid)
 		return
 	}
@@ -245,8 +245,9 @@ func (s *Service) transfer(ctx context.Context, session *Session, transfer *even
 	s.settleTransfer(ctx, session, transfer, refusal)
 }
 
-func validDestination(transfer *eventsv1.TransferRequested) bool {
-	return transfer.GetDestination() != nil && len(transfer.GetServerId()) <= maxDestinationID &&
+// validMove reports whether a transfer names one player and a destination within bounds.
+func validMove(transfer *eventsv1.TransferRequested) bool {
+	return uuidText.MatchString(transfer.GetPlayerUuid()) && transfer.GetDestination() != nil && len(transfer.GetServerId()) <= maxDestinationID &&
 		len(transfer.GetGroupId()) <= maxDestinationID && utf8.RuneCountInString(transfer.GetKickMessage()) <= maxKickMessage
 }
 
@@ -404,12 +405,17 @@ func nodeCommandKey(command *eventsv1.NodeCommand) (string, bool) {
 	case *eventsv1.NodeCommand_All:
 		return kafkakeys.AllNodes, target.All
 	case *eventsv1.NodeCommand_ServerId:
-		return target.ServerId, target.ServerId != ""
+		return target.ServerId, validTarget(target.ServerId)
 	case *eventsv1.NodeCommand_GroupId:
-		return target.GroupId, target.GroupId != ""
+		return target.GroupId, validTarget(target.GroupId)
 	default:
 		return "", false
 	}
+}
+
+// validTarget reports whether a command names a target, in no more characters than an id has.
+func validTarget(id string) bool {
+	return id != "" && len(id) <= maxDestinationID
 }
 
 func (s *Service) livePublish(ctx context.Context, session *Session, publish *nodev1.LiveChannelPublish) {

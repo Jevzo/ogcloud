@@ -71,7 +71,6 @@ enum class Message(
     NETWORK_INFO_MAX_PLAYERS("network.info.max-players", "max"),
     NETWORK_INFO_DEFAULT_GROUP("network.info.default-group", "group"),
     NETWORK_INFO_MOTD("network.info.motd", "motd"),
-    NETWORK_INFO_VERSION("network.info.version", "version"),
     NETWORK_MAINTENANCE_SET("network.maintenance.set", "status"),
     PERM_GROUP_LIST_EMPTY("perm.group.list.empty"),
     PERM_GROUP_LIST_HEADER("perm.group.list.header", "count"),

@@ -376,6 +376,16 @@ spec:
         operations: [Write, Describe]
       - resource:
           type: topic
+          name: ogcloud.server.command
+          patternType: literal
+        operations: [Read, Describe]
+      - resource:
+          type: topic
+          name: ogcloud.server.command.dlt
+          patternType: literal
+        operations: [Write, Describe]
+      - resource:
+          type: topic
           name: ogcloud.server.lifecycle
           patternType: literal
         operations: [Read, Describe]
@@ -384,6 +394,11 @@ spec:
           name: ogcloud.node.command
           patternType: literal
         operations: [Write, Describe]
+      - resource:
+          type: topic
+          name: ogcloud.node.command
+          patternType: literal
+        operations: [Read, Describe]
       - resource:
           type: topic
           name: ogcloud.player.activity
@@ -419,6 +434,11 @@ spec:
           name: ogcloud.player.transfer
           patternType: literal
         operations: [Write, Describe]
+      - resource:
+          type: topic
+          name: ogcloud.player.transfer
+          patternType: literal
+        operations: [Read, Describe]
       - resource:
           type: topic
           name: ogcloud.account.link

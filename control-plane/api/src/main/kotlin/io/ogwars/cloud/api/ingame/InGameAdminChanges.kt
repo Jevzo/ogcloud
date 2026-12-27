@@ -50,13 +50,13 @@ class InGameAdminChanges(
                     val id = GroupId(change.groupMaintenance.groupId)
                     groups.setMaintenance(actor, id, change.groupMaintenance.enabled)
                     val details = maintenance(change.groupMaintenance.enabled)
-                    trail.record(actor, "PUT $GROUPS_PATH/{id}/maintenance", "groups", id.value, details)
+                    trail.record(change.metadata, "PUT $GROUPS_PATH/{id}/maintenance", "groups", id.value, details)
                 }
 
                 ChangeCase.NETWORK_MAINTENANCE -> {
                     network.setMaintenance(actor, change.networkMaintenance.enabled)
                     trail.record(
-                        actor,
+                        change.metadata,
                         "PUT $NETWORK_PATH/maintenance",
                         "network",
                         "",
@@ -69,7 +69,7 @@ class InGameAdminChanges(
                     val player = UUID.fromString(rank.playerUuid)
                     val duration = if (rank.hasDuration()) rank.duration.toJavaDuration() else null
                     val set = ranks.setRank(actor, player, rank.permissionGroupId, duration)
-                    trail.record(actor, "PUT $RANK_PATH", "players", player.toString(), set.auditDetails())
+                    trail.record(change.metadata, "PUT $RANK_PATH", "players", player.toString(), set.auditDetails())
                 }
 
                 ChangeCase.CHANGE_NOT_SET, null -> {

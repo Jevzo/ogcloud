@@ -2234,8 +2234,6 @@ components:
           type: string
         maintenanceMotd:
           type: string
-        versionName:
-          type: string
         maintenanceVersionName:
           type: string
         maxPlayers:
@@ -2280,7 +2278,6 @@ components:
       - tablistEnabled
       - tablistFooter
       - tablistHeader
-      - versionName
     UpdateNetworkSettingsRequest:
       type: object
       properties:
@@ -2574,7 +2571,6 @@ components:
           - NAME_FORMAT
           - MOTD
           - MAINTENANCE_MOTD
-          - VERSION_NAME
           - MAINTENANCE_VERSION_NAME
           - TABLIST_HEADER
           - TABLIST_FOOTER

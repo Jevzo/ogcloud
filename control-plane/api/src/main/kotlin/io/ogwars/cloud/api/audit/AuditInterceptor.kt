@@ -1,9 +1,12 @@
 package io.ogwars.cloud.api.audit
 
+import io.ogwars.cloud.contracts.events.v1.EventMetadata
+import io.ogwars.cloud.contracts.toInstant
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.audit.AuditEntry
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.store.AuditLogStore
+import io.ogwars.cloud.messaging.actor
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.stereotype.Component
@@ -11,6 +14,8 @@ import org.springframework.web.method.HandlerMethod
 import org.springframework.web.servlet.HandlerInterceptor
 import org.springframework.web.servlet.HandlerMapping
 import java.time.Clock
+import java.time.Instant
+import java.util.UUID
 
 /** Changes the interceptor must not record: nothing changed (a live-update ticket), or the service records it. */
 @Target(AnnotationTarget.FUNCTION)
@@ -35,20 +40,53 @@ class AuditTrail(
         targetType: String,
         targetId: String,
         details: Map<String, String> = emptyMap(),
+    ) = append(ids.next(), clock.instant(), actor, action, targetType, targetId, details)
+
+    /** Records what [event] tells, as of when it happened; its id is the entry's, so told twice it stands once. */
+    fun record(
+        event: EventMetadata,
+        action: String,
+        targetType: String,
+        targetId: String,
+        details: Map<String, String> = emptyMap(),
+    ) = append(
+        UUID.fromString(event.eventId),
+        event.occurredAt.toInstant(),
+        event.actor(),
+        action,
+        targetType,
+        targetId,
+        details,
+    )
+
+    private fun append(
+        id: UUID,
+        at: Instant,
+        actor: Actor,
+        action: String,
+        targetType: String,
+        targetId: String,
+        details: Map<String, String>,
     ) {
         val held = details.mapValues { (_, text) -> storable(text) }
-        audit.append(AuditEntry(ids.next(), clock.instant(), actor, action, targetType, targetId, held))
+        audit.append(AuditEntry(id, at, actor, action, targetType, storable(targetId, MAX_TARGET), held))
     }
 
     // PostgreSQL refuses an entry whose text holds a NUL or half a character, as a cut can leave; none may get lost so.
-    private fun storable(text: String): String {
-        val shown = if (text.length > MAX_DETAIL) text.take(MAX_DETAIL) + CUT else text
+    private fun storable(
+        text: String,
+        most: Int = MAX_DETAIL,
+    ): String {
+        val shown = if (text.length > most) text.take(most) + CUT else text
         return String(shown.replace(NUL, REPLACEMENT).toByteArray())
     }
 
     companion object {
         /** As long as a stored in-game text may be (D-0205). */
         const val MAX_DETAIL = 2_048
+
+        /** Longer than any id; the index over targets takes no long text. */
+        const val MAX_TARGET = 200
         private const val CUT = "\u2026"
         private const val NUL = '\u0000'
         private const val REPLACEMENT = '\uFFFD'

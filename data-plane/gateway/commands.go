@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"errors"
+	"math"
 	"slices"
 	"time"
 
@@ -104,16 +105,20 @@ func (s *Service) authorizeServerCommand(ctx context.Context, session *Session, 
 			return nil, err
 		}
 		// An admin names the target; only the plugin API defaults to its own server.
-		if command.GetRequest() == nil && command.GetServerId() == "" {
-			return nil, errInvalid
+		if command.GetRequest() == nil {
+			if !validTarget(command.GetServerId()) {
+				return nil, errInvalid
+			}
+			return events.Player(player), nil
 		}
-		return events.Player(player), nil
+		// Like the dashboard, past a group's maximum, but for no unknown group and no second server of a static one.
+		return events.Player(player), s.hasRoom(ctx, command.GetRequest().GetGroupId(), mostForAdmins)
 	}
 	if request := command.GetRequest(); request != nil {
 		if !s.requests.Take(session.Peer.ServerID, s.Now()) {
 			return nil, errRateLimited
 		}
-		return actingServer(session), s.hasRoom(ctx, request.GetGroupId())
+		return actingServer(session), s.hasRoom(ctx, request.GetGroupId(), (*nodev1.GroupInfo).GetMaxInstances)
 	}
 	if command.GetServerId() == "" {
 		command.ServerId = session.Peer.ServerID
@@ -129,9 +134,18 @@ func actingServer(session *Session) *eventsv1.Actor {
 	return events.System("server " + session.Peer.ServerID)
 }
 
-// hasRoom refuses a group that runs its maximum already. The controller checks again, since servers asked for at the
-// same moment do not show here yet (D-0295).
-func (s *Service) hasRoom(ctx context.Context, groupID string) error {
+// mostForAdmins is how many servers of a group an in-game admin may have running: as many as they like, but for a static
+// group's one.
+func mostForAdmins(group *nodev1.GroupInfo) uint32 {
+	if group.GetGroupType() == eventsv1.GroupType_GROUP_TYPE_STATIC {
+		return 1
+	}
+	return math.MaxUint32
+}
+
+// hasRoom refuses an unknown group, and one that runs the most servers it may already. The controller checks again,
+// since servers asked for at the same moment do not show here yet (D-0295).
+func (s *Service) hasRoom(ctx context.Context, groupID string, most func(*nodev1.GroupInfo) uint32) error {
 	list := &nodev1.ListGroupsResponse{}
 	if err := s.listModel(ctx, valkeykeys.ReadModelGroupList, list); err != nil {
 		return errUnavailable
@@ -151,7 +165,7 @@ func (s *Service) hasRoom(ctx context.Context, groupID string) error {
 			running++
 		}
 	}
-	if running >= list.GetGroups()[index].GetMaxInstances() {
+	if running >= most(list.GetGroups()[index]) {
 		return errGroupFull
 	}
 	return nil

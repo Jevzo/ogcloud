@@ -22,6 +22,7 @@ class JdbcAuditLogStore(
                 """
                 insert into audit_log (id, occurred_at, actor_type, actor_id, action, target_type, target_id, metadata)
                 values (:id, :at, :actorType, :actorId, :action, :targetType, :targetId, cast(:metadata as jsonb))
+                on conflict (id) do nothing
                 """.trimIndent(),
             ).param("id", entry.id)
             .param("at", entry.occurredAt.toTimestamp())

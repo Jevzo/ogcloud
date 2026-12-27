@@ -10,7 +10,6 @@ export interface NetworkSettingsFields {
   maintenance: boolean;
   motd: string;
   maintenanceMotd: string;
-  versionName: string;
   maintenanceVersionName: string;
   /** @minimum 1 */
   maxPlayers: number;

@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
-import {
-  permissionGroupCreate,
-  permissionGroupDelete,
-  playerTransfer,
-  rankSet,
-} from "@ogcloud/api-client";
+import { playerTransfer } from "@ogcloud/api-client";
 import { expectStatus } from "../api.ts";
 import {
   type BedrockPlayer,
@@ -15,6 +10,7 @@ import {
 import { join, leave, recordComponents } from "../bots.ts";
 import { GROUPS } from "../seed.ts";
 import {
+  giveRank,
   groupOf,
   moveTo,
   onlinePlayer,
@@ -65,47 +61,15 @@ test("a Bedrock player's rank shows to them and to Java players", {
   const java = await join(context.target, playerName("java"));
   t.after(() => leave(java));
   const rank = playerName("rank");
-  expectStatus(
-    await permissionGroupCreate(
-      {
-        id: rank,
-        settings: {
-          name: "Bedrock",
-          weight: 5,
-          defaultGroup: false,
-          display: {
-            chatPrefix: `<gold>[${rank}]</gold> `,
-            chatSuffix: "<gray>:</gray> ",
-            nameFormat: "<gold>{name}</gold>",
-            tabPrefix: "",
-          },
-          permissions: {},
-        },
-      },
-      context.api,
-    ),
-    201,
-    "Creating a rank",
-  );
-  t.after(async () =>
-    expectStatus(
-      await permissionGroupDelete(rank, context.api),
-      204,
-      "Deleting the rank",
-    ),
-  );
-  const online = await eventually(`${bedrock.name} to be online`, () =>
-    onlinePlayer(context.api, bedrock.name),
-  );
-  expectStatus(
-    await rankSet(
-      online.uuid,
-      { permissionGroupId: rank, duration: "-1" },
-      context.api,
-    ),
-    200,
-    "Giving the Bedrock player the rank",
-  );
+  const uuid = await giveRank(t, context.api, bedrock.name, {
+    id: rank,
+    display: {
+      chatPrefix: `<gold>[${rank}]</gold> `,
+      chatSuffix: "<gray>:</gray> ",
+      nameFormat: "<gold>{name}</gold>",
+      tabPrefix: "",
+    },
+  });
 
   // Another scenario may have left a second lobby running, and only players on one server read each other's chat.
   const serverOf = async (name: string) =>
@@ -114,7 +78,7 @@ test("a Bedrock player's rank shows to them and to Java players", {
     serverOf(java.name),
   );
   expectStatus(
-    await playerTransfer(online.uuid, { serverId: server }, context.api),
+    await playerTransfer(uuid, { serverId: server }, context.api),
     202,
     "Moving the Bedrock player to the Java player",
   );

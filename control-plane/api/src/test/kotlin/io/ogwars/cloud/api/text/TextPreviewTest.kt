@@ -93,8 +93,8 @@ class TextPreviewTest(
     }
 
     @Test
-    fun `version names show as every client sees them, in legacy colours`() {
-        val version = preview("<gradient:#ff5555:#5555ff>OgW</gradient>", "VERSION_NAME")
+    fun `maintenance's version name shows as every client sees them, in legacy colours`() {
+        val version = preview("<gradient:#ff5555:#5555ff>OgW</gradient>", "MAINTENANCE_VERSION_NAME")
 
         modern(version) shouldBe legacy(version)
         colours(legacy(version)) shouldBe listOf("O" to "#ff5555", "g" to "#ff55ff", "W" to "#5555ff")
