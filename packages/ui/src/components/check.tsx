@@ -1,4 +1,3 @@
-import { Field } from "@ogcloud/ui";
 import {
   type ComponentProps,
   createContext,
@@ -9,6 +8,7 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { Field } from "./field.tsx";
 
 /** What is missing or wrong in a small form, by its fields' names. */
 export type Problems = Readonly<Record<string, string | undefined>>;

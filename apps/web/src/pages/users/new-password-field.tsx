@@ -1,9 +1,8 @@
-import { Button, Input } from "@ogcloud/ui";
+import { Button, CheckedField, Input } from "@ogcloud/ui";
 import type { TFunction } from "i18next";
 import { Dices } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CheckedField } from "../../check.tsx";
 
 // Letters and digits without look-alikes (0/O, 1/l/I), so a generated password can be read out or typed.
 const ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";

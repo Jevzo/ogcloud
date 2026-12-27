@@ -134,7 +134,13 @@
   :focus-visible {
     outline: 2px solid var(--og-accent);
     outline-offset: 2px;
-    /* Dark mode's glow around the ring; elements with a shadow of their own carry it through Tailwind's slot. */
+  }
+
+  /*
+   * Dark mode's glow around that ring, for whatever has it; elements with a shadow of their own carry it through
+   * Tailwind's slot.
+   */
+  :focus-visible:not(.outline-none) {
     --tw-ring-offset-shadow: var(--og-shadow-glow);
     box-shadow: var(--og-shadow-glow);
   }

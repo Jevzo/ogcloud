@@ -60,6 +60,12 @@
       "semanticCommitScope": "ts"
     },
     {
+      "description": "The desktop app's crates (D-0315); its lock file and Cargo.toml move together",
+      "matchManagers": ["cargo"],
+      "semanticCommitScope": "desktop",
+      "rangeStrategy": "bump"
+    },
+    {
       "matchManagers": ["mise"],
       "semanticCommitScope": "tools"
     },

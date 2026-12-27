@@ -110,11 +110,15 @@ class SecurityConfiguration {
                 server.tokenGenerator(tokens)
                 server.oidc { oidc ->
                     oidc.providerConfigurationEndpoint { endpoint ->
-                        endpoint.providerConfigurationCustomizer { it.claims(::withoutUnusedEndpoints) }
+                        endpoint.providerConfigurationCustomizer { it.claims(::describeWhatIsServed) }
                     }
                 }
                 server.authorizationServerMetadataEndpoint { endpoint ->
-                    endpoint.authorizationServerMetadataCustomizer { it.claims(::withoutUnusedEndpoints) }
+                    endpoint.authorizationServerMetadataCustomizer { it.claims(::describeWhatIsServed) }
+                }
+                server.authorizationEndpoint { endpoint ->
+                    val answers = AuthorizationAnswers(checkNotNull(settings.issuer) { "The server needs an issuer" })
+                    endpoint.authorizationResponseHandler(answers).errorResponseHandler(answers)
                 }
                 server.tokenEndpoint { endpoint ->
                     endpoint.authenticationProviders { providers ->
@@ -221,8 +225,9 @@ class SecurityConfiguration {
             .also { chain -> finishPasskeySignIns(chain, resumed, dependencies) }
     }
 
-    private fun withoutUnusedEndpoints(claims: MutableMap<String, Any>) {
+    private fun describeWhatIsServed(claims: MutableMap<String, Any>) {
         claims.keys.removeAll { name -> UNUSED_ENDPOINTS.any(name::startsWith) }
+        claims[AuthorizationAnswers.ISSUER_SUPPORTED] = true
     }
 
     /** Spring's passkey sign-in looks for the resumed request in the session, whatever the chain uses. */

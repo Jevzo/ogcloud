@@ -1,10 +1,7 @@
 import "../styles.css";
 import { loginState, mfaSetup } from "@ogcloud/api-client";
 import { createI18n } from "@ogcloud/i18n";
-import { UiProvider } from "@ogcloud/ui";
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import { I18nextProvider } from "react-i18next";
+import { renderApp } from "@ogcloud/ui";
 import { applyPreferences, readPreferences } from "../preferences.ts";
 import { LoginApp, type LoginSource } from "./login-app.tsx";
 
@@ -20,20 +17,9 @@ async function sourceFor(): Promise<LoginSource> {
   return mockLoginSource(new URLSearchParams(window.location.search));
 }
 
-async function start(container: HTMLElement) {
+async function start() {
   applyPreferences(readPreferences());
-  const source = await sourceFor();
-  createRoot(container).render(
-    <StrictMode>
-      <I18nextProvider i18n={createI18n()}>
-        <UiProvider>
-          <LoginApp source={source} />
-        </UiProvider>
-      </I18nextProvider>
-    </StrictMode>,
-  );
+  renderApp(createI18n(), <LoginApp source={await sourceFor()} />);
 }
 
-const container = document.getElementById("root");
-if (container === null) throw new Error("index.html has no #root");
-void start(container);
+void start();

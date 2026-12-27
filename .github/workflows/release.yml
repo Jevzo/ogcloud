@@ -15,7 +15,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Keeps the release PR current; merging it tags the release with the one platform version (D-0029, D-0193).
+  # Keeps the release PR current; merging it tags the one platform version (D-0029, D-0193) and drafts its release, which
+  # the publish workflow makes public (D-0346).
   release-please:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -38,7 +39,8 @@ jobs:
     needs: release-please
     if: needs.release-please.outputs.created == 'true'
     permissions:
-      contents: read
+      # Only its last job writes: the desktop app's packages into the release, and the branch that installed apps read.
+      contents: write
       packages: write
       id-token: write
     uses: ./.github/workflows/publish.yml
@@ -46,6 +48,8 @@ jobs:
       version: ${{ needs.release-please.outputs.version }}
       sha: ${{ needs.release-please.outputs.sha }}
     secrets:
+      DESKTOP_SIGNING_KEY: ${{ secrets.DESKTOP_SIGNING_KEY }}
+      DESKTOP_SIGNING_KEY_PASSWORD: ${{ secrets.DESKTOP_SIGNING_KEY_PASSWORD }}
       MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
       MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
       SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
@@ -53,14 +57,17 @@ jobs:
 
   dry-run:
     if: github.event_name == 'workflow_dispatch'
+    # What the publish workflow's jobs ask for, the ones a dry run skips included.
     permissions:
-      contents: read
+      contents: write
       packages: write
       id-token: write
     uses: ./.github/workflows/publish.yml
     with:
       version: ""
     secrets:
+      DESKTOP_SIGNING_KEY: ${{ secrets.DESKTOP_SIGNING_KEY }}
+      DESKTOP_SIGNING_KEY_PASSWORD: ${{ secrets.DESKTOP_SIGNING_KEY_PASSWORD }}
       MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
       MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
       SIGNING_KEY: ${{ secrets.SIGNING_KEY }}

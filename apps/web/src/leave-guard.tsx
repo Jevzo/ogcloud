@@ -1,6 +1,6 @@
 import { ConfirmDialog } from "@ogcloud/ui";
 import { useBlocker } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface LeaveGuardProps {
   /** Asked as somebody is about to leave, so it may read a ref. */
@@ -10,7 +10,10 @@ interface LeaveGuardProps {
   confirmLabel: string;
 }
 
-/** Asks before leaving a page that would lose something; closing the tab gets the browser's own question. */
+/**
+ * Asks before leaving a page that would lose something. Closing the tab gets the browser's own question; the desktop
+ * app's windows have none, so there this asks as well.
+ */
 export function LeaveGuard({
   when,
   title,
@@ -22,15 +25,31 @@ export function LeaveGuard({
     enableBeforeUnload: when,
     withResolver: true,
   });
+  const [closing, setClosing] = useState(false);
+  useEffect(
+    () =>
+      window.ogcloudDesktop?.guardClose(() => {
+        const keepsOpen = when();
+        setClosing(keepsOpen);
+        return keepsOpen;
+      }),
+    [when],
+  );
+  const stay = () => {
+    setClosing(false);
+    blocker.reset?.();
+  };
   return (
     <ConfirmDialog
-      open={blocker.status === "blocked"}
-      onOpenChange={(open) => (open ? undefined : blocker.reset?.())}
+      open={closing || blocker.status === "blocked"}
+      onOpenChange={(open) => (open ? undefined : stay())}
       title={title}
       description={description}
       confirmLabel={confirmLabel}
       danger
-      onConfirm={() => blocker.proceed?.()}
+      onConfirm={() =>
+        closing ? window.ogcloudDesktop?.close() : blocker.proceed?.()
+      }
     />
   );
 }

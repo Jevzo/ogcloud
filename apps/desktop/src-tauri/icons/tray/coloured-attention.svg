@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44">
+<g fill="#171612">
+<circle cx="22" cy="17.5" r="12"/>
+<circle cx="11" cy="21" r="8"/>
+<circle cx="33" cy="21" r="8"/>
+<circle cx="8.6" cy="27.6" r="8.4"/>
+<circle cx="35.4" cy="27.6" r="8.4"/>
+<circle cx="16" cy="31.2" r="7"/>
+<circle cx="28" cy="31.2" r="7"/>
+<circle cx="22" cy="31.4" r="7.800000000000001"/>
+<rect x="7.6" y="19" width="28.8" height="14"/>
+</g>
+<g fill="#fff">
+<circle cx="22" cy="17.5" r="9.6"/>
+<circle cx="11" cy="21" r="5.6"/>
+<circle cx="33" cy="21" r="5.6"/>
+<circle cx="8.6" cy="27.6" r="6"/>
+<circle cx="35.4" cy="27.6" r="6"/>
+<circle cx="16" cy="31.2" r="4.6"/>
+<circle cx="28" cy="31.2" r="4.6"/>
+<circle cx="22" cy="31.4" r="5.4"/>
+<rect x="10" y="19" width="24" height="14"/>
+</g>
+<g fill="#171612" stroke="#171612">
+<path stroke="none" d="M12.2 16.6 20.4 20.6 Q19.6 24.4 16.2 24 Q12.4 23.2 12.2 16.6Z"/>
+<path stroke="none" d="M31.8 16.6 23.6 20.6 Q24.4 24.4 27.8 24 Q31.6 23.2 31.8 16.6Z"/>
+<path d="M5 30.2 Q22 24.6 39 30.2" fill="none" stroke-width="2.2"/>
+</g>
+<g fill="#171612">
+<circle cx="35.2" cy="10" r="8.4"/>
+</g>
+<g fill="#f0b849">
+<circle cx="35.2" cy="10" r="6.2"/>
+</g>
+</svg>

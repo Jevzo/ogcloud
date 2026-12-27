@@ -25,6 +25,8 @@ cosign = "3.1.6"
 protoc-gen-go = "1.36.12"
 protoc-gen-go-grpc = "1.6.2"
 "go:golang.org/x/vuln/cmd/govulncheck" = "1.9.0"
+# The desktop app's core (D-0314).
+rust = { version = "1.101.0", profile = "minimal", components = "clippy,rustfmt" }
 
 [vars]
 # What minikube runs and the chart is validated against: the minor of the k3s in testing/images.properties.
@@ -33,7 +35,7 @@ kubernetes = "1.37.0"
 # Each ecosystem has its own check, fmt, build and test tasks; `check` aggregates them through `depends`.
 [tasks.check]
 description = "Run every quality gate: lint, format check, tests, secret scan"
-depends = ["check:secrets", "check:jvm", "check:go", "check:ts", "check:chart", "check:shell", "check:duplication", "check:text", "check:proto", "check:terraform", "check:generated", "check:vulns", "check:actions", "check:commits"]
+depends = ["check:secrets", "check:jvm", "check:go", "check:ts", "check:desktop", "check:chart", "check:shell", "check:duplication", "check:text", "check:proto", "check:terraform", "check:generated", "check:vulns", "check:actions", "check:commits"]
 
 [tasks."check:secrets"]
 description = "Scan the working tree and git history for committed secrets"
@@ -349,8 +351,27 @@ run = ["pnpm --filter @ogcloud/web exec playwright install chromium", "pnpm --fi
 description = "Format and fix TypeScript, JavaScript and JSON"
 run = "pnpm exec biome check --write"
 
+[tasks."build:desktop-pages"]
+description = "Build the desktop app's own pages, which its Rust code embeds, into apps/desktop/dist"
+run = ["pnpm install --frozen-lockfile", "pnpm --filter @ogcloud/desktop run build:pages"]
+
+[tasks."check:desktop"]
+description = "Rust format check, clippy with warnings as errors, and the desktop app's tests"
+depends = ["build:desktop-pages"]
+dir = "{{config_root}}/apps/desktop/src-tauri"
+run = [
+  "cargo fmt --check",
+  "cargo clippy --locked --all-targets -- --deny warnings",
+  "cargo test --locked",
+]
+
+[tasks."fmt:desktop"]
+description = "Format the desktop app's Rust sources"
+dir = "{{config_root}}/apps/desktop/src-tauri"
+run = "cargo fmt"
+
 [tasks."check:duplication"]
-description = "Duplicate-code check across Kotlin, Go and TypeScript (AGENTS.md §15)"
+description = "Duplicate-code check across Kotlin, Go, Rust and TypeScript (AGENTS.md §15)"
 run = "pnpm exec jscpd ."
 
 [tasks."check:text"]
@@ -386,11 +407,19 @@ fi
 
 [tasks.gen]
 description = "Regenerate every generated source from contracts/"
-depends = ["gen:proto", "gen:profiles", "gen:topics", "gen:livestate", "gen:pod-labels", "gen:permission-nodes", "gen:kafka-keys", "gen:template-objects", "gen:pod-env", "gen:live-channels", "gen:node-errors", "gen:player-names", "gen:session-keepalive", "gen:save-hold", "gen:api-client", "gen:tokens"]
+depends = ["gen:proto", "gen:profiles", "gen:topics", "gen:livestate", "gen:pod-labels", "gen:permission-nodes", "gen:kafka-keys", "gen:template-objects", "gen:pod-env", "gen:live-channels", "gen:node-errors", "gen:player-names", "gen:session-keepalive", "gen:save-hold", "gen:api-client", "gen:desktop-api", "gen:tokens"]
 
 [tasks."gen:api-client"]
 description = "Generate the TypeScript API client from contracts/openapi/openapi.yaml (D-0163)"
 run = "pnpm --filter @ogcloud/api-client run generate"
+
+[tasks."gen:desktop-api"]
+description = "Cut what the desktop app reads of the API's answers out of contracts/openapi/openapi.yaml"
+run = """
+go run ./data-plane/pkg/cmd/codegen schemas -in contracts/openapi/openapi.yaml -out apps/desktop/src-tauri/contract.gen.json \
+  OverviewView:playersOnline,maxPlayers,maintenance,serversByState,problems ProblemView:kind Ticket:ticket \
+  JobEvent:state,message AlertEvent:subjectId,kind,attributes
+"""
 
 [tasks."gen:tokens"]
 description = "Generate the design tokens' stylesheet from packages/tokens (D-0231)"
@@ -458,7 +487,7 @@ depends = ["gen"]
 shell = "bash -c"
 run = """
 set -euo pipefail
-generated=(data-plane/pkg/gen data-plane/pkg/runtimeprofiles/catalog.gen.go images/docker-bake.json deploy/helm/ogcloud/templates/kafka/topics.gen.yaml data-plane/pkg/kafkatopics data-plane/pkg/valkeykeys data-plane/pkg/podlabels data-plane/pkg/permissionnodes data-plane/pkg/playernames data-plane/pkg/kafkakeys data-plane/pkg/templateobjects data-plane/pkg/podenv data-plane/pkg/livechannels data-plane/pkg/nodeerrors data-plane/pkg/sessionkeepalive data-plane/pkg/savehold contracts/src/generated control-plane/domain/src/generated control-plane/messaging/src/generated control-plane/livestate/src/generated control-plane/controller/src/generated packages/api-client/src/generated packages/tokens/src/generated)
+generated=(data-plane/pkg/gen data-plane/pkg/runtimeprofiles/catalog.gen.go images/docker-bake.json deploy/helm/ogcloud/templates/kafka/topics.gen.yaml data-plane/pkg/kafkatopics data-plane/pkg/valkeykeys data-plane/pkg/podlabels data-plane/pkg/permissionnodes data-plane/pkg/playernames data-plane/pkg/kafkakeys data-plane/pkg/templateobjects data-plane/pkg/podenv data-plane/pkg/livechannels data-plane/pkg/nodeerrors data-plane/pkg/sessionkeepalive data-plane/pkg/savehold contracts/src/generated control-plane/domain/src/generated control-plane/messaging/src/generated control-plane/livestate/src/generated control-plane/controller/src/generated packages/api-client/src/generated packages/tokens/src/generated apps/desktop/src-tauri/contract.gen.json)
 if [ -n "$(git status --porcelain --untracked-files=all -- "${generated[@]}")" ]; then
   git status --short -- "${generated[@]}"
   echo "Generated sources are out of date: run 'mise run gen' and commit the result." >&2

@@ -1,9 +1,17 @@
 import { useMeChangePassword } from "@ogcloud/api-client/react";
-import { Button, Card, Input, Note, useToast } from "@ogcloud/ui";
+import {
+  Button,
+  Card,
+  CheckedField,
+  CheckedForm,
+  Input,
+  Note,
+  useCheck,
+  useToast,
+} from "@ogcloud/ui";
 import { LogOut } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CheckedField, CheckedForm, useCheck } from "../../check.tsx";
 import { useFailureToast } from "../../errors.ts";
 import { useSignOut } from "../../session-context.ts";
 import { passwordProblem } from "../users/new-password-field.tsx";

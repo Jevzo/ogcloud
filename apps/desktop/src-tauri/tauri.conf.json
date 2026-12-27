@@ -1,0 +1,49 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "OgCloud",
+  "identifier": "io.ogwars.cloud.desktop",
+  "build": {
+    "beforeDevCommand": "pnpm run dev:pages",
+    "devUrl": "http://localhost:5183",
+    "beforeBuildCommand": "pnpm run build:pages",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEIyQTQwRDI3NDMyQUM3OEYKUldTUHh5cERKdzJrc2pzN3dkcDZoSDAzSU5NOE5LRXg1YkMrRE5wTTRwR3Q2TmxHNFYwTUJseU0K",
+      "requireSignedVersion": true
+    }
+  },
+  "bundle": {
+    "active": true,
+    "publisher": "OgCloud",
+    "homepage": "https://github.com/Jevzo/ogcloud",
+    "license": "LicenseRef-OgCloud",
+    "copyright": "Copyright (c) 2026 OgCloud",
+    "category": "Utility",
+    "shortDescription": "The dashboards of your Minecraft networks",
+    "longDescription": "Opens the dashboard of each of your OgCloud networks in a window of its own, watches them from the tray and tells you when something is wrong.",
+    "macOS": {
+      "minimumSystemVersion": "14.0",
+      "signingIdentity": "-"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

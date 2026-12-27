@@ -3,6 +3,9 @@ import type { ApiConnection } from "@ogcloud/api-client/react";
 import {
   AuthSession,
   browserDependencies,
+  DesktopFailure,
+  DesktopLogin,
+  type Login,
   SignInRequired,
 } from "@ogcloud/auth";
 import { onlineManager, QueryCache, QueryClient } from "@tanstack/react-query";
@@ -15,6 +18,17 @@ const CALLBACK_PATH = "/auth/callback";
 const LOGOUT_PATH = "/login/logout";
 const STALE_MS = 15_000;
 const RETRIES = 2;
+
+/** The desktop app's login when this page is shown in one of its windows (D-0316), and else this browser's own. */
+export function createLogin(): Login {
+  const { ogcloudDesktop, location } = window;
+  if (ogcloudDesktop !== undefined)
+    return new DesktopLogin(ogcloudDesktop, location.origin);
+  const session = createSession();
+  // Another tab signed out: this one reloads, finds no login and asks to sign in, rather than show the pages on.
+  session.onSignOutElsewhere(() => location.reload());
+  return session;
+}
 
 /** The dashboard's login with the API's authorization server, on this same origin (D-0098, D-0212). */
 export function createSession(
@@ -53,11 +67,11 @@ const SETUP_PATH = "/setup";
 export { CALLBACK_PATH, SETUP_PATH };
 
 /**
- * Before the first owner exists nobody can sign in, so a fresh install's visitor sets it up instead (D-0094);
- * otherwise the browser signs in and comes back to where it was.
+ * Before the first owner exists nobody can sign in, so a fresh install's visitor sets it up instead (D-0094); otherwise
+ * the browser signs in and comes back. The desktop app's page waits for a click, since another program would pop up.
  */
 export async function signInOrSetUp(
-  session: AuthSession,
+  login: Login,
   toSetup: () => void,
 ): Promise<void> {
   const pending = await setupStatus({ fetch: send }).then(
@@ -69,17 +83,33 @@ export async function signInOrSetUp(
     },
   );
   if (pending) toSetup();
-  else await signIn(session);
+  else if (!(login instanceof DesktopLogin)) await signIn(login);
 }
 
-/** Sends the browser to sign in and back to where it was; a failed callback goes home afterwards, not to itself. */
-export async function signIn(session: AuthSession): Promise<void> {
+/** Signs in and comes back to where the page was; after a failed callback that is home, not the callback again. */
+export function signIn(login: Login, goOn?: GoOn): Promise<void> {
   const { pathname, search } = window.location;
-  window.location.assign(
-    await session.beginSignIn(
-      pathname === CALLBACK_PATH ? "/" : `${pathname}${search}`,
-    ),
+  return signInFor(
+    login,
+    pathname === CALLBACK_PATH ? "/" : `${pathname}${search}`,
+    goOn,
   );
+}
+
+type GoOn = (next: URL) => void;
+
+export async function signInFor(
+  login: Login,
+  returnTo: string,
+  goOn: GoOn = (next) => window.location.assign(next),
+): Promise<void> {
+  try {
+    goOn(await login.beginSignIn(returnTo));
+  } catch (error) {
+    // Somebody pressed the button again meanwhile: that newer sign-in ends this one's wait and takes the page on.
+    if (!(error instanceof DesktopFailure && error.kind === "replaced"))
+      throw error;
+  }
 }
 
 /** Asks again after another tab's answer arrived here; the login session exists by now, so it returns at once. */
@@ -90,10 +120,10 @@ export async function repeatSignIn(
   window.location.assign(await session.beginSignIn(returnTo, true));
 }
 
-export function connectionFor(session: AuthSession): ApiConnection {
+export function connectionFor(login: Login): ApiConnection {
   return {
-    accessToken: () => session.accessToken(),
-    refused: (token) => session.forgetAccessToken(token),
+    accessToken: () => login.accessToken(),
+    refused: (token) => login.forgetAccessToken(token),
     fetch: send,
   };
 }

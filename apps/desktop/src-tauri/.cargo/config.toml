@@ -1,0 +1,3 @@
+# As old as everything else this repository takes in (D-0052); what the lock file names already stays.
+[registry]
+global-min-publish-age = "3 days"

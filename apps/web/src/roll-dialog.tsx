@@ -1,7 +1,6 @@
-import { ConfirmDialog, Field, Input } from "@ogcloud/ui";
+import { ConfirmDialog, Field, Input, useOnOpen } from "@ogcloud/ui";
 import { type ComponentProps, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useOnOpen } from "./action-dialog.tsx";
 
 // Only a starting point, like a new group's settings: the number shown is the number sent.
 const USUAL_BATCH = "5";

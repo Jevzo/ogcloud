@@ -370,8 +370,11 @@
     "back": "Back to the overview",
     "cause": {
       "modrinth": "Modrinth did not answer. Try again in a moment, or upload the pack's file.",
+      "noBrowser": "Your browser did not open. Try again, or set a default browser first.",
+      "passwordStore": "Your computer's password store did not open. Unlock it, then try again.",
       "server": "OgCloud had a problem answering. Try again in a moment.",
       "signedOut": "Your login has ended. Sign in again to go on.",
+      "timedOut": "Nobody signed in for a while. Try again.",
       "tooMany": "Too many requests in a short time. Wait a minute, then try again.",
       "unreachable": "OgCloud did not answer. Check your connection, then try again."
     },
@@ -1312,6 +1315,7 @@
       "offline": "Offline",
       "reconnecting": "Reconnecting"
     },
+    "networks": "All networks",
     "search": "Search",
     "signOut": "Sign out",
     "signOutFailed": "Signing out failed. Try again.",
@@ -1325,6 +1329,19 @@
   },
   "signIn": {
     "action": "Sign in",
+    "desktop": {
+      "ended": "Your login has ended. Sign in again to go on; what you typed here stays.",
+      "start": {
+        "action": "Sign in",
+        "text": "Signing in happens in your browser. This window goes on by itself afterwards.",
+        "title": "You are signed out"
+      },
+      "waiting": {
+        "action": "Open it again",
+        "text": "This window goes on by itself once you have signed in.",
+        "title": "Go on in your browser"
+      }
+    },
     "failed": "Signing in did not finish: {{detail}}",
     "redirecting": "Taking you to sign in",
     "retry": "Sign in again"

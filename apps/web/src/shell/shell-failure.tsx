@@ -1,21 +1,103 @@
-import { Button } from "@ogcloud/ui";
-import { CloudOff, LogIn, RotateCw } from "lucide-react";
+import { DesktopLogin } from "@ogcloud/auth";
+import { BrandedPage, Button, Note } from "@ogcloud/ui";
+import { CloudOff, LogIn, RotateCw, TriangleAlert } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { signIn } from "../auth.ts";
-import { BrandedPage } from "../branded-page.tsx";
-import { causeOf, technicalOf } from "../errors.ts";
-import { useSession } from "../session-context.ts";
+import { causeOf, refusalOf, technicalOf, useFailureToast } from "../errors.ts";
+import { useSession, useSignIn } from "../session-context.ts";
+
+/** Nobody is signed in: the browser leaves for the sign-in page by itself, the desktop app waits for a click. */
+export function SignedOut() {
+  return useSession() instanceof DesktopLogin ? (
+    <DesktopSignIn />
+  ) : (
+    <LeavingToSignIn />
+  );
+}
+
+/** The desktop app signs in through the system's browser; whatever offers that goes away once it is done. */
+function useDesktopSignIn() {
+  const { t } = useTranslation("web");
+  const signIn = useSignIn();
+  const [waiting, setWaiting] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const begin = () => {
+    setWaiting(true);
+    setFailure(undefined);
+    signIn().catch((error: unknown) => {
+      console.warn("Signing in through the browser failed", error);
+      setWaiting(false);
+      setFailure(refusalOf(error, t));
+    });
+  };
+  const step: "waiting" | "start" = waiting ? "waiting" : "start";
+  return { step, failure, begin };
+}
+
+/** The desktop app's login ended under an open page. What was typed there stays, so this asks and does not leave. */
+export function LoginEnded() {
+  const { t } = useTranslation("web");
+  const { step, failure, begin } = useDesktopSignIn();
+  return (
+    <div className="sticky top-14 z-20 px-6 pt-3" aria-live="polite">
+      <Note
+        tone={failure === undefined ? "warning" : "danger"}
+        icon={TriangleAlert}
+        action={
+          <Button size="sm" icon={LogIn} onClick={begin}>
+            {t(`signIn.desktop.${step}.action`)}
+          </Button>
+        }
+      >
+        {failure ??
+          t(
+            step === "waiting"
+              ? "signIn.desktop.waiting.text"
+              : "signIn.desktop.ended",
+          )}
+      </Note>
+    </div>
+  );
+}
+
+function DesktopSignIn() {
+  const { t } = useTranslation("web");
+  const { step, failure, begin } = useDesktopSignIn();
+  return (
+    <BrandedPage>
+      <div className="flex flex-col gap-3" aria-live="polite">
+        <h1 className="text-title">{t(`signIn.desktop.${step}.title`)}</h1>
+        <p className="text-text-2">{t(`signIn.desktop.${step}.text`)}</p>
+        {failure === undefined ? null : (
+          <Note tone="danger" icon={TriangleAlert}>
+            {failure}
+          </Note>
+        )}
+        <Button
+          kind={step === "waiting" ? "secondary" : "primary"}
+          icon={LogIn}
+          onClick={begin}
+          className="mt-2 self-end"
+        >
+          {t(`signIn.desktop.${step}.action`)}
+        </Button>
+      </div>
+    </BrandedPage>
+  );
+}
 
 /** While the browser leaves for the sign-in page; the button is for whoever comes back from there. */
-export function LeavingToSignIn() {
+function LeavingToSignIn() {
   const { t } = useTranslation("web");
   const session = useSession();
+  const signIn = useSignIn();
+  const failed = useFailureToast();
   return (
     <BrandedPage>
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-heading">{t("signIn.redirecting")}</h1>
         {session === null ? null : (
-          <Button icon={LogIn} onClick={() => void signIn(session)}>
+          <Button icon={LogIn} onClick={() => signIn().catch(failed)}>
             {t("signIn.action")}
           </Button>
         )}
@@ -34,6 +116,8 @@ export function ShellFailure({
 }) {
   const { t } = useTranslation("web");
   const session = useSession();
+  const signIn = useSignIn();
+  const failed = useFailureToast();
   const cause = causeOf(error);
   return (
     <BrandedPage>
@@ -55,7 +139,7 @@ export function ShellFailure({
         <p className="font-mono text-meta text-text-3">{technicalOf(error)}</p>
         <div className="flex justify-end gap-2 pt-2">
           {session === null ? null : (
-            <Button icon={LogIn} onClick={() => void signIn(session)}>
+            <Button icon={LogIn} onClick={() => signIn().catch(failed)}>
               {t("shell.failure.signIn")}
             </Button>
           )}

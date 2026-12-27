@@ -1,8 +1,8 @@
 name: Publish
 
-# Publishes one version: images for both architectures, the chart and, for real releases, the SDK (D-0193 to D-0197).
-# Started by hand, without a version, it is a dry run under 0.0.0-dryrun-<commit>: the cleanup removes its images and
-# chart, and its SDK stays an unreleased deployment to drop in the Central Portal.
+# Publishes one version: images for both architectures, the chart, the desktop app and, for real releases, the SDK
+# (D-0193 to D-0197, D-0346). Started by hand, without a version, it is a dry run under 0.0.0-dryrun-<commit>;
+# docs/runbooks/releases.md says what becomes of its parts.
 on:
   workflow_call:
     inputs:
@@ -14,9 +14,14 @@ on:
         description: The commit of that version, which need not be the one that started the run; empty for a dry run
         type: string
         default: ""
-    # The SDK's Central credentials from the release environment. A reusable workflow sees only the secrets its caller
-    # passes, environment secrets included; the SDK job checks they are set, since pre-releases need none (D-0193).
+    # The key for the desktop app's updates (D-0345) and the SDK's Central credentials, from the release environment. A
+    # reusable workflow sees only the secrets its caller passes, environment secrets included; the SDK job checks that its
+    # own are set, since pre-releases need none (D-0193).
     secrets:
+      DESKTOP_SIGNING_KEY:
+        required: false
+      DESKTOP_SIGNING_KEY_PASSWORD:
+        required: false
       MAVEN_CENTRAL_USERNAME:
         required: false
       MAVEN_CENTRAL_PASSWORD:
@@ -54,15 +59,57 @@ jobs:
           echo "version=$version" >>"$GITHUB_OUTPUT"
           echo "central=$central" >>"$GITHUB_OUTPUT"
 
-  # Nothing is published before this waits for your approval (D-0196). The SDK's job asks for one of its own at the end.
-  approve:
+  desktop-packages:
     needs: version
+    uses: ./.github/workflows/desktop.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      sha: ${{ inputs.sha }}
+
+  # Nothing is published before this waits for your approval (D-0196), which goes for the desktop packages' signatures
+  # too, since both wait at the same time. The SDK's job asks for one of its own at the end.
+  approve:
+    needs: [version, desktop-packages]
     runs-on: ubuntu-latest
     environment: release
     steps:
       - env:
           VERSION: ${{ needs.version.outputs.version }}
         run: echo "Publishing $VERSION"
+
+  # The only job that sees the key, on a runner that builds nothing.
+  desktop-sign:
+    needs: [version, desktop-packages]
+    runs-on: ubuntu-latest
+    environment: release
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: go node pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: desktop-*
+          path: build/desktop
+          merge-multiple: true
+      - env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.DESKTOP_SIGNING_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.DESKTOP_SIGNING_KEY_PASSWORD }}
+        run: deploy/release/desktop.sh sign "$VERSION" build/desktop
+      - run: >-
+          deploy/release/desktop.sh updates "$VERSION" build/desktop
+          "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/v$VERSION" apps/desktop/src-tauri/tauri.conf.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-desktop
+          path: build/desktop/*
+          if-no-files-found: error
 
   images:
     needs: [version, approve]
@@ -188,7 +235,7 @@ jobs:
           merge-multiple: true
       - run: deploy/release/publish.sh verify build/release/refs-images.txt build/release/refs-chart.txt
 
-  # Last, since a version on Maven Central can never be taken back.
+  # Late, since a version on Maven Central can never be taken back.
   sdk:
     needs: [version, verify]
     if: needs.version.outputs.central != 'none'
@@ -215,3 +262,33 @@ jobs:
           done
       # No configuration cache, which would keep the Central credentials it read.
       - run: mise x -- ./gradlew ":integrations:sdk:$TASK" --no-configuration-cache
+
+  # Last: once the release is public, nothing about it can change (D-0346).
+  release:
+    needs: [version, desktop-sign, verify, sdk]
+    # Pre-releases skip the SDK, which would skip this too.
+    if: >-
+      !cancelled() && inputs.version != '' && needs.desktop-sign.result == 'success' && needs.verify.result == 'success' &&
+      (needs.sdk.result == 'success' || needs.sdk.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: cosign trivy
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-desktop
+          path: build/desktop
+      - run: deploy/release/desktop.sh release "$VERSION" build/desktop
+      - run: gh auth setup-git
+      - run: deploy/release/desktop.sh announce "$VERSION" build/desktop

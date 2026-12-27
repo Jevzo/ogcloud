@@ -18,7 +18,9 @@ import com.nimbusds.jose.JOSEObjectType
 import com.nimbusds.jose.jwk.JWKSet
 import com.nimbusds.jwt.SignedJWT
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -230,6 +232,19 @@ class AuthorizationServerTest(
             .shouldNotBeNull()
     }
 
+    // An app with several networks could otherwise be handed the answer of another one (RFC 9207, D-0348).
+    @Test
+    fun `every answer of a sign-in names the network it comes from`() {
+        val user = user(BuiltInRole.VIEWER)
+
+        val code = oauth.authorize(FirstPartyClients.WEB, WEB_REDIRECT, user.username, PASSWORD, verifier)
+        val refusal = oauth.authorize(FirstPartyClients.WEB, WEB_REDIRECT, "nobody", PASSWORD, verifier = null)
+
+        OAuthHttp.query(code).keys shouldContainExactlyInAnyOrder listOf("code", "state", "iss")
+        OAuthHttp.query(refusal).keys shouldContainAll listOf("error", "error_description", "state", "iss")
+        listOf(code, refusal).map { OAuthHttp.query(it)["iss"] }.toSet() shouldBe setOf(TEST_ISSUER)
+    }
+
     @Test
     fun `apps must use PKCE`() {
         val callback = oauth.authorize(FirstPartyClients.WEB, WEB_REDIRECT, "nobody", PASSWORD, verifier = null)
@@ -409,6 +424,7 @@ class AuthorizationServerTest(
         listOf("/.well-known/openid-configuration", "/.well-known/oauth-authorization-server").forEach { path ->
             val discovery = oauth.get(path)
             discovery.statusCode() shouldBe OK
+            discovery.body().contains("\"authorization_response_iss_parameter_supported\":true") shouldBe true
             off.filter { discovery.body().contains(it) } shouldBe emptyList()
         }
     }

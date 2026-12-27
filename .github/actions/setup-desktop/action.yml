@@ -1,0 +1,27 @@
+name: Set up for the desktop app
+description: What the desktop app's build needs on every system, and only that part of mise.toml.
+runs:
+  using: composite
+  steps:
+    # The system's web view, the tray, a password store and a screen to draw on.
+    - if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes gnome-keyring libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev \
+          libxdo-dev xdotool xvfb
+    - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      with:
+        # Go writes what tells the app of a newer version.
+        install_args: go node pnpm rust
+    # Not every other tool of mise.toml exists on Windows.
+    - shell: bash
+      run: echo MISE_TASK_RUN_AUTO_INSTALL=false >> "$GITHUB_ENV"
+    # Only what cargo downloads: the build itself takes more of the repository's cache than it saves.
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+        key: cargo-${{ runner.os }}-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock') }}
+        restore-keys: cargo-${{ runner.os }}-

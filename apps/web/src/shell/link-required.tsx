@@ -3,12 +3,11 @@ import {
   useMeConfirmMinecraftLink,
   useMeRequestMinecraftLink,
 } from "@ogcloud/api-client/react";
-import { Button, Card, Field, Input, Note } from "@ogcloud/ui";
+import { Button, Card, Field, Input, Mascot, Note } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link2, LogOut, RotateCcw } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
-import mascot from "../assets/mascot-256.png";
 import { refusalOf } from "../errors.ts";
 import { HttpStatus, statusOf } from "../http.ts";
 import { useSession, useSignOut } from "../session-context.ts";
@@ -23,7 +22,7 @@ export function LinkRequired({ me }: { me: MeView }) {
   return (
     <main className="grid min-h-screen place-items-center p-6">
       <Card className="flex w-full max-w-md flex-col gap-4 p-6">
-        <img src={mascot} alt="" className="size-20 self-center" />
+        <Mascot className="size-20 self-center" />
         {me.minecraftLinkMissing ? (
           <>
             <div className="text-center">

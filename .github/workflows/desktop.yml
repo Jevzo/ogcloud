@@ -1,0 +1,66 @@
+name: Desktop app
+
+# Packages the desktop app on each system it is for, has it update itself there, starts it and runs its tests: for pull
+# requests that touch it through ci.yml, for pushes with the heavy tests, so releases work on all of them (D-0276).
+# The publish workflow names a version and gets that version's packages instead, built the same way.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The version to package for a release; empty to test
+        type: string
+        default: ""
+      sha:
+        description: The commit of that version; empty for the one that started the run
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, ubuntu-24.04, ubuntu-24.04-arm, windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup-desktop
+      - run: pnpm install --frozen-lockfile
+      - if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: apps/desktop/package.sh "$VERSION" build/desktop
+      - if: inputs.version != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-${{ matrix.runner }}
+          path: build/desktop/*
+          if-no-files-found: error
+      - if: inputs.version == ''
+        run: ${{ runner.os == 'Linux' && 'xvfb-run' || '' }} apps/desktop/update-test.sh
+      # What the update test saw when it gave up.
+      - if: failure() && inputs.version == ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screen-${{ matrix.runner }}
+          path: build/desktop/screen.png
+          if-no-files-found: ignore
+          retention-days: 7
+      - if: inputs.version == ''
+        run: ${{ runner.os == 'Linux' && 'xvfb-run' || '' }} apps/desktop/start-test.sh "apps/desktop/src-tauri/target/$TARGET/release/ogcloud-desktop"
+        env:
+          TARGET: ${{ runner.os == 'macOS' && 'universal-apple-darwin' || '' }}
+      # Each system has a password store of its own.
+      - if: inputs.version == ''
+        run: ${{ runner.os == 'Linux' && '../with-keyring.sh' || '' }} cargo test --locked -- --include-ignored
+        working-directory: apps/desktop/src-tauri

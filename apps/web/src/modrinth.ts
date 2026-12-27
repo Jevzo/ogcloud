@@ -1,7 +1,8 @@
 import type { RuntimeProfileView } from "@ogcloud/api-client";
+import { Unreachable } from "@ogcloud/auth";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
-import { ModrinthUnavailable, send, Unreachable } from "./http.ts";
+import { ModrinthUnavailable, send } from "./http.ts";
 
 // Modrinth's public API, read from the browser (D-0268). The CSP in images/platform/web/Caddyfile names this origin.
 const API = "https://api.modrinth.com/v2";
