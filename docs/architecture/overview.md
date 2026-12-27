@@ -262,7 +262,7 @@ backups, orphaned objects).
   minikube dev profile, or any cluster named by `OGCLOUD_E2E_*`. `mise run seed` creates the first owner through the
   dashboard's setup wizard in Chromium (setup token, login pages with an authenticator enrolled, EULA; it fails on
   any CSP refusal), the suite's machine client, a proxy, a Paper lobby and a group each on PandaSpigot, Folia, Fabric
-  and NeoForge; `mise run test:e2e` covers joins with current and 1.8 clients, transfers, ranks and rich text, NPCs,
+  and NeoForge; `mise run test:e2e` covers joins with current and 1.8 clients, transfers, ranks and rich text, an admin's commands in game, NPCs,
   maintenance, the server icon, the account link, autoscaling, the crash-loop pause, players on servers that stop or are killed, STATIC worlds that outlive a stop or the loss of their volume, modpack imports through the API and
   the dashboard, the forwarding-token rotation and erasure. Private test clusters run proxies in
   offline mode for the bots (D-0162). Where `OGCLOUD_E2E_BEDROCK` names a Bedrock address, as on the k3d cluster, Bedrock
