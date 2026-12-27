@@ -52,7 +52,7 @@ curl https://mise.run | sh
 echo 'export PATH=$HOME/.local/bin:$PATH' >> ~/.bashrc && source ~/.bashrc
 ```
 
-Then get OgCloud and build it. The first time takes a while:
+Then get OgCloud and build it. That took a quarter of an hour on 12 cores:
 
 ```sh
 export OGCLOUD_TAG=@@RELEASE@@
@@ -62,7 +62,7 @@ mise trust && mise install
 REGISTRY=ogcloud-local VERSION="$OGCLOUD_TAG" mise run images:build
 ```
 
-Hand the images to k3s, and free the space they took in Docker:
+Hand the images to k3s, which takes a few minutes, and free the space they took in Docker:
 
 ```sh
 docker images --format '{{.Repository}}:{{.Tag}}' | grep "^ogcloud-local/.*$OGCLOUD_TAG$" > /tmp/ogcloud-images
@@ -100,7 +100,6 @@ edge:
   tls:
     letsEncrypt:
       enabled: true
-      email: you@example.com
 ```
 
 Without a domain at Cloudflare, leave the last part out and read [Domain and certificate](/install/domain/). Everything else that
@@ -140,7 +139,8 @@ Two more options go in front of the command in the same way:
 | `OGCLOUD_MONITORING=true` | Adds the [monitoring](/run/monitoring/) |
 | `OGCLOUD_GRAFANA_HOST=monitoring.example.com` | Serves it at a name of its own, which needs a DNS record like the other two. Only together with the first |
 
-It waits until everything runs and ends with `OgCloud converged on k3s`. If it stops with an error, it lists what is not ready.
+It waits until everything runs and ends with `OgCloud converged on k3s`. The first time took a quarter of an hour, most of
+it without a new line. If it stops with an error, it lists what is not ready.
 You may run it again as often as you like: it changes only what differs.
 
 Now open `https://dash.example.com` and go on with [the first setup](/install/first-setup/).
