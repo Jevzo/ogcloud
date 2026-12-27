@@ -52,9 +52,10 @@ A static group has one switch instead, **Keep it running**.
 Scaling and the drain timeout count at once. Everything a server starts with reaches it at its next start: software, memory, CPU,
 players per server, JVM flags and image. To bring it to those that run:
 
-1. **Start maintenance** on the group's page.
-2. **⋯ › Restart.** Each new server starts before an old one stops, but for a static group, whose one server stops first. More
-   servers at a time are quicker but need more free memory.
+1. **Start maintenance** on the group's page. For the default group or your proxies this disconnects everybody, so pick a quiet
+   hour.
+2. **Restart**, the button that appears beside it. Each new server starts before an old one stops, so there has to be room for one
+   more. In a static group, the one server stops first. More servers at a time are quicker but need more room.
 3. Wait until Activity › Jobs shows it as done, then **End maintenance**.
 
 A volume can grow later, where your cluster's storage allows it, but never shrink. On a single server with k3s nothing enforces its
@@ -71,7 +72,7 @@ foreign code into the server.
 | --- | --- |
 | The default group | They are disconnected, and nobody can join the network |
 | A proxy group | Whoever is connected through it is disconnected |
-| Any other | To the default group |
+| Any other | To the default group, or off the network if that is closed or full |
 
 Its servers keep running, and OgCloud neither starts nor stops any until you end it. This is the way to work on a group in peace.
 
@@ -93,12 +94,21 @@ under Network.
 
 | Action | What happens |
 | --- | --- |
-| **Stop** | Its players move on, then it stops. A static server saves its files first |
-| **Kill** | It is gone at once, with all that was not saved. Only for one that hangs |
+| **Stop** | Nobody new joins, and it stops [once its players are gone](#when-a-server-stops) |
+| **Kill** | It is gone at once. Only for one that hangs. What was not saved is lost, but a static server keeps what it wrote to its volume |
 | **Move players** | Everybody on it goes to another group or server |
 | **Kick players** | Everybody on it is disconnected with your message |
 | **Run command** | Runs in the server's console. The answer is in the server's log, not here |
 | **Push template** | Its files become a [version of the template](/dashboard/templates/#change-a-template-in-game) |
 
-**Request server** starts one more, also while the group is in maintenance. A server you stop is replaced when too few are left. To
-keep a group down, start its maintenance first.
+**Request server** starts one more, even beyond **Most servers** and while the group is in maintenance. Outside maintenance it stops
+again if it stays empty and few players are on. A static group has only its one server.
+
+### When a server stops
+
+An empty server stops at once. Otherwise its players have the group's **Drain timeout** to leave, 60 seconds unless you change it.
+Then they go to the default group, and the server stops. A static server saves its files as it does.
+
+A proxy waits until its last player has left, however long that takes.
+
+A server you stop is replaced when too few are left. To keep a group down, start its maintenance first.

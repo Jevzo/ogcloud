@@ -4,7 +4,8 @@ description: Everything /ogcloud can do, and the permission each command needs.
 ---
 
 `/ogcloud`, or `/oc` for short, works for players whose [rank](/dashboard/players/#ranks) has the permission. Tab completes groups,
-servers and players. What you change in game stands under Activity like any other change.
+servers and players. Maintenance, ranks and NPCs that you change in game stand under Activity. Console commands, moves and what you
+do to servers in game do not.
 
 ## Servers
 
@@ -15,8 +16,8 @@ Needs `ogcloud.admin.server`.
 | `/ogcloud server list [group]` | All servers with their state and players |
 | `/ogcloud server info <server>` | One server |
 | `/ogcloud server request <group>` | Starts one more |
-| `/ogcloud server stop <server>` | Moves its players on, then stops it |
-| `/ogcloud server kill <server>` | Ends it at once, unsaved files are lost |
+| `/ogcloud server stop <server>` | Stops it [once its players are gone](/dashboard/groups/#when-a-server-stops) |
+| `/ogcloud server kill <server>` | Ends it at once, for one that hangs |
 | `/ogcloud server templatepush <server>` | Makes its files a [version of the template](/dashboard/templates/#versions) |
 
 ## Groups and network
@@ -70,7 +71,7 @@ Need `ogcloud.admin.npc`, and act on the group of the server you are on. `<npc>`
 | `/ogcloud npc delete <npc>` | Removes it |
 | `/ogcloud npc movehere <npc>` | Moves it to you |
 | `/ogcloud npc teleport <npc>` | Moves you to it |
-| `/ogcloud npc title <npc> <text>`, `subtitle` | Changes its texts |
+| `/ogcloud npc title <npc> <text>`, `subtitle` | Changes its texts. `off` takes one away |
 | `/ogcloud npc skin <npc> clear` | Takes its skin away. The dashboard sets one |
 | `/ogcloud npc lookat <npc> <true\|false>` | Whether it looks at players |
 | `/ogcloud npc leftaction <npc> transfer <group> [strategy]`, `rightaction` | Where a click leads |

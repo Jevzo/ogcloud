@@ -14,21 +14,23 @@ their role.
 | --- | --- |
 | **Owner** | Everything. Needs a second factor |
 | **Admin** | Everything but users, roles, OAuth clients and privacy |
-| **Moderator** | See overview, servers, groups, players and activity. Stop servers, run console commands, move and kick players |
+| **Moderator** | See overview, servers, groups, players and activity. Request, stop and kill servers, run console commands, move and kick players |
 | **Viewer** | See everything, change nothing |
 
 <Callout type="warn" title="Console commands are powerful">
   Whoever may run them can make themselves operator on a server. Moderators may, so make a role of your own if yours should not.
 </Callout>
 
-**Roles › Create role** makes one with exactly the permissions you tick. Changing somebody's role signs them out everywhere.
+**Roles › Create role** makes an empty one. Tick its permissions on its page and save. Only owners can. Changing somebody's role signs
+them out everywhere.
 
 ## When somebody loses access
 
 - **Password:** Users › the user › **Reset password**. An owner's password only another owner can reset.
 - **Authenticator or passkey:** nobody can reset those. Delete the user and add them again. For yourself you need
   [a second owner](/install/first-setup/#have-a-second-owner).
-- **Somebody left:** turn off **Can sign in**, or delete them. Both end their sign-ins everywhere.
+- **Somebody left:** turn off **Can sign in**, or delete them. Both sign them out everywhere. A page they
+  still have open works for up to 5 more minutes.
 
 ## Your own account
 
@@ -36,15 +38,15 @@ The menu at the foot of the sidebar leads to **Account**: password, authenticato
 the theme.
 
 There you can link your Minecraft account too: join the network, enter your player name there, then the code that you get in the
-game's chat. Your username then follows your name in the game. With **Require a linked Minecraft account** on the Users page, owners make this a must:
-whoever has no link sees nothing else until they have one.
+game's chat. Your username then follows your name in the game. With **Require a linked Minecraft account** on the Users page, owners
+make this a must: whoever has no link sees nothing else until they have one.
 
 ## Who did what
 
-**Activity › Changes** names who changed what and when, for 90 days. It holds console commands with their text, changes made in game,
-and sign-ins, wrong passwords included.
+**Activity › Changes** names who changed what and when, for 90 days. It holds console commands with their text, and sign-ins, wrong
+passwords included. Maintenance, ranks and NPCs changed in game are in it too, [the rest is not](/dashboard/commands/).
 
 ## Scripts and bots
 
-A program gets an account of its own: **OAuth clients › Create client**, with only the permissions it needs. Copy the secret at once,
-since it is shown only then.
+A program gets an account of its own: **OAuth clients › Create client**, with only the permissions it needs. Only owners can. Copy
+the secret at once, since it is shown only then.

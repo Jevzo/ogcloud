@@ -39,7 +39,7 @@ and log are gone at once. The [monitoring](/run/monitoring/) keeps every log for
 | A server stays on "Requested" | The limit for all game servers together is reached: `servers.quota` in your [settings](/install/server/#your-settings). The controller's log says "Kubernetes refuses servers of group" and why |
 | A server stays on "Preparing" | The machine has no room for it, or its image is missing. `kubectl -n ogcloud-servers describe pod <pod>` says which |
 | A server crashes when it starts | The controller's log says how it ended: `OOMKilled` means that it had too little memory. For its own log, follow it with the command above while it starts |
-| A static server came back with old files | Another version of its template is active. Groups › Templates lists them all with their time |
+| A static server came back with old files | Another version of its template is active. The Templates tab of its group lists them all with their time |
 | "The last server stopped without saving its files" | Nothing is lost: the files are on the group's volume, and its next server starts from them |
 
 ## Players

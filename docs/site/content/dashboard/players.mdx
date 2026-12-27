@@ -8,7 +8,8 @@ import light from "../../../images/dashboard-rank-light.png";
 
 **Players** lists who is online, or everyone who ever joined. Search by the start of a name.
 
-- **Move** sends a player to a group or to one server. If there is no room, they stay where they are.
+- **Move** sends a player to a group or to one server. If the group has no room or is closed to them, they stay where they are. If you
+  chose one server and it is full, they may land on another of its group or in the default group.
 - **Kick** disconnects them with your message. They can join again: OgCloud has no bans, so use a plugin for those.
 
 ## Ranks
@@ -25,7 +26,8 @@ A rank is called a permission group: how its players look in chat and tablist, a
 />
 
 - **Look:** a prefix and a suffix for the chat, the name itself, and a prefix for the tablist and over the player's head. All take
-  [colours and gradients](/plugins/texts/).
+  [colours and gradients](/plugins/texts/). In the tablist and over the head the name itself has one colour, the nearest of
+  Minecraft's 16.
 - **Weight:** heavier groups stand higher in the tablist.
 - **Default group:** what new players get, and everybody whose rank has ended. There is always exactly one.
 
@@ -41,7 +43,8 @@ A permission is a name such as `essentials.fly`, which the plugin that checks it
 | `essentials.*` | Everything whose name starts with `essentials.` |
 | `*` | Everything, all of OgCloud's commands included |
 
-They work the same on proxies, Paper, Folia, 1.8.8, Fabric and NeoForge. OgCloud's own are listed with the
+They count on proxies and on Paper, Folia and 1.8.8 servers. On Fabric and NeoForge they reach the mods that ask their loader for
+permissions. OgCloud's own are listed with the
 [commands](/dashboard/commands/#permissions).
 
 ## Give somebody a rank
@@ -51,5 +54,8 @@ works while they are offline. When it ends, they are back in the default group. 
 
 ## Use another permission plugin
 
-Turn off **Permission system** on the Network page, and OgCloud leaves ranks, permissions and chat to your own plugin. It has to run
-on the proxies as well: they ask it for `ogcloud.maintenance.bypass`.
+Turn off **Permission system** on the Network page, and OgCloud leaves permissions and chat to your own plugin.
+
+- It has to run on the proxies as well: they ask it for `ogcloud.maintenance.bypass`.
+- `/ogcloud` asks both. Your admins need its permissions in your plugin, and a rank here that has them too.
+- The tablist and the names over players' heads keep showing OgCloud's ranks until you turn off its tablist as well.
