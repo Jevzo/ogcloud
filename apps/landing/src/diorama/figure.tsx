@@ -53,7 +53,7 @@ export const Figure = memo(function Figure({
         getComputedStyle(element).transform,
       );
       interruptedAt.current =
-        animation.playState === "running" ? { x: e, y: f } : null;
+        animation.playState === "finished" ? null : { x: e, y: f };
       animation.cancel();
     };
   }, [trip, place, now, still]);

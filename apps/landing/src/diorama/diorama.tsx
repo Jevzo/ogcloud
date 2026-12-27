@@ -1,4 +1,9 @@
-import type { CSSProperties } from "react";
+import {
+  type CSSProperties,
+  type RefObject,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   ISLAND_SIZE,
@@ -22,12 +27,17 @@ interface DioramaProps {
   network: Network;
   rules: Rules;
   still: boolean;
+  paused: boolean;
   now: () => number;
   onCrash: (server: number) => void;
 }
 
 /** The network as islands on which its players stand; every server's name is the button that crashes it. */
-export function Diorama({ network, rules, still, now, onCrash }: DioramaProps) {
+export function Diorama(props: DioramaProps) {
+  const { network, rules, still, paused, now, onCrash } = props;
+  const drawing = useRef<SVGSVGElement>(null);
+  usePaused(drawing, paused);
+  const labels = useKeptFocus(network.servers);
   const servers = network.servers.toSorted(
     (one, other) => depth(origin(one.slot)) - depth(origin(other.slot)),
   );
@@ -75,8 +85,9 @@ export function Diorama({ network, rules, still, now, onCrash }: DioramaProps) {
   );
 
   return (
-    <div className="diorama">
+    <div className="diorama" ref={labels.ref}>
       <svg
+        ref={drawing}
         viewBox={`${VIEW.left} ${VIEW.top} ${VIEW.width} ${VIEW.height}`}
         aria-hidden="true"
       >
@@ -96,10 +107,44 @@ export function Diorama({ network, rules, still, now, onCrash }: DioramaProps) {
           players={playersOn(network, server.id)}
           most={rules.scaling[server.group].playersPerServer}
           onCrash={onCrash}
+          onFocus={labels.onFocus}
         />
       ))}
     </div>
   );
+}
+
+/** Holds every movement in the drawing where it is. */
+function usePaused(drawing: RefObject<SVGSVGElement | null>, paused: boolean) {
+  useLayoutEffect(() => {
+    const [from, change] = paused
+      ? (["running", "pause"] as const)
+      : (["paused", "play"] as const);
+    for (const animation of drawing.current?.getAnimations({ subtree: true }) ??
+      [])
+      if (animation.playState === from) animation[change]();
+  }, [drawing, paused]);
+}
+
+/** Hands the keyboard's focus to another server, of the same group if there is one, once the one it was on is gone. */
+function useKeptFocus(servers: readonly Server[]) {
+  const ref = useRef<HTMLDivElement>(null);
+  const focused = useRef<Server | null>(null);
+  useLayoutEffect(() => {
+    const last = focused.current;
+    if (!last || servers.some(({ slot }) => slot === last.slot)) return;
+    const next =
+      servers.find(({ group }) => group === last.group) ?? servers[0];
+    ref.current
+      ?.querySelector<HTMLElement>(`[data-slot="${next?.slot}"]`)
+      ?.focus({ preventScroll: true });
+  }, [servers]);
+  return {
+    ref,
+    onFocus: (server: Server | null) => {
+      focused.current = server;
+    },
+  };
 }
 
 /** Blocks above an island at which its name floats. */
@@ -135,9 +180,11 @@ interface ServerLabelProps {
   players: number;
   most: number;
   onCrash: (server: number) => void;
+  onFocus: (server: Server | null) => void;
 }
 
-function ServerLabel({ server, players, most, onCrash }: ServerLabelProps) {
+function ServerLabel(props: ServerLabelProps) {
+  const { server, players, most, onCrash, onFocus } = props;
   const { t } = useTranslation("landing");
   const { id, slot, state } = server;
   const group = t(`network.groups.${server.group}`);
@@ -148,6 +195,9 @@ function ServerLabel({ server, players, most, onCrash }: ServerLabelProps) {
       type="button"
       className="site"
       style={around(slot)}
+      data-slot={slot}
+      onFocus={() => onFocus(server)}
+      onBlur={() => onFocus(null)}
       aria-disabled={!running}
       aria-label={
         running

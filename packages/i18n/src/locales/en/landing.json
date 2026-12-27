@@ -15,14 +15,14 @@
   "hero": {
     "come": "Servers come and go.",
     "stay": "Players stay.",
-    "lead": "OgCloud runs your Minecraft network on your own server. It starts servers when players come, stops them when they leave, and when one crashes, its players walk on to the next."
+    "lead": "OgCloud runs your Minecraft network on your own server. It starts servers when players come, stops them when they leave, and when one crashes, its players move to another one."
   },
   "network": {
     "label": "A small network to play with",
     "players": "Players online",
-    "hint": "Drag it, or click a server to crash it. A simulation with OgCloud's own rules, sped up.",
+    "hint": "Drag it, or click a server to crash it. A simulation of the rules OgCloud scales by, sped up.",
     "pause": "Pause",
-    "resume": "Go on",
+    "resume": "Resume",
     "proxy": "proxy",
     "groups": {
       "lobby": "lobby",
@@ -36,21 +36,22 @@
     "crash": "Crash it",
     "crashServer": "Crash {{group}} with {{players}} of {{most}} players",
     "news": {
-      "opening": "Two lobbies, a round of bedwars and a survival world. Everybody has room.",
-      "startsLoad": "Another {{group}} server starts, before the others are full.",
+      "opening": "Two lobbies, a bedwars server and a survival world. Everybody has room.",
+      "startsLoad": "The {{group}} servers are filling up, so another one starts.",
       "startsFewest": "A new {{group}} server takes the place of the one that is gone.",
       "startsStatic": "The survival server comes back, with its world.",
-      "stops": "One {{group}} server is not needed any more, so it stops.",
-      "crashed_one": "A {{group}} server crashed. Its one player walks on to a lobby with room, still connected.",
-      "crashed_other": "A {{group}} server crashed. Its {{count}} players walk on to a lobby with room, still connected.",
+      "stops_one": "One {{group}} server is not needed any more, so it stops.",
+      "stops_other": "{{count}} {{group}} servers are not needed any more, so they stop.",
+      "crashed_one": "A {{group}} server crashed. Its one player walks over to a lobby with room, still connected.",
+      "crashed_other": "A {{group}} server crashed. Its {{count}} players walk over to a lobby with room, still connected.",
       "crashedEmpty": "A {{group}} server crashed. Nobody was on it.",
-      "lost_one": "No lobby had room for one of its players, who lost the connection. One more lobby would have caught them.",
-      "lost_other": "No lobby had room for {{count}} of its players, who lost the connection. One more lobby would have caught them."
+      "lost_one": "A {{group}} server crashed. {{moved}} of its players found room in a lobby, one lost the connection. One more lobby would have caught them all.",
+      "lost_other": "A {{group}} server crashed. {{moved}} of its players found room in a lobby, {{count}} lost the connection. One more lobby would have caught them all."
     }
   },
   "evening": {
     "title": "One evening on a network",
-    "lead": "Each block is a server, each column a quarter of an hour. Drawn with the same rules OgCloud runs by.",
+    "lead": "Each block is a server, each column a quarter of an hour. Worked out with the rules OgCloud scales by.",
     "picture": "Servers from 6 pm to 3 am: five at the start, up to {{most}} at the busiest time, five again at the end.",
     "legend": {
       "lobby": "Lobbies",
@@ -60,7 +61,7 @@
     "moments": {
       "quiet": {
         "time": "6 pm",
-        "text": "Two lobbies, two bedwars servers and the survival world wait for the first players."
+        "text": "Two lobbies, two bedwars servers and the survival world have room for everybody."
       },
       "filling": {
         "time": "7:40 pm",
@@ -72,7 +73,7 @@
       },
       "map": {
         "time": "10:10 pm",
-        "text": "You upload a new bedwars map and make it active. Every server that starts from now on has it, and one click brings the old one back."
+        "text": "You upload the bedwars template with a new map and make it active. Every server that starts from now on has it, and you can go back to the old one at any time."
       },
       "night": {
         "time": "2 am",
@@ -108,7 +109,7 @@
     },
     "modpacks": {
       "term": "Modpacks",
-      "text": "Pick one from Modrinth, or upload a server pack from CurseForge."
+      "text": "Pick one from Modrinth, or upload a server pack from CurseForge, for Fabric or NeoForge 26.3."
     },
     "worlds": {
       "term": "Worlds",
@@ -126,7 +127,7 @@
     "cost": "Nothing, for a network of your own. Earn from your players as you like, with ranks, cosmetics or a store. What <licence>the licence</licence> rules out is selling OgCloud itself, offering it to others as hosting, or passing it on under another name.",
     "needTitle": "What you need",
     "need": {
-      "server": "A Linux server with 6 cores and 16 GB of memory. 12 cores and 32 GB are more comfortable.",
+      "server": "A Linux server with nothing else on it: 6 cores, 16 GB of memory and a 100 GB SSD. 12 cores and 32 GB are more comfortable.",
       "domain": "A domain, for the dashboard and for your players.",
       "shell": "Some practice in a Linux shell. You do not have to know Kubernetes: <guide>the guide</guide> names every command."
     }
@@ -149,7 +150,7 @@
     "link": "All that is done and planned"
   },
   "end": {
-    "title": "Set it up on a server of yours",
+    "title": "Set it up on your own server",
     "lead": "Stuck, or just curious? Come and ask."
   },
   "foot": {
@@ -162,6 +163,7 @@
   },
   "missing": {
     "title": "This page does not exist",
+    "pageTitle": "OgCloud: page not found",
     "text": "It may have moved.",
     "home": "Go to the first page"
   },

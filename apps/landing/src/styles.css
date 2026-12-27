@@ -115,7 +115,7 @@
 
 /* One evening's servers. */
 .evening-lobby { --fill: var(--og-chart-1); }
-.evening-bedwars { --fill: var(--og-honey); }
+.evening-bedwars { --fill: var(--og-chart-2); }
 .evening-survival { --fill: var(--og-success); }
 rect[class^="evening-"] { fill: var(--fill); }
 rect.evening-crashed { fill: none; stroke: var(--og-danger); stroke-width: 2.5; }

@@ -13,9 +13,14 @@ export function useNews(news: News | null): string {
         ? t("network.news.startsLoad", { group })
         : t("network.news.startsFewest", { group });
     case "stops":
-      return t("network.news.stops", { group });
+      return t("network.news.stops", { group, count: news.servers });
     case "crashed":
-      if (news.lost > 0) return t("network.news.lost", { count: news.lost });
+      if (news.lost > 0)
+        return t("network.news.lost", {
+          group,
+          moved: news.moved,
+          count: news.lost,
+        });
       return news.moved === 0
         ? t("network.news.crashedEmpty", { group })
         : t("network.news.crashed", { group, count: news.moved });

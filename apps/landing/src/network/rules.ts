@@ -27,13 +27,12 @@ export const WIDE: Rules = {
       stopBelow: 0,
     },
   },
-  // The two slots at the far left and right come last: a phone does not show them.
   slots: { lobby: [1, 2, 3], bedwars: [4, 5, 6, 7], survival: [8] },
   blocked: { lobby: [], bedwars: [], survival: TREES },
   wander: true,
 };
 
-/** The network on a phone, two islands smaller. */
+/** The network on a phone, which does not show the slots at the far left and right. */
 export const NARROW: Rules = {
   ...WIDE,
   scaling: {
@@ -41,6 +40,7 @@ export const NARROW: Rules = {
     lobby: { ...WIDE.scaling.lobby, most: 2 },
     bedwars: { ...WIDE.scaling.bedwars, most: 3 },
   },
+  slots: { lobby: [1, 2], bedwars: [4, 5, 6], survival: [8] },
 };
 
 /** Who is there when the page opens, how many come by themselves, and the most the slider takes. */

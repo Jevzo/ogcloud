@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  BEAT,
+  CRASH_NEWS_TIME,
   crash,
   type GroupId,
   type Network,
@@ -139,11 +141,32 @@ test("whatever visitors do, places and slots are taken once and no group outgrow
   }
 });
 
-test("a phone's network never uses the slots a phone does not show", () => {
-  const full = run({ ...opened(), wanted: CROWD.narrow.most }, 60, {
-    rules: NARROW,
-  });
-  assert.ok(full.servers.every(({ slot }) => slot !== 3 && slot !== 7));
+test("a phone's network never uses the slots a phone does not show, crashes included", () => {
+  const random = seeded(6);
+  let network = opened(random, NARROW);
+  for (let crashes = 0; crashes < 40; crashes++) {
+    network = run({ ...network, wanted: CROWD.narrow.most }, 3, {
+      rules: NARROW,
+      random,
+    });
+    for (const { slot } of network.servers) assert.ok(slot !== 3 && slot !== 7);
+    const running = network.servers.filter(({ state }) => state === "running");
+    const server = running[Math.floor(random() * running.length)];
+    if (server) network = crash(network, NARROW, random, server.id);
+  }
+});
+
+test("the news of a crash stands long enough to be read, and a second crash replaces it", () => {
+  const random = seeded(2);
+  const evening = run({ ...opened(), wanted: CROWD.wide.evening }, 40);
+  const crashed = crash(evening, WIDE, random, first(evening, "bedwars").id);
+  let network = crashed;
+  for (let time = 0; time < CRASH_NEWS_TIME; time += BEAT) {
+    assert.equal(network.news, crashed.news);
+    network = step(network, WIDE, random);
+  }
+  const again = crash(network, WIDE, random, first(network, "lobby").id);
+  assert.ok(again.news?.kind === "crashed" && again.news.group === "lobby");
 });
 
 test("the same seed gives the same network", () => {

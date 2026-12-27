@@ -38,7 +38,7 @@ function online(minute: number): number {
   );
 }
 
-/** How many servers a group ends up with once nothing is left to decide, its players spread as evenly as can be. */
+/** How many servers a group ends up with once nothing is left to decide, its players filling one after the other. */
 function settle(scaling: Scaling, players: number, before: number): number {
   let count = before;
   for (;;) {
@@ -60,12 +60,21 @@ function settle(scaling: Scaling, players: number, before: number): number {
 /** The servers of one evening, by the same rules as everything else. */
 export function evening(): Moment[] {
   let lobby = LOBBY.fewest;
-  let bedwars = BEDWARS.fewest;
+  let waiting = BEDWARS.fewest;
   return Array.from({ length: LENGTH / INTERVAL + 1 }, (_, index) => {
     const minute = index * INTERVAL;
     const wished = wishes(online(minute));
     lobby = settle(LOBBY, wished.lobby, lobby);
-    bedwars = settle(BEDWARS, wished.bedwars, bedwars);
-    return { minute, servers: { lobby, bedwars, survival: 1 } };
+    // A full server's round begins, and from then on it counts no more as one for whoever comes next.
+    const rounds = Math.floor(wished.bedwars / BEDWARS.playersPerServer);
+    waiting = settle(
+      BEDWARS,
+      wished.bedwars % BEDWARS.playersPerServer,
+      waiting,
+    );
+    return {
+      minute,
+      servers: { lobby, bedwars: rounds + waiting, survival: 1 },
+    };
   });
 }

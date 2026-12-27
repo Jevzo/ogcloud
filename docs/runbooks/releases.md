@@ -25,7 +25,7 @@ Images and the chart are signed keyless with cosign by the publish workflow (D-0
    gh run list --branch v2 --workflow ci.yml --limit 3
    ```
 
-   Pushes that touch only `docs/` or a Markdown file at the root start no heavy tests (D-0339). A merge cancels a run
+   Pushes that touch only `docs/`, the landing page or a Markdown file at the root start no heavy tests (D-0339). A merge cancels a run
    still going, and the tag it creates can only publish what that commit builds (D-0276).
 3. Merging that pull request tags `v<version>` and drafts the GitHub release, which nobody else sees yet (D-0346). GitHub
    does not run CI on pull requests opened with the workflow token; start CI by hand on the pull request's branch if the

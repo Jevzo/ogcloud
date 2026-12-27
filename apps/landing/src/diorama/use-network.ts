@@ -38,16 +38,27 @@ type Action =
   | { kind: "beat" }
   | { kind: "want"; players: number }
   | { kind: "crash"; server: number }
-  | { kind: "screen"; wide: boolean; still: boolean };
+  | { kind: "screen"; screen: Screen };
 
-function open(): State {
+interface Screen {
+  wide: boolean;
+  /** Whether the visitor wants no motion. */
+  still: boolean;
+}
+
+/** What the page is built with. It opens the same way everywhere, so nothing jumps once the visitor's screen is known. */
+const UNKNOWN_SCREEN: Screen = { wide: true, still: true };
+
+function open({ wide, still }: Screen): State {
   const random = seeded(SEED);
+  const rules = { ...(wide ? WIDE : NARROW), wander: !still };
+  const { evening, most } = wide ? CROWD.wide : CROWD.narrow;
   return {
-    network: openNetwork(OPENING.players, OPENING.servers, WIDE, random),
+    network: openNetwork(OPENING.players, OPENING.servers, rules, random),
     random,
-    rules: WIDE,
-    crowd: CROWD.wide.most,
-    evening: null,
+    rules,
+    crowd: most,
+    evening: still ? null : evening,
   };
 }
 
@@ -77,21 +88,18 @@ function reduce(state: State, action: Action): State {
         network: crash(network, rules, random, action.server),
         evening: null,
       };
-    case "screen": {
-      const { evening: goal, most } = action.wide ? CROWD.wide : CROWD.narrow;
-      return {
-        ...state,
-        crowd: most,
-        rules: { ...(action.wide ? WIDE : NARROW), wander: !action.still },
-        evening: action.still ? null : goal,
-      };
-    }
+    case "screen":
+      return open(action.screen);
   }
 }
 
 /** The simulated network, which runs while the visitor can see it and has not paused it. */
 export function useNetwork(stage: RefObject<HTMLElement | null>) {
-  const [{ network, rules, crowd }, act] = useReducer(reduce, undefined, open);
+  const [{ network, rules, crowd }, act] = useReducer(
+    reduce,
+    UNKNOWN_SCREEN,
+    open,
+  );
   const [paused, setPaused] = useState(false);
   const [still, setStill] = useState(false);
   const visible = useVisible(stage);
@@ -100,13 +108,21 @@ export function useNetwork(stage: RefObject<HTMLElement | null>) {
   const running = visible && !paused && (!still || touched);
 
   useEffect(() => {
-    const prefersStill = window.matchMedia(STILL).matches;
-    setStill(prefersStill);
-    act({
-      kind: "screen",
-      wide: window.matchMedia(WIDE_SCREEN).matches,
-      still: prefersStill,
-    });
+    const wide = window.matchMedia(WIDE_SCREEN);
+    const noMotion = window.matchMedia(STILL);
+    // A phone that is turned gets a network of the other size.
+    const look = () => {
+      setStill(noMotion.matches);
+      const screen = { wide: wide.matches, still: noMotion.matches };
+      act({ kind: "screen", screen });
+    };
+    look();
+    wide.addEventListener("change", look);
+    noMotion.addEventListener("change", look);
+    return () => {
+      wide.removeEventListener("change", look);
+      noMotion.removeEventListener("change", look);
+    };
   }, []);
 
   const beatAt = useRef(0);

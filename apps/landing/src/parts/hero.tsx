@@ -31,6 +31,7 @@ export function Hero() {
           network={network}
           rules={rules}
           still={still}
+          paused={paused}
           now={act.now}
           onCrash={act.crash}
         />

@@ -27,7 +27,7 @@ export interface Player {
 /** The last thing that happened worth telling. */
 export type News =
   | { kind: "starts"; group: GroupId; reason: "fewest" | "load" | "static" }
-  | { kind: "stops"; group: GroupId }
+  | { kind: "stops"; group: GroupId; servers: number }
   | { kind: "crashed"; group: GroupId; moved: number; lost: number };
 
 export interface Network {
@@ -40,6 +40,7 @@ export interface Network {
   scaledAt: Readonly<Record<GroupId, number>>;
   nextId: number;
   news: News | null;
+  newsAt: number;
 }
 
 export interface Rules {
@@ -57,6 +58,8 @@ export const BEAT = 250;
 export const STARTING_TIME = 2_600;
 export const STOPPING_TIME = 1_200;
 export const CRASHING_TIME = 2_200;
+/** How long nothing but another crash replaces the news of a crash. */
+export const CRASH_NEWS_TIME = 5_000;
 const COOLDOWN = 2_500;
 const WANDER_EVERY = 1_500;
 const JOINS_PER_BEAT = 2;
@@ -90,6 +93,7 @@ export function openNetwork(
       scaledAt: { lobby: 0, bedwars: 0, survival: 0 },
       nextId: 0,
       news: null,
+      newsAt: 0,
     },
     rules,
     random,
@@ -238,11 +242,11 @@ class Draft {
       );
       let changed = stop.length > 0;
       for (const id of stop) this.setState(id, "stopping");
-      if (changed) this.change({ news: { kind: "stops", group } });
+      if (changed) this.tell({ kind: "stops", group, servers: stop.length });
       for (let count = 0; count < start; count++) {
         if (!this.addServer(group, "starting")) break;
         changed = true;
-        this.change({ news: { kind: "starts", group, reason } });
+        this.tell({ kind: "starts", group, reason });
       }
       if (changed)
         this.change({
@@ -254,9 +258,7 @@ class Draft {
       this.serversOf("survival").length === 0 &&
       this.addServer("survival", "starting")
     )
-      this.change({
-        news: { kind: "starts", group: "survival", reason: "static" },
-      });
+      this.tell({ kind: "starts", group: "survival", reason: "static" });
   }
 
   crash(serverId: number) {
@@ -272,14 +274,18 @@ class Draft {
       if (lobby) this.move(player, lobby, FLIGHT_INTERVAL * moved++);
       else this.remove(player);
     }
-    this.change({
-      news: {
-        kind: "crashed",
-        group: server.group,
-        moved,
-        lost: thrown.length - moved,
-      },
+    this.tell({
+      kind: "crashed",
+      group: server.group,
+      moved,
+      lost: thrown.length - moved,
     });
+  }
+
+  private tell(news: News) {
+    const { news: last, newsAt, time } = this.network;
+    const isRead = last?.kind !== "crashed" || time - newsAt >= CRASH_NEWS_TIME;
+    if (isRead || news.kind === "crashed") this.change({ news, newsAt: time });
   }
 
   /** The running server with the fewest players that has room for one more. */
