@@ -1,0 +1,42 @@
+---
+title: NPCs
+description: Figures that send players to a group when clicked.
+---
+
+An NPC belongs to a group and stands on every server of it. A click on it moves the player to another group, so a lobby gets its game
+selector without a plugin.
+
+## Place one in game
+
+Stand where it should be, look where it should look, and type:
+
+```text
+/ogcloud npc create <gold>Bedwars
+```
+
+Your rank needs `ogcloud.admin.npc`. Then set what a click does, here or on its page in the dashboard:
+
+```text
+/ogcloud npc list
+/ogcloud npc rightaction <npc> transfer bedwars most_filled
+/ogcloud npc subtitle <npc> <gray>{players} playing
+```
+
+`<npc>` is the short id from the list. [All commands](/dashboard/commands/#npcs)
+
+## Edit it in the dashboard
+
+**NPCs** lists them all. Changes show on the servers at once.
+
+- **Title and subtitle** take [colours and gradients](/plugins/texts/). `{players}` and `{servers}` show how many there are in the
+  group the NPC sends to, by its right click if both lead somewhere.
+- **Clicks:** left and right can each lead to a group. **Placed by** picks the server there, or leaves it to the network's
+  [routing](/dashboard/network/#where-players-go).
+- **Skin** wants a signed texture: two long texts, the value and its signature. Sites such as [MineSkin](https://mineskin.org) make them
+  from a skin file.
+- **World** is `world`, `world_nether` or `world_the_end`, on Fabric and NeoForge too. A mod's world goes by its id, such as
+  `mymod:caves`.
+
+The NPC stands at the same place on every server of its group, so the group needs one template with one world.
+
+For a figure that does something else when clicked, [write a plugin](/plugins/npcs/).

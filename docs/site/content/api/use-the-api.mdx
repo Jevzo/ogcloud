@@ -1,0 +1,105 @@
+---
+title: Use the API
+description: Let a script or a bot do what the dashboard does.
+---
+
+The dashboard has no way in of its own: everything it does goes through a web API at the same address, and your scripts can use it
+too. It speaks JSON.
+
+## Get in
+
+In the dashboard, an owner makes a client under **OAuth clients › Create client** and ticks what it may do. Copy the id and the
+secret. A script trades them for a token:
+
+```sh
+curl -u "$CLIENT_ID:$CLIENT_SECRET" https://play.example.com/oauth2/token \
+  -d grant_type=client_credentials -d "scope=groups:read servers:read"
+```
+
+`scope` names the permissions this token shall have, at most those of the client. The answer holds an `access_token`, which works for 5
+minutes:
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" https://play.example.com/api/v1/groups
+```
+
+Keep the token and get a new one when it has run out, not for every call: one address may ask for 10 a minute.
+
+## Permissions
+
+| Permission | It allows |
+| --- | --- |
+| `overview:read` | The overview, its history, and the search |
+| `servers:read`, `servers:command` | See servers. Start and stop them, and run console commands |
+| `groups:read`, `groups:write` | See groups. Make, change, restart and delete them |
+| `templates:read`, `templates:write` | See and download templates. Upload, import and activate them |
+| `players:read`, `players:write` | See players. Move and kick them |
+| `permissions:read`, `permissions:write` | See ranks. Change them, and who has them |
+| `npcs:read`, `npcs:write` | See NPCs. Change them |
+| `network:read`, `network:write` | See the network's settings. Change them, and restart everything |
+| `logs:read` | What happened, and who did it |
+| `users:read`, `users:write` | See the dashboard's users. Change them |
+| `roles:read`, `oauth-clients:read` | See roles and clients |
+| `privacy:export`, `privacy:erase` | Export and erase what is stored about somebody |
+
+Whatever only owners may do, no client may, whatever its permissions: add users, change roles and clients, accept Minecraft's EULA.
+
+## Change something
+
+- **Whole settings.** A `PUT` replaces all settings of a group, the network and so on. So read it, change what you want, and send all of
+  it back.
+- **Versions.** Send the `version` you read along with it. If somebody else was faster, you get a 409: read it again and repeat.
+- **Only maintenance.** Groups and the network have a call of their own for it, which leaves everything else alone.
+- **Things that take time** answer at once with 202, and go on in the background. Restarts, deletions and imports answer with a job,
+  whose state is in `/api/v1/jobs`.
+
+Every change stands in the dashboard under Activity, with the client's id.
+
+## Long lists
+
+Players, logs and jobs come in pages of 50, or as many as `limit` says, up to 200. While `nextCursor` is not `null`, there is more:
+ask again with `cursor=` and its value.
+
+## When it says no
+
+An error has a status and says why:
+
+```json
+{ "status": 409, "title": "Conflict", "detail": "Group survival is STATIC and has its one server already" }
+```
+
+| Status | What to do |
+| --- | --- |
+| 400 | Something in the request is wrong. `detail` names it |
+| 401 | Get a new token |
+| 403 | The client lacks a permission, or only owners may do this |
+| 404 | It does not exist |
+| 409 | It does not fit what is there now, or somebody else changed it since you read it |
+| 429 | Too many calls: 600 a minute from one address. Wait as long as `Retry-After` says |
+| 503 | A part of OgCloud is away. Try again after `Retry-After` |
+
+## Hear what happens
+
+Instead of asking again and again, a script can listen. Get a ticket, and open the stream with it within 30 seconds:
+
+```sh
+TICKET=$(curl -s -X POST -H "Authorization: Bearer $TOKEN" https://play.example.com/api/v1/events/tickets | jq -r .ticket)
+curl -N "https://play.example.com/api/v1/events?ticket=$TICKET"
+```
+
+These are Server-Sent Events. You get those your token has the permission for:
+
+| Event | When | Permission |
+| --- | --- | --- |
+| `server` | A server starts, runs, stops | `servers:read` |
+| `scaling` | The autoscaler starts or stops one | `overview:read` |
+| `alert` | Something needs attention | `overview:read` |
+| `job` | A job moves on or ends | The one for what it works on |
+
+A ticket opens one stream. It ends with the token, after 5 minutes at most. Then get a new token and a new ticket, and read once
+what you may have missed.
+
+## Every call
+
+The API is described in [one file](https://github.com/Jevzo/ogcloud/blob/v2/contracts/openapi/openapi.yaml) (OpenAPI 3.1), from which
+tools for most languages can make a client.

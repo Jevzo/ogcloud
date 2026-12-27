@@ -1,0 +1,83 @@
+---
+title: Moving from 1.x
+description: What you can take along from OgCloud 1.x, what you set up again, and what changes in your plugins.
+---
+
+OgCloud 2 is written from scratch. Nothing is taken over by itself, and there are no more updates for 1.x. You install 2 next to your
+old network, bring your worlds and plugins over, and send your players there once it runs.
+
+- **You can bring** worlds, plugins and their settings, as [templates](/dashboard/templates/).
+- **You set up again** groups, ranks and who has them, network settings, NPCs and dashboard users.
+- **You have to change** texts with `&` codes, plugins that use OgCloud's API, and scripts that call it.
+
+## Before you start
+
+- **A machine of its own.** 2 needs [other things](/install/requirements/) than 1.x. Do not install it into the old cluster.
+- **Plugins for the new Minecraft.** Paper groups go from 1.21.11 to the version that the Network page names under Runtimes. Check
+  that each of your plugins has a version for it. Groups on 1.8.8 stay on 1.8.8.
+- **A test address.** Give the new network a name such as `new.example.com` until it is ready.
+
+## Bring your worlds and plugins
+
+1. In the old dashboard, stop the group's static server, or push the template of a dynamic one. Its files are then in the newest version.
+2. Download that version under **Templates**.
+3. Unpack it and replace your plugins with their new versions. Take out `ogcloud-paper-plugin.jar`, `BungeeGuard.jar` and
+   `ProtocolLib.jar` if they are there. OgCloud 2 brings what it needs. If a plugin of yours needs ProtocolLib, add the version for
+   the new Minecraft yourself.
+4. [Pack and upload it](/dashboard/templates/#upload-a-template) to the new group.
+
+<Callout type="warn" title="Keep the old archive">
+  Minecraft brings an old world up to date when it first loads it, and there is no way back. Try each world on the new network before
+  you move your players.
+</Callout>
+
+## What works differently
+
+- **Colours:** `&c` and the like are gone. Texts use [tags](/plugins/texts/) such as `<red>` and `<gradient:…>`, and placeholders are
+  written `{server}` instead of `%server%`.
+- **Runtimes:** each group names its server software, and Folia, Fabric and NeoForge are there as well.
+- **Templates:** a push makes a [new version](/dashboard/templates/#versions) instead of writing over the one in use.
+- **Sign-in:** everybody has an account of their own with a [role](/dashboard/users/). Scripts get an OAuth client instead of the
+  shared service account.
+- **Permissions in game** kept their names, such as `ogcloud.admin.server` and `ogcloud.maintenance.bypass`. NPCs are now under
+  `/ogcloud npc`.
+- **The setup command** `npx @ogcloud/setup` belongs to 1.x and does not install 2.
+
+## Change your plugins
+
+[Add the new SDK](/plugins/set-up/) in place of the old plugin jars. It is one library for servers and proxies, and needs Java 25.
+
+| In 1.x | In 2 |
+| --- | --- |
+| `OgCloudServerAPI.get()`, `OgCloudProxyAPI.get()` | `OgCloud.server()`, `OgCloud.proxy()` |
+| `getGroupName()` | `getGroupId()` |
+| `getServers()`, `getServersByGroup(group)`, `getServer(id)` | `servers()`, `servers(group)`, `server(id)` |
+| `getServerByPlayer(uuid)` | `findPlayer(uuid)`, then `server(…)` with its server |
+| `getPlayerGroup(uuid)` | Gone. Ask the player for a permission |
+| `requestServer(group)` | The same. It answers with the new server's id |
+| `transferPlayerToGroup(uuid, group)` | Takes a third argument, the strategy or `null` |
+| `forceTemplatePush()` | `pushTemplate()` |
+| `subscribe(channel, type, listener)`, `publish(channel, payload)` | `getLiveChannels()`, with a type name and bytes instead of a class |
+| `onServerReady(listener)` | Gone. A new server can tell the others over a [live channel](/plugins/live-channels/) |
+| `runtimeNpc(id)`, `findRuntimeNpc(id)` | `getNpcs().create(id)`, `getNpcs().find(id)` |
+
+Three things to look out for:
+
+- **Answers come later.** Every lookup returns a future. Do not wait for it on the game's thread:
+  [Back to the game's thread](/plugins/servers-and-players/#back-to-the-games-thread) shows how to go on.
+- **A server moves only its own players.** To move anybody else, let a proxy plugin do it.
+- **New calls:** `kickPlayer`, `stop` and finding a player by name.
+
+## Change your scripts
+
+The web API is new as well: other addresses, other fields, another sign-in. Make an
+[OAuth client](/dashboard/users/#scripts-and-bots) for each script, and see [Use the API](/api/use-the-api/).
+
+## Send your players over
+
+1. Try everything with a few people on the test address: join, change servers, ranks, commands, a restart.
+2. Close the old network with its maintenance.
+3. Bring over the worlds that changed since, as above.
+4. [Point your Minecraft address](/install/domain/) to the new machine. Players come over as the old address runs out,
+   which takes as long as its record's TTL.
+5. Keep the old network off, but do not delete it for a few weeks.

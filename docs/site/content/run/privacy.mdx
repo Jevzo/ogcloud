@@ -1,0 +1,47 @@
+---
+title: Data about people
+description: What OgCloud stores about players and your team, for how long, who else gets it, and how to export or erase it.
+---
+
+These are the facts you need for your network's privacy notice, or when somebody asks what you know about them. OgCloud itself
+sends nothing to its makers.
+
+## What is stored
+
+| About | What | Until |
+| --- | --- | --- |
+| Players | Name, UUID, rank, when they first and last joined | You erase them |
+| Dashboard users | Name, email, role, linked Minecraft account, password and second factors | You delete them |
+| Their sign-ins | When, and from which IP address | They end: 30 days unused, 90 days at most |
+| Activity | Who changed what, wrong passwords included | 90 days |
+| Events between OgCloud's parts | Who joined, left and moved | 7 days |
+| Logs | Names and IP addresses, since proxies and servers log who connects | 14 days with [monitoring](/run/monitoring/), otherwise as long as the server runs |
+| Worlds and their saves | What the game and your plugins write: inventory, statistics, homes | You delete them there |
+| [Backups](/run/backups/) | All of the above but events and logs | 14 days after it is gone |
+
+Passwords are stored as hashes, and the secret of an authenticator is encrypted.
+
+## Export or erase somebody
+
+**Privacy** in the dashboard finds a player or a dashboard user. Only owners see it, unless a [role](/dashboard/users/) allows it.
+
+- **Export** gives you a file with everything OgCloud stores about them.
+- **Erase** deletes it at once. A player has to be offline. What has to stay, such as who changed a group, keeps a code in place of
+  their name.
+
+Both leave out what lies in worlds, logs and your plugins' own files. Logs, events and backups are gone after the times above. For
+the rest, delete the files with their UUID under `world/players` yourself, and ask your plugins.
+
+If an erased player joins again, they are stored again.
+
+## Who else gets something
+
+| Who | What | When |
+| --- | --- | --- |
+| Mojang | Who signs in | A player joins |
+| [GeyserMC](/run/bedrock/#what-reaches-others) | A Bedrock player's signed login and skin | With Bedrock on |
+| mc-heads.net | A player's UUID, and the IP address of whoever looks | Somebody opens a player or their own account in the dashboard |
+| Modrinth | What is searched, and the IP address of whoever searches | Somebody looks for a modpack in the dashboard |
+| bStats | Numbers without names, such as how many players are online | Always, from Velocity, Paper and plugins. `plugins/bStats` in a template turns it off |
+
+Your own plugins may send more.

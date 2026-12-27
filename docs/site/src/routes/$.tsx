@@ -5,12 +5,15 @@ import {
   DocsPage,
   DocsTitle,
 } from "fumadocs-ui/layouts/notebook/page";
-import components from "fumadocs-ui/mdx";
+import mdxComponents from "fumadocs-ui/mdx";
 import { Suspense, use } from "react";
+import { Picture } from "../components/picture.tsx";
 import { SiteNote } from "../components/site-note.tsx";
 import { siteName, siteUrl } from "../site.ts";
 import type { PageEntry } from "../site-index.ts";
 import { texts } from "../source.ts";
+
+const components = { ...mdxComponents, Picture };
 
 export const Route = createFileRoute("/$")({
   loader: async ({ params, parentMatchPromise }) => {

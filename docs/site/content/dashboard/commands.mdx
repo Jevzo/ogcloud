@@ -1,0 +1,91 @@
+---
+title: Commands in game
+description: Everything /ogcloud can do, and the permission each command needs.
+---
+
+`/ogcloud`, or `/oc` for short, works for players whose [rank](/dashboard/players/#ranks) has the permission. Tab completes groups,
+servers and players. Maintenance, ranks and NPCs that you change in game stand under Activity. Console commands, moves and what you
+do to servers in game do not.
+
+## Servers
+
+Needs `ogcloud.admin.server`.
+
+| Command | What it does |
+| --- | --- |
+| `/ogcloud server list [group]` | All servers with their state and players |
+| `/ogcloud server info <server>` | One server |
+| `/ogcloud server request <group>` | Starts one more |
+| `/ogcloud server stop <server>` | Stops it [once its players are gone](/dashboard/groups/#when-a-server-stops) |
+| `/ogcloud server kill <server>` | Ends it at once, for one that hangs |
+| `/ogcloud server templatepush <server>` | Makes its files a [version of the template](/dashboard/templates/#versions) |
+
+## Groups and network
+
+Need `ogcloud.admin.group` and `ogcloud.admin.network`.
+
+| Command | What it does |
+| --- | --- |
+| `/ogcloud group list` | All groups |
+| `/ogcloud group info <group>` | One group |
+| `/ogcloud group maintenance <group> <true\|false>` | [Closes or opens](/dashboard/groups/#close-a-group) it |
+| `/ogcloud network info` | The network's settings |
+| `/ogcloud network maintenance <true\|false>` | [Closes or opens](/dashboard/network/#maintenance) the network |
+
+## Players and ranks
+
+Need `ogcloud.admin.player` and, for `perm`, `ogcloud.admin.permission`.
+
+| Command | What it does |
+| --- | --- |
+| `/ogcloud player find <player>` | Where somebody is |
+| `/ogcloud player list <server>` | Who is on a server |
+| `/ogcloud player transfer <player> <target>` | Moves them to a server or a group |
+| `/ogcloud perm group list` | All ranks |
+| `/ogcloud perm group info <group>` | One rank with its permissions |
+| `/ogcloud perm player get <player>` | Somebody's rank and when it ends |
+| `/ogcloud perm player set <player> <group> <duration>` | Gives them a rank |
+
+A duration is written like `30d`, `1M 2w` or `1Y`, and `-1` is for ever. The units are `Y`, `M`, `w`, `d`, `h`, `m` and `s`, and here
+capitals matter. The player has to be online. In the dashboard they need not be.
+
+## Console
+
+Needs `ogcloud.admin.command`. The answer goes to the server's log.
+
+| Command | Runs on |
+| --- | --- |
+| `/ogcloud command all <command>` | Every server and proxy |
+| `/ogcloud command group <group> <command>` | Every server of a group |
+| `/ogcloud command server <server> <command>` | One server |
+
+## NPCs
+
+Need `ogcloud.admin.npc`, and act on the group of the server you are on. `<npc>` is an id from the list, or its end.
+
+| Command | What it does |
+| --- | --- |
+| `/ogcloud npc list` | All NPCs of this group |
+| `/ogcloud npc info [npc]` | One of them, or the one you look at |
+| `/ogcloud npc create [title]` | Makes one where you stand |
+| `/ogcloud npc delete <npc>` | Removes it |
+| `/ogcloud npc movehere <npc>` | Moves it to you |
+| `/ogcloud npc teleport <npc>` | Moves you to it |
+| `/ogcloud npc title <npc> <text>`, `subtitle` | Changes its texts. `off` takes one away |
+| `/ogcloud npc skin <npc> clear` | Takes its skin away. The dashboard sets one |
+| `/ogcloud npc lookat <npc> <true\|false>` | Whether it looks at players |
+| `/ogcloud npc leftaction <npc> transfer <group> [strategy]`, `rightaction` | Where a click leads |
+| `/ogcloud npc leftaction <npc> none`, `rightaction` | A click does nothing |
+
+The strategies are `balanced`, `least_filled`, `most_filled` and `round_robin`.
+
+## Permissions
+
+Beside those above:
+
+| Permission | What it allows |
+| --- | --- |
+| `ogcloud.maintenance.bypass` | Joining and staying while a group or the network is in maintenance |
+| `ogcloud.notify` | Reading in the chat when servers start and stop, and when maintenance begins or ends |
+
+`ogcloud.admin.*` grants all commands, and `ogcloud.*` everything on this page.

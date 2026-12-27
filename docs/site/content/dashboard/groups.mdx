@@ -1,0 +1,114 @@
+---
+title: Groups and servers
+description: Make a kind of server, say how many of it run, and look after single servers.
+---
+
+import dark from "../../../images/dashboard-group-dark.png";
+import light from "../../../images/dashboard-group-light.png";
+
+A group is one kind of server: a lobby, a minigame, a survival world, or your proxies. You describe it once, and OgCloud keeps the
+servers running.
+
+<Picture
+  light={light}
+  dark={dark}
+  alt="The page of a group: its server software and scaling on the left, its servers and players now and over the last day on the right."
+  width={1280}
+  height={800}
+  framed
+/>
+
+## Make a group
+
+**Groups › Create group.** The form starts with values that work, and every field says what it wants. These need a thought:
+
+- **Name** and **type** can never be changed. Servers are named after the group, such as `bedwars-ed1841`.
+- **Dynamic** is for many equal servers that start fresh each time, **static** for one server that keeps its world, and **proxy** for
+  what players connect through.
+- **Memory limit:** a server that uses more is stopped. Paper and Folia need at least 1.5 GiB, Velocity 768 MiB. Java's heap
+  follows the limit by itself, so you need no `-Xmx`.
+- **Memory and CPU request** are set aside for each server, whether it uses them or not. A server only starts where there is room for
+  both. Without a CPU limit it may also take whatever is free.
+- **Players per server** is the most players on one server.
+
+For a modpack, choose Fabric or NeoForge as the runtime. A [Modpack](/dashboard/templates/#modpacks) card appears then.
+
+## How many servers run
+
+An example: at least 2 servers and at most 20, 50 players on each, up above 80%, down below 30%, cooldown 60 seconds.
+
+- With nobody online, 2 servers run.
+- They hold 100 players. With more than 80, a third one starts, and the next one 60 seconds later at the soonest.
+- Below 30%, empty servers stop. Enough of them stay that the rest are less than about half full, so none has to start again right
+  away.
+
+For minigames, **Fewest servers** means free ones: with 2, there are always two to join, however many rounds are running. That
+works once the game's plugin [says when a round starts](/plugins/game-state/). **Most servers** counts them all.
+
+A static group has one switch instead, **Keep it running**.
+
+## Change a group
+
+Scaling and the drain timeout count at once. Everything a server starts with reaches it at its next start: software, memory, CPU,
+players per server, JVM flags and image. To bring it to those that run:
+
+1. **Start maintenance** on the group's page. For the default group or your proxies this disconnects everybody, so pick a quiet
+   hour.
+2. **Restart**, the button that appears beside it. Each new server starts before an old one stops, so there has to be room for one
+   more. In a static group, the one server stops first. More servers at a time are quicker but need more room.
+3. Wait until Activity › Jobs shows it as done, then **End maintenance**.
+
+A volume can grow later, where your cluster's storage allows it, but never shrink. On a single server with k3s nothing enforces its
+size: a world can fill the disk.
+
+JVM flags may set memory and garbage collection, and a few named `-D` settings. Any other is refused, since a flag could load
+foreign code into the server.
+
+## Close a group
+
+**Start maintenance** closes a group to everybody whose rank lacks `ogcloud.maintenance.bypass`:
+
+| Group | Where its players go |
+| --- | --- |
+| The default group | They are disconnected, and nobody can join the network |
+| A proxy group | Whoever is connected through it is disconnected |
+| Any other | To the default group, or off the network if that is closed or full |
+
+Its servers keep running, and OgCloud neither starts nor stops any until you end it. This is the way to work on a group in peace.
+
+## When a group is paused
+
+Five servers in a row that fail before they run pause the group, so that a broken template does not start for ever. A full or
+missing machine does not count. Its page says that it is paused. [Find out why](/run/troubleshooting/#servers), then press
+**Resume starts**.
+
+## Delete a group
+
+Its servers stop, and it leaves the network. For 7 days it stays under **Recently deleted**, from where **Restore** brings it back
+with its templates and world. After that they are gone. The default group cannot be deleted: make another one the default first,
+under Network.
+
+## Single servers
+
+**Servers** lists all that run. What you can do with one:
+
+| Action | What happens |
+| --- | --- |
+| **Stop** | Nobody new joins, and it stops [once its players are gone](#when-a-server-stops) |
+| **Kill** | It is gone at once. Only for one that hangs. What was not saved is lost, but a static server keeps what it wrote to its volume |
+| **Move players** | Everybody on it goes to another group or server |
+| **Kick players** | Everybody on it is disconnected with your message |
+| **Run command** | Runs in the server's console. The answer is in the server's log, not here |
+| **Push template** | Its files become a [version of the template](/dashboard/templates/#change-a-template-in-game) |
+
+**Request server** starts one more, even beyond **Most servers** and while the group is in maintenance. Outside maintenance it stops
+again if it stays empty and few players are on. A static group has only its one server.
+
+### When a server stops
+
+An empty server stops at once. Otherwise its players have the group's **Drain timeout** to leave, 60 seconds unless you change it.
+Then they go to the default group, and the server stops. A static server saves its files as it does.
+
+A proxy waits until its last player has left, however long that takes.
+
+A server you stop is replaced when too few are left. To keep a group down, start its maintenance first.
