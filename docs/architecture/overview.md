@@ -103,7 +103,7 @@ The controller builds every game server pod (`PodSpecBuilder`); images (T-0508) 
 | Player names | `contracts/player-names.yaml` | The one rule for Minecraft names as generated Go and Kotlin constants, Bedrock's leading dot included |
 | Pod environment | `contracts/pod-env.yaml` | Generated Go and Kotlin names of the variables the controller sets and the loader and node client read |
 | Session keepalive | `contracts/session-keepalive.yaml` | Generated Go and Kotlin timings: node pings, their timeout, the gateway's minimum |
-| In-game texts | `contracts/text`, its grammar in [text-format.md](text-format.md) | The one Kotlin parser and renderers (D-0202): Adventure components, legacy text, chat-component JSON; `TextField` names each stored text's placeholders and how old clients see it. The API checks every text on write (D-0205) and serves `POST /api/v1/text/preview` to any caller, unaudited; the plugins and the controller render with it, showing a bad stored text as written |
+| In-game texts | `contracts/text`, its grammar in [the docs](../site/content/plugins/texts.mdx) | The one Kotlin parser and renderers (D-0202): Adventure components, legacy text, chat-component JSON; `TextField` names each stored text's placeholders and how old clients see it. The API checks every text on write (D-0205) and serves `POST /api/v1/text/preview` to any caller, unaudited; the plugins and the controller render with it, showing a bad stored text as written |
 
 Code generators live in `data-plane/pkg/cmd/codegen`; `mise run check:generated` fails when
 committed output is stale. `mise run check:images` (and its CI job) builds every image, boots the server images with
@@ -143,7 +143,7 @@ backups, orphaned objects).
 - People and machines use the API's built-in OIDC provider. Access tokens are short-lived JWTs
   whose permissions come from one role per user (or a machine client's scopes); refresh tokens
   rotate, and reusing an old one revokes the whole login, unless it was swapped within the last 30 seconds (D-0312).
-- The signing key and the authenticator key can be replaced while everything runs (`docs/runbooks/key-rotation.md`, D-0330).
+- The signing key and the authenticator key can be replaced while everything runs (`docs/site/content/run/key-rotation.mdx`, D-0330).
 - Stored tokens are hashes, so a copy of the database signs nobody in (D-0329).
 - Owners must use a second factor (TOTP or passkey); sign-in endpoints are rate-limited per client
   address. Wrong passwords and wrong codes also count against the account, 10 in a row and then one a minute, and are
@@ -277,7 +277,7 @@ backups, orphaned objects).
   is set (D-0336), and archives under a new server name, a Job copies the templates back, the controller adds saves the database did not know yet, moves each group whose template had no whole copy to its newest one that has (D-0336) and stores runtime bundles again, and the resync rebuilds
   Valkey's read models. Bootstrap's first run after the restore logs in with its break-glass credential and re-points Infisical's
   identities at the new cluster (D-0173). `mise run test:restore` drills it on k3d.
-- **Upgrades** (D-0171, D-0172, `docs/runbooks/upgrades.md`): CRDs first, then the operators, then OgCloud. CRDs
+- **Upgrades** (D-0171, D-0172, `docs/site/content/run/upgrades.mdx`): CRDs first, then the operators, then OgCloud. CRDs
   that charts keep in `crds/`, which `helm upgrade` never changes (Strimzi's, the Prometheus operator's), are
   sha-pinned manifests in `platform-deps.yaml` that follow their chart's version, checked by a test. `install.sh`
   waits through upgrades too: it diffs the documents first (not on a first install, whose namespace does not exist
@@ -298,7 +298,7 @@ backups, orphaned objects).
   on Hetzner (`OGCLOUD_LOAD_JUDGE_LATENCY=true`). `mise run test:load` checks the load balancer's 500 new connections
   a second. `deploy/k3s/failover-run.sh` kills the controller leader (taken over in 12.7 s) and the Sentinel-managed
   Valkey primary (replaced in 8.7 s, every server kept its pod).
-- **Bedrock** (`docs/runbooks/bedrock.md`): how to turn it on, name a newer Geyser build, rotate its keys, and what reaches
+- **Bedrock** (`docs/site/content/run/bedrock.mdx`): how to turn it on, name a newer Geyser build, rotate its keys, and what reaches
   GeyserMC.
 - Game servers run in their own namespace on a dedicated, autoscaled node pool.
 - Designed for 5,000 concurrent players and about 300 servers, with no singleton in the data path.

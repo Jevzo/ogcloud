@@ -1,0 +1,38 @@
+---
+title: Check a download
+description: Make sure that an image, the chart or the desktop app really comes from OgCloud.
+---
+
+Everything a release brings is signed by the workflow that built it. You check it with
+[cosign](https://docs.sigstore.dev/cosign/system_config/installation/). First tell it whose signature you expect:
+
+```sh
+IDENTITY='^https://github\.com/Jevzo/ogcloud/\.github/workflows/publish\.yml@refs/heads/(v2|main)$'
+ISSUER=https://token.actions.githubusercontent.com
+```
+
+## Images and the chart
+
+```sh
+cosign verify --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER" \
+  ghcr.io/jevzo/ogcloud/api:@@RELEASE@@
+cosign verify --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER" \
+  ghcr.io/jevzo/ogcloud/charts/ogcloud:@@RELEASE@@
+```
+
+Each image also carries a list of what is in it:
+
+```sh
+docker buildx imagetools inspect ghcr.io/jevzo/ogcloud/api:@@RELEASE@@ --format '{{json .SBOM}}'
+```
+
+## The desktop app
+
+One signed file holds the checksums of all packages:
+
+```sh
+gh release download v<version> --repo Jevzo/ogcloud --pattern 'ogcloud-desktop-*'
+cosign verify-blob --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER" \
+  --bundle ogcloud-desktop-<version>.sha256.sigstore.json ogcloud-desktop-<version>.sha256
+sha256sum --check ogcloud-desktop-<version>.sha256
+```

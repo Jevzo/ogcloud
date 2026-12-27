@@ -1,0 +1,67 @@
+---
+title: Upgrades
+description: Move to a newer release without losing anything.
+---
+
+OgCloud tests the step from each release to the next one. If yours is older, go one release at a time.
+
+## Before
+
+1. Read the [version notes](/run/version-notes/) from your release up to the new one.
+2. Back up the database. An upgrade changes it, and there is no other way back. This needs
+   [backups](/run/backups/) to be on:
+
+   ```sh
+   backup=before-upgrade-$(date -u +%Y%m%d%H%M)
+   kubectl -n ogcloud create -f - <<EOF
+   apiVersion: postgresql.cnpg.io/v1
+   kind: Backup
+   metadata:
+     name: $backup
+   spec:
+     cluster:
+       name: ogcloud-postgres
+     method: plugin
+     pluginConfiguration:
+       name: barman-cloud.cloudnative-pg.io
+   EOF
+   kubectl -n ogcloud wait --for=jsonpath='{.status.phase}'=completed "backup/$backup" --timeout=15m
+   date -u +%Y-%m-%dT%H:%M:%SZ
+   ```
+
+   Write down the time in the last line. It is the moment you would go back to.
+3. Save the [root key](/run/backups/#keep-the-root-key) again.
+
+## Upgrade
+
+- **On one server:** [Updating](/install/server/#updating) has the commands.
+- **On Hetzner:** set `ogcloud_version` to the new release, get its version of the repository, and run `terraform apply`.
+
+## What players notice
+
+- **Game servers and proxies** are replaced in batches, since each release brings new plugins. Servers send their players on
+  first. An old proxy takes nobody new and stays until its last player has left.
+- **The load balancer** is replaced too. The old one keeps its players for up to an hour (`loadbalancer.drainSeconds`), then
+  whoever is left loses the connection.
+- **The dashboard** can be away for a short while.
+
+Activity › Jobs shows how far the replacement is. Pick a quiet hour anyway.
+
+## Going back
+
+Installing the older release again is safe only if the new one did not change the database, which you cannot see from outside. So
+the way back is the backup: [restore it into a new cluster](/run/backups/#restoring-into-a-new-cluster) with `targetTime` set to
+the moment you wrote down, and the older release. Without `targetTime` the restore repeats everything up to the last moment,
+the upgrade included.
+
+## If you install the charts with Helm yourself
+
+Keep to this order:
+
+1. `deploy/priority-class.yaml`
+2. The manifests in `deploy/platform-deps.yaml`, each with `kubectl apply --server-side --force-conflicts -f <its url>`. Helm
+   never upgrades these by itself.
+3. The charts in the same file, from top to bottom
+4. OgCloud's own chart
+
+The installer and Terraform do this for you.

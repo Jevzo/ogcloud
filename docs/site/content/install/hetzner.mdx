@@ -1,0 +1,79 @@
+---
+title: On Hetzner Cloud
+description: Several machines that Terraform sets up, with game servers that get more machines when they need them.
+---
+
+<Callout type="warn" title="Not tried on real machines yet">
+  This setup has only been checked without a real Hetzner project. Expect to find something that does not work, and tell us on
+  Discord. The guide for [one server](/install/server/) is the one our test network runs on.
+</Callout>
+
+Terraform creates the machines, network, load balancers, DNS records and storage. The cluster then installs OgCloud by itself.
+
+- Three small machines run Kubernetes, and three larger ones OgCloud. Both are built so that one machine may fail.
+- Game servers run on machines of their own, which come and go with the need.
+- All of it costs about 120 euros a month without VAT, plus the volumes for data (prices of December 2026). Every further
+  machine for game servers is about 30 euros a month, charged by the hour.
+
+## What you need
+
+- A project in the [Hetzner console](https://console.hetzner.cloud), with an API token that may read and write
+- Two pairs of Object Storage keys from the same place, for the data and for the backups
+- A domain at Cloudflare, and [a token for it](/install/domain/#a-certificate-with-cloudflare)
+- An SSH key in your `ssh-agent`
+- [mise](https://mise.jdx.dev) on your own machine
+
+## Set it up
+
+1. Get OgCloud:
+
+   ```sh
+   git clone -b v@@RELEASE@@ https://github.com/Jevzo/ogcloud.git && cd ogcloud
+   mise trust && mise install
+   ```
+
+2. Build the system image the machines start from. It is made with a server in your project that is deleted again:
+
+   ```sh
+   HCLOUD_TOKEN=... mise run hetzner:snapshots
+   ```
+
+3. Copy `terraform.tfvars.example` to `terraform.tfvars` in
+   [`deploy/terraform/examples/hetzner-basic`](https://github.com/Jevzo/ogcloud/blob/v2/deploy/terraform/examples/hetzner-basic)
+   and fill it in. `admin_allowlist` holds your own address: nobody else can reach the machines or Kubernetes. The file
+   `variables.tf` beside it says what each one is.
+4. Give Terraform the secrets as variables of your shell, so that they stand in no file:
+
+   ```sh
+   export TF_VAR_hcloud_token=... TF_VAR_cloudflare_api_token=...
+   export TF_VAR_infisical_admin='{email="you@example.com",password="..."}'
+   export TF_VAR_s3='{data_access_key="...",data_secret_key="...",backup_access_key="...",backup_secret_key="..."}'
+   ```
+
+5. Look at what it would create, then create it:
+
+   ```sh
+   cd deploy/terraform/examples/hetzner-basic
+   mise x -- terraform init
+   mise x -- terraform plan
+   mise x -- terraform apply
+   ```
+
+6. Fetch the key to the cluster, and wait until all pods run:
+
+   ```sh
+   mise x -- terraform output -raw kubeconfig > ~/.kube/ogcloud && export KUBECONFIG=~/.kube/ogcloud
+   kubectl -n ogcloud get pods -w
+   ```
+
+Then go on with [the first setup](/install/first-setup/).
+
+Terraform's state file holds all of these secrets. Keep it as safe as a password.
+
+## Keep the admin tools off the internet
+
+A small extra machine can run a WireGuard VPN. Kubernetes, SSH, Infisical and Grafana then answer only inside of it.
+[`deploy/terraform/envs/prod`](https://github.com/Jevzo/ogcloud/blob/v2/deploy/terraform/envs/prod) shows that setup. Decide before
+the first `apply`: a cluster cannot change over later.
+
+[Running a cluster on Hetzner](/run/hetzner/) says how to upgrade Kubernetes, and how to remove everything again.

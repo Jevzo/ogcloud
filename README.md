@@ -49,7 +49,7 @@ Questions, ideas or trouble with an install? Come to the [Discord](https://disco
   of personal data.
 - Game servers hold no database, Kafka or storage passwords; plugins only talk to a gateway. Secrets live in a
   self-hosted Infisical.
-- Optional metrics, logs, traces and alerts in Grafana, [optional backups](docs/runbooks/backups.md) to a bucket of your
+- Optional metrics, logs, traces and alerts in Grafana, [optional backups](https://docs.ogcloud.dev/run/backups/) to a bucket of your
   own with a tested restore, and automatic cleanup of old data.
 
 <picture>
@@ -62,7 +62,7 @@ Questions, ideas or trouble with an install? Come to the [Discord](https://disco
 | | Versions |
 | --- | --- |
 | Java players | 1.8 to 26.3 |
-| Bedrock players | 26.60 and newer on phones and PCs, through Geyser ([how it works](docs/runbooks/bedrock.md), off by default) |
+| Bedrock players | 26.60 and newer on phones and PCs, through Geyser ([how it works](https://docs.ogcloud.dev/run/bedrock/), off by default) |
 | Servers | Paper, Folia, Fabric and NeoForge 26.3, and PandaSpigot 1.8.8 |
 | Proxy | Velocity 4.4.1 with ViaVersion, ViaBackwards and ViaRewind |
 
@@ -105,15 +105,15 @@ A step-by-step guide comes with the documentation site. Until then:
   the admin tools off the internet.
 - **A single k3s server:** [`deploy/k3s/install.sh`](deploy/k3s/install.sh) installs from this checkout with images built
   on that server. The test network runs this way.
-- **Upgrades:** [the runbook](docs/runbooks/upgrades.md) lists what each version needs; on Hetzner,
-  [another one](docs/runbooks/hetzner.md) upgrades Kubernetes and removes a cluster.
+- **Upgrades:** [the docs](https://docs.ogcloud.dev/run/upgrades/) say what each version needs, and how to
+  [upgrade Kubernetes or remove a cluster](https://docs.ogcloud.dev/run/hetzner/) on Hetzner.
 
 > **The Hetzner setup is not tested live yet.** To save costs it has not been applied to a real Hetzner project, only
 > checked offline: `terraform test` with mock providers, `terraform validate`, chart render tests, and the VPN box's
 > cloud-init in a container.
 
 Images for amd64 and arm64 and the chart are on GHCR, signed with cosign
-([how to verify them](docs/runbooks/releases.md#verifying-an-artifact)).
+([how to verify them](https://docs.ogcloud.dev/install/verify/)).
 
 ## Write plugins for it
 

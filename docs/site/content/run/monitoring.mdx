@@ -1,0 +1,71 @@
+---
+title: Monitoring
+description: Metrics, logs and traces of the whole network in Grafana.
+---
+
+The dashboard shows what you need day by day: players, servers, scaling, and [problems of OgCloud itself](/run/troubleshooting/).
+The monitoring adds the long view: how the network did last week, what a server wrote before it crashed, and where a slow login
+spent its time.
+
+It is optional. It takes about 3 GB of memory and 35 GB of disk.
+
+## Turn it on
+
+Run the installer with [its two options](/install/server/#5-install), `OGCLOUD_MONITORING=true` and a name for Grafana, such as
+`monitoring.example.com`. From then on, give both every time you run it.
+
+Grafana is then at that address, and signs you in through OgCloud:
+
+| Who | May |
+| --- | --- |
+| Owners | Everything |
+| Whoever may read the logs | Look, change nothing |
+| Everybody else | Nothing |
+
+A sign-in lasts an hour.
+
+### Without a public address
+
+Leave `OGCLOUD_GRAFANA_HOST` out, and Grafana is reachable through SSH only. Run this on your own computer, and keep it open:
+
+```sh
+ssh -L 3000:localhost:3000 root@dash.example.com \
+  kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80
+```
+
+Then open `http://localhost:3000` and sign in as `admin`. This prints the password, on the server:
+
+```sh
+kubectl -n monitoring get secret kube-prometheus-stack-grafana -o jsonpath='{.data.admin-password}' | base64 -d
+```
+
+## What you find there
+
+| Dashboard | Shows |
+| --- | --- |
+| **OgCloud** | Players and servers by group, TPS and the slowest tick, memory, and connections to the load balancer |
+| **OgCloud logs** | What every part and every game server wrote, with a search |
+| **OgCloud traces** | Slow and failed requests, step by step. One in ten is recorded |
+
+The other dashboards are Grafana's own, for Kubernetes and the machine.
+
+| | Kept for |
+| --- | --- |
+| Metrics | 15 days, or until they fill 10 GB |
+| Logs | 14 days. A server that writes more than 100 lines a second for long loses some of them |
+| Traces | 7 days |
+
+## Alerts
+
+Prometheus raises these. For now nothing sends them on, so look into Grafana under **Alerting**, or into the dashboard under
+**Activity › Alerts**, which knows the most important ones without any monitoring.
+
+| Alert | Means |
+| --- | --- |
+| `OgCloudNoLeader` | No controller is at work. Servers neither start nor stop |
+| `OgCloudLeaderWithoutWork` | A controller runs but cannot begin. Its log says why |
+| `OgCloudHeartbeatsStalled` | No game server's report arrives. Kafka, Valkey or the gateway holds them up |
+| `OgCloudMessagesLost` | A command or an event was given up. **Activity** names it |
+| `OgCloudNodeEventsLost` | What game servers report does not get into Kafka |
+| `OgCloudLoopFailing` | One part of the controller's work fails again and again |
+| `OgCloudBackupProblem` | [Backups](/run/backups/#when-something-is-wrong) fail or stay away |

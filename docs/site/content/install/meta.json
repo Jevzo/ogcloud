@@ -1,0 +1,10 @@
+{
+  "pages": [
+    "requirements",
+    "server",
+    "first-setup",
+    "domain",
+    "verify",
+    "hetzner"
+  ]
+}

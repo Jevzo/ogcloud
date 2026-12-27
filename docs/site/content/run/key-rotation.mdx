@@ -1,0 +1,50 @@
+---
+title: Replacing keys
+description: Swap the keys that sign logins and protect authenticator apps, while everything keeps running.
+---
+
+Two keys of the API can be replaced without anybody noticing:
+
+| Key | Setting | In Infisical | What it does |
+| --- | --- | --- | --- |
+| Signing key | `api.keys.signing` | `API_SIGNING_KEY`, `API_SIGNING_KEY_K2`, … | Signs logins |
+| Authenticator key | `api.keys.totp` | `API_TOTP_KEY`, `API_TOTP_KEY_K2`, … | Encrypts what authenticator apps are set up with |
+
+Each setting is a list of key ids. The first one is in use, and the others still open what they made. Every install starts with
+`k1`; further ids are `k2`, `k3` and so on. OgCloud makes each new key itself, and nobody ever sees or types one.
+
+## The steps
+
+Each step is a change of your [settings](/install/server/#your-settings) and a run of the installer. Wait until the API's pods
+are replaced and ready before the next one.
+
+1. **Add** the new key behind the old one, so every pod knows it before anything uses it:
+
+   ```yaml title="values.yaml"
+   api:
+     keys:
+       signing: [k1, k2]
+       totp: [k1, k2]
+   ```
+
+2. **Use it:** put it first, `[k2, k1]`. New logins carry it at once. Stored authenticators move to it within 15 minutes, and
+   the API logs `Moved … authenticators to the key in use`.
+3. **Remove** the old one, `[k2]`, after an hour at the earliest. By then no login made with the old key is left. An API that
+   finds authenticators still stored under a removed key does not start and names the key. The old pods keep serving meanwhile,
+   so put the key back and wait.
+4. **Delete** the old key in [Infisical](/run/secrets/) by hand: `API_SIGNING_KEY` or `API_TOTP_KEY` for `k1`. OgCloud never
+   deletes one.
+
+Never use an id twice: a backup may still hold authenticators under it.
+
+## When a key has leaked
+
+- **The signing key:** whoever has it can make logins with any permission. Do steps 1 to 3 right after one another, without the
+  hour. Logins signed with the old key stop working, and the apps fetch new ones by themselves.
+- **The authenticator key:** it is worth something only together with a copy of the database. Do the steps as above. If the
+  database leaked too, everybody with an authenticator app should remove it and add a new one afterwards.
+
+## Going back to an older backup
+
+A backup taken before step 2 was through needs the old key. Infisical comes back from the same backup, so it holds that key. Set
+the list to what it was then.

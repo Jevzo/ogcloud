@@ -1,0 +1,69 @@
+---
+title: Colours in texts
+description: The tags for colours, gradients and styles in every text OgCloud shows in game.
+---
+
+Ranks, the server list, the tablist, kick messages and NPC titles all use the same tags. If you know MiniMessage, you know most of
+them.
+
+```text
+<gradient:#e0a12b:#b3204a>OgCloud</gradient> <gray>play with friends
+```
+
+The dashboard shows every text as the game draws it while you type.
+
+## Tags
+
+| Tag | Effect |
+| --- | --- |
+| `<red>`, `<gold>`, `<dark_aqua>` … | One of Minecraft's 16 colours |
+| `<#ff8800>`, `<color:#ff8800>`, `<color:gold>` | Any colour |
+| `<gradient:#ff0000:#0000ff>`, `<gradient:red:#00ff00:blue>` | From one colour to the next, through two or more |
+| `<rainbow>` | Once around the colour wheel |
+| `<bold>` `<italic>` `<underlined>` `<strikethrough>` `<obfuscated>` | A style |
+| `<reset>` | Ends everything that is open |
+
+The 16 colours are `black`, `dark_blue`, `dark_green`, `dark_aqua`, `dark_red`, `dark_purple`, `gold`, `gray`, `dark_gray`, `blue`,
+`green`, `aqua`, `red`, `light_purple`, `yellow` and `white`.
+
+- Capitals do not matter. MiniMessage's short names (`<b>`, `<grey>`, `<c:…>`) are not known.
+- `</bold>` ends the innermost tag of that name, and whatever was opened inside of it. A colour also ends with `</color>`.
+- A tag you never close runs to the end.
+- A colour inside a gradient stands out, and the gradient goes on over the rest.
+- The colour at the end of a text colours what follows, such as a chat message after a rank's suffix: `<gray>: <white>`.
+
+## Placeholders
+
+`{name}` stands for a value that is filled in when the text is shown. What is filled in is always plain: a player cannot bring
+colours in through their name.
+
+| Text | Placeholders |
+| --- | --- |
+| A rank's name format | `{name}`, which it must have |
+| Header and footer of the tablist | `{server}` `{group}` `{proxy}` `{onlinePlayers}` `{maxPlayers}` `{ping}` `{permissionGroup}` |
+| Titles of NPCs from the dashboard | `{players}` `{servers}`, counted live in the group the NPC sends to |
+| Everything else | None |
+
+Capitals matter here. Any other `{` is just a brace.
+
+## Writing the characters themselves
+
+`\<`, `\{` and `\\` stand for `<`, `{` and `\`. Every other backslash is one.
+
+## What is refused
+
+A text with a mistake is not saved, and the dashboard marks the place. In the SDK it is an `IllegalArgumentException`. The usual
+ones:
+
+- An unknown tag, or a `<` that begins none
+- A closing tag that closes nothing
+- A placeholder this text does not have
+- The old `§` codes. Codes with `&` are not known either, and show as they are
+- More than 2,048 characters
+- So many colour changes in the server list's text that clients could not read it, about 750 letters in `<rainbow>`
+
+## Older versions
+
+Minecraft before 1.16 knows only the 16 colours. Players on such a version see the nearest one for every letter of a gradient. On
+1.8.8 servers, a rank's prefix in tablist and nametag has room for 16 characters, so there a gradient becomes its first colour and
+the rest is cut.

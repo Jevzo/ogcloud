@@ -1,0 +1,14 @@
+{
+  "pages": [
+    "upgrades",
+    "version-notes",
+    "backups",
+    "monitoring",
+    "secrets",
+    "key-rotation",
+    "bedrock",
+    "desktop-app",
+    "hetzner",
+    "troubleshooting"
+  ]
+}

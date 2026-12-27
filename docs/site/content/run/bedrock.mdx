@@ -1,0 +1,105 @@
+---
+title: Bedrock players
+description: Let phones and Windows PCs join the same network as Java players.
+---
+
+Bedrock players join through Geyser, which translates between the two games. It is off by default.
+
+They can play on every server, next to Java players. Their names start with a dot (`.Steve`), so they never clash with Java names.
+Ranks, moves, kicks and maintenance work as for everybody else.
+
+**Not supported:** clients older than 26.60, consoles, since they cannot add a server by its address, and linking a Bedrock player
+to a Java account.
+
+## Turn it on
+
+<Callout type="warn">
+  Turning Bedrock on or off replaces every proxy and the load balancer. Both keep the players they have for a while, but pick a
+  quiet hour.
+</Callout>
+
+1. Open the ports:
+
+   ```sh
+   ufw allow 19132/tcp
+   ufw allow 30130/udp
+   ```
+
+2. Add this to your [settings](/install/server/#your-settings), and run the installer:
+
+   ```yaml title="values.yaml"
+   bedrock:
+     enabled: true
+     hostname: play.example.com # the Minecraft address; it gets a certificate
+     advertiseAddresses: [203.0.113.7] # your server's public address
+   ```
+
+On Hetzner, set `bedrock = { enabled = true }` for the module instead. It adds a small machine just for Geyser. Everywhere, players
+reach Geyser over IPv4 only.
+
+Without `hostname` it works too, but players have to confirm the server's key once.
+
+Players add a server with the address `play.example.com` and the port `19132`.
+
+## How they get in
+
+1. The client asks for the join at port 19132 over TCP. OgCloud's load balancer passes that to Geyser.
+2. Geyser answers with the server's public address and port 30130. The game itself runs there over UDP, past the load balancer.
+3. Geyser logs in to a proxy like a Java client. Floodgate on the proxy checks who the player is.
+
+So players see the address of the machine Geyser runs on. With several machines, keep Geyser on one of its own
+(`bedrock.nodePool`), away from the databases.
+
+## How many players
+
+One Geyser with its 2 GiB held 95 players standing in one spot, the worst case, and used 1.4 cores for it. For more players, raise
+`bedrock.resources.limits.memory`, or `bedrock.replicas`. Each further one needs the next UDP port: 30131, 30132 and so on.
+
+When Geyser runs out of memory it restarts, and its players join again.
+
+## What reaches others
+
+Geyser sends each Bedrock player's signed Xbox login and skin to GeyserMC (`api.geysermc.org`), which returns a skin Java players
+can see. Name this in your network's privacy notice. Who a player is never comes from there, only from Xbox.
+
+## When Bedrock gets an update
+
+Bedrock clients update themselves, and an older Geyser refuses them. OgCloud's releases bring new builds. To have one sooner, take
+its address and SHA-256 from [GeyserMC](https://geysermc.org/download):
+
+```yaml title="values.yaml"
+bedrock:
+  geyser:
+    url: https://download.geysermc.org/v2/projects/geyser/versions/<version>/builds/<build>/downloads/standalone
+    sha256: <sha256>
+  floodgate:
+    url: https://download.geysermc.org/v2/projects/floodgate/versions/<version>/builds/<build>/downloads/velocity
+    sha256: <sha256>
+```
+
+A new Geyser restarts only Geyser. A new Floodgate replaces the proxies. Take the lines out again once a release brings a newer
+build, or you stay on yours.
+
+## Replacing the keys
+
+Both are in [Infisical](/run/secrets/), in the project `ogcloud`.
+
+- **`FLOODGATE_KEY`:** whoever has it can join as any Bedrock player. Replace it with the output of `openssl rand -base64 16`.
+  Geyser restarts by itself. The proxies need a push: Network › Runtimes › velocity › Roll out. In between, Bedrock players
+  cannot join.
+- **`GEYSER_IDENTITY`:** the key players confirm when there is no certificate. Replace it with the output of
+  `openssl ecparam -name secp384r1 -genkey -noout`. Those players confirm it once more.
+
+## When players cannot join
+
+| What they see | Likely cause |
+| --- | --- |
+| The server is in the list, but the join fails | UDP does not get through. Check the firewall for port 30130, and that `advertiseAddresses` is the right address |
+| The server is not in the list | TCP 19132 is closed, or Geyser is not ready: `kubectl -n ogcloud get pods -l app.kubernetes.io/component=geyser` |
+| "Outdated server" or "outdated client" | [A newer Geyser](#when-bedrock-gets-an-update) is needed |
+| A key to confirm on every new device | There is no certificate: `kubectl -n ogcloud describe certificate ogcloud-bedrock` says why |
+| Java players cannot join either, and no proxy starts | Floodgate could not be downloaded. The controller's log says "Runtime bundle of velocity is not updated" and why. Turn Bedrock off, or correct `bedrock.floodgate` |
+| "Already logged in" after a crash | The network notices after about 25 seconds that a client is gone. Try again |
+| The join takes several seconds | The client also tries port 443. A firewall that swallows it instead of refusing makes it wait |
+
+Two gamertags whose first 15 characters are the same get the same name. Tell such players apart by their UUID.

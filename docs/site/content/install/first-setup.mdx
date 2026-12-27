@@ -1,0 +1,35 @@
+---
+title: The first setup
+description: Create the owner, accept the Minecraft EULA and let the first player in.
+---
+
+As long as nobody owns the network, the dashboard opens the setup wizard.
+
+1. **Setup token.** It proves that the server is yours. The wizard shows this command, which prints it:
+
+   ```sh
+   kubectl -n ogcloud get secret ogcloud-api-config \
+     -o jsonpath='{.data.ogcloud\.auth\.setup-token}' | base64 -d
+   ```
+
+2. **Owner account.** Owners may do everything, and only they give out roles. The password needs at least 12 characters.
+3. **Sign in.** Owners need a second factor: an authenticator app or a passkey. You set it up here.
+4. **Minecraft EULA.** No server starts before you accept [Mojang's licence](https://www.minecraft.net/eula) for this network.
+5. **Starter groups.** A proxy group and a lobby. Both start at once with a fresh world.
+
+After a minute or two the overview shows one proxy and one lobby running. Join `play.example.com`.
+
+## What to do next
+
+- **Give yourself a rank.** Permissions › Create a group with the permission `*`, then Players › you › Set rank. Now
+  `/ogcloud` works in game.
+- **Make the server list yours.** The Network page sets the icon, the two lines of text and the slots.
+- **Add your lobby's files.** Groups › lobby › Templates takes a `.tar.gz` of a server folder. New servers start with it once it
+  is active; restart the group for those that run.
+- **Turn on [backups](/run/backups/).** Do this before the first world anybody would miss.
+- **Let others in.** Users › Add user, with a role that allows only what they need.
+
+## Have a second owner
+
+Nobody but an owner can reset an owner's password or second factor, and the setup wizard does not open twice. So make a second
+owner early on: somebody you trust, or an account of your own whose password and recovery you keep elsewhere.

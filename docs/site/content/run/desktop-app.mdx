@@ -1,0 +1,68 @@
+---
+title: The desktop app
+description: Your networks in a window of their own, with their state in the tray and notifications.
+---
+
+The app opens the dashboard of each of your networks, watches them from the tray and tells you when something is wrong. The network
+needs nothing for it but a dashboard you can reach.
+
+## Install it
+
+Every [release](https://github.com/Jevzo/ogcloud/releases) carries the packages, named `ogcloud-desktop-<version>-…`:
+
+| System | Package |
+| --- | --- |
+| macOS 14 or newer, Apple silicon and Intel | `macos.dmg` |
+| Windows 10 and 11 | `windows-x64.exe`, or `windows-arm64.exe` |
+| Ubuntu 24.04, Debian 13 or newer | `linux-x64.deb`, or `linux-arm64.deb` |
+| Fedora 40 or newer | `linux-x64.rpm`, or `linux-arm64.rpm` |
+| Other Linux systems | `linux-x64.AppImage`, or `linux-arm64.AppImage` |
+
+Take the `.deb` or `.rpm` if you can. They show the dashboard with your system's own web view, which gets its security updates with
+the system. The AppImage brings one along, which is only as new as the app.
+
+<Callout title="Your system will warn you">
+  Apple and Microsoft do not know the app's signature while OgCloud 2 is in alpha. You can
+  [check the download yourself](/install/verify/#the-desktop-app).
+
+  - **macOS** refuses to open it. Open it once, then choose **Open Anyway** under System Settings › Privacy & Security.
+  - **Windows** says "Windows protected your PC". Choose **More info**, then **Run anyway**. Where Smart App Control is on, Windows
+    blocks the app, and there is no way to allow only this one.
+</Callout>
+
+## Updates
+
+The app looks for a newer version when it starts and every 6 hours. It offers it and never installs one by itself. An alpha moves
+on to the real release once there is one, but a real release never moves to an alpha.
+
+On Linux, an installed `.deb` or `.rpm` asks for your password to update. If you install a real release by hand over an alpha, `apt`
+takes that for a step back: add `--allow-downgrades`.
+
+## What it keeps, and where
+
+| | macOS | Windows | Linux |
+| --- | --- | --- | --- |
+| Networks and settings | `~/Library/Application Support/io.ogwars.cloud.desktop` | `%APPDATA%\io.ogwars.cloud.desktop` | `~/.config/io.ogwars.cloud.desktop` |
+| Sign-ins | Keychain | Credential Manager | The desktop's password store, such as GNOME Keyring or KWallet |
+| Log, 1 MB at most | `~/Library/Logs/io.ogwars.cloud.desktop` | `%LOCALAPPDATA%\io.ogwars.cloud.desktop\logs` | `~/.local/share/io.ogwars.cloud.desktop/logs` |
+
+Removing a network in the app signs you out there and deletes everything kept for it. On Linux without a password store the app works,
+but asks you to sign in after every start.
+
+## What a network may do
+
+A network's window shows that network's own pages, so add only networks you trust as much as a website you sign in to. The app keeps
+them apart: none gets at another one's login or data. Their pages may not use the camera, the microphone or your location, and may
+open only a few links, downloads and notifications in a short time.
+
+A page with unsaved changes asks before its window closes, the app quits or an update goes in. Do the same again within 10 seconds,
+and it goes through. Shutting the computer down asks nothing.
+
+## When something is off
+
+- **A network "did not open":** the app says why. It uses the address you gave it, so a browser on the same computer should reach it
+  too.
+- **No tray icon on GNOME:** GNOME shows them only with an extension such as AppIndicator. There the app quits with its last window,
+  unless you switch on "Keep running without a window" in its settings.
+- **The list of networks is empty after a crash:** the list it could not read is beside the new one, as `networks.json.broken`.
+- **No notifications:** look into your system's notification settings for OgCloud.

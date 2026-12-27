@@ -5,3 +5,48 @@ description: Run a Minecraft network on Kubernetes, with one dashboard for all o
 
 OgCloud starts, scales and stops your Minecraft servers and sends every player to the right one. You describe groups of
 servers, such as a lobby, a minigame or a survival world, and OgCloud keeps as many of them running as your players need.
+
+It installs with everything it needs: databases, message queue, file storage, certificates and a safe for passwords. You bring
+a server and a domain.
+
+<Cards>
+  <Card title="Try it on your machine" href="/try-it/">
+    The whole network on your laptop, removed again with one command.
+  </Card>
+  <Card title="Install it on a server" href="/install/requirements/">
+    From an empty Linux machine to the first player.
+  </Card>
+  <Card title="Keep it running" href="/run/upgrades/">
+    Upgrades, backups, monitoring, and what to do when something is wrong.
+  </Card>
+  <Card title="Write plugins for it" href="/plugins/set-up/">
+    One SDK for Paper, Folia, PandaSpigot, Fabric, NeoForge and Velocity.
+  </Card>
+</Cards>
+
+## The words you will meet
+
+| Word | Meaning |
+| --- | --- |
+| **Group** | A kind of server: its software, its size, and how many of them may run |
+| **Dynamic group** | Many equal servers that come and go with the players. Each starts fresh from the group's template |
+| **Static group** | One server that keeps its world, for survival or a build server |
+| **Proxy group** | The Velocity proxies players connect through |
+| **Default group** | Where players land when they join, and where they go when their server stops. Usually the lobby |
+| **Template** | The files a group's servers start with: worlds, plugins, settings. Every change is a new version you can go back to |
+| **Draining** | A server that is about to stop: nobody new joins, and the players on it move on |
+| **Maintenance** | A group or the whole network is closed to players without the bypass permission |
+
+## What it runs
+
+| | Versions |
+| --- | --- |
+| Java players | 1.8 to 26.3 |
+| Bedrock players | 26.60 and newer on phones and PCs, [when you turn it on](/run/bedrock/) |
+| Servers | Paper, Folia, Fabric and NeoForge 26.3, and PandaSpigot 1.8.8 |
+| Proxy | Velocity |
+
+<Callout type="warn" title="OgCloud 2 is in alpha">
+  A public test network runs on it, but settings and the plugin SDK may still change until 2.0. OgCloud 1.x gets no further
+  updates, and version 2 takes over no data from it.
+</Callout>

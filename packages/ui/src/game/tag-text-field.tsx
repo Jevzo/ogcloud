@@ -46,7 +46,7 @@ type Piece = {
   problem: boolean;
 };
 
-// `\<`, `\{` and `\\` escape; a tag is `<…>`; a placeholder `{letter…}` (docs/architecture/text-format.md).
+// `\<`, `\{` and `\\` escape; a tag is `<…>`; a placeholder `{letter…}` (docs/site/content/plugins/texts.mdx).
 const TOKENS = /\\[<{\\]|<[^<>\n]+>|\{[A-Za-z][A-Za-z0-9_]*\}/g;
 
 /** Splits the source wherever a token or a problem starts or ends, so each piece has one look. */

@@ -1,0 +1,65 @@
+---
+title: Domain and certificate
+description: Point your names at the server and get a certificate browsers trust.
+---
+
+## The two names
+
+| Name | Record | Points to |
+| --- | --- | --- |
+| `dash.example.com` | A | Your server's address |
+| `play.example.com` | A | Your server's address |
+
+At Cloudflare, set both to **DNS only** (the grey cloud). Its proxy carries no Minecraft, stops template uploads above 100 MB, and
+hides your visitors' addresses, so that they would all share one sign-in limit.
+
+Players type only the name. The port 25565 is Minecraft's own and needs no extra record.
+
+## A certificate with Cloudflare
+
+OgCloud gets its certificate from Let's Encrypt and renews it. For the proof that the domain is yours it writes a DNS record, for
+which it needs a token:
+
+1. In Cloudflare, open **My Profile › API Tokens** and create a token with **Zone › DNS › Edit** and **Zone › Zone › Read** for
+   your domain only.
+2. Put it into the [secrets for the installer](/install/server/#secrets-for-the-installer):
+
+   ```yaml title="secrets.yaml"
+   CLOUDFLARE_API_TOKEN: ...
+   ```
+
+3. Turn Let's Encrypt on in your [settings](/install/server/#your-settings), and run the installer:
+
+   ```yaml title="values.yaml"
+   edge:
+     tls:
+       letsEncrypt:
+         enabled: true
+         email: you@example.com
+   ```
+
+The certificate is there after a few minutes. This says how far it is:
+
+```sh
+kubectl -n ogcloud describe certificate ogcloud-public
+```
+
+## A certificate without Cloudflare
+
+Without the part above, OgCloud signs the certificate itself. Everything works, but every browser warns.
+
+To use another DNS provider, make a [cert-manager issuer](https://cert-manager.io/docs/configuration/acme/dns01/) for it.
+cert-manager is installed already. Then name it in your settings:
+
+```yaml title="values.yaml"
+edge:
+  tls:
+    issuer:
+      kind: ClusterIssuer
+      name: my-issuer
+```
+
+## Changing the address later
+
+Change `publicOrigin` and the DNS record, and run the installer. Everybody signs in again. Passkeys belong to the old name and
+stop working, so make sure that every owner has an authenticator app first.
