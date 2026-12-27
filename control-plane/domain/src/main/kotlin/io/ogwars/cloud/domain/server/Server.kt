@@ -46,6 +46,8 @@ data class Server(
     val scaledDown: Boolean = false,
     val startedAt: Instant? = null,
     val lastHeartbeatAt: Instant? = null,
+    /** From its last heartbeat (D-0355). */
+    val vitals: ServerVitals? = null,
     /** Pod address, known once the pod is scheduled. */
     val host: String? = null,
     val port: Int? = null,

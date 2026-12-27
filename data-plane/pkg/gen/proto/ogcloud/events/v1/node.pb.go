@@ -26,12 +26,12 @@ type NodeHeartbeat struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Metadata   *EventMetadata         `protobuf:"bytes,1,opt,name=metadata,proto3" json:"metadata,omitempty"`
 	ServerId   string                 `protobuf:"bytes,2,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
-	NodeType   NodeType               `protobuf:"varint,3,opt,name=node_type,json=nodeType,proto3,enum=ogcloud.events.v1.NodeType" json:"node_type,omitempty"`
 	Players    uint32                 `protobuf:"varint,4,opt,name=players,proto3" json:"players,omitempty"`
 	MaxPlayers uint32                 `protobuf:"varint,5,opt,name=max_players,json=maxPlayers,proto3" json:"max_players,omitempty"`
-	// Backends only.
-	Tps             float64   `protobuf:"fixed64,6,opt,name=tps,proto3" json:"tps,omitempty"`
-	Mspt            float64   `protobuf:"fixed64,7,opt,name=mspt,proto3" json:"mspt,omitempty"`
+	// Backends only: ticks per second and milliseconds per tick.
+	Tps  *float64 `protobuf:"fixed64,6,opt,name=tps,proto3,oneof" json:"tps,omitempty"`
+	Mspt *float64 `protobuf:"fixed64,7,opt,name=mspt,proto3,oneof" json:"mspt,omitempty"`
+	// Java's heap.
 	MemoryUsedBytes uint64    `protobuf:"varint,8,opt,name=memory_used_bytes,json=memoryUsedBytes,proto3" json:"memory_used_bytes,omitempty"`
 	MemoryMaxBytes  uint64    `protobuf:"varint,9,opt,name=memory_max_bytes,json=memoryMaxBytes,proto3" json:"memory_max_bytes,omitempty"`
 	GameState       GameState `protobuf:"varint,10,opt,name=game_state,json=gameState,proto3,enum=ogcloud.events.v1.GameState" json:"game_state,omitempty"`
@@ -83,13 +83,6 @@ func (x *NodeHeartbeat) GetServerId() string {
 	return ""
 }
 
-func (x *NodeHeartbeat) GetNodeType() NodeType {
-	if x != nil {
-		return x.NodeType
-	}
-	return NodeType_NODE_TYPE_UNSPECIFIED
-}
-
 func (x *NodeHeartbeat) GetPlayers() uint32 {
 	if x != nil {
 		return x.Players
@@ -105,15 +98,15 @@ func (x *NodeHeartbeat) GetMaxPlayers() uint32 {
 }
 
 func (x *NodeHeartbeat) GetTps() float64 {
-	if x != nil {
-		return x.Tps
+	if x != nil && x.Tps != nil {
+		return *x.Tps
 	}
 	return 0
 }
 
 func (x *NodeHeartbeat) GetMspt() float64 {
-	if x != nil {
-		return x.Mspt
+	if x != nil && x.Mspt != nil {
+		return *x.Mspt
 	}
 	return 0
 }
@@ -883,21 +876,22 @@ var File_ogcloud_events_v1_node_proto protoreflect.FileDescriptor
 
 const file_ogcloud_events_v1_node_proto_rawDesc = "" +
 	"\n" +
-	"\x1cogcloud/events/v1/node.proto\x12\x11ogcloud.events.v1\x1a\x1eogcloud/events/v1/common.proto\"\x98\x03\n" +
+	"\x1cogcloud/events/v1/node.proto\x12\x11ogcloud.events.v1\x1a\x1eogcloud/events/v1/common.proto\"\x8a\x03\n" +
 	"\rNodeHeartbeat\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12\x1b\n" +
-	"\tserver_id\x18\x02 \x01(\tR\bserverId\x128\n" +
-	"\tnode_type\x18\x03 \x01(\x0e2\x1b.ogcloud.events.v1.NodeTypeR\bnodeType\x12\x18\n" +
+	"\tserver_id\x18\x02 \x01(\tR\bserverId\x12\x18\n" +
 	"\aplayers\x18\x04 \x01(\rR\aplayers\x12\x1f\n" +
 	"\vmax_players\x18\x05 \x01(\rR\n" +
-	"maxPlayers\x12\x10\n" +
-	"\x03tps\x18\x06 \x01(\x01R\x03tps\x12\x12\n" +
-	"\x04mspt\x18\a \x01(\x01R\x04mspt\x12*\n" +
+	"maxPlayers\x12\x15\n" +
+	"\x03tps\x18\x06 \x01(\x01H\x00R\x03tps\x88\x01\x01\x12\x17\n" +
+	"\x04mspt\x18\a \x01(\x01H\x01R\x04mspt\x88\x01\x01\x12*\n" +
 	"\x11memory_used_bytes\x18\b \x01(\x04R\x0fmemoryUsedBytes\x12(\n" +
 	"\x10memory_max_bytes\x18\t \x01(\x04R\x0ememoryMaxBytes\x12;\n" +
 	"\n" +
 	"game_state\x18\n" +
-	" \x01(\x0e2\x1c.ogcloud.events.v1.GameStateR\tgameState\"\xf0\x03\n" +
+	" \x01(\x0e2\x1c.ogcloud.events.v1.GameStateR\tgameStateB\x06\n" +
+	"\x04_tpsB\a\n" +
+	"\x05_msptJ\x04\b\x03\x10\x04R\tnode_type\"\xf0\x03\n" +
 	"\rNodeBroadcast\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12\x1d\n" +
 	"\n" +
@@ -986,30 +980,28 @@ var file_ogcloud_events_v1_node_proto_goTypes = []any{
 	(*NpcUpdated)(nil),               // 7: ogcloud.events.v1.NpcUpdated
 	(*NodeCommand)(nil),              // 8: ogcloud.events.v1.NodeCommand
 	(*EventMetadata)(nil),            // 9: ogcloud.events.v1.EventMetadata
-	(NodeType)(0),                    // 10: ogcloud.events.v1.NodeType
-	(GameState)(0),                   // 11: ogcloud.events.v1.GameState
-	(RoutingStrategy)(0),             // 12: ogcloud.events.v1.RoutingStrategy
-	(GroupType)(0),                   // 13: ogcloud.events.v1.GroupType
+	(GameState)(0),                   // 10: ogcloud.events.v1.GameState
+	(RoutingStrategy)(0),             // 11: ogcloud.events.v1.RoutingStrategy
+	(GroupType)(0),                   // 12: ogcloud.events.v1.GroupType
 }
 var file_ogcloud_events_v1_node_proto_depIdxs = []int32{
 	9,  // 0: ogcloud.events.v1.NodeHeartbeat.metadata:type_name -> ogcloud.events.v1.EventMetadata
-	10, // 1: ogcloud.events.v1.NodeHeartbeat.node_type:type_name -> ogcloud.events.v1.NodeType
-	11, // 2: ogcloud.events.v1.NodeHeartbeat.game_state:type_name -> ogcloud.events.v1.GameState
-	9,  // 3: ogcloud.events.v1.NodeBroadcast.metadata:type_name -> ogcloud.events.v1.EventMetadata
-	2,  // 4: ogcloud.events.v1.NodeBroadcast.network_settings:type_name -> ogcloud.events.v1.NetworkSettingsUpdated
-	4,  // 5: ogcloud.events.v1.NodeBroadcast.group:type_name -> ogcloud.events.v1.GroupUpdated
-	5,  // 6: ogcloud.events.v1.NodeBroadcast.permission_group:type_name -> ogcloud.events.v1.PermissionGroupUpdated
-	6,  // 7: ogcloud.events.v1.NodeBroadcast.player_permissions:type_name -> ogcloud.events.v1.PlayerPermissionsUpdated
-	7,  // 8: ogcloud.events.v1.NodeBroadcast.npc:type_name -> ogcloud.events.v1.NpcUpdated
-	12, // 9: ogcloud.events.v1.NetworkSettingsUpdated.routing_strategy:type_name -> ogcloud.events.v1.RoutingStrategy
-	3,  // 10: ogcloud.events.v1.NetworkSettingsUpdated.server_list:type_name -> ogcloud.events.v1.ServerListTexts
-	13, // 11: ogcloud.events.v1.GroupUpdated.group_type:type_name -> ogcloud.events.v1.GroupType
-	9,  // 12: ogcloud.events.v1.NodeCommand.metadata:type_name -> ogcloud.events.v1.EventMetadata
-	13, // [13:13] is the sub-list for method output_type
-	13, // [13:13] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	10, // 1: ogcloud.events.v1.NodeHeartbeat.game_state:type_name -> ogcloud.events.v1.GameState
+	9,  // 2: ogcloud.events.v1.NodeBroadcast.metadata:type_name -> ogcloud.events.v1.EventMetadata
+	2,  // 3: ogcloud.events.v1.NodeBroadcast.network_settings:type_name -> ogcloud.events.v1.NetworkSettingsUpdated
+	4,  // 4: ogcloud.events.v1.NodeBroadcast.group:type_name -> ogcloud.events.v1.GroupUpdated
+	5,  // 5: ogcloud.events.v1.NodeBroadcast.permission_group:type_name -> ogcloud.events.v1.PermissionGroupUpdated
+	6,  // 6: ogcloud.events.v1.NodeBroadcast.player_permissions:type_name -> ogcloud.events.v1.PlayerPermissionsUpdated
+	7,  // 7: ogcloud.events.v1.NodeBroadcast.npc:type_name -> ogcloud.events.v1.NpcUpdated
+	11, // 8: ogcloud.events.v1.NetworkSettingsUpdated.routing_strategy:type_name -> ogcloud.events.v1.RoutingStrategy
+	3,  // 9: ogcloud.events.v1.NetworkSettingsUpdated.server_list:type_name -> ogcloud.events.v1.ServerListTexts
+	12, // 10: ogcloud.events.v1.GroupUpdated.group_type:type_name -> ogcloud.events.v1.GroupType
+	9,  // 11: ogcloud.events.v1.NodeCommand.metadata:type_name -> ogcloud.events.v1.EventMetadata
+	12, // [12:12] is the sub-list for method output_type
+	12, // [12:12] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_events_v1_node_proto_init() }
@@ -1018,6 +1010,7 @@ func file_ogcloud_events_v1_node_proto_init() {
 		return
 	}
 	file_ogcloud_events_v1_common_proto_init()
+	file_ogcloud_events_v1_node_proto_msgTypes[0].OneofWrappers = []any{}
 	file_ogcloud_events_v1_node_proto_msgTypes[1].OneofWrappers = []any{
 		(*NodeBroadcast_NetworkSettings)(nil),
 		(*NodeBroadcast_Group)(nil),

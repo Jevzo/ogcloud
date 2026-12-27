@@ -7,6 +7,7 @@ import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.server.GameState
 import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
+import io.ogwars.cloud.domain.server.ServerVitals
 import io.ogwars.cloud.domain.session.PlayerSession
 import java.time.Instant
 import java.util.UUID
@@ -27,7 +28,21 @@ data class ServerView(
     val gameState: GameState?,
     val startedAt: Instant?,
     val lastHeartbeatAt: Instant?,
+    /** From its last heartbeat; null before the first. */
+    val vitals: ServerVitalsView?,
 )
+
+data class ServerVitalsView(
+    /** Ticks per second, 20 at best; null on a proxy, like [mspt]. */
+    val tps: Double?,
+    /** Milliseconds a tick takes. */
+    val mspt: Double?,
+    /** Java's heap. */
+    val memoryUsedBytes: Long,
+    val memoryMaxBytes: Long,
+)
+
+fun ServerVitals.toView() = ServerVitalsView(ticksPerSecond, millisPerTick, memoryUsedBytes, memoryMaxBytes)
 
 fun Server.toView() =
     ServerView(
@@ -44,6 +59,7 @@ fun Server.toView() =
         gameState,
         startedAt,
         lastHeartbeatAt,
+        vitals?.toView(),
     )
 
 data class RequestServerRequest(

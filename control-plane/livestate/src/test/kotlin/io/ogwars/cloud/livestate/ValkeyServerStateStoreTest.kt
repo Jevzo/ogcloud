@@ -6,6 +6,7 @@ import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.server.GameState
 import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
+import io.ogwars.cloud.domain.server.ServerVitals
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
@@ -35,6 +36,13 @@ class ValkeyServerStateStoreTest : ValkeyTest() {
         lastHeartbeatAt = NOW.plusSeconds(5),
         host = "10.42.0.7",
         port = 25565,
+        vitals =
+            ServerVitals(
+                ticksPerSecond = 19.9,
+                millisPerTick = 12.5,
+                memoryUsedBytes = 512,
+                memoryMaxBytes = 1_024,
+            ),
     )
 
     @Test
@@ -44,6 +52,15 @@ class ValkeyServerStateStoreTest : ValkeyTest() {
 
         store.get(UUID(0, 1))?.value shouldBe server(1)
         store.get(UUID(0, 1))?.revision shouldBe 1
+    }
+
+    @Test
+    fun `a proxy's record has no ticks`() {
+        val proxy = server(1).copy(vitals = ServerVitals(null, null, memoryUsedBytes = 512, memoryMaxBytes = 1_024))
+
+        store.create(proxy)
+
+        store.get(UUID(0, 1))?.value shouldBe proxy
     }
 
     @Test

@@ -8,6 +8,7 @@ import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.server.ServerState
+import io.ogwars.cloud.domain.server.ServerVitals
 import io.ogwars.cloud.domain.server.TransferTarget
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.livestate.ValkeySessionStore
@@ -120,6 +121,25 @@ class ConsumerHandlersTest {
             .get(id)
             ?.value
             ?.players shouldBe 4
+    }
+
+    @Test
+    fun `a server's record holds the vitals of its last heartbeat (D-0355)`() {
+        val id = running(bedwars, players = 0)
+
+        heartbeats.handle(
+            events.heartbeat(id, players = 0) {
+                setTps(19.9).setMspt(12.5).setMemoryUsedBytes(512).setMemoryMaxBytes(1_024)
+            },
+        )
+        f.server(id).vitals shouldBe ServerVitals(19.9, 12.5, 512, 1_024)
+
+        // A proxy sends no ticks, and what no server can have is left out.
+        heartbeats.handle(events.heartbeat(id, players = 0) { setMemoryUsedBytes(512).setMemoryMaxBytes(1_024) })
+        f.server(id).vitals shouldBe ServerVitals(null, null, 512, 1_024)
+        heartbeats.handle(events.heartbeat(id, players = 7) { setTps(Double.NaN).setMemoryMaxBytes(1_024) })
+        f.server(id).vitals shouldBe null
+        f.server(id).players shouldBe 7
     }
 
     @Test

@@ -14,6 +14,7 @@ import io.ogwars.cloud.domain.server.LifecyclePolicy
 import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.server.ServerTransitions
+import io.ogwars.cloud.domain.server.ServerVitals
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.NetworkSettingsStore
 import io.ogwars.cloud.domain.store.ServerStateStore
@@ -94,6 +95,7 @@ class LifecycleService(
         maxPlayers: Int,
         at: Instant,
         gameState: GameState? = null,
+        vitals: ServerVitals? = null,
     ) {
         val seenAt = notAhead(at)
         val change =
@@ -110,7 +112,7 @@ class LifecycleService(
                     }
                 alive
                     .takeIf { it.state == ServerState.RUNNING || it.state == ServerState.DRAINING }
-                    ?.copy(players = players, maxPlayers = maxPlayers, lastHeartbeatAt = seenAt)
+                    ?.copy(players = players, maxPlayers = maxPlayers, lastHeartbeatAt = seenAt, vitals = vitals)
             } ?: return
         val (before, server) = change
         if (before.state != server.state) {

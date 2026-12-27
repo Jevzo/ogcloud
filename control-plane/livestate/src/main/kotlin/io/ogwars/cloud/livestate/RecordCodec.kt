@@ -7,11 +7,13 @@ import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.overview.GroupLoad
 import io.ogwars.cloud.domain.overview.LoadSample
 import io.ogwars.cloud.domain.server.Server
+import io.ogwars.cloud.domain.server.ServerVitals
 import io.ogwars.cloud.domain.session.PlayerSession
 import java.util.UUID
 import io.ogwars.cloud.contracts.internal.v1.GroupLoad as GroupLoadRecord
 import io.ogwars.cloud.contracts.internal.v1.LoadSample as LoadSampleRecord
 import io.ogwars.cloud.contracts.internal.v1.PlayerSession as PlayerSessionRecord
+import io.ogwars.cloud.contracts.internal.v1.ServerVitals as ServerVitalsRecord
 
 /** Maps domain objects to the Protobuf records shared with the Go gateway. */
 internal object RecordCodec {
@@ -34,6 +36,7 @@ internal object RecordCodec {
             .apply { server.gameStateAt?.let { setGameStateAt(it.toTimestamp()) } }
             .apply { server.startedAt?.let { setStartedAt(it.toTimestamp()) } }
             .apply { server.lastHeartbeatAt?.let { setLastHeartbeatAt(it.toTimestamp()) } }
+            .apply { server.vitals?.let { setVitals(it.toRecord()) } }
             .build()
             .toByteArray()
 
@@ -59,8 +62,26 @@ internal object RecordCodec {
                 lastHeartbeatAt = if (record.hasLastHeartbeatAt()) record.lastHeartbeatAt.toInstant() else null,
                 host = record.host.ifEmpty { null },
                 port = record.port.takeIf { it != 0 },
+                vitals = if (record.hasVitals()) record.vitals.toDomain() else null,
             )
         }
+
+    private fun ServerVitals.toRecord(): ServerVitalsRecord =
+        ServerVitalsRecord
+            .newBuilder()
+            .setMemoryUsedBytes(memoryUsedBytes)
+            .setMemoryMaxBytes(memoryMaxBytes)
+            .apply { ticksPerSecond?.let { setTps(it) } }
+            .apply { millisPerTick?.let { setMspt(it) } }
+            .build()
+
+    private fun ServerVitalsRecord.toDomain() =
+        ServerVitals(
+            if (hasTps()) tps else null,
+            if (hasMspt()) mspt else null,
+            memoryUsedBytes,
+            memoryMaxBytes,
+        )
 
     fun encode(session: PlayerSession): ByteArray =
         PlayerSessionRecord
