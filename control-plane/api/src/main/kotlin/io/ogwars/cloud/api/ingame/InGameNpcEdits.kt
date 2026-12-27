@@ -5,6 +5,7 @@ import io.ogwars.cloud.api.audit.AuditTrail
 import io.ogwars.cloud.api.npcs.NPCS_PATH
 import io.ogwars.cloud.api.npcs.NpcManagement
 import io.ogwars.cloud.api.npcs.toSettings
+import io.ogwars.cloud.contracts.events.v1.EventMetadata
 import io.ogwars.cloud.contracts.internal.v1.NpcChangeRequested
 import io.ogwars.cloud.contracts.internal.v1.NpcChangeRequested.ChangeCase
 import io.ogwars.cloud.contracts.node.v1.NpcPatch
@@ -52,7 +53,7 @@ class InGameNpcEdits(
                 ChangeCase.CREATE -> {
                     val npc = change.create.toDomain().inGroup(group)
                     npcs.create(actor, npc)
-                    audit(actor, "POST $NPCS_PATH", npc.id)
+                    audit(change.metadata, "POST $NPCS_PATH", npc.id)
                 }
 
                 ChangeCase.UPDATE -> {
@@ -60,14 +61,14 @@ class InGameNpcEdits(
                     val details =
                         retryOnStale(ATTEMPTS) { patch(actor, id, group, change.update) }
                             ?: throw ConflictException("NPC $id kept changing; try again")
-                    audit(actor, "PUT $NPCS_PATH/{id}", id, details)
+                    audit(change.metadata, "PUT $NPCS_PATH/{id}", id, details)
                 }
 
                 ChangeCase.DELETE_NPC_ID -> {
                     // Already gone: a redelivered delete changes nothing.
                     val npc = npcs.find(UUID.fromString(change.deleteNpcId))?.value?.inGroup(group) ?: return
                     npcs.delete(actor, npc.id)
-                    audit(actor, "DELETE $NPCS_PATH/{id}", npc.id)
+                    audit(change.metadata, "DELETE $NPCS_PATH/{id}", npc.id)
                 }
 
                 ChangeCase.CHANGE_NOT_SET, null -> {
@@ -93,11 +94,11 @@ class InGameNpcEdits(
         also { require(groupId == group) { "NPC $id belongs to ${groupId.value}, not ${group.value}" } }
 
     private fun audit(
-        actor: Actor,
+        event: EventMetadata,
         action: String,
         id: UUID,
         details: Map<String, String> = emptyMap(),
-    ) = trail.record(actor, action, TARGET_TYPE, id.toString(), details)
+    ) = trail.record(event, action, TARGET_TYPE, id.toString(), details)
 
     private companion object {
         const val GROUP = "ogcloud-api-npc-changes"

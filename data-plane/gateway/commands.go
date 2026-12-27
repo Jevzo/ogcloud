@@ -104,16 +104,20 @@ func (s *Service) authorizeServerCommand(ctx context.Context, session *Session, 
 			return nil, err
 		}
 		// An admin names the target; only the plugin API defaults to its own server.
-		if command.GetRequest() == nil && command.GetServerId() == "" {
-			return nil, errInvalid
+		if command.GetRequest() == nil {
+			if !validTarget(command.GetServerId()) {
+				return nil, errInvalid
+			}
+			return events.Player(player), nil
 		}
-		return events.Player(player), nil
+		// Like the dashboard, past a group's maximum, but for no unknown group and no second server of a static one.
+		return events.Player(player), s.hasRoom(ctx, command.GetRequest().GetGroupId(), staticOnly)
 	}
 	if request := command.GetRequest(); request != nil {
 		if !s.requests.Take(session.Peer.ServerID, s.Now()) {
 			return nil, errRateLimited
 		}
-		return actingServer(session), s.hasRoom(ctx, request.GetGroupId())
+		return actingServer(session), s.hasRoom(ctx, request.GetGroupId(), everyGroup)
 	}
 	if command.GetServerId() == "" {
 		command.ServerId = session.Peer.ServerID
@@ -129,9 +133,16 @@ func actingServer(session *Session) *eventsv1.Actor {
 	return events.System("server " + session.Peer.ServerID)
 }
 
-// hasRoom refuses a group that runs its maximum already. The controller checks again, since servers asked for at the
-// same moment do not show here yet (D-0295).
-func (s *Service) hasRoom(ctx context.Context, groupID string) error {
+// everyGroup and staticOnly are the groups whose maximum hasRoom keeps to.
+func everyGroup(*nodev1.GroupInfo) bool { return true }
+
+func staticOnly(group *nodev1.GroupInfo) bool {
+	return group.GetGroupType() == eventsv1.GroupType_GROUP_TYPE_STATIC
+}
+
+// hasRoom refuses an unknown group, and one that runs its maximum already where that is capped. The controller checks
+// again, since servers asked for at the same moment do not show here yet (D-0295).
+func (s *Service) hasRoom(ctx context.Context, groupID string, capped func(*nodev1.GroupInfo) bool) error {
 	list := &nodev1.ListGroupsResponse{}
 	if err := s.listModel(ctx, valkeykeys.ReadModelGroupList, list); err != nil {
 		return errUnavailable
@@ -139,6 +150,10 @@ func (s *Service) hasRoom(ctx context.Context, groupID string) error {
 	index := slices.IndexFunc(list.GetGroups(), func(group *nodev1.GroupInfo) bool { return group.GetGroupId() == groupID })
 	if index < 0 {
 		return errUnknownGroup
+	}
+	group := list.GetGroups()[index]
+	if !capped(group) {
+		return nil
 	}
 	servers, err := s.State.ServersOfGroup(ctx, groupID)
 	if err != nil {
@@ -151,7 +166,7 @@ func (s *Service) hasRoom(ctx context.Context, groupID string) error {
 			running++
 		}
 	}
-	if running >= list.GetGroups()[index].GetMaxInstances() {
+	if running >= group.GetMaxInstances() {
 		return errGroupFull
 	}
 	return nil

@@ -24,6 +24,6 @@ constants:
     value: unknown_permission_group
   - name: groupFull
     value: group_full
-    doc: A plugin asked for a server of a group that runs its maximum (D-0295).
+    doc: The group runs its maximum of servers (D-0295); an in-game admin may go past it, but for a static group's one.
   - name: rateLimited
     value: rate_limited

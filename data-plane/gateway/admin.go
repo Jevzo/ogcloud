@@ -25,9 +25,10 @@ var (
 	errUnknownPermissionGroup = errors.New(nodeerrors.UnknownPermissionGroup)
 )
 
-// adminChange is a checked admin request: the event, its key and the node the acting player needs.
+// adminChange is a checked admin request: the event, where it goes and the node the acting player needs.
 type adminChange struct {
-	event      *internalv1.AdminChangeRequested
+	topic      string
+	event      func(*eventsv1.EventMetadata) proto.Message
 	key        string
 	permission string
 	// The read model that must exist for the change to make sense.
@@ -62,8 +63,7 @@ func (s *Service) issueAdminChange(ctx context.Context, session *Session, reques
 	}
 	metadata, err := s.Stamper.Metadata(events.Player(player))
 	if err == nil {
-		change.event.Metadata = metadata
-		err = s.Events.Publish(ctx, kafkatopics.AdminChange, change.key, change.event)
+		err = s.Events.Publish(ctx, change.topic, change.key, change.event(metadata))
 	}
 	if err != nil {
 		s.Logger.Warn("admin change not published", "serverId", session.Peer.ServerID, "error", err)
@@ -78,14 +78,16 @@ func adminChangeOf(request *nodev1.AdminRequest) (adminChange, bool) {
 	case *nodev1.AdminRequest_GroupMaintenance:
 		id := requested.GroupMaintenance.GetGroupId()
 		return adminChange{
-			event:      &internalv1.AdminChangeRequested{Change: &internalv1.AdminChangeRequested_GroupMaintenance{GroupMaintenance: requested.GroupMaintenance}},
+			topic:      kafkatopics.AdminChange,
+			event:      forTheAPI(&internalv1.AdminChangeRequested{Change: &internalv1.AdminChangeRequested_GroupMaintenance{GroupMaintenance: requested.GroupMaintenance}}),
 			key:        id,
 			permission: permissionnodes.AdminGroup,
 			target:     valkeykeys.ReadModelGroup, targetID: id, targetGone: errUnknownGroup,
 		}, id != ""
 	case *nodev1.AdminRequest_NetworkMaintenance:
 		return adminChange{
-			event:      &internalv1.AdminChangeRequested{Change: &internalv1.AdminChangeRequested_NetworkMaintenance{NetworkMaintenance: requested.NetworkMaintenance}},
+			topic:      kafkatopics.AdminChange,
+			event:      forTheAPI(&internalv1.AdminChangeRequested{Change: &internalv1.AdminChangeRequested_NetworkMaintenance{NetworkMaintenance: requested.NetworkMaintenance}}),
 			key:        kafkakeys.NetworkSubject,
 			permission: permissionnodes.AdminNetwork,
 		}, true
@@ -94,13 +96,33 @@ func adminChangeOf(request *nodev1.AdminRequest) (adminChange, bool) {
 		// Unset is permanent; a set duration must be positive.
 		timed := rank.GetDuration() == nil || rank.GetDuration().AsDuration() > 0
 		return adminChange{
-			event:      &internalv1.AdminChangeRequested{Change: &internalv1.AdminChangeRequested_Rank{Rank: rank}},
+			topic:      kafkatopics.AdminChange,
+			event:      forTheAPI(&internalv1.AdminChangeRequested{Change: &internalv1.AdminChangeRequested_Rank{Rank: rank}}),
 			key:        rank.GetPlayerUuid(),
 			permission: permissionnodes.AdminPermission,
 			target:     valkeykeys.ReadModelPermissionGroup, targetID: rank.GetPermissionGroupId(), targetGone: errUnknownPermissionGroup,
 		}, uuidText.MatchString(rank.GetPlayerUuid()) && rank.GetPermissionGroupId() != "" && timed
+	case *nodev1.AdminRequest_Transfer:
+		transfer := requested.Transfer
+		return adminChange{
+			topic: kafkatopics.PlayerTransfer,
+			event: func(metadata *eventsv1.EventMetadata) proto.Message {
+				transfer.Metadata = metadata
+				return transfer
+			},
+			key:        transfer.GetPlayerUuid(),
+			permission: permissionnodes.AdminPlayer,
+		}, validMove(transfer)
 	default:
 		return adminChange{}, false
+	}
+}
+
+// forTheAPI is a change that the API applies (D-0132).
+func forTheAPI(change *internalv1.AdminChangeRequested) func(*eventsv1.EventMetadata) proto.Message {
+	return func(metadata *eventsv1.EventMetadata) proto.Message {
+		change.Metadata = metadata
+		return change
 	}
 }
 

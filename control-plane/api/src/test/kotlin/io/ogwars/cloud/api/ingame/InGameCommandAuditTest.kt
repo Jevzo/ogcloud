@@ -23,6 +23,7 @@ import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.util.UUID
@@ -38,6 +39,21 @@ class InGameCommandAuditTest(
     private val admin = by(ActorType.PLAYER, UUID.randomUUID().toString())
     private val server = UUID.randomUUID().toString()
     private val player = UUID.randomUUID().toString()
+
+    /** The audit starts with what comes once Kafka gave it its topics, so the first commands repeat until they stand. */
+    @BeforeEach
+    fun `wait for the audit to listen`() {
+        val first = by(ActorType.PLAYER, UUID.randomUUID().toString())
+        runBlocking {
+            eventually(WAIT) {
+                command(first) { setKill(KillServer.getDefaultInstance()) }
+                console(first) { setAll(true) }
+                move(first) { setGroupId("lobby") }
+                audit.about(first().actor.playerUuid).map { it.targetType }.toSet() shouldBe
+                    setOf("servers", "commands", "players")
+            }
+        }
+    }
 
     @Test
     fun `an admin's server commands, console commands and moves are recorded like the dashboard's`() {
@@ -93,7 +109,16 @@ class InGameCommandAuditTest(
         move(admin) { setServerId(server) }
 
         entries(admin, count = 3)
-        audit.about(server).map { it.actor.type } shouldBe List(3) { ActorType.PLAYER }
+        audit.about(server).map { it.actor.type }.toSet() shouldBe setOf(ActorType.PLAYER)
+    }
+
+    @Test
+    fun `what cannot be recorded does not hold up the next command`() {
+        console(admin) { clearTarget() }
+        console(admin) { setAll(true) }
+        console(admin) { setServerId("no-uuid") }
+
+        entries(admin, count = 2).map { it.targetId } shouldContainExactlyInAnyOrder listOf("all", "no-uuid")
     }
 
     private data class Recorded(

@@ -522,3 +522,53 @@ func TestInGameAdminChangesNeedTheirAdminNodeAndAKnownTarget(t *testing.T) {
 		t.Errorf("durations %v and %v, want 1h and permanent", timed.GetRank().GetDuration(), permanent.GetRank().GetDuration())
 	}
 }
+
+// Who an admin moves in game stands in the audit log under their name (D-0352), so a proxy cannot just claim one.
+func TestAdminsMovesNeedTheRightOnTheSendingProxy(t *testing.T) {
+	h := start(t, patience)
+	h.state.sessions[adminUUID] = &internalv1.PlayerSession{PlayerUuid: adminUUID, ProxyId: "s-proxy", PermissionGroupId: "admin"}
+	h.state.sessions[visitorUUID] = &internalv1.PlayerSession{PlayerUuid: visitorUUID, ProxyId: "s-proxy", PermissionGroupId: "default"}
+	h.state.sessions[elsewhereUUID] = &internalv1.PlayerSession{PlayerUuid: elsewhereUUID, ProxyId: "s-other", PermissionGroupId: "admin"}
+	h.state.models[string(valkeykeys.ReadModelPermissionGroup)+":admin"] = marshal(t, &nodev1.PermissionGroup{Permissions: []string{permissionnodes.AdminPlayer}})
+	h.state.models[string(valkeykeys.ReadModelPermissionGroup)+":default"] = marshal(t, &nodev1.PermissionGroup{Permissions: []string{permissionnodes.AdminCommand}})
+	proxy := h.welcomed(t, proxyToken, eventsv1.NodeType_NODE_TYPE_PROXY)
+	toBedwars := func() *eventsv1.TransferRequested {
+		return &eventsv1.TransferRequested{
+			Subject:     &eventsv1.TransferRequested_PlayerUuid{PlayerUuid: visitorUUID},
+			Destination: &eventsv1.TransferRequested_GroupId{GroupId: "bedwars"},
+		}
+	}
+	wholeServer := &eventsv1.TransferRequested{
+		Subject: &eventsv1.TransferRequested_FromServerId{FromServerId: "s-lobby"}, Destination: &eventsv1.TransferRequested_GroupId{GroupId: "bedwars"},
+	}
+
+	for _, c := range []struct {
+		id, actor string
+		transfer  *eventsv1.TransferRequested
+		want      string
+	}{
+		{"visitor", visitorUUID, toBedwars(), errNotPermitted.Error()},
+		{"elsewhere", elsewhereUUID, toBedwars(), errPlayerElsewhere.Error()},
+		{"no uuid", "jevzo", toBedwars(), rejectInvalid},
+		{"a whole server", adminUUID, wholeServer, rejectInvalid},
+		{"nothing", adminUUID, nil, rejectInvalid},
+		{"admin", adminUUID, toBedwars(), ""},
+	} {
+		send(t, proxy, &nodev1.SessionRequest{Message: &nodev1.SessionRequest_AdminRequest{AdminRequest: &nodev1.AdminRequest{
+			RequestId: c.id, ActingPlayerUuid: c.actor, Change: &nodev1.AdminRequest_Transfer{Transfer: c.transfer},
+		}}})
+		if got := adminResult(t, proxy, c.id); got.GetError() != c.want {
+			t.Errorf("%s: error %q, want %q", c.id, got.GetError(), c.want)
+		}
+	}
+
+	published := h.settle(t, proxy)
+	if len(published) != 1 {
+		t.Fatalf("published %v", published)
+	}
+	moved, ok := published[0].event.(*eventsv1.TransferRequested)
+	if !ok || published[0].topic != kafkatopics.PlayerTransfer || published[0].key != visitorUUID ||
+		moved.GetGroupId() != "bedwars" || moved.GetMetadata().GetActor().GetPlayerUuid() != adminUUID {
+		t.Errorf("published %+v", published[0])
+	}
+}

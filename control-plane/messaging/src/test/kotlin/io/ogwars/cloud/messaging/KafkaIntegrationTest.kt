@@ -11,6 +11,7 @@ import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import org.apache.kafka.clients.admin.Admin
 import org.apache.kafka.clients.consumer.Consumer
 import org.apache.kafka.clients.consumer.ConsumerConfig
 import org.apache.kafka.clients.consumer.KafkaConsumer
@@ -127,6 +128,30 @@ class KafkaIntegrationTest {
 
         received.poll(WAIT_SECONDS, TimeUnit.SECONDS) shouldBe "new"
         received shouldNotContain "old"
+    }
+
+    @Test
+    fun `a group from now on leaves out what came before it, but nothing that comes while it is away`() {
+        val group = "ogcloud-test-from-now-on"
+        val topic = "ogcloud.test.from-now-on"
+        template.send(topic, "old", byteArrayOf()).get()
+        val received = LinkedBlockingQueue<String>()
+        val factory = components.listenerContainerFactory(group, template, fromNowOn = true)
+
+        fun listening() =
+            factory.createContainer(topic).also { container ->
+                container.setupMessageListener(MessageListener<String, ByteArray> { received.add(it.key()) })
+                containers.add(container)
+                container.start()
+            }
+        val first = listening()
+        // It heard nothing yet when it stops, so only where it started tells the next one where to go on.
+        awaitOffset(group, TopicPartition(topic, 0)) shouldBe 1
+        first.stop()
+        template.send(topic, "meanwhile", byteArrayOf()).get()
+        listening()
+
+        received.poll(JOIN_SECONDS, TimeUnit.SECONDS) shouldBe "meanwhile"
     }
 
     @Test
@@ -271,6 +296,24 @@ class KafkaIntegrationTest {
         container.start()
     }
 
+    /** The offset [group] goes on from in [partition], once it has one. */
+    private fun awaitOffset(
+        group: String,
+        partition: TopicPartition,
+    ): Long? =
+        Admin.create(settings.commonProperties()).use { admin ->
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(JOIN_SECONDS)
+            generateSequence {
+                Thread.sleep(POLL_MILLIS)
+                admin
+                    .listConsumerGroupOffsets(group)
+                    .partitionsToOffsetAndMetadata()
+                    .get()[partition]
+                    ?.offset()
+                    ?: NO_OFFSET
+            }.takeWhile { System.nanoTime() < deadline }.firstOrNull { it != NO_OFFSET }
+        }
+
     /** Reads the first record with [key] from [topic], or null when none arrives in time. */
     private fun readOne(
         topic: String,
@@ -298,5 +341,6 @@ class KafkaIntegrationTest {
         const val WAIT_SECONDS = 30L
         const val POLL_MILLIS = 250L
         const val JOIN_SECONDS = 90L
+        const val NO_OFFSET = -1L
     }
 }

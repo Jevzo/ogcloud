@@ -10,7 +10,6 @@ import io.ogwars.cloud.contracts.events.v1.RequestServer
 import io.ogwars.cloud.contracts.events.v1.StopServer
 import io.ogwars.cloud.contracts.events.v1.TransferRequested
 import io.ogwars.cloud.contracts.node.v1.AdminRequest
-import io.ogwars.cloud.contracts.node.v1.AdminTransferRequest
 import io.ogwars.cloud.contracts.node.v1.GroupInfo
 import io.ogwars.cloud.contracts.node.v1.GroupMaintenanceChange
 import io.ogwars.cloud.contracts.node.v1.NetworkMaintenanceChange
@@ -39,7 +38,8 @@ import java.util.concurrent.CompletableFuture
 
 /**
  * The proxy's `/ogcloud` command with every v1 subcommand (D-0132). Reads ask the gateway; gateway-checked changes
- * carry the acting player (D-0115, D-0117, D-0132), so only players run them. Transfers are checked here only.
+ * carry the acting player (D-0115, D-0117, D-0132), so only players run them, but for moves, which the console may ask
+ * for too.
  */
 class ProxyCommands(
     private val messages: Messages,
@@ -354,24 +354,22 @@ class ProxyCommands(
                     group != null -> request.setGroupId(target)
                     else -> return@answer reply(call, Message.TARGET_NOT_FOUND, "target" to target)
                 }
-                sendOrFail(call, moveBy(call, request)) {
+                move(call, request) {
                     reply(call, Message.PLAYER_TRANSFERRING, "player" to location.playerName, "target" to target)
                 }
             }
         }
     }
 
-    /** A player's move goes out under their name, for the audit log (D-0352); the console has none. */
-    private fun moveBy(
+    /** An admin's move goes out under their name, for the audit log (D-0352); the console has none. */
+    private fun move(
         call: Invocation,
         transfer: TransferRequested.Builder,
-    ): SessionRequest {
-        val request = SessionRequest.newBuilder()
-        val admin = call.sender.player ?: return request.setTransfer(transfer).build()
-        return request
-            .setAdminTransfer(
-                AdminTransferRequest.newBuilder().setActingPlayerUuid(admin.toString()).setTransfer(transfer),
-            ).build()
+        done: () -> Unit,
+    ) = if (call.sender.player == null) {
+        sendOrFail(call, SessionRequest.newBuilder().setTransfer(transfer).build(), done)
+    } else {
+        admin(call, AdminRequest.newBuilder().setTransfer(transfer), done)
     }
 
     private fun networkInfo(call: Invocation) {

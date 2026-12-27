@@ -187,12 +187,14 @@ class KafkaComponents(
      * Listener containers for one consumer group. A record that meets an outage waits for its end, however long that
      * takes (D-0327). Any other failure is retried with backoff and then parked in `<topic>.dlt`; topics without one
      * retry it for ever, unless the failure is about the data itself, and log and skip what they give up on.
+     * With [fromNowOn] a new group leaves out what its topics already hold.
      */
     fun listenerContainerFactory(
         groupId: String,
         template: KafkaTemplate<String, ByteArray>,
         retry: RetryPolicy = RetryPolicy(),
         concurrency: Int = 1,
+        fromNowOn: Boolean = false,
     ): ConcurrentKafkaListenerContainerFactory<String, ByteArray> {
         requireGroupPrefix(groupId)
         val consumerProperties =
@@ -203,7 +205,7 @@ class KafkaComponents(
                     ConsumerConfig.SESSION_TIMEOUT_MS_CONFIG to SESSION_TIMEOUT.toMillis().toInt(),
                     ConsumerConfig.HEARTBEAT_INTERVAL_MS_CONFIG to HEARTBEAT_INTERVAL.toMillis().toInt(),
                     ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG to false,
-                    ConsumerConfig.AUTO_OFFSET_RESET_CONFIG to "earliest",
+                    ConsumerConfig.AUTO_OFFSET_RESET_CONFIG to if (fromNowOn) "latest" else "earliest",
                     ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG to StringDeserializer::class.java,
                     ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG to ByteArrayDeserializer::class.java,
                 )
