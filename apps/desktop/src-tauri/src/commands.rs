@@ -158,9 +158,13 @@ pub async fn open_network(app: AppHandle, hub: State<'_, Hub>, id: Uuid) -> Answ
     Ok(windows::open_network(&app, &hub.network(id)?, None)?)
 }
 
+/// Shows the list to whoever looks at the page that asks; any other one could push it to the front for ever.
 #[tauri::command]
-pub async fn show_networks(app: AppHandle) -> Answer<()> {
-    Ok(windows::show_own(&app, OwnPage::Networks)?)
+pub async fn show_networks(window: WebviewWindow, hub: State<'_, Hub>) -> Answer<()> {
+    if hub.is_in_front(asking(&window)?) {
+        windows::show_own(window.app_handle(), OwnPage::Networks)?;
+    }
+    Ok(())
 }
 
 /// Takes a network's window from the app's own page to the dashboard, once that is known to answer.

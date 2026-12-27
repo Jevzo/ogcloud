@@ -64,7 +64,7 @@ pub fn set_up(app: &AppHandle) -> Result<(), tauri_plugin_notification::Error> {
 
 /// Tells somebody about a network, unless they do not want to know or look at its window right now.
 pub fn tell(app: &AppHandle, id: Uuid, notice: &Notice) {
-    if !windows::is_in_front(app, id) {
+    if !app.state::<Hub>().is_in_front(id) {
         show(app, id, notice, Click::Network(id, notice.page()));
     }
 }
@@ -96,7 +96,10 @@ fn show(app: &AppHandle, id: Uuid, notice: &Notice, click: Click) {
     let Ok(network) = hub.network(id) else {
         return;
     };
-    if network.wishes.include(notice) && hub.allowances.notices.take(id, Instant::now()) {
+    let allowances = &hub.allowances;
+    if network.wishes.include(notice)
+        && (!notice.may_come_in_masses() || allowances.notices.take(id, Instant::now()))
+    {
         put(app, &network.name, &hub.texts.notice(notice), click);
     }
 }

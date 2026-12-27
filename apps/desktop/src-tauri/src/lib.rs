@@ -143,7 +143,7 @@ fn stays_unseen(app: &AppHandle) -> bool {
 /// Whether the app still has something to do once its last window has closed.
 fn goes_on_without_windows(app: &AppHandle) -> bool {
     let hub = app.state::<Hub>();
-    hub.ending().is_some() || hub.updates.is_being_put_in() || stays_unseen(app)
+    hub.end.is_any() || hub.updates.is_being_put_in() || stays_unseen(app)
 }
 
 fn go_on(app: &AppHandle, event: RunEvent) {
@@ -156,14 +156,14 @@ fn go_on(app: &AppHandle, event: RunEvent) {
         RunEvent::WindowEvent {
             event: WindowEvent::CloseRequested { .. },
             ..
-        } => app.state::<Hub>().set_ending(None),
+        } => app.state::<Hub>().end.call_off(),
         RunEvent::WindowEvent {
+            label,
             event: WindowEvent::Destroyed,
             ..
         } => {
-            if let Some(ending) = app.state::<Hub>().ending() {
-                quit::end(app, ending);
-            }
+            app.state::<Hub>().held.forget(&label);
+            quit::go_on_after(app, &label);
         }
         // Somebody clicked the app in the Dock.
         #[cfg(target_os = "macos")]

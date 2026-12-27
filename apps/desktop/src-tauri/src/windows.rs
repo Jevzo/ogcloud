@@ -20,6 +20,7 @@ use uuid::Uuid;
 
 use crate::{
     downloads::free_place,
+    held::Deed,
     hub::{Hub, lock},
     navigation::{Way, way, way_out},
     networks::Network,
@@ -235,9 +236,13 @@ pub fn open_network(app: &AppHandle, network: &Network, page: Option<&str>) -> t
                 api.prevent_close();
                 close(&window);
             }
-            // A page it never got to is not where the next window should start.
+            // Asked for it, Windows says that a window whose page has the keyboard is not in front.
+            WindowEvent::Focused(focused) => window.state::<Hub>().focus(network, *focused),
             WindowEvent::Destroyed => {
-                window.state::<Hub>().take_destination(network);
+                let hub = window.state::<Hub>();
+                hub.focus(network, false);
+                // A page it never got to is not where the next window should start.
+                hub.take_destination(network);
             }
             _ => {}
         }
@@ -256,11 +261,6 @@ fn visit(window: &WebviewWindow, network: &Network, page: &str) -> tauri::Result
 }
 
 /// Whether somebody looks at a network's window right now.
-pub fn is_in_front(app: &AppHandle, network: Uuid) -> bool {
-    let window = app.get_webview_window(&label(network));
-    window.is_some_and(|window| window.is_focused().unwrap_or(false))
-}
-
 pub fn of_networks(app: &AppHandle) -> Vec<WebviewWindow> {
     let windows = app.webview_windows();
     let of_network = |(label, window)| network_of(label).map(|_| window);
@@ -287,7 +287,7 @@ pub fn retitle(app: &AppHandle, network: &Network) -> tauri::Result<()> {
 
 /// Closes a network's window without asking its page.
 pub fn destroy(app: &AppHandle, network: Uuid) -> tauri::Result<()> {
-    app.state::<Hub>().set_ending(None);
+    app.state::<Hub>().end.call_off();
     match app.get_webview_window(&label(network)) {
         Some(window) => window.destroy(),
         None => Ok(()),
@@ -436,21 +436,22 @@ fn downloads(network: Uuid) -> impl Fn(Webview, DownloadEvent<'_>) -> bool + Sen
 fn close(window: &WebviewWindow) {
     let window = window.clone();
     tauri::async_runtime::spawn(async move {
-        if may_close(&window).await {
+        if may_close(&window, Deed::Close, true).await {
             close_now(&window);
         }
     });
 }
 
-/// Whether a window's page has nothing to lose, or somebody insists. One that has comes to the front and asks them itself.
-pub async fn may_close(window: &WebviewWindow) -> bool {
-    let hub = window.state::<Hub>();
-    if hub.held.is_insisted_on(window.label(), Instant::now()) {
+/// Whether a window's page has nothing to lose, or somebody insists, which only they can do and not something that goes on
+/// by itself. One that has comes to the front and asks them itself.
+pub async fn may_close(window: &WebviewWindow, deed: Deed, insisting: bool) -> bool {
+    let held = &window.state::<Hub>().held;
+    if insisting && held.is_insisted_on(window.label(), deed, Instant::now()) {
         return true;
     }
     let may_close = has_nothing_to_lose(window).await;
     if !may_close {
-        hub.held.hold(window.label(), Instant::now());
+        held.hold(window.label(), deed, Instant::now());
         if let Err(error) = show(window) {
             log::warn!("Could not bring {} to the front: {error}", window.label());
         }

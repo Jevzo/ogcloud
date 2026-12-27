@@ -428,6 +428,9 @@ mod tests {
         ] {
             assert!(!differ_in_words(&before, &other.lines));
         }
+        let texts = Texts::load().expect("the catalogs");
+        let alone = |number| Contents::new(&[(network(number), Standing::Lost)], None, &texts);
+        assert!(!differ_in_words(&alone(1).lines, &alone(2).lines));
     }
 
     #[test]

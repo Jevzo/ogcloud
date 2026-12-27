@@ -13,7 +13,7 @@ use crate::{
     held::Held,
     lookout::Lookout,
     networks::{Network, Networks, NetworksError},
-    quit::Ending,
+    quit::UnderWay,
     refusal::Refusal,
     settings::Settings,
     stored::Stored,
@@ -29,10 +29,12 @@ pub struct Hub {
     sessions: Mutex<HashMap<Uuid, Arc<Session>>>,
     /// The page a network's window goes to once its dashboard answers.
     destinations: Mutex<HashMap<Uuid, String>>,
-    ending: Mutex<Option<Ending>>,
+    /// The network whose window somebody looks at right now.
+    front: Mutex<Option<Uuid>>,
     vault: Arc<dyn Vault>,
     pub allowances: Allowances,
     pub claims: Claims,
+    pub end: UnderWay,
     pub held: Held,
     pub lookout: Lookout,
     pub updates: Updates,
@@ -52,10 +54,11 @@ impl Hub {
             settings: Mutex::new(settings),
             sessions: Mutex::default(),
             destinations: Mutex::default(),
-            ending: Mutex::default(),
+            front: Mutex::default(),
             vault,
             allowances: Allowances::default(),
             claims: Claims::default(),
+            end: UnderWay::default(),
             held: Held::default(),
             lookout: Lookout::default(),
             updates: Updates::default(),
@@ -83,14 +86,18 @@ impl Hub {
         lock(&self.destinations).remove(&network)
     }
 
-    /// Why the app ends as soon as the windows that ask somebody something are closed, if it does. Whatever else closes one
-    /// calls that off.
-    pub fn ending(&self) -> Option<Ending> {
-        *lock(&self.ending)
+    /// A network's window came to the front, or left it.
+    pub fn focus(&self, network: Uuid, focused: bool) {
+        let mut front = lock(&self.front);
+        if focused {
+            *front = Some(network);
+        } else {
+            front.take_if(|front| *front == network);
+        }
     }
 
-    pub fn set_ending(&self, ending: Option<Ending>) {
-        *lock(&self.ending) = ending;
+    pub fn is_in_front(&self, network: Uuid) -> bool {
+        *lock(&self.front) == Some(network)
     }
 
     /// The list of networks, locked for as long as it is held.
@@ -103,7 +110,9 @@ impl Hub {
     }
 
     pub fn session(&self, id: Uuid) -> Result<Arc<Session>, Refusal> {
-        let network = self.network(id)?;
+        // Held until the session is in, or one could come back for a network that is just being removed.
+        let networks = self.networks();
+        let network = networks.get(id).cloned()?;
         let mut sessions = lock(&self.sessions);
         if let Some(session) = sessions.get(&id) {
             return Ok(Arc::clone(session));

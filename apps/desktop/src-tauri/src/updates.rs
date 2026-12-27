@@ -11,7 +11,7 @@ use tokio::time::sleep;
 use crate::{
     hub::{Hub, lock},
     notifications,
-    quit::{Ending, end},
+    quit::{Ending, end, end_later},
     refusal::explained,
     tray,
     windows::{self, OwnPage},
@@ -175,7 +175,10 @@ async fn look(app: &AppHandle) -> Result<(), Error> {
 /// can still prevent. Gives back whether it got that far.
 pub async fn update(app: &AppHandle) -> bool {
     let hub = app.state::<Hub>();
+    // Once it is fetched, somebody may be busy with something else.
+    let mut go_on: fn(&AppHandle, Ending) = end;
     if let Some(update) = hub.updates.begin() {
+        go_on = end_later;
         log::info!("Fetching version {}", update.version);
         show_changes(app);
         match update.download(|_, _| {}, || {}).await {
@@ -186,7 +189,7 @@ pub async fn update(app: &AppHandle) -> bool {
     }
     let here = hub.updates.is_here();
     if here {
-        end(app, Ending::Update);
+        go_on(app, Ending::Update);
     }
     here
 }
@@ -217,7 +220,7 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
 
 /// The app does not end after all, and by now may have no window left.
 fn go_on(app: &AppHandle) -> tauri::Result<()> {
-    app.state::<Hub>().set_ending(None);
+    app.state::<Hub>().end.call_off();
     windows::show_own(app, OwnPage::Networks)
 }
 

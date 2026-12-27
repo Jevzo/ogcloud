@@ -91,6 +91,11 @@ pub enum Notice {
 }
 
 impl Notice {
+    /// Whether a network can send as many as it likes. The others are told once and must not get lost among them.
+    pub fn may_come_in_masses(&self) -> bool {
+        !matches!(self, Self::Lost | Self::Back | Self::SignedOut)
+    }
+
     /// The dashboard's page it is about; without one, its window opens where it is.
     pub fn page(&self) -> Option<String> {
         match self {
