@@ -94,8 +94,9 @@ impl Session {
         let redirect = callback.redirect().clone();
         open(&self.authority.sign_in_url(&challenge, &redirect))
             .map_err(|error| AuthError::NoBrowser(error.to_string()))?;
+        let answer = callback.code(self.authority.origin(), &challenge.state, pages);
         let code = tokio::select! {
-            code = timeout(SIGN_IN_PATIENCE, callback.code(&challenge.state, pages)) => {
+            code = timeout(SIGN_IN_PATIENCE, answer) => {
                 code.map_err(|_| AuthError::TimedOut)??
             }
             _ = overtaken.changed() => return Err(AuthError::Replaced),

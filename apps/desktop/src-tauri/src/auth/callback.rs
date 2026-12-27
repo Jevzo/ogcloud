@@ -10,6 +10,7 @@ use tokio::{
 use url::Url;
 
 use super::AuthError;
+use crate::origin::Origin;
 
 const PATH: &str = "/callback";
 const LARGEST_REQUEST: usize = 16 * 1024;
@@ -45,8 +46,13 @@ impl Callback {
         &self.redirect
     }
 
-    /// The code of the sign-in that sent [state]. Whatever else asks here is told that there is nothing.
-    pub async fn code(self, state: &str, pages: &AnswerPages) -> Result<String, AuthError> {
+    /// The code [network] answers the sign-in that sent [state] with. Whatever else asks here is told that there is nothing.
+    pub async fn code(
+        self,
+        network: &Origin,
+        state: &str,
+        pages: &AnswerPages,
+    ) -> Result<String, AuthError> {
         let mut requests = JoinSet::new();
         loop {
             let request = tokio::select! {
@@ -68,6 +74,16 @@ impl Callback {
             {
                 request.answer("404 Not Found", "").await;
                 continue;
+            }
+            // A hostile network can send the browser on to another one, whose code it must not get (RFC 9207, D-0348).
+            let from = answer
+                .get("iss")
+                .map_or("a network without a name", String::as_str);
+            if !Url::parse(from).is_ok_and(|from| network.holds(&from)) {
+                request.answer("200 OK", &pages.turned_down).await;
+                return Err(AuthError::SignInRequired(format!(
+                    "the answer came from {from}, not from this network"
+                )));
             }
             return match (answer.get("code"), answer.get("error")) {
                 (Some(code), None) => {

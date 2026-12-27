@@ -96,6 +96,30 @@ async fn a_sign_in_that_is_turned_down_says_why() {
     assert!(network.asked().is_empty());
 }
 
+/// A hostile network sends the browser on to an honest one, which answers the app's sign-in for it (D-0348).
+#[tokio::test]
+async fn no_network_gets_the_answer_of_another_one() {
+    let network = FakeNetwork::start().await;
+    let honest = FakeNetwork::start().await;
+    let app = App::new(&network, Arc::default());
+
+    for iss in [Some(honest.origin()), None] {
+        let (signed_in, page) = signs_in(&app.session, &network, async || {
+            let mut back = network.nameless_way_back(("code", CODE));
+            if let Some(iss) = iss {
+                back.query_pairs_mut()
+                    .append_pair("iss", &String::from(iss));
+            }
+            browse(back).await
+        })
+        .await;
+
+        assert!(sign_in_required(&signed_in), "{signed_in:?}");
+        assert_eq!(page, (200, "<p>sorry</p>".to_owned()));
+    }
+    assert!(network.asked().is_empty());
+}
+
 #[tokio::test]
 async fn whatever_else_asks_does_not_end_the_wait() {
     let network = FakeNetwork::start().await;

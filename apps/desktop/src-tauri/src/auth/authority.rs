@@ -39,6 +39,10 @@ impl Authority {
         Ok(Self { http, origin })
     }
 
+    pub fn origin(&self) -> &Origin {
+        &self.origin
+    }
+
     /// Where the browser signs somebody in, to come back to [redirect].
     pub fn sign_in_url(&self, challenge: &Challenge, redirect: &Url) -> Url {
         let mut url = self.origin.at(AUTHORIZE);

@@ -52,9 +52,10 @@ works, but asks you to sign in again after every start.
 ## What a network may do
 
 A network's window shows that network's own pages, so add only networks you trust as much as a website you sign in to. The
-app keeps them apart: each has storage of its own, gets only its own login, and cannot reach the other networks' windows.
-It also stops pages that go too far: they may open at most 5 links and 10 downloads in 10 seconds, show 5 notifications
-a minute, and use neither camera, microphone nor location.
+app keeps them apart: each has storage of its own, gets only its own login, and cannot reach the other networks' windows. A
+sign-in counts only when its answer comes from the network it was for. The app also stops pages that go too far: they may
+open at most 5 links and 10 downloads in 10 seconds, show 5 notifications a minute, and use neither camera, microphone nor
+location.
 
 A page with unsaved changes asks before its window closes, the app quits or an update goes in. Do the same again within 10
 seconds, and it goes through without another question. Quitting from the Dock, logging out and shutting down ask nothing.

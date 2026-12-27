@@ -163,8 +163,16 @@ impl FakeNetwork {
         self.state().sign_in = Some(page.query_pairs().into_owned().collect());
     }
 
-    /// The address the browser is sent back to, with this answer and the sign-in's own state.
+    /// The address the browser is sent back to, with this answer, the sign-in's own state and this network's name.
     pub fn way_back(&self, answer: (&str, &str)) -> Url {
+        let mut back = self.nameless_way_back(answer);
+        back.query_pairs_mut()
+            .append_pair("iss", &String::from(self.origin()));
+        back
+    }
+
+    /// The same without a word on which network it comes from.
+    pub fn nameless_way_back(&self, answer: (&str, &str)) -> Url {
         let sign_in = self.state().sign_in.clone().expect("a sign-in page");
         let mut back = Url::parse(&sign_in["redirect_uri"]).expect("a redirect address");
         back.query_pairs_mut()
