@@ -39,6 +39,7 @@ Images and the chart are signed keyless with cosign by the publish workflow (D-0
 6. A real release, or a dry run, then asks once more, for the SDK: what is on Maven Central can never be taken back.
 7. Last, the desktop packages go into the draft, the release becomes public, and the branch `desktop-updates` tells
    installed apps of it (D-0347). This repository's releases are immutable: from then on nothing in it can change.
+8. The docs are published again, since they name the newest release that is out.
 
 ## When a publish fails
 
