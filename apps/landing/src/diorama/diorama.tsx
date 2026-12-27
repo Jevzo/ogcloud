@@ -1,0 +1,165 @@
+import type { CSSProperties } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  ISLAND_SIZE,
+  origin,
+  PROXY_SLOT,
+  standing,
+} from "../network/geometry.ts";
+import {
+  type Network,
+  playersOn,
+  type Rules,
+  type Server,
+} from "../network/network.ts";
+import { Figure } from "./figure.tsx";
+import { Island } from "./island.tsx";
+import { PORTAL_DEPTH, Portal } from "./portal.tsx";
+import { depth, ISLAND_HEIGHT, project, VIEW } from "./projection.ts";
+import { Tree } from "./tree.tsx";
+
+interface DioramaProps {
+  network: Network;
+  rules: Rules;
+  still: boolean;
+  now: () => number;
+  onCrash: (server: number) => void;
+}
+
+/** The network as islands on which its players stand; every server's name is the button that crashes it. */
+export function Diorama({ network, rules, still, now, onCrash }: DioramaProps) {
+  const servers = network.servers.toSorted(
+    (one, other) => depth(origin(one.slot)) - depth(origin(other.slot)),
+  );
+  const isWalking = ({ trip }: Network["players"][number]) =>
+    trip !== null && network.time < trip.arrives;
+  const trees = servers
+    .filter(({ state }) => state === "running")
+    .flatMap(({ group, slot }) =>
+      rules.blocked[group].map((tile) => {
+        const place = { slot, tile };
+        return {
+          key: `tree-${slot}-${tile}`,
+          walking: false,
+          depth: depth(standing(place)),
+          drawing: <Tree {...place} />,
+        };
+      }),
+    );
+  const figures = network.players.map((player) => ({
+    key: `player-${player.id}`,
+    walking: isWalking(player),
+    depth: depth(standing(player.place)),
+    drawing: (
+      <Figure
+        player={player}
+        walking={isWalking(player)}
+        now={now}
+        still={still}
+      />
+    ),
+  }));
+  // Whoever walks is drawn over those who stand.
+  const portal = {
+    key: "portal",
+    walking: false,
+    depth: PORTAL_DEPTH,
+    drawing: <Portal />,
+  };
+  const standingFirst = [portal, ...trees, ...figures].sort(
+    (one, other) =>
+      Number(one.walking) - Number(other.walking) || one.depth - other.depth,
+  );
+
+  return (
+    <div className="diorama">
+      <svg
+        viewBox={`${VIEW.left} ${VIEW.top} ${VIEW.width} ${VIEW.height}`}
+        aria-hidden="true"
+      >
+        <Island slot={PROXY_SLOT} kind="proxy" state="running" />
+        {servers.map(({ id, group, slot, state }) => (
+          <Island key={id} slot={slot} kind={group} state={state} />
+        ))}
+        {standingFirst.map(({ key, drawing }) => (
+          <g key={key}>{drawing}</g>
+        ))}
+      </svg>
+      <ProxyLabel />
+      {servers.map((server) => (
+        <ServerLabel
+          key={server.id}
+          server={server}
+          players={playersOn(network, server.id)}
+          most={rules.scaling[server.group].playersPerServer}
+          onCrash={onCrash}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Blocks above an island at which its name floats. */
+const LABEL_HEIGHT = 2.6;
+
+/** The box around an island and its name, in shares of the drawing. */
+function around(slot: number): CSSProperties {
+  const { x, y } = origin(slot);
+  const top = project({ x, y }, ISLAND_HEIGHT + LABEL_HEIGHT).y;
+  const bottom = project({ x: x + ISLAND_SIZE, y: y + ISLAND_SIZE }).y;
+  const left = project({ x, y: y + ISLAND_SIZE }).x;
+  const right = project({ x: x + ISLAND_SIZE, y }).x;
+  const share = (value: number, of: number) => `${(value / of) * 100}%`;
+  return {
+    left: share(left - VIEW.left, VIEW.width),
+    top: share(top - VIEW.top, VIEW.height),
+    width: share(right - left, VIEW.width),
+    height: share(bottom - top, VIEW.height),
+  };
+}
+
+function ProxyLabel() {
+  const { t } = useTranslation("landing");
+  return (
+    <span className="site" style={around(PROXY_SLOT)}>
+      <span className="tag">{t("network.proxy")}</span>
+    </span>
+  );
+}
+
+interface ServerLabelProps {
+  server: Server;
+  players: number;
+  most: number;
+  onCrash: (server: number) => void;
+}
+
+function ServerLabel({ server, players, most, onCrash }: ServerLabelProps) {
+  const { t } = useTranslation("landing");
+  const { id, slot, state } = server;
+  const group = t(`network.groups.${server.group}`);
+  if (state !== "running")
+    return (
+      <span className="site" style={around(slot)}>
+        <span className="tag" data-state={state}>
+          {t(`network.${state}`, { group })}
+        </span>
+      </span>
+    );
+  return (
+    <button
+      type="button"
+      className="site"
+      style={around(slot)}
+      aria-label={t("network.crashServer", { group, players, most })}
+      onClick={() => onCrash(id)}
+    >
+      <span className="tag">
+        <span className="count">
+          {t("network.server", { group, players, most })}
+        </span>
+        <span className="warning">{t("network.crash")}</span>
+      </span>
+    </button>
+  );
+}

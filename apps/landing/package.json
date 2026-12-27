@@ -1,0 +1,36 @@
+{
+  "name": "@ogcloud/landing",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "check:links": "node ../../docs/site/scripts/check-links.ts dist/client",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "node --test src/"
+  },
+  "dependencies": {
+    "@ogcloud/docs": "workspace:*",
+    "@ogcloud/i18n": "workspace:*",
+    "@ogcloud/tokens": "workspace:*",
+    "@ogcloud/ui": "workspace:*",
+    "@tanstack/react-router": "catalog:",
+    "@tanstack/react-start": "catalog:",
+    "i18next": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-i18next": "catalog:"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  }
+}

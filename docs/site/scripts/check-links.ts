@@ -1,8 +1,12 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { sourceUrl } from "../src/site.ts";
+import { siteUrl as docsUrl, sourceUrl } from "../src/site.ts";
 
-const site = resolve(import.meta.dirname, "../dist/client");
+/** The folder of a built site, whose pages are checked. */
+const [folder] = process.argv.slice(2);
+if (folder === undefined) throw new Error("name the folder of the built site");
+const site = resolve(folder);
+const docs = resolve(import.meta.dirname, "../content");
 const repository = resolve(import.meta.dirname, "../../..");
 const sourcePath = new URL(sourceUrl).pathname;
 const attributes = (html: string, name: string) =>
@@ -25,6 +29,13 @@ function problem(link: string, from: string): string | undefined {
     )
       ? undefined
       : "no such file in the repository";
+  if (link.startsWith(docsUrl)) {
+    const page = join(docs, new URL(link).pathname);
+    return existsSync(join(page, "index.mdx")) ||
+      existsSync(`${page.replace(/\/$/, "")}.mdx`)
+      ? undefined
+      : "no such page in the docs";
+  }
   if (!/^[/#.]/.test(link)) return undefined;
   const { pathname, hash } = new URL(link, `https://site${from}`);
   const target = pages.get(pathname);
@@ -38,7 +49,7 @@ function problem(link: string, from: string): string | undefined {
     : "no such heading";
 }
 
-/** Every link of the built site that leads nowhere: to a page, a heading, or a file of this repository. */
+/** Every link of the built site that leads nowhere: to a page, a heading, the docs, or a file of this repository. */
 const broken = [...pages].flatMap(([from, html]) =>
   [...new Set(attributes(html, "href"))].flatMap((link) => {
     const reason = problem(link, from);

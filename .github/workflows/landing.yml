@@ -1,0 +1,41 @@
+name: Landing page
+
+# https://ogcloud.dev (D-0357): builds the page and follows its links.
+on:
+  push:
+    branches: [v2]
+    paths: &page
+      - apps/landing/**
+      # Its texts, colours, fonts and the mascot, the pictures of the dashboard, the code it shows and the docs it leads to.
+      - packages/i18n/**
+      - packages/tokens/**
+      - packages/ui/**
+      - docs/images/dashboard-*.png
+      - docs/examples/**
+      - docs/site/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - mise.toml
+      - .github/workflows/landing.yml
+  pull_request:
+    paths: *page
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: landing-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - run: pnpm install --frozen-lockfile
+      - run: mise run check:landing

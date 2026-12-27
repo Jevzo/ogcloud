@@ -3,10 +3,13 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./site": "./src/site.ts"
+  },
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
-    "check:links": "node scripts/check-links.ts",
+    "check:links": "node scripts/check-links.ts dist/client",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit"
   },
