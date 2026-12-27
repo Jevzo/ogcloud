@@ -5,11 +5,16 @@ use tauri::{
     AppHandle, LogicalSize, Manager, Webview, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
     WindowEvent,
     ipc::CapabilityBuilder,
-    webview::{DownloadEvent, NewWindowResponse, PageLoadEvent},
+    webview::{
+        DownloadEvent, NewWindowResponse, PageLoadEvent, PermissionKind, PermissionResponse,
+    },
 };
 use tauri_plugin_log::log;
 use tauri_plugin_opener::OpenerExt;
-use tokio::{sync::mpsc, time::timeout};
+use tokio::{
+    sync::mpsc,
+    time::{Instant, timeout},
+};
 use url::{Position, Url, form_urlencoded};
 use uuid::Uuid;
 
@@ -18,9 +23,7 @@ use crate::{
     hub::{Hub, lock},
     navigation::{Way, way, way_out},
     networks::Network,
-    notifications,
-    origin::Origin,
-    profiles,
+    notifications, profiles,
     refusal::Refusal,
 };
 
@@ -30,7 +33,7 @@ const NETWORKS_SIZE: (f64, f64) = (720.0, 560.0);
 const NETWORKS_SMALLEST: (f64, f64) = (560.0, 420.0);
 
 const NETWORK_PREFIX: &str = "network-";
-/// What the dashboard may ask of the app, beside the zoom keys, which macOS and Linux leave to the page.
+/// What the dashboard may ask of the app. Tauri's own way to zoom would let it zoom every window (zoom.js).
 const FOR_DASHBOARDS: [&str; 7] = [
     "allow-access-token",
     "allow-forget-access-token",
@@ -38,11 +41,18 @@ const FOR_DASHBOARDS: [&str; 7] = [
     "allow-sign-out",
     "allow-close-window",
     "allow-show-networks",
-    "core:webview:allow-set-webview-zoom",
+    "allow-zoom",
 ];
 
 /// The share of the screen a network's window takes when it opens for the first time.
 const FIRST_SHARE: f64 = 0.8;
+
+/// The app's own pages, where the system has them: Windows knows no schemes of its own.
+const OWN_PAGES: &str = if cfg!(windows) {
+    "http://tauri.localhost/"
+} else {
+    "tauri://localhost/"
+};
 
 /// Answers whether the page has nothing to lose (bridge.js).
 const MAY_CLOSE: &str = "window.ogcloudMayClose()";
@@ -134,9 +144,14 @@ impl OwnPage {
 /// Shows one of the app's own pages, all of which share a window.
 pub fn show_own(app: &AppHandle, page: OwnPage) -> tauri::Result<()> {
     let name = page.name();
+    let hub = app.state::<Hub>();
+    let claim = hub.claims.take(NETWORKS);
     if let Some(window) = app.get_webview_window(NETWORKS) {
         window.eval(format!("location.hash = '{name}'"))?;
         return show(&window);
+    }
+    if claim.is_none() {
+        return Ok(());
     }
     let opener = app.clone();
     let address = WebviewUrl::App(format!("index.html#{name}").into());
@@ -157,6 +172,8 @@ pub fn show_own(app: &AppHandle, page: OwnPage) -> tauri::Result<()> {
 /// Shows a network's window, which starts on a page of the app's own, and [page] of its dashboard if there is one to show.
 pub fn open_network(app: &AppHandle, network: &Network, page: Option<&str>) -> tauri::Result<()> {
     let label = label(network.id);
+    let hub = app.state::<Hub>();
+    let claim = hub.claims.take(&label);
     if let Some(window) = app.get_webview_window(&label) {
         if let Some(page) = page {
             visit(&window, network, page)?;
@@ -164,7 +181,10 @@ pub fn open_network(app: &AppHandle, network: &Network, page: Option<&str>) -> t
         return show(&window);
     }
     if let Some(page) = page {
-        app.state::<Hub>().send_to(network.id, page);
+        hub.send_to(network.id, page);
+    }
+    if claim.is_none() {
+        return Ok(());
     }
     app.add_capability(
         FOR_DASHBOARDS.iter().fold(
@@ -181,28 +201,45 @@ pub fn open_network(app: &AppHandle, network: &Network, page: Option<&str>) -> t
         .title(&network.name)
         .inner_size(size.width, size.height)
         .prevent_overflow()
-        .zoom_hotkeys_enabled(true)
+        .zoom_hotkeys_enabled(cfg!(windows))
         .initialization_script(include_str!("bridge.js"))
-        .on_navigation(navigation(app, network.origin.clone()))
+        .initialization_script(if cfg!(windows) {
+            ""
+        } else {
+            include_str!("zoom.js")
+        })
+        .on_navigation(navigation(app, network))
         .on_new_window({
-            let app = app.clone();
+            let (app, id) = (app.clone(), network.id);
             move |url, _| {
                 if way_out(&url) == Way::Outside {
-                    open_outside(&app, &url);
+                    lead_outside(&app, id, &url);
                 }
                 NewWindowResponse::Deny
             }
         })
-        .on_download(downloads(network.id));
+        .on_download(downloads(network.id))
+        // The dashboard has no use for any of them, and macOS would grant the first two unasked.
+        .on_permission_request(|_, kind| match kind {
+            PermissionKind::Camera
+            | PermissionKind::Microphone
+            | PermissionKind::Geolocation
+            | PermissionKind::Notifications => PermissionResponse::Deny,
+            _ => PermissionResponse::Default,
+        });
     let window = profiles::isolate(builder, app, network.id)?.build()?;
     window.on_window_event({
-        let window = window.clone();
-        move |event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
+        let (window, network) = (window.clone(), network.id);
+        move |event| match event {
+            WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
-                window.state::<Hub>().set_ending(None);
                 close(&window);
             }
+            // A page it never got to is not where the next window should start.
+            WindowEvent::Destroyed => {
+                window.state::<Hub>().take_destination(network);
+            }
+            _ => {}
         }
     });
     Ok(())
@@ -301,8 +338,8 @@ fn first_size(app: &AppHandle) -> tauri::Result<Size> {
     })
 }
 
-fn navigation(app: &AppHandle, network: Origin) -> impl Fn(&Url) -> bool + Send + 'static {
-    let app = app.clone();
+fn navigation(app: &AppHandle, network: &Network) -> impl Fn(&Url) -> bool + Send + 'static {
+    let (app, id, network) = (app.clone(), network.id, network.origin.clone());
     move |url| {
         if is_own_page(&app, url) {
             return true;
@@ -310,7 +347,7 @@ fn navigation(app: &AppHandle, network: Origin) -> impl Fn(&Url) -> bool + Send 
         match way(&network, url) {
             Way::Here => true,
             Way::Outside => {
-                open_outside(&app, url);
+                lead_outside(&app, id, url);
                 false
             }
             Way::Nowhere => {
@@ -326,12 +363,28 @@ fn is_own_page(app: &AppHandle, url: &Url) -> bool {
         let pages = app.config().build.dev_url.as_ref();
         return pages.is_some_and(|pages| pages.origin() == url.origin());
     }
-    // Windows has no schemes of its own for pages.
-    url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost")
+    url.as_str().starts_with(OWN_PAGES)
 }
 
-fn open_outside(app: &AppHandle, url: &Url) {
-    if let Err(error) = app.opener().open_url(url.as_str(), None::<&str>) {
+#[derive(Debug, thiserror::Error)]
+pub enum OutsideError {
+    #[error("its pages open too much at once")]
+    TooMuch,
+    #[error(transparent)]
+    Opener(#[from] tauri_plugin_opener::Error),
+}
+
+/// Opens an address a network's page names in another program, such as the system's browser.
+pub fn open_outside(app: &AppHandle, network: Uuid, url: &Url) -> Result<(), OutsideError> {
+    let allowances = &app.state::<Hub>().allowances;
+    if !allowances.outside.take(network, Instant::now()) {
+        return Err(OutsideError::TooMuch);
+    }
+    Ok(app.opener().open_url(url.as_str(), None::<&str>)?)
+}
+
+fn lead_outside(app: &AppHandle, network: Uuid, url: &Url) {
+    if let Err(error) = open_outside(app, network, url) {
         log::error!("Could not open {} outside: {error}", without_query(url));
     }
 }
@@ -349,6 +402,11 @@ fn downloads(network: Uuid) -> impl Fn(Webview, DownloadEvent<'_>) -> bool + Sen
         let app = webview.app_handle();
         match event {
             DownloadEvent::Requested { url, destination } => {
+                let allowances = &app.state::<Hub>().allowances;
+                if !allowances.downloads.take(network, Instant::now()) {
+                    log::warn!("A network's pages download too much at once");
+                    return false;
+                }
                 let folder = app.path().download_dir();
                 let name = destination.file_name().and_then(|name| name.to_str());
                 match (folder, name) {
@@ -384,8 +442,23 @@ fn close(window: &WebviewWindow) {
     });
 }
 
-/// Whether a window's page has nothing to lose. One that has comes to the front and asks somebody itself.
+/// Whether a window's page has nothing to lose, or somebody insists. One that has comes to the front and asks them itself.
 pub async fn may_close(window: &WebviewWindow) -> bool {
+    let hub = window.state::<Hub>();
+    if hub.held.is_insisted_on(window.label(), Instant::now()) {
+        return true;
+    }
+    let may_close = has_nothing_to_lose(window).await;
+    if !may_close {
+        hub.held.hold(window.label(), Instant::now());
+        if let Err(error) = show(window) {
+            log::warn!("Could not bring {} to the front: {error}", window.label());
+        }
+    }
+    may_close
+}
+
+async fn has_nothing_to_lose(window: &WebviewWindow) -> bool {
     let (answer, mut answers) = mpsc::channel(1);
     let asked = window.eval_with_callback(MAY_CLOSE, move |may_close| {
         // There is one answer, and nobody waits for a late one.
@@ -395,17 +468,14 @@ pub async fn may_close(window: &WebviewWindow) -> bool {
         log::warn!("The page of {} cannot be asked: {error}", window.label());
         return true;
     }
-    let Ok(Some(may_close)) = timeout(CLOSE_PATIENCE, answers.recv()).await else {
+    let answer = timeout(CLOSE_PATIENCE, answers.recv()).await;
+    answer.ok().flatten().unwrap_or_else(|| {
         log::warn!(
             "The page of {} hangs, so nobody waits for it",
             window.label()
         );
-        return true;
-    };
-    if !may_close && let Err(error) = show(window) {
-        log::warn!("Could not bring {} to the front: {error}", window.label());
-    }
-    may_close
+        true
+    })
 }
 
 fn close_now(window: &WebviewWindow) {

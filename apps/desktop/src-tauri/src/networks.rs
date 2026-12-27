@@ -3,7 +3,11 @@ use std::{io, path::PathBuf};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::{notices::Wishes, origin::Origin, stored::Stored};
+use crate::{
+    notices::{Wish, Wishes},
+    origin::Origin,
+    stored::Stored,
+};
 
 const LONGEST_NAME: usize = 64;
 
@@ -39,6 +43,11 @@ impl Networks {
         Stored::open(file).map(Self)
     }
 
+    /// Whether there was a list that nobody understands, so networks may be missing in this one.
+    pub fn may_lack_some(&self) -> bool {
+        self.0.was_set_aside()
+    }
+
     pub fn all(&self) -> &[Network] {
         self.0.value()
     }
@@ -68,8 +77,8 @@ impl Networks {
         self.change(id, |network| network.name = name)
     }
 
-    pub fn wish(&mut self, id: Uuid, wishes: Wishes) -> Result<(), NetworksError> {
-        self.change(id, |network| network.wishes = wishes)
+    pub fn wish(&mut self, id: Uuid, wish: Wish, on: bool) -> Result<(), NetworksError> {
+        self.change(id, |network| network.wishes.change(wish, on))
     }
 
     pub fn remove(&mut self, id: Uuid) -> Result<(), NetworksError> {
@@ -130,7 +139,9 @@ mod tests {
             on: false,
             ..Wishes::default()
         };
-        networks.wish(two.id, quiet).expect("other wishes");
+        networks
+            .wish(two.id, Wish::On, false)
+            .expect("another wish");
         networks.remove(one.id).expect("one less");
 
         let zwei = Network {

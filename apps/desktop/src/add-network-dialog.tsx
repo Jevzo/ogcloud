@@ -1,5 +1,5 @@
 import { ActionDialog, CheckedField, Input, useOnOpen } from "@ogcloud/ui";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { app, type Network } from "./app.ts";
 import { NameField } from "./name-field.tsx";
@@ -22,34 +22,44 @@ export function AddNetworkDialog({
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<{ error: unknown }>();
+  const attempt = useRef(0);
   useOnOpen(open, () => {
     setAddress("");
     setName("");
     setRefused(undefined);
   });
-  const submit = () => {
+  const changeOpen = (open: boolean) => {
+    // Whatever address is being checked, nobody wants it any more.
+    attempt.current += 1;
+    setBusy(false);
+    onOpenChange(open);
+  };
+  const submit = async () => {
+    attempt.current += 1;
+    const mine = attempt.current;
     setBusy(true);
     setRefused(undefined);
-    app
-      .addNetwork(address, name)
-      .then(
-        (network) => {
-          onOpenChange(false);
-          onAdded(network);
-        },
-        (error: unknown) => setRefused({ error }),
-      )
-      .finally(() => setBusy(false));
+    try {
+      await app.checkAddress(address);
+      if (mine !== attempt.current) return;
+      const network = await app.addNetwork(address, name);
+      changeOpen(false);
+      onAdded(network);
+    } catch (error) {
+      if (mine !== attempt.current) return;
+      setRefused({ error });
+      setBusy(false);
+    }
   };
   const reason = refused && refusalOf(refused.error, t);
   const aboutName = refused && kindOf(refused.error) === "nameTooLong";
   return (
     <ActionDialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={changeOpen}
       title={t("networks.add.title")}
       submitLabel={t("networks.add.action")}
-      onSubmit={submit}
+      onSubmit={() => void submit()}
       problems={{
         address: address.trim() === "" ? t("refusals.noAddress") : undefined,
       }}

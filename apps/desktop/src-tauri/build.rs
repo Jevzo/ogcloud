@@ -9,8 +9,10 @@ const COMMANDS: &[&str] = &[
     "sign_out",
     "close_window",
     "show_networks",
+    "zoom",
     // For the app's own pages (capabilities/).
     "networks",
+    "check_address",
     "add_network",
     "rename_network",
     "remove_network",

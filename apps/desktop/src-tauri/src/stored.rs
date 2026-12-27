@@ -1,5 +1,6 @@
 use std::{
-    fs, io,
+    fs,
+    io::{self, Write},
     path::{Path, PathBuf},
 };
 
@@ -26,6 +27,11 @@ impl<T: Default + DeserializeOwned + Serialize> Stored<T> {
         Ok(Self { file, value })
     }
 
+    /// Whether a file that nobody understood lies beside this one, from this start or an earlier one.
+    pub fn was_set_aside(&self) -> bool {
+        beside(&self.file, "broken").exists()
+    }
+
     pub fn value(&self) -> &T {
         &self.value
     }
@@ -36,7 +42,11 @@ impl<T: Default + DeserializeOwned + Serialize> Stored<T> {
             fs::create_dir_all(folder)?;
         }
         let unfinished = beside(&self.file, "new");
-        fs::write(&unfinished, serde_json::to_vec_pretty(&changed)?)?;
+        let mut new = fs::File::create(&unfinished)?;
+        new.write_all(&serde_json::to_vec_pretty(&changed)?)?;
+        // A power cut could otherwise leave the new file in place with nothing in it.
+        new.sync_all()?;
+        drop(new);
         fs::rename(&unfinished, &self.file)?;
         self.value = changed;
         Ok(())
@@ -62,6 +72,7 @@ mod tests {
         let file = folder.path().join("config").join("numbers.json");
         let mut stored = Stored::open(file.clone()).expect("no file yet");
         assert_eq!(stored.value(), &Vec::<u8>::new());
+        assert!(!stored.was_set_aside());
 
         stored.save(vec![1, 2]).expect("a file");
 
@@ -79,6 +90,9 @@ mod tests {
         let stored = Stored::<Vec<u8>>::open(file.clone()).expect("an empty start");
 
         assert!(stored.value().is_empty());
+        assert!(stored.was_set_aside());
+        let next_start = Stored::<Vec<u8>>::open(file.clone()).expect("an empty start");
+        assert!(next_start.was_set_aside());
         let aside = fs::read_to_string(beside(&file, "broken")).expect("the old file");
         assert_eq!(aside, "[1");
     }

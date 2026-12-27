@@ -7,7 +7,10 @@ use std::{
 use uuid::Uuid;
 
 use crate::{
+    allowance::Allowances,
     auth::{AnswerPages, Session, Vault},
+    claims::Claims,
+    held::Held,
     lookout::Lookout,
     networks::{Network, Networks, NetworksError},
     quit::Ending,
@@ -28,6 +31,9 @@ pub struct Hub {
     destinations: Mutex<HashMap<Uuid, String>>,
     ending: Mutex<Option<Ending>>,
     vault: Arc<dyn Vault>,
+    pub allowances: Allowances,
+    pub claims: Claims,
+    pub held: Held,
     pub lookout: Lookout,
     pub updates: Updates,
     pub texts: Texts,
@@ -48,6 +54,9 @@ impl Hub {
             destinations: Mutex::default(),
             ending: Mutex::default(),
             vault,
+            allowances: Allowances::default(),
+            claims: Claims::default(),
+            held: Held::default(),
             lookout: Lookout::default(),
             updates: Updates::default(),
             answers: texts.answer_pages(),

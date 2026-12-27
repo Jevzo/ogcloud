@@ -1,6 +1,6 @@
 //! Looks for newer versions of the app, and puts one in this one's place once somebody asks for it (D-0319).
 
-use std::{sync::Mutex, time::Duration};
+use std::{fs, path::PathBuf, sync::Mutex, time::Duration};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -22,6 +22,8 @@ const LOOK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 const PATIENCE: Duration = Duration::from_secs(30);
 /// The app's own pages read the update again when they hear it (src/app.ts).
 const UPDATE_CHANGED: &str = "update-changed";
+/// A file that is there while an update is put in, for the version that comes to find.
+const MARK: &str = "updated";
 
 /// The newer version there is, if any. It is generic only for the tests, which cannot make an `Update`.
 pub struct Updates<U = Update>(Mutex<Option<Newer<U>>>);
@@ -37,20 +39,21 @@ enum Stage {
     Fetching,
     /// Its signature is checked.
     Fetched(Vec<u8>),
+    PuttingIn,
     Failed(String),
 }
 
 /// A newer version for the app's own pages.
 #[derive(Debug, Eq, PartialEq, Serialize)]
 pub struct Offer {
-    version: String,
+    pub version: String,
     #[serde(flatten)]
-    state: State,
+    pub state: State,
 }
 
 #[derive(Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", tag = "state")]
-enum State {
+pub enum State {
     Ready,
     Fetching,
     Failed { reason: String },
@@ -68,7 +71,7 @@ impl<U: Clone> Updates<U> {
             version: newer.version.clone(),
             state: match &newer.stage {
                 Stage::Found | Stage::Fetched(_) => State::Ready,
-                Stage::Fetching => State::Fetching,
+                Stage::Fetching | Stage::PuttingIn => State::Fetching,
                 Stage::Failed(reason) => State::Failed {
                     reason: reason.clone(),
                 },
@@ -76,15 +79,16 @@ impl<U: Clone> Updates<U> {
         })
     }
 
-    pub fn version(&self) -> Option<String> {
-        lock(&self.0).as_ref().map(|newer| newer.version.clone())
+    pub fn is_being_put_in(&self) -> bool {
+        self.is_at(|stage| matches!(stage, Stage::PuttingIn))
     }
 
     /// Whether that version is news. One that is on its way already is left alone.
     fn found(&self, version: &str, update: U) -> bool {
         let mut newer = lock(&self.0);
         if let Some(known) = newer.as_ref()
-            && (known.version == version || matches!(known.stage, Stage::Fetching))
+            && (known.version == version
+                || matches!(known.stage, Stage::Fetching | Stage::PuttingIn))
         {
             return false;
         }
@@ -100,7 +104,7 @@ impl<U: Clone> Updates<U> {
     fn begin(&self) -> Option<U> {
         let mut newer = lock(&self.0);
         let newer = newer.as_mut()?;
-        if matches!(newer.stage, Stage::Fetching | Stage::Fetched(_)) {
+        if !matches!(newer.stage, Stage::Found | Stage::Failed(_)) {
             return None;
         }
         newer.stage = Stage::Fetching;
@@ -108,16 +112,20 @@ impl<U: Clone> Updates<U> {
     }
 
     fn is_here(&self) -> bool {
-        let newer = lock(&self.0);
-        let stage = newer.as_ref().map(|newer| &newer.stage);
-        matches!(stage, Some(Stage::Fetched(_)))
+        self.is_at(|stage| matches!(stage, Stage::Fetched(_)))
     }
 
-    /// For whoever comes first. Once it is taken, it counts as on its way.
+    fn is_at(&self, stage: impl Fn(&Stage) -> bool) -> bool {
+        lock(&self.0)
+            .as_ref()
+            .is_some_and(|newer| stage(&newer.stage))
+    }
+
+    /// For whoever comes first and puts it in.
     fn take(&self) -> Option<(U, Vec<u8>)> {
         let mut newer = lock(&self.0);
         let newer = newer.as_mut()?;
-        match std::mem::replace(&mut newer.stage, Stage::Fetching) {
+        match std::mem::replace(&mut newer.stage, Stage::PuttingIn) {
             Stage::Fetched(package) => Some((newer.update.clone(), package)),
             other => {
                 newer.stage = other;
@@ -137,7 +145,7 @@ impl<U: Clone> Updates<U> {
 pub async fn look_out(app: AppHandle) {
     loop {
         match look(&app).await {
-            // Only what is published knows where to ask (.github/workflows/publish.yml).
+            // Only what is published knows where to ask (apps/desktop/package.sh).
             Err(Error::EmptyEndpoints) => return,
             Err(error) => log::info!("Could not look for a newer version: {}", explained(&error)),
             Ok(()) => {}
@@ -164,10 +172,11 @@ async fn look(app: &AppHandle) -> Result<(), Error> {
 }
 
 /// Fetches the newer version, if it is not here yet, and ends the app to put it in, which a page with something to lose
-/// can still prevent.
-pub async fn update(app: &AppHandle) {
+/// can still prevent. Gives back whether it got that far.
+pub async fn update(app: &AppHandle) -> bool {
     let hub = app.state::<Hub>();
     if let Some(update) = hub.updates.begin() {
+        log::info!("Fetching version {}", update.version);
         show_changes(app);
         match update.download(|_, _| {}, || {}).await {
             Ok(package) => hub.updates.goes_on(Stage::Fetched(package)),
@@ -175,27 +184,57 @@ pub async fn update(app: &AppHandle) {
         }
         show_changes(app);
     }
-    if hub.updates.is_here() {
+    let here = hub.updates.is_here();
+    if here {
         end(app, Ending::Update);
     }
+    here
 }
 
 /// Puts what was fetched in this version's place and starts it. On Windows an installer does both and this never returns.
 pub fn install(app: &AppHandle) -> tauri::Result<()> {
-    let hub = app.state::<Hub>();
-    let Some((update, package)) = hub.updates.take() else {
-        return Ok(());
+    let updates = &app.state::<Hub>().updates;
+    let Some((update, package)) = updates.take() else {
+        // An even newer one took its place while a page asked somebody, unless this was asked for twice.
+        return match updates.is_being_put_in() {
+            true => Ok(()),
+            false => go_on(app),
+        };
     };
+    log::info!("Putting version {} in", update.version);
+    mark(app);
     match update.install(package) {
         Ok(()) => app.request_restart(),
         Err(error) => {
-            hub.set_ending(None);
+            was_put_in(app);
             failed(app, &error);
             show_changes(app);
-            windows::show_own(app, OwnPage::Networks)?;
+            go_on(app)?;
         }
     }
     Ok(())
+}
+
+/// The app does not end after all, and by now may have no window left.
+fn go_on(app: &AppHandle) -> tauri::Result<()> {
+    app.state::<Hub>().set_ending(None);
+    windows::show_own(app, OwnPage::Networks)
+}
+
+fn mark(app: &AppHandle) {
+    let marked = mark_file(app).and_then(|file| Ok(fs::write(file, [])?));
+    if let Err(error) = marked {
+        log::warn!("The new version will not know that it is one: {error}");
+    }
+}
+
+/// Whether this version was just put in, which it learns only once.
+pub fn was_put_in(app: &AppHandle) -> bool {
+    mark_file(app).is_ok_and(|file| fs::remove_file(file).is_ok())
+}
+
+fn mark_file(app: &AppHandle) -> tauri::Result<PathBuf> {
+    Ok(app.path().app_config_dir()?.join(MARK))
 }
 
 fn failed(app: &AppHandle, error: &Error) {
@@ -251,8 +290,11 @@ mod tests {
         updates.goes_on(Stage::Fetched(vec![7]));
         assert_eq!(updates.begin(), None);
         assert!(updates.is_here());
+        assert!(!updates.is_being_put_in());
         assert_eq!(updates.take(), Some((1, vec![7])));
         assert_eq!(updates.take(), None);
+        assert_eq!(updates.begin(), None);
+        assert!(updates.is_being_put_in());
     }
 
     #[test]
@@ -264,6 +306,11 @@ mod tests {
         updates.goes_on(Stage::Fetched(vec![7]));
         assert!(updates.found("2.0.1", 2));
         assert!(!updates.is_here());
+        assert_eq!(updates.take(), None);
+        assert!(!updates.is_being_put_in());
+
+        updates.goes_on(Stage::PuttingIn);
+        assert!(!updates.found("2.0.2", 3));
     }
 
     #[test]

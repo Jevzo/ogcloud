@@ -106,7 +106,8 @@
     "open": "Open dashboard",
     "quit": "Quit OgCloud",
     "settings": "Settings",
-    "update": "Update to {{version}}"
+    "update": "Update to {{version}}",
+    "updating": "Fetching {{version}}"
   },
   "update": {
     "failed": "Version {{version}} was not installed: {{reason}}",

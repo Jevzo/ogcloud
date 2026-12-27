@@ -28,6 +28,17 @@ pub struct Wishes {
     pub downloads: bool,
 }
 
+/// One of them.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Wish {
+    On,
+    Alerts,
+    FailedJobs,
+    Connection,
+    Downloads,
+}
+
 impl Default for Wishes {
     fn default() -> Self {
         Self {
@@ -41,6 +52,18 @@ impl Default for Wishes {
 }
 
 impl Wishes {
+    /// Changes one alone, since somebody may change two faster than a page shows the first.
+    pub fn change(&mut self, wish: Wish, on: bool) {
+        let changed = match wish {
+            Wish::On => &mut self.on,
+            Wish::Alerts => &mut self.alerts,
+            Wish::FailedJobs => &mut self.failed_jobs,
+            Wish::Connection => &mut self.connection,
+            Wish::Downloads => &mut self.downloads,
+        };
+        *changed = on;
+    }
+
     pub fn include(self, notice: &Notice) -> bool {
         self.on
             && match notice {

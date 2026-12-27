@@ -86,14 +86,14 @@ function NetworkWishes({ network }: { network: Network }) {
   const { t } = useTranslation("desktop");
   const failed = useFailureToast();
   const { id, name, wishes } = network;
-  const wish = (changed: Partial<Wishes>) =>
-    void app.wish(id, { ...wishes, ...changed }).catch(failed);
+  const wish = (kind: keyof Wishes, on: boolean) =>
+    void app.wish(id, kind, on).catch(failed);
   return (
     <div className="flex flex-col gap-3">
       <Switch
         label={name}
         checked={wishes.on}
-        onCheckedChange={(on) => wish({ on })}
+        onCheckedChange={(on) => wish("on", on)}
       />
       {wishes.on ? (
         <div className="ml-12 flex flex-wrap gap-x-6 gap-y-2">
@@ -102,7 +102,7 @@ function NetworkWishes({ network }: { network: Network }) {
               key={kind}
               label={t(`settings.notify.${kind}`)}
               checked={wishes[kind]}
-              onCheckedChange={(checked) => wish({ [kind]: checked === true })}
+              onCheckedChange={(checked) => wish(kind, checked === true)}
             />
           ))}
         </div>

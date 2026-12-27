@@ -60,6 +60,8 @@ const UPDATE_CHANGED = "update-changed";
 /** What the app's own pages ask of its Rust side (src-tauri/src/commands.rs); a refusal comes as a `DesktopRefusal`. */
 export const app = {
   networks: () => invoke<ListedNetwork[]>("networks"),
+  /** Whether an OgCloud answers there. */
+  checkAddress: (address: string) => invoke<void>("check_address", { address }),
   addNetwork: (address: string, name: string) =>
     invoke<Network>("add_network", { address, name }),
   renameNetwork: (id: string, name: string) =>
@@ -70,7 +72,8 @@ export const app = {
   enterNetwork: (viewportHeight: number) =>
     invoke<void>("enter_network", { viewportHeight }),
   showNetworks: () => invoke<void>("show_networks"),
-  wish: (id: string, wishes: Wishes) => invoke<void>("wish", { id, wishes }),
+  wish: (id: string, wish: keyof Wishes, on: boolean) =>
+    invoke<void>("wish", { id, wish, on }),
   settings: () => invoke<AllSettings>("settings"),
   changeSettings: (settings: Settings) =>
     invoke<void>("change_settings", { settings }),

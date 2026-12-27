@@ -1,10 +1,10 @@
 //! What pages may ask of the app; build.rs and the capabilities say which page may ask what.
 
 use serde::Serialize;
-use tauri::{AppHandle, State, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_log::log;
-use tauri_plugin_opener::OpenerExt;
+use url::Url;
 use uuid::Uuid;
 
 use crate::{
@@ -12,7 +12,7 @@ use crate::{
     hub::Hub,
     lookout,
     networks::{Network, NetworksError},
-    notices::Wishes,
+    notices::{Wish, Wishes},
     origin::Origin,
     profiles,
     refusal::Refusal,
@@ -23,6 +23,9 @@ use crate::{
 };
 
 type Answer<T> = Result<T, Refusal>;
+
+const SMALLEST_ZOOM: f64 = 0.2;
+const LARGEST_ZOOM: f64 = 5.0;
 
 /// The network whose window asks; a page cannot name another one.
 fn asking(window: &WebviewWindow) -> Result<Uuid, NetworksError> {
@@ -47,8 +50,9 @@ pub async fn forget_access_token(
 
 #[tauri::command]
 pub async fn sign_in(window: WebviewWindow, hub: State<'_, Hub>) -> Answer<()> {
-    let session = hub.session(asking(&window)?)?;
-    let open = |page: &url::Url| window.opener().open_url(page.as_str(), None::<&str>);
+    let id = asking(&window)?;
+    let session = hub.session(id)?;
+    let open = |page: &Url| windows::open_outside(window.app_handle(), id, page);
     session.sign_in(open, &hub.answers).await?;
     Ok(windows::show(&window)?)
 }
@@ -62,6 +66,14 @@ pub async fn sign_out(window: WebviewWindow, hub: State<'_, Hub>) -> Answer<()> 
 #[tauri::command]
 pub fn close_window(window: WebviewWindow) -> Answer<()> {
     Ok(window.destroy()?)
+}
+
+/// Zooms the window that asks and gives back how far, as there is an end to it.
+#[tauri::command]
+pub fn zoom(window: WebviewWindow, level: f64) -> Answer<f64> {
+    let level = level.clamp(SMALLEST_ZOOM, LARGEST_ZOOM);
+    window.set_zoom(level)?;
+    Ok(level)
 }
 
 /// A network in the app's own pages.
@@ -81,15 +93,20 @@ pub fn networks(hub: State<'_, Hub>) -> Vec<Listed> {
     hub.standings().into_iter().map(listed).collect()
 }
 
+/// Whether an OgCloud answers at an address. It takes a while, in which somebody may think better of adding it.
 #[tauri::command]
-pub async fn add_network(
+pub async fn check_address(address: String) -> Answer<()> {
+    Ok(greeting::is_ogcloud(&Origin::parse(&address)?).await?)
+}
+
+#[tauri::command]
+pub fn add_network(
     app: AppHandle,
     hub: State<'_, Hub>,
     address: String,
     name: String,
 ) -> Answer<Network> {
     let origin = Origin::parse(&address)?;
-    greeting::is_ogcloud(&origin).await?;
     let name = match name.trim() {
         "" => origin.host().to_owned(),
         name => name.to_owned(),
@@ -114,8 +131,8 @@ pub fn rename_network(app: AppHandle, hub: State<'_, Hub>, id: Uuid, name: Strin
 
 /// What somebody wants to be told about a network.
 #[tauri::command]
-pub fn wish(app: AppHandle, hub: State<'_, Hub>, id: Uuid, wishes: Wishes) -> Answer<()> {
-    hub.networks().wish(id, wishes)?;
+pub fn wish(app: AppHandle, hub: State<'_, Hub>, id: Uuid, wish: Wish, on: bool) -> Answer<()> {
+    hub.networks().wish(id, wish, on)?;
     lookout::show_changes(&app);
     Ok(())
 }
@@ -124,15 +141,14 @@ pub fn wish(app: AppHandle, hub: State<'_, Hub>, id: Uuid, wishes: Wishes) -> An
 #[tauri::command]
 pub async fn remove_network(app: AppHandle, hub: State<'_, Hub>, id: Uuid) -> Answer<()> {
     let session = hub.session(id)?;
-    // First, or it would tell that somebody is signed out.
-    hub.lookout.forget(id);
+    // First, so that a list that cannot be saved leaves everything as it is.
+    hub.remove(id)?;
+    lookout::show_changes(&app);
+    windows::destroy(&app, id)?;
     if let Err(error) = session.sign_out().await {
         log::warn!("A removed network keeps its login until that runs out: {error}");
         session.discard().await;
     }
-    windows::destroy(&app, id)?;
-    hub.remove(id)?;
-    lookout::show_changes(&app);
     tauri::async_runtime::spawn(async move { profiles::tidy(&app).await });
     Ok(())
 }

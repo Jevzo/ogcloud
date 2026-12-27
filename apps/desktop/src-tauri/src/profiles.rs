@@ -27,6 +27,12 @@ pub fn isolate<'a, R: Runtime, M: Manager<R>>(
 /// Deletes the stores of networks that are gone, which works only a moment after their windows closed. One that stays in
 /// use goes at the next start.
 pub async fn tidy(app: &AppHandle) {
+    if app.state::<Hub>().networks().may_lack_some() {
+        log::warn!(
+            "Nothing that networks' pages stored is deleted, since the list may lack some of them"
+        );
+        return;
+    }
     for _ in 0..TRIES {
         match delete_left_over(app).await {
             Ok(()) => return,

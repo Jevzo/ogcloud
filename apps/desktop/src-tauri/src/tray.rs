@@ -10,13 +10,13 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 use tauri_plugin_log::log;
-use uuid::Uuid;
 
 use crate::{
     choice::Choice,
     hub::{Hub, lock},
     networks::Network,
-    texts::{Texts, TrayTexts},
+    texts::{Texts, cut},
+    updates::{Offer, State},
     watch::Standing,
     windows,
 };
@@ -37,93 +37,212 @@ const TROUBLED: Image<'_> = if cfg!(target_os = "macos") {
     include_image!("./icons/tray/coloured-attention.png")
 };
 
-/// What the menu shows now, so that only a change draws it again.
+/// The menu as it is now. Its items stay the same while only their words change, so an open menu stays open.
 #[derive(Default)]
-struct Shown(Mutex<Contents>);
+struct Shown(Mutex<Drawn>);
 
-#[derive(Default, Eq, PartialEq)]
+#[derive(Default)]
+struct Drawn {
+    contents: Contents,
+    items: Vec<Item>,
+}
+
+/// All that the tray says.
+#[derive(Debug, Default, Eq, PartialEq)]
 struct Contents {
-    entries: Vec<Entry>,
-    /// The newer version there is.
-    update: Option<String>,
-}
-
-impl Contents {
-    fn troubled(&self) -> bool {
-        self.entries.iter().any(|entry| entry.troubled)
-    }
-}
-
-/// One network in the menu.
-#[derive(Clone, Debug, Eq, PartialEq)]
-struct Entry {
-    id: Uuid,
-    name: String,
-    headline: String,
-    details: Vec<String>,
-    problems: Option<String>,
-    tells: bool,
+    lines: Vec<Line>,
+    tooltip: String,
     troubled: bool,
 }
 
-impl Entry {
-    fn new(network: &Network, standing: &Standing, texts: &Texts) -> Self {
-        let summary = match standing {
-            Standing::Online(summary) => summary.as_ref(),
-            _ => None,
+/// One line of the menu.
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum Line {
+    /// Says something and does nothing.
+    Fact(String),
+    Pick(Choice, String),
+    Switch(Choice, String, bool),
+    Gap,
+    Menu(String, Vec<Line>),
+}
+
+/// A line as the system has it.
+enum Item {
+    Plain(MenuItem<Wry>),
+    Switch(CheckMenuItem<Wry>),
+    Gap(PredefinedMenuItem<Wry>),
+    Menu(Submenu<Wry>, Vec<Item>),
+}
+
+impl Contents {
+    /// A single network stands in the menu itself, several have a submenu each.
+    fn new(standings: &[(Network, Standing)], offer: Option<&Offer>, texts: &Texts) -> Self {
+        let own = texts.tray();
+        let mut lines = match standings {
+            [] => Vec::new(),
+            [(network, standing)] => {
+                let mut lines = vec![Line::Fact(network.name.clone())];
+                lines.extend(about(network, standing, texts));
+                lines
+            }
+            several => several
+                .iter()
+                .map(|(network, standing)| {
+                    let title = title(network, standing, texts);
+                    Line::Menu(title, about(network, standing, texts))
+                })
+                .collect(),
         };
-        let problems = summary.map_or(0, |summary| summary.problems.len());
+        if !standings.is_empty() {
+            lines.push(Line::Gap);
+        }
+        lines.extend([
+            Line::Pick(Choice::Networks, own.networks.clone()),
+            Line::Pick(Choice::Settings, own.settings.clone()),
+            Line::Gap,
+        ]);
+        lines.extend(offer.map(|Offer { version, state }| match state {
+            State::Fetching => Line::Fact(own.updating(version)),
+            State::Ready | State::Failed { .. } => Line::Pick(Choice::Update, own.update(version)),
+        }));
+        lines.push(Line::Pick(Choice::Quit, own.quit.clone()));
+        let titles: Vec<_> = standings
+            .iter()
+            .map(|(network, standing)| title(network, standing, texts))
+            .collect();
         Self {
-            id: network.id,
-            name: network.name.clone(),
-            headline: texts.headline(standing),
-            details: summary.map_or_else(Vec::new, |summary| texts.details(summary)),
-            problems: (problems > 0).then(|| texts.problems(problems)),
-            tells: network.wishes.on,
-            troubled: problems > 0 || *standing == Standing::Lost,
+            lines,
+            tooltip: cut(&titles.join("\n"), LONGEST_TOOLTIP),
+            troubled: standings.iter().any(|(_, standing)| troubles(standing)),
+        }
+    }
+}
+
+fn title(network: &Network, standing: &Standing, texts: &Texts) -> String {
+    format!("{}: {}", network.name, texts.headline(standing))
+}
+
+/// How one network stands, and what there is to do about it.
+fn about(network: &Network, standing: &Standing, texts: &Texts) -> Vec<Line> {
+    let own = texts.tray();
+    let mut lines = vec![Line::Fact(texts.headline(standing))];
+    if let Standing::Online(Some(summary)) = standing {
+        lines.extend(texts.details(summary).into_iter().map(Line::Fact));
+        if !summary.problems.is_empty() {
+            let problems = texts.problems(summary.problems.len());
+            lines.push(Line::Pick(Choice::Problems(network.id), problems));
+        }
+    }
+    lines.extend([
+        Line::Gap,
+        Line::Pick(Choice::Open(network.id), own.open.clone()),
+        Line::Switch(
+            Choice::Notifications(network.id),
+            own.notifications.clone(),
+            network.wishes.on,
+        ),
+    ]);
+    lines
+}
+
+fn troubles(standing: &Standing) -> bool {
+    match standing {
+        Standing::Lost => true,
+        Standing::Online(Some(summary)) => !summary.problems.is_empty(),
+        _ => false,
+    }
+}
+
+/// Whether two menus differ in nothing but their words.
+fn differ_in_words(lines: &[Line], others: &[Line]) -> bool {
+    let alike = |(line, other): (&Line, &Line)| match (line, other) {
+        (Line::Fact(_), Line::Fact(_)) | (Line::Gap, Line::Gap) => true,
+        (Line::Pick(choice, _), Line::Pick(other, _))
+        | (Line::Switch(choice, ..), Line::Switch(other, ..)) => choice == other,
+        (Line::Menu(_, lines), Line::Menu(_, others)) => differ_in_words(lines, others),
+        _ => false,
+    };
+    lines.len() == others.len() && lines.iter().zip(others).all(alike)
+}
+
+impl Item {
+    fn new(app: &AppHandle, line: &Line) -> tauri::Result<Self> {
+        Ok(match line {
+            Line::Fact(text) => {
+                Self::Plain(MenuItem::new(app, literal(text), false, None::<&str>)?)
+            }
+            Line::Pick(choice, text) => Self::Plain(choice.item(app, &literal(text), None)?),
+            Line::Switch(choice, text, on) => {
+                let (id, text) = (choice.id(), literal(text));
+                Self::Switch(CheckMenuItem::with_id(
+                    app,
+                    id,
+                    text,
+                    true,
+                    *on,
+                    None::<&str>,
+                )?)
+            }
+            Line::Gap => Self::Gap(PredefinedMenuItem::separator(app)?),
+            Line::Menu(text, lines) => {
+                let items = Self::all(app, lines)?;
+                let menu = Submenu::new(app, literal(text), true)?;
+                for item in &items {
+                    menu.append(item.native())?;
+                }
+                Self::Menu(menu, items)
+            }
+        })
+    }
+
+    fn all(app: &AppHandle, lines: &[Line]) -> tauri::Result<Vec<Self>> {
+        lines.iter().map(|line| Self::new(app, line)).collect()
+    }
+
+    fn native(&self) -> &dyn IsMenuItem<Wry> {
+        match self {
+            Self::Plain(item) => item,
+            Self::Switch(item) => item,
+            Self::Gap(item) => item,
+            Self::Menu(menu, _) => menu,
         }
     }
 
-    fn title(&self) -> String {
-        format!("{}: {}", self.name, self.headline)
+    /// Has it say what a line of its kind says.
+    fn say(&self, line: &Line) -> tauri::Result<()> {
+        match (self, line) {
+            (Self::Plain(item), Line::Fact(text) | Line::Pick(_, text)) => {
+                item.set_text(literal(text))
+            }
+            (Self::Switch(item), Line::Switch(_, text, on)) => {
+                item.set_text(literal(text))?;
+                item.set_checked(*on)
+            }
+            (Self::Menu(menu, items), Line::Menu(text, lines)) => {
+                menu.set_text(literal(text))?;
+                Self::say_all(items, lines)
+            }
+            _ => Ok(()),
+        }
     }
 
-    fn items(
-        &self,
-        app: &AppHandle,
-        texts: &TrayTexts,
-    ) -> tauri::Result<Vec<Box<dyn IsMenuItem<Wry>>>> {
-        let mut items: Vec<Box<dyn IsMenuItem<Wry>>> = Vec::new();
-        for line in std::iter::once(&self.headline).chain(&self.details) {
-            items.push(Box::new(fact(app, line)?));
-        }
-        if let Some(problems) = &self.problems {
-            items.push(Box::new(
-                Choice::Problems(self.id).item(app, problems, None)?,
-            ));
-        }
-        items.push(Box::new(PredefinedMenuItem::separator(app)?));
-        items.push(Box::new(Choice::Open(self.id).item(
-            app,
-            &texts.open,
-            None,
-        )?));
-        items.push(Box::new(CheckMenuItem::with_id(
-            app,
-            Choice::Notifications(self.id).id(),
-            &texts.notifications,
-            true,
-            self.tells,
-            None::<&str>,
-        )?));
-        Ok(items)
+    fn say_all(items: &[Self], lines: &[Line]) -> tauri::Result<()> {
+        items
+            .iter()
+            .zip(lines)
+            .try_for_each(|(item, line)| item.say(line))
     }
+}
+
+/// Menus take a single & for the mark of a key.
+fn literal(text: &str) -> String {
+    text.replace('&', "&&")
 }
 
 /// Puts the icon into the tray. Without one the app still works, but does not run on unseen.
 pub fn set_up(app: &AppHandle) -> tauri::Result<()> {
     app.manage(Shown::default());
-    let menu = menu(app, &Contents::default())?;
+    let menu = Menu::new(app)?;
     TrayIconBuilder::with_id(TRAY)
         .icon_templated(CALM)
         .menu(&menu)
@@ -167,103 +286,110 @@ fn draw(app: &AppHandle) -> tauri::Result<()> {
         return Ok(());
     };
     let hub = app.state::<Hub>();
-    let entry = |(network, standing): &(_, _)| Entry::new(network, standing, &hub.texts);
-    let contents = Contents {
-        entries: hub.standings().iter().map(entry).collect(),
-        update: hub.updates.version(),
-    };
+    let offer = hub.updates.offer();
+    let contents = Contents::new(&hub.standings(), offer.as_ref(), &hub.texts);
     let shown = app.state::<Shown>();
     let mut shown = lock(&shown.0);
-    if *shown == contents {
+    if shown.contents == contents {
         return Ok(());
     }
-    tray.set_menu(Some(menu(app, &contents)?))?;
-    tray.set_tooltip(Some(tooltip(&contents.entries)))?;
-    if shown.troubled() != contents.troubled() {
-        let icon = if contents.troubled() { TROUBLED } else { CALM };
+    if differ_in_words(&shown.contents.lines, &contents.lines) {
+        Item::say_all(&shown.items, &contents.lines)?;
+    } else {
+        let menu = Menu::new(app)?;
+        shown.items = Item::all(app, &contents.lines)?;
+        for item in &shown.items {
+            menu.append(item.native())?;
+        }
+        tray.set_menu(Some(menu))?;
+    }
+    tray.set_tooltip(Some(&contents.tooltip))?;
+    if shown.contents.troubled != contents.troubled {
+        let icon = if contents.troubled { TROUBLED } else { CALM };
         tray.set_icon_templated(Some(icon))?;
     }
-    *shown = contents;
+    shown.contents = contents;
     Ok(())
-}
-
-/// A single network stands in the menu itself, several have a submenu each.
-fn menu(app: &AppHandle, contents: &Contents) -> tauri::Result<Menu<Wry>> {
-    let entries = contents.entries.as_slice();
-    let hub = app.state::<Hub>();
-    let texts = hub.texts.tray();
-    let menu = Menu::new(app)?;
-    if let [only] = entries {
-        menu.append(&fact(app, &only.name)?)?;
-        for item in only.items(app, texts)? {
-            menu.append(&*item)?;
-        }
-    }
-    if let [_, _, ..] = entries {
-        for entry in entries {
-            let submenu = Submenu::new(app, entry.title(), true)?;
-            for item in entry.items(app, texts)? {
-                submenu.append(&*item)?;
-            }
-            menu.append(&submenu)?;
-        }
-    }
-    if !entries.is_empty() {
-        menu.append(&PredefinedMenuItem::separator(app)?)?;
-    }
-    menu.append(&Choice::Networks.item(app, &texts.networks, None)?)?;
-    menu.append(&Choice::Settings.item(app, &texts.settings, None)?)?;
-    menu.append(&PredefinedMenuItem::separator(app)?)?;
-    if let Some(version) = &contents.update {
-        menu.append(&Choice::Update.item(app, &texts.update(version), None)?)?;
-    }
-    menu.append(&Choice::Quit.item(app, &texts.quit, None)?)?;
-    Ok(menu)
-}
-
-/// A line that says something and does nothing.
-fn fact(app: &AppHandle, text: &str) -> tauri::Result<MenuItem<Wry>> {
-    MenuItem::new(app, text, false, None::<&str>)
-}
-
-fn tooltip(entries: &[Entry]) -> String {
-    let lines: Vec<_> = entries.iter().map(Entry::title).collect();
-    let text = lines.join("\n");
-    if text.chars().count() <= LONGEST_TOOLTIP {
-        return text;
-    }
-    let cut: String = text.chars().take(LONGEST_TOOLTIP - 1).collect();
-    format!("{cut}…")
 }
 
 #[cfg(test)]
 mod tests {
+    use uuid::Uuid;
+
     use super::*;
     use crate::{notices::Wishes, origin::Origin, watch::Summary};
 
-    fn entry(standing: &Standing) -> Entry {
-        let network = Network {
-            id: Uuid::from_u128(1),
-            name: "Mine".to_owned(),
+    fn network(number: u128) -> Network {
+        Network {
+            id: Uuid::from_u128(number),
+            name: format!("Net {number}"),
             origin: Origin::parse("one.example").expect("an address"),
             wishes: Wishes::default(),
-        };
-        Entry::new(&network, standing, &Texts::load().expect("the catalogs"))
+        }
+    }
+
+    fn online(players: i32, problems: &[&str]) -> Standing {
+        Standing::Online(Some(Summary {
+            players,
+            max_players: 1000,
+            servers: 4,
+            maintenance: true,
+            problems: problems.iter().copied().map(str::to_owned).collect(),
+        }))
+    }
+
+    fn contents(standings: &[Standing], offer: Option<&Offer>) -> Contents {
+        let named: Vec<_> = (1..).map(network).zip(standings.iter().cloned()).collect();
+        Contents::new(&named, offer, &Texts::load().expect("the catalogs"))
+    }
+
+    fn fact(text: &str) -> Line {
+        Line::Fact(text.to_owned())
+    }
+
+    fn pick(choice: Choice, text: &str) -> Line {
+        Line::Pick(choice, text.to_owned())
     }
 
     #[test]
     fn a_network_shows_what_it_counts_and_what_is_wrong() {
-        let entry = entry(&Standing::Online(Some(Summary {
-            players: 12,
-            max_players: 1000,
-            servers: 4,
-            maintenance: true,
-            problems: vec!["NO_LEADER".to_owned()],
-        })));
-        assert_eq!(entry.title(), "Mine: 12 of 1,000 players");
-        assert_eq!(entry.details, ["4 servers running", "In maintenance"]);
-        assert_eq!(entry.problems.as_deref(), Some("1 problem needs attention"));
-        assert!(entry.troubled);
+        let id = Uuid::from_u128(1);
+        let contents = contents(&[online(12, &["NO_LEADER"])], None);
+        assert_eq!(
+            contents.lines,
+            [
+                fact("Net 1"),
+                fact("12 of 1,000 players"),
+                fact("4 servers running"),
+                fact("In maintenance"),
+                pick(Choice::Problems(id), "1 problem needs attention"),
+                Line::Gap,
+                pick(Choice::Open(id), "Open dashboard"),
+                Line::Switch(Choice::Notifications(id), "Notifications".to_owned(), true),
+                Line::Gap,
+                pick(Choice::Networks, "All networks"),
+                pick(Choice::Settings, "Settings"),
+                Line::Gap,
+                pick(Choice::Quit, "Quit OgCloud"),
+            ]
+        );
+        assert_eq!(contents.tooltip, "Net 1: 12 of 1,000 players");
+        assert!(contents.troubled);
+    }
+
+    #[test]
+    fn several_networks_have_a_menu_each() {
+        let contents = contents(&[Standing::Lost, Standing::SignedOut], None);
+        let titles: Vec<_> = contents
+            .lines
+            .iter()
+            .filter_map(|line| match line {
+                Line::Menu(title, _) => Some(title.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(titles, ["Net 1: No answer", "Net 2: Signed out"]);
+        assert_eq!(contents.tooltip, titles.join("\n"));
     }
 
     #[test]
@@ -272,16 +398,41 @@ mod tests {
             (Standing::Connecting, false),
             (Standing::SignedOut, false),
             (Standing::Online(None), false),
+            (online(0, &[]), false),
             (Standing::Lost, true),
         ] {
-            assert_eq!(entry(&standing).troubled, troubled, "{standing:?}");
+            assert_eq!(troubles(&standing), troubled, "{standing:?}");
+        }
+    }
+
+    #[test]
+    fn a_version_on_its_way_cannot_be_asked_for_again() {
+        let offered = |state| {
+            let version = "2.1.0".to_owned();
+            contents(&[], Some(&Offer { version, state })).lines
+        };
+        assert!(offered(State::Ready).contains(&pick(Choice::Update, "Update to 2.1.0")));
+        assert!(offered(State::Fetching).contains(&fact("Fetching 2.1.0")));
+    }
+
+    #[test]
+    fn an_open_menu_is_only_replaced_when_its_items_change() {
+        let before = contents(&[online(1, &[]), Standing::Lost], None).lines;
+        let busier = contents(&[online(2, &[]), Standing::SignedOut], None).lines;
+        assert_ne!(before, busier);
+        assert!(differ_in_words(&before, &busier));
+        for other in [
+            contents(&[online(1, &["NO_LEADER"]), Standing::Lost], None),
+            contents(&[online(1, &[])], None),
+            contents(&[Standing::Lost, Standing::Lost], None),
+        ] {
+            assert!(!differ_in_words(&before, &other.lines));
         }
     }
 
     #[test]
     fn a_long_tooltip_is_cut() {
-        let entries = vec![entry(&Standing::Lost); 20];
-        assert_eq!(tooltip(&entries).chars().count(), LONGEST_TOOLTIP);
-        assert_eq!(tooltip(&entries[..1]), "Mine: No answer");
+        let contents = contents(&vec![Standing::Lost; 20], None);
+        assert_eq!(contents.tooltip.chars().count(), LONGEST_TOOLTIP);
     }
 }

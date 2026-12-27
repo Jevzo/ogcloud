@@ -98,11 +98,16 @@ pub struct TrayTexts {
     pub quit: String,
     pub settings: String,
     update: String,
+    updating: String,
 }
 
 impl TrayTexts {
     pub fn update(&self, version: &str) -> String {
         filled(&self.update, &[("version", version)])
+    }
+
+    pub fn updating(&self, version: &str) -> String {
+        filled(&self.updating, &[("version", version)])
     }
 }
 
@@ -275,6 +280,15 @@ impl AnswerText {
             .replace("{text}", &self.text)
             .replace("{tokens}", TOKENS)
     }
+}
+
+/// At most that many characters, with a mark where some are missing.
+pub fn cut(text: &str, longest: usize) -> String {
+    if text.chars().count() <= longest {
+        return text.to_owned();
+    }
+    let kept: String = text.chars().take(longest - 1).collect();
+    format!("{kept}…")
 }
 
 /// Fills i18next's placeholders. A value is never searched for placeholders of its own.

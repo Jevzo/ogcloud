@@ -4,7 +4,7 @@ use uuid::Uuid;
 use crate::{
     hub::Hub,
     lookout,
-    notices::Wishes,
+    notices::Wish,
     quit::{Ending, end},
     refusal::Refusal,
     updates::update,
@@ -84,19 +84,20 @@ fn follow(app: &AppHandle, choice: Choice) -> Result<(), Refusal> {
             windows::open_network(app, &hub.network(id)?, Some(PROBLEMS_PAGE))?;
         }
         Choice::Notifications(id) => {
-            let wishes = hub.network(id)?.wishes;
-            let changed = Wishes {
-                on: !wishes.on,
-                ..wishes
-            };
-            hub.networks().wish(id, changed)?;
+            let on = !hub.network(id)?.wishes.on;
+            hub.networks().wish(id, Wish::On, on)?;
             lookout::show_changes(app);
         }
         Choice::Networks => windows::show_own(app, OwnPage::Networks)?,
         Choice::Settings => windows::show_own(app, OwnPage::Settings)?,
         Choice::Update => {
             let app = app.clone();
-            tauri::async_runtime::spawn(async move { update(&app).await });
+            tauri::async_runtime::spawn(async move {
+                if !update(&app).await {
+                    // Its note says how far it is, or what went wrong.
+                    windows::later(&app, |app| Ok(windows::show_own(app, OwnPage::Networks)?));
+                }
+            });
         }
         Choice::Quit => end(app, Ending::Quit),
     }

@@ -8,5 +8,5 @@
     "noEmit": true,
     "allowJs": true
   },
-  "include": ["src", "src-tauri/src/bridge.js", "vite.config.ts"]
+  "include": ["src", "src-tauri/src/*.js", "vite.config.ts"]
 }

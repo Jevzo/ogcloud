@@ -6,6 +6,7 @@
   "windows": ["networks"],
   "permissions": [
     "allow-networks",
+    "allow-check-address",
     "allow-add-network",
     "allow-rename-network",
     "allow-remove-network",

@@ -13,17 +13,21 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_log::log;
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
+use tokio::time::Instant;
 use uuid::Uuid;
 
 use crate::{
     hub::{Hub, lock},
     notices::Notice,
     refusal::Refusal,
+    texts::cut,
     windows::{self, OwnPage},
 };
 
 /// A click on an older notification only does nothing.
 const REMEMBERED: usize = 50;
+/// The systems show about this much of one.
+const LONGEST: usize = 200;
 
 /// What a click on each of the last notifications leads to.
 #[derive(Default)]
@@ -92,7 +96,7 @@ fn show(app: &AppHandle, id: Uuid, notice: &Notice, click: Click) {
     let Ok(network) = hub.network(id) else {
         return;
     };
-    if network.wishes.include(notice) {
+    if network.wishes.include(notice) && hub.allowances.notices.take(id, Instant::now()) {
         put(app, &network.name, &hub.texts.notice(notice), click);
     }
 }
@@ -107,7 +111,7 @@ fn put(app: &AppHandle, title: &str, text: &str, click: Click) {
     }
     drop(clicks);
     let notification = app.notification().builder().id(number);
-    if let Err(error) = notification.title(title).body(text).show() {
+    if let Err(error) = notification.title(title).body(plain(text)).show() {
         log::warn!("A notification was not shown: {error}");
     }
 }
@@ -120,5 +124,56 @@ fn follow(app: &AppHandle, click: Click) -> Result<(), Refusal> {
         }
         Click::File(file) => Ok(app.opener().reveal_item_in_dir(file)?),
         Click::Networks => Ok(windows::show_own(app, OwnPage::Networks)?),
+    }
+}
+
+/// A network's own words as text and nothing else: nothing that turns the rest around, and no page of it.
+fn plain(text: &str) -> String {
+    let text: String = text
+        .chars()
+        .filter(|sign| !turns_text(*sign))
+        .map(|sign| if sign.is_control() { ' ' } else { sign })
+        .collect();
+    let text = cut(&text, LONGEST);
+    // Only Linux's notifications read markup, links included.
+    if cfg!(target_os = "linux") {
+        escaped(&text)
+    } else {
+        text
+    }
+}
+
+fn turns_text(sign: char) -> bool {
+    matches!(
+        sign,
+        '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}'
+    )
+}
+
+fn escaped(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_a_network_sends_is_shown_as_text() {
+        assert_eq!(plain("lobby\nis \u{202E}full"), "lobby is full");
+        assert_eq!(plain(&"x".repeat(LONGEST)).chars().count(), LONGEST);
+        let long = plain(&"x".repeat(LONGEST * 2));
+        assert_eq!(long.chars().count(), LONGEST);
+        assert!(long.ends_with('…'));
+    }
+
+    #[test]
+    fn markup_loses_its_meaning() {
+        assert_eq!(
+            escaped("<a href=\"x\">Q&A</a>"),
+            "&lt;a href=\"x\"&gt;Q&amp;A&lt;/a&gt;"
+        );
     }
 }

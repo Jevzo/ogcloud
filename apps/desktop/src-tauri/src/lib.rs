@@ -1,13 +1,16 @@
 //! OgCloud's desktop app: a window for each network's own dashboard (D-0314 to D-0317).
 
+mod allowance;
 pub mod api;
 pub mod auth;
 mod choice;
+mod claims;
 mod commands;
 pub mod contract;
 mod downloads;
 pub mod events;
 pub mod greeting;
+mod held;
 mod http;
 mod hub;
 mod logging;
@@ -80,6 +83,8 @@ pub fn run() -> tauri::Result<()> {
             commands::open_network,
             commands::enter_network,
             commands::show_networks,
+            commands::zoom,
+            commands::check_address,
             commands::wish,
             commands::settings,
             commands::change_settings,
@@ -114,7 +119,9 @@ fn set_up(app: &mut App) -> Result<(), Box<dyn Error>> {
     lookout::start_all(&app, &known);
     lookout::show_changes(&app);
     tauri::async_runtime::spawn(updates::look_out(app.clone()));
-    if starts_unseen(&app) {
+    // Whoever asked for an update wants to see that it went through, also where the old version had started unseen.
+    let updated = updates::was_put_in(&app);
+    if !updated && starts_unseen(&app) {
         log::info!("Started without a window");
         return Ok(());
     }
@@ -133,12 +140,23 @@ fn stays_unseen(app: &AppHandle) -> bool {
     app.state::<Hub>().settings().value().keep_running && tray::is_there(app)
 }
 
+/// Whether the app still has something to do once its last window has closed.
+fn goes_on_without_windows(app: &AppHandle) -> bool {
+    let hub = app.state::<Hub>();
+    hub.ending().is_some() || hub.updates.is_being_put_in() || stays_unseen(app)
+}
+
 fn go_on(app: &AppHandle, event: RunEvent) {
     match event {
         // The last window has closed; whatever ends the app on purpose comes with a code.
         RunEvent::ExitRequested {
             code: None, api, ..
-        } if stays_unseen(app) => api.prevent_exit(),
+        } if goes_on_without_windows(app) => api.prevent_exit(),
+        // Somebody goes on with the app who had asked it to end, and then stayed on a page with something to lose.
+        RunEvent::WindowEvent {
+            event: WindowEvent::CloseRequested { .. },
+            ..
+        } => app.state::<Hub>().set_ending(None),
         RunEvent::WindowEvent {
             event: WindowEvent::Destroyed,
             ..
