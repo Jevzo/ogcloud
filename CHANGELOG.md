@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.0.0-alpha.14](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.13...v2.0.0-alpha.14) (2026-12-27)
+
+
+### Features
+
+* **desktop:** add the desktop app ([#150](https://github.com/Jevzo/ogcloud/issues/150)) ([68f7766](https://github.com/Jevzo/ogcloud/commit/68f7766f5a89c86fe4b99ec346ebf9fc37b8a399))
+* **k3s:** install a published release without building ([#152](https://github.com/Jevzo/ogcloud/issues/152)) ([c0ff96c](https://github.com/Jevzo/ogcloud/commit/c0ff96cac6beeaa4d8a346e58a76bab1e9e1f397))
+
+
+### Bug Fixes
+
+* **controller:** drop a ViaVersion setting that never worked ([7adb0e0](https://github.com/Jevzo/ogcloud/commit/7adb0e0c837cb84aa6e34a1c97cc203804c823dc))
+
 ## [2.0.0-alpha.13](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.12...v2.0.0-alpha.13) (2026-12-26)
 
 
