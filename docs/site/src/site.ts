@@ -1,0 +1,7 @@
+export const siteName = "OgCloud docs";
+export const siteUrl = "https://docs.ogcloud.dev";
+export const repositoryUrl = "https://github.com/Jevzo/ogcloud";
+/** Where links to a file of the repository start. */
+export const sourceUrl = `${repositoryUrl}/blob/v2`;
+export const discordUrl = "https://discord.gg/pE9gCBm822";
+export const searchIndex = "/search.json";

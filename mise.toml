@@ -347,6 +347,10 @@ run = ["pnpm --filter @ogcloud/ui exec playwright install chromium", "pnpm --fil
 description = "Screenshot the dashboard against orval's mocks in both themes into build/screenshots/web (AGENTS.md §13)"
 run = ["pnpm --filter @ogcloud/web exec playwright install chromium", "pnpm --filter @ogcloud/web run screenshots"]
 
+[tasks."check:docs"]
+description = "Build the docs site into docs/site/dist/client and check that every link leads somewhere"
+run = ["pnpm --filter @ogcloud/docs run build", "pnpm --filter @ogcloud/docs run check:links", "git diff --exit-code -- docs/site/src/generated"]
+
 [tasks."fmt:ts"]
 description = "Format and fix TypeScript, JavaScript and JSON"
 run = "pnpm exec biome check --write"
