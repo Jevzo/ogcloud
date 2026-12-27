@@ -9,7 +9,7 @@
     "check:links": "node ../../docs/site/scripts/check-links.ts dist/client",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node --test src/"
+    "test:unit": "node --test src/ scripts/"
   },
   "dependencies": {
     "@ogcloud/docs": "workspace:*",
