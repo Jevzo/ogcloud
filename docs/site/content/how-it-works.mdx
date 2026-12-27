@@ -1,0 +1,66 @@
+---
+title: How it works
+description: The parts of OgCloud, and what happens when a player joins.
+---
+
+import dark from "../../images/how-it-works-dark.png";
+import light from "../../images/how-it-works-light.png";
+
+<img
+  src={light}
+  alt="Players reach the game servers through the load balancer and the Velocity proxies. Proxies and servers talk to the gateway only. Gateway, controller, dashboard and API exchange events over Kafka, and the controller starts and stops proxies and servers through Kubernetes."
+  className="mx-auto w-full max-w-[656px] dark:hidden"
+/>
+<img
+  src={dark}
+  alt="Players reach the game servers through the load balancer and the Velocity proxies. Proxies and servers talk to the gateway only. Gateway, controller, dashboard and API exchange events over Kafka, and the controller starts and stops proxies and servers through Kubernetes."
+  className="mx-auto hidden w-full max-w-[656px] dark:block"
+/>
+
+## The parts
+
+| Part | What it does |
+| --- | --- |
+| **Load balancer** | Takes every Minecraft connection, answers the server list, and passes players to a proxy with room |
+| **Proxies** | Velocity, with OgCloud's plugin and the Via plugins, so players from 1.8 on can join |
+| **Game servers** | Your groups. OgCloud's plugin or mod is put into each of them when it starts |
+| **Gateway** | The only thing plugins talk to. Game servers hold no password of the platform |
+| **Controller** | Starts, scales, drains and stops servers, and runs restarts and rollouts step by step |
+| **API and dashboard** | What you and your team use, with sign-in, roles and a log of every change |
+
+PostgreSQL holds what must last, Valkey the live state, Kafka carries the events between the parts, and an S3 storage keeps
+templates and worlds. [Infisical](/run/secrets/) holds every password.
+
+## When a player joins
+
+1. The load balancer picks a proxy with room and hands the player over.
+2. The proxy asks the controller, through the gateway, who this is: rank, permissions, and whether the network is open to them.
+3. The player lands on a server of the default group.
+4. When they move on, by a plugin, an NPC or the dashboard, the proxy picks a server of the target group by the network's
+   routing.
+
+A server that stops first sends its players on. When one crashes, its players land on another server of the default group
+instead of losing the connection.
+
+## When a group grows
+
+Every group has a fewest and a most number of servers, and a share of filled places at which another one starts. The controller
+looks at all groups every few seconds:
+
+- Above that share, one more server starts.
+- Below the lower share, empty servers stop, but never the last free places.
+- Servers in a running game are left alone, as soon as the game's plugin [says it has started](/plugins/game-state/).
+
+A group whose servers crash again and again is paused, so that a broken template does not restart for ever. Its page says so,
+and you resume it once it is fixed.
+
+## Where a server's files come from
+
+A server starts with its group's template, then gets OgCloud's plugin and settings on top.
+
+- **Dynamic** servers throw their files away when they stop. To change the template, upload a new version, or change a running
+  server and push its files.
+- **Static** servers keep their files on a volume, save them every 30 minutes while they run, and once more when they stop.
+  Only what changed is sent, so large worlds save quickly.
+
+The active version and the last three are kept, and you can go back to each of them.

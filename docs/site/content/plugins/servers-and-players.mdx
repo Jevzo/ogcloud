@@ -1,0 +1,69 @@
+---
+title: Servers and players
+description: Look around in the network, move and kick players, and start servers.
+---
+
+In all of these, `server` is what `OgCloud.server()` returns. On a proxy, `OgCloud.proxy()` can do the same.
+
+## Who is where
+
+<include>../../../examples/src/main/java/com/example/ServersAndPlayers.java#count</include>
+
+`servers()` without a name lists the whole network, and `server(id)` asks for one. Each `ServerInfo` knows its group, state, game
+state, players and slots.
+
+<include>../../../examples/src/main/java/com/example/ServersAndPlayers.java#find</include>
+
+The player counts come from the servers' reports and are a few seconds old. So ask when you need an answer, not every tick: a server
+that asks more than 20 times a second for lists gets errors.
+
+### Back to the game's thread
+
+<include>../../../examples/src/main/java/com/example/ServersAndPlayers.java#thread</include>
+
+## Move a player
+
+<include>../../../examples/src/main/java/com/example/ServersAndPlayers.java#move</include>
+
+The last argument picks the server within the group. Leave it out with `null` to use what is set for the network.
+
+| Strategy | Goes to |
+| --- | --- |
+| `LEAST_FILLED` | The server with the fewest players |
+| `MOST_FILLED` | The fullest one that has room |
+| `BALANCED` | The one with the lowest share of its slots in use |
+| `ROUND_ROBIN` | Each in turn |
+
+`transferPlayer(player, serverId)` sends to one certain server.
+
+The future completes once the request is on its way, not when the player has arrived, nor does it say whether the group exists.
+
+- **Into a group:** if none of its servers has room, the player stays where they are.
+- **To one certain server:** OgCloud does not check first. If it is full, the player goes to another server of its group, or else to
+  the default group.
+- **In maintenance** the player stays where they are either way, unless their rank lets them in.
+
+<Callout type="warn" title="Running rounds count as servers too">
+  A group's server is picked by its players alone, not by whether its round has started. For a minigame, pick the server yourself, as
+  below, and refuse latecomers while they log in (`PlayerConnectionValidateLoginEvent` on Paper): they stay on the network and read
+  your reason. A `player.kick()` after they joined throws them off the network. Move them to the lobby instead.
+</Callout>
+
+<include>../../../examples/src/main/java/com/example/ServersAndPlayers.java#waiting-round</include>
+
+## Kick a player
+
+<include>../../../examples/src/main/java/com/example/ServersAndPlayers.java#kick</include>
+
+The message may use [colours and gradients](/plugins/texts/). A mistake in it throws an `IllegalArgumentException` that names it.
+
+## Start and stop servers
+
+<include>../../../examples/src/main/java/com/example/ServersAndPlayers.java#request</include>
+
+The id is there at once, the server itself needs a while to start. A group never gets more than its most servers this way, and each
+server may ask about 10 times a minute.
+
+Most of the time you do not need this: a group grows by itself when its free places run out.
+
+`stop()` ends the server the plugin runs on, and `pushTemplate()` saves its files as a new version of the group's template.

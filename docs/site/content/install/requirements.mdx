@@ -1,0 +1,49 @@
+---
+title: What you need
+description: The server, the domain and the knowledge an install takes.
+---
+
+## A server
+
+One Linux machine, amd64 or arm64, on which nothing else runs. The guide uses Ubuntu.
+
+| | At least | Comfortable |
+| --- | --- | --- |
+| CPU | 6 cores | 12 cores |
+| Memory | 16 GB | 32 GB and more |
+| Disk | 100 GB SSD | 200 GB NVMe |
+
+OgCloud itself sets about 4 cores and 7 GB of that aside, and 3 GB more with [monitoring](/run/monitoring/). The rest is for
+your game servers. A Paper lobby wants 2 GB, a proxy 2 GB, and a modpack 4 GB or more. For comparison: the public test network
+has 12 cores and 47 GB, and uses 12 GB of them with four servers, monitoring and Bedrock.
+
+The disk also holds the images and what is left over from building them, about 35 GB before the first server.
+
+## A domain
+
+Two names that point at the server, such as:
+
+- `dash.example.com` for the dashboard
+- `play.example.com` for players
+
+With the domain at Cloudflare, OgCloud gets its certificate by itself. [Any other provider works too](/install/domain/), with a
+bit more to do.
+
+## Open ports
+
+| Port | For |
+| --- | --- |
+| 22 TCP | SSH, yours |
+| 80 and 443 TCP | The dashboard |
+| 25565 TCP | Minecraft |
+| 19132 TCP and 30130 UDP | Only with [Bedrock players](/run/bedrock/) |
+
+## What you should know
+
+You type commands into a Linux shell and edit text files. You do not have to know Kubernetes: the guide names every command, and
+afterwards you work in the dashboard.
+
+## One machine or more?
+
+This guide sets up one machine. When it is down, the network is down. For more than that there is a setup for
+[Hetzner Cloud](/install/hetzner/), which has not been tried on real machines yet.

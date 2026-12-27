@@ -1,0 +1,42 @@
+---
+title: Try it on your machine
+description: The whole network on your laptop, removed again with one command.
+---
+
+This runs OgCloud in a small Kubernetes cluster inside Docker. Nothing of it can be reached from outside your machine.
+
+## What you need
+
+- Docker, with about 6 CPUs and 14 GB of memory to spare
+- [mise](https://mise.jdx.dev), which installs every other tool in the version OgCloud wants
+
+## Start it
+
+```sh
+git clone -b v2 https://github.com/Jevzo/ogcloud.git && cd ogcloud
+mise trust && mise install
+mise run dev
+```
+
+The last command keeps running. Press the space bar to open its own page, which shows what is still starting. The first time it
+builds everything, so give it a while.
+
+Once all of it is green:
+
+1. Open `https://ogcloud.localhost:8443`. The certificate was made on your machine, so the browser warns you. Go on anyway.
+2. The setup wizard shows a command that prints the setup token. Run it in the `ogcloud` folder with `mise x --` in front, paste
+   the token, and create your account. Take an authenticator app as second factor: browsers offer no passkeys to a page they warn
+   about.
+3. Let the wizard create the starter groups, a proxy and a lobby.
+4. Join `localhost:25565` with Minecraft, version 1.8 or newer.
+
+This local setup accepts the [Minecraft EULA](https://www.minecraft.net/eula) for you and lets players join without a Minecraft
+account. On a server neither is the case.
+
+## Remove it
+
+```sh
+mise run dev:clean
+```
+
+It deletes the cluster with everything in it.

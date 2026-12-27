@@ -1,0 +1,128 @@
+---
+title: Version notes
+description: What a release changes that you have to know or do something about.
+---
+
+Read from your release upwards. What is new in each release is in the
+[changelog](https://github.com/Jevzo/ogcloud/blob/v2/CHANGELOG.md).
+
+## From 2.0.0-alpha.13 or older
+
+- New installs on one server ask for the Minecraft EULA in the setup wizard. The installer accepted it for you before. Existing
+  networks keep what they have.
+- The desktop app signs in by itself only to networks newer than 2.0.0-alpha.13. Older ones open in it like in a browser.
+
+## From 2.0.0-alpha.12 or older
+
+This step changes more than most, and there is no way back from it: the older release cannot restore to a chosen moment.
+
+Upgrade to 2.0.0-alpha.13 first, and to a later release from there. Later ones take away rights and database columns that
+2.0.0-alpha.12 still uses until its last pod is gone.
+
+### Before
+
+- Settings OgCloud does not know are refused now, and so are times in `retention` without a unit. The switches for a PostgreSQL,
+  Kafka or Valkey of your own are gone, which never worked, and so is `retention.staleCredentials`.
+- Every entry of `allowedImagePrefixes` must end in `/`, `:` or `@`: write `ghcr.io/me/` instead of `ghcr.io/me`.
+- Groups with an image pull secret start only once `allowedPullSecrets` names it.
+- If you set `backup.schedule` or `backup.templates.schedule` yourself, also set the `maxAge` beside it, to more than the time
+  between two runs. If you set `backup.templates.resources`, give it at least 512Mi.
+- The namespaces of cert-manager, Traefik, the operators and the monitoring now let in and out only what OgCloud needs. Set
+  `networkPolicies.platformNamespaces` to `false` if other software uses them.
+- Owners whose only second factor is a passkey on a device without PIN or fingerprint must add an authenticator app. Such a
+  passkey no longer signs in.
+- Look through your ranks for permissions such as `essentials.*` and ones with capital letters. They did nothing, or not
+  everything, before. Now they work.
+
+### While it runs
+
+- Every player loses the connection once.
+- For two or three minutes nobody can join, until new proxies have started. The controller needs to reach Modrinth for that, and
+  GeyserMC with Bedrock on.
+- During network maintenance no proxy starts by itself. Request one, or end the maintenance.
+- Whoever signs in while it runs may have to do it again.
+- Static servers that started before the upgrade save only when they stop.
+
+### After
+
+- Look at your proxy group. If it is paused, resume it on its page. The same goes for groups whose pull secret was missing.
+- Reload the dashboard where it was open.
+- Static servers save every 30 minutes (`controller.pods.staticSaveInterval`) and when they stop, for which they get up to 10
+  minutes (`controller.pods.staticTerminationGracePeriod`). So restarting such a group, or emptying a machine, can take longer.
+- A save becomes the group's active template. To give a static group another template: start its maintenance, stop its server,
+  wait until it is gone, and then choose the template.
+- While its files are read, a server holds back saving its worlds. A plugin that turned a world's saving off for itself finds it
+  on again afterwards.
+- The first server of a static group keeps the files on its volume, even if you chose another template meanwhile. Choose it again
+  once that server has stopped.
+- Signing in to the game a second time with the same account ends the first session.
+- Paper and Folia servers no longer pause while they are empty.
+- Groups keep settings that are no longer allowed until you edit them: JVM flags other than for memory, garbage collection and a
+  few `-D` settings, more than 1,000 servers, waiting times above a day, thresholds with more than three decimals.
+- The two helpers beside a static server may use up to 512Mi each, but ask for no more than before.
+- The Users page shows when each user last signed in, counted from this upgrade on.
+- For scripts:
+  - Proxy groups use the runtime `velocity`, without a version.
+  - Saving an NPC or an OAuth client needs the `version` you read. An outdated one answers 409.
+  - Your own password is changed through `PUT /api/v1/me/password`, with the current one.
+  - Audit entries have no `summary` any more, scaling entries no `details`, and runtime profiles no `protocol`.
+
+## From 2.0.0-alpha.10 or older
+
+- **Plugins on game servers** may do less:
+  - BungeeCord's `Connect` message is off. Use the SDK's `transferPlayer` or `transferPlayerToGroup`.
+  - They move only players on their own server, as they already could only kick those. A plugin on a proxy still moves anyone.
+  - They get no server beyond the group's most servers, and may ask 10 times a minute.
+- **Rights:** Grafana lets in who may read the logs, instead of who may see the overview, and asks everybody to sign in again after
+  an hour. Only owners reset the password of somebody with more rights than their own.
+- **Groups:** CPU, memory and storage are checked when you save. A group with a value Kubernetes cannot read keeps it until its
+  next edit.
+- **For scripts:** `GET /api/v1/jobs/{id}` and `GET /api/v1/groups/{id}/crash-loop` are gone. The job list and the overview hold
+  the same. A group no longer names its active template, which only its template list does. Files of a runtime have no download
+  address any more. Resuming a paused group and asking for a link code answer without a body.
+- **Static servers** that still run the old release cannot save when they stop. The world stays on its volume, and the next server
+  saves it. For a copy from before the upgrade, push the template in the dashboard first.
+- **With monitoring on,** Prometheus and Tempo start empty once. Tempo's upgrade fails until you delete the old one:
+
+  ```sh
+  kubectl -n monitoring delete statefulset tempo
+  ```
+
+- **On one server,** Traefik and the load balancer no longer open extra ports that went past the firewall. Kubernetes keeps those
+  it already has, so close them once, after the upgrade:
+
+  ```sh
+  for service in traefik/traefik ogcloud/ogcloud-loadbalancer; do
+    kubectl -n "${service%/*}" get service "${service#*/}" -o json \
+      | jq 'del(.spec.ports[].nodePort)' | kubectl replace -f -
+  done
+  ```
+
+  Players also count under their own address now: one address may hold 8 connections and open 10 a second. Where many share one,
+  raise `loadbalancer.limits`.
+- OgCloud's helpers now outrank game servers when memory runs short, but only once they were restarted. To have it at once:
+
+  ```sh
+  for ns in cert-manager traefik strimzi cnpg-system infisical-operator monitoring; do kubectl -n "$ns" delete pods --all; done
+  ```
+
+  The dashboard is away for some seconds.
+
+## From 2.0.0-alpha.9 or older
+
+- Proxies need less memory for players on 1.8.8 servers. In return, fences and glass panes there no longer connect to walls for
+  players on 1.13 and newer.
+- Give a proxy group at least 2 GiB if its players switch to 1.8.8 servers. New groups get that, existing ones keep their limit.
+
+## From 2.0.0-alpha.8 or older
+
+- Proxy groups need a memory limit of at least 768Mi. A smaller one keeps running, but cannot be edited until you raise it.
+
+## From 2.0.0-alpha.1 or older
+
+- In-game texts moved from `&` colour codes to [tags](/plugins/texts/). The upgrade rewrites your stored texts, turns a rank's
+  name colour into a format with `{name}`, and `%name%` placeholders into `{name}`.
+- For a minute or two during the upgrade nobody can join, the server list shows no text, and servers that still run the old
+  plugins show tags as written.
+- The installer's secrets used to stand in Helm's history. Once the upgrade is through, delete the old entries
+  (`sh.helm.release.v1.ogcloud.*` in the namespace `ogcloud`), but not the newest.

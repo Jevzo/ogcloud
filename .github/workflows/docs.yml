@@ -1,0 +1,62 @@
+name: Docs
+
+# https://docs.ogcloud.dev on GitHub Pages (D-0350): a pull request builds the site and checks its links, a push to v2
+# publishes it too, without an approval (D-0351). The address stands in the repository's Pages settings.
+on:
+  push:
+    branches: [v2]
+    paths: &site
+      - docs/**
+      # The versions the pages name.
+      - .release-please-manifest.json
+      - testing/images.properties
+      - gradle/libs.versions.toml
+      - images/docker-bake.json
+      # Colours, the mascot and the build itself.
+      - packages/tokens/**
+      - packages/ui/**/mascot*.png
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - mise.toml
+      - .github/workflows/docs.yml
+  pull_request:
+    paths: *site
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A publish that has begun is never cut off; of those waiting, only the newest goes on.
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - run: pnpm install --frozen-lockfile
+      - run: mise run check:docs
+      - if: github.ref == 'refs/heads/v2'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: docs/site/dist/client
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/v2'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deployment

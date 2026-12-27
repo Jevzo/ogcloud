@@ -7,7 +7,7 @@ Each release publishes:
   and the server images as `ghcr.io/jevzo/ogcloud/<platform>:<platform version>-<version>`, each with an SBOM and
   provenance;
 - the chart as `oci://ghcr.io/jevzo/ogcloud/charts/ogcloud` at `<version>`;
-- the desktop app for macOS, Windows and Linux ([desktop-app.md](desktop-app.md)) on the GitHub release, with an SBOM and
+- the desktop app for macOS, Windows and Linux ([its page](../site/content/run/desktop-app.mdx)) on the GitHub release, with an SBOM and
   signed checksums;
 - the SDK as `io.ogwars.cloud:ogcloud-sdk` on Maven Central, for real releases only (D-0195, D-0198).
 
@@ -53,22 +53,7 @@ Images and the chart are signed keyless with cosign by the publish workflow (D-0
 
 ## Verifying an artifact
 
-```sh
-IDENTITY='^https://github\.com/Jevzo/ogcloud/\.github/workflows/publish\.yml@refs/heads/(v2|main)$'
-ISSUER=https://token.actions.githubusercontent.com
-cosign verify --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER" ghcr.io/jevzo/ogcloud/api:<version>
-cosign verify --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER" ghcr.io/jevzo/ogcloud/charts/ogcloud:<version>
-docker buildx imagetools inspect ghcr.io/jevzo/ogcloud/api:<version> --format '{{json .SBOM}}'
-```
-
-The desktop packages' checksums are signed the same way:
-
-```sh
-gh release download v<version> --repo Jevzo/ogcloud --pattern 'ogcloud-desktop-*'
-cosign verify-blob --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER" \
-  --bundle ogcloud-desktop-<version>.sha256.sigstore.json ogcloud-desktop-<version>.sha256
-sha256sum --check ogcloud-desktop-<version>.sha256
-```
+[Check a download](../site/content/install/verify.mdx) in the docs has the commands.
 
 ## Dry run
 
@@ -77,6 +62,28 @@ images and the chart as `0.0.0-dryrun-<commit>`, verifies them, and uploads the 
 deployment that is never released: drop it under Deployments in the Portal afterwards. The weekly cleanup deletes the
 dry run's images and chart. The desktop packages, signed and with their `updates.json`, stay with the run as the artifact
 `signed-desktop`; no release and no installed app sees them.
+
+## Raising what OgCloud runs on
+
+`mise run test:upgrade` installs the previous version on k3d, upgrades it to the checkout and runs the end-to-end suite. Run
+it before every release.
+
+- **CRDs:** Helm never changes the CRDs a chart keeps in `crds/`. For the charts whose CRDs OgCloud uses (Strimzi, and the
+  Prometheus operator with monitoring), `platform-deps.yaml` pins them as a manifest that `follows` the chart (D-0171). When
+  Renovate raises such a chart, CI fails until the manifest follows: take the new release's CRD file, and set its `url`,
+  `sha256` and `follows.version`. cert-manager and trust-manager render theirs from templates, so Helm does it.
+- **Kafka:** raise Strimzi first, then `kafka.version` in the chart to one the new operator supports, with the test image
+  (D-0113). Strimzi rolls the brokers one by one and raises the metadata version once all of them run the new Kafka. After that
+  there is no way back.
+- **PostgreSQL:** a new CloudNativePG restarts the instances, switching the primary over first. A minor version is a new
+  `postgres.image`. A major one (D-0067) is an image of the next major: CloudNativePG upgrades the data in place while the
+  database is down.
+- **Infisical** migrates its database when it starts. With one replica it is away for a short time. With two, the old one may
+  fail requests until it is gone. Workloads keep the Secrets they have.
+- **Kubernetes on Hetzner:** `k3s_version`, the cluster autoscaler and the tests' k3s stay on one minor version; a test keeps the
+  three together (D-0337).
+- **What an operator has to know or do** goes into [the version notes](../site/content/run/version-notes.mdx), in the same pull
+  request.
 
 ## Cleanup
 

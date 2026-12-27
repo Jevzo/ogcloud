@@ -269,7 +269,7 @@ api:
   templates:
     maxUploadSize: 20GB
   # The keys that sign tokens and encrypt stored authenticators: the first is in use, the others still work. Replace one
-  # in three upgrades: add it, put it first, remove the old one (docs/runbooks/key-rotation.md, D-0330).
+  # in three upgrades: add it, put it first, remove the old one (https://docs.ogcloud.dev/run/key-rotation, D-0330).
   keys:
     signing: [k1]
     totp: [k1]

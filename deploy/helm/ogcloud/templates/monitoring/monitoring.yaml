@@ -114,7 +114,7 @@ spec:
             severity: critical
           annotations:
             summary: Backups fail or stay away
-            description: docs/runbooks/backups.md says what {{ "{{ $labels.problem }}" }} means and what to do.
+            description: https://docs.ogcloud.dev/run/backups says what {{ "{{ $labels.problem }}" }} means and what to do.
 {{- range $path, $_ := .Files.Glob "files/dashboards/*.json" }}
 ---
 apiVersion: v1

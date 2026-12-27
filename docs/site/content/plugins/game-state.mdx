@@ -1,0 +1,24 @@
+---
+title: Game state
+description: Tell OgCloud when a round starts and ends, so that it scales the right way.
+---
+
+A minigame server is only free until its round starts. OgCloud cannot see that by itself, so your plugin says it:
+
+<include>../../../examples/src/main/java/com/example/Round.java#round</include>
+
+| State | What OgCloud does |
+| --- | --- |
+| `LOBBY` | Counts the server as free. This is what every server starts with |
+| `INGAME` | Does not count it as free any more, so another one starts when places run short. Never stops it to save room |
+| `ENDING` | Sends everybody back to the default group and ends the server. A fresh one takes its place when it is needed |
+
+This is for dynamic groups. A static server keeps running whatever its state is.
+
+You do not have to end the server yourself after `ENDING`, nor reset its world. Each server of a dynamic group plays one round and
+starts fresh from the template the next time.
+
+If you never set a state, every server counts as free for ever, and no new one starts when all of them play.
+
+The state is about how many servers run. It does not keep players out of a running round:
+[Move a player](/plugins/servers-and-players/#move-a-player) shows how to do that.

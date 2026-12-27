@@ -151,7 +151,7 @@
       "groupSlug": "k3s-hetzner",
       "semanticCommitScope": "terraform",
       "prBodyNotes": [
-        "An apply changes only new nodes: `docs/runbooks/hetzner.md` says how to upgrade those that run (D-0337)."
+        "An apply changes only new nodes: `docs/site/content/run/hetzner.mdx` says how to upgrade those that run (D-0337)."
       ]
     },
     {

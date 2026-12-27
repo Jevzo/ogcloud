@@ -1,0 +1,128 @@
+---
+title: Backups and restores
+description: What is backed up, what to keep yourself, and how to get a network back.
+---
+
+OgCloud backs up into an S3 bucket of its own. That bucket should live somewhere else than your data, with another provider
+or at least in another city.
+
+- **The database** sends its changes there all the time, and a full copy every night. A restore can stop at any moment in
+  between.
+- **Templates and worlds** are copied every hour. A static server saves its files every 30 minutes while it runs, so a lost
+  world is at most about an hour and a half old.
+- Both are kept for 14 days (`retention.backups`). Only of the saves a static server makes while it runs is just the newest one
+  kept.
+
+Every copy also checks that nothing of the worlds already copied is missing, and copies again what is.
+
+## Turning backups on
+
+Make a bucket and a pair of keys that may read and write it, then add this to your
+[settings](/install/server/#your-settings):
+
+```yaml title="values.yaml"
+backup:
+  enabled: true
+  s3:
+    endpoint: https://s3.example.com
+    region: eu-central-1
+    bucket: my-network-backups
+```
+
+A store you run yourself, such as SeaweedFS or MinIO, usually needs `pathStyle: true` too. If it does not answer on port 443, set
+`port`, and if it has a private address, `cidrs`.
+
+The keys never go into that file. They belong to the [secrets for the installer](/install/server/#secrets-for-the-installer):
+
+```yaml title="secrets.yaml"
+BACKUP_S3_ACCESS_KEY: ...
+BACKUP_S3_SECRET_KEY: ...
+```
+
+Run the installer again. The first full copy of the database starts at once, and from then on one starts every night at 3 (UTC).
+
+## Keep the root key
+
+One thing cannot be in the backup: the key that opens it all. Save it once backups are on and the installer is through, again after
+every upgrade, and whenever the bucket's keys change. **No restore works without it.**
+
+```sh
+cd /opt/ogcloud
+mise run backup:root-key /root/ogcloud-root-key.yaml
+```
+
+If it warns that `ogcloud-backup-s3` is missing, backups are not on yet, and this file is not enough. Then copy the file off the
+server, to where you keep passwords.
+
+## When something is wrong
+
+OgCloud looks at its backups every 5 minutes. What it finds shows in the dashboard under **Activity › Alerts**, and in
+Prometheus as `OgCloudBackupProblem` if you run the [monitoring](/run/monitoring/).
+
+| Problem | What to do |
+| --- | --- |
+| `LOG_NOT_ARCHIVED` | PostgreSQL cannot send its changes. Usually the bucket, its keys or the network: `kubectl -n ogcloud describe cluster.postgresql.cnpg.io ogcloud-postgres`. Do not leave it for days: the changes pile up on PostgreSQL's volume until that is full, and PostgreSQL stops. |
+| `DATABASE_NOT_BACKED_UP` | The last full copy failed, or is older than `backup.maxAge` (2 days). `kubectl -n ogcloud get backups` lists them, and `kubectl -n ogcloud describe backup <name>` says why one failed. |
+| `TEMPLATES_NOT_BACKED_UP` | The last copy of the templates failed, or is older than `backup.templates.maxAge` (3 hours). `kubectl -n ogcloud get jobs` lists the failed ones, and their pods keep the log. |
+| `TEMPLATES_GONE` | None of the templates copied before is in the data bucket any more: somebody emptied or replaced it. [Bring them back](#bringing-the-templates-back) before the copies run out after 14 days. The message goes after 3 days, the problem does not. |
+| `TEMPLATES_LOST` | Only after a [restore](#what-the-templates-come-back-as). |
+
+## Bringing the templates back
+
+When only the data bucket lost its templates, the cluster stays as it is. One job copies back whatever is missing:
+
+```sh
+kubectl -n ogcloud create job bring-templates-back --from=cronjob/ogcloud-backup-templates --dry-run=client -o json \
+  | jq '.spec.template.spec.containers[0].args = ["bring-templates-back"]' | kubectl apply -f -
+kubectl -n ogcloud wait --for=condition=Complete job/bring-templates-back --timeout=1h
+```
+
+A static group whose newest save had no copy yet keeps it as its template as long as its volume is there, since the volume holds
+the same world. Its next save is stored whole again.
+
+Do not use the `restore` settings below for this. They are for a new cluster.
+
+## Restoring into a new cluster
+
+This is for one server; on Hetzner it has not been worked out yet. You need the file with the root key, the bucket, your two files
+with settings and secrets, and an empty server.
+
+1. Follow [the install guide](/install/server/) up to and including step 4, with the release the backup is from.
+2. Apply the root key:
+
+   ```sh
+   cd /opt/ogcloud
+   mise run backup:restore-root-key /root/ogcloud-root-key.yaml
+   ```
+
+3. Add these to your settings, `serverName` to the `backup` that is there already. The new cluster needs a name of its own in the
+   bucket, or it would write over the backup it comes from:
+
+   ```yaml title="values.yaml"
+   backup:
+     serverName: ogcloud-postgres-2 # never the name you restore from
+   restore:
+     fromServer: ogcloud-postgres
+     targetTime: "" # or a moment, such as 2026-12-25T10:00:00Z
+   ```
+
+4. Go on with step 5 of the guide.
+
+The database comes back as it was at `targetTime`, or at the last moment that was backed up. Choose a moment before the last
+change that reached the backup, or PostgreSQL does not start.
+
+The `restore` settings may stay: later upgrades restore nothing again.
+
+### What the templates come back as
+
+Templates come back as they were at their last copy, which can be newer than the moment you restore the database to.
+
+- A group starts from the version it used at that moment, if the backup has it. A static group's newer save is in its list of
+  templates too. Make it active to start from that one.
+- If the backup does not have it, the group goes back to its newest version that is there, also one from after `targetTime`.
+  That happens to a template made after the last copy, and to a save a static server made while it ran, once it had made the next
+  one. So expect it for static groups when you go back to an earlier moment. Activity names those groups as `TEMPLATES_LOST` for
+  3 days.
+- A group with none left keeps its entry and starts no server until you upload a template.
+
+To start from another version, make it active before you start the group's server.

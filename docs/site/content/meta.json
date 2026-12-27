@@ -1,0 +1,14 @@
+{
+  "pages": [
+    "---Start---",
+    "index",
+    "try-it",
+    "how-it-works",
+    "---Install---",
+    "...install",
+    "---Run---",
+    "...run",
+    "---Write plugins---",
+    "...plugins"
+  ]
+}

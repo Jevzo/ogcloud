@@ -29,6 +29,7 @@
 **/node_modules/
 .pnpm-store/
 **/dist/
+**/.tanstack/
 **/.vite/
 **/coverage/
 

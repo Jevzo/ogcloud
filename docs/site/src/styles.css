@@ -1,0 +1,46 @@
+/* Fumadocs in the dashboard's colours and typeface (D-0349), on Tailwind's own scales, which Fumadocs needs. */
+@import "tailwindcss";
+@import "fumadocs-ui/css/preset.css";
+@import "@ogcloud/tokens/variables.css";
+@import "@fontsource-variable/atkinson-hyperlegible-next";
+@import "@fontsource-variable/atkinson-hyperlegible-mono";
+
+/* In place of Fumadocs' default-colors.css. The --og-* variables change with the theme, so nothing here is said twice. */
+@theme {
+  --font-sans: var(--og-font-sans);
+  --font-mono: var(--og-font-mono);
+  --color-fd-background: var(--og-page);
+  --color-fd-foreground: var(--og-text);
+  --color-fd-muted: var(--og-surface-3);
+  --color-fd-muted-foreground: var(--og-text-3);
+  --color-fd-popover: var(--og-floating);
+  --color-fd-popover-foreground: var(--og-text);
+  --color-fd-card: var(--og-surface);
+  --color-fd-card-foreground: var(--og-text);
+  --color-fd-border: var(--og-border);
+  --color-fd-primary: var(--og-accent);
+  --color-fd-primary-foreground: var(--og-on-accent);
+  --color-fd-secondary: var(--og-surface-3);
+  --color-fd-secondary-foreground: var(--og-text);
+  --color-fd-accent: var(--og-accent-soft);
+  --color-fd-accent-foreground: var(--og-accent);
+  --color-fd-ring: var(--og-accent);
+  --color-fd-overlay: var(--og-scrim);
+  --color-fd-info: var(--og-info);
+  --color-fd-warning: var(--og-warning);
+  --color-fd-error: var(--og-danger);
+  --color-fd-success: var(--og-success);
+  --color-fd-idea: var(--og-honey);
+  --color-fd-diff-remove: var(--og-danger-soft);
+  --color-fd-diff-remove-symbol: var(--og-danger);
+  --color-fd-diff-add: var(--og-success-soft);
+  --color-fd-diff-add-symbol: var(--og-success);
+}
+
+/* Fumadocs puts these names together at run time, so Tailwind cannot find them by itself. */
+@source inline("text-fd-{info,warning,error,success,idea}");
+
+/* The tint of the dashboard's active entry; Fumadocs' own, a share of the accent, turns grey on the cream page. */
+#nd-sidebar a[data-active="true"] {
+  background-color: var(--og-accent-soft);
+}

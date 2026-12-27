@@ -56,6 +56,8 @@ jobs:
               - "*.gradle.kts"
               # The smoke tests' module, and the bake file the mods read their loader versions from (D-0277).
               - images/**
+              # The code the docs show.
+              - docs/examples/**
               # The API's browser login test drives the login pages (D-0212), built from the web app and its packages.
               - apps/web/**
               - packages/**

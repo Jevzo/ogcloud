@@ -1,0 +1,30 @@
+---
+title: Live channels
+description: Send messages between your plugins on all servers and proxies.
+---
+
+With a live channel, your plugin on one server talks to itself on every other one: a party chat, a network-wide announcement, a
+cache that has to be cleared everywhere.
+
+<include>../../../examples/src/main/java/com/example/PartyChat.java#chat</include>
+
+- **Channel names** are up to 64 characters of `a-z 0-9 . _ : -`. Start with your plugin's name, so that two plugins do not meet.
+- **The type** tells your formats apart. What is in the bytes is up to you: text, JSON, or anything else.
+- **Everybody** who listens gets a message, the server that sent it as well.
+
+## What you can rely on
+
+A message arrives once or not at all, and nothing is kept for those who join later. That is right for a chat and wrong for coins.
+Whatever must not get lost belongs into a database of your own.
+
+| Limit | |
+| --- | --- |
+| Size of a message | 64 KiB |
+| Messages from one server | 200 a second; more are dropped |
+| Channels a server listens to | 64 |
+
+A wrong name, a type longer than 256 characters or a message that is too large throws an `IllegalArgumentException`, one channel too
+many an `IllegalStateException`. While the server is not connected to the network, a message is dropped without an error.
+
+Your listener runs on a thread of OgCloud's, one message after the other. Hand long work to a thread of your own, or the next
+messages wait.
