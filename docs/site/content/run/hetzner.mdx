@@ -3,8 +3,9 @@ title: Running a cluster on Hetzner
 description: Upgrade Kubernetes, know what is protected, and remove a cluster without leftovers.
 ---
 
-This is for clusters made [with Terraform](/install/hetzner/). The commands need the cluster's kubeconfig
-(`terraform output -raw kubeconfig`). Like that setup, they have not been tried on a real cluster yet.
+This is for clusters made [with Terraform](/install/hetzner/). Run the commands in the `ogcloud` folder with the cluster's
+`KUBECONFIG`, and with `mise x --` in front of `kubectl` and `terraform`. Like that setup, they have not been tried on a real
+cluster yet.
 
 ## Upgrade Kubernetes
 
@@ -13,7 +14,7 @@ start with the new one. Finish such an upgrade by hand soon, since Kubernetes do
 that control them. Take one minor version at a time.
 
 1. [Back up the database](/run/upgrades/#before).
-2. Run `terraform apply`. It hands the new version to two upgrade plans, which wait until you name the machines:
+2. Run `terraform init` and `terraform apply`. That hands the new version to two upgrade plans, which wait until you name the machines:
 
    ```sh
    kubectl -n system-upgrade get plans -o custom-columns=PLAN:.metadata.name,VERSION:.spec.version

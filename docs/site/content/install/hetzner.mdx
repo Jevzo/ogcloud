@@ -12,8 +12,8 @@ Terraform creates the machines, network, load balancers, DNS records and storage
 
 - Three small machines run Kubernetes, and three larger ones OgCloud. Both are built so that one machine may fail.
 - Game servers run on machines of their own, which come and go with the need.
-- All of it costs about 120 euros a month without VAT, plus the volumes for data (prices of December 2026). Every further
-  machine for game servers is about 30 euros a month, charged by the hour.
+- All of it costs about 120 euros a month without VAT with one machine for game servers, plus the volumes for data (prices of
+  December 2026). Every further one is about 30 euros a month, charged by the hour.
 
 ## What you need
 
@@ -41,7 +41,8 @@ Terraform creates the machines, network, load balancers, DNS records and storage
 3. Copy `terraform.tfvars.example` to `terraform.tfvars` in
    [`deploy/terraform/examples/hetzner-basic`](https://github.com/Jevzo/ogcloud/blob/v2/deploy/terraform/examples/hetzner-basic)
    and fill it in. `admin_allowlist` holds your own address: nobody else can reach the machines or Kubernetes. The file
-   `variables.tf` beside it says what each one is.
+   `variables.tf` beside it says what each one is. With `minecraft_eula_accepted = true` you accept the
+   [Minecraft EULA](https://www.minecraft.net/eula) here, and the setup wizard does not ask again.
 4. Give Terraform the secrets as variables of your shell, so that they stand in no file:
 
    ```sh
@@ -62,8 +63,10 @@ Terraform creates the machines, network, load balancers, DNS records and storage
 6. Fetch the key to the cluster, and wait until all pods run:
 
    ```sh
-   mise x -- terraform output -raw kubeconfig > ~/.kube/ogcloud && export KUBECONFIG=~/.kube/ogcloud
-   kubectl -n ogcloud get pods -w
+   mkdir -p ~/.kube
+   (umask 077; mise x -- terraform output -raw kubeconfig > ~/.kube/ogcloud)
+   export KUBECONFIG=~/.kube/ogcloud
+   mise x -- kubectl -n ogcloud get pods -w
    ```
 
 Then go on with [the first setup](/install/first-setup/).
@@ -72,7 +75,8 @@ Terraform's state file holds all of these secrets. Keep it as safe as a password
 
 ## Keep the admin tools off the internet
 
-A small extra machine can run a WireGuard VPN. Kubernetes, SSH, Infisical and Grafana then answer only inside of it.
+A small extra machine can run a WireGuard VPN, for about 20 euros a month more. Kubernetes, SSH, Infisical and Grafana then answer
+only inside of it.
 [`deploy/terraform/envs/prod`](https://github.com/Jevzo/ogcloud/blob/v2/deploy/terraform/envs/prod) shows that setup. Decide before
 the first `apply`: a cluster cannot change over later.
 

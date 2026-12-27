@@ -72,8 +72,8 @@ xargs docker rmi < /tmp/ogcloud-images
 
 ## 4. Write your settings [#your-settings]
 
-Make a folder for the two files that are yours. Keep both somewhere safe as well: with them and your backup you can set up the
-same network again.
+Make a folder for the two files that are yours. Keep both somewhere safe as well: with them, your backup and the
+[root key](/run/backups/#keep-the-root-key) you can set up the same network again.
 
 ```sh
 mkdir -p /etc/ogcloud && chmod 700 /etc/ogcloud
@@ -84,11 +84,16 @@ The first holds your settings:
 ```yaml title="/etc/ogcloud/values.yaml"
 publicOrigin: https://dash.example.com
 
+# You accept the Minecraft EULA in the setup wizard.
+minecraft:
+  eulaAccepted: false
+
 # What all your game servers may ask for together. Leave about 4 cores and 8 GB of the machine to OgCloud.
 servers:
   quota:
     requests.cpu: "8"
     requests.memory: 24Gi
+    persistentvolumeclaims: "10" # one for each static server
 
 # Certificates from Let's Encrypt, for a domain at Cloudflare.
 edge:
@@ -99,12 +104,14 @@ edge:
 ```
 
 Without a domain at Cloudflare, leave the last part out and read [Domain and certificate](/install/domain/). Everything else that
-can be set stands, with its default, in
-[the chart's values](https://github.com/Jevzo/ogcloud/blob/v2/deploy/helm/ogcloud/values.yaml).
+can be set stands, with its default, in `/opt/ogcloud/deploy/helm/ogcloud/values.yaml`. For a single server two more files change
+some of those defaults: `ci/minikube.yaml` beside it, and `/opt/ogcloud/deploy/k3s/values.yaml`. Yours has the last word. Change
+only yours, or the next update gets in your way.
 
 ### Secrets for the installer
 
-The second file holds what must not be read by others:
+The second file holds what must not be read by others. Without Cloudflare and without backups you need none: then leave the line
+`OGCLOUD_SEED_FILES` out in step 5.
 
 ```yaml title="/etc/ogcloud/secrets.yaml"
 CLOUDFLARE_API_TOKEN: ...
@@ -131,7 +138,7 @@ Two more options go in front of the command in the same way:
 | Option | What it does |
 | --- | --- |
 | `OGCLOUD_MONITORING=true` | Adds the [monitoring](/run/monitoring/) |
-| `OGCLOUD_GRAFANA_HOST=monitoring.example.com` | Serves it at a name of its own, which needs a DNS record like the other two |
+| `OGCLOUD_GRAFANA_HOST=monitoring.example.com` | Serves it at a name of its own, which needs a DNS record like the other two. Only together with the first |
 
 It waits until everything runs and ends with `OgCloud converged on k3s`. If it stops with an error, it lists what is not ready.
 You may run it again as often as you like: it changes only what differs.
@@ -140,8 +147,8 @@ Now open `https://dash.example.com` and go on with [the first setup](/install/fi
 
 ## Changing a setting later
 
-Edit `/etc/ogcloud/values.yaml` and run the command from step 5 again. Always with the same options: one you leave out is switched
-off.
+Edit `/etc/ogcloud/values.yaml` and run the command from step 5 again, always with the same options. Without
+`OGCLOUD_MONITORING=true`, OgCloud stops using the monitoring, but its programs stay and keep their memory.
 
 ## Updating
 

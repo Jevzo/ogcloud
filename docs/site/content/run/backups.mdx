@@ -29,6 +29,9 @@ backup:
     bucket: my-network-backups
 ```
 
+A store you run yourself, such as SeaweedFS or MinIO, usually needs `pathStyle: true` too. If it does not answer on port 443, set
+`port`, and if it has a private address, `cidrs`.
+
 The keys never go into that file. They belong to the [secrets for the installer](/install/server/#secrets-for-the-installer):
 
 ```yaml title="secrets.yaml"
@@ -36,16 +39,20 @@ BACKUP_S3_ACCESS_KEY: ...
 BACKUP_S3_SECRET_KEY: ...
 ```
 
-Run the installer again, and the first database backup starts at 3 in the night (UTC).
+Run the installer again. The first full copy of the database starts at once, and from then on one starts every night at 3 (UTC).
 
 ## Keep the root key
 
-One thing cannot be in the backup: the key that opens it all. Save it once after the first install, and again after every
-upgrade, and keep the file where you keep passwords. **No restore works without it.**
+One thing cannot be in the backup: the key that opens it all. Save it once backups are on and the installer is through, again after
+every upgrade, and whenever the bucket's keys change. **No restore works without it.**
 
 ```sh
+cd /opt/ogcloud
 mise run backup:root-key /root/ogcloud-root-key.yaml
 ```
+
+If it warns that `ogcloud-backup-s3` is missing, backups are not on yet, and this file is not enough. Then copy the file off the
+server, to where you keep passwords.
 
 ## When something is wrong
 
@@ -57,7 +64,7 @@ Prometheus as `OgCloudBackupProblem` if you run the [monitoring](/run/monitoring
 | `LOG_NOT_ARCHIVED` | PostgreSQL cannot send its changes. Usually the bucket, its keys or the network: `kubectl -n ogcloud describe cluster.postgresql.cnpg.io ogcloud-postgres`. Do not leave it for days: the changes pile up on PostgreSQL's volume until that is full, and PostgreSQL stops. |
 | `DATABASE_NOT_BACKED_UP` | The last full copy failed, or is older than `backup.maxAge` (2 days). `kubectl -n ogcloud get backups` lists them, and `kubectl -n ogcloud describe backup <name>` says why one failed. |
 | `TEMPLATES_NOT_BACKED_UP` | The last copy of the templates failed, or is older than `backup.templates.maxAge` (3 hours). `kubectl -n ogcloud get jobs` lists the failed ones, and their pods keep the log. |
-| `TEMPLATES_GONE` | None of the templates copied before is in the data bucket any more: somebody emptied or replaced it. [Bring them back](#bringing-the-templates-back) before the copies run out after 14 days. |
+| `TEMPLATES_GONE` | None of the templates copied before is in the data bucket any more: somebody emptied or replaced it. [Bring them back](#bringing-the-templates-back) before the copies run out after 14 days. The message goes after 3 days, the problem does not. |
 | `TEMPLATES_LOST` | Only after a [restore](#what-the-templates-come-back-as). |
 
 ## Bringing the templates back
@@ -77,16 +84,19 @@ Do not use the `restore` settings below for this. They are for a new cluster.
 
 ## Restoring into a new cluster
 
-You need the file with the root key, the bucket, and a server on which [OgCloud is not installed yet](/install/server/).
+This is for one server; on Hetzner it has not been worked out yet. You need the file with the root key, the bucket, your two files
+with settings and secrets, and an empty server.
 
-1. Apply the root key, before the install:
+1. Follow [the install guide](/install/server/) up to and including step 4, with the release the backup is from.
+2. Apply the root key:
 
    ```sh
+   cd /opt/ogcloud
    mise run backup:restore-root-key /root/ogcloud-root-key.yaml
    ```
 
-2. Install with your usual settings and these. The new cluster needs a name of its own in the bucket, or it would write over
-   the backup it comes from:
+3. Add these to your settings, `serverName` to the `backup` that is there already. The new cluster needs a name of its own in the
+   bucket, or it would write over the backup it comes from:
 
    ```yaml title="values.yaml"
    backup:
@@ -95,6 +105,8 @@ You need the file with the root key, the bucket, and a server on which [OgCloud 
      fromServer: ogcloud-postgres
      targetTime: "" # or a moment, such as 2026-12-25T10:00:00Z
    ```
+
+4. Go on with step 5 of the guide.
 
 The database comes back as it was at `targetTime`, or at the last moment that was backed up. Choose a moment before the last
 change that reached the backup, or PostgreSQL does not start.
@@ -108,7 +120,9 @@ Templates come back as they were at their last copy, which can be newer than the
 - A group starts from the version it used at that moment, if the backup has it. A static group's newer save is in its list of
   templates too. Make it active to start from that one.
 - If the backup does not have it, the group goes back to its newest version that is there, also one from after `targetTime`.
-  That happens to a template made after the last copy. Activity names those groups as `TEMPLATES_LOST` for 3 days.
+  That happens to a template made after the last copy, and to a save a static server made while it ran, once it had made the next
+  one. So expect it for static groups when you go back to an earlier moment. Activity names those groups as `TEMPLATES_LOST` for
+  3 days.
 - A group with none left keeps its entry and starts no server until you upload a template.
 
 To start from another version, make it active before you start the group's server.

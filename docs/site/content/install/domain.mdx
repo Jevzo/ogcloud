@@ -46,7 +46,8 @@ kubectl -n ogcloud describe certificate ogcloud-public
 
 ## A certificate without Cloudflare
 
-Without the part above, OgCloud signs the certificate itself. Everything works, but every browser warns.
+Without the part above, OgCloud signs the certificate itself. It works, but every browser warns, and offers no passkeys: take an
+authenticator app as second factor.
 
 To use another DNS provider, make a [cert-manager issuer](https://cert-manager.io/docs/configuration/acme/dns01/) for it.
 cert-manager is installed already. Then name it in your settings:

@@ -47,8 +47,8 @@ Upgrade to 2.0.0-alpha.13 first, and to a later release from there. Later ones t
 
 - Look at your proxy group. If it is paused, resume it on its page. The same goes for groups whose pull secret was missing.
 - Reload the dashboard where it was open.
-- Static servers save every 30 minutes and when they stop, for which they get up to 10 minutes. So restarting such a group, or
-  emptying a machine, can take longer.
+- Static servers save every 30 minutes (`controller.pods.staticSaveInterval`) and when they stop, for which they get up to 10
+  minutes (`controller.pods.staticTerminationGracePeriod`). So restarting such a group, or emptying a machine, can take longer.
 - A save becomes the group's active template. To give a static group another template: start its maintenance, stop its server,
   wait until it is gone, and then choose the template.
 - While its files are read, a server holds back saving its worlds. A plugin that turned a world's saving off for itself finds it
@@ -58,7 +58,9 @@ Upgrade to 2.0.0-alpha.13 first, and to a later release from there. Later ones t
 - Signing in to the game a second time with the same account ends the first session.
 - Paper and Folia servers no longer pause while they are empty.
 - Groups keep settings that are no longer allowed until you edit them: JVM flags other than for memory, garbage collection and a
-  few `-D` settings, more than 1,000 servers, waiting times above a day.
+  few `-D` settings, more than 1,000 servers, waiting times above a day, thresholds with more than three decimals.
+- The two helpers beside a static server may use up to 512Mi each, but ask for no more than before.
+- The Users page shows when each user last signed in, counted from this upgrade on.
 - For scripts:
   - Proxy groups use the runtime `velocity`, without a version.
   - Saving an NPC or an OAuth client needs the `version` you read. An outdated one answers 409.
@@ -76,7 +78,8 @@ Upgrade to 2.0.0-alpha.13 first, and to a later release from there. Later ones t
 - **Groups:** CPU, memory and storage are checked when you save. A group with a value Kubernetes cannot read keeps it until its
   next edit.
 - **For scripts:** `GET /api/v1/jobs/{id}` and `GET /api/v1/groups/{id}/crash-loop` are gone. The job list and the overview hold
-  the same.
+  the same. A group no longer names its active template, which only its template list does. Files of a runtime have no download
+  address any more. Resuming a paused group and asking for a link code answer without a body.
 - **Static servers** that still run the old release cannot save when they stop. The world stays on its volume, and the next server
   saves it. For a copy from before the upgrade, push the template in the dashboard first.
 - **With monitoring on,** Prometheus and Tempo start empty once. Tempo's upgrade fails until you delete the old one:

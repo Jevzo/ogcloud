@@ -35,15 +35,15 @@ OgCloud tests the step from each release to the next one. If yours is older, go 
 ## Upgrade
 
 - **On one server:** [Updating](/install/server/#updating) has the commands.
-- **On Hetzner:** set `ogcloud_version` to the new release, get its version of the repository, and run `terraform apply`.
+- **On Hetzner:** set `ogcloud_version` to the new release, get its version of the repository, and run `terraform init` and `terraform apply`.
 
 ## What players notice
 
 - **Game servers and proxies** are replaced in batches, since each release brings new plugins. Servers send their players on
   first. An old proxy takes nobody new and stays until its last player has left.
 - **The load balancer** is replaced too. The old one keeps its players for up to an hour (`loadbalancer.drainSeconds`), then
-  whoever is left loses the connection.
-- **The dashboard** can be away for a short while.
+  whoever is left loses the connection. Emptying a machine waits for it.
+- **The dashboard** can be away for a short while, and so can Infisical.
 
 Activity › Jobs shows how far the replacement is. Pick a quiet hour anyway.
 
@@ -54,9 +54,9 @@ the way back is the backup: [restore it into a new cluster](/run/backups/#restor
 the moment you wrote down, and the older release. Without `targetTime` the restore repeats everything up to the last moment,
 the upgrade included.
 
-## If you install the charts with Helm yourself
+## If you upgrade the charts with Helm yourself
 
-Keep to this order:
+Keep to this order, with each chart's values from the same file:
 
 1. `deploy/priority-class.yaml`
 2. The manifests in `deploy/platform-deps.yaml`, each with `kubectl apply --server-side --force-conflicts -f <its url>`. Helm
