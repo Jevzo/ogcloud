@@ -147,8 +147,8 @@ server.getLiveChannels().subscribe("party", message -> handle(message.payload())
 **In progress**
 - [ ] Bedrock with a real device and Xbox sign-in
 - [ ] Desktop app with tray status and notifications
-- [ ] Documentation site: installing, running and plugins are there; the dashboard guide, the API reference and moving
-  from 1.x follow
+- [ ] Documentation site: installing, running, the dashboard, plugins and moving from 1.x are there; the list of every API
+  call follows
 
 **Coming next**
 - [ ] Discord bot
