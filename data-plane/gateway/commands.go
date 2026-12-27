@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"errors"
+	"math"
 	"slices"
 	"time"
 
@@ -111,13 +112,13 @@ func (s *Service) authorizeServerCommand(ctx context.Context, session *Session, 
 			return events.Player(player), nil
 		}
 		// Like the dashboard, past a group's maximum, but for no unknown group and no second server of a static one.
-		return events.Player(player), s.hasRoom(ctx, command.GetRequest().GetGroupId(), staticOnly)
+		return events.Player(player), s.hasRoom(ctx, command.GetRequest().GetGroupId(), mostForAdmins)
 	}
 	if request := command.GetRequest(); request != nil {
 		if !s.requests.Take(session.Peer.ServerID, s.Now()) {
 			return nil, errRateLimited
 		}
-		return actingServer(session), s.hasRoom(ctx, request.GetGroupId(), everyGroup)
+		return actingServer(session), s.hasRoom(ctx, request.GetGroupId(), (*nodev1.GroupInfo).GetMaxInstances)
 	}
 	if command.GetServerId() == "" {
 		command.ServerId = session.Peer.ServerID
@@ -133,16 +134,18 @@ func actingServer(session *Session) *eventsv1.Actor {
 	return events.System("server " + session.Peer.ServerID)
 }
 
-// everyGroup and staticOnly are the groups whose maximum hasRoom keeps to.
-func everyGroup(*nodev1.GroupInfo) bool { return true }
-
-func staticOnly(group *nodev1.GroupInfo) bool {
-	return group.GetGroupType() == eventsv1.GroupType_GROUP_TYPE_STATIC
+// mostForAdmins is how many servers of a group an in-game admin may have running: as many as they like, but for a static
+// group's one.
+func mostForAdmins(group *nodev1.GroupInfo) uint32 {
+	if group.GetGroupType() == eventsv1.GroupType_GROUP_TYPE_STATIC {
+		return 1
+	}
+	return math.MaxUint32
 }
 
-// hasRoom refuses an unknown group, and one that runs its maximum already where that is capped. The controller checks
-// again, since servers asked for at the same moment do not show here yet (D-0295).
-func (s *Service) hasRoom(ctx context.Context, groupID string, capped func(*nodev1.GroupInfo) bool) error {
+// hasRoom refuses an unknown group, and one that runs the most servers it may already. The controller checks again,
+// since servers asked for at the same moment do not show here yet (D-0295).
+func (s *Service) hasRoom(ctx context.Context, groupID string, most func(*nodev1.GroupInfo) uint32) error {
 	list := &nodev1.ListGroupsResponse{}
 	if err := s.listModel(ctx, valkeykeys.ReadModelGroupList, list); err != nil {
 		return errUnavailable
@@ -150,10 +153,6 @@ func (s *Service) hasRoom(ctx context.Context, groupID string, capped func(*node
 	index := slices.IndexFunc(list.GetGroups(), func(group *nodev1.GroupInfo) bool { return group.GetGroupId() == groupID })
 	if index < 0 {
 		return errUnknownGroup
-	}
-	group := list.GetGroups()[index]
-	if !capped(group) {
-		return nil
 	}
 	servers, err := s.State.ServersOfGroup(ctx, groupID)
 	if err != nil {
@@ -166,7 +165,7 @@ func (s *Service) hasRoom(ctx context.Context, groupID string, capped func(*node
 			running++
 		}
 	}
-	if running >= group.GetMaxInstances() {
+	if running >= most(list.GetGroups()[index]) {
 		return errGroupFull
 	}
 	return nil

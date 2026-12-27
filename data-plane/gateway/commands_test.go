@@ -67,7 +67,7 @@ func (h *harness) groups(t *testing.T, maxInstances map[string]uint32, static ..
 		list.Groups = append(list.Groups, &nodev1.GroupInfo{GroupId: id, MaxInstances: most})
 	}
 	for _, id := range static {
-		list.Groups = append(list.Groups, &nodev1.GroupInfo{GroupId: id, GroupType: eventsv1.GroupType_GROUP_TYPE_STATIC, MaxInstances: 1})
+		list.Groups = append(list.Groups, &nodev1.GroupInfo{GroupId: id, GroupType: eventsv1.GroupType_GROUP_TYPE_STATIC})
 	}
 	h.state.models[string(valkeykeys.ReadModelGroupList)+":"+valkeykeys.ListId] = marshal(t, list)
 }
@@ -93,7 +93,7 @@ func TestPluginsMayRequestServersAndLearnTheirIds(t *testing.T) {
 
 func TestPluginsGetNoServersBeyondTheGroupsMaximum(t *testing.T) {
 	h := start(t, patience)
-	h.groups(t, map[string]uint32{"lobby": 2, "bedwars": 1}, "smp")
+	h.groups(t, map[string]uint32{"lobby": 2, "bedwars": 1}, "smp", "citybuild")
 	h.state.servers = append(h.state.servers,
 		&internalv1.ServerRecord{ServerId: "smp-1", GroupId: "smp", State: eventsv1.ServerState_SERVER_STATE_RUNNING},
 		&internalv1.ServerRecord{ServerId: "b-1", GroupId: "bedwars", State: eventsv1.ServerState_SERVER_STATE_DRAINING},
@@ -110,6 +110,8 @@ func TestPluginsGetNoServersBeyondTheGroupsMaximum(t *testing.T) {
 		{"bedwars", adminUUID, ""},
 		{"ghost", adminUUID, nodeerrors.UnknownGroup},
 		{"smp", adminUUID, nodeerrors.GroupFull},
+		// Kept off by its maximum of 0, which holds for the autoscaler alone.
+		{"citybuild", adminUUID, ""},
 	} {
 		send(t, proxy, requestServer(test.group, test.actor, test.group+test.actor))
 		if got := result(t, proxy, test.group+test.actor); got.GetError() != test.want {
@@ -117,7 +119,7 @@ func TestPluginsGetNoServersBeyondTheGroupsMaximum(t *testing.T) {
 		}
 	}
 
-	if published := h.settle(t, proxy); len(published) != 2 {
+	if published := h.settle(t, proxy); len(published) != 3 {
 		t.Errorf("published %v", published)
 	}
 }

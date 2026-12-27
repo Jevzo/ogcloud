@@ -1,5 +1,6 @@
 package io.ogwars.cloud.api.ingame
 
+import io.ogwars.cloud.api.audit.AuditTrail
 import io.ogwars.cloud.apitest.ApiTest
 import io.ogwars.cloud.contracts.KafkaKeys
 import io.ogwars.cloud.contracts.events.v1.EventMetadata
@@ -119,6 +120,21 @@ class InGameCommandAuditTest(
         console(admin) { setServerId("no-uuid") }
 
         entries(admin, count = 2).map { it.targetId } shouldContainExactlyInAnyOrder listOf("all", "no-uuid")
+    }
+
+    @Test
+    fun `what a newer or broken gateway lets through does not hold up the next command either`() {
+        console(admin) { setServerId("a\u0000b" + "c".repeat(5_000)) }
+        console(admin) { setAll(true) }
+        move(admin) { setGroupId("bedwars").setRoutingStrategyValue(99) }
+        move(admin) { setServerId(server) }
+
+        val recorded = entries(admin, count = 4)
+        recorded.map { it.targetType } shouldContainExactlyInAnyOrder
+            listOf("servers", "commands", "players", "players")
+        recorded.single { it.targetType == "servers" }.targetId.length shouldBe AuditTrail.MAX_TARGET + 1
+        recorded.filter { it.targetType == "players" }.map { it.details } shouldContainExactlyInAnyOrder
+            listOf(mapOf("groupId" to "bedwars"), mapOf("serverId" to server))
     }
 
     private data class Recorded(

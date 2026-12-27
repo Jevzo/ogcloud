@@ -69,18 +69,24 @@ class AuditTrail(
         details: Map<String, String>,
     ) {
         val held = details.mapValues { (_, text) -> storable(text) }
-        audit.append(AuditEntry(id, at, actor, action, targetType, targetId, held))
+        audit.append(AuditEntry(id, at, actor, action, targetType, storable(targetId, MAX_TARGET), held))
     }
 
     // PostgreSQL refuses an entry whose text holds a NUL or half a character, as a cut can leave; none may get lost so.
-    private fun storable(text: String): String {
-        val shown = if (text.length > MAX_DETAIL) text.take(MAX_DETAIL) + CUT else text
+    private fun storable(
+        text: String,
+        most: Int = MAX_DETAIL,
+    ): String {
+        val shown = if (text.length > most) text.take(most) + CUT else text
         return String(shown.replace(NUL, REPLACEMENT).toByteArray())
     }
 
     companion object {
         /** As long as a stored in-game text may be (D-0205). */
         const val MAX_DETAIL = 2_048
+
+        /** Longer than any id; the index over targets takes no long text. */
+        const val MAX_TARGET = 200
         private const val CUT = "\u2026"
         private const val NUL = '\u0000'
         private const val REPLACEMENT = '\uFFFD'

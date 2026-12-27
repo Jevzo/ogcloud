@@ -8,6 +8,7 @@ import io.ogwars.cloud.api.live.moveDetails
 import io.ogwars.cloud.contracts.KafkaKeys
 import io.ogwars.cloud.contracts.events.v1.EventMetadata
 import io.ogwars.cloud.contracts.events.v1.NodeCommand
+import io.ogwars.cloud.contracts.events.v1.RoutingStrategy
 import io.ogwars.cloud.contracts.events.v1.ServerCommand
 import io.ogwars.cloud.contracts.events.v1.ServerCommand.CommandCase
 import io.ogwars.cloud.contracts.events.v1.TransferRequested
@@ -87,7 +88,9 @@ class InGameCommandAudit(
             moveDetails(
                 serverId = if (transfer.hasServerId()) transfer.serverId else null,
                 groupId = if (transfer.hasGroupId()) transfer.groupId else null,
-                routingStrategy = transfer.routingStrategy.toDomain(),
+                // One this release does not know yet is left out.
+                routingStrategy =
+                    transfer.routingStrategy.takeUnless { it == RoutingStrategy.UNRECOGNIZED }?.toDomain(),
                 kickMessage = if (transfer.hasKickMessage()) transfer.kickMessage else null,
             ),
         )
