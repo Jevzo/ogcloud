@@ -1,0 +1,9 @@
+{
+  "version": "0.0.1",
+  "plugins": {
+    "updater": {
+      "endpoints": ["http://127.0.0.1:8765/updates.json"],
+      "dangerousInsecureTransportProtocol": true
+    }
+  }
+}
