@@ -1,5 +1,5 @@
-# Presses "Update" in the app's own window, for update-test.sh. It goes through Windows' accessibility interface: key
-# presses reached the web view on the x64 runner, but not on the ARM one.
+# Presses "Update" in the app's own window until that is taken, for update-test.sh. It goes through Windows'
+# accessibility interface: key presses reached the web view on the x64 runner, but not on the ARM one.
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 
@@ -9,14 +9,24 @@ function Named($name) {
     New-Object System.Windows.Automation.PropertyCondition($element::NameProperty, $name)
 }
 
+$presses = 0
 foreach ($second in 1..60) {
-    $window = $element::RootElement.FindFirst($scope::Children, (Named "OgCloud"))
-    # The page shows what is in it only once somebody has asked.
-    $button = if ($window) { $window.FindFirst($scope::Descendants, (Named "Update")) }
-    if ($button) {
-        $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-        exit
+    try {
+        $window = $element::RootElement.FindFirst($scope::Children, (Named "OgCloud"))
+        # The page shows what is in it only once somebody has asked.
+        $button = if ($window) { $window.FindFirst($scope::Descendants, (Named "Update")) }
+        if ($button -and $button.Current.IsEnabled) {
+            # On a machine's first start, a press this early often gives the button the focus, but the page no click.
+            $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            $presses++
+        } elseif ($presses) {
+            Write-Output "Pressed Update, $presses times until it was taken"
+            exit
+        }
+    } catch {
+        # Once it is pressed, the window may close at any moment.
+        if (-not $presses) { throw }
     }
     Start-Sleep 1
 }
-throw "The window has no button called Update"
+throw "The window has no button called Update that takes a press, after $presses of them"
