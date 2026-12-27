@@ -1,0 +1,50 @@
+---
+title: Users and roles
+description: Let your team into the dashboard, each with only what they need.
+---
+
+Dashboard users and players are two different things: a rank in game opens nothing here, and a role here gives nothing in game.
+
+## Add somebody
+
+**Users › Add user**, with a first password you pass on to them. They change it under Account. Only owners add users and choose
+their role.
+
+| Role | May |
+| --- | --- |
+| **Owner** | Everything. Needs a second factor |
+| **Admin** | Everything but users, roles, OAuth clients and privacy |
+| **Moderator** | See overview, servers, groups, players and activity. Stop servers, run console commands, move and kick players |
+| **Viewer** | See everything, change nothing |
+
+<Callout type="warn" title="Console commands are powerful">
+  Whoever may run them can make themselves operator on a server. Moderators may, so make a role of your own if yours should not.
+</Callout>
+
+**Roles › Create role** makes one with exactly the permissions you tick. Changing somebody's role signs them out everywhere.
+
+## When somebody loses access
+
+- **Password:** Users › the user › **Reset password**. An owner's password only another owner can reset.
+- **Authenticator or passkey:** nobody can reset those. Delete the user and add them again. For yourself you need
+  [a second owner](/install/first-setup/#have-a-second-owner).
+- **Somebody left:** turn off **Can sign in**, or delete them. Both end their sign-ins everywhere.
+
+## Your own account
+
+The menu at the foot of the sidebar leads to **Account**: password, authenticator, passkeys, the devices you are signed in on, and
+the theme.
+
+There you can link your Minecraft account too: join the network, enter your player name there, then the code that you get in the
+game's chat. Your username then follows your name in the game. With **Require a linked Minecraft account** on the Users page, owners make this a must:
+whoever has no link sees nothing else until they have one.
+
+## Who did what
+
+**Activity › Changes** names who changed what and when, for 90 days. It holds console commands with their text, changes made in game,
+and sign-ins, wrong passwords included.
+
+## Scripts and bots
+
+A program gets an account of its own: **OAuth clients › Create client**, with only the permissions it needs. Copy the secret at once,
+since it is shown only then.

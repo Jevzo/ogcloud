@@ -1,0 +1,64 @@
+---
+title: The network
+description: The server list, maintenance, tablist and routing, and everything that concerns all servers at once.
+---
+
+import dark from "../../../images/dashboard-network-dark.png";
+import light from "../../../images/dashboard-network-light.png";
+
+The **Network** page holds what all groups share. The preview beside it shows each text as players see it.
+
+<Picture
+  light={light}
+  dark={dark}
+  alt="The Network page: the texts of the server list on the left, and on the right how they look in Minecraft."
+  width={1280}
+  height={800}
+  framed
+/>
+
+## Server list
+
+- **Icon:** any PNG, JPEG or WebP. The dashboard scales it to 64 × 64.
+- **Message of the day:** two lines, with [colours and gradients](/plugins/texts/).
+- **Slots** is the number in the list and keeps nobody out. How many players fit is decided by your groups.
+- **Version name** is what players read whose Minecraft is too old or too new for the network.
+
+## Maintenance
+
+**Start maintenance** closes the whole network. Everybody without `ogcloud.maintenance.bypass` is disconnected and reads your kick
+message, and the server list shows its own text and version name. Servers keep running, but none are started or stopped to match the
+players until you end it.
+
+To close only one group, use [its own maintenance](/dashboard/groups/#close-a-group).
+
+## Tablist
+
+A header and a footer, with [placeholders](/plugins/texts/#placeholders) such as `{onlinePlayers}` and `{server}`. Turn OgCloud's
+tablist off if a plugin of yours makes one.
+
+## Where players go
+
+**Default group** is where players land, and where they go when their server stops. **Routing** says which server of a group they get:
+
+| Strategy | Good for |
+| --- | --- |
+| **Balanced:** the server with the smallest share of its places taken | Lobbies |
+| **Least filled:** the server with the fewest players | The same, since the servers of a group are equally large |
+| **Most filled:** the fullest server with room | Minigames, so that rounds fill up |
+| **Round robin:** one after the other | Servers people leave again soon |
+
+An NPC can have a strategy of its own.
+
+## Restart everything
+
+While the network is in maintenance, **⋯ › Restart network** replaces every server: first the proxies, then the default group, then the
+others. It runs as a job under Activity.
+
+## Runtimes
+
+The table at the end lists the software your groups can run. After an upgrade OgCloud replaces the servers by itself. **Roll out**
+does it by hand for one of them, which only a few guides here ask for.
+
+**⋯ › Rotate forwarding token** changes the secret with which servers recognise your proxies. Do it if it may have leaked. Both the
+old and the new one count until every old proxy is gone.

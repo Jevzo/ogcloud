@@ -6,15 +6,12 @@ description: The parts of OgCloud, and what happens when a player joins.
 import dark from "../../images/how-it-works-dark.png";
 import light from "../../images/how-it-works-light.png";
 
-<img
-  src={light}
+<Picture
+  light={light}
+  dark={dark}
   alt="Players reach the game servers through the load balancer and the Velocity proxies. Proxies and servers talk to the gateway only. Gateway, controller, dashboard and API exchange events over Kafka, and the controller starts and stops proxies and servers through Kubernetes."
-  className="mx-auto w-full max-w-[656px] dark:hidden"
-/>
-<img
-  src={dark}
-  alt="Players reach the game servers through the load balancer and the Velocity proxies. Proxies and servers talk to the gateway only. Gateway, controller, dashboard and API exchange events over Kafka, and the controller starts and stops proxies and servers through Kubernetes."
-  className="mx-auto hidden w-full max-w-[656px] dark:block"
+  width={656}
+  height={484}
 />
 
 ## The parts

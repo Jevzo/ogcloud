@@ -1,0 +1,89 @@
+---
+title: Templates and modpacks
+description: Put your worlds, plugins and mods onto a group's servers, and go back when something breaks.
+---
+
+A template is the folder a group's servers start with. Every group has its own, on its **Templates** tab. A group without one starts
+with a fresh world.
+
+## Upload a template
+
+Pack the server's folder so that `server.properties`, `world` and `plugins` lie at the top of the archive:
+
+```sh
+tar -czf lobby.tar.gz -C /path/to/the/server .
+```
+
+Leave out the server's jar and the folders `libraries`, `versions`, `cache` and `logs`: OgCloud brings the server itself. Its own
+plugin comes by itself too.
+
+Then **Groups › your group › Templates › Upload template**. An upload may have 5 GB on a [single server](/install/server/), and
+20 GB elsewhere (`api.templates.maxUploadSize`).
+
+Some settings belong to OgCloud, and it writes them at every start:
+
+- The server's port, `online-mode=false` and BungeeCord mode. The proxies check the accounts, and the servers accept nobody but the
+  proxies.
+- `white-list=false`. To let only some players in, start the group's [maintenance](/dashboard/groups/#close-a-group) and give
+  them a rank that gets past it.
+
+## Versions
+
+Every change is a new version. The active one is what servers start from.
+
+| | Dynamic and proxy groups | Static groups |
+| --- | --- | --- |
+| A new version | Waits until you press **Make active** | Is active at once |
+| Running servers | Keep theirs until they are replaced: [restart the group](/dashboard/groups/#change-a-group) | See below |
+
+To go back, make an older version active. OgCloud keeps the active one and the last three others, and you can download each.
+
+### Static groups
+
+A static server keeps its files on its volume, saves them every 30 minutes and once more when it stops. Each save becomes the active
+version. So a template you upload while it runs is replaced by its next save. Do it in this order:
+
+1. **Start maintenance** for the group.
+2. **Stop** its server and wait until it is gone from the list.
+3. Upload the template, or make an older version active.
+4. **End maintenance.** The server starts with it. If **Keep it running** is off, request one.
+
+A stop makes a version of its own. Of the saves every 30 minutes only the newest is kept, so they do not push the others out. For a
+copy in between, press **Push template** on the server's page.
+
+## Change a template in game
+
+You can also build on a real server:
+
+1. **Start maintenance** for the group, and **Request server**.
+2. Move yourself onto that server: Players › you › **Move**. Your rank needs `ogcloud.maintenance.bypass`.
+3. Build, or change settings with your plugins' commands.
+4. **Push template** on the server's page. Its files become a new version.
+5. **Stop** the server, make the version active, and end the maintenance.
+
+Logs, crash reports and caches are left out, and so is what OgCloud puts there itself.
+
+## Modpacks
+
+Groups on Fabric or NeoForge can take a modpack instead of an upload: **Import modpack** on their Templates tab, or the **Modpack**
+card when you create the group.
+
+- **From Modrinth:** search for it and pick a release. Your browser asks Modrinth directly.
+- **From a file:** a `.mrpack`, or a CurseForge pack's **server pack** as a `.zip`. CurseForge offers it next to the pack for
+  players, which does not work here.
+
+The pack has to be for the group's Minecraft version and its loader. If it names another version of that loader, it is imported, and
+the result says so. Packs for Forge or Quilt are refused.
+
+Mods, settings and the world come in. The pack's operators, whitelist and bans stay out. OgCloud's own mod is added as always.
+
+An import is a job: its progress stands above the versions, and under Activity › Jobs. In a static group the pack replaces world and
+files, so follow the [same order](#static-groups) as with a template. A group you create from a pack starts in maintenance. End it once
+the pack is active.
+
+<Callout title="Players need the pack too">
+  If its mods change the game for players, they need the same pack in their launcher. They join your lobby first and are moved
+  on from there. We have tested this with unmodded clients only.
+</Callout>
+
+A pack may have 4 GB and 20,000 files, packed and unpacked (`controller.imports`).

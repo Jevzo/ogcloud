@@ -1,0 +1,55 @@
+---
+title: Players and ranks
+description: Find, move and kick players, and give them ranks with prefixes and permissions.
+---
+
+import dark from "../../../images/dashboard-rank-dark.png";
+import light from "../../../images/dashboard-rank-light.png";
+
+**Players** lists who is online, or everyone who ever joined. Search by the start of a name.
+
+- **Move** sends a player to a group or to one server. If there is no room, they stay where they are.
+- **Kick** disconnects them with your message. They can join again: OgCloud has no bans, so use a plugin for those.
+
+## Ranks
+
+A rank is called a permission group: how its players look in chat and tablist, and what they may do. **Permissions** lists them.
+
+<Picture
+  light={light}
+  dark={dark}
+  alt="The page of a permission group: prefixes and name on the left, and on the right how it looks in chat, in the tablist and over a player's head."
+  width={1280}
+  height={800}
+  framed
+/>
+
+- **Look:** a prefix and a suffix for the chat, the name itself, and a prefix for the tablist and over the player's head. All take
+  [colours and gradients](/plugins/texts/).
+- **Weight:** heavier groups stand higher in the tablist.
+- **Default group:** what new players get, and everybody whose rank has ended. There is always exactly one.
+
+A player has one rank at a time, and ranks take nothing over from each other: list every permission a rank needs.
+
+## Permissions
+
+A permission is a name such as `essentials.fly`, which the plugin that checks it tells you. Capitals do not matter.
+
+| You write | It allows |
+| --- | --- |
+| `essentials.fly` | This one thing |
+| `essentials.*` | Everything whose name starts with `essentials.` |
+| `*` | Everything, all of OgCloud's commands included |
+
+They work the same on proxies, Paper, Folia, 1.8.8, Fabric and NeoForge. OgCloud's own are listed with the
+[commands](/dashboard/commands/#permissions).
+
+## Give somebody a rank
+
+**Players › the player › Set rank.** Choose the group and until when, or permanent. It counts at once on every server, and it also
+works while they are offline. When it ends, they are back in the default group. To take a rank away, give them the default group.
+
+## Use another permission plugin
+
+Turn off **Permission system** on the Network page, and OgCloud leaves ranks, permissions and chat to your own plugin. It has to run
+on the proxies as well: they ask it for `ogcloud.maintenance.bypass`.

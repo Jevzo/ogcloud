@@ -1,0 +1,11 @@
+{
+  "pages": [
+    "groups",
+    "templates",
+    "players",
+    "network",
+    "npcs",
+    "users",
+    "commands"
+  ]
+}
