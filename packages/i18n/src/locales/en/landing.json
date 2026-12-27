@@ -46,7 +46,9 @@
       "crashed_other": "A {{group}} server crashed. Its {{count}} players walk over to a lobby with room, still connected.",
       "crashedEmpty": "A {{group}} server crashed. Nobody was on it.",
       "lost_one": "A {{group}} server crashed. {{moved}} of its players found room in a lobby, one lost the connection. One more lobby would have caught them all.",
-      "lost_other": "A {{group}} server crashed. {{moved}} of its players found room in a lobby, {{count}} lost the connection. One more lobby would have caught them all."
+      "lost_other": "A {{group}} server crashed. {{moved}} of its players found room in a lobby, {{count}} lost the connection. One more lobby would have caught them all.",
+      "noLobby_one": "A {{group}} server crashed. No lobby had room for its one player, who lost the connection.",
+      "noLobby_other": "A {{group}} server crashed. No lobby had room for its {{count}} players, who lost the connection."
     }
   },
   "evening": {

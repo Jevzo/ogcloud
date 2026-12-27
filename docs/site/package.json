@@ -14,8 +14,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@fontsource-variable/atkinson-hyperlegible-mono": "catalog:",
-    "@fontsource-variable/atkinson-hyperlegible-next": "catalog:",
     "@ogcloud/tokens": "workspace:*",
     "@ogcloud/ui": "workspace:*",
     "@tanstack/react-router": "catalog:",

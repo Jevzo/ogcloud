@@ -88,8 +88,16 @@ function reduce(state: State, action: Action): State {
         network: crash(network, rules, random, action.server),
         evening: null,
       };
-    case "screen":
-      return open(action.screen);
+    case "screen": {
+      const next = open(action.screen);
+      if (network.time === 0) return next;
+      const wanted = Math.min(network.wanted, next.crowd);
+      return {
+        ...next,
+        network: { ...next.network, wanted },
+        evening: evening === null ? null : next.evening,
+      };
+    }
   }
 }
 
@@ -110,7 +118,7 @@ export function useNetwork(stage: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const wide = window.matchMedia(WIDE_SCREEN);
     const noMotion = window.matchMedia(STILL);
-    // A phone that is turned gets a network of the other size.
+    // A phone that is turned gets a network of the other size, into which as many players come.
     const look = () => {
       setStill(noMotion.matches);
       const screen = { wide: wide.matches, still: noMotion.matches };

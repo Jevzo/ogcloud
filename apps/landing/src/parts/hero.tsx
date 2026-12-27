@@ -46,7 +46,7 @@ export function Hero() {
             className="text-kpi tabular-nums"
             aria-live="off"
           >
-            {network.wanted}
+            {network.players.length}
           </output>
         </div>
         <input

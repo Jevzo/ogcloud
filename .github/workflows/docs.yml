@@ -11,8 +11,9 @@ on:
       - testing/images.properties
       - gradle/libs.versions.toml
       - images/docker-bake.json
-      # Colours, the mascot and the build itself.
+      # Colours, typefaces, the mascot and the build itself.
       - packages/tokens/**
+      - packages/ui/src/fonts.css
       - packages/ui/**/mascot*.png
       - package.json
       - pnpm-lock.yaml

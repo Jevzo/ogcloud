@@ -15,6 +15,8 @@ export function useNews(news: News | null): string {
     case "stops":
       return t("network.news.stops", { group, count: news.servers });
     case "crashed":
+      if (news.lost > 0 && news.moved === 0)
+        return t("network.news.noLobby", { group, count: news.lost });
       if (news.lost > 0)
         return t("network.news.lost", {
           group,
