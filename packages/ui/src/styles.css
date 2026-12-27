@@ -1,17 +1,9 @@
 /* The UI kit's stylesheet: Tailwind 4 on OgCloud's tokens (D-0231). Apps import it once from their entry CSS. */
 @import "tailwindcss";
 @import "@ogcloud/tokens/tokens.css";
-@import "@fontsource-variable/atkinson-hyperlegible-next";
-@import "@fontsource-variable/atkinson-hyperlegible-mono";
+@import "./fonts.css";
 
 @source "./";
-
-/* In-game previews use Monocraft (OFL-1.1, see fonts/Monocraft-LICENSE.txt), D-0231. */
-@font-face {
-  font-family: "Monocraft";
-  src: url("./fonts/Monocraft.ttf") format("truetype");
-  font-display: swap;
-}
 
 /* Exits run at three quarters of their entrance, on the exit curve (D-0231). */
 @theme {

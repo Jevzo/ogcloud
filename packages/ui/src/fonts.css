@@ -1,0 +1,10 @@
+/* OgCloud's typefaces, also for sites that do without the kit. */
+@import "@fontsource-variable/atkinson-hyperlegible-next";
+@import "@fontsource-variable/atkinson-hyperlegible-mono";
+
+/* In-game previews use Monocraft (OFL-1.1, see fonts/Monocraft-LICENSE.txt), D-0231. */
+@font-face {
+  font-family: "Monocraft";
+  src: url("./fonts/Monocraft.ttf") format("truetype");
+  font-display: swap;
+}
