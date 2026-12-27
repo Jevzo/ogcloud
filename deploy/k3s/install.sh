@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Installs or upgrades OgCloud from this checkout on a k3s cluster that Terraform does not provision (D-0156, D-0157)
-# and waits until everything converges. KUBECONFIG names the cluster, which already has the images. OGCLOUD_VALUES and
-# OGCLOUD_SEED_FILES (YAML maps of seed keys, D-0188) add files, separated by spaces.
+# and waits until everything converges. KUBECONFIG names the cluster; images.sh says which images it gets. OGCLOUD_VALUES
+# and OGCLOUD_SEED_FILES (YAML maps of seed keys, D-0188) add files, separated by spaces.
 set -euo pipefail
 
-tag=${OGCLOUD_TAG:?OGCLOUD_TAG names the images to install}
+# shellcheck source=deploy/k3s/images.sh
+source deploy/k3s/images.sh
+images=$(image_values)
+
 work=build/k3s
 timeout_seconds=2700
 
@@ -39,7 +42,9 @@ trap finish EXIT
 source deploy/k3s/converged.sh
 
 rm -f "$work"/ogcloud-*.tgz
-helm package deploy/helm/ogcloud --destination "$work" >/dev/null
+# A release's chart carries its version, as the published one does, and with it the tag of its images.
+helm package deploy/helm/ogcloud ${OGCLOUD_VERSION:+--version "$OGCLOUD_VERSION" --app-version "$OGCLOUD_VERSION"} \
+  --destination "$work" >/dev/null
 chart_archive=$(ls "$work"/ogcloud-*.tgz)
 
 api_server=$(api_server_cidrs)
@@ -54,11 +59,7 @@ api_server=$(paste -sd , - <<< "$api_server")
 # OGCLOUD_GRAFANA_HOST serves on the public Gateway (D-0236).
 umask 077
 cat > "$work/install.yaml" <<EOF
-image:
-  registry: ogcloud-local
-  tag: $tag
-  # Only the cluster's own image store has them.
-  pullPolicy: Never
+$images
 ${OGCLOUD_PUBLIC_ORIGIN:+publicOrigin: $OGCLOUD_PUBLIC_ORIGIN}
 minecraft:
   proxyOnlineMode: ${OGCLOUD_PROXY_ONLINE_MODE:-true}

@@ -13,7 +13,10 @@ function found(file: string, pattern: RegExp): string {
 
 /** What `@@NAME@@` stands for in a page, so that no version is typed into a text. */
 const versions: Record<string, string> = {
-  RELEASE: JSON.parse(repositoryFile(".release-please-manifest.json"))["."],
+  // docs.yml names the newest release that is out; elsewhere the repository's own version will do.
+  RELEASE:
+    process.env.OGCLOUD_DOCS_RELEASE ??
+    JSON.parse(repositoryFile(".release-please-manifest.json"))["."],
   K3S: found("testing/images.properties", /^k3s=.*:(v[\d.]+-k3s\d+)$/m).replace(
     "-",
     "+",

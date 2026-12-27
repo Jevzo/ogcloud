@@ -55,6 +55,17 @@ jobs:
       SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
       SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
 
+  # The docs name the newest release that is out, so they follow once this one is.
+  docs:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run docs.yml --ref v2 --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   dry-run:
     if: github.event_name == 'workflow_dispatch'
     # What the publish workflow's jobs ask for, the ones a dry run skips included.

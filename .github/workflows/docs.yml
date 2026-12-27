@@ -7,8 +7,7 @@ on:
     branches: [v2]
     paths: &site
       - docs/**
-      # The versions the pages name.
-      - .release-please-manifest.json
+      # The versions the pages name; for a new release, release.yml starts this once it is out.
       - testing/images.properties
       - gradle/libs.versions.toml
       - images/docker-bake.json
@@ -41,6 +40,13 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: pnpm install --frozen-lockfile
+      # Not the manifest's: a merged release pull request names its version before anybody can install it.
+      - run: |
+          tag=$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName')
+          [[ $tag == v* ]] || { echo "no release is out" >&2; exit 1; }
+          echo "OGCLOUD_DOCS_RELEASE=${tag#v}" >> "$GITHUB_ENV"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: mise run check:docs
       - if: github.ref == 'refs/heads/v2'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

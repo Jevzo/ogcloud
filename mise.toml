@@ -286,14 +286,22 @@ shell = "bash -c"
 run = """
 set -euo pipefail
 chart=deploy/helm/ogcloud
-kubernetes_schemas="https://raw.githubusercontent.com/yannh/kubernetes-json-schema/c416d7b0da0751bd8ebe5be4fa4c8e8274e3bbe2/{{ '{{' }}.NormalizedKubernetesVersion{{ '}}' }}-standalone{{ '{{' }}.StrictSuffix{{ '}}' }}/{{ '{{' }}.ResourceKind{{ '}}' }}{{ '{{' }}.KindSuffix{{ '}}' }}.json"
-crd_schemas="https://raw.githubusercontent.com/datreeio/CRDs-catalog/3b743852b824013b4c6f16fbe7668882adb3e9af/{{ '{{' }}.Group{{ '}}' }}/{{ '{{' }}.ResourceKind{{ '}}' }}_{{ '{{' }}.ResourceAPIVersion{{ '}}' }}.json"
+schemas=build/schemas
+mkdir -p "$schemas"
+{% raw %}
+# One location for each kind, so that no schema is asked for where it is not: kubeconform caches what it finds only, and
+# GitHub refuses a runner that asks too often.
+kubernetes="yannh/kubernetes-json-schema/c416d7b0da0751bd8ebe5be4fa4c8e8274e3bbe2/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}"
+crds="datreeio/CRDs-catalog/3b743852b824013b4c6f16fbe7668882adb3e9af/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}"
+own='"v1" "apps" "batch" "policy" "networking.k8s.io" "rbac.authorization.k8s.io" "scheduling.k8s.io"'
+location="https://raw.githubusercontent.com/{{if eq .Group $own}}$kubernetes{{else}}$crds{{end}}.json"
+{% endraw %}
 for values in "$chart"/ci/*.yaml; do
   echo "== $values"
   helm lint --strict "$chart" -f "$values"
   helm template ogcloud "$chart" --namespace ogcloud -f "$values" \
     | kubeconform -strict -summary -kubernetes-version {{vars.kubernetes}} \
-        -schema-location "$kubernetes_schemas" -schema-location "$crd_schemas"
+        -cache "$schemas" -schema-location "$location"
 done
 # Every chart in platform-deps.yaml with its values and each target's, cached in build/charts (D-0187).
 OGCLOUD_RENDER_PLATFORM_CHARTS=true go -C data-plane test -count=1 -run TestEveryPlatformChartRendersWithItsValues ./deploytest/
