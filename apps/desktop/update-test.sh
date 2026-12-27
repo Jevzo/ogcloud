@@ -12,6 +12,9 @@ work=$(mktemp -d)
 fail() {
   echo "update-test: $*" >&2
   [[ ! -f $log ]] || tail -n 50 "$log" >&2
+  # Whether the app or its installer still runs says how far an update came.
+  running | grep -i ogcloud >&2 || echo "Nothing of the app runs" >&2
+  picture "$packages/screen.png" || echo "There is no picture of the screen" >&2
   exit 1
 }
 
@@ -20,6 +23,8 @@ finish() {
   stop
 }
 
+running() { ps -A -o pid,etime,args; }
+picture() { false; }
 # press: presses "Update", which is the first button in the app's window.
 case $(uname -s) in
   Darwin)
@@ -28,12 +33,8 @@ case $(uname -s) in
     stop() { pkill -x ogcloud-desktop || true; }
     install_package() { tar -xzf "$1" -C "$work"; }
     start() { open "$work/OgCloud.app"; }
-    # Safari's engine leaves buttons out of a plain Tab.
-    press() {
-      osascript -e 'tell application "System Events"' \
-        -e 'set frontmost of process "ogcloud-desktop" to true' \
-        -e 'key code 48 using option down' -e 'delay 1' -e 'key code 49' -e 'end tell'
-    }
+    press() { osascript apps/desktop/press-update.applescript; }
+    picture() { screencapture -x "$1"; }
     ;;
   Linux)
     arch=$([[ $(uname -m) == aarch64 ]] && echo arm64 || echo x64)
@@ -55,10 +56,13 @@ case $(uname -s) in
   *)
     kinds=("windows-$([[ $(rustc -vV) == *"host: aarch64"* ]] && echo arm64 || echo x64).exe")
     log=$LOCALAPPDATA/io.ogwars.cloud.desktop/logs/OgCloud.log
+    running() { tasklist //V; }
     stop() { taskkill //F //IM ogcloud-desktop.exe >/dev/null 2>&1 || true; }
     install_package() { "$1" //S; }
     start() { "$LOCALAPPDATA/OgCloud/ogcloud-desktop.exe" >/dev/null 2>&1 & }
-    press() { powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/press-update.ps1; }
+    script() { powershell -NoProfile -ExecutionPolicy Bypass -File "$@"; }
+    press() { script apps/desktop/press-update.ps1; }
+    picture() { script apps/desktop/picture.ps1 "$(cygpath -w "$1")"; }
     ;;
 esac
 
@@ -108,7 +112,7 @@ for kind in "${kinds[@]}"; do
   says "Version $NEW is there" "$BUTTON_WAIT"
   says "The networks window shows" "$BUTTON_WAIT"
   sleep 2
-  press
+  press || fail "nobody could press \"Update\""
   says "OgCloud $NEW starts" "$UPDATE_WAIT"
   echo "$kind updated itself"
 done

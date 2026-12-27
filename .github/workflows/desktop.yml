@@ -48,6 +48,14 @@ jobs:
           if-no-files-found: error
       - if: inputs.version == ''
         run: ${{ runner.os == 'Linux' && 'xvfb-run' || '' }} apps/desktop/update-test.sh
+      # What the update test saw when it gave up.
+      - if: failure() && inputs.version == ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screen-${{ matrix.runner }}
+          path: build/desktop/screen.png
+          if-no-files-found: ignore
+          retention-days: 7
       - if: inputs.version == ''
         run: ${{ runner.os == 'Linux' && 'xvfb-run' || '' }} apps/desktop/start-test.sh "apps/desktop/src-tauri/target/$TARGET/release/ogcloud-desktop"
         env:
