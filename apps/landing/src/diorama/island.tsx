@@ -99,7 +99,7 @@ function Outline({ slot }: { slot: number }) {
     height: ISLAND_HEIGHT,
   });
   return (
-    <g className="outline">
+    <g className="blueprint">
       <polygon points={left} />
       <polygon points={right} />
       <polygon points={top} />
@@ -117,7 +117,7 @@ function Shadow({ slot }: { slot: number }) {
     depth: ISLAND_SIZE + 0.4,
     height: 0,
   });
-  return <polygon points={top} className="shadow" />;
+  return <polygon points={top} className="island-shadow" />;
 }
 
 function Bridge({ slot }: { slot: number }) {

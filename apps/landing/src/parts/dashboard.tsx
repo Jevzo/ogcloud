@@ -22,7 +22,7 @@ export function Dashboard() {
         <dl className="grid gap-7">
           {(["preview", "team", "game"] as const).map((fact) => (
             <div key={fact}>
-              <dt className="text-xl font-bold">
+              <dt className="text-subhead font-bold">
                 {t(`dashboard.${fact}Title`)}
               </dt>
               <dd className="mt-1 max-w-prose text-text-2">

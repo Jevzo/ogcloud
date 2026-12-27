@@ -1,4 +1,3 @@
-import { createLandingI18n } from "@ogcloud/i18n/landing";
 import mascot from "@ogcloud/ui/mascot.png";
 import {
   createRootRoute,
@@ -11,9 +10,7 @@ import { Foot } from "../parts/foot.tsx";
 import { Head } from "../parts/head.tsx";
 import { siteUrl } from "../site.ts";
 import styles from "../styles.css?url";
-
-const texts = createLandingI18n();
-const t = texts.getFixedT(null, "landing");
+import { t, texts } from "../texts.ts";
 
 export const Route = createRootRoute({
   head: () => ({

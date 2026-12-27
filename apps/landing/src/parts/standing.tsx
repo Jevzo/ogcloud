@@ -30,7 +30,7 @@ export function Standing() {
 function Points({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <h3 className="text-xl font-bold">{title}</h3>
+      <h3 className="text-subhead font-bold">{title}</h3>
       <ul className="mt-2 grid max-w-prose list-disc gap-1.5 pl-5 text-text-2">
         {children}
       </ul>

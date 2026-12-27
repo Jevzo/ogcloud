@@ -44,8 +44,8 @@
       "crashed_one": "A {{group}} server crashed. Its one player walks on to a lobby with room, still connected.",
       "crashed_other": "A {{group}} server crashed. Its {{count}} players walk on to a lobby with room, still connected.",
       "crashedEmpty": "A {{group}} server crashed. Nobody was on it.",
-      "lost_one": "No lobby had room, so {{count}} player lost the connection. That is why you keep two of them.",
-      "lost_other": "No lobby had room, so {{count}} players lost the connection. That is why you keep two of them."
+      "lost_one": "No lobby had room for one of its players, who lost the connection. One more lobby would have caught them.",
+      "lost_other": "No lobby had room for {{count}} of its players, who lost the connection. One more lobby would have caught them."
     }
   },
   "evening": {
@@ -156,11 +156,57 @@
     "label": "More about OgCloud",
     "changelog": "Changelog",
     "licence": "Licence",
+    "imprint": "Imprint",
+    "privacy": "Privacy",
     "note": "OgCloud is not affiliated with Mojang or Microsoft."
   },
   "missing": {
     "title": "This page does not exist",
     "text": "It may have moved.",
     "home": "Go to the first page"
+  },
+  "imprint": {
+    "title": "Imprint",
+    "pageTitle": "OgCloud: imprint",
+    "lead": "Responsible for ogcloud.dev and docs.ogcloud.dev:",
+    "country": "Austria",
+    "email": "Email",
+    "phone": "Phone",
+    "phoneOnRequest": "on request by email",
+    "purposeTitle": "What these sites are for",
+    "purpose": "Both are about OgCloud, software that runs Minecraft networks: what it does, how to install it and how to use it."
+  },
+  "privacy": {
+    "title": "Privacy",
+    "pageTitle": "OgCloud: privacy",
+    "lead": "This is about ogcloud.dev and docs.ogcloud.dev. Neither sets cookies, tracks you, or loads anything from other sites. <imprint>Who is responsible</imprint> for them is in the imprint.",
+    "visit": {
+      "title": "When you open a page",
+      "text": "The server that sends you the page sees your internet address, which page you want, when, and with which browser. ogcloud.dev comes from Cloudflare, docs.ogcloud.dev from GitHub, which keeps visitors' addresses in its logs for security. We keep no logs of our own. Both are companies in the United States and certified under the EU-U.S. Data Privacy Framework; how they treat what they see is in the statements of <cloudflare>Cloudflare</cloudflare> and <github>GitHub</github>."
+    },
+    "reason": {
+      "title": "Why that is allowed",
+      "text": "Without your address no page could reach you, and both companies need it to fend off attacks. That is a legitimate interest under Article 6(1)(f) of the GDPR."
+    },
+    "browser": {
+      "title": "What stays in your browser",
+      "text": "How far you scrolled, until you close the tab, and in the docs whether you chose the light or the dark look. None of it is sent to us."
+    },
+    "mail": {
+      "title": "When you write to us",
+      "text": "We use your address and what you wrote to answer you, and delete both once the matter is settled."
+    },
+    "links": {
+      "title": "Links to other sites",
+      "text": "GitHub and Discord have rules of their own, which apply once you follow a link there."
+    },
+    "networks": {
+      "title": "Networks that run OgCloud",
+      "text": "Whoever runs a network with OgCloud is responsible for its players' data, and OgCloud reports nothing about them to us. <docs>What it stores about people</docs> is in the docs."
+    },
+    "rights": {
+      "title": "Your rights",
+      "text": "You can ask what we know about you, have it corrected, deleted or its use limited, and object to it. Write to <mail>{{email}}</mail>. You can also complain to the <authority>Austrian data protection authority</authority>."
+    }
   }
 }

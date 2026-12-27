@@ -70,7 +70,7 @@ export function Hero() {
         >
           {news}
         </p>
-        <p className="mt-2 text-sm text-text-3">
+        <p className="mt-2 text-note text-text-3">
           {t("network.hint")}{" "}
           {!still && (
             <button

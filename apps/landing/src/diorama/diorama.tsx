@@ -48,8 +48,11 @@ export function Diorama({ network, rules, still, now, onCrash }: DioramaProps) {
     );
   const figures = network.players.map((player) => ({
     key: `player-${player.id}`,
-    walking: isWalking(player),
-    depth: depth(standing(player.place)),
+    walking: isWalking(player) || player.isThorsten,
+    // A name tag is covered by nobody.
+    depth: player.isThorsten
+      ? Number.POSITIVE_INFINITY
+      : depth(standing(player.place)),
     drawing: (
       <Figure
         player={player}
@@ -88,7 +91,7 @@ export function Diorama({ network, rules, still, now, onCrash }: DioramaProps) {
       <ProxyLabel />
       {servers.map((server) => (
         <ServerLabel
-          key={server.id}
+          key={server.slot}
           server={server}
           players={playersOn(network, server.id)}
           most={rules.scaling[server.group].playersPerServer}
@@ -138,27 +141,30 @@ function ServerLabel({ server, players, most, onCrash }: ServerLabelProps) {
   const { t } = useTranslation("landing");
   const { id, slot, state } = server;
   const group = t(`network.groups.${server.group}`);
-  if (state !== "running")
-    return (
-      <span className="site" style={around(slot)}>
-        <span className="tag" data-state={state}>
-          {t(`network.${state}`, { group })}
-        </span>
-      </span>
-    );
+  const running = state === "running";
+  // Still a button while it starts, stops or falls apart, so the keyboard's focus stays where it is.
   return (
     <button
       type="button"
       className="site"
       style={around(slot)}
-      aria-label={t("network.crashServer", { group, players, most })}
-      onClick={() => onCrash(id)}
+      aria-disabled={!running}
+      aria-label={
+        running
+          ? t("network.crashServer", { group, players, most })
+          : t(`network.${state}`, { group })
+      }
+      onClick={() => {
+        if (running) onCrash(id);
+      }}
     >
-      <span className="tag">
+      <span className="tag" data-state={state}>
         <span className="count">
-          {t("network.server", { group, players, most })}
+          {running
+            ? t("network.server", { group, players, most })
+            : t(`network.${state}`, { group })}
         </span>
-        <span className="warning">{t("network.crash")}</span>
+        {running && <span className="warning">{t("network.crash")}</span>}
       </span>
     </button>
   );

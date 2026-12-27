@@ -1,15 +1,6 @@
-import type { ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { installUrl, licenceUrl } from "../site.ts";
-
-/** A link in a sentence of the catalog, which brings its text. */
-function TextLink({ href, children }: { href: string; children?: ReactNode }) {
-  return (
-    <a href={href} className="text-link">
-      {children}
-    </a>
-  );
-}
+import { TextLink } from "./text-link.tsx";
 
 export function Terms() {
   const { t } = useTranslation("landing");

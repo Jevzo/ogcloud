@@ -9,3 +9,12 @@ export const sdkUrl = `${docsUrl}/plugins/set-up/`;
 export const progressUrl = `${sourceUrl}/README.md#progress`;
 export const changelogUrl = `${sourceUrl}/CHANGELOG.md`;
 export const licenceUrl = `${sourceUrl}/LICENSE`;
+export const privacyDocsUrl = `${docsUrl}/run/privacy/`;
+
+/** Who answers for the landing page and the docs. */
+export const publisher = {
+  name: "Jeremias Braun",
+  street: "Salzachweg 43b",
+  town: "5061 Elsbethen",
+  email: "jerry@ogcloud.dev",
+} as const;

@@ -24,7 +24,7 @@ export function Evening() {
     <section className="wide part">
       <h2 className="text-section">{t("evening.title")}</h2>
       <p className="mt-3 max-w-prose text-text-2">{t("evening.lead")}</p>
-      <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-text-2">
+      <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-note text-text-2">
         {GROUPS.map((group) => (
           <li key={group} className="flex items-center gap-2">
             <span className={`evening-key evening-${group}`} />
@@ -36,7 +36,7 @@ export function Evening() {
       <ol className="mt-8 grid gap-x-8 gap-y-7 lg:grid-cols-5">
         {MOMENTS.map(({ id }) => (
           <li key={id}>
-            <h3 className="mb-1 text-xl font-bold">
+            <h3 className="mb-1 text-subhead font-bold">
               {t(`evening.moments.${id}.time`)}
             </h3>
             <p className="max-w-prose text-text-2">
