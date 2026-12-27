@@ -8,6 +8,15 @@ Read from your release upwards. What is new in each release is in the
 
 ## From 2.0.0-alpha.13 or older
 
+- One server no longer builds OgCloud itself. Run the installer with `OGCLOUD_VERSION` where you had `OGCLOUD_TAG`, and once
+  every server and proxy is replaced, delete what you built:
+
+  ```sh
+  k3s ctr -n k8s.io images ls -q | grep '^docker.io/ogcloud-local/' | xargs k3s ctr -n k8s.io images rm
+  docker builder prune --all --force
+  ```
+
+  OgCloud does not need Docker any more.
 - New installs on one server ask for the Minecraft EULA in the setup wizard. The installer accepted it for you before. Existing
   networks keep what they have.
 - The desktop app signs in by itself only to networks newer than 2.0.0-alpha.13. Older ones open in it like in a browser.

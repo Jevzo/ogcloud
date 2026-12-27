@@ -5,11 +5,6 @@ description: From an empty Ubuntu to a running network.
 
 Run everything here as `root` on the server. [What you need](/install/requirements/) lists what kind of machine it should be.
 
-<Callout title="This will get shorter">
-  Today the server builds OgCloud's images itself. A later release installs ready-made ones, and the steps for building go away.
-  Your settings stay as they are.
-</Callout>
-
 ## 1. Close the server
 
 ```sh
@@ -43,31 +38,16 @@ kubectl get nodes
 
 The last command shows your server as `Ready` after a moment.
 
-## 3. Build OgCloud
+## 3. Get OgCloud
 
-You need [Docker](https://docs.docker.com/engine/install/ubuntu/) for this, and mise, which installs every other tool:
+Its programs come ready-made and [signed](/install/verify/). What you get here is the installer, and mise, which fetches the two
+tools it needs:
 
 ```sh
 curl https://mise.run | sh
 echo 'export PATH=$HOME/.local/bin:$PATH' >> ~/.bashrc && source ~/.bashrc
-```
-
-Then get OgCloud and build it. That took a quarter of an hour on 12 cores:
-
-```sh
-export OGCLOUD_TAG=@@RELEASE@@
-git clone -b "v$OGCLOUD_TAG" https://github.com/Jevzo/ogcloud.git /opt/ogcloud
-cd /opt/ogcloud
-mise trust && mise install
-REGISTRY=ogcloud-local VERSION="$OGCLOUD_TAG" mise run images:build
-```
-
-Hand the images to k3s, which takes a few minutes, and free the space they took in Docker:
-
-```sh
-docker images --format '{{.Repository}}:{{.Tag}}' | grep "^ogcloud-local/.*$OGCLOUD_TAG$" > /tmp/ogcloud-images
-xargs docker save < /tmp/ogcloud-images | k3s ctr -n k8s.io images import -
-xargs docker rmi < /tmp/ogcloud-images
+git clone -b v@@RELEASE@@ https://github.com/Jevzo/ogcloud.git /opt/ogcloud
+cd /opt/ogcloud && mise trust
 ```
 
 ## 4. Write your settings [#your-settings]
@@ -126,10 +106,10 @@ The installer hands these to OgCloud's [safe for passwords](/run/secrets/) and l
 
 ```sh
 cd /opt/ogcloud
-OGCLOUD_TAG=@@RELEASE@@ \
+OGCLOUD_VERSION=@@RELEASE@@ \
 OGCLOUD_VALUES=/etc/ogcloud/values.yaml \
 OGCLOUD_SEED_FILES=/etc/ogcloud/secrets.yaml \
-  mise x -- deploy/k3s/install.sh
+  mise x terraform helm -- deploy/k3s/install.sh
 ```
 
 Two more options go in front of the command in the same way:
@@ -152,20 +132,11 @@ Edit `/etc/ogcloud/values.yaml` and run the command from step 5 again, always wi
 
 ## Updating
 
-[Upgrades](/run/upgrades/) says what to do before. The update itself:
+[Upgrades](/run/upgrades/) says what to do before. Then change to the new release, here `<version>`:
 
 ```sh
-export OGCLOUD_TAG=... # the new release
-cd /opt/ogcloud && git fetch --tags && git checkout "v$OGCLOUD_TAG"
-mise install
-REGISTRY=ogcloud-local VERSION="$OGCLOUD_TAG" mise run images:build
+cd /opt/ogcloud && git fetch --tags && git checkout v<version>
 ```
 
-Then import the images as in step 3, and run the command from step 5 with the new release.
-
-Once players are on the new version, delete the old release's images:
-
-```sh
-k3s ctr -n k8s.io images ls -q | grep '^docker.io/ogcloud-local/.*<old release>$' | xargs k3s ctr -n k8s.io images rm
-docker builder prune --force --max-used-space 10GB
-```
+Now run the command from step 5 with `OGCLOUD_VERSION=<version>`. Kubernetes deletes the old release's images by itself when the
+disk gets full.
