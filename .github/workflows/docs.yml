@@ -10,6 +10,8 @@ on:
       # The versions the pages name.
       - .release-please-manifest.json
       - testing/images.properties
+      - gradle/libs.versions.toml
+      - images/docker-bake.json
       # Colours, the mascot and the build itself.
       - packages/tokens/**
       - packages/ui/**/mascot*.png
