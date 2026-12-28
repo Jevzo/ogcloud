@@ -9,7 +9,7 @@ import type {
 import { minecraftColours } from "@ogcloud/ui";
 
 // Stands in for the API's text preview in the screenshots and the demo. The one real parser is contracts/text (D-0202);
-// this one follows docs/site/content/plugins/texts.mdx as far as a picture needs it.
+// this one refuses what `Parser.kt` and `TextField.kt` there refuse, so nobody learns a text their network would not take.
 
 const COLOURS: Readonly<Record<string, string>> = minecraftColours;
 const STYLES = [
@@ -42,8 +42,11 @@ const PLACEHOLDERS: Partial<
   NPC_SUBTITLE: NPC,
 };
 
+const MAX_LENGTH = 2_048;
 const HEX = /^#[0-9a-f]{6}$/i;
-const TOKEN = /\\[<{\\]|<(\/?)([^<>:]*)((?::[^<>:]*)*)>|\{([a-zA-Z]+)\}|./gsu;
+const CONTROL = /[^\P{Cc}\n]/u;
+const TOKEN =
+  /\\[<{\\]|<(\/?)([^<>:]*)((?::[^<>:]*)*)>|\{([a-zA-Z][a-zA-Z0-9_]*)\}|./gsu;
 
 /** Letters that share their colours: one colour, or stops spread over however many there are in the end. */
 interface Paint {
@@ -105,27 +108,27 @@ function opened(
   name: string,
   values: readonly string[],
 ): Open | TextErrorViewCode {
+  if (name === "rainbow")
+    return values.length > 0
+      ? "TAG_ARGUMENTS"
+      : { name, paint: { stops: RAINBOW, letters: 0 } };
+  if (name === "gradient" || name === "color") {
+    const stops = values.map(colourOf).filter((stop) => stop !== undefined);
+    if (stops.length < values.length) return "BAD_COLOUR";
+    if (name === "gradient" && stops.length < 2) return "GRADIENT_STOPS";
+    if (name === "color" && stops.length !== 1) return "COLOUR_COUNT";
+    return { name, paint: { stops, letters: 0 } };
+  }
+  if (values.length > 0) return "UNKNOWN_TAG";
   const style = STYLES.find((candidate) => candidate === name);
   if (style !== undefined) return { name, style };
-  if (name === "rainbow")
-    return { name, paint: { stops: RAINBOW, letters: 0 } };
-  const stops = values.map(colourOf);
-  const known = stops.filter((stop) => stop !== undefined);
-  if (name === "gradient") {
-    if (known.length < stops.length) return "BAD_COLOUR";
-    return known.length < 2
-      ? "GRADIENT_STOPS"
-      : { name, paint: { stops: known, letters: 0 } };
-  }
-  const colour = name === "color" ? known[0] : colourOf(name);
-  if (colour !== undefined)
-    return { name, paint: { stops: [colour], letters: 0 } };
-  return name === "color" || name.startsWith("#")
-    ? "BAD_COLOUR"
-    : "UNKNOWN_TAG";
+  const colour = colourOf(name);
+  return colour === undefined
+    ? "UNKNOWN_TAG"
+    : { name, paint: { stops: [colour], letters: 0 } };
 }
 
-const REASONS: Partial<Record<TextErrorViewCode, string>> = {
+const REASONS: Record<TextErrorViewCode, string> = {
   UNKNOWN_TAG: "There is no such tag",
   BAD_COLOUR: "This is no colour",
   GRADIENT_STOPS: "A gradient needs two colours or more",
@@ -133,6 +136,11 @@ const REASONS: Partial<Record<TextErrorViewCode, string>> = {
   UNMATCHED_CLOSE: "This closes nothing",
   UNKNOWN_PLACEHOLDER: "This text has no such placeholder",
   MISSING_PLACEHOLDER: "The name format needs {name}",
+  COLOUR_COUNT: "This takes one colour",
+  TAG_ARGUMENTS: "This takes nothing after its name",
+  SECTION_SIGN: "§ is a legacy code; write tags instead",
+  CONTROL_CHARACTER: "This character cannot be shown",
+  TOO_LONG: `A text has at most ${MAX_LENGTH} characters`,
 };
 
 const sameLook = (a: TextSpanView, b: TextSpanView) =>
@@ -159,7 +167,7 @@ export function previewOf({
   const letters: Letter[] = [];
   let open: Open[] = [];
   const refuse = (code: TextErrorViewCode, offset: number, length: number) =>
-    errors.push({ code, offset, length, reason: REASONS[code] ?? code });
+    errors.push({ code, offset, length, reason: REASONS[code] });
   const write = (written: string) => {
     const paint = open.findLast((tag) => tag.paint !== undefined)?.paint;
     const styles = new Set(open.flatMap(({ style }) => style ?? []));
@@ -172,6 +180,11 @@ export function previewOf({
     }
   };
 
+  if (text.length > MAX_LENGTH) {
+    refuse("TOO_LONG", MAX_LENGTH, text.length - MAX_LENGTH);
+    return { errors, rendering: null, placeholders };
+  }
+  const used = new Set<string>();
   for (const match of text.matchAll(TOKEN)) {
     const [token, closing, tag, rest = "", placeholder] = match;
     if (tag !== undefined) {
@@ -180,8 +193,9 @@ export function previewOf({
       else if (closing === "/") {
         const at = open.findLastIndex(
           (candidate) =>
-            candidate.name === name ||
-            (name === "color" && candidate.paint?.stops.length === 1),
+            rest === "" &&
+            (candidate.name === name ||
+              (name === "color" && candidate.paint?.stops.length === 1)),
         );
         if (at < 0) refuse("UNMATCHED_CLOSE", match.index, token.length);
         else open = open.slice(0, at);
@@ -191,19 +205,20 @@ export function previewOf({
         else open = [...open, next];
       }
     } else if (placeholder !== undefined) {
-      const value = filled[placeholder];
-      if (value !== undefined) write(value);
-      else if (placeholders.length > 0)
-        refuse("UNKNOWN_PLACEHOLDER", match.index, token.length);
-      else write(token);
+      used.add(placeholder);
+      if (placeholders.includes(placeholder)) write(filled[placeholder] ?? "");
+      else refuse("UNKNOWN_PLACEHOLDER", match.index, token.length);
     } else if (token === "<") refuse("LONE_ANGLE", match.index, token.length);
+    else if (token === "§") refuse("SECTION_SIGN", match.index, token.length);
+    else if (CONTROL.test(token))
+      refuse("CONTROL_CHARACTER", match.index, token.length);
     else
       write(
         token.length > 1 && token.startsWith("\\") ? token.slice(1) : token,
       );
   }
-  if (field === "NAME_FORMAT" && !text.includes("{name}"))
-    refuse("MISSING_PLACEHOLDER", 0, text.length);
+  if (field === "NAME_FORMAT" && text !== "" && !used.has("name"))
+    refuse("MISSING_PLACEHOLDER", text.length, 0);
   if (errors.length > 0) return { errors, rendering: null, placeholders };
 
   const modern = joined(

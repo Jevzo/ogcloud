@@ -19,19 +19,19 @@ const pack = (
 const PACKS: readonly ModrinthPack[] = [
   pack(
     "p1",
-    "Vanilla Perfected",
+    "Vanilla Polished",
     "Vanilla as you remember it, with the rough edges sanded off",
     2_840_000,
   ),
   pack(
     "p2",
-    "Re-Console",
+    "Couch Edition",
     "Brings the look and feel of the console editions to Java",
     1_120_000,
   ),
   pack(
     "p3",
-    "Adrenaline",
+    "Quick Step",
     "Performance mods only, for servers and players alike",
     913_000,
   ),
@@ -64,6 +64,11 @@ const RELEASES: readonly ModrinthRelease[] = [
   },
 ];
 
+/** The name of the pack a release belongs to. */
+export const packNameOf = (releaseId: string): string =>
+  PACKS.find(({ project_id }) => releaseId.startsWith(`${project_id}-`))
+    ?.title ?? "The pack";
+
 /** Modrinth as the pack picker reads it (D-0268): a few packs, each with two releases. */
 export const modrinthHandlers = [
   http.get(`${API}/search`, ({ request }) => {
@@ -73,5 +78,12 @@ export const modrinthHandlers = [
       hits: PACKS.filter(({ title }) => title.toLowerCase().includes(query)),
     });
   }),
-  http.get(`${API}/project/:id/version`, () => HttpResponse.json(RELEASES)),
+  http.get(`${API}/project/:id/version`, ({ params: { id } }) =>
+    HttpResponse.json(
+      RELEASES.map((release) => ({
+        ...release,
+        id: `${String(id)}-${release.id}`,
+      })),
+    ),
+  ),
 ];

@@ -4,10 +4,17 @@ import { knownPlayers, MOCK_NOW } from "../mocks/fixtures.ts";
 export interface Person {
   readonly uuid: string;
   readonly name: string;
+  /** One of the people in the screenshots, whom a visitor may have picked out. */
+  readonly familiar: boolean;
   readonly firstSeenAt: number;
-  readonly connectedAt: number;
+  /** When they last logged in and left, and when they feel like playing again. */
+  connectedAt: number;
+  leftAt: number;
+  backAt: number;
+  /** The proxy they play through; none while they are away. */
+  proxyId: string | null;
   rankId: string;
-  rankExpiresAt: string | null;
+  rankEndsAt: number | null;
 }
 
 const FIRST = [
@@ -56,24 +63,34 @@ function madeUp(index: number): Person {
     uuid: `${UUID_START}${(FIRST_NODE + index * STRIDE).toString(16)}`,
     name: `${FIRST[pair % FIRST.length]}${SECOND[Math.floor(pair / FIRST.length)]}${ending}`,
     firstSeenAt: MOCK_NOW - (1 + ((index * 17) % 300)) * DAY_MS,
+    familiar: false,
     connectedAt: MOCK_NOW - (1 + ((index * 7) % 190)) * MINUTE_MS,
+    leftAt: MOCK_NOW - (1 + ((index * 11) % 120)) * MINUTE_MS,
+    backAt: MOCK_NOW,
+    proxyId: null,
     rankId: vip ? "vip" : "default",
-    rankExpiresAt: vip
-      ? new Date(MOCK_NOW + (2 + (index % 40)) * DAY_MS).toISOString()
-      : null,
+    rankEndsAt: vip ? MOCK_NOW + (2 + (index % 40)) * DAY_MS : null,
   };
 }
 
 /** As many people as asked for: those of the screenshots first, then made-up ones, always the same. */
 export function crowdOf(size: number): Person[] {
-  const familiar = knownPlayers.map((player, index) => ({
-    uuid: player.uuid,
-    name: player.name,
-    firstSeenAt: Date.parse(player.firstSeenAt),
-    connectedAt: MOCK_NOW - (3 + index * 11) * MINUTE_MS,
-    rankId: player.permissionGroupId,
-    rankExpiresAt: player.rankExpiresAt ?? null,
-  }));
+  const familiar = knownPlayers.map(
+    (player, index): Person => ({
+      uuid: player.uuid,
+      name: player.name,
+      familiar: true,
+      firstSeenAt: Date.parse(player.firstSeenAt),
+      connectedAt: MOCK_NOW - (3 + index * 11) * MINUTE_MS,
+      leftAt: MOCK_NOW,
+      backAt: MOCK_NOW,
+      proxyId: null,
+      rankId: player.permissionGroupId,
+      rankEndsAt: player.rankExpiresAt
+        ? Date.parse(player.rankExpiresAt)
+        : null,
+    }),
+  );
   return [
     ...familiar,
     ...Array.from({ length: size - familiar.length }, (_, index) =>

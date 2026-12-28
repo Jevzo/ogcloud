@@ -3,7 +3,10 @@ import type {
   CreateGroupRequest,
   CreatePermissionGroupRequest,
   MaintenanceRequest,
+  ModrinthImportRequest,
+  PromoteRequest,
   RequestServerRequest,
+  RestartRequest,
   SetRankRequest,
   SignInRulesView,
   TextPreviewRequest,
@@ -27,6 +30,8 @@ const ANSWER_MS = 90;
 const PAGE = 50;
 const REFUSED =
   "This is a demo, so nothing happens here. On a network of your own it works.";
+const REFUSED_FILE =
+  "The demo takes no files. On a network of your own it works.";
 
 interface Asked<B> {
   /** What the address names: a server, a group, a player … */
@@ -62,7 +67,9 @@ const ID_NAMES: Readonly<Record<string, string>> = {
 };
 
 const actionOf = (method: string, url: string) => {
-  const name = ID_NAMES[url.split("/")[3] ?? ""] ?? "id";
+  const name = url.includes("/templates")
+    ? "groupId"
+    : (ID_NAMES[url.split("/")[3] ?? ""] ?? "id");
   return `${method.toUpperCase()} ${url.replace(":id", `{${name}}`)}`;
 };
 
@@ -112,7 +119,6 @@ const changes =
 /** The API as the demo has it: reads and the changes it plays along with, and a kind word for everything else. */
 export function handlersOf(network: DemoNetwork) {
   const change = changes(network);
-  const serversOf = (groupId: string) => network.servers(groupId).length;
   let signInRules: SignInRulesView = { requireMinecraftLink: false };
   return [
     reads(api.getMeGetUrl(), () => first.me),
@@ -148,7 +154,9 @@ export function handlersOf(network: DemoNetwork) {
       api.getServerTransferAllUrl(":id"),
       ({ id, body }) => network.transferAll(id, body),
     ),
-    change("post", api.getServerPushTemplateUrl(":id"), () => undefined),
+    change("post", api.getServerPushTemplateUrl(":id"), ({ id }) =>
+      network.pushTemplate(id),
+    ),
     change<ConsoleCommandRequest>(
       "post",
       api.getCommandRunUrl(),
@@ -162,7 +170,27 @@ export function handlersOf(network: DemoNetwork) {
     reads(api.getGroupListUrl(), network.groups),
     reads(api.getGroupDeletedUrl(), network.deletedGroups),
     reads(api.getGroupGetUrl(":id"), ({ id }) => network.group(id)),
-    reads(api.getTemplateListUrl(":id"), ({ id }) => first.templatesOf(id)),
+    reads(api.getTemplateListUrl(":id"), ({ id }) => network.templates(id)),
+    change<PromoteRequest>(
+      "put",
+      api.getTemplatePromoteUrl(":id"),
+      ({ id, body }) => network.promote(id, body.versionId),
+    ),
+    change<ModrinthImportRequest>(
+      "post",
+      api.getImportModrinthUrl(":id"),
+      ({ id, body }) => network.importPack(id, body.versionId),
+    ),
+    ...[
+      api.getTemplateUploadUrl(":id"),
+      api.getImportUploadUrl(":id"),
+      api.getImportServerPackUrl(":id"),
+    ].map((url) =>
+      http.post(`*${url}`, async () => {
+        await delay(ANSWER_MS);
+        return refusalOf(new Refusal(HttpStatus.FORBIDDEN, REFUSED_FILE));
+      }),
+    ),
     change<CreateGroupRequest>("post", api.getGroupCreateUrl(), ({ body }) =>
       network.createGroup(body),
     ),
@@ -183,8 +211,10 @@ export function handlersOf(network: DemoNetwork) {
     change("post", api.getGroupRestoreUrl(":id"), ({ id }) =>
       network.restoreGroup(id),
     ),
-    change("post", api.getGroupRestartUrl(":id"), ({ id }) =>
-      network.startJob("group.restart", { groupId: id }, serversOf(id)),
+    change<RestartRequest>(
+      "post",
+      api.getGroupRestartUrl(":id"),
+      ({ id, body }) => network.restartGroup(id, body.batchSize ?? 1),
     ),
     change("post", api.getCrashLoopResumeUrl(":id"), ({ id }) =>
       network.resumeGroup(id),
@@ -239,15 +269,13 @@ export function handlersOf(network: DemoNetwork) {
         }),
       ({ body }) => ({ maintenance: `${!body.enabled} → ${body.enabled}` }),
     ),
-    change("post", api.getNetworkRestartUrl(), () =>
-      network.startJob("network.restart", {}, network.servers().length),
+    change<RestartRequest>("post", api.getNetworkRestartUrl(), ({ body }) =>
+      network.restartNetwork(body.batchSize ?? 1),
     ),
-    change("post", api.getRuntimeRolloutUrl(":id"), ({ id }) =>
-      network.startJob(
-        "bundle.rollout",
-        { profileId: id },
-        network.servers().filter(({ profileId }) => profileId === id).length,
-      ),
+    change<RestartRequest>(
+      "post",
+      api.getRuntimeRolloutUrl(":id"),
+      ({ id, body }) => network.rollOut(id, body.batchSize ?? 1),
     ),
 
     reads(api.getNpcListUrl(), ({ query }) =>
@@ -297,14 +325,24 @@ export function handlersOf(network: DemoNetwork) {
       return signInRules;
     }),
     reads(api.getUserListUrl(), ({ query }) => page(first.users, query)),
-    reads(api.getUserGetUrl(":id"), ({ id }) => first.userById(id)),
+    reads(api.getUserGetUrl(":id"), ({ id }) => network.user(id)),
     reads(api.getRoleListUrl(), () => first.roles),
     reads(api.getRolePermissionsUrl(), () => first.ALL_PERMISSIONS),
     reads(api.getOauthClientListUrl(), () => first.oauthClients),
 
     http.post<never, TextPreviewRequest>(
       `*${api.getTextPreviewUrl()}`,
-      async ({ request }) => HttpResponse.json(previewOf(await request.json())),
+      async ({ request }) => {
+        const asked = await request.json();
+        const { playersOnline, maxPlayers } = network.overview();
+        const live = {
+          onlinePlayers: playersOnline.toLocaleString("en"),
+          maxPlayers: maxPlayers.toLocaleString("en"),
+        };
+        return HttpResponse.json(
+          previewOf({ ...asked, values: { ...live, ...asked.values } }),
+        );
+      },
     ),
     ...modrinthHandlers,
     http.all("*", async () => {

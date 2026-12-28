@@ -154,10 +154,10 @@ for (const theme of THEMES) {
     const start = page.getByRole("button", { name: "Import modpack" });
     await start.click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByRole("button", { name: /Vanilla Perfected/ }).waitFor();
+    await dialog.getByRole("button", { name: /Vanilla Polished/ }).waitFor();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}import-search-${theme}.png` });
-    await dialog.getByRole("button", { name: /Vanilla Perfected/ }).click();
+    await dialog.getByRole("button", { name: /Vanilla Polished/ }).click();
     await dialog
       .getByRole("combobox", { name: "Release" })
       .getByText("4.1.0+26.3")
@@ -257,7 +257,7 @@ for (const theme of THEMES) {
       .fill("Hk3x9QmZ0tLw7pVb2nRc5sYd8fJg1aE4");
     await page.getByRole("button", { name: "Continue" }).click();
     await page.getByLabel("Username").fill("mira");
-    await page.getByLabel("Email").fill("mira@ogwars.io");
+    await page.getByLabel("Email").fill("mira@ogwars.example");
     await page.screenshot({ path: `${OUT}setup-owner-${theme}.png` });
     await page.goto("/welcome?eulaPending");
     await page.getByRole("checkbox").waitFor();

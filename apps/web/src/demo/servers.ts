@@ -3,58 +3,73 @@ import type {
   ServerView,
   ServerVitalsView,
 } from "@ogcloud/api-client";
-import { servers as firstServers, MOCK_NOW } from "../mocks/fixtures.ts";
+import {
+  groups as firstGroups,
+  servers as firstServers,
+  MOCK_NOW,
+} from "../mocks/fixtures.ts";
 import { MIB } from "../quantity.ts";
 import { crowdOf, type Person } from "./crowd.ts";
 
 /** Much faster than real ones, which take half a minute, so that a visitor sees what their click did. */
 const START_MS = 6_000;
 const STOP_MS = 6_000;
-/** People beyond those on a server, who come and go. */
-const SPARE = 3;
-const SWING = 2;
+const FIRST_GAME_LEFT_MS = 45_000;
 const SWING_MS = 11_000;
 const HEARTBEAT_MS = 3_000;
-const BYPASSING = new Set(["owner", "admin"]);
 
-/** A server and everybody who may be on it, those who are there first. */
+/** A server and who plays on it; a proxy's people are those whose `proxyId` names it. */
 export interface Machine {
   view: ServerView;
   people: Person[];
-  /** How many are there, give or take those who come and go. */
-  players: number;
   /** When it has started, or is gone. */
   changesAt?: number | undefined;
+  /** When its running game is over. */
+  gameEndsAt?: number | undefined;
 }
 
 const iso = (at: number) => new Date(at).toISOString();
 
-export function firstMachines(): Machine[] {
-  const backends = firstServers.filter(
-    ({ groupType }) => groupType !== "PROXY",
-  );
-  const crowd = crowdOf(
-    backends.reduce((sum, { players }) => sum + players + SPARE, 0),
-  );
-  const machines = firstServers.map(
-    (view): Machine => ({
-      view,
-      people: [],
-      players: view.players,
-      changesAt: view.state === "RUNNING" ? undefined : MOCK_NOW + START_MS,
-    }),
-  );
+export const isProxy = ({ view }: Machine) => view.groupType === "PROXY";
+export const isRunning = ({ view }: Machine) => view.state === "RUNNING";
+export const isStarting = ({ view }: Machine) => view.state === "STARTING";
+export const isInGame = ({ view }: Machine) =>
+  view.gameState === "INGAME" || view.gameState === "ENDING";
+
+/** The servers of the screenshots with their players, and `spare` more people who are not online yet. */
+export function firstMachines(spare: number): {
+  machines: Machine[];
+  away: Person[];
+} {
+  let games = 0;
+  const machines = firstServers.map((view): Machine => {
+    const machine: Machine = { view, people: [] };
+    if (view.state !== "RUNNING") machine.changesAt = MOCK_NOW + START_MS;
+    else if (isInGame(machine)) {
+      games += 1;
+      machine.gameEndsAt = MOCK_NOW + games * FIRST_GAME_LEFT_MS;
+    }
+    return machine;
+  });
+  const proxies = machines.filter(isProxy);
+  const backends = machines.filter((machine) => !isProxy(machine));
+  const online = backends.reduce((sum, { view }) => sum + view.players, 0);
+  const crowd = crowdOf(online + spare);
+  const away = crowd.splice(online);
+  crowd.forEach((person, index) => {
+    person.proxyId = proxies[index % proxies.length]?.view.id ?? null;
+  });
   // Round robin, so the people of the screenshots stand on several servers.
-  const open = machines.filter(({ view }) => view.groupType !== "PROXY");
-  let next = 0;
-  while (crowd.length > 0) {
-    const machine = open[next % open.length];
-    if (machine === undefined) break;
-    if (machine.people.length < machine.players + SPARE)
-      machine.people.push(...crowd.splice(0, 1));
-    next += 1;
-  }
-  return machines;
+  while (crowd.length > 0)
+    for (const { people, view } of backends)
+      if (people.length < view.players) people.push(...crowd.splice(0, 1));
+  // Only who may pass maintenance can be on a server that is in it.
+  for (const { settings, id } of firstGroups)
+    if (settings.maintenance)
+      for (const { people, view } of backends)
+        if (view.groupId === id)
+          for (const person of people) person.rankId = "admin";
+  return { machines, away };
 }
 
 let made = 0;
@@ -64,7 +79,6 @@ export function startMachine(group: GroupView, now: number): Machine {
   const tail = (0xa40000 + made * 0x1b3d).toString(16).padStart(6, "0");
   return {
     people: [],
-    players: 0,
     changesAt: now + START_MS,
     view: {
       id: `0195b1d2-7c4e-7a10-9f3e-2b8d4c${tail}`,
@@ -100,28 +114,6 @@ export function markRunning(machine: Machine, now: number): void {
   };
 }
 
-export const isUp = ({ view }: Machine) =>
-  view.state === "RUNNING" || view.state === "DRAINING";
-
-export const isRunning = ({ view }: Machine) => view.state === "RUNNING";
-
-/** Who is on a server now: a few come and go all the time. In maintenance only those who may pass stay. */
-export function peopleOn(
-  machine: Machine,
-  now: number,
-  closed: boolean,
-): Person[] {
-  if (!isUp(machine)) return [];
-  const { people, players, view } = machine;
-  const steady = players === 0 || players >= view.maxPlayers;
-  const phase = Number.parseInt(view.id.slice(-2), 16);
-  const swing = steady
-    ? 0
-    : Math.round(SWING * Math.sin(now / SWING_MS + phase));
-  const there = people.slice(0, Math.max(0, players + swing));
-  return closed ? there.filter(({ rankId }) => BYPASSING.has(rankId)) : there;
-}
-
 /** Ticks and memory of a server at this moment; each has a temper of its own, taken from its id. */
 function vitalsAt(view: ServerView, now: number): ServerVitalsView {
   const temper = Number.parseInt(view.id.slice(-2), 16);
@@ -143,7 +135,7 @@ export function viewAt(
   players: number,
   now: number,
 ): ServerView {
-  if (view.state !== "RUNNING" && view.state !== "DRAINING") return view;
+  if (view.state === "STARTING") return view;
   return {
     ...view,
     players,

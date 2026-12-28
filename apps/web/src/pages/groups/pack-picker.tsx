@@ -13,6 +13,7 @@ import { FileArchive, Package } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TYPING_PAUSE_MS, useDebounced } from "../../debounce.ts";
+import { demoMode } from "../../demo/mode.ts";
 import { loadFailure } from "../../errors.ts";
 import { useFormat } from "../../format.ts";
 import { LoadFailed } from "../../load-failed.tsx";
@@ -126,7 +127,11 @@ function ModrinthPicker({
       <CheckedField
         name="pack"
         label={t("templates.import.search")}
-        hint={t("templates.import.searchHint", { profile: profile.id })}
+        hint={
+          demoMode
+            ? t("demo.packs")
+            : t("templates.import.searchHint", { profile: profile.id })
+        }
       >
         {(control) => (
           <Input

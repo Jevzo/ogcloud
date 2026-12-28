@@ -7,6 +7,7 @@ import type {
   GroupView,
   JobView,
   LoadHistoryView,
+  LoadPointView,
   NetworkSettingsFields,
   NetworkSettingsView,
   NpcSettings,
@@ -21,31 +22,31 @@ import type {
   SearchResult,
   ServerView,
   SetRankRequest,
+  TemplateVersionView,
   TransferRequest,
+  UserView,
 } from "@ogcloud/api-client";
 import { HttpStatus } from "../http.ts";
 import * as first from "../mocks/fixtures.ts";
 import { settingsWithIcon } from "../mocks/icon.ts";
+import { packNameOf } from "../mocks/modrinth.ts";
 import type { Person } from "./crowd.ts";
 import { Refusal } from "./refusal.ts";
-import {
-  firstMachines,
-  isRunning,
-  isUp,
-  type Machine,
-  markRunning,
-  peopleOn,
-  startMachine,
-  stopMachine,
-  viewAt,
-} from "./servers.ts";
+import { isRunning, isStarting, type Machine, viewAt } from "./servers.ts";
+import { World } from "./world.ts";
 
-const SCALE_EVERY_MS = 3_000;
-const JOB_STEP_MS = 4_000;
-/** How many players a new server draws from a crowded one, each time the demo looks. */
-const DRAWN = 2;
+const MINUTE_MS = 60_000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
+/** One batch of a restart or rollout after the other. */
+const BATCH_MS = 3_000;
+const PACK_FILES = 94;
+const FILES_A_SECOND = 8;
+/** Versions a group keeps beside the active one (D-0043). */
+const KEPT_VERSIONS = 3;
+const SAVED_BYTES = 187_400_000;
 const RECENT = 10;
 const FOUND = 5;
+const BYPASS = "ogcloud.maintenance.bypass";
 const DURATION_PARTS = /(\d+)([YMwdhms])/g;
 const SECONDS: Readonly<Record<string, number>> = {
   Y: 31_536_000,
@@ -57,19 +58,29 @@ const SECONDS: Readonly<Record<string, number>> = {
   s: 1,
 };
 
-const DONE: Readonly<Record<string, string>> = {
-  "group.delete": "The group is deleted, it can be restored for 7 days",
-};
-const REPLACED = "Every server was replaced";
-
 const iso = (at: number) => new Date(at).toISOString();
+
+const activeOnly = (version: TemplateVersionView, activeId: string) => ({
+  ...version,
+  active: version.id === activeId,
+});
+
+/** Whether a permission node of a rank covers `wanted`, wildcards included (D-0326). */
+function grants(node: string, wanted: string): boolean {
+  const own = node.toLowerCase();
+  return (
+    own === "*" ||
+    own === wanted ||
+    (own.endsWith(".*") && wanted.startsWith(own.slice(0, -1)))
+  );
+}
 
 function gone(what: string): never {
   throw new Refusal(HttpStatus.NOT_FOUND, `There is no such ${what}`);
 }
 
-function taken(id: string): never {
-  throw new Refusal(HttpStatus.CONFLICT, `"${id}" exists already`);
+function taken(what: string, id: string): never {
+  throw new Refusal(HttpStatus.CONFLICT, `${what} ${id} already exists`);
 }
 
 /** Puts the new one in the old one's place. */
@@ -84,6 +95,9 @@ function without<T extends { id: string }>(list: T[], id: string): void {
   if (index >= 0) list.splice(index, 1);
 }
 
+/** How a job stands now. */
+type Progress = (now: number, job: JobView) => Partial<JobView>;
+
 /**
  * The network of the public demo: it starts as the one in the screenshots and changes with what a visitor does, until
  * they load the page again. Time moves on whenever it is read, so nothing runs while nobody looks.
@@ -97,46 +111,53 @@ export class DemoNetwork {
   readonly #audit = structuredClone(first.auditEntries);
   readonly #scaling = structuredClone(first.overview.recentScaling);
   readonly #paused = new Set(["skywars"]);
-  readonly #machines = firstMachines();
-  readonly #away: Person[] = [];
-  readonly #jobs: { job: JobView; since: number }[];
+  readonly #templates = new Map(
+    [...first.groups, ...first.deletedGroups.map(({ group }) => group)].map(
+      ({ id }) => [id, first.templatesOf(id)],
+    ),
+  );
+  // One that is still running in the screenshots would never end here.
+  readonly #jobs = first.jobs.filter(({ state }) => state !== "RUNNING");
+  readonly #running = new Map<string, Progress>();
+  readonly #replacing = new Map<string, readonly string[]>();
+  readonly #world: World;
+  readonly #start: OverviewView;
+  readonly #samples: { at: number; overview: OverviewView }[] = [];
   #settings = settingsWithIcon;
-  #scaledAt = 0;
   #made = 0;
 
   constructor(now: () => number) {
     this.#now = now;
-    // An import that never ends would look broken; the other jobs go on by themselves.
-    this.#jobs = first.jobs
-      .filter(
-        ({ kind, state }) => kind !== "template.import" || state !== "RUNNING",
-      )
-      .map((job) => ({ job, since: now() }));
+    this.#world = new World(
+      {
+        groups: () => this.#groups,
+        defaultGroupId: () => this.#settings.settings.defaultGroupId,
+        closed: () => this.#settings.settings.maintenance,
+        mayPass: ({ rankId }) => this.#mayPass(rankId),
+        paused: (groupId) => this.#paused.has(groupId),
+        rolling: (groupId) =>
+          [...this.#replacing.values()].some((ids) => ids.includes(groupId)),
+        scaled: (decision, at) =>
+          this.#scaling.unshift({
+            ...decision,
+            id: this.#id("0"),
+            occurredAt: iso(at),
+          }),
+      },
+      now(),
+    );
+    this.#start = this.#overviewAt(now());
   }
 
   // What the pages read.
 
   servers(groupId?: string | null, state?: string | null): ServerView[] {
     const now = this.#settle();
-    const online = this.#online(now);
-    const proxies = this.#machines.filter(
-      (machine) => machine.view.groupType === "PROXY" && isRunning(machine),
+    return this.#serversAt(now).filter(
+      (server) =>
+        (!groupId || server.groupId === groupId) &&
+        (!state || server.state === state),
     );
-    return this.#machines
-      .map((machine) => {
-        const share = proxies.indexOf(machine);
-        const players =
-          machine.view.groupType === "PROXY"
-            ? Math.floor((online + share) / Math.max(1, proxies.length)) *
-              (share < 0 ? 0 : 1)
-            : peopleOn(machine, now, this.#closed(machine)).length;
-        return viewAt(machine, players, now);
-      })
-      .filter(
-        (server) =>
-          (!groupId || server.groupId === groupId) &&
-          (!state || server.state === state),
-      );
   }
 
   server(id: string): ServerView {
@@ -144,54 +165,35 @@ export class DemoNetwork {
   }
 
   overview(): OverviewView {
-    const servers = this.servers();
-    const groups = this.#groups.map((group): GroupOverview => {
-      const own = servers.filter(({ groupId }) => groupId === group.id);
-      const running = own.filter(({ state }) => state === "RUNNING");
-      return {
-        id: group.id,
-        type: group.type,
-        maintenance: group.settings.maintenance,
-        crashLoopPaused: this.#paused.has(group.id),
-        saveFailed: false,
-        running: running.length,
-        pending: own.filter(({ state }) => state === "STARTING").length,
-        players: own.reduce((sum, { players }) => sum + players, 0),
-        capacity: running.length * group.settings.scaling.playersPerServer,
-      };
-    });
-    const byState: Record<string, number> = {};
-    for (const { state } of servers) byState[state] = (byState[state] ?? 0) + 1;
-    return {
-      ...first.overview,
-      playersOnline: this.#online(this.#now()),
-      maxPlayers: this.#settings.settings.maxPlayers,
-      maintenance: this.#settings.settings.maintenance,
-      serversByState: byState,
-      groups,
-      recentScaling: this.#scaling.slice(0, RECENT),
-    };
+    return this.#overviewAt(this.#settle());
   }
 
-  /** The day before, for the whole network or a group's share of it, which ends with what is there now. */
+  /** A made-up day that ends when the visitor came, then what really happened since. */
   history(groupId?: string | null): LoadHistoryView {
-    const { groups, playersOnline } = this.overview();
-    const group = groups.find(({ id }) => id === groupId);
-    const players = group?.players ?? playersOnline;
-    const running =
-      group?.running ?? groups.reduce((sum, { running: own }) => sum + own, 0);
-    const { points } = first.loadHistory();
-    const last = points.at(-1);
-    if (last === undefined) return { points };
+    const now = this.#settle();
+    const point = (overview: OverviewView, at: number): LoadPointView => ({
+      at: iso(at),
+      ...loadOf(overview, groupId),
+    });
+    const [start, whole] = [loadOf(this.#start, groupId), loadOf(this.#start)];
+    const before = first
+      .loadHistory()
+      .points.slice(0, -1)
+      .filter(({ at }) => Date.parse(at) >= now - DAY_MS)
+      .map(({ at, players, running }) => ({
+        at,
+        players: Math.round((players * start.players) / whole.players),
+        running: Math.max(
+          Math.min(start.running, 1),
+          Math.round((running * start.running) / whole.running),
+        ),
+      }));
     return {
-      points: points.map((point) => {
-        const share = point === last ? 1 : point.players / last.players;
-        return {
-          at: point.at,
-          players: Math.round(players * share),
-          running: Math.max(Math.min(running, 1), Math.round(running * share)),
-        };
-      }),
+      points: [
+        ...before,
+        ...this.#samples.map(({ at, overview }) => point(overview, at)),
+        point(this.#overviewAt(now), now),
+      ],
     };
   }
 
@@ -208,11 +210,13 @@ export class DemoNetwork {
 
   players(name?: string | null): PlayerView[] {
     const start = name?.toLowerCase() ?? "";
-    const now = this.#now();
+    const now = this.#settle();
     const sessions = new Map(
       this.#present().map(({ uuid, session }) => [uuid, session]),
     );
-    return this.#everybody()
+    return this.#world
+      .everybody()
+      .sort((a, b) => a.uuid.localeCompare(b.uuid))
       .filter((person) => person.name.toLowerCase().startsWith(start))
       .map((person) => {
         const session = sessions.get(person.uuid) ?? null;
@@ -220,9 +224,10 @@ export class DemoNetwork {
           uuid: person.uuid,
           name: person.name,
           permissionGroupId: person.rankId,
-          rankExpiresAt: person.rankExpiresAt,
+          rankExpiresAt:
+            person.rankEndsAt === null ? null : iso(person.rankEndsAt),
           firstSeenAt: iso(person.firstSeenAt),
-          lastSeenAt: iso(session === null ? person.connectedAt : now),
+          lastSeenAt: iso(session === null ? person.leftAt : now),
           session,
         };
       });
@@ -277,22 +282,18 @@ export class DemoNetwork {
     return this.#ranks.find((rank) => rank.id === id) ?? gone("rank");
   }
 
+  user(id: string): UserView {
+    return first.users.find((user) => user.id === id) ?? gone("user");
+  }
+
+  templates(groupId: string): TemplateVersionView[] {
+    this.#settle();
+    return this.#templates.get(groupId) ?? [];
+  }
+
   jobs(): JobView[] {
-    const now = this.#now();
-    return this.#jobs.map(({ job, since }) => {
-      if (job.state !== "RUNNING") return job;
-      const steps =
-        job.completedSteps + Math.floor((now - since) / JOB_STEP_MS);
-      if (steps < job.totalSteps) return { ...job, completedSteps: steps };
-      const left = job.totalSteps - job.completedSteps;
-      return {
-        ...job,
-        state: "SUCCEEDED",
-        completedSteps: job.totalSteps,
-        message: DONE[job.kind] ?? REPLACED,
-        finishedAt: iso(since + left * JOB_STEP_MS),
-      };
-    });
+    this.#settle();
+    return this.#jobs;
   }
 
   // What a visitor changes.
@@ -312,46 +313,36 @@ export class DemoNetwork {
   requestServer(groupId: string): string {
     const now = this.#settle();
     const group = this.group(groupId);
-    const own = this.#machines.filter(({ view }) => view.groupId === groupId);
-    if (own.length >= group.settings.scaling.maxInstances)
+    const own = this.#machines(groupId).length;
+    if (own >= group.settings.scaling.maxInstances)
       throw new Refusal(
         HttpStatus.CONFLICT,
         `${groupId} already has all the servers it may have (${group.settings.scaling.maxInstances})`,
       );
-    const machine = startMachine(group, now);
-    this.#machines.push(machine);
-    return machine.view.id;
+    return this.#world.start(group, now);
   }
 
   stopServer(id: string): void {
-    const now = this.#settle();
-    const machine = this.#machine(id);
-    if (isUp(machine)) stopMachine(machine, now);
-    else this.#remove(machine);
+    this.#world.stop(this.#machine(id), this.#settle());
   }
 
   killServer(id: string): void {
-    this.#settle();
-    this.#remove(this.#machine(id));
+    this.#world.kill(this.#machine(id), this.#settle());
   }
 
-  /** Moves everybody on a server, or disconnects them when no target is named. */
+  /** Moves everybody on a server or behind a proxy, or disconnects them when no target is named. */
   transferAll(id: string, target: TransferRequest): void {
     const now = this.#settle();
-    const machine = this.#machine(id);
-    const leaving = peopleOn(machine, now, false);
-    this.#move(machine, leaving, target);
+    for (const person of [...this.#world.peopleOn(this.#machine(id))])
+      this.#transfer(person, target, now);
   }
 
   transfer(uuid: string, target: TransferRequest): void {
-    this.#settle();
-    for (const machine of this.#machines) {
-      const person = machine.people.find((somebody) => somebody.uuid === uuid);
-      if (person === undefined) continue;
-      this.#move(machine, [person], target);
-      return;
-    }
-    gone("player");
+    const now = this.#settle();
+    const found = this.#world
+      .online()
+      .find(({ person }) => person.uuid === uuid);
+    this.#transfer(found?.person ?? gone("player"), target, now);
   }
 
   setRank(
@@ -359,7 +350,7 @@ export class DemoNetwork {
     { permissionGroupId, duration }: SetRankRequest,
   ): RankView {
     const person =
-      this.#everybody().find((somebody) => somebody.uuid === uuid) ??
+      this.#world.everybody().find((somebody) => somebody.uuid === uuid) ??
       gone("player");
     this.rank(permissionGroupId);
     const seconds = [...duration.matchAll(DURATION_PARTS)].reduce(
@@ -368,13 +359,20 @@ export class DemoNetwork {
       0,
     );
     person.rankId = permissionGroupId;
-    person.rankExpiresAt =
-      seconds === 0 ? null : iso(this.#now() + seconds * 1_000);
-    return { permissionGroupId, expiresAt: person.rankExpiresAt };
+    person.rankEndsAt = seconds === 0 ? null : this.#now() + seconds * 1_000;
+    return {
+      permissionGroupId,
+      expiresAt: person.rankEndsAt === null ? null : iso(person.rankEndsAt),
+    };
   }
 
   createGroup({ id, type, settings }: CreateGroupRequest): GroupView {
-    if (this.#groups.some((group) => group.id === id)) taken(id);
+    if (this.#groups.some((group) => group.id === id)) taken("Group", id);
+    if (this.#deleted.some(({ group }) => group.id === id))
+      throw new Refusal(
+        HttpStatus.CONFLICT,
+        `Group ${id} awaits its purge; restore it instead`,
+      );
     const group = {
       id,
       type,
@@ -388,13 +386,14 @@ export class DemoNetwork {
 
   updateGroup(id: string, settings: GroupSettings): GroupView {
     const group = this.group(id);
-    this.#emptyWhenClosed(group, settings.maintenance);
-    return replace(this.#groups, {
+    const changed = replace(this.#groups, {
       ...group,
       settings,
       runtime: runtimeOf(settings),
       version: group.version + 1,
     });
+    this.#world.clear(this.#now());
+    return changed;
   }
 
   setMaintenance(id: string, maintenance: boolean): GroupView {
@@ -409,11 +408,20 @@ export class DemoNetwork {
         HttpStatus.CONFLICT,
         `${id} is where players join; choose another default group first`,
       );
-    for (const machine of this.#machines)
-      if (machine.view.groupId === id) stopMachine(machine, now);
+    const servers = this.#machines(id);
+    for (const machine of servers) this.#world.stop(machine, now);
     without(this.#groups, id);
     this.#deleted.unshift({ group, deletedAt: iso(now) });
-    return this.startJob("group.delete", { groupId: id }, 1);
+    return this.#startJob(
+      "group.delete",
+      { groupId: id },
+      servers.length,
+      "Waiting for its servers to stop",
+      this.#untilGone(
+        servers,
+        "The group is deleted, it can be restored for 7 days",
+      ),
+    );
   }
 
   restoreGroup(id: string): GroupView {
@@ -434,6 +442,7 @@ export class DemoNetwork {
       settings,
       version: this.#settings.version + 1,
     };
+    this.#world.clear(this.#now());
     return this.#settings;
   }
 
@@ -456,9 +465,12 @@ export class DemoNetwork {
     id: string,
     settings: PermissionGroupSettings,
   ): PermissionGroupView {
-    if (this.#ranks.some((rank) => rank.id === id)) taken(id);
-    this.#ranks.push({ id, settings, version: 0 });
-    return this.updateRank(id, settings);
+    if (this.#ranks.some((rank) => rank.id === id))
+      taken("Permission group", id);
+    this.#onlyDefault(id, settings);
+    const rank = { id, settings, version: 0 };
+    this.#ranks.push(rank);
+    return rank;
   }
 
   updateRank(
@@ -466,228 +478,337 @@ export class DemoNetwork {
     settings: PermissionGroupSettings,
   ): PermissionGroupView {
     const { version } = this.rank(id);
-    if (settings.defaultGroup)
-      for (const other of [...this.#ranks])
-        if (other.id !== id && other.settings.defaultGroup)
-          replace(this.#ranks, {
-            ...other,
-            settings: { ...other.settings, defaultGroup: false },
-          });
+    this.#onlyDefault(id, settings);
     return replace(this.#ranks, { id, settings, version: version + 1 });
   }
 
   deleteRank(id: string): void {
-    const fallback = this.#ranks.find(({ settings }) => settings.defaultGroup);
-    if (fallback === undefined || this.rank(id) === fallback)
+    if (this.rank(id) === this.#defaultRank())
       throw new Refusal(
         HttpStatus.CONFLICT,
         "The default group cannot be deleted",
       );
-    for (const person of this.#everybody())
-      if (person.rankId === id) {
-        person.rankId = fallback.id;
-        person.rankExpiresAt = null;
-      }
+    for (const person of this.#world.everybody())
+      if (person.rankId === id) this.#toDefaultRank(person);
     without(this.#ranks, id);
   }
 
-  startJob(
+  restartGroup(id: string, batch: number): JobView {
+    return this.#roll(
+      "group.restart",
+      { groupId: id },
+      batch,
+      (machine) => machine.view.groupId === this.group(id).id,
+    );
+  }
+
+  restartNetwork(batch: number): JobView {
+    return this.#roll("network.restart", {}, batch, () => true);
+  }
+
+  rollOut(profileId: string, batch: number): JobView {
+    return this.#roll(
+      "bundle.rollout",
+      { profileId },
+      batch,
+      ({ view }) => view.profileId === profileId,
+    );
+  }
+
+  /** Saves a server's files as a new version, which a static group uses at once (D-0042). */
+  pushTemplate(serverId: string): void {
+    const { groupId, groupType } = this.#machine(serverId).view;
+    this.#addTemplate(groupId, this.#id("e"), "PUSH", groupType === "STATIC");
+  }
+
+  promote(groupId: string, versionId: string): TemplateVersionView {
+    const versions = this.templates(groupId).map((version) =>
+      activeOnly(version, versionId),
+    );
+    this.#templates.set(groupId, versions);
+    return versions.find(({ active }) => active) ?? gone("template version");
+  }
+
+  /** The import of a made-up pack, which ends as a version of the group like a real one. */
+  importPack(groupId: string, releaseId: string): JobView {
+    this.group(groupId);
+    return this.#startJob(
+      "template.import",
+      { groupId, packFormat: "MODRINTH" },
+      PACK_FILES,
+      "Reading the pack",
+      (now, job) => {
+        const files = Math.floor(
+          ((now - Date.parse(job.createdAt)) / 1_000) * FILES_A_SECOND,
+        );
+        if (files < PACK_FILES)
+          return {
+            completedSteps: files,
+            message: `Adding file ${files + 1} of ${PACK_FILES}`,
+          };
+        this.#addTemplate(groupId, job.id, "IMPORT", false);
+        return done(
+          job,
+          now,
+          `${packNameOf(releaseId)}: ${PACK_FILES} files imported, make it active to use it`,
+        );
+      },
+    );
+  }
+
+  // How it all hangs together.
+
+  #settle(): number {
+    const now = this.#now();
+    this.#world.settle(now);
+    for (const [id, progress] of [...this.#running]) {
+      const job = this.#jobs.find((candidate) => candidate.id === id);
+      if (job === undefined) continue;
+      const next = replace(this.#jobs, { ...job, ...progress(now, job) });
+      if (next.state !== "RUNNING") {
+        this.#running.delete(id);
+        this.#replacing.delete(id);
+      }
+    }
+    for (const person of this.#world.everybody())
+      if (person.rankEndsAt !== null && person.rankEndsAt <= now)
+        this.#toDefaultRank(person);
+    if (now - (this.#samples.at(-1)?.at ?? now - MINUTE_MS) >= MINUTE_MS) {
+      this.#samples.push({ at: now, overview: this.#overviewAt(now) });
+      if (this.#samples.length * MINUTE_MS > DAY_MS) this.#samples.shift();
+    }
+    return now;
+  }
+
+  #serversAt(now: number): ServerView[] {
+    return this.#world
+      .machines()
+      .map((machine) =>
+        viewAt(machine, this.#world.peopleOn(machine).length, now),
+      );
+  }
+
+  #overviewAt(now: number): OverviewView {
+    const servers = this.#serversAt(now);
+    const groups = this.#groups.map((group): GroupOverview => {
+      const own = servers.filter(({ groupId }) => groupId === group.id);
+      const running = own.filter(({ state }) => state === "RUNNING");
+      return {
+        id: group.id,
+        type: group.type,
+        maintenance: group.settings.maintenance,
+        crashLoopPaused: this.#paused.has(group.id),
+        saveFailed: false,
+        running: running.length,
+        pending: own.filter(({ state }) => state === "STARTING").length,
+        players: own.reduce((sum, { players }) => sum + players, 0),
+        capacity: running.length * group.settings.scaling.playersPerServer,
+      };
+    });
+    const byState: Record<string, number> = {};
+    for (const { state } of servers) byState[state] = (byState[state] ?? 0) + 1;
+    return {
+      ...first.overview,
+      playersOnline: this.#world.online().length,
+      maxPlayers: this.#settings.settings.maxPlayers,
+      maintenance: this.#settings.settings.maintenance,
+      serversByState: byState,
+      groups,
+      recentScaling: this.#scaling.slice(0, RECENT),
+    };
+  }
+
+  #present(): OnlinePlayerView[] {
+    this.#settle();
+    return this.#world
+      .online()
+      .map(({ person, machine }) => ({
+        uuid: person.uuid,
+        name: person.name,
+        session: {
+          proxyId: person.proxyId ?? "",
+          serverId: machine.view.id,
+          permissionGroupId: person.rankId,
+          connectedAt: iso(person.connectedAt),
+        },
+      }))
+      .sort((a, b) => a.uuid.localeCompare(b.uuid));
+  }
+
+  #machines(groupId: string): Machine[] {
+    return this.#world
+      .machines()
+      .filter(({ view }) => view.groupId === groupId);
+  }
+
+  #machine(id: string): Machine {
+    return (
+      this.#world.machines().find(({ view }) => view.id === id) ??
+      gone("server")
+    );
+  }
+
+  #transfer(person: Person, target: TransferRequest, now: number): void {
+    const { serverId, groupId } = target;
+    if (serverId) this.#world.move(person, { serverId });
+    else if (groupId) this.#world.move(person, { groupId });
+    else this.#world.kick(person, now);
+  }
+
+  #mayPass(rankId: string): boolean {
+    const rank = this.#ranks.find(({ id }) => id === rankId);
+    return Object.keys(rank?.settings.permissions ?? {}).some((node) =>
+      grants(node, BYPASS),
+    );
+  }
+
+  #defaultRank(): PermissionGroupView {
+    return (
+      this.#ranks.find(({ settings }) => settings.defaultGroup) ?? gone("rank")
+    );
+  }
+
+  #toDefaultRank(person: Person): void {
+    person.rankId = this.#defaultRank().id;
+    person.rankEndsAt = null;
+  }
+
+  /** A rank that becomes the default one takes that from the others. */
+  #onlyDefault(id: string, { defaultGroup }: PermissionGroupSettings): void {
+    if (!defaultGroup) return;
+    for (const other of [...this.#ranks])
+      if (other.id !== id && other.settings.defaultGroup)
+        replace(this.#ranks, {
+          ...other,
+          settings: { ...other.settings, defaultGroup: false },
+        });
+  }
+
+  #addTemplate(
+    groupId: string,
+    id: string,
+    source: TemplateVersionView["source"],
+    active: boolean,
+  ): void {
+    const version = {
+      ...first.templateVersion(groupId, id.slice(-4), SAVED_BYTES, source),
+      id,
+      createdAt: iso(this.#now()),
+    };
+    const versions = [version, ...(this.#templates.get(groupId) ?? [])].map(
+      (each) => (active ? activeOnly(each, id) : each),
+    );
+    this.#templates.set(
+      groupId,
+      versions.filter((each, index) => each.active || index <= KEPT_VERSIONS),
+    );
+  }
+
+  #startJob(
     kind: string,
     payload: Record<string, string>,
     totalSteps: number,
+    message: string,
+    progress: Progress,
   ): JobView {
-    const now = this.#now();
+    const at = iso(this.#now());
     const job: JobView = {
       id: this.#id("c"),
       kind,
       state: "RUNNING",
       payload,
       completedSteps: 0,
-      totalSteps: Math.max(1, totalSteps),
-      message: "Replacing the first servers",
+      totalSteps,
+      message,
       createdBy: "user:mira",
-      createdAt: iso(now),
-      startedAt: iso(now),
+      createdAt: at,
+      startedAt: at,
       finishedAt: null,
     };
-    this.#jobs.unshift({ job, since: now });
+    this.#jobs.unshift(job);
+    this.#running.set(job.id, progress);
     return job;
   }
 
-  // How time moves on.
-
-  #settle(): number {
-    const now = this.#now();
-    for (const machine of [...this.#machines]) {
-      if (machine.changesAt === undefined || machine.changesAt > now) continue;
-      if (machine.view.state === "STARTING") markRunning(machine, now);
-      else this.#remove(machine);
-    }
-    if (now - this.#scaledAt >= SCALE_EVERY_MS) {
-      this.#scaledAt = now;
-      for (const group of this.#groups) this.#scale(group, now);
-    }
-    return now;
+  #untilGone(servers: readonly Machine[], message: string): Progress {
+    return (now, job) => {
+      const left = servers.filter((server) =>
+        this.#world.machines().includes(server),
+      ).length;
+      return left === 0
+        ? done(job, now, message)
+        : { completedSteps: servers.length - left };
+    };
   }
 
-  /** Keeps a group at its fewest servers, one more at a time, and lets a new server draw players from a crowded one. */
-  #scale(group: GroupView, now: number): void {
-    const { scaling, maintenance } = group.settings;
-    if (
-      maintenance ||
-      this.#settings.settings.maintenance ||
-      this.#paused.has(group.id)
-    )
-      return;
-    const own = this.#machines.filter(({ view }) => view.groupId === group.id);
-    const staying = own.filter(({ view }) => view.state !== "DRAINING");
-    if (staying.length < Math.min(scaling.minOnline, scaling.maxInstances)) {
-      const machine = startMachine(group, now);
-      this.#machines.push(machine);
-      this.#scaling.unshift({
-        id: this.#id("0"),
-        occurredAt: iso(now),
-        groupId: group.id,
-        action: "START",
-        serverId: machine.view.id,
-        reason: group.type === "STATIC" ? "STATIC" : "MIN_ONLINE",
-      });
-    }
-    if (group.type !== "DYNAMIC") return;
-    const byPlayers = staying
-      .filter(isRunning)
-      .sort((a, b) => a.players - b.players);
-    const [quiet, crowded] = [byPlayers[0], byPlayers.at(-1)];
-    if (
-      quiet !== undefined &&
-      crowded !== undefined &&
-      quiet.players < crowded.players / 2
-    )
-      this.#put(this.#take(crowded, crowded.people.slice(0, DRAWN)), quiet);
-  }
-
-  #machine(id: string): Machine {
-    return this.#machines.find(({ view }) => view.id === id) ?? gone("server");
-  }
-
-  /** Whether only those who may pass maintenance are there, as nobody else has anywhere to go. */
-  #closed({ view }: Machine): boolean {
-    const { maintenance, defaultGroupId } = this.#settings.settings;
-    return (
-      maintenance ||
-      (view.groupId === defaultGroupId &&
-        this.#groups.some(
-          ({ id, settings }) => id === defaultGroupId && settings.maintenance,
-        ))
+  /** Replaces servers a few at a time: new ones start as the old ones let their players go. */
+  #roll(
+    kind: string,
+    payload: Record<string, string>,
+    batch: number,
+    wanted: (machine: Machine) => boolean,
+  ): JobView {
+    this.#settle();
+    const old = this.#world.machines().filter(wanted);
+    const untilGone = this.#untilGone(old, "Every server was replaced");
+    let nextAt = this.#now();
+    const job = this.#startJob(
+      kind,
+      payload,
+      old.length,
+      "phase 1: replacing servers",
+      (now, current) => {
+        if (now >= nextAt) {
+          nextAt = now + BATCH_MS;
+          const waiting = old.filter(
+            (machine) =>
+              this.#world.machines().includes(machine) &&
+              (isRunning(machine) || isStarting(machine)),
+          );
+          for (const machine of waiting.slice(0, batch)) {
+            const group = this.#groups.find(
+              ({ id }) => id === machine.view.groupId,
+            );
+            if (group !== undefined) this.#world.start(group, now);
+            this.#world.stop(machine, now);
+          }
+        }
+        return untilGone(now, current);
+      },
     );
-  }
-
-  #backends(): Machine[] {
-    return this.#machines.filter(({ view }) => view.groupType !== "PROXY");
-  }
-
-  #online(now: number): number {
-    return this.#backends().reduce(
-      (sum, machine) =>
-        sum + peopleOn(machine, now, this.#closed(machine)).length,
-      0,
-    );
-  }
-
-  #present(): OnlinePlayerView[] {
-    const now = this.#settle();
-    const proxies = this.#machines.filter(
-      (machine) => machine.view.groupType === "PROXY" && isRunning(machine),
-    );
-    return this.#backends()
-      .flatMap((machine) =>
-        peopleOn(machine, now, this.#closed(machine)).map((person) => ({
-          person,
-          serverId: machine.view.id,
-        })),
-      )
-      .sort((a, b) => a.person.uuid.localeCompare(b.person.uuid))
-      .map(({ person, serverId }, index) => ({
-        uuid: person.uuid,
-        name: person.name,
-        session: {
-          proxyId: proxies[index % proxies.length]?.view.id ?? "",
-          serverId,
-          permissionGroupId: person.rankId,
-          connectedAt: iso(person.connectedAt),
-        },
-      }));
-  }
-
-  #everybody(): Person[] {
-    return [
-      ...this.#machines.flatMap(({ people }) => people),
-      ...this.#away,
-    ].sort((a, b) => a.uuid.localeCompare(b.uuid));
-  }
-
-  #take(machine: Machine, leaving: readonly Person[]): Person[] {
-    const uuids = new Set(leaving.map(({ uuid }) => uuid));
-    const there = new Set(
-      machine.people.slice(0, machine.players).map(({ uuid }) => uuid),
-    );
-    machine.people = machine.people.filter(({ uuid }) => !uuids.has(uuid));
-    machine.players -= leaving.filter(({ uuid }) => there.has(uuid)).length;
-    return [...leaving];
-  }
-
-  #put(arriving: readonly Person[], machine: Machine): void {
-    machine.people.unshift(...arriving);
-    machine.players += arriving.length;
-  }
-
-  /** Sends people on to the servers of a group with the most room, or off the network when there is none. */
-  #spread(people: readonly Person[], groupId: string): void {
-    for (const person of people) {
-      const [roomiest] = this.#machines
-        .filter(
-          (machine) =>
-            machine.view.groupId === groupId &&
-            isRunning(machine) &&
-            machine.players < machine.view.maxPlayers,
-        )
-        .sort((a, b) => a.players - b.players);
-      if (roomiest === undefined) this.#away.push(person);
-      else this.#put([person], roomiest);
-    }
-  }
-
-  #move(
-    from: Machine,
-    people: readonly Person[],
-    { serverId, groupId }: TransferRequest,
-  ): void {
-    if (serverId) {
-      const target = this.#machine(serverId);
-      if (target !== from) this.#put(this.#take(from, people), target);
-    } else if (groupId) {
-      if (from.view.groupId !== groupId)
-        this.#spread(this.#take(from, people), groupId);
-    } else this.#away.push(...this.#take(from, people));
-  }
-
-  #remove(machine: Machine): void {
-    this.#machines.splice(this.#machines.indexOf(machine), 1);
-    this.#spread(machine.people, this.#settings.settings.defaultGroupId);
-  }
-
-  #emptyWhenClosed({ id, settings }: GroupView, closing: boolean): void {
-    const { defaultGroupId } = this.#settings.settings;
-    if (!closing || settings.maintenance || id === defaultGroupId) return;
-    for (const machine of this.#machines)
-      if (machine.view.groupId === id)
-        this.#spread(this.#take(machine, [...machine.people]), defaultGroupId);
+    this.#replacing.set(job.id, [
+      ...new Set(old.map(({ view }) => view.groupId)),
+    ]);
+    return job;
   }
 
   #id(kind: string): string {
     this.#made += 1;
     return `0195b1d2-7c4e-7a10-9f3e-0000${kind.padStart(4, "0")}${(0xf000 + this.#made).toString(16)}`;
   }
+}
+
+function done(job: JobView, now: number, message: string): Partial<JobView> {
+  return {
+    state: "SUCCEEDED",
+    completedSteps: job.totalSteps,
+    message,
+    finishedAt: iso(now),
+  };
+}
+
+/** The players and running servers of a group, or of the network. */
+function loadOf(
+  { groups, playersOnline }: OverviewView,
+  groupId?: string | null,
+) {
+  const group = groups.find(({ id }) => id === groupId);
+  if (groupId)
+    return { players: group?.players ?? 0, running: group?.running ?? 0 };
+  return {
+    players: playersOnline,
+    running: groups.reduce((sum, { running }) => sum + running, 0),
+  };
 }
 
 function runtimeOf({ profileId }: GroupSettings): string {
