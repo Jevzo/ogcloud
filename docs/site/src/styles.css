@@ -1,6 +1,7 @@
 /* Fumadocs in the dashboard's colours and typeface (D-0349), on Tailwind's own scales, which Fumadocs needs. */
 @import "tailwindcss";
 @import "fumadocs-ui/css/preset.css";
+@import "fumadocs-openapi/css/preset.css";
 @import "@ogcloud/tokens/variables.css";
 @import "@ogcloud/ui/fonts.css";
 

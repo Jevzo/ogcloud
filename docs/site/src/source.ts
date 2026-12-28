@@ -1,10 +1,34 @@
 import { loader } from "fumadocs-core/source";
-import { defineDocs } from "fumadocs-mdx/macro";
+import { createOpenAPI } from "fumadocs-openapi/server";
+import { apiPages, loadContract } from "./api/contract.ts";
+import { pages } from "./texts.ts";
 
-const pages = defineDocs({ dir: "content" });
+const api = createOpenAPI({
+  input: { api: loadContract },
+  includeDocument: false,
+});
 
-/** The pages' texts, which the browser fetches one by one. */
-export const texts = pages.client();
-
-/** Every page with its title and place in the sidebar. The bundler leaves it empty in the browser: read `site-index.ts` there. */
-export const source = loader(pages.toFumadocsSource(), { baseUrl: "/" });
+/** Every page with its title and place in the sidebar, for the build alone: in the browser read `site-index.ts`. */
+export const source = loader(
+  {
+    texts: pages.toFumadocsSource(),
+    api: await api.staticSource({
+      baseDir: "api",
+      per: "custom",
+      toPages: ({ id, document, create }) => {
+        for (const { name, file, description, operations } of apiPages(
+          document,
+        ))
+          create({
+            type: "page",
+            schemaId: id,
+            path: `${file}.mdx`,
+            info: { title: name, description },
+            operations,
+            webhooks: [],
+          });
+      },
+    }),
+  },
+  { baseUrl: "/" },
+);

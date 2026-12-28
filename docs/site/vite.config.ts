@@ -3,10 +3,12 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { fumadocsMdx } from "fumadocs-mdx/vite";
 import { defineConfig } from "vite";
+import { apiContract } from "./src/api/plugin.ts";
 
 // Every page becomes a file: the build starts at the first one and follows the links, the sidebar's included.
 export default defineConfig({
   plugins: [
+    apiContract(),
     fumadocsMdx(),
     tailwindcss(),
     tanstackStart({

@@ -6,14 +6,18 @@ import {
   DocsTitle,
 } from "fumadocs-ui/layouts/notebook/page";
 import mdxComponents from "fumadocs-ui/mdx";
-import { Suspense, use } from "react";
+import { lazy, Suspense, use } from "react";
+import { apiPages, loadContract } from "../api/contract.ts";
 import { Picture } from "../components/picture.tsx";
 import { SiteNote } from "../components/site-note.tsx";
 import { siteName, siteUrl } from "../site.ts";
 import type { PageEntry } from "../site-index.ts";
-import { texts } from "../source.ts";
+import { texts } from "../texts.ts";
 
 const components = { ...mdxComponents, Picture };
+
+const loadReference = () => import("../components/api-reference.tsx");
+const ApiReference = lazy(loadReference);
 
 export const Route = createFileRoute("/$")({
   loader: async ({ params, parentMatchPromise }) => {
@@ -21,7 +25,8 @@ export const Route = createFileRoute("/$")({
     const url = `/${params._splat?.replace(/\/$/, "") ?? ""}`;
     const page = site?.pages.find((page) => page.url === url);
     if (!page) throw notFound();
-    await texts.getPage(page.path)?.preload();
+    await (texts.getPage(page.path)?.preload() ??
+      Promise.all([loadContract(), loadReference()]));
     return page;
   },
   head: ({ loaderData: page }) =>
@@ -41,9 +46,10 @@ export const Route = createFileRoute("/$")({
 
 function Page() {
   const page = Route.useLoaderData();
+  const Content = texts.getPage(page.path) ? Text : Reference;
   return (
     <Suspense>
-      <Text {...page} />
+      <Content {...page} />
     </Suspense>
   );
 }
@@ -59,6 +65,20 @@ function Text({ path, title, description }: PageEntry) {
       <DocsDescription>{description}</DocsDescription>
       <DocsBody>
         <Body components={components} />
+      </DocsBody>
+    </DocsPage>
+  );
+}
+
+function Reference({ path, title, description }: PageEntry) {
+  const area = apiPages(use(loadContract())).find(({ name }) => name === title);
+  if (!area) throw new Error(`no calls for ${path}`);
+  return (
+    <DocsPage toc={area.toc} footer={{ children: <SiteNote /> }}>
+      <DocsTitle>{title}</DocsTitle>
+      <DocsDescription>{description}</DocsDescription>
+      <DocsBody>
+        <ApiReference {...area} />
       </DocsBody>
     </DocsPage>
   );
