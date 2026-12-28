@@ -1,13 +1,12 @@
 import {
   type Call,
-  commandRun,
   type NpcSettings,
   npcCreate,
   npcDelete,
 } from "@ogcloud/api-client";
 import { expectStatus } from "./api.ts";
 import type { Player } from "./bots.ts";
-import { onlinePlayer } from "./suite.ts";
+import { runBeside } from "./suite.ts";
 import { eventually } from "./wait.ts";
 
 type Entity = Player["bot"]["entity"];
@@ -89,14 +88,7 @@ export async function standOnStrip(
   length: number,
 ): Promise<Strip> {
   const { bot, name } = player;
-  const run = async (command: string) => {
-    const id = (await onlinePlayer(api, name))?.session.serverId ?? null;
-    expectStatus(
-      await commandRun({ target: "SERVER", id, command }, api),
-      202,
-      `Running ${command}`,
-    );
-  };
+  const run = (command: string) => runBeside(api, name, command);
   const at = await eventually(`${name} to stand on a server`, () =>
     bot.entity?.position.floored(),
   );
