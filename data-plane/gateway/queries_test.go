@@ -11,6 +11,7 @@ import (
 	eventsv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/events/v1"
 	internalv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1"
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
+	"github.com/jevzo/ogcloud/data-plane/pkg/permissionnodes"
 	"github.com/jevzo/ogcloud/data-plane/pkg/runtimeprofiles"
 	"github.com/jevzo/ogcloud/data-plane/pkg/valkeykeys"
 )
@@ -94,6 +95,26 @@ func TestQueriesAnswerFromLiveStateAndReadModels(t *testing.T) {
 	onProxy, err := h.client.ListPlayers(ctx, &nodev1.ListPlayersRequest{ServerId: "s-proxy"})
 	if err != nil || len(onProxy.GetPlayers()) != 2 {
 		t.Errorf("ListPlayers(s-proxy) = %v, %v", onProxy, err)
+	}
+}
+
+// Whoever asks decides whom they show a moderator who hides (D-0363).
+func TestWhoHidesIsMarkedWhileTheirRankAllowsIt(t *testing.T) {
+	h := start(t, patience)
+	h.state.sessions[visitorUUID] = &internalv1.PlayerSession{PlayerUuid: visitorUUID, PlayerName: "Mod", ServerId: "s-lobby", PermissionGroupId: "mod"}
+	h.state.models[string(valkeykeys.ReadModelPlayerProfile)+":"+visitorUUID] = marshal(t, &nodev1.PlayerProfile{PlayerUuid: visitorUUID, Hidden: true})
+	ctx := as(t, lobbyToken)
+
+	for rank, hidden := range map[string]bool{permissionnodes.ModVanish: true, permissionnodes.ModReports: false} {
+		h.state.models[string(valkeykeys.ReadModelPermissionGroup)+":mod"] = marshal(t, &nodev1.PermissionGroup{Permissions: []string{rank}})
+		found, err := h.client.FindPlayer(ctx, &nodev1.FindPlayerRequest{Player: &nodev1.FindPlayerRequest_PlayerName{PlayerName: "mod"}})
+		if err != nil || found.GetLocation() == nil || found.GetLocation().GetHidden() != hidden {
+			t.Errorf("FindPlayer with %s = %v, %v", rank, found, err)
+		}
+		listed, err := h.client.ListPlayers(ctx, &nodev1.ListPlayersRequest{ServerId: "s-lobby"})
+		if err != nil || len(listed.GetPlayers()) != 1 || listed.GetPlayers()[0].GetHidden() != hidden {
+			t.Errorf("ListPlayers with %s = %v, %v", rank, listed, err)
+		}
 	}
 }
 

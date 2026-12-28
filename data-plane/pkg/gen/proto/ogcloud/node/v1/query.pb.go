@@ -526,11 +526,13 @@ func (x *FindPlayerResponse) GetLocation() *PlayerLocation {
 }
 
 type PlayerLocation struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PlayerUuid    string                 `protobuf:"bytes,1,opt,name=player_uuid,json=playerUuid,proto3" json:"player_uuid,omitempty"`
-	PlayerName    string                 `protobuf:"bytes,2,opt,name=player_name,json=playerName,proto3" json:"player_name,omitempty"`
-	ProxyId       string                 `protobuf:"bytes,3,opt,name=proxy_id,json=proxyId,proto3" json:"proxy_id,omitempty"`
-	ServerId      string                 `protobuf:"bytes,4,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	PlayerUuid string                 `protobuf:"bytes,1,opt,name=player_uuid,json=playerUuid,proto3" json:"player_uuid,omitempty"`
+	PlayerName string                 `protobuf:"bytes,2,opt,name=player_name,json=playerName,proto3" json:"player_name,omitempty"`
+	ProxyId    string                 `protobuf:"bytes,3,opt,name=proxy_id,json=proxyId,proto3" json:"proxy_id,omitempty"`
+	ServerId   string                 `protobuf:"bytes,4,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
+	// Offline for everybody but holders of ogcloud.mod.vanish (D-0363).
+	Hidden        bool `protobuf:"varint,5,opt,name=hidden,proto3" json:"hidden,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -591,6 +593,13 @@ func (x *PlayerLocation) GetServerId() string {
 		return x.ServerId
 	}
 	return ""
+}
+
+func (x *PlayerLocation) GetHidden() bool {
+	if x != nil {
+		return x.Hidden
+	}
+	return false
 }
 
 type GetPlayerProfileRequest struct {
@@ -2759,14 +2768,15 @@ const file_ogcloud_node_v1_query_proto_rawDesc = "" +
 	"playerNameB\b\n" +
 	"\x06player\"Q\n" +
 	"\x12FindPlayerResponse\x12;\n" +
-	"\blocation\x18\x01 \x01(\v2\x1f.ogcloud.node.v1.PlayerLocationR\blocation\"\x8a\x01\n" +
+	"\blocation\x18\x01 \x01(\v2\x1f.ogcloud.node.v1.PlayerLocationR\blocation\"\xa2\x01\n" +
 	"\x0ePlayerLocation\x12\x1f\n" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
 	"playerUuid\x12\x1f\n" +
 	"\vplayer_name\x18\x02 \x01(\tR\n" +
 	"playerName\x12\x19\n" +
 	"\bproxy_id\x18\x03 \x01(\tR\aproxyId\x12\x1b\n" +
-	"\tserver_id\x18\x04 \x01(\tR\bserverId\":\n" +
+	"\tserver_id\x18\x04 \x01(\tR\bserverId\x12\x16\n" +
+	"\x06hidden\x18\x05 \x01(\bR\x06hidden\":\n" +
 	"\x17GetPlayerProfileRequest\x12\x1f\n" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
 	"playerUuid\"T\n" +

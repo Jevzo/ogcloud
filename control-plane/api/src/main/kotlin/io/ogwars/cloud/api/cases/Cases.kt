@@ -1,10 +1,12 @@
 package io.ogwars.cloud.api.cases
 
 import io.ogwars.cloud.api.events.Announcements
+import io.ogwars.cloud.api.punishments.ActingModerators
 import io.ogwars.cloud.api.web.Cursors
 import io.ogwars.cloud.api.web.Page
 import io.ogwars.cloud.api.web.RefusedException
 import io.ogwars.cloud.contracts.NodeErrors
+import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.contracts.events.v1.CaseAssigned
 import io.ogwars.cloud.contracts.events.v1.CaseChanged
 import io.ogwars.cloud.contracts.events.v1.CaseFreed
@@ -68,6 +70,7 @@ class Cases(
     private val players: PlayerStore,
     private val sessions: SessionStore,
     private val network: NetworkSettingsStore,
+    private val moderators: ActingModerators,
     private val outcomes: ReportOutcomes,
     private val announcements: Announcements,
     private val ids: IdGenerator,
@@ -161,9 +164,10 @@ class Cases(
         if (player.uuid == reporter) {
             throw refused(HttpStatus.CONFLICT, NodeErrors.OWN_REPORT, "Nobody can report themselves")
         }
-        val gone = player.lastSeenAt.isBefore(now.minus(properties.reportableFor))
-        // A hidden moderator is gone for everybody else.
-        if (gone && (player.hidden || sessions.get(player.uuid) == null)) {
+        // Since a moderator hid, nobody but the team saw them, whenever they came or left.
+        val hiddenSince = player.hiddenSince?.takeIf { moderators.isAllowed(player, PermissionNodes.MOD_VANISH) }
+        val gone = (hiddenSince ?: player.lastSeenAt).isBefore(now.minus(properties.reportableFor))
+        if (gone && (hiddenSince != null || sessions.get(player.uuid) == null)) {
             val message = "${player.name} was not online for a while"
             throw refused(HttpStatus.CONFLICT, NodeErrors.NOT_SEEN_LATELY, message)
         }

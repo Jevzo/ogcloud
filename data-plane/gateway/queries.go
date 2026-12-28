@@ -9,6 +9,7 @@ import (
 
 	internalv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1"
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
+	"github.com/jevzo/ogcloud/data-plane/pkg/permissionnodes"
 	"github.com/jevzo/ogcloud/data-plane/pkg/valkeykeys"
 )
 
@@ -67,13 +68,38 @@ func (s *Service) FindPlayer(ctx context.Context, request *nodev1.FindPlayerRequ
 	if player == nil {
 		return &nodev1.FindPlayerResponse{}, nil
 	}
-	return &nodev1.FindPlayerResponse{Location: locationOf(player)}, nil
+	location, err := s.locationOf(ctx, player)
+	if err != nil {
+		return nil, err
+	}
+	return &nodev1.FindPlayerResponse{Location: location}, nil
 }
 
-func locationOf(session *internalv1.PlayerSession) *nodev1.PlayerLocation {
-	return &nodev1.PlayerLocation{
-		PlayerUuid: session.GetPlayerUuid(), PlayerName: session.GetPlayerName(), ProxyId: session.GetProxyId(), ServerId: session.GetServerId(),
+func (s *Service) locationOf(ctx context.Context, session *internalv1.PlayerSession) (*nodev1.PlayerLocation, error) {
+	hidden, err := s.hides(ctx, session)
+	if err != nil {
+		return nil, err
 	}
+	return &nodev1.PlayerLocation{
+		PlayerUuid: session.GetPlayerUuid(), PlayerName: session.GetPlayerName(),
+		ProxyId: session.GetProxyId(), ServerId: session.GetServerId(), Hidden: hidden,
+	}, nil
+}
+
+// hides tells whether only the team may know that a player is here (D-0363): they chose so, and their rank allows it.
+func (s *Service) hides(ctx context.Context, session *internalv1.PlayerSession) (bool, error) {
+	profile := &nodev1.PlayerProfile{}
+	if err := s.modelOrNone(ctx, valkeykeys.ReadModelPlayerProfile, session.GetPlayerUuid(), profile); err != nil {
+		return false, err
+	}
+	if !profile.GetHidden() {
+		return false, nil
+	}
+	group := &nodev1.PermissionGroup{}
+	if err := s.modelOrNone(ctx, valkeykeys.ReadModelPermissionGroup, session.GetPermissionGroupId(), group); err != nil {
+		return false, err
+	}
+	return grants(group, permissionnodes.ModVanish), nil
 }
 
 // GetPlayerProfile returns a player's rank as nodes apply it.
@@ -153,9 +179,14 @@ func (s *Service) ListPlayers(ctx context.Context, request *nodev1.ListPlayersRe
 	}
 	players := &nodev1.ListPlayersResponse{}
 	for _, session := range sessions {
-		if session.GetServerId() == server || session.GetProxyId() == server {
-			players.Players = append(players.Players, locationOf(session))
+		if session.GetServerId() != server && session.GetProxyId() != server {
+			continue
 		}
+		location, err := s.locationOf(ctx, session)
+		if err != nil {
+			return nil, err
+		}
+		players.Players = append(players.Players, location)
 	}
 	return players, nil
 }

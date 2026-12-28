@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
-import { ApiError, caseJoin, caseList } from "@ogcloud/api-client";
+import { ApiError, caseDelete, caseJoin, caseList } from "@ogcloud/api-client";
 import { linkedUser } from "../accounts.ts";
 import { expectStatus } from "../api.ts";
 import { message, type Player } from "../bots.ts";
@@ -29,14 +29,24 @@ const PLATFORMS = [
 ] as const;
 const BESIDE = 2;
 
-/** What [player] hears of [other] from now on, by packet. Chunks are left out: they are large and name nobody. */
+/**
+ * What [player] hears of [other] from now on, by packet: their name, their UUID or their number on the server, by which
+ * packets tell of moves and swings. Chunks are left out: they are large and name nobody.
+ */
 function heardBy(player: Player, other: Someone): ReadonlySet<string> {
   const heard = new Set<string>();
+  const { id } = other.bot.entity;
   player.bot._client.on("packet", (data: unknown, { name }) => {
     if (/chunk|^map/.test(name)) return;
-    const text = JSON.stringify(data, (_, value) =>
-      typeof value === "bigint" ? String(value) : value,
-    );
+    const text = JSON.stringify(data, (key, value) => {
+      if (
+        /^(entityIds?|passengers)$/.test(key) &&
+        [value].flat().includes(id)
+      ) {
+        heard.add(name);
+      }
+      return typeof value === "bigint" ? String(value) : value;
+    });
     if (text?.includes(other.name) || text?.includes(other.uuid)) {
       heard.add(name);
     }
@@ -75,7 +85,15 @@ async function reported(t: TestContext, group: string) {
   await meet(context.api, early, loud);
   early.bot.chat(`/report ${loud.name} Spam`);
   await message(early, new RegExp(`knows about ${loud.name}`));
-  return { moderator, loud, early };
+  const { items } = expectStatus(
+    await caseList({ playerUuid: loud.uuid }, context.api),
+    200,
+    "Listing the cases",
+  );
+  const [found] = items;
+  assert.ok(found, "The report became a case");
+  t.after(() => caseDelete(found.id, context.api));
+  return { moderator, loud, early, found };
 }
 
 const untilTogether = (moderator: Player, loud: Player) =>
@@ -93,21 +111,15 @@ const untilTogether = (moderator: Player, loud: Player) =>
 
 for (const { name, group } of PLATFORMS) {
   test(`a moderator joins a reported player on ${name}, and only the team can tell`, async (t) => {
-    const { moderator, loud, early } = await reported(t, group);
-    // The rank reaches the proxy a moment later, and only then does it tell of reports.
-    const [, number] = await eventually(
-      `${moderator.name} to be shown the case`,
-      () => {
-        const shown = moderator.messages
-          .map((text) => text.match(new RegExp(`#(\\d+).*${loud.name}`)))
-          .find((match) => match !== null);
-        if (shown === undefined) moderator.bot.chat("/ogcloud reports");
-        return shown ?? undefined;
-      },
-    );
-
-    moderator.bot.chat(`/ogcloud reports join ${number}`);
-    await message(moderator, new RegExp(`You go to ${loud.name}`));
+    const { moderator, loud, early, found } = await reported(t, group);
+    // The rank reaches the proxy a moment later, and only then may they.
+    await eventually(`${moderator.name} to go to ${loud.name}`, () => {
+      const going = moderator.messages.some((text) =>
+        text.includes(`You go to ${loud.name}`),
+      );
+      if (!going) moderator.bot.chat(`/ogcloud reports join ${found.number}`);
+      return going ? true : undefined;
+    });
     await untilTogether(moderator, loud);
     await untilGone(early, moderator);
     const beforehand = heardBy(early, moderator);
@@ -134,13 +146,8 @@ for (const { name, group } of PLATFORMS) {
 }
 
 test("a case in the dashboard brings one's own Minecraft account to the player", async (t) => {
-  const { moderator, loud, early } = await reported(t, GROUPS.fabric);
-  const { items } = expectStatus(
-    await caseList({ playerUuid: loud.uuid }, context.api),
-    200,
-    "Listing the cases",
-  );
-  const [{ id } = { id: "" }] = items;
+  const { moderator, loud, early, found } = await reported(t, GROUPS.fabric);
+  const { id } = found;
   await assert.rejects(
     caseJoin(id, context.api),
     (error: unknown) => error instanceof ApiError && error.status === 409,

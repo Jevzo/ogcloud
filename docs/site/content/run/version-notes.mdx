@@ -17,6 +17,8 @@ Read from your release upwards. What is new in each release is in the
 - Every player has `/report` now, and what players write is remembered for 15 minutes, so that a [report](/dashboard/reports/) can hold it. Your privacy
   notice should [say so](/run/privacy/). If you want neither, or use a plugin with the same command, empty the reasons under **Moderation
   settings › Texts and reports**.
+- Before moderators [hide](/dashboard/reports/#look-without-being-seen) for the first time, let the upgrade replace every server and proxy, and have them
+  log in again. Older ones show them like anybody else.
 - Kicking one player is a punishment now. Roles of your own and OAuth clients that kicked players with `players:write` need
   `punishments:kick` and `punishments:custom` for it. Scripts use `POST /api/v1/players/{uuid}/punishments`, since moving a player
   takes no `kickMessage` any more. Moderators got the new permissions by themselves.

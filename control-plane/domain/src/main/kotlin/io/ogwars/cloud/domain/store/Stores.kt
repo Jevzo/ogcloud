@@ -196,10 +196,11 @@ interface PlayerStore {
         shown: Boolean,
     )
 
-    /** Hides a moderator in game or shows them again (D-0363); returns the rank version that says so. */
+    /** Hides a moderator in game from [at] on or shows them again (D-0363); returns the rank version that says so. */
     fun setHidden(
         uuid: UUID,
         hidden: Boolean,
+        at: Instant,
     ): Long
 
     /** Stores the rank and returns the new rank version. */

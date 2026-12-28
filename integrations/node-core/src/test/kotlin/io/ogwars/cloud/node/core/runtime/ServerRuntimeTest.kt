@@ -13,6 +13,7 @@ import io.ogwars.cloud.contracts.events.v1.TransferRequested
 import io.ogwars.cloud.contracts.node.v1.Delivery
 import io.ogwars.cloud.contracts.node.v1.LiveChannelDelivery
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
+import io.ogwars.cloud.contracts.node.v1.PlayerLocation
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.contracts.node.v1.ServerCommandResult
 import io.ogwars.cloud.contracts.node.v1.SessionRequest
@@ -39,6 +40,7 @@ import io.mockk.verify
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import java.util.Optional
 import java.util.UUID
 import java.util.concurrent.CompletionException
 import java.util.function.Consumer
@@ -139,6 +141,26 @@ class ServerRuntimeTest {
             .cause
             .shouldBeInstanceOf<OgCloudException>()
             .message shouldBe messages.text(Message.ERROR_NOT_PERMITTED).toPlain()
+    }
+
+    @Test
+    fun `plugins find players, but nobody who hides`() {
+        val seen =
+            PlayerLocation
+                .newBuilder()
+                .setPlayerUuid(steve.toString())
+                .setPlayerName("Steve")
+                .setServerId("s-2")
+        queries.players += seen.build()
+        api
+            .findPlayer(steve)
+            .join()
+            .map { it.serverId }
+            .get() shouldBe Optional.of("s-2")
+
+        queries.players[0] = seen.setHidden(true).build()
+
+        listOf(api.findPlayer(steve), api.findPlayer("Steve")).map { it.join() } shouldBe List(2) { Optional.empty() }
     }
 
     @Test
@@ -298,7 +320,11 @@ class ServerRuntimeTest {
     fun `a moderator who hid here is still hidden as the server says goodbye`() {
         val nodes = listOf(PermissionNodes.MOD_VANISH)
         queries.permissionGroups["team"] =
-            PermissionGroup.newBuilder().setPermissionGroupId("team").addAllPermissions(nodes).build()
+            PermissionGroup
+                .newBuilder()
+                .setPermissionGroupId("team")
+                .addAllPermissions(nodes)
+                .build()
         queries.profiles[steve] = profile("team", 2).toBuilder().setHidden(true).build()
         runtime.joined(steve).join()
 

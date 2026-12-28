@@ -2,7 +2,6 @@ package io.ogwars.cloud.bukkit
 
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.node.core.format.TeamTablist
-import io.ogwars.cloud.node.core.runtime.HeartbeatSample
 import io.ogwars.cloud.node.core.runtime.OnlinePlayer
 import io.ogwars.cloud.node.core.runtime.ServerPlatform
 import io.ogwars.cloud.node.core.runtime.ServerWorld
@@ -36,7 +35,7 @@ class BukkitPlatform(
 
     override fun takesPlayers() = ticks.started
 
-    override fun sample() = HeartbeatSample.now(ticks.tps(), ticks.mspt())
+    override fun sample() = ticks.sample()
 
     override fun hasPermission(
         player: UUID,

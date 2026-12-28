@@ -186,6 +186,26 @@ class ProxyCommandsTest {
     }
 
     @Test
+    fun `who hides is offline for admins outside the team, not for the console`() {
+        queries.players[0] =
+            queries.players[0]
+                .toBuilder()
+                .setHidden(true)
+                .build()
+        val console = Admin(player = null)
+
+        val lines = listOf("player find Steve", "player list lobby-789abc", "player transfer Steve bedwars")
+        lines.forEach(::run)
+        lines.take(2).forEach { runtime.commands.execute(console, it.split(" ")) }
+
+        val unknown = said(Message.PLAYER_NOT_FOUND, "player" to "Steve")
+        admin.replies shouldBe listOf(unknown, said(Message.PLAYER_LIST_EMPTY, "server" to "lobby-789abc"), unknown)
+        session.adminRequests shouldBe emptyList()
+        console.replies shouldContain said(Message.PLAYER_FIND_HEADER, "player" to "Steve")
+        console.replies shouldContain said(Message.PLAYER_LIST_HEADER, "server" to "lobby-789abc", "count" to 1)
+    }
+
+    @Test
     fun `transfers go to a server or group, anything else is refused`() {
         run("player transfer Steve bedwars")
         run("player transfer Steve nowhere")

@@ -164,6 +164,7 @@ class ProxyRuntime(
                 network,
                 directory,
                 ::seenBy,
+                visibility::isTeam,
                 { permissionGroups },
                 clock,
             ).subcommands + moderation.subcommands + cases.subcommands,

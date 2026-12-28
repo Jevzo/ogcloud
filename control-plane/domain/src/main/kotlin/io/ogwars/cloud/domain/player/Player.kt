@@ -15,6 +15,8 @@ data class Player(
     val lastSeenAt: Instant,
     /** A moderator may want no new reports in their chat (D-0363). */
     val reportNotices: Boolean = true,
-    /** Only the team sees them in game, for as long as their rank allows it (D-0363). */
-    val hidden: Boolean = false,
-)
+    /** Since when only the team sees them in game, for as long as their rank allows it (D-0363). */
+    val hiddenSince: Instant? = null,
+) {
+    val hidden: Boolean get() = hiddenSince != null
+}

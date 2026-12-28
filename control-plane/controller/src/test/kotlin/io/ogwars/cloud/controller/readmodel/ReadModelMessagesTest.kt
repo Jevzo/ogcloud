@@ -54,8 +54,8 @@ class ReadModelMessagesTest {
         val now = Instant.EPOCH
         val player = Player(uuid, "Rita", PlayerRank(uuid, "default", null), 1, now, now)
 
-        listOf(true, false).map {
-            ReadModelMessages.playerProfile(player.copy(hidden = it), emptyList(), now).hidden
+        listOf(now, null).map {
+            ReadModelMessages.playerProfile(player.copy(hiddenSince = it), emptyList(), now).hidden
         } shouldBe listOf(true, false)
     }
 

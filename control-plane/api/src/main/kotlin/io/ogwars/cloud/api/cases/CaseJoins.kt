@@ -8,11 +8,11 @@ import io.ogwars.cloud.api.web.RefusedException
 import io.ogwars.cloud.contracts.NodeErrors
 import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.domain.audit.Actor
-import io.ogwars.cloud.domain.moderation.Case
 import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.SessionStore
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
+import java.time.Clock
 import java.util.UUID
 
 /** Hides moderators from everybody but the team, and takes them beside the player a case is about (D-0363). */
@@ -24,12 +24,13 @@ class CaseJoins(
     private val sessions: SessionStore,
     private val commands: Commands,
     private val announcements: Announcements,
+    private val clock: Clock,
 ) {
     /** The worker's own player goes, whichever way they ask; taking the case is not needed for a look. */
     fun join(
         worker: CaseWorker,
         id: UUID,
-    ): Case {
+    ) {
         val case = cases.unfinished(worker.holder, id)
         val moderator =
             worker.holder.player?.let(players::find)
@@ -47,7 +48,6 @@ class CaseJoins(
         val version = setHidden(worker.actor, moderator.uuid, true)
         val beside = TransferDestination.Beside(server, case.playerUuid, version)
         commands.transferPlayer(worker.actor, moderator.uuid, beside)
-        return case
     }
 
     /** Returns the version of the profile that tells the nodes. */
@@ -55,7 +55,10 @@ class CaseJoins(
         actor: Actor,
         player: UUID,
         hidden: Boolean,
-    ): Long = players.setHidden(player, hidden).also { announcements.playerProfiles(actor, listOf(player)) }
+    ): Long =
+        players.setHidden(player, hidden, clock.instant()).also {
+            announcements.playerProfiles(actor, listOf(player))
+        }
 
     private fun refused(
         code: String,

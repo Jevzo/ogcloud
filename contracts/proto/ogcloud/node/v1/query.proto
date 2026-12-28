@@ -63,6 +63,8 @@ message PlayerLocation {
   string player_name = 2;
   string proxy_id = 3;
   string server_id = 4;
+  // Offline for everybody but holders of ogcloud.mod.vanish (D-0363).
+  bool hidden = 5;
 }
 
 message GetPlayerProfileRequest {

@@ -44,6 +44,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.security.crypto.password.PasswordEncoder
+import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
@@ -341,17 +342,26 @@ class CasesTest(
     }
 
     @Test
-    fun `whoever hides is gone for players after an hour, until they show themselves again`() {
-        val longHere = people.create().also(people::goOnline)
-        inGame.hide(inGameAdmins.eventOf(longHere), HidingChange.newBuilder().setHidden(true).build())
+    fun `whoever hides is gone for players after an hour, whenever they came, until they show themselves again`() {
+        val justCame = online(people.rank(PermissionNodes.MOD_VANISH))
+        players.setHidden(justCame.uuid, true, now().minus(Duration.ofHours(2)))
 
-        inGame.report(inGameAdmins.eventOf(reporter), about(longHere, CHEATING))
+        inGame.report(inGameAdmins.eventOf(reporter), about(justCame, CHEATING))
 
-        inGameAdmins.told(longHere) { it.hasHidden() && it.hidden } shouldBe true
         inGameAdmins.told(reporter) { it.refused == NodeErrors.NOT_SEEN_LATELY } shouldBe true
-        inGameAdmins.ask(longHere) { setHiding(HidingChange.newBuilder().setHidden(false)) }
-        inGameAdmins.told(longHere) { it.hasHidden() && !it.hidden } shouldBe true
-        report(longHere).playerUuid shouldBe longHere.uuid
+        inGameAdmins.ask(justCame) { setHiding(HidingChange.newBuilder().setHidden(false)) }
+        inGameAdmins.told(justCame) { it.hasHidden() && !it.hidden } shouldBe true
+        inGameAdmins.ask(justCame) { setHiding(HidingChange.newBuilder().setHidden(true)) }
+        inGameAdmins.told(justCame) { it.hasHidden() && it.hidden } shouldBe true
+        report(justCame).playerUuid shouldBe justCame.uuid
+    }
+
+    @Test
+    fun `whoever lost the rank to hide can be reported, as everybody sees them`() {
+        val demoted = online(people.rank(PermissionNodes.MOD_REPORTS))
+        players.setHidden(demoted.uuid, true, now().minus(Duration.ofHours(2)))
+
+        report(demoted).playerUuid shouldBe demoted.uuid
     }
 
     @Test

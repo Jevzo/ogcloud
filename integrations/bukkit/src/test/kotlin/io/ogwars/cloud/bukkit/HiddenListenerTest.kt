@@ -63,7 +63,11 @@ class HiddenListenerTest {
         val text = Component.text("somebody")
 
         both { called(PlayerJoinEvent(it, text)).joinMessage() } shouldContainExactly listOf(null, text)
-        both { called(PlayerQuitEvent(it, text, PlayerQuitEvent.QuitReason.DISCONNECTED)).quitMessage() } shouldContainExactly
+        both {
+            called(
+                PlayerQuitEvent(it, text, PlayerQuitEvent.QuitReason.DISCONNECTED),
+            ).quitMessage()
+        } shouldContainExactly
             listOf(null, text)
     }
 
@@ -73,13 +77,19 @@ class HiddenListenerTest {
         val plate = rita.world.getBlockAt(0, 5, 0)
         val item = rita.world.dropItem(rita.location, ItemStack(Material.STONE))
 
-        both { called(EntityTargetEvent(zombie, it, EntityTargetEvent.TargetReason.CLOSEST_PLAYER)).isCancelled } shouldBe
+        both {
+            called(
+                EntityTargetEvent(zombie, it, EntityTargetEvent.TargetReason.CLOSEST_PLAYER),
+            ).isCancelled
+        } shouldBe
             listOf(true, false)
         both { called(PlayerInteractEvent(it, Action.PHYSICAL, null, plate, BlockFace.UP)).isCancelled } shouldBe
             listOf(true, false)
         both { called(PlayerPickupItemEvent(it, item, 0)).isCancelled } shouldBe listOf(true, false)
         // Whatever they do themselves works.
-        called(PlayerInteractEvent(rita, Action.RIGHT_CLICK_BLOCK, null, plate, BlockFace.UP)).useInteractedBlock() shouldBe
+        called(
+            PlayerInteractEvent(rita, Action.RIGHT_CLICK_BLOCK, null, plate, BlockFace.UP),
+        ).useInteractedBlock() shouldBe
             Event.Result.ALLOW
     }
 
