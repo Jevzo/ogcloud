@@ -2,32 +2,42 @@ package io.ogwars.cloud.bukkit
 
 import io.ogwars.cloud.node.core.world.Position
 import io.ogwars.cloud.npc.NpcHub
+import io.ogwars.cloud.portal.PortalHub
+import io.ogwars.cloud.portal.PortalViewer
+import io.ogwars.cloud.portal.PortalWands
 import com.github.retrooper.packetevents.protocol.player.User
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
 import io.mockk.verify
 import net.kyori.adventure.text.Component
 import org.bukkit.Location
+import org.bukkit.entity.Player
 import org.bukkit.event.player.PlayerMoveEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
 
-class NpcTrackerTest {
+class PlayerTrackerTest {
     private val server = MockBukkit.mock()
     private val steve = server.addPlayer("Steve")
     private val world = steve.world
     private val hub = mockk<NpcHub<User>>(relaxed = true)
+    private val portals = mockk<PortalHub<Player>>(relaxed = true)
+    private val wands = mockk<PortalWands<Player>>(relaxed = true)
     private val user = mockk<User>()
     private val line = InlineLine()
-    private val tracker = NpcTracker(server, hub, line) { if (it == steve) user else null }
+    private val tracker =
+        PlayerTracker(
+            line,
+            listOf(NpcFollower(hub) { if (it == steve) user else null }, PortalFollower(portals, wands)),
+        )
 
     @AfterEach
     fun unmock() = MockBukkit.unmock()
 
     @Test
-    fun `moves tell the hub where a known player stands, and quits remove them`() {
+    fun `moves tell the hubs where a known player stands, and quits remove them`() {
         val to = Location(world, 3.0, 64.0, 4.0, 90f, 0f)
 
         tracker.onMove(PlayerMoveEvent(steve, steve.location, to))
@@ -42,7 +52,22 @@ class NpcTrackerTest {
                 },
             )
             hub.left(steve.uniqueId)
+            portals.moved(
+                PortalViewer(steve.uniqueId, Position(world.name, 3.0, 64.0, 4.0, 90f, 0f), steve.isOnGround, steve),
+            )
+            wands.left(steve.uniqueId)
+            portals.left(steve.uniqueId)
         }
+    }
+
+    @Test
+    fun `a player without a connection sees no NPCs yet, but portals`() {
+        val alex = server.addPlayer("Alex")
+
+        tracker.onMove(PlayerMoveEvent(alex, alex.location, alex.location))
+
+        verify(exactly = 0) { hub.moved(any()) }
+        verify { portals.moved(match { it.uuid == alex.uniqueId }) }
     }
 
     @Test
@@ -69,8 +94,10 @@ class NpcTrackerTest {
 
     @Test
     fun `admins are placed and moved through the line`() {
-        tracker.teleport(steve.uniqueId, Position(world.name, 10.0, 70.0, -2.0, 45f, 10f))
+        val places = BukkitPlaces(server, line)
 
-        tracker.position(steve.uniqueId) shouldBe Position(world.name, 10.0, 70.0, -2.0, 45f, 10f)
+        places.teleport(steve.uniqueId, Position(world.name, 10.0, 70.0, -2.0, 45f, 10f))
+
+        places.position(steve.uniqueId) shouldBe Position(world.name, 10.0, 70.0, -2.0, 45f, 10f)
     }
 }

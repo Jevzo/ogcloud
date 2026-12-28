@@ -19,6 +19,9 @@ data class Position(
         return dx * dx + dy * dy + dz * dz
     }
 
+    /** The eyes of a player who stands here. */
+    fun eyes(): Position = copy(y = y + EYE_HEIGHT)
+
     fun toProto(): Location =
         Location
             .newBuilder()
@@ -29,6 +32,10 @@ data class Position(
             .setYaw(yaw)
             .setPitch(pitch)
             .build()
+
+    private companion object {
+        const val EYE_HEIGHT = 1.62
+    }
 }
 
 fun Location.toPosition() = Position(world, x, y, z, yaw, pitch)

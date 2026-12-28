@@ -77,6 +77,24 @@ class PortalSurface(
             )
         }
 
+    /** Two blocks before its middle, or beside one that lies in the ground, facing it. */
+    fun before(): Position =
+        when (kind) {
+            PortalKind.NETHER_X -> center.copy(y = corner.y.toDouble(), z = center.z + AWAY, yaw = NORTH)
+            PortalKind.NETHER_Z -> center.copy(x = center.x + AWAY, y = corner.y.toDouble(), yaw = WEST)
+            PortalKind.END -> center.copy(y = corner.y + 1.0, z = along.last + AWAY, yaw = NORTH)
+        }
+
+    /** How far away a player at [eye] looks at it, up to [reach] blocks; null when they look past it. */
+    fun lookedAt(
+        eye: Position,
+        reach: Double,
+    ): Double? {
+        if (eye.world != world) return null
+        val ray = Ray(eye, reach)
+        return Plane(kind, depth).distance(ray)?.takeIf { ray.at(it) in blocks }
+    }
+
     /** Whether a player's body touches the surface somewhere on the way [from] one place [to] the next. */
     fun touchedBetween(
         from: Position,
@@ -132,6 +150,9 @@ class PortalSurface(
     }
 
     private companion object {
+        const val AWAY = 2.0
+        const val NORTH = 180f
+        const val WEST = 90f
         const val HALF_WIDTH = 0.3
         const val HEIGHT = 1.8
 

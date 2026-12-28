@@ -4,10 +4,14 @@ import io.ogwars.cloud.node.core.world.PlayerPlaces
 import io.ogwars.cloud.node.core.world.Position
 import io.ogwars.cloud.npc.NpcHub
 import io.ogwars.cloud.npc.NpcViewer
+import io.ogwars.cloud.portal.PortalHub
+import io.ogwars.cloud.portal.PortalViewer
+import io.ogwars.cloud.portal.PortalWands
 import com.github.retrooper.packetevents.PacketEvents
 import com.github.retrooper.packetevents.protocol.player.User
 import org.bukkit.Location
 import org.bukkit.Server
+import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
@@ -21,18 +25,61 @@ import org.bukkit.event.player.PlayerTeleportEvent
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-/** Tells the NPC hub where players are (D-0136), and moves them for `/ogcloud npc`. */
-class NpcTracker(
-    private val server: Server,
+/** Whoever has to know where players are: told on the player's own thread, of every step and turn. */
+interface PlayerFollower {
+    fun moved(
+        player: Player,
+        at: Position,
+    )
+
+    fun left(player: UUID)
+}
+
+/** PacketEvents knows a player once their connection is set up; until then there is nobody to send to. */
+fun userOf(player: Player): User? = PacketEvents.getAPI().playerManager.getUser(player)
+
+/** Shows the NPCs near a player (D-0136). */
+class NpcFollower(
     private val hub: NpcHub<User>,
+    private val userOf: (Player) -> User? = ::userOf,
+) : PlayerFollower {
+    override fun moved(
+        player: Player,
+        at: Position,
+    ) {
+        userOf(player)?.let { hub.moved(NpcViewer(player.uniqueId, at, it)) }
+    }
+
+    override fun left(player: UUID) = hub.left(player)
+}
+
+/** Shows the portals near a player and takes them through (D-0361). */
+class PortalFollower(
+    private val hub: PortalHub<Player>,
+    private val wands: PortalWands<Player>,
+) : PlayerFollower {
+    override fun moved(
+        player: Player,
+        at: Position,
+    ) = hub.moved(PortalViewer(player.uniqueId, at, stands(player), player))
+
+    // As the client says it, which only decides where the player is put back to.
+    private fun stands(body: Entity) = body.isOnGround
+
+    override fun left(player: UUID) {
+        wands.left(player)
+        hub.left(player)
+    }
+}
+
+/** Follows every player of the server for the [followers]. */
+class PlayerTracker(
     private val line: BukkitLine,
-    // PacketEvents knows a player once their connection is set up; until then there is nobody to send to.
-    private val userOf: (Player) -> User? = { PacketEvents.getAPI().playerManager.getUser(it) },
-) : Listener,
-    PlayerPlaces {
+    private val followers: List<PlayerFollower>,
+) : Listener {
     private val seen = ConcurrentHashMap<UUID, Position>()
 
-    /** Follows the players whose moves no event reports, like those who ride. */
+    /** Also those whose moves no event reports, like the ones who ride. */
     fun start() =
         line.watchPlayers { player ->
             val at = player.location
@@ -58,9 +105,24 @@ class NpcTracker(
     @EventHandler(priority = EventPriority.MONITOR)
     fun onQuit(event: PlayerQuitEvent) {
         seen.remove(event.player.uniqueId)
-        hub.left(event.player.uniqueId)
+        followers.forEach { it.left(event.player.uniqueId) }
     }
 
+    private fun show(
+        player: Player,
+        at: Location,
+    ) {
+        val position = at.toPosition()
+        seen[player.uniqueId] = position
+        followers.forEach { it.moved(player, position) }
+    }
+}
+
+/** Where players stand, and how the line moves them. */
+class BukkitPlaces(
+    private val server: Server,
+    private val line: BukkitLine,
+) : PlayerPlaces {
     override fun position(player: UUID): Position? = server.getPlayer(player)?.location?.toPosition()
 
     override fun teleport(
@@ -72,16 +134,6 @@ class NpcTracker(
         line.teleport(online, Location(world, to.x, to.y, to.z, to.yaw, to.pitch))
         return true
     }
-
-    private fun show(
-        player: Player,
-        at: Location,
-    ) {
-        val user = userOf(player) ?: return
-        val location = at.toPosition()
-        seen[player.uniqueId] = location
-        hub.moved(NpcViewer(player.uniqueId, location, user))
-    }
-
-    private fun Location.toPosition() = Position(world.name, x, y, z, yaw, pitch)
 }
+
+fun Location.toPosition() = Position(world.name, x, y, z, yaw, pitch)

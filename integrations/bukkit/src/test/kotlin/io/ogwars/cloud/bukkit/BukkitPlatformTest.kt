@@ -12,7 +12,7 @@ class BukkitPlatformTest {
     private val smp = world(autoSave = true)
     private val lobby = world(autoSave = false)
     private val server = mockk<Server>(relaxed = true) { every { worlds } returns listOf(smp, lobby) }
-    private val platform = BukkitPlatform(server, "s-1", mockk(), mockk(), InlineLine(), mockk())
+    private val platform = BukkitPlatform(server, "s-1", mockk(), mockk(), mockk(), InlineLine(), mockk())
 
     @Test
     fun `writing the worlds out leaves out those whose saving somebody turned off`() {

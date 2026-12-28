@@ -21,12 +21,13 @@ class OgCloudPaper : JavaPlugin() {
                     this,
                     PaperLine(this, runningFolia()),
                     ModernNpcPackets(),
+                    PaperPortalBlocks(this),
                     packetTeams(runningFolia()),
                     pluginMeta.version,
                     ticks = if (runningFolia()) RegionTicks() else TickSampler(),
                 ).also { node = it }
             server.maxPlayers = started.identity.maxPlayers
-            started.start(PaperChat(started.runtime))
+            started.start(PaperChat(started.runtime), PortalEffects(started.portals))
         }
 
     override fun onDisable() {

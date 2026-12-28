@@ -11,17 +11,20 @@ class OgCloudLegacyPaper : JavaPlugin() {
 
     override fun onEnable() =
         enableOrStop(server, logger) {
+            val line = LegacyLine(this)
             // Kept before starting, so onDisable closes it even when starting fails.
             val started =
                 BackendNode(
                     this,
-                    LegacyLine(this),
+                    line,
                     LegacyNpcPackets(),
+                    LegacyPortalBlocks(line),
                     ScoreboardTeams(server),
                     description.version,
                 ).also { node = it }
             started.start(
                 LegacyChat(started.runtime),
+                LegacyPortalEffects(started.portals),
                 PlayerLimit(server, started.identity.maxPlayers, started.runtime.messages),
             )
         }

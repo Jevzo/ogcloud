@@ -144,7 +144,7 @@ class NpcCommandsTest {
         run("npc delete nothing")
 
         sent shouldBe emptyList()
-        admin.replies shouldContain prefixed(Message.NPC_STRATEGY_INVALID, "strategy" to "sideways")
+        admin.replies shouldContain prefixed(Message.STRATEGY_INVALID, "strategy" to "sideways")
         admin.replies shouldContain prefixed(Message.NPC_NOT_FOUND, "npc" to "nothing")
     }
 
@@ -162,7 +162,7 @@ class NpcCommandsTest {
         run("npc teleport 11112222")
 
         teleports shouldBe emptyList()
-        admin.replies shouldContain prefixed(Message.NPC_WORLD_MISSING, "world" to "void")
+        admin.replies shouldContain prefixed(Message.WORLD_MISSING, "world" to "void")
     }
 
     @Test

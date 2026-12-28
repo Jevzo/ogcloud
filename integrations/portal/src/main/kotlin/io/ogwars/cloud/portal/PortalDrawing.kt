@@ -5,9 +5,6 @@ import io.ogwars.cloud.text.PortalKind
 import io.ogwars.cloud.text.PortalShape
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.floor
-import kotlin.math.max
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** What stands in a block of the world, as far as portals care. */
@@ -72,7 +69,7 @@ class PortalDrawing private constructor(
         eye: Position,
         goesOn: Boolean,
     ): Stroke {
-        val ray = Ray(eye)
+        val ray = Ray(eye, REACH)
         val plane = plane ?: return start(ray, eye)
         val target = plane.hit(ray) ?: return Stroke.OutOfReach
         val from = last.takeIf { goesOn } ?: target
@@ -89,7 +86,7 @@ class PortalDrawing private constructor(
     fun erase(eye: Position): Stroke {
         last = null
         val plane = plane ?: return Stroke.OutOfReach
-        val block = plane.hit(Ray(eye))?.let(plane::block) ?: return Stroke.OutOfReach
+        val block = plane.hit(Ray(eye, REACH))?.let(plane::block) ?: return Stroke.OutOfReach
         return Stroke.Changed(removed = if (painted.remove(block)) setOf(block) else emptySet())
     }
 
@@ -113,7 +110,7 @@ class PortalDrawing private constructor(
                     val first = before ?: return Stroke.Blocked
                     val kind = if (flat) PortalKind.END else facing(eye)
                     plane = Plane(kind, kind.depth(first))
-                    last = Cell(kind.across(first), kind.along(first))
+                    last = kind.cell(first)
                     painted += first
                     return Stroke.Changed(added = setOf(first))
                 }
@@ -130,7 +127,7 @@ class PortalDrawing private constructor(
         val found = mutableSetOf(from)
         val open = ArrayDeque(found)
         while (open.isNotEmpty()) {
-            val cell = open.removeFirst().let { Cell(kind.across(it), kind.along(it)) }
+            val cell = kind.cell(open.removeFirst())
             cell
                 .neighbours()
                 .map(plane::block)
@@ -159,80 +156,7 @@ class PortalDrawing private constructor(
         return if (abs(cos(yaw)) >= abs(sin(yaw))) PortalKind.NETHER_X else PortalKind.NETHER_Z
     }
 
-    /** A block of the plane by its two free coordinates. */
-    private data class Cell(
-        val across: Int,
-        val along: Int,
-    ) {
-        fun neighbours() =
-            listOf(
-                copy(across = across - 1),
-                copy(across = across + 1),
-                copy(along = along - 1),
-                copy(along = along + 1),
-            )
-
-        fun lineTo(end: Cell): List<Cell> {
-            val steps = max(abs(end.across - across), abs(end.along - along))
-            return (0..steps).map { step ->
-                val part = if (steps == 0) 0.0 else step.toDouble() / steps
-                Cell(
-                    across + ((end.across - across) * part).roundToInt(),
-                    along + ((end.along - along) * part).roundToInt(),
-                )
-            }
-        }
-    }
-
-    private class Plane(
-        val kind: PortalKind,
-        private val depth: Int,
-    ) {
-        fun block(cell: Cell) = kind.block(cell.across, cell.along, depth)
-
-        /** Where [ray] meets the middle of the plane's blocks, within reach. */
-        fun hit(ray: Ray): Cell? {
-            val middle = depth + HALF
-            val distance =
-                when (kind) {
-                    PortalKind.NETHER_X -> (middle - ray.z) / ray.dz
-                    PortalKind.NETHER_Z -> (middle - ray.x) / ray.dx
-                    PortalKind.END -> (middle - ray.y) / ray.dy
-                }
-            // Not a number when the ray runs along the plane.
-            if (!(distance >= 0 && distance <= REACH)) return null
-            val block = ray.at(distance)
-            return Cell(kind.across(block), kind.along(block))
-        }
-    }
-
-    private class Ray(
-        eye: Position,
-    ) {
-        private val yaw = Math.toRadians(eye.yaw.toDouble())
-        private val pitch = Math.toRadians(eye.pitch.toDouble())
-        val x = eye.x
-        val y = eye.y
-        val z = eye.z
-        val dx = -sin(yaw) * cos(pitch)
-        val dy = -sin(pitch)
-        val dz = cos(yaw) * cos(pitch)
-
-        fun at(distance: Double) =
-            BlockPosition(
-                floor(x + dx * distance).toInt(),
-                floor(y + dy * distance).toInt(),
-                floor(z + dz * distance).toInt(),
-            )
-
-        /** Every block it runs through within reach, nearest first. */
-        fun blocks(): Sequence<BlockPosition> =
-            generateSequence(0.0) { it + RAY_STEP }.takeWhile { it <= REACH }.map(::at).distinct()
-    }
-
     private companion object {
         const val REACH = 32.0
-        const val RAY_STEP = 0.05
-        const val HALF = 0.5
     }
 }

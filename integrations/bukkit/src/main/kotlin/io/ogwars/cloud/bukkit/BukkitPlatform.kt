@@ -8,6 +8,7 @@ import io.ogwars.cloud.node.core.runtime.OnlinePlayer
 import io.ogwars.cloud.node.core.runtime.ServerPlatform
 import io.ogwars.cloud.node.core.runtime.ServerWorld
 import io.ogwars.cloud.npc.NpcHub
+import io.ogwars.cloud.portal.PortalHub
 import io.ogwars.cloud.text.RichText
 import org.bukkit.Server
 import org.bukkit.World
@@ -21,6 +22,7 @@ class BukkitPlatform(
     private val serverId: String,
     private val tablist: TeamTablist<Player>,
     private val npcs: NpcHub<*>,
+    private val portals: PortalHub<*>,
     private val line: BukkitLine,
     private val ticks: TickSource,
 ) : ServerPlatform {
@@ -76,7 +78,12 @@ class BukkitPlatform(
 
     override fun npcChanged(update: NpcUpdated) = npcs.refresh()
 
-    override fun welcomed() = npcs.refresh()
+    override fun portalsChanged() = portals.refresh()
+
+    override fun welcomed() {
+        npcs.refresh()
+        portals.refresh()
+    }
 
     override fun settingsChanged(settings: NetworkSettingsUpdated) =
         line.global {
