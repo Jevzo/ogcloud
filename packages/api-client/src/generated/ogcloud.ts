@@ -571,7 +571,7 @@ export const getUserUpdateUrl = (id: string,) => {
 }
 
 /**
- * Only owners change a role. Refused for an owner, unless another owner asks.
+ * Only owners change a role. Only owners can do this to an owner.
  * @summary Change a user
  */
 export const userUpdate = async (id: string,
@@ -607,7 +607,7 @@ export const getUserDeleteUrl = (id: string,) => {
 }
 
 /**
- * Refused for an owner, unless another owner asks.
+ * Only owners can do this to an owner.
  * @summary Delete a user
  */
 export const userDelete = async (id: string, options?: Parameters<typeof request>[1]): Promise<userDeleteResponse> => {
@@ -644,7 +644,7 @@ export const getUserResetPasswordUrl = (id: string,) => {
 }
 
 /**
- * Refused for a user who may do more than the token.
+ * Refused for a user who may do more than the token. Only owners can do this to an owner.
  * @summary Set a user's password
  */
 export const userResetPassword = async (id: string,
@@ -1076,7 +1076,7 @@ export const getNpcUpdateUrl = (id: string,) => {
 }
 
 /**
- * It replaces all of them: a field that is left out counts as `null`.
+ * It replaces all settings: one that is left out counts as `null`.
  * @summary Change an NPC
  */
 export const npcUpdate = async (id: string,
@@ -1184,7 +1184,7 @@ export const getNetworkUpdateUrl = () => {
 }
 
 /**
- * It replaces all of them: a field that is left out counts as `null`.
+ * It replaces all settings: one that is left out counts as `null`.
  * @summary Change the network settings
  */
 export const networkUpdate = async (updateNetworkSettingsRequest: UpdateNetworkSettingsRequest, options?: Parameters<typeof request>[1]): Promise<networkUpdateResponse> => {
@@ -1394,7 +1394,7 @@ export const getGroupUpdateUrl = (id: string,) => {
 }
 
 /**
- * It replaces all of them: a field that is left out counts as `null`.
+ * It replaces all settings: one that is left out counts as `null`.
  * @summary Change a group's settings
  */
 export const groupUpdate = async (id: string,
@@ -2048,7 +2048,7 @@ export const getPrivacyEraseUserUrl = (id: string,) => {
 }
 
 /**
- * Refused for an owner, unless another owner asks.
+ * Only owners can do this to an owner.
  * @summary Erase a user
  */
 export const privacyEraseUser = async (id: string, options?: Parameters<typeof request>[1]): Promise<privacyEraseUserResponse> => {
@@ -2943,7 +2943,7 @@ export const getTemplateUploadUrl = (groupId: string,) => {
 }
 
 /**
- * The body is the `.tar.gz` itself. A static group activates it at once.
+ * The body is the `.tar.gz` itself. A static group activates it at once, but the next save of a running server replaces it.
  * @summary Upload a template
  */
 export const templateUpload = async (groupId: string,
@@ -3020,7 +3020,7 @@ export const getImportUploadUrl = (groupId: string,) => {
 }
 
 /**
- * The body is the `.mrpack` itself. The new version gets the id of the job. A static group activates it at once.
+ * The body is the `.mrpack` itself. The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
  * @summary Import a Modrinth pack from a file
  */
 export const importUpload = async (groupId: string,
@@ -3058,7 +3058,7 @@ export const getImportServerPackUrl = (groupId: string,) => {
 }
 
 /**
- * The body is the `.zip` itself. The new version gets the id of the job. A static group activates it at once.
+ * The body is the `.zip` itself. The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
  * @summary Import a CurseForge server pack
  */
 export const importServerPack = async (groupId: string,
@@ -3096,7 +3096,7 @@ export const getImportModrinthUrl = (groupId: string,) => {
 }
 
 /**
- * The new version gets the id of the job. A static group activates it at once.
+ * The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
  * @summary Import a pack from Modrinth
  */
 export const importModrinth = async (groupId: string,
@@ -4139,7 +4139,7 @@ export const getUserUnlinkMinecraftUrl = (id: string,) => {
 }
 
 /**
- * Refused for an owner, unless another owner asks.
+ * Only owners can do this to an owner.
  * @summary Remove a user's Minecraft link
  */
 export const userUnlinkMinecraft = async (id: string, options?: Parameters<typeof request>[1]): Promise<userUnlinkMinecraftResponse> => {
@@ -4176,7 +4176,7 @@ export const getUserRevokeLoginsUrl = (id: string,) => {
 }
 
 /**
- * Refused for an owner, unless another owner asks.
+ * Only owners can do this to an owner.
  * @summary Sign a user out everywhere
  */
 export const userRevokeLogins = async (id: string, options?: Parameters<typeof request>[1]): Promise<userRevokeLoginsResponse> => {

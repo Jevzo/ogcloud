@@ -22,7 +22,7 @@ object ApiArea {
 }
 
 /** What the contract says about calls that an owner's rank protects from everybody else. */
-const val OWNERS_AMONG_THEMSELVES = "Refused for an owner, unless another owner asks."
+const val OWNERS_AMONG_THEMSELVES = "Only owners can do this to an owner."
 
 /** What the contract says about changes that replace whole settings. */
-const val REPLACES_ALL = "It replaces all of them: a field that is left out counts as `null`."
+const val REPLACES_ALL = "It replaces all settings: one that is left out counts as `null`."

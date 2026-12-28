@@ -92,7 +92,7 @@ class UserController(
 
     @Operation(
         summary = "Set a user's password",
-        description = "Refused for a user who may do more than the token.",
+        description = "Refused for a user who may do more than the token. $OWNERS_AMONG_THEMSELVES",
     )
     @Requires(ApiPermission.USERS_WRITE)
     @PutMapping("/{id}/password")

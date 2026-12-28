@@ -46,14 +46,20 @@ function forReaders(contract: Document): Document {
  */
 function whole(contract: Document, schema: Schema): Schema {
   if (typeof schema !== "object") return schema;
-  const named =
-    "$ref" in schema
-      ? contract.components?.schemas?.[schema.$ref.split("/").at(-1) ?? ""]
-      : schema;
-  if (typeof named !== "object" || !("properties" in named)) return schema;
+  const title = "$ref" in schema ? schema.$ref.split("/").at(-1) : undefined;
+  const named = title ? contract.components?.schemas?.[title] : schema;
+  if (typeof named !== "object") return schema;
+  // What may also be `null` is one of two.
+  if ("oneOf" in named && named.oneOf)
+    return {
+      ...named,
+      oneOf: named.oneOf.map((either) => whole(contract, either)),
+    };
+  if (!("properties" in named)) return schema;
   const { properties = {} } = named;
   return {
     ...named,
+    ...(title && { title }),
     properties: Object.fromEntries(
       Object.entries(properties).map(([field, value]) => [
         field,

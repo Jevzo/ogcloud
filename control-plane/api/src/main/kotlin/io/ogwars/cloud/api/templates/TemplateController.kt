@@ -82,7 +82,7 @@ class TemplateController(
 
     @Operation(
         summary = "Upload a template",
-        description = "The body is the `.tar.gz` itself. $STATIC_ACTIVATES",
+        description = "The body is the `.tar.gz` itself. $STATIC_ACTIVATES_FOR_NOW",
     )
     @Requires(ApiPermission.TEMPLATES_WRITE)
     @PostMapping(consumes = [GZIP])
@@ -182,6 +182,10 @@ internal annotation class AnswersArchive
 
 /** What the contract says about everything that gives a group a new version (D-0042). */
 const val STATIC_ACTIVATES = "A static group activates it at once."
+
+/** And about what comes from outside, which a running server overwrites like everything else (D-0123). */
+internal const val STATIC_ACTIVATES_FOR_NOW =
+    "A static group activates it at once, but the next save of a running server replaces it."
 
 private fun Templates.send(
     version: TemplateVersion,

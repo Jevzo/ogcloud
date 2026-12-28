@@ -688,7 +688,7 @@ export const getUserUpdateUrl = (id: string,) => {
 }
 
 /**
- * Only owners change a role. Refused for an owner, unless another owner asks.
+ * Only owners change a role. Only owners can do this to an owner.
  * @summary Change a user
  */
 export const useUserUpdateHook = (): (id: string,
@@ -748,7 +748,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UserUpdateMutationVariables = {id: string;data: UpdateUserRequest}
 
     /**
- * Only owners change a role. Refused for an owner, unless another owner asks.
+ * Only owners change a role. Only owners can do this to an owner.
  * @summary Change a user
  */
 export const useUserUpdate = <TError = unknown,
@@ -783,7 +783,7 @@ export const getUserDeleteUrl = (id: string,) => {
 }
 
 /**
- * Refused for an owner, unless another owner asks.
+ * Only owners can do this to an owner.
  * @summary Delete a user
  */
 export const useUserDeleteHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<userDeleteResponse> => {
@@ -841,7 +841,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UserDeleteMutationVariables = {id: string}
 
     /**
- * Refused for an owner, unless another owner asks.
+ * Only owners can do this to an owner.
  * @summary Delete a user
  */
 export const useUserDelete = <TError = unknown,
@@ -876,7 +876,7 @@ export const getUserResetPasswordUrl = (id: string,) => {
 }
 
 /**
- * Refused for a user who may do more than the token.
+ * Refused for a user who may do more than the token. Only owners can do this to an owner.
  * @summary Set a user's password
  */
 export const useUserResetPasswordHook = (): (id: string,
@@ -936,7 +936,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UserResetPasswordMutationVariables = {id: string;data: PasswordRequest}
 
     /**
- * Refused for a user who may do more than the token.
+ * Refused for a user who may do more than the token. Only owners can do this to an owner.
  * @summary Set a user's password
  */
 export const useUserResetPassword = <TError = unknown,
@@ -2072,7 +2072,7 @@ export const getNpcUpdateUrl = (id: string,) => {
 }
 
 /**
- * It replaces all of them: a field that is left out counts as `null`.
+ * It replaces all settings: one that is left out counts as `null`.
  * @summary Change an NPC
  */
 export const useNpcUpdateHook = (): (id: string,
@@ -2132,7 +2132,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type NpcUpdateMutationVariables = {id: string;data: UpdateNpcRequest}
 
     /**
- * It replaces all of them: a field that is left out counts as `null`.
+ * It replaces all settings: one that is left out counts as `null`.
  * @summary Change an NPC
  */
 export const useNpcUpdate = <TError = unknown,
@@ -2375,7 +2375,7 @@ export const getNetworkUpdateUrl = () => {
 }
 
 /**
- * It replaces all of them: a field that is left out counts as `null`.
+ * It replaces all settings: one that is left out counts as `null`.
  * @summary Change the network settings
  */
 export const useNetworkUpdateHook = (): (updateNetworkSettingsRequest: UpdateNetworkSettingsRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<networkUpdateResponse> => {
@@ -2433,7 +2433,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type NetworkUpdateMutationVariables = {data: UpdateNetworkSettingsRequest}
 
     /**
- * It replaces all of them: a field that is left out counts as `null`.
+ * It replaces all settings: one that is left out counts as `null`.
  * @summary Change the network settings
  */
 export const useNetworkUpdate = <TError = unknown,
@@ -2951,7 +2951,7 @@ export const getGroupUpdateUrl = (id: string,) => {
 }
 
 /**
- * It replaces all of them: a field that is left out counts as `null`.
+ * It replaces all settings: one that is left out counts as `null`.
  * @summary Change a group's settings
  */
 export const useGroupUpdateHook = (): (id: string,
@@ -3011,7 +3011,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type GroupUpdateMutationVariables = {id: string;data: UpdateGroupRequest}
 
     /**
- * It replaces all of them: a field that is left out counts as `null`.
+ * It replaces all settings: one that is left out counts as `null`.
  * @summary Change a group's settings
  */
 export const useGroupUpdate = <TError = unknown,
@@ -4734,7 +4734,7 @@ export const getPrivacyEraseUserUrl = (id: string,) => {
 }
 
 /**
- * Refused for an owner, unless another owner asks.
+ * Only owners can do this to an owner.
  * @summary Erase a user
  */
 export const usePrivacyEraseUserHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<privacyEraseUserResponse> => {
@@ -4792,7 +4792,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PrivacyEraseUserMutationVariables = {id: string}
 
     /**
- * Refused for an owner, unless another owner asks.
+ * Only owners can do this to an owner.
  * @summary Erase a user
  */
 export const usePrivacyEraseUser = <TError = unknown,
@@ -7160,7 +7160,7 @@ export const getTemplateUploadUrl = (groupId: string,) => {
 }
 
 /**
- * The body is the `.tar.gz` itself. A static group activates it at once.
+ * The body is the `.tar.gz` itself. A static group activates it at once, but the next save of a running server replaces it.
  * @summary Upload a template
  */
 export const useTemplateUploadHook = (): (groupId: string,
@@ -7220,7 +7220,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type TemplateUploadMutationVariables = {groupId: string;data?: Blob}
 
     /**
- * The body is the `.tar.gz` itself. A static group activates it at once.
+ * The body is the `.tar.gz` itself. A static group activates it at once, but the next save of a running server replaces it.
  * @summary Upload a template
  */
 export const useTemplateUpload = <TError = unknown,
@@ -7351,7 +7351,7 @@ export const getImportUploadUrl = (groupId: string,) => {
 }
 
 /**
- * The body is the `.mrpack` itself. The new version gets the id of the job. A static group activates it at once.
+ * The body is the `.mrpack` itself. The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
  * @summary Import a Modrinth pack from a file
  */
 export const useImportUploadHook = (): (groupId: string,
@@ -7411,7 +7411,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ImportUploadMutationVariables = {groupId: string;data?: Blob}
 
     /**
- * The body is the `.mrpack` itself. The new version gets the id of the job. A static group activates it at once.
+ * The body is the `.mrpack` itself. The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
  * @summary Import a Modrinth pack from a file
  */
 export const useImportUpload = <TError = unknown,
@@ -7446,7 +7446,7 @@ export const getImportServerPackUrl = (groupId: string,) => {
 }
 
 /**
- * The body is the `.zip` itself. The new version gets the id of the job. A static group activates it at once.
+ * The body is the `.zip` itself. The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
  * @summary Import a CurseForge server pack
  */
 export const useImportServerPackHook = (): (groupId: string,
@@ -7506,7 +7506,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ImportServerPackMutationVariables = {groupId: string;data?: Blob}
 
     /**
- * The body is the `.zip` itself. The new version gets the id of the job. A static group activates it at once.
+ * The body is the `.zip` itself. The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
  * @summary Import a CurseForge server pack
  */
 export const useImportServerPack = <TError = unknown,
@@ -7541,7 +7541,7 @@ export const getImportModrinthUrl = (groupId: string,) => {
 }
 
 /**
- * The new version gets the id of the job. A static group activates it at once.
+ * The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
  * @summary Import a pack from Modrinth
  */
 export const useImportModrinthHook = (): (groupId: string,
@@ -7601,7 +7601,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ImportModrinthMutationVariables = {groupId: string;data: ModrinthImportRequest}
 
     /**
- * The new version gets the id of the job. A static group activates it at once.
+ * The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
  * @summary Import a pack from Modrinth
  */
 export const useImportModrinth = <TError = unknown,
@@ -10655,7 +10655,7 @@ export const getUserUnlinkMinecraftUrl = (id: string,) => {
 }
 
 /**
- * Refused for an owner, unless another owner asks.
+ * Only owners can do this to an owner.
  * @summary Remove a user's Minecraft link
  */
 export const useUserUnlinkMinecraftHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<userUnlinkMinecraftResponse> => {
@@ -10713,7 +10713,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UserUnlinkMinecraftMutationVariables = {id: string}
 
     /**
- * Refused for an owner, unless another owner asks.
+ * Only owners can do this to an owner.
  * @summary Remove a user's Minecraft link
  */
 export const useUserUnlinkMinecraft = <TError = unknown,
@@ -10748,7 +10748,7 @@ export const getUserRevokeLoginsUrl = (id: string,) => {
 }
 
 /**
- * Refused for an owner, unless another owner asks.
+ * Only owners can do this to an owner.
  * @summary Sign a user out everywhere
  */
 export const useUserRevokeLoginsHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<userRevokeLoginsResponse> => {
@@ -10806,7 +10806,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UserRevokeLoginsMutationVariables = {id: string}
 
     /**
- * Refused for an owner, unless another owner asks.
+ * Only owners can do this to an owner.
  * @summary Sign a user out everywhere
  */
 export const useUserRevokeLogins = <TError = unknown,

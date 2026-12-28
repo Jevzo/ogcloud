@@ -17,7 +17,7 @@ export const UserGetResponse = zod.unknown()
 
 
 /**
- * Only owners change a role. Refused for an owner, unless another owner asks.
+ * Only owners change a role. Only owners can do this to an owner.
  * @summary Change a user
  */
 export const UserUpdateParams = zod.object({
@@ -44,7 +44,7 @@ export const UserUpdateResponse = zod.unknown()
 
 
 /**
- * Refused for an owner, unless another owner asks.
+ * Only owners can do this to an owner.
  * @summary Delete a user
  */
 export const UserDeleteParams = zod.object({
@@ -55,7 +55,7 @@ export const UserDeleteResponse = zod.void()
 
 
 /**
- * Refused for a user who may do more than the token.
+ * Refused for a user who may do more than the token. Only owners can do this to an owner.
  * @summary Set a user's password
  */
 export const UserResetPasswordParams = zod.object({
@@ -229,7 +229,7 @@ export const NpcGetResponse = zod.unknown()
 
 
 /**
- * It replaces all of them: a field that is left out counts as `null`.
+ * It replaces all settings: one that is left out counts as `null`.
  * @summary Change an NPC
  */
 export const NpcUpdateParams = zod.object({
@@ -286,7 +286,7 @@ export const NetworkGetResponse = zod.unknown()
 
 
 /**
- * It replaces all of them: a field that is left out counts as `null`.
+ * It replaces all settings: one that is left out counts as `null`.
  * @summary Change the network settings
  */
 export const networkUpdateBodySettingsMaxPlayersMin = 1;
@@ -385,7 +385,7 @@ export const GroupGetResponse = zod.unknown()
 
 
 /**
- * It replaces all of them: a field that is left out counts as `null`.
+ * It replaces all settings: one that is left out counts as `null`.
  * @summary Change a group's settings
  */
 export const GroupUpdateParams = zod.object({
@@ -681,7 +681,7 @@ export const RoleCreateResponse = zod.void()
 
 
 /**
- * Refused for an owner, unless another owner asks.
+ * Only owners can do this to an owner.
  * @summary Erase a user
  */
 export const PrivacyEraseUserParams = zod.object({
@@ -1034,7 +1034,7 @@ export const TemplateListResponse = zod.unknown()
 
 
 /**
- * The body is the `.tar.gz` itself. A static group activates it at once.
+ * The body is the `.tar.gz` itself. A static group activates it at once, but the next save of a running server replaces it.
  * @summary Upload a template
  */
 export const TemplateUploadParams = zod.object({
@@ -1057,7 +1057,7 @@ export const TemplateDownloadTicketResponse = zod.unknown()
 
 
 /**
- * The body is the `.mrpack` itself. The new version gets the id of the job. A static group activates it at once.
+ * The body is the `.mrpack` itself. The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
  * @summary Import a Modrinth pack from a file
  */
 export const ImportUploadParams = zod.object({
@@ -1068,7 +1068,7 @@ export const ImportUploadResponse = zod.void()
 
 
 /**
- * The body is the `.zip` itself. The new version gets the id of the job. A static group activates it at once.
+ * The body is the `.zip` itself. The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
  * @summary Import a CurseForge server pack
  */
 export const ImportServerPackParams = zod.object({
@@ -1079,7 +1079,7 @@ export const ImportServerPackResponse = zod.void()
 
 
 /**
- * The new version gets the id of the job. A static group activates it at once.
+ * The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
  * @summary Import a pack from Modrinth
  */
 export const ImportModrinthParams = zod.object({
@@ -1340,7 +1340,7 @@ export const EventStreamResponse = zod.unknown()
 
 
 /**
- * Refused for an owner, unless another owner asks.
+ * Only owners can do this to an owner.
  * @summary Remove a user's Minecraft link
  */
 export const UserUnlinkMinecraftParams = zod.object({
@@ -1351,7 +1351,7 @@ export const UserUnlinkMinecraftResponse = zod.void()
 
 
 /**
- * Refused for an owner, unless another owner asks.
+ * Only owners can do this to an owner.
  * @summary Sign a user out everywhere
  */
 export const UserRevokeLoginsParams = zod.object({

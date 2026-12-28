@@ -165,6 +165,6 @@ class PackImportController(
     private companion object {
         const val MRPACK = "application/x-modrinth-modpack+zip"
         const val ZIP = "application/zip"
-        const val IMPORTED = "The new version gets the id of the job. $STATIC_ACTIVATES"
+        const val IMPORTED = "The new version gets the id of the job. $STATIC_ACTIVATES_FOR_NOW"
     }
 }
