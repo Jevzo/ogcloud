@@ -10,6 +10,7 @@ import io.ogwars.cloud.node.core.runtime.NodePod
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.node.core.runtime.TickWindow
 import io.ogwars.cloud.node.core.text.Message
+import io.ogwars.cloud.node.core.visibility.Sight
 import io.ogwars.cloud.npc.HubRuntimeNpcs
 import io.ogwars.cloud.npc.NpcCommands
 import io.ogwars.cloud.npc.npcHub
@@ -25,6 +26,7 @@ import io.ogwars.cloud.vanilla.forwarding.HandshakeGate
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
+import net.minecraft.network.protocol.Packet
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.InteractionHand
@@ -64,7 +66,10 @@ class VanillaNode(
     // Only the server thread starts and ends ticks.
     private var tickStart = 0L
     private var tickCount = 0L
-    private val tablist = TeamTablist(players, vanillaTeams(server), pod.texts) { runtime.permissions.rank(it) }
+    private val tablist =
+        TeamTablist(players, vanillaTeams(server), pod.texts, { runtime.visibility }) { runtime.permissions.rank(it) }
+    private val curtain = VanillaCurtain()
+    private val sight = Sight(players::online, ServerPlayer::getUUID, { runtime.visibility }, curtain)
     private val npcs = pod.npcHub(VanillaNpcPackets()) { runtime }
     private val places = VanillaPlaces(server, players)
     private val portalBlocks = VanillaPortalBlocks(server)
@@ -75,7 +80,18 @@ class VanillaNode(
     val runtime: ServerRuntime =
         ServerRuntime(
             identity,
-            VanillaPlatform(server, identity.serverId, players, tablist, npcs, portals, ticks, ::permitted),
+            VanillaPlatform(
+                server,
+                identity.serverId,
+                players,
+                tablist,
+                npcs,
+                portals,
+                sight,
+                places,
+                ticks,
+                ::permitted,
+            ),
             pod.connection.queries,
             pod.messages,
             pod.texts,
@@ -85,6 +101,7 @@ class VanillaNode(
             HubRuntimeNpcs(npcs) { _, task -> server.onItsThread(task::run) },
             sessionOf = pod.connection::session,
         )
+    private val hiding = VanillaHiding(runtime.visibility)
     private val chatFormat = ChatFormat(pod.messages, pod.texts)
     private val npcCommands =
         NpcCommands(npcs, pod.messages, pod.texts, identity.groupId, places, runtime::requestNpcChange)
@@ -103,9 +120,12 @@ class VanillaNode(
         CommandTree(pod.messages, npcCommands.subcommands + portalCommands.subcommands, Message.INFO)
 
     override val gate: HandshakeGate =
-        HandshakeGate(pod.forwardingTokens(), pod.messages.text(Message.KICK_LOGIN_FAILED).toMinecraft()) {
-            log.warn(it)
-        }
+        HandshakeGate(
+            pod.forwardingTokens(),
+            pod.messages.text(Message.KICK_LOGIN_FAILED).toMinecraft(),
+            runtime::arriving,
+            log::warn,
+        )
 
     override val maxPlayers: Int get() = identity.maxPlayers
 
@@ -137,12 +157,14 @@ class VanillaNode(
     override fun tickEnded() {
         ticks.record((nanoTime() - tickStart) / NANOS_PER_MILLI)
         guard.run("the player tracker", tracker::tick)
+        guard.run("hiding players", curtain::tick)
         if (++tickCount % SETTLE_TICKS == 0L) guard.run("the rank tablist", tablist::settle)
     }
 
     override fun joined(player: ServerPlayer) =
         guard.run("a join") {
             players.joined(player)
+            sight.joined(player)
             runtime.joined(player.uuid)
             tablist.show(player)
             tracker.joined(player)
@@ -162,6 +184,8 @@ class VanillaNode(
             tablist.remove(player)
             tracker.left(player)
             players.left(player)
+            sight.forget(player.uuid)
+            hiding.left(player)
         }
 
     override fun npcClicked(
@@ -193,7 +217,7 @@ class VanillaNode(
     override fun mayRun(
         player: ServerPlayer,
         command: String,
-    ): Boolean = guard.ask("a mute", true) { allowed(player, runtime.mutes.refusal(player.uuid, command)) }
+    ): Boolean = guard.ask("a mute", true) { allowed(player, runtime.refusal(player.uuid, command)) }
 
     private fun allowed(
         player: ServerPlayer,
@@ -202,6 +226,26 @@ class VanillaNode(
         refusal?.let { player.sendSystemMessage(it.toMinecraft()) }
         return refusal == null
     }
+
+    override fun hides(player: ServerPlayer): Boolean =
+        guard.ask("a hidden player", false) { runtime.visibility.isHidden(player.uuid) }
+
+    override fun sees(
+        viewer: ServerPlayer?,
+        player: ServerPlayer,
+    ): Boolean =
+        guard.ask("a hidden player", true) { viewer == null || runtime.visibility.sees(viewer.uuid, player.uuid) }
+
+    override fun admitsPastLimit(player: UUID): Boolean =
+        guard.ask("a full server", false) { runtime.admitsPastLimit(player) }
+
+    override fun mayTell(message: Component): Boolean =
+        guard.ask("an announcement", true) { hiding.namesNobody(message) }
+
+    override fun withoutHidden(
+        viewer: ServerPlayer,
+        packet: Packet<*>,
+    ): Packet<*> = guard.ask("the tablist", packet) { hiding.filtered(viewer, packet) }
 
     /** The rank's head, then the message as typed in the head's end colour, as on Paper. */
     override fun chat(

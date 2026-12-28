@@ -3,9 +3,11 @@ package io.ogwars.cloud.vanilla
 import io.ogwars.cloud.vanilla.forwarding.HandshakeGate
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
+import net.minecraft.network.protocol.Packet
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.level.Level
+import java.util.UUID
 
 /** What the mixins call into: everything OgCloud does on Minecraft's own classes, whichever loader runs them. */
 interface VanillaHooks {
@@ -61,6 +63,27 @@ interface VanillaHooks {
         player: ServerPlayer,
         command: String,
     ): Boolean
+
+    /** Whether the player hides from everybody but the team (D-0363). */
+    fun hides(player: ServerPlayer): Boolean
+
+    /** Whether [viewer] may know that [player] is here; the console, null, knows of everybody. */
+    fun sees(
+        viewer: ServerPlayer?,
+        player: ServerPlayer,
+    ): Boolean
+
+    /** Whether the player may come although the server is full. */
+    fun admitsPastLimit(player: UUID): Boolean
+
+    /** Whether what the server tells everybody, such as who joined or died, names nobody who hides. */
+    fun mayTell(message: Component): Boolean
+
+    /** [packet] without whom [viewer] may not see in the tablist; an empty one needs no sending. */
+    fun withoutHidden(
+        viewer: ServerPlayer,
+        packet: Packet<*>,
+    ): Packet<*>
 
     /** Shows a player's chat line in their rank's format; false leaves it to vanilla. */
     fun chat(

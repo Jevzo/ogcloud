@@ -22,8 +22,6 @@ class OnlinePlayers : TablistPlayers<ServerPlayer> {
 
     operator fun get(player: UUID): ServerPlayer? = players[player]
 
-    val count: Int get() = players.size
-
     override fun online(): Collection<ServerPlayer> = players.values.toList()
 
     override fun id(player: ServerPlayer): UUID = player.uuid

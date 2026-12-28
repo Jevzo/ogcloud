@@ -5,6 +5,7 @@ import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.node.core.permission.PermissionCache
 import io.ogwars.cloud.node.core.permission.Rank
+import io.ogwars.cloud.node.core.visibility.TablistClients.News
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -147,6 +148,26 @@ class VisibilityTest {
         sight.forget(player)
         sight.repair { _, _ -> true }
         curtain.take() shouldBe emptyList()
+    }
+
+    @Test
+    fun `a client hears nothing of a hidden player but that somebody it knew is gone`() {
+        val clients = TablistClients(visibility)
+
+        fun hears(
+            of: UUID,
+            vararg news: News,
+        ) = news.map { clients.hears("connection", player, of, it) }
+        rank(moderator, team = true, hidden = true)
+
+        hears(moderator, News.ADDED, News.CHANGED, News.REMOVED) shouldBe listOf(false, false, false)
+        hears(colleague, News.CHANGED, News.ADDED, News.REMOVED) shouldBe listOf(true, true, true)
+
+        // Whom it knew before they hid has to leave its tablist, once.
+        rank(moderator, team = true, version = 2)
+        hears(moderator, News.ADDED) shouldBe listOf(true)
+        rank(moderator, team = true, hidden = true, version = 3)
+        hears(moderator, News.CHANGED, News.REMOVED, News.REMOVED) shouldBe listOf(true, true, false)
     }
 
     @Test
