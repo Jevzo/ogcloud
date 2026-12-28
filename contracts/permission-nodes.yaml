@@ -47,6 +47,9 @@ constants:
   - name: modReports
     value: ogcloud.mod.reports
     doc: Hear of reports and work on their cases (D-0363).
+  - name: modVanish
+    value: ogcloud.mod.vanish
+    doc: Hide from players, and see others who do.
   - name: maintenanceBypass
     value: ogcloud.maintenance.bypass
   - name: notify

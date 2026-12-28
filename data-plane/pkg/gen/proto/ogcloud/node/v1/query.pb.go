@@ -696,8 +696,10 @@ type PlayerProfile struct {
 	Ban  *v1.Punishment `protobuf:"bytes,7,opt,name=ban,proto3" json:"ban,omitempty"`
 	// A moderator who does not want to read of new reports in the chat (D-0363).
 	ReportNoticesOff bool `protobuf:"varint,8,opt,name=report_notices_off,json=reportNoticesOff,proto3" json:"report_notices_off,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Only holders of ogcloud.mod.vanish see them, as long as they hold it themselves (D-0363).
+	Hidden        bool `protobuf:"varint,9,opt,name=hidden,proto3" json:"hidden,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PlayerProfile) Reset() {
@@ -782,6 +784,13 @@ func (x *PlayerProfile) GetBan() *v1.Punishment {
 func (x *PlayerProfile) GetReportNoticesOff() bool {
 	if x != nil {
 		return x.ReportNoticesOff
+	}
+	return false
+}
+
+func (x *PlayerProfile) GetHidden() bool {
+	if x != nil {
+		return x.Hidden
 	}
 	return false
 }
@@ -2762,7 +2771,7 @@ const file_ogcloud_node_v1_query_proto_rawDesc = "" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
 	"playerUuid\"T\n" +
 	"\x18GetPlayerProfileResponse\x128\n" +
-	"\aprofile\x18\x01 \x01(\v2\x1e.ogcloud.node.v1.PlayerProfileR\aprofile\"\xf1\x02\n" +
+	"\aprofile\x18\x01 \x01(\v2\x1e.ogcloud.node.v1.PlayerProfileR\aprofile\"\x89\x03\n" +
 	"\rPlayerProfile\x12\x1f\n" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
 	"playerUuid\x12\x1f\n" +
@@ -2773,7 +2782,8 @@ const file_ogcloud_node_v1_query_proto_rawDesc = "" +
 	"\aversion\x18\x05 \x01(\x04R\aversion\x121\n" +
 	"\x04mute\x18\x06 \x01(\v2\x1d.ogcloud.events.v1.PunishmentR\x04mute\x12/\n" +
 	"\x03ban\x18\a \x01(\v2\x1d.ogcloud.events.v1.PunishmentR\x03ban\x12,\n" +
-	"\x12report_notices_off\x18\b \x01(\bR\x10reportNoticesOff\"K\n" +
+	"\x12report_notices_off\x18\b \x01(\bR\x10reportNoticesOff\x12\x16\n" +
+	"\x06hidden\x18\t \x01(\bR\x06hidden\"K\n" +
 	"\x19GetPermissionGroupRequest\x12.\n" +
 	"\x13permission_group_id\x18\x01 \x01(\tR\x11permissionGroupId\"i\n" +
 	"\x1aGetPermissionGroupResponse\x12K\n" +

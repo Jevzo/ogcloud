@@ -207,6 +207,8 @@ type AdminOutcome struct {
 	//	*AdminOutcome_ReportClosed
 	//	*AdminOutcome_Case
 	//	*AdminOutcome_ReportNotices
+	//	*AdminOutcome_Hidden
+	//	*AdminOutcome_Joining
 	Outcome       isAdminOutcome_Outcome `protobuf_oneof:"outcome"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -333,6 +335,24 @@ func (x *AdminOutcome) GetReportNotices() bool {
 	return false
 }
 
+func (x *AdminOutcome) GetHidden() bool {
+	if x != nil {
+		if x, ok := x.Outcome.(*AdminOutcome_Hidden); ok {
+			return x.Hidden
+		}
+	}
+	return false
+}
+
+func (x *AdminOutcome) GetJoining() bool {
+	if x != nil {
+		if x, ok := x.Outcome.(*AdminOutcome_Joining); ok {
+			return x.Joining
+		}
+	}
+	return false
+}
+
 type isAdminOutcome_Outcome interface {
 	isAdminOutcome_Outcome()
 }
@@ -370,6 +390,16 @@ type AdminOutcome_ReportNotices struct {
 	ReportNotices bool `protobuf:"varint,10,opt,name=report_notices,json=reportNotices,proto3,oneof"`
 }
 
+type AdminOutcome_Hidden struct {
+	// Whether the moderator is hidden from now on.
+	Hidden bool `protobuf:"varint,11,opt,name=hidden,proto3,oneof"`
+}
+
+type AdminOutcome_Joining struct {
+	// The moderator is on their way to the player, hidden.
+	Joining bool `protobuf:"varint,12,opt,name=joining,proto3,oneof"`
+}
+
 func (*AdminOutcome_Punished) isAdminOutcome_Outcome() {}
 
 func (*AdminOutcome_Lifted) isAdminOutcome_Outcome() {}
@@ -383,6 +413,10 @@ func (*AdminOutcome_ReportClosed) isAdminOutcome_Outcome() {}
 func (*AdminOutcome_Case) isAdminOutcome_Outcome() {}
 
 func (*AdminOutcome_ReportNotices) isAdminOutcome_Outcome() {}
+
+func (*AdminOutcome_Hidden) isAdminOutcome_Outcome() {}
+
+func (*AdminOutcome_Joining) isAdminOutcome_Outcome() {}
 
 var File_ogcloud_events_v1_punishment_proto protoreflect.FileDescriptor
 
@@ -399,7 +433,7 @@ const file_ogcloud_events_v1_punishment_proto_rawDesc = "" +
 	"\aends_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\x12\x1c\n" +
 	"\tmoderator\x18\a \x01(\tR\tmoderator\x12\x12\n" +
 	"\x04step\x18\b \x01(\rR\x04step\x127\n" +
-	"\tlifted_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\bliftedAt\"\xf2\x03\n" +
+	"\tlifted_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\bliftedAt\"\xa8\x04\n" +
 	"\fAdminOutcome\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12\x1f\n" +
 	"\vplayer_uuid\x18\x02 \x01(\tR\n" +
@@ -412,7 +446,9 @@ const file_ogcloud_events_v1_punishment_proto_rawDesc = "" +
 	"\rreport_closed\x18\b \x01(\x0e2\x1e.ogcloud.events.v1.CaseOutcomeH\x00R\freportClosed\x121\n" +
 	"\x04case\x18\t \x01(\v2\x1b.ogcloud.events.v1.CaseInfoH\x00R\x04case\x12'\n" +
 	"\x0ereport_notices\x18\n" +
-	" \x01(\bH\x00R\rreportNoticesB\t\n" +
+	" \x01(\bH\x00R\rreportNotices\x12\x18\n" +
+	"\x06hidden\x18\v \x01(\bH\x00R\x06hidden\x12\x1a\n" +
+	"\ajoining\x18\f \x01(\bH\x00R\ajoiningB\t\n" +
 	"\aoutcome*~\n" +
 	"\x0ePunishmentKind\x12\x1f\n" +
 	"\x1bPUNISHMENT_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
@@ -476,6 +512,8 @@ func file_ogcloud_events_v1_punishment_proto_init() {
 		(*AdminOutcome_ReportClosed)(nil),
 		(*AdminOutcome_Case)(nil),
 		(*AdminOutcome_ReportNotices)(nil),
+		(*AdminOutcome_Hidden)(nil),
+		(*AdminOutcome_Joining)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

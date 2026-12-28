@@ -219,6 +219,7 @@ message AdminRequest {
     PlayerReport report = 9;
     CaseCommand case_command = 10;
     ReportNotices report_notices = 11;
+    HidingChange hiding = 12;
   }
 }
 

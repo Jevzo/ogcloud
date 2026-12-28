@@ -38,6 +38,7 @@ type AdminChangeRequested struct {
 	//	*AdminChangeRequested_Report
 	//	*AdminChangeRequested_CaseCommand
 	//	*AdminChangeRequested_ReportNotices
+	//	*AdminChangeRequested_Hiding
 	Change        isAdminChangeRequested_Change `protobuf_oneof:"change"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -159,6 +160,15 @@ func (x *AdminChangeRequested) GetReportNotices() *v11.ReportNotices {
 	return nil
 }
 
+func (x *AdminChangeRequested) GetHiding() *v11.HidingChange {
+	if x != nil {
+		if x, ok := x.Change.(*AdminChangeRequested_Hiding); ok {
+			return x.Hiding
+		}
+	}
+	return nil
+}
+
 type isAdminChangeRequested_Change interface {
 	isAdminChangeRequested_Change()
 }
@@ -195,6 +205,10 @@ type AdminChangeRequested_ReportNotices struct {
 	ReportNotices *v11.ReportNotices `protobuf:"bytes,9,opt,name=report_notices,json=reportNotices,proto3,oneof"`
 }
 
+type AdminChangeRequested_Hiding struct {
+	Hiding *v11.HidingChange `protobuf:"bytes,10,opt,name=hiding,proto3,oneof"`
+}
+
 func (*AdminChangeRequested_GroupMaintenance) isAdminChangeRequested_Change() {}
 
 func (*AdminChangeRequested_NetworkMaintenance) isAdminChangeRequested_Change() {}
@@ -211,11 +225,13 @@ func (*AdminChangeRequested_CaseCommand) isAdminChangeRequested_Change() {}
 
 func (*AdminChangeRequested_ReportNotices) isAdminChangeRequested_Change() {}
 
+func (*AdminChangeRequested_Hiding) isAdminChangeRequested_Change() {}
+
 var File_ogcloud_internal_v1_admin_proto protoreflect.FileDescriptor
 
 const file_ogcloud_internal_v1_admin_proto_rawDesc = "" +
 	"\n" +
-	"\x1fogcloud/internal/v1/admin.proto\x12\x13ogcloud.internal.v1\x1a\x1eogcloud/events/v1/common.proto\x1a\x1bogcloud/node/v1/admin.proto\"\xff\x04\n" +
+	"\x1fogcloud/internal/v1/admin.proto\x12\x13ogcloud.internal.v1\x1a\x1eogcloud/events/v1/common.proto\x1a\x1bogcloud/node/v1/admin.proto\"\xb8\x05\n" +
 	"\x14AdminChangeRequested\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12V\n" +
 	"\x11group_maintenance\x18\x02 \x01(\v2'.ogcloud.node.v1.GroupMaintenanceChangeH\x00R\x10groupMaintenance\x12\\\n" +
@@ -225,7 +241,9 @@ const file_ogcloud_internal_v1_admin_proto_rawDesc = "" +
 	"\x04lift\x18\x06 \x01(\v2\x1f.ogcloud.node.v1.PunishmentLiftH\x00R\x04lift\x127\n" +
 	"\x06report\x18\a \x01(\v2\x1d.ogcloud.node.v1.PlayerReportH\x00R\x06report\x12A\n" +
 	"\fcase_command\x18\b \x01(\v2\x1c.ogcloud.node.v1.CaseCommandH\x00R\vcaseCommand\x12G\n" +
-	"\x0ereport_notices\x18\t \x01(\v2\x1e.ogcloud.node.v1.ReportNoticesH\x00R\rreportNoticesB\b\n" +
+	"\x0ereport_notices\x18\t \x01(\v2\x1e.ogcloud.node.v1.ReportNoticesH\x00R\rreportNotices\x127\n" +
+	"\x06hiding\x18\n" +
+	" \x01(\v2\x1d.ogcloud.node.v1.HidingChangeH\x00R\x06hidingB\b\n" +
 	"\x06changeB\xe8\x01\n" +
 	"\x17com.ogcloud.internal.v1B\n" +
 	"AdminProtoP\x01ZSgithub.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1;internalv1\xa2\x02\x03OIX\xaa\x02\x13Ogcloud.Internal.V1\xca\x02\x13Ogcloud\\Internal\\V1\xe2\x02\x1fOgcloud\\Internal\\V1\\GPBMetadata\xea\x02\x15Ogcloud::Internal::V1b\x06proto3"
@@ -254,22 +272,24 @@ var file_ogcloud_internal_v1_admin_proto_goTypes = []any{
 	(*v11.PlayerReport)(nil),             // 7: ogcloud.node.v1.PlayerReport
 	(*v11.CaseCommand)(nil),              // 8: ogcloud.node.v1.CaseCommand
 	(*v11.ReportNotices)(nil),            // 9: ogcloud.node.v1.ReportNotices
+	(*v11.HidingChange)(nil),             // 10: ogcloud.node.v1.HidingChange
 }
 var file_ogcloud_internal_v1_admin_proto_depIdxs = []int32{
-	1, // 0: ogcloud.internal.v1.AdminChangeRequested.metadata:type_name -> ogcloud.events.v1.EventMetadata
-	2, // 1: ogcloud.internal.v1.AdminChangeRequested.group_maintenance:type_name -> ogcloud.node.v1.GroupMaintenanceChange
-	3, // 2: ogcloud.internal.v1.AdminChangeRequested.network_maintenance:type_name -> ogcloud.node.v1.NetworkMaintenanceChange
-	4, // 3: ogcloud.internal.v1.AdminChangeRequested.rank:type_name -> ogcloud.node.v1.RankChange
-	5, // 4: ogcloud.internal.v1.AdminChangeRequested.punish:type_name -> ogcloud.node.v1.PunishmentOrder
-	6, // 5: ogcloud.internal.v1.AdminChangeRequested.lift:type_name -> ogcloud.node.v1.PunishmentLift
-	7, // 6: ogcloud.internal.v1.AdminChangeRequested.report:type_name -> ogcloud.node.v1.PlayerReport
-	8, // 7: ogcloud.internal.v1.AdminChangeRequested.case_command:type_name -> ogcloud.node.v1.CaseCommand
-	9, // 8: ogcloud.internal.v1.AdminChangeRequested.report_notices:type_name -> ogcloud.node.v1.ReportNotices
-	9, // [9:9] is the sub-list for method output_type
-	9, // [9:9] is the sub-list for method input_type
-	9, // [9:9] is the sub-list for extension type_name
-	9, // [9:9] is the sub-list for extension extendee
-	0, // [0:9] is the sub-list for field type_name
+	1,  // 0: ogcloud.internal.v1.AdminChangeRequested.metadata:type_name -> ogcloud.events.v1.EventMetadata
+	2,  // 1: ogcloud.internal.v1.AdminChangeRequested.group_maintenance:type_name -> ogcloud.node.v1.GroupMaintenanceChange
+	3,  // 2: ogcloud.internal.v1.AdminChangeRequested.network_maintenance:type_name -> ogcloud.node.v1.NetworkMaintenanceChange
+	4,  // 3: ogcloud.internal.v1.AdminChangeRequested.rank:type_name -> ogcloud.node.v1.RankChange
+	5,  // 4: ogcloud.internal.v1.AdminChangeRequested.punish:type_name -> ogcloud.node.v1.PunishmentOrder
+	6,  // 5: ogcloud.internal.v1.AdminChangeRequested.lift:type_name -> ogcloud.node.v1.PunishmentLift
+	7,  // 6: ogcloud.internal.v1.AdminChangeRequested.report:type_name -> ogcloud.node.v1.PlayerReport
+	8,  // 7: ogcloud.internal.v1.AdminChangeRequested.case_command:type_name -> ogcloud.node.v1.CaseCommand
+	9,  // 8: ogcloud.internal.v1.AdminChangeRequested.report_notices:type_name -> ogcloud.node.v1.ReportNotices
+	10, // 9: ogcloud.internal.v1.AdminChangeRequested.hiding:type_name -> ogcloud.node.v1.HidingChange
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_internal_v1_admin_proto_init() }
@@ -286,6 +306,7 @@ func file_ogcloud_internal_v1_admin_proto_init() {
 		(*AdminChangeRequested_Report)(nil),
 		(*AdminChangeRequested_CaseCommand)(nil),
 		(*AdminChangeRequested_ReportNotices)(nil),
+		(*AdminChangeRequested_Hiding)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

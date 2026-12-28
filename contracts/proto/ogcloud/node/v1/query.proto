@@ -87,6 +87,8 @@ message PlayerProfile {
   ogcloud.events.v1.Punishment ban = 7;
   // A moderator who does not want to read of new reports in the chat (D-0363).
   bool report_notices_off = 8;
+  // Only holders of ogcloud.mod.vanish see them, as long as they hold it themselves (D-0363).
+  bool hidden = 9;
 }
 
 message GetPermissionGroupRequest {
