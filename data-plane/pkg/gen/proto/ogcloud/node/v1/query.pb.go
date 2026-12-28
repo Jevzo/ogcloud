@@ -2428,9 +2428,11 @@ func (x *PunishmentStep) GetDuration() *durationpb.Duration {
 type GetPunishmentsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Also one who is offline.
-	PlayerName    string `protobuf:"bytes,1,opt,name=player_name,json=playerName,proto3" json:"player_name,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	PlayerName string `protobuf:"bytes,1,opt,name=player_name,json=playerName,proto3" json:"player_name,omitempty"`
+	// Who asks, and learns of no case about themselves; empty for the console.
+	ActingPlayerUuid string `protobuf:"bytes,2,opt,name=acting_player_uuid,json=actingPlayerUuid,proto3" json:"acting_player_uuid,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *GetPunishmentsRequest) Reset() {
@@ -2470,12 +2472,21 @@ func (x *GetPunishmentsRequest) GetPlayerName() string {
 	return ""
 }
 
+func (x *GetPunishmentsRequest) GetActingPlayerUuid() string {
+	if x != nil {
+		return x.ActingPlayerUuid
+	}
+	return ""
+}
+
 type GetPunishmentsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// As the player writes it.
-	PlayerName    string           `protobuf:"bytes,1,opt,name=player_name,json=playerName,proto3" json:"player_name,omitempty"`
-	Punishments   []*v1.Punishment `protobuf:"bytes,2,rep,name=punishments,proto3" json:"punishments,omitempty"`
-	Notes         []*PlayerNote    `protobuf:"bytes,3,rep,name=notes,proto3" json:"notes,omitempty"`
+	PlayerName  string           `protobuf:"bytes,1,opt,name=player_name,json=playerName,proto3" json:"player_name,omitempty"`
+	Punishments []*v1.Punishment `protobuf:"bytes,2,rep,name=punishments,proto3" json:"punishments,omitempty"`
+	Notes       []*PlayerNote    `protobuf:"bytes,3,rep,name=notes,proto3" json:"notes,omitempty"`
+	// Those about the player, the newest first.
+	Cases         []*v1.CaseInfo `protobuf:"bytes,4,rep,name=cases,proto3" json:"cases,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2527,6 +2538,13 @@ func (x *GetPunishmentsResponse) GetPunishments() []*v1.Punishment {
 func (x *GetPunishmentsResponse) GetNotes() []*PlayerNote {
 	if x != nil {
 		return x.Notes
+	}
+	return nil
+}
+
+func (x *GetPunishmentsResponse) GetCases() []*v1.CaseInfo {
+	if x != nil {
+		return x.Cases
 	}
 	return nil
 }
@@ -2883,15 +2901,17 @@ const file_ogcloud_node_v1_query_proto_rawDesc = "" +
 	"\x04kind\x18\x03 \x01(\x0e2!.ogcloud.events.v1.PunishmentKindR\x04kind\x125\n" +
 	"\x05steps\x18\x04 \x03(\v2\x1f.ogcloud.node.v1.PunishmentStepR\x05steps\"G\n" +
 	"\x0ePunishmentStep\x125\n" +
-	"\bduration\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\bduration\"8\n" +
+	"\bduration\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\bduration\"f\n" +
 	"\x15GetPunishmentsRequest\x12\x1f\n" +
 	"\vplayer_name\x18\x01 \x01(\tR\n" +
-	"playerName\"\xad\x01\n" +
+	"playerName\x12,\n" +
+	"\x12acting_player_uuid\x18\x02 \x01(\tR\x10actingPlayerUuid\"\xe0\x01\n" +
 	"\x16GetPunishmentsResponse\x12\x1f\n" +
 	"\vplayer_name\x18\x01 \x01(\tR\n" +
 	"playerName\x12?\n" +
 	"\vpunishments\x18\x02 \x03(\v2\x1d.ogcloud.events.v1.PunishmentR\vpunishments\x121\n" +
-	"\x05notes\x18\x03 \x03(\v2\x1b.ogcloud.node.v1.PlayerNoteR\x05notes\"y\n" +
+	"\x05notes\x18\x03 \x03(\v2\x1b.ogcloud.node.v1.PlayerNoteR\x05notes\x121\n" +
+	"\x05cases\x18\x04 \x03(\v2\x1b.ogcloud.events.v1.CaseInfoR\x05cases\"y\n" +
 	"\n" +
 	"PlayerNote\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x129\n" +
@@ -3019,13 +3039,14 @@ var file_ogcloud_node_v1_query_proto_depIdxs = []int32{
 	51, // 34: ogcloud.node.v1.PunishmentStep.duration:type_name -> google.protobuf.Duration
 	48, // 35: ogcloud.node.v1.GetPunishmentsResponse.punishments:type_name -> ogcloud.events.v1.Punishment
 	41, // 36: ogcloud.node.v1.GetPunishmentsResponse.notes:type_name -> ogcloud.node.v1.PlayerNote
-	47, // 37: ogcloud.node.v1.PlayerNote.written_at:type_name -> google.protobuf.Timestamp
-	52, // 38: ogcloud.node.v1.ListCasesResponse.cases:type_name -> ogcloud.events.v1.CaseInfo
-	39, // [39:39] is the sub-list for method output_type
-	39, // [39:39] is the sub-list for method input_type
-	39, // [39:39] is the sub-list for extension type_name
-	39, // [39:39] is the sub-list for extension extendee
-	0,  // [0:39] is the sub-list for field type_name
+	52, // 37: ogcloud.node.v1.GetPunishmentsResponse.cases:type_name -> ogcloud.events.v1.CaseInfo
+	47, // 38: ogcloud.node.v1.PlayerNote.written_at:type_name -> google.protobuf.Timestamp
+	52, // 39: ogcloud.node.v1.ListCasesResponse.cases:type_name -> ogcloud.events.v1.CaseInfo
+	40, // [40:40] is the sub-list for method output_type
+	40, // [40:40] is the sub-list for method input_type
+	40, // [40:40] is the sub-list for extension type_name
+	40, // [40:40] is the sub-list for extension extendee
+	0,  // [0:40] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_node_v1_query_proto_init() }

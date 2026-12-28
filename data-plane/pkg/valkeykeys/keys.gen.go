@@ -177,9 +177,9 @@ func ChatPartners(name string) string {
 	return "chat:partners:" + strings.ToLower(name)
 }
 
-// UserSeen returns the key user:seen:{userId:uuid}. A dashboard user asked for something lately, so the case they hold stays theirs (D-0363).
-func UserSeen(userId string) string {
-	return "user:seen:" + userId
+// UserSeen returns the key user:seen:{id:uuid}. Somebody at the dashboard, by user id or by the account they play with, whose cases stay theirs (D-0363).
+func UserSeen(id string) string {
+	return "user:seen:" + id
 }
 
 // One load sample a minute by time, kept 24 hours for the dashboard's charts (D-0213).

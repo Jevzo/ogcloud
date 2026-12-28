@@ -37,13 +37,14 @@ class JdbcCaseStore(
         // Two reports at once take turns, so the second one joins the case of the first.
         lockPlayer(jdbc, playerUuid)
         findByReport(report.id)?.let { return it }
-        val case = openAbout(playerUuid) ?: opened(caseId, playerUuid, report.at)
+        // Whoever closes it waits for this, or has closed it already and it is no longer found.
+        val case = one("$OPEN_ABOUT for update of c", playerUuid) ?: opened(caseId, playerUuid, report.at)
         val added =
             jdbc
                 .sql(
                     """
-                    insert into case_reports (id, case_id, reporter_uuid, reason, reported_at)
-                    values (:id, :case, :reporter, :reason, :at)
+                    insert into case_reports (id, case_id, reporter_uuid, reason, reported_at, server_id)
+                    values (:id, :case, :reporter, :reason, :at, :server)
                     on conflict (case_id, reporter_uuid, reason) do nothing
                     """.trimIndent(),
                 ).param("id", report.id)
@@ -51,6 +52,7 @@ class JdbcCaseStore(
                 .param("reporter", report.reporter)
                 .param("reason", report.reason)
                 .param("at", report.at.toTimestamp())
+                .param("server", report.serverId)
                 .update()
         if (added == 0) throw AlreadyReportedException("You reported ${case.playerName} for this already")
         return stored(case.id)
@@ -85,8 +87,7 @@ class JdbcCaseStore(
     override fun findByReport(reportId: UUID): Case? =
         one("$SELECT where c.id = (select case_id from case_reports where id = ?)", reportId)
 
-    override fun openAbout(playerUuid: UUID): Case? =
-        one("$SELECT where c.player_uuid = ? and c.closed_at is null", playerUuid)
+    override fun openAbout(playerUuid: UUID): Case? = one(OPEN_ABOUT, playerUuid)
 
     private fun one(
         sql: String,
@@ -314,18 +315,24 @@ class JdbcCaseStore(
         jdbc
             .sql(
                 """
-                select r.id, r.case_id, c.player_uuid, pl.name as player_name, rep.name as reporter_name
+                select r.*, c.player_uuid, pl.name as player_name, rep.name as reporter_name
                 from case_reports r join cases c on c.id = r.case_id join players pl on pl.uuid = c.player_uuid
                 left join players rep on rep.uuid = r.reporter_uuid
-                where r.chat_added_at is null and r.reported_at < ? order by r.reported_at
+                where (r.chat_added_at is null and r.reported_at < :before)
+                    or (r.chat_added_at - r.reported_at < interval '1 minute'
+                        and r.reported_at < :aMinuteBefore)
+                order by r.reported_at
                 """.trimIndent(),
-            ).param(before.toTimestamp())
+            ).param("before", before.toTimestamp())
+            .param("aMinuteBefore", before.minusSeconds(60).toTimestamp())
             .query { rs, _ ->
                 ChatWanted(
                     rs.uuid("id"),
                     rs.uuid("case_id"),
+                    rs.instant("reported_at"),
                     rs.uuid("player_uuid"),
                     rs.getString("player_name"),
+                    rs.uuidOrNull("server_id"),
                     rs.getString("reporter_name"),
                 )
             }.list()
@@ -423,6 +430,8 @@ class JdbcCaseStore(
                 from case_reports where case_id = c.id
             ) r
             """
+
+        const val OPEN_ABOUT = "$SELECT where c.player_uuid = ? and c.closed_at is null"
 
         val CaseState.condition: String
             get() =

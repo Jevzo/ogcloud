@@ -34,7 +34,7 @@ data class ModerationSettings(
         }
         require(reportReasons.size <= MAX_REPORT_REASONS) { "At most $MAX_REPORT_REASONS reasons" }
         reportReasons.forEach {
-            requireReason(it)
+            requireReason(it, MAX_REPORT_REASON)
             require(it == it.trim()) { "The reason '$it' starts or ends with a space" }
         }
         require(reportReasons.distinctBy(String::lowercase).size == reportReasons.size) {
@@ -50,5 +50,8 @@ data class ModerationSettings(
 
         /** As many as players find their way through in the chat. */
         const val MAX_REPORT_REASONS = 30
+
+        /** Fits a line of chat with the command before it, which holds 100 characters up to Minecraft 1.10. */
+        const val MAX_REPORT_REASON = 70
     }
 }

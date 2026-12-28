@@ -47,7 +47,7 @@ class ReportOutcomes(
     fun tellOnline(closed: Case) {
         val reporters = cases.reports(closed.id).mapNotNull { it.reporterUuid }.distinct()
         try {
-            reporters.filter { sessions.get(it) != null }.forEach(::tell)
+            reporters.forEach(::tell)
         } catch (e: PublishException) {
             // The case is closed all the same, and they are told the next time they join.
             log.warn("Could not tell the reporters of case #{} how it ended", closed.number, e)
@@ -55,6 +55,8 @@ class ReportOutcomes(
     }
 
     private fun tell(reporter: UUID) {
+        // Without a session nobody shows it to them, so it waits for the next time.
+        if (sessions.get(reporter) == null) return
         val untold = cases.untold(reporter)
         // Several reasons for the same player were one case.
         untold.distinctBy { it.playerName to it.outcome }.forEach { report ->

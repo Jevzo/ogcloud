@@ -186,10 +186,6 @@ class JdbcPunishmentStore(
             conditions += ":moderator in (p.issued_by, p.lifted_by)"
             params["moderator"] = it.toString()
         }
-        filter.caseId?.let {
-            conditions += "p.case_id = :case"
-            params["case"] = it
-        }
         filter.namePrefix?.let {
             conditions += "lower(pl.name) like :name escape '\\'"
             params["name"] = likePrefix(it.lowercase())

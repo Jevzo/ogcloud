@@ -462,7 +462,10 @@ interface CaseStore {
     /** What somebody wrote, or read in private, as far as any case holds it. */
     fun chatOf(playerUuid: UUID): List<ChatLine>
 
-    /** Reports from before [before] whose chat nobody added yet. */
+    /**
+     * Reports from before [before] whose chat nobody added yet, and those from a minute before it once more, since some
+     * lines take longer than the report.
+     */
     fun reportsWithoutChat(before: Instant): List<ChatWanted>
 
     /** Adds what of [lines] is not there yet, but nothing of players who were erased. */
@@ -495,14 +498,19 @@ data class NewReport(
     val reporter: UUID,
     val reason: String,
     val at: Instant,
+    /** Where the reported player was. */
+    val serverId: UUID? = null,
 )
 
-/** A report whose case still lacks what was written around it. */
+/** A report whose case still lacks what was written before it. */
 data class ChatWanted(
     val reportId: UUID,
     val caseId: UUID,
+    val reportedAt: Instant,
     val playerUuid: UUID,
     val playerName: String,
+    /** Where they were then. */
+    val serverId: UUID?,
     /** Null once they were erased. */
     val reporterName: String?,
 )

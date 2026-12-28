@@ -35,6 +35,22 @@ class ValkeyChatMemoryTest : ValkeyTest() {
     }
 
     @Test
+    fun `nothing written after the time asked for comes back, nor a server they only wrote on since`() {
+        val before = line(steve, "Steve", "You noob", secondsAgo = 30)
+        val after = line(steve, "Steve", "Good game", secondsAgo = 10)
+        chat.remember(lobby, listOf(before, after), NOW)
+        val elsewhere = line(rita, "Rita", "Hello", secondsAgo = 40)
+        chat.remember(bedwars, listOf(elsewhere, line(steve, "Steve", "Hi", secondsAgo = 5)), NOW)
+        val whisper = line(steve, "Steve", "Psst", secondsAgo = 5, to = "Rita")
+        chat.remember(lobby, listOf(whisper), NOW)
+        val reported = NOW.minusSeconds(20)
+
+        chat.aroundPlayer(steve, current = null, reported) shouldContainExactly listOf(before)
+        chat.aroundPlayer(steve, current = bedwars, reported) shouldContainExactly listOf(elsewhere, before)
+        chat.between("Steve", "Rita", reported).shouldBeEmpty()
+    }
+
+    @Test
     fun `private messages are only between the two, whoever wrote them`() {
         val asked = line(steve, "Steve", "Want free coins?", secondsAgo = 20, to = "rita")
         val answered = line(rita, "Rita", "No", secondsAgo = 10, to = "Steve")

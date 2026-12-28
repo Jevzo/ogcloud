@@ -5,6 +5,8 @@ import io.ogwars.cloud.contracts.internal.v1.GetPunishmentsResponse
 import io.ogwars.cloud.contracts.toTimestamp
 import io.ogwars.cloud.controller.lifecycle.MutableClock
 import io.ogwars.cloud.controller.readmodel.InMemoryPlayerStore
+import io.ogwars.cloud.domain.moderation.Case
+import io.ogwars.cloud.domain.moderation.CaseFilter
 import io.ogwars.cloud.domain.moderation.PlayerNote
 import io.ogwars.cloud.domain.moderation.TeamText
 import io.ogwars.cloud.domain.permission.PlayerRank
@@ -13,7 +15,9 @@ import io.ogwars.cloud.domain.punishment.Moderator
 import io.ogwars.cloud.domain.punishment.PunishmentKind
 import io.ogwars.cloud.domain.punishment.Sentence
 import io.ogwars.cloud.domain.server.T0
+import io.ogwars.cloud.domain.store.CaseStore
 import io.ogwars.cloud.domain.store.PlayerNoteStore
+import io.ogwars.cloud.livestate.toProto
 import io.grpc.Status
 import io.grpc.stub.StreamObserver
 import io.kotest.matchers.shouldBe
@@ -29,7 +33,8 @@ class PunishmentGrpcServiceTest {
     private val players = InMemoryPlayerStore()
     private val punishments = InMemoryPunishmentStore(players)
     private val notes = mockk<PlayerNoteStore>()
-    private val service = PunishmentGrpcService(players, punishments, notes, MutableClock(T0))
+    private val cases = mockk<CaseStore>()
+    private val service = PunishmentGrpcService(players, punishments, notes, cases, MutableClock(T0))
     private val response = mockk<StreamObserver<GetPunishmentsResponse>>(relaxed = true)
 
     @Test
@@ -45,14 +50,18 @@ class PunishmentGrpcServiceTest {
         val note = PlayerNote(UUID.randomUUID(), rita, "Says sorry", Moderator(MODERATOR.actor, null), T0)
         val long = note.copy(text = "x".repeat(TeamText.MAX_LENGTH))
         every { notes.list(rita, 5) } returns listOf(note, long)
+        val asking = UUID.randomUUID()
+        val case = case(rita)
+        every { cases.list(CaseFilter(playerUuid = rita, notAbout = asking), null, 5) } returns listOf(case)
 
-        service.getPunishments(of("rITA"), response)
+        service.getPunishments(of("rITA", asking), response)
 
         val answer = slot<GetPunishmentsResponse>()
         verify { response.onNext(capture(answer)) }
         answer.captured.result.playerName shouldBe "Rita"
         answer.captured.result.punishmentsList
             .map { it.reason } shouldBe (25 downTo 6).map { "Rude $it" }
+        answer.captured.result.casesList shouldBe listOf(case.toProto())
         // The end of a long one is read in the dashboard.
         answer.captured.result.notesList shouldBe
             listOf("Says sorry", "x".repeat(200) + "\u2026").map {
@@ -71,6 +80,27 @@ class PunishmentGrpcServiceTest {
         verify { response.onError(match { Status.fromThrowable(it).code == Status.Code.NOT_FOUND }) }
     }
 
-    private fun of(name: String): GetPunishmentsRequest =
-        GetPunishmentsRequest.newBuilder().apply { requestBuilder.setPlayerName(name) }.build()
+    private fun case(about: UUID) =
+        Case(
+            UUID.randomUUID(),
+            number = 12,
+            T0,
+            about,
+            "Rita",
+            holder = null,
+            takenAt = null,
+            closing = null,
+            reports = 1,
+            reasons = listOf("Cheating"),
+            version = 0,
+        )
+
+    private fun of(
+        name: String,
+        asking: UUID? = null,
+    ): GetPunishmentsRequest =
+        GetPunishmentsRequest
+            .newBuilder()
+            .apply { requestBuilder.setPlayerName(name).setActingPlayerUuid(asking?.toString().orEmpty()) }
+            .build()
 }

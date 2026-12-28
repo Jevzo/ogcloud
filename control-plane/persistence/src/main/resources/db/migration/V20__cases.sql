@@ -34,6 +34,7 @@ create table cases (
 -- Whoever reports the same player meanwhile joins that case.
 create unique index cases_not_closed on cases (player_uuid) where closed_at is null;
 create index cases_of_player on cases (player_uuid, id);
+create index cases_taken on cases (taken_by) where taken_by is not null;
 
 create table case_reports (
     id              uuid primary key,
@@ -41,7 +42,9 @@ create table case_reports (
     reporter_uuid   uuid references players (uuid) on delete set null,
     reason          text        not null,
     reported_at     timestamptz not null,
-    -- When the controller added what was written around it (D-0365).
+    -- Where the reported player was then, whose chat belongs to the case.
+    server_id       uuid,
+    -- When the controller added what was written around it (D-0365), the last time a minute after the report.
     chat_added_at   timestamptz,
     -- When the reporter heard what became of it.
     told_at         timestamptz,
@@ -49,7 +52,8 @@ create table case_reports (
 );
 
 create index case_reports_of_reporter on case_reports (reporter_uuid, reported_at);
-create index case_reports_without_chat on case_reports (reported_at) where chat_added_at is null;
+create index case_reports_without_chat on case_reports (reported_at)
+    where chat_added_at is null or chat_added_at - reported_at < interval '1 minute';
 
 create table case_chat (
     -- The line's own, so two reports of one case add it once.

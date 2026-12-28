@@ -8,13 +8,18 @@ import type {
 } from "@ogcloud/api-client";
 import { DAY_MS, MINUTE_MS } from "../timing.ts";
 import { knownPlayers, servers } from "./fixtures.ts";
-import { idOf, MODERATORS, minutesAgo } from "./moderation.ts";
+import {
+  caseIdOf,
+  FIRST_CASE,
+  idOf,
+  MODERATORS,
+  minutesAgo,
+} from "./moderation.ts";
 
 // What players reported each other for, for the screenshots; the demo goes on from it (D-0363).
 
 const { mira, jonas, kiwi } = MODERATORS;
 const MINUTES_A_DAY = DAY_MS / MINUTE_MS;
-const FIRST_NUMBER = 112;
 
 const uuidOf = (name: string) => {
   const found = knownPlayers.find((player) => player.name === name);
@@ -180,8 +185,8 @@ function detailsOf(given: Given, index: number): CaseDetailsView {
   );
   return {
     case: {
-      id: idOf("8", place),
-      number: FIRST_NUMBER + place,
+      id: caseIdOf(FIRST_CASE + place),
+      number: FIRST_CASE + place,
       playerUuid: uuidOf(player),
       playerName: player,
       state:
@@ -248,5 +253,4 @@ export function casesBy(
 
 export const countsOf = (all: readonly CaseDetailsView[]) => ({
   open: all.filter((details) => details.case.state === "OPEN").length,
-  mine: all.filter((details) => details.case.mine).length,
 });

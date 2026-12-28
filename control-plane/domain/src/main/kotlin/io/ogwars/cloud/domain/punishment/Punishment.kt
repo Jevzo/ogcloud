@@ -90,13 +90,14 @@ data class PunishmentFilter(
     val moderator: Actor? = null,
     /** How the names of the punished begin, whatever the case. */
     val namePrefix: String? = null,
-    /** Given in this case (D-0363). */
-    val caseId: UUID? = null,
 )
 
-internal fun requireReason(reason: String) {
+internal fun requireReason(
+    reason: String,
+    longest: Int = MAX_REASON,
+) {
     require(reason.isNotBlank()) { "The reason is empty" }
-    require(reason.length <= MAX_REASON) { "The reason is longer than $MAX_REASON characters" }
+    require(reason.length <= longest) { "The reason is longer than $longest characters" }
     require(reason.none { it.isISOControl() || it == LEGACY_CODE }) {
         "The reason holds a control character or '$LEGACY_CODE'"
     }

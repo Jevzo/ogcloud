@@ -57,17 +57,23 @@ class ValkeyChatMemory(
     override fun aroundPlayer(
         playerUuid: UUID,
         current: UUID?,
-        now: Instant,
+        until: Instant,
     ): List<ChatLine> {
-        val wroteOn = members(ValkeyKeys.chatServers(playerUuid), now).map { it.utf8().storedUuid() }
-        return (wroteOn + listOfNotNull(current)).distinct().flatMap { lines(ValkeyKeys.chat(it), now) }.inOrder()
+        // Kept with the last time they wrote there, which may have been after that, or only then.
+        val wroteOn = members(ValkeyKeys.chatServers(playerUuid), until, Long.MAX_VALUE).map { it.utf8().storedUuid() }
+        return (wroteOn + listOfNotNull(current))
+            .distinct()
+            .map { it to lines(ValkeyKeys.chat(it), until) }
+            .filter { (server, lines) -> server == current || lines.any { it.playerUuid == playerUuid } }
+            .flatMap { (_, lines) -> lines }
+            .inOrder()
     }
 
     override fun between(
         first: String,
         second: String,
-        now: Instant,
-    ): List<ChatLine> = lines(privateKey(first, second), now).inOrder()
+        until: Instant,
+    ): List<ChatLine> = lines(privateKey(first, second), until).inOrder()
 
     override fun partners(
         playerName: String,
@@ -78,16 +84,18 @@ class ValkeyChatMemory(
 
     private fun lines(
         key: String,
-        now: Instant,
-    ): List<ChatLine> = members(key, now).mapNotNull { log.skipUnreadable(key) { RecordCodec.decodeChatLine(key, it) } }
+        until: Instant,
+    ): List<ChatLine> =
+        members(key, until).mapNotNull { log.skipUnreadable(key) { RecordCodec.decodeChatLine(key, it) } }
 
     // Where nobody writes any more, nothing trims the set, but what is too old is forgotten all the same.
     private fun members(
         key: String,
-        now: Instant,
+        until: Instant,
+        last: Long = until.toEpochMilli(),
     ): List<ByteArray> {
-        val from = now.minus(ValkeyKeys.CHAT_TTL).toEpochMilli()
-        return valkey.sync().zrange(key, ZRange.byScore(Range.create(from, Long.MAX_VALUE)))
+        val from = until.minus(ValkeyKeys.CHAT_TTL).toEpochMilli()
+        return valkey.sync().zrange(key, ZRange.byScore(Range.create(from, last)))
     }
 
     private fun privateKey(

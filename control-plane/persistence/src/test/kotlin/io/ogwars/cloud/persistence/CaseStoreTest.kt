@@ -12,7 +12,6 @@ import io.ogwars.cloud.domain.moderation.CaseState
 import io.ogwars.cloud.domain.moderation.ChatLine
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.punishment.Moderator
-import io.ogwars.cloud.domain.punishment.PunishmentFilter
 import io.ogwars.cloud.domain.punishment.PunishmentKind
 import io.ogwars.cloud.domain.punishment.Sentence
 import io.ogwars.cloud.domain.store.AlreadyReportedException
@@ -31,7 +30,13 @@ import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.transaction.annotation.Propagation
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 @PersistenceTest
 class CaseStoreTest(
@@ -39,6 +44,7 @@ class CaseStoreTest(
     @Autowired private val players: PlayerStore,
     @Autowired private val punishments: PunishmentStore,
     @Autowired private val pseudonyms: PseudonymStore,
+    @Autowired private val transactions: TransactionTemplate,
 ) {
     private val steve = UUID.randomUUID()
     private val rita = UUID.randomUUID()
@@ -73,6 +79,26 @@ class CaseStoreTest(
         cases.openAbout(steve)?.id shouldBe next.id
         cases.countReports(rita, NOW.minusSeconds(1)) shouldBe 2
         cases.countReports(rita, NOW) shouldBe 0
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun `a report of the moment a case is closed opens a new one`() {
+        try {
+            val case = report(steve, rita, "Cheating")
+            lateinit var late: CompletableFuture<Case>
+            transactions.executeWithoutResult {
+                close(case)
+                late = CompletableFuture.supplyAsync { report(steve, thorsten, "Spam") }
+                // It has to wait for the commit below.
+                shouldThrow<TimeoutException> { late.get(300, TimeUnit.MILLISECONDS) }
+            }
+
+            late.get().id shouldNotBe case.id
+            cases.reports(case.id).map { it.reason } shouldContainExactly listOf("Cheating")
+        } finally {
+            listOf(steve, rita, thorsten).forEach(players::delete)
+        }
     }
 
     @Test
@@ -144,13 +170,17 @@ class CaseStoreTest(
         cases.addChat(first, listOf(shout, whisper, unknown), NOW)
         cases.reports(case.id).map { it.chatAdded } shouldContainExactly listOf(true, false)
         cases.addChat(second, listOf(shout), NOW)
+        cases.reportsWithoutChat(NOW.plusSeconds(60)).shouldBeEmpty()
+        val again = cases.reportsWithoutChat(NOW.plusSeconds(61))
+        again shouldContainExactly listOf(first, second)
+        again.forEach { cases.addChat(it, listOf(shout), NOW.plusSeconds(61)) }
 
         val stored = listOf(shout, whisper.copy(recipientName = "Rita"))
         cases.chat(case.id) shouldContainExactly stored
         cases.chatOf(steve) shouldContainExactly stored
         cases.chatOf(rita) shouldContainExactly stored.drop(1)
         cases.reportsBy(rita).map { it.caseId } shouldContainExactly listOf(case.id)
-        cases.reportsWithoutChat(NOW.plusSeconds(1)).shouldBeEmpty()
+        cases.reportsWithoutChat(NOW.plusSeconds(1_000)).shouldBeEmpty()
     }
 
     @Test
@@ -193,8 +223,7 @@ class CaseStoreTest(
             ) { Sentence(PunishmentKind.KICK, "Spam", null) }
 
         given.caseId shouldBe case.id
-        punishments.list(PunishmentFilter(caseId = case.id), NOW, null, 10).map { it.id } shouldContainExactly
-            listOf(given.id)
+        punishments.find(given.id)?.caseId shouldBe case.id
         cases.delete(case.id) shouldBe true
         cases.delete(case.id) shouldBe false
         punishments.find(given.id)?.caseId shouldBe null

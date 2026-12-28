@@ -49,7 +49,9 @@ class CaseHoldersLoop(
     }
 
     private fun isAround(holder: CaseHolder): Boolean {
-        if (holder.player?.let(sessions::get) != null) return true
+        val player = holder.player
+        // Whoever took it in game may go on with it at the dashboard.
+        if (player != null && (sessions.get(player) != null || presence.isAround(player))) return true
         val who = holder.who.actor
         return who.type == ActorType.USER && presence.isAround(UUID.fromString(who.id))
     }

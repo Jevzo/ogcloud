@@ -194,18 +194,21 @@ interface ChatMemory {
         now: Instant,
     )
 
-    /** What everybody could read on [current] and on the servers the player wrote on, the oldest first. */
+    /**
+     * What everybody could read on [current] and on the servers the player wrote on in the 15 minutes before [until], the
+     * oldest first.
+     */
     fun aroundPlayer(
         playerUuid: UUID,
         current: UUID?,
-        now: Instant,
+        until: Instant,
     ): List<ChatLine>
 
-    /** What two players wrote to each other in private, the oldest first. */
+    /** What two players wrote to each other in private in the 15 minutes before [until], the oldest first. */
     fun between(
         first: String,
         second: String,
-        now: Instant,
+        until: Instant,
     ): List<ChatLine>
 
     /** Whom [playerName] wrote to or heard from in private lately, in small letters. */
@@ -215,11 +218,14 @@ interface ChatMemory {
     ): List<String>
 }
 
-/** Which dashboard users asked for something within the last 2 minutes, so the cases they hold stay theirs (D-0363). */
+/**
+ * Who was at the dashboard within the last 2 minutes, by their user id and by the account they play with, so the cases
+ * they hold stay theirs (D-0363).
+ */
 interface UserPresence {
-    fun seen(userId: UUID)
+    fun seen(id: UUID)
 
-    fun isAround(userId: UUID): Boolean
+    fun isAround(id: UUID): Boolean
 }
 
 /**

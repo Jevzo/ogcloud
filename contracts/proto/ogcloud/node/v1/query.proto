@@ -284,6 +284,8 @@ message PunishmentStep {
 message GetPunishmentsRequest {
   // Also one who is offline.
   string player_name = 1;
+  // Who asks, and learns of no case about themselves; empty for the console.
+  string acting_player_uuid = 2;
 }
 
 message GetPunishmentsResponse {
@@ -291,6 +293,8 @@ message GetPunishmentsResponse {
   string player_name = 1;
   repeated ogcloud.events.v1.Punishment punishments = 2;
   repeated PlayerNote notes = 3;
+  // Those about the player, the newest first.
+  repeated ogcloud.events.v1.CaseInfo cases = 4;
 }
 
 // What a moderator wrote about a player for the others (D-0363).

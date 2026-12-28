@@ -74,32 +74,11 @@ class PermissionInterceptor : HandlerInterceptor {
     }
 }
 
-/** Notes that somebody who works on cases is at the dashboard, so the ones they hold stay theirs (D-0363). */
-@Component
-class PresenceInterceptor(
-    private val presence: UserPresence,
-    private val actors: CurrentActor,
-) : HandlerInterceptor {
-    override fun preHandle(
-        request: HttpServletRequest,
-        response: HttpServletResponse,
-        handler: Any,
-    ): Boolean {
-        if (ApiPermission.MODERATION_WRITE.scope in callerPermissions()) {
-            val actor = actors.current()
-            if (actor.type == ActorType.USER) presence.seen(UUID.fromString(actor.id))
-        }
-        return true
-    }
-}
-
 @Configuration(proxyBeanMethods = false)
 class AccessConfiguration(
     private val permissions: PermissionInterceptor,
-    private val presence: PresenceInterceptor,
 ) : WebMvcConfigurer {
     override fun addInterceptors(registry: InterceptorRegistry) {
         registry.addInterceptor(permissions).addPathPatterns("/api/v1/**")
-        registry.addInterceptor(presence).addPathPatterns("/api/v1/**")
     }
 }

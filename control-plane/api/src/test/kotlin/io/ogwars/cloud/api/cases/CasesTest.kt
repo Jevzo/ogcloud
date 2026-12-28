@@ -144,8 +144,6 @@ class CasesTest(
         listOf("release" to null, "close" to mapOf("outcome" to "HANDLED")).forEach { (path, body) ->
             act(case, path, body, other).statusCode() shouldBe CONFLICT
         }
-        counts(moderator)["mine"] shouldBe 1
-        counts(other)["mine"] shouldBe 0
         listed("mine=true").map { it["id"] } shouldContainExactly listOf(case.id.toString())
 
         oauth.json(act(case, "take", token = admin))["mine"] shouldBe true
@@ -207,8 +205,6 @@ class CasesTest(
         val given = oauth.json(oauth.call("POST", path, moderator, mute))
 
         given["caseId"] shouldBe case.id.toString()
-        val found = oauth.json(oauth.call("GET", "/api/v1/punishments?caseId=${case.id}", moderator))
-        (found["items"] as List<*>).map { (it as Map<*, *>)["id"] } shouldContainExactly listOf(given["id"])
     }
 
     @Test
@@ -231,6 +227,7 @@ class CasesTest(
         act(case, "close", mapOf("outcome" to "PUNISHED")).statusCode() shouldBe CONFLICT
         act(case, "take").statusCode() shouldBe CONFLICT
 
+        people.goOnline(later)
         val landed = PlayerSwitched.newBuilder().setToServerId(UUID.randomUUID().toString())
         publisher.publishAndWait(
             KafkaTopics.PLAYER_ACTIVITY,
@@ -325,13 +322,15 @@ class CasesTest(
     @Test
     fun `only who works on cases counts as being at the dashboard`() {
         val viewer = testUsers.create(BuiltInRole.VIEWER.id)
-        presence.isAround(user.id) shouldBe false
+        link(user, reporter)
+        listOf(user.id, reporter.uuid).filter(presence::isAround).shouldBeEmpty()
 
-        listed("mine=true")
-        listed("mine=true", testUsers.token(viewer))
+        counts(moderator).keys shouldBe setOf("open")
+        counts(testUsers.token(viewer))
 
-        presence.isAround(user.id) shouldBe true
-        presence.isAround(viewer.id) shouldBe false
+        // By the account they play with too, since they may have taken their case in game.
+        listOf(user.id, reporter.uuid, viewer.id).filter(presence::isAround) shouldContainExactly
+            listOf(user.id, reporter.uuid)
     }
 
     private fun online(rank: String = TestPlayers.DEFAULT_GROUP) =

@@ -449,7 +449,7 @@ export const ModerationSettingGetResponse = zod.unknown()
  */
 export const moderationSettingUpdateBodySettingsMutedCommandsItemRegExp = new RegExp('^[a-z0-9_.:-]{1,64}$');
 export const moderationSettingUpdateBodySettingsReportReasonsItemMin = 1;
-export const moderationSettingUpdateBodySettingsReportReasonsItemMax = 200;
+export const moderationSettingUpdateBodySettingsReportReasonsItemMax = 70;
 
 export const moderationSettingUpdateBodySettingsReportReasonsMax = 30;
 
@@ -1507,7 +1507,6 @@ export const PunishmentListQueryParams = zod.object({
   "name": zod.string().optional().describe('How the player\'s name begins'),
   "kind": zod.enum(['MUTE', 'KICK', 'BAN']).optional(),
   "running": zod.boolean().optional().describe('`true` for those that still run, `false` for those that are over'),
-  "caseId": zod.uuid().optional(),
   "cursor": zod.string().optional(),
   "limit": zod.int().optional()
 })

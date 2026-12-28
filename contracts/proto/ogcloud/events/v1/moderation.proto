@@ -88,4 +88,7 @@ message CaseInfo {
   // Each reason once.
   repeated string reasons = 6;
   uint32 reports = 7;
+  // Whom the one who works on it plays with; empty when that is not known.
+  string moderator_uuid = 8;
+  google.protobuf.Timestamp opened_at = 9;
 }

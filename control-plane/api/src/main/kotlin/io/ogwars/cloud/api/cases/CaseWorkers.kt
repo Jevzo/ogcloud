@@ -36,11 +36,14 @@ class CaseWorkers(
     private val sessions: SessionStore,
     private val ranks: PermissionGroupStore,
 ) {
-    fun caller(actor: Actor) =
-        CaseWorker(
-            moderators.caller(actor).holder,
-            overrules = ApiPermission.MODERATION_CONFIGURE.scope in callerPermissions(),
-        )
+    /** Whoever asks. Dashboards do so all the time, so it also notes that they are around. */
+    fun caller(actor: Actor): CaseWorker {
+        val holder = moderators.caller(actor).holder
+        if (actor.type == ActorType.USER && ApiPermission.MODERATION_WRITE.scope in callerPermissions()) {
+            listOfNotNull(UUID.fromString(actor.id), holder.player).forEach(presence::seen)
+        }
+        return CaseWorker(holder, overrules = ApiPermission.MODERATION_CONFIGURE.scope in callerPermissions())
+    }
 
     fun inGame(actor: Actor) = CaseWorker(moderators.inGame(actor).holder)
 

@@ -134,8 +134,6 @@ fun CaseComment.toView() = CaseCommentView(id, text, writtenBy.toView(), written
 data class CaseCounts(
     /** Those nobody works on. */
     val open: Int,
-    /** Those the caller works on. */
-    val mine: Int,
 )
 
 data class AssigneeView(
@@ -209,13 +207,7 @@ class CaseController(
     @Operation(summary = "Count the cases that wait")
     @Requires(ApiPermission.MODERATION_READ)
     @GetMapping("/counts")
-    fun counts(): CaseCounts {
-        val viewer = caller().holder
-        return CaseCounts(
-            open = cases.count(viewer, CaseFilter(states = setOf(CaseState.OPEN))),
-            mine = cases.count(viewer, CaseFilter(states = setOf(CaseState.TAKEN), heldBy = viewer)),
-        )
-    }
+    fun counts() = CaseCounts(cases.count(caller().holder, CaseFilter(states = setOf(CaseState.OPEN))))
 
     @Operation(summary = "Get a case with its reports, chat and comments")
     @Requires(ApiPermission.MODERATION_READ)

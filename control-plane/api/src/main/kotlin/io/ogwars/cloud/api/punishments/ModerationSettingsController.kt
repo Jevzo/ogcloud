@@ -7,7 +7,6 @@ import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.REPLACES_ALL
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.domain.network.NetworkSettings
-import io.ogwars.cloud.domain.punishment.MAX_REASON
 import io.ogwars.cloud.domain.punishment.ModerationSettings
 import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.domain.user.ApiPermission
@@ -46,7 +45,7 @@ data class ModerationSettingsFields(
                     "For what players can report each other, in the order they read them. Without any there is no " +
                         "`/report`",
             ),
-        schema = Schema(minLength = 1, maxLength = MAX_REASON),
+        schema = Schema(minLength = 1, maxLength = ModerationSettings.MAX_REPORT_REASON),
         maxItems = ModerationSettings.MAX_REPORT_REASONS,
     )
     val reportReasons: List<String>,

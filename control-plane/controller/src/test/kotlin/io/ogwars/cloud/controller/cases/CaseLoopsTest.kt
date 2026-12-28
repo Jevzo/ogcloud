@@ -58,17 +58,19 @@ class CaseLoopsTest {
 
     @Test
     fun `a report's case gets what the reported player wrote and what stood around it`() {
-        val loop = ReportChatLoop(cases, memory, sessions, events, clock)
+        val loop = ReportChatLoop(cases, memory, events, clock)
         val (left, now) = List(2) { UUID.randomUUID() }
         val names = "Steve${steve.toString().take(6)}" to "Rita${steve.toString().take(6)}"
-        online(steve, server = now)
         val shout = line(steve, names.first, "First", at = 0)
         val crowd = List(600) { line(UUID.randomUUID(), "Alex", "Hi $it", at = 1L + it) }
         val after = line(UUID.randomUUID(), "Alex", "Gone already", at = 700)
         val whisper = line(steve, names.first, "Psst", at = 701, to = names.second)
+        val tooLate = listOf(null, names.second).map { line(steve, names.first, "Sorry", at = 798, to = it) }
         memory.remember(left, listOf(shout) + crowd, T0)
-        memory.remember(now, listOf(after, whisper), T0)
-        val wanted = ChatWanted(UUID.randomUUID(), case.id, steve, names.first, names.second)
+        memory.remember(now, listOf(after, whisper) + tooLate, T0)
+        val reportedAt = T0.minusSeconds(5)
+        val wanted =
+            ChatWanted(UUID.randomUUID(), case.id, reportedAt, steve, names.first, serverId = now, names.second)
         every { cases.reportsWithoutChat(T0.minusSeconds(5)) } returns listOf(wanted)
         every { cases.find(case.id) } returns case
 
@@ -85,24 +87,25 @@ class CaseLoopsTest {
     @Test
     fun `a case whose moderator is away for a quarter of an hour is free again`() {
         val loop = CaseHoldersLoop(cases, sessions, presence, events, clock, CaseProperties())
-        val (playing, atDashboard) = List(2) { UUID.randomUUID() }
+        val (playing, atDashboard, nowAtDashboard) = List(3) { UUID.randomUUID() }
         online(playing)
-        presence.seen(atDashboard)
+        listOf(atDashboard, nowAtDashboard).forEach(presence::seen)
         val long = T0.minus(Duration.ofMinutes(16))
         val inGame = held(ActorType.PLAYER, playing, player = playing) to long
         val linked = held(ActorType.USER, UUID.randomUUID(), player = playing) to long
         val working = held(ActorType.USER, atDashboard) to long
+        val movedOn = held(ActorType.PLAYER, nowAtDashboard, player = nowAtDashboard) to long
         val justLeft = held(ActorType.USER, UUID.randomUUID()) to T0.minus(Duration.ofMinutes(14))
         val away = held(ActorType.PLAYER, UUID.randomUUID()).copy(number = 7) to long
         val takenOver = held(ActorType.PLAYER, UUID.randomUUID()) to long
         every { cases.held() } returns
-            listOf(inGame, linked, working, justLeft, takenOver, away).map { (case, seen) -> Held(case, seen) }
+            listOf(inGame, linked, working, movedOn, justLeft, takenOver, away).map { (case, seen) -> Held(case, seen) }
         every { cases.hold(takenOver.first.id, any(), null, T0) } throws StaleUpdateException("Taken over")
         every { cases.hold(away.first.id, away.first.version, null, T0) } returns away.first.copy(holder = null)
 
         loop.runOnce()
 
-        verify { cases.holdersSeen(listOf(inGame, linked, working).map { it.first.id }, T0) }
+        verify { cases.holdersSeen(listOf(inGame, linked, working, movedOn).map { it.first.id }, T0) }
         verify(exactly = 2) { cases.hold(any(), any(), any(), any()) }
         published.map { it.number to it.newsCase } shouldContainExactly listOf(7L to CaseChanged.NewsCase.FREED)
     }
@@ -127,10 +130,8 @@ class CaseLoopsTest {
         published.shouldBeEmpty()
     }
 
-    private fun online(
-        player: UUID,
-        server: UUID? = null,
-    ) = sessions.put(PlayerSession(player, "Somebody", UUID.randomUUID(), server, "default", 0, T0))
+    private fun online(player: UUID) =
+        sessions.put(PlayerSession(player, "Somebody", UUID.randomUUID(), null, "default", 0, T0))
 
     private fun line(
         player: UUID,

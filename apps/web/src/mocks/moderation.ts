@@ -97,7 +97,12 @@ interface Given {
   length?: number | null;
   step?: number;
   liftedBy?: ModeratorView;
+  /** The number of the case it was given in. */
+  forCase?: number;
 }
+
+export const FIRST_CASE = 112;
+export const caseIdOf = (number: number) => idOf("8", number - FIRST_CASE);
 
 const { mira, jonas, kiwi } = MODERATORS;
 const GIVEN: Given[] = [
@@ -109,6 +114,7 @@ const GIVEN: Given[] = [
     minutes: 95,
     length: DAY,
     step: 1,
+    forCase: 116,
   },
   {
     player: "B4rt",
@@ -125,6 +131,7 @@ const GIVEN: Given[] = [
     minutes: 1_310,
     length: 30 * DAY,
     step: 1,
+    forCase: 115,
   },
   {
     player: "frostbyte",
@@ -222,7 +229,8 @@ const FIRST_NUMBER = 1_035;
 
 /** Every punishment, the newest first. */
 export const punishments: PunishmentView[] = GIVEN.map((given, index) => {
-  const { player, kind, reason, by, minutes, length, step, liftedBy } = given;
+  const { player, kind, reason, by, minutes, length, step } = given;
+  const { liftedBy, forCase } = given;
   const issued = MOCK_NOW - minutes * MINUTE_MS;
   const endsAt = length == null ? null : issued + length * SECOND_MS;
   return {
@@ -246,6 +254,7 @@ export const punishments: PunishmentView[] = GIVEN.map((given, index) => {
       kind !== "KICK" &&
       liftedBy === undefined &&
       (endsAt === null || endsAt > MOCK_NOW),
+    caseId: forCase === undefined ? null : caseIdOf(forCase),
   };
 });
 

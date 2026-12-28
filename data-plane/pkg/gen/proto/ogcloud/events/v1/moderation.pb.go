@@ -581,8 +581,11 @@ type CaseInfo struct {
 	Moderator string      `protobuf:"bytes,4,opt,name=moderator,proto3" json:"moderator,omitempty"`
 	Outcome   CaseOutcome `protobuf:"varint,5,opt,name=outcome,proto3,enum=ogcloud.events.v1.CaseOutcome" json:"outcome,omitempty"`
 	// Each reason once.
-	Reasons       []string `protobuf:"bytes,6,rep,name=reasons,proto3" json:"reasons,omitempty"`
-	Reports       uint32   `protobuf:"varint,7,opt,name=reports,proto3" json:"reports,omitempty"`
+	Reasons []string `protobuf:"bytes,6,rep,name=reasons,proto3" json:"reasons,omitempty"`
+	Reports uint32   `protobuf:"varint,7,opt,name=reports,proto3" json:"reports,omitempty"`
+	// Whom the one who works on it plays with; empty when that is not known.
+	ModeratorUuid string                 `protobuf:"bytes,8,opt,name=moderator_uuid,json=moderatorUuid,proto3" json:"moderator_uuid,omitempty"`
+	OpenedAt      *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=opened_at,json=openedAt,proto3" json:"opened_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -666,6 +669,20 @@ func (x *CaseInfo) GetReports() uint32 {
 	return 0
 }
 
+func (x *CaseInfo) GetModeratorUuid() string {
+	if x != nil {
+		return x.ModeratorUuid
+	}
+	return ""
+}
+
+func (x *CaseInfo) GetOpenedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OpenedAt
+	}
+	return nil
+}
+
 var File_ogcloud_events_v1_moderation_proto protoreflect.FileDescriptor
 
 const file_ogcloud_events_v1_moderation_proto_rawDesc = "" +
@@ -704,7 +721,7 @@ const file_ogcloud_events_v1_moderation_proto_rawDesc = "" +
 	"\tCaseFreed\"/\n" +
 	"\fCaseAssigned\x12\x1f\n" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
-	"playerUuid\"\x83\x02\n" +
+	"playerUuid\"\xe3\x02\n" +
 	"\bCaseInfo\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x04R\x06number\x12\x1f\n" +
 	"\vplayer_name\x18\x02 \x01(\tR\n" +
@@ -713,7 +730,9 @@ const file_ogcloud_events_v1_moderation_proto_rawDesc = "" +
 	"\tmoderator\x18\x04 \x01(\tR\tmoderator\x128\n" +
 	"\aoutcome\x18\x05 \x01(\x0e2\x1e.ogcloud.events.v1.CaseOutcomeR\aoutcome\x12\x18\n" +
 	"\areasons\x18\x06 \x03(\tR\areasons\x12\x18\n" +
-	"\areports\x18\a \x01(\rR\areports*i\n" +
+	"\areports\x18\a \x01(\rR\areports\x12%\n" +
+	"\x0emoderator_uuid\x18\b \x01(\tR\rmoderatorUuid\x127\n" +
+	"\topened_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\bopenedAt*i\n" +
 	"\tCaseState\x12\x1a\n" +
 	"\x16CASE_STATE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fCASE_STATE_OPEN\x10\x01\x12\x14\n" +
@@ -763,11 +782,12 @@ var file_ogcloud_events_v1_moderation_proto_depIdxs = []int32{
 	7,  // 6: ogcloud.events.v1.CaseChanged.assigned:type_name -> ogcloud.events.v1.CaseAssigned
 	0,  // 7: ogcloud.events.v1.CaseInfo.state:type_name -> ogcloud.events.v1.CaseState
 	1,  // 8: ogcloud.events.v1.CaseInfo.outcome:type_name -> ogcloud.events.v1.CaseOutcome
-	9,  // [9:9] is the sub-list for method output_type
-	9,  // [9:9] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	10, // 9: ogcloud.events.v1.CaseInfo.opened_at:type_name -> google.protobuf.Timestamp
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_events_v1_moderation_proto_init() }

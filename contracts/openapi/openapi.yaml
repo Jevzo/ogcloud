@@ -2343,12 +2343,6 @@ paths:
         required: false
         schema:
           type: boolean
-      - name: caseId
-        in: query
-        required: false
-        schema:
-          type: string
-          format: uuid
       - name: cursor
         in: query
         required: false
@@ -3888,7 +3882,7 @@ components:
             \ read them. Without any there is no `/report`"
           items:
             type: string
-            maxLength: 200
+            maxLength: 70
             minLength: 1
           maxItems: 30
       required:
@@ -5856,11 +5850,7 @@ components:
         open:
           type: integer
           format: int32
-        mine:
-          type: integer
-          format: int32
       required:
-      - mine
       - open
   securitySchemes:
     accessToken:

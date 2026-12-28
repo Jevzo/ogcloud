@@ -22,7 +22,7 @@ export interface ModerationSettingsFields {
      * For what players can report each other, in the order they read them. Without any there is no `/report`
      * @maxItems 30
      * @items.minLength 1
-     * @items.maxLength 200
+     * @items.maxLength 70
      */
   reportReasons: string[];
 }

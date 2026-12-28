@@ -7,5 +7,4 @@
 
 export interface CaseCounts {
   open: number;
-  mine: number;
 }

@@ -7,11 +7,11 @@ import java.util.UUID
 class ValkeyUserPresence(
     private val valkey: ValkeyConnection,
 ) : UserPresence {
-    override fun seen(userId: UUID) {
-        valkey.sync().set(ValkeyKeys.userSeen(userId), PRESENT, SetArgs.Builder.px(ValkeyKeys.USER_SEEN_TTL))
+    override fun seen(id: UUID) {
+        valkey.sync().set(ValkeyKeys.userSeen(id), PRESENT, SetArgs.Builder.px(ValkeyKeys.USER_SEEN_TTL))
     }
 
-    override fun isAround(userId: UUID): Boolean = valkey.sync().exists(ValkeyKeys.userSeen(userId)) > 0
+    override fun isAround(id: UUID): Boolean = valkey.sync().exists(ValkeyKeys.userSeen(id)) > 0
 
     private companion object {
         val PRESENT = "1".utf8()

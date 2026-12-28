@@ -123,7 +123,8 @@ class Cases(
         }
         val case =
             try {
-                cases.report(ids.next(), player.uuid, NewReport(id, reporter, configured, now))
+                val server = sessions.get(player.uuid)?.value?.serverId
+                cases.report(ids.next(), player.uuid, NewReport(id, reporter, configured, now, server))
             } catch (e: AlreadyReportedException) {
                 throw refused(HttpStatus.CONFLICT, NodeErrors.ALREADY_REPORTED, e.message.orEmpty())
             }

@@ -137,8 +137,8 @@ keys:
     pattern: chat:partners:{name:lowercase}
     doc: Whom a player wrote with in private, by when they last did, for answers that name nobody.
   - name: userSeen
-    pattern: user:seen:{userId:uuid}
-    doc: A dashboard user asked for something lately, so the case they hold stays theirs (D-0363).
+    pattern: user:seen:{id:uuid}
+    doc: Somebody at the dashboard, by user id or by the account they play with, whose cases stay theirs (D-0363).
   - name: loadHistory
     pattern: history:load
     doc: One load sample a minute by time, kept 24 hours for the dashboard's charts (D-0213).
