@@ -52,6 +52,8 @@ interface PunishDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   player: { uuid: string; name: string; online: boolean };
+  /** Once it is given and the dialog is on its way out. */
+  onPunished?: () => void;
 }
 
 /** Mutes, kicks or bans a player: by a template, which knows the length, or for a reason and length of one's own (D-0364). */
@@ -59,6 +61,7 @@ export function PunishDialog({
   open,
   onOpenChange,
   player,
+  onPunished,
 }: PunishDialogProps) {
   const { t } = useTranslation("web");
   const toast = useToast();
@@ -126,6 +129,7 @@ export function PunishDialog({
         onSuccess: ({ data: given }) => {
           toast({ message: inWords("done", given.kind, lengthOf(given)) });
           onOpenChange(false);
+          onPunished?.();
         },
         onError: failed,
       },

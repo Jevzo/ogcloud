@@ -8,7 +8,6 @@ import {
   DataTable,
   EmptyState,
   FilterBar,
-  Input,
   PageHeader,
   type RowActions,
   Segmented,
@@ -22,11 +21,11 @@ import { agoColumn, RECORD_LINK } from "../../columns.tsx";
 import { loadFailure } from "../../errors.ts";
 import { useListFilters } from "../../list-filters.ts";
 import { ListCard, ListPage } from "../../list-page.tsx";
-import { LoadMore } from "../../load-more.tsx";
 import { usePaged } from "../../paged.ts";
 import { useCanOpen } from "../../permissions.ts";
 import { placeholderPunishment } from "../../placeholders.ts";
 import { LIVE_REFRESH_MS } from "../../timing.ts";
+import { PlayerSearch } from "../players/player-search.tsx";
 import { usePunishmentActions } from "./punishment-actions.tsx";
 import { PunishmentDrawer } from "./punishment-drawer.tsx";
 import {
@@ -204,16 +203,12 @@ export function PunishmentsPage() {
           value={filters.kind}
           onValueChange={(next) => set("kind", next)}
         />
-        <Input
-          className="w-64"
-          type="search"
-          aria-label={t("players.search")}
-          placeholder={t("players.search")}
+        <PlayerSearch
           value={filters.name}
-          onChange={(event) => set("name", event.target.value)}
+          onChange={(next) => set("name", next)}
         />
       </FilterBar>
-      <ListCard>
+      <ListCard paged={punishments}>
         <DataTable
           label={t("nav.punishments")}
           data={punishments.items}
@@ -238,7 +233,6 @@ export function PunishmentsPage() {
             />
           }
         />
-        <LoadMore paged={punishments} />
       </ListCard>
       <PunishmentDrawer
         punishment={punishments.items.find(({ id }) => id === opened) ?? null}

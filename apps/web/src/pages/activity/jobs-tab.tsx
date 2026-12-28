@@ -22,7 +22,6 @@ import { loadFailure } from "../../errors.ts";
 import { isActive, jobLabel } from "../../jobs.ts";
 import { ListCard } from "../../list-page.tsx";
 import { Load } from "../../load.tsx";
-import { LoadMore } from "../../load-more.tsx";
 import { usePaged } from "../../paged.ts";
 import { placeholderJob } from "../../placeholders.ts";
 import { RUNNING_REFRESH_MS } from "../../timing.ts";
@@ -116,7 +115,7 @@ export function JobsTab() {
   );
 
   return (
-    <ListCard>
+    <ListCard paged={jobs}>
       <DataTable
         label={t("activity.tabs.jobs")}
         data={jobs.items}
@@ -135,7 +134,6 @@ export function JobsTab() {
           />
         }
       />
-      <LoadMore paged={jobs} />
     </ListCard>
   );
 }

@@ -15,7 +15,6 @@ import {
   DataTable,
   EmptyState,
   FilterBar,
-  Input,
   PageHeader,
   Segmented,
   Select,
@@ -29,6 +28,7 @@ import { DetailRow } from "../../details.tsx";
 import { loadFailure } from "../../errors.ts";
 import { useHeld } from "../../held.ts";
 import { useListFilters } from "../../list-filters.ts";
+import { SearchFilter } from "../../list-page.tsx";
 import { Load, ServerCount } from "../../load.tsx";
 import { useCan } from "../../permissions.ts";
 import {
@@ -211,13 +211,10 @@ export function GroupsPage() {
           value={type}
           onValueChange={(next) => set("type", next)}
         />
-        <Input
-          className="w-64"
-          type="search"
-          aria-label={t("groups.filters.search")}
-          placeholder={t("groups.filters.search")}
+        <SearchFilter
+          label={t("groups.filters.search")}
           value={filters.search}
-          onChange={(event) => set("search", event.target.value)}
+          onChange={(next) => set("search", next)}
         />
       </FilterBar>
       <Card flush>

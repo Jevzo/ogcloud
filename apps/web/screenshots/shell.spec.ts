@@ -1,5 +1,6 @@
 import { layout, motion, themeNames } from "@ogcloud/tokens";
 import { type Page, test } from "@playwright/test";
+import { cases } from "../src/mocks/cases.ts";
 import {
   MOCK_NOW,
   onlinePlayers,
@@ -35,6 +36,8 @@ const PAGES = [
   "/npcs/0195b1d2-7c4e-7a10-9f3e-0000000a0001",
   "/portals",
   "/portals/0195b1d2-7c4e-7a10-9f3e-0000000d0001",
+  "/cases",
+  `/cases/${cases[1]?.case.id}`,
   "/punishments",
   "/moderation",
   "/moderation/templates/new",
@@ -80,15 +83,17 @@ const slug = (path: string) =>
             ? "npc"
             : path.startsWith("/portals/")
               ? "portal"
-              : path.startsWith("/moderation/templates/0")
-                ? "punishment-template"
-                : path.startsWith("/users/")
-                  ? "user"
-                  : path.startsWith("/roles/")
-                    ? "role"
-                    : path.startsWith("/clients/")
-                      ? "client"
-                      : path.slice(1).replaceAll("/", "-");
+              : path.startsWith("/cases/")
+                ? "case"
+                : path.startsWith("/moderation/templates/0")
+                  ? "punishment-template"
+                  : path.startsWith("/users/")
+                    ? "user"
+                    : path.startsWith("/roles/")
+                      ? "role"
+                      : path.startsWith("/clients/")
+                        ? "client"
+                        : path.slice(1).replaceAll("/", "-");
 
 for (const theme of THEMES) {
   for (const viewport of VIEWPORTS) {
@@ -172,6 +177,31 @@ for (const theme of THEMES) {
     await page.getByRole("dialog", { name: /Shorten/ }).waitFor();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}punishment-shorten-${theme}.png` });
+  });
+
+  test(`work on cases, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/cases", theme);
+    await page.getByRole("cell", { name: "B4rt" }).click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}case-drawer-${theme}.png` });
+    await page.getByRole("button", { name: "Open page" }).click();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Hand on" }).click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}case-assign-${theme}.png` });
+  });
+
+  test(`closing a case, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, `/cases/${cases[1]?.case.id}`, theme);
+    await page.getByRole("button", { name: "Close case" }).click();
+    await page.getByRole("dialog").waitFor();
+    await page.getByRole("radio", { name: "Punished" }).click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}case-close-${theme}.png` });
   });
 
   test(`moderation texts, ${theme}`, async ({ page }) => {

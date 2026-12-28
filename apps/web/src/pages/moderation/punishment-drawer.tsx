@@ -1,9 +1,10 @@
 import type { PunishmentView } from "@ogcloud/api-client";
 import { Button, Drawer } from "@ogcloud/ui";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
+import { RECORD_LINK } from "../../columns.tsx";
 import { DetailRow, Details } from "../../details.tsx";
 import { useHeld } from "../../held.ts";
 import { useCanOpen } from "../../permissions.ts";
@@ -38,7 +39,7 @@ export function PunishmentDrawer({
   // The drawer slides out still showing what it showed.
   const punishment = useHeld(current);
   if (punishment === null) return null;
-  const { kind, step, playerName, playerUuid, liftedBy } = punishment;
+  const { kind, step, playerName, playerUuid, liftedBy, caseId } = punishment;
   const items = actions.itemsFor(punishment);
   const leadsToPlayer = !onPlayerPage && canOpenPlayers && playerName != null;
   return (
@@ -123,6 +124,17 @@ export function PunishmentDrawer({
               <EndCell punishment={punishment} />
             </DetailRow>
           </>
+        )}
+        {caseId == null ? null : (
+          <DetailRow label={t("punishments.columns.case")}>
+            <Link
+              to="/cases/$caseId"
+              params={{ caseId }}
+              className={RECORD_LINK}
+            >
+              {t("punishments.openCase")}
+            </Link>
+          </DetailRow>
         )}
         {liftedBy == null ? null : (
           <DetailRow label={t("punishments.columns.liftedBy")}>

@@ -1,4 +1,4 @@
-import { useOverviewGet } from "@ogcloud/api-client/react";
+import { useCaseCounts, useOverviewGet } from "@ogcloud/api-client/react";
 import { cn } from "@ogcloud/ui";
 import { Link } from "@tanstack/react-router";
 import { Fragment, type ReactNode } from "react";
@@ -60,7 +60,11 @@ export function Sidebar({ permissions, account }: SidebarProps) {
               </div>
               <nav aria-labelledby={label} className="flex flex-col gap-0.5">
                 {open.map((item) => (
-                  <NavLink key={item.path} item={item} />
+                  <NavLink
+                    key={item.path}
+                    item={item}
+                    count={counts[item.path]}
+                  />
                 ))}
               </nav>
             </Fragment>
@@ -104,7 +108,7 @@ function NavLink({
   );
 }
 
-/** Live counts beside Servers and Players, for those who may read the overview. */
+/** Live counts beside Servers, Players, Activity and Cases, for those who may read them. */
 function useNavCounts(): Partial<Record<NavItem["path"], string>> {
   const format = useFormat();
   const { unseen } = useAlerts();
@@ -113,10 +117,21 @@ function useNavCounts(): Partial<Record<NavItem["path"], string>> {
   const overview = useOverviewGet({
     query: { enabled, refetchInterval: LIVE_REFRESH_MS },
   });
+  // Asked again and again, so whoever holds a case counts as around while their dashboard is open (D-0363).
+  const cases = useCaseCounts({
+    query: {
+      enabled: useCan("moderation:read"),
+      refetchInterval: LIVE_REFRESH_MS,
+    },
+  });
   const data = overview.data?.data;
   const waiting = unseen + problems.length;
-  const activity = waiting > 0 ? { "/activity": format.number(waiting) } : {};
-  if (data === undefined) return activity;
+  const open = cases.data?.data.open ?? 0;
+  const attention = {
+    ...(waiting > 0 ? { "/activity": format.number(waiting) } : {}),
+    ...(open > 0 ? { "/cases": format.number(open) } : {}),
+  };
+  if (data === undefined) return attention;
   const servers = Object.values(data.serversByState).reduce(
     (sum, count) => sum + count,
     0,
@@ -124,6 +139,6 @@ function useNavCounts(): Partial<Record<NavItem["path"], string>> {
   return {
     "/servers": format.number(servers),
     "/players": format.number(data.playersOnline),
-    ...activity,
+    ...attention,
   };
 }

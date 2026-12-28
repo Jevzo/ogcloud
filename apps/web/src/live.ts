@@ -25,6 +25,7 @@ const STALE_AFTER: Record<string, readonly string[]> = {
   job: ["/api/v1/jobs"],
   scaling: ["/api/v1/logs/scaling", "/api/v1/overview"],
   alert: ["/api/v1/overview", "/api/v1/groups"],
+  case: ["/api/v1/cases"],
 };
 // A rollout sends many events a second; reading for each would use up the API's rate limit.
 const READ_EVERY_MS = 1_000;

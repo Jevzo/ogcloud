@@ -25,11 +25,14 @@ export function PlayerHistory({
   name,
   enabled,
   actions,
+  caseId: ownCase,
 }: {
   uuid: string;
   name: string;
   enabled: boolean;
   actions: ReturnType<typeof usePunishmentActions>;
+  /** The case whose page this is on: what was given for it says so. */
+  caseId?: string;
 }) {
   const { t } = useTranslation("web");
   const lengthText = useLengthText();
@@ -60,7 +63,9 @@ export function PlayerHistory({
         failure={loadFailure(history, t)}
       >
         {punishments.map((punishment) => {
-          const { id, kind, reason, issuedBy, issuedAt, liftedAt } = punishment;
+          const { id, kind, reason, issuedBy, issuedAt, liftedAt, caseId } =
+            punishment;
+          const forThis = ownCase !== undefined && caseId === ownCase;
           const length = lengthOf(punishment);
           return (
             <EventItem
@@ -72,9 +77,11 @@ export function PlayerHistory({
                 reason,
               })}
               detail={t(
-                liftedAt == null
-                  ? "punishments.history.by"
-                  : "punishments.history.lifted",
+                liftedAt != null
+                  ? "punishments.history.lifted"
+                  : forThis
+                    ? "punishments.history.forThis"
+                    : "punishments.history.by",
                 { name: moderatorName(issuedBy) },
               )}
               at={issuedAt}

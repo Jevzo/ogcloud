@@ -45,6 +45,7 @@ import { MoreMenu } from "../../more-menu.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderPlayer } from "../../placeholders.ts";
 import { LIVE_REFRESH_MS } from "../../timing.ts";
+import { PlayerCases } from "../cases/player-cases.tsx";
 import { PlayerHistory } from "../moderation/player-history.tsx";
 import { PlayerNotes } from "../moderation/player-notes.tsx";
 import {
@@ -171,6 +172,7 @@ export function PlayerPage() {
               enabled={!loading}
               actions={punishments}
             />
+            <PlayerCases uuid={view.uuid} name={view.name} enabled={!loading} />
             <RecentChanges uuid={view.uuid} enabled={!loading} />
           </div>
           <div className="flex min-w-0 flex-col gap-6">

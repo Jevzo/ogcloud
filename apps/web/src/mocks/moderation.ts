@@ -17,8 +17,9 @@ const DAY = 24 * HOUR;
 const SECOND_MS = 1_000;
 const MINUTES_A_DAY = DAY_MS / MINUTE_MS;
 
-const minutesAgo = (minutes: number) => iso(MOCK_NOW - minutes * MINUTE_MS);
-const idOf = (kind: string, index: number) =>
+export const minutesAgo = (minutes: number) =>
+  iso(MOCK_NOW - minutes * MINUTE_MS);
+export const idOf = (kind: string, index: number) =>
   `0195b1d2-7c4e-7a10-9f3e-0000000${kind}${index.toString().padStart(4, "0")}`;
 const lasting = (...seconds: (number | null)[]): PunishmentStep[] =>
   seconds.map((durationSeconds) => ({ durationSeconds }));
@@ -66,11 +67,20 @@ export const moderationSettings: ModerationSettingsView = {
       "<red><bold>You are banned from this network</bold>\n\n<gray>Reason: <white>{reason}\n<gray>Until: <white>{until}\n<gray>Time left: <white>{left}\n\n<dark_gray>#{id}",
     permanentText: "permanent",
     mutedCommands: ["r", "reply", "whisper", "pm", "dm", "mail"],
+    // The six a new network starts with (V20).
+    reportReasons: [
+      "Cheating",
+      "Insults",
+      "Spam",
+      "Advertising",
+      "Griefing",
+      "Inappropriate name or skin",
+    ],
   },
   version: 1,
 };
 
-const MODERATORS = {
+export const MODERATORS = {
   mira: { actor: "user:0195b1d2-7c4e-7a10-9f3e-2b8d4c6a1e01", name: "mira" },
   jonas: { actor: `user:${idOf("d", 1)}`, name: "jonas" },
   kiwi: { actor: `player:${knownPlayers[2]?.uuid}`, name: "kiwibear" },

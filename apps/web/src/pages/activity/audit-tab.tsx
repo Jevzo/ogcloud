@@ -24,7 +24,6 @@ import { loadFailure } from "../../errors.ts";
 import { useHeld } from "../../held.ts";
 import { useListFilters } from "../../list-filters.ts";
 import { ListCard } from "../../list-page.tsx";
-import { LoadMore } from "../../load-more.tsx";
 import { usePaged } from "../../paged.ts";
 import { placeholderAudit } from "../../placeholders.ts";
 
@@ -147,7 +146,7 @@ export function AuditTab() {
         {timeFilter("from")}
         {timeFilter("until")}
       </FilterBar>
-      <ListCard>
+      <ListCard paged={audit}>
         <DataTable
           label={t("activity.tabs.audit")}
           data={audit.items}
@@ -167,7 +166,6 @@ export function AuditTab() {
             />
           }
         />
-        <LoadMore paged={audit} />
       </ListCard>
       <AuditDrawer entry={opened} onClose={() => setOpened(null)} />
     </div>

@@ -36,6 +36,7 @@ import * as first from "../mocks/fixtures.ts";
 import { settingsWithIcon } from "../mocks/icon.ts";
 import { packNameOf } from "../mocks/modrinth.ts";
 import { DAY_MS, iso, MINUTE_MS } from "../timing.ts";
+import { Cases } from "./cases.ts";
 import type { Person } from "./crowd.ts";
 import { Moderation } from "./moderation.ts";
 import { gone, Refusal, taken } from "./refusal.ts";
@@ -116,6 +117,7 @@ export class DemoNetwork {
   readonly #replacing = new Map<string, readonly string[]>();
   readonly #world: World;
   readonly moderation: Moderation;
+  readonly cases: Cases;
   readonly #start: OverviewView;
   readonly #samples: { at: number; overview: OverviewView }[] = [];
   #settings = settingsWithIcon;
@@ -124,6 +126,7 @@ export class DemoNetwork {
   constructor(now: () => number) {
     this.#now = now;
     this.moderation = new Moderation(now, () => this.#id("f"));
+    this.cases = new Cases(now, () => this.#id("5"));
     this.#world = new World(
       {
         groups: () => this.#groups,
@@ -351,7 +354,11 @@ export class DemoNetwork {
     const now = this.#settle();
     const { name, session } = this.player(uuid);
     const online = session != null;
-    const punishment = this.moderation.punish({ uuid, name, online }, request);
+    const punishment = this.moderation.punish(
+      { uuid, name, online },
+      request,
+      this.cases.mineAbout(uuid),
+    );
     if (online && punishment.kind !== "MUTE")
       this.#world.kick(this.#online(uuid), now);
     return punishment;
