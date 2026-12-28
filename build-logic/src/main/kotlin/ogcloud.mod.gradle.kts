@@ -59,6 +59,7 @@ tasks.assemble {
 }
 
 writeVersionInto("fabric.mod.json", "META-INF/neoforge.mods.toml")
+listLicenses(shade)
 
 // Minecraft writes its log into the folder it runs in.
 tasks.test {

@@ -7,5 +7,5 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["src", "sheet"]
+  "include": ["src", "sheet", "vite"]
 }

@@ -30,6 +30,7 @@ const TYPES: Record<string, string> = {
   ".js": "text/javascript; charset=utf-8",
   ".png": "image/png",
   ".ttf": "font/ttf",
+  ".txt": "text/plain; charset=utf-8",
   ".woff2": "font/woff2",
 };
 

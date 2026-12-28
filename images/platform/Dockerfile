@@ -9,6 +9,8 @@ COPY --from=artifacts ${SERVICE}/dependencies/ ./
 COPY --from=artifacts ${SERVICE}/spring-boot-loader/ ./
 COPY --from=artifacts ${SERVICE}/snapshot-dependencies/ ./
 COPY --from=artifacts ${SERVICE}/application/ ./
+# OgCloud's own licence, and those of all software of others in the image (D-0360).
+COPY --from=artifacts LICENSE notices/${SERVICE}/ /licenses/
 USER 1000:1000
 # As in the server images: glibc hands the network buffers Netty frees back to the system (D-0282).
 ENV MALLOC_MMAP_THRESHOLD_=131072
@@ -31,19 +33,24 @@ FROM static AS go
 ARG BINARY
 ARG TARGETARCH
 COPY --from=artifacts linux-${TARGETARCH}/${BINARY} /app/service
+COPY --from=artifacts LICENSE notices/${BINARY}/ /licenses/
 USER 1000:1000
 ENTRYPOINT ["/app/service"]
 
 # Caddy's image grants its binary a file capability, which a pod that drops every capability cannot execute; a plain
 # copy leaves the capability behind.
-FROM caddy:2.11.9@sha256:0c2243efcf437ab7f7a978f1027fcf0d4f9be8a75df27b1b3fbc5dbe0ffa8cf0 AS caddy
+FROM caddy:2.11.9@sha256:0c2243efcf437ab7f7a978f1027fcf0d4f9be8a75df27b1b3fbc5dbe0ffa8cf0 AS caddy-image
 RUN cp /usr/bin/caddy /tmp/caddy
+
+FROM scratch AS caddy
+COPY --from=caddy-image /tmp/caddy /caddy
 
 # The dashboard (D-0214): Caddy's static binary on distroless static, serving the web app's build.
 FROM static AS web
-COPY --from=caddy /tmp/caddy /usr/bin/caddy
+COPY --from=caddy /caddy /usr/bin/caddy
 COPY web/Caddyfile /etc/caddy/Caddyfile
 COPY --from=artifacts web/ /srv/
+COPY --from=artifacts LICENSE notices/web/ /licenses/
 # Caddy wants somewhere to write even with nothing to keep; the root filesystem is read-only, /tmp is not.
 ENV XDG_CONFIG_HOME=/tmp/caddy XDG_DATA_HOME=/tmp/caddy
 USER 1000:1000

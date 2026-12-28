@@ -108,6 +108,9 @@ jobs:
               - deploy/release/desktop.sh
               - data-plane/pkg/cmd/release/**
               - data-plane/pkg/release/**
+              # What lists the software in its packages (D-0360).
+              - data-plane/pkg/cmd/notices/**
+              - data-plane/pkg/notices/**
               # What its own pages are built from.
               - packages/**
               - pnpm-lock.yaml
@@ -177,6 +180,19 @@ jobs:
           key: go-modules-${{ hashFiles('data-plane/go.sum') }}
           restore-keys: go-modules-
       - run: mise run check:go
+
+  # Before a merge, since a library whose licence nobody knows stops the images' build (D-0360).
+  licences:
+    needs: changes
+    if: needs.changes.outputs.jvm == 'true' || needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: ./.github/actions/setup-gradle
+      - run: mise run check:licences
 
   # helm lint and kubeconform for every value set of the chart (D-0148).
   chart:

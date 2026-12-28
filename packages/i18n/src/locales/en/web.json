@@ -364,7 +364,8 @@
     "install": "Install OgCloud",
     "note": "Everybody here is made up, and nothing you change is kept.",
     "packs": "These packs are made up. On a network of your own, you search Modrinth here.",
-    "privacy": "Privacy policy"
+    "privacy": "Privacy policy",
+    "thirdParty": "Third-party licences"
   },
   "editing": {
     "cancel": "Cancel",
