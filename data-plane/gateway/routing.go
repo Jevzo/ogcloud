@@ -18,7 +18,7 @@ import (
 // Topics lists what every gateway replica reads in full (D-0081, D-0116).
 var Topics = []string{
 	kafkatopics.ServerLifecycle, kafkatopics.NodeBroadcast, kafkatopics.NodeCommand, kafkatopics.PlayerTransfer,
-	kafkatopics.AccountLink, kafkatopics.LiveChannel, kafkatopics.ServerCommand,
+	kafkatopics.AccountLink, kafkatopics.LiveChannel, kafkatopics.ServerCommand, kafkatopics.AdminOutcome,
 }
 
 var errUnroutable = errors.New("nothing to route")
@@ -57,6 +57,8 @@ func (r *Router) Handle(ctx context.Context, topic string, value []byte) {
 		err = route(ctx, value, &eventsv1.LiveChannelMessage{}, r.live)
 	case kafkatopics.ServerCommand:
 		err = route(ctx, value, &eventsv1.ServerCommand{}, r.serverCommand)
+	case kafkatopics.AdminOutcome:
+		err = route(ctx, value, &eventsv1.AdminOutcome{}, r.adminOutcome)
 	default:
 		err = fmt.Errorf("topic %s: %w", topic, errUnroutable)
 	}
@@ -147,6 +149,16 @@ func (r *Router) linkCode(ctx context.Context, code *eventsv1.LinkCodeIssued) er
 		return err
 	}
 	r.deliver(proxy, deliveryLinkCode, func(d *nodev1.Delivery) { d.Action = &nodev1.Delivery_LinkCode{LinkCode: code} })
+	return nil
+}
+
+// adminOutcome tells the proxy of the admin who asked for it (D-0364).
+func (r *Router) adminOutcome(ctx context.Context, outcome *eventsv1.AdminOutcome) error {
+	proxy, err := r.playersProxy(ctx, outcome.GetPlayerUuid())
+	if err != nil {
+		return err
+	}
+	r.deliver(proxy, deliveryAdminOutcome, func(d *nodev1.Delivery) { d.Action = &nodev1.Delivery_AdminOutcome{AdminOutcome: outcome} })
 	return nil
 }
 

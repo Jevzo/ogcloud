@@ -25,12 +25,14 @@ var (
 	errUnknownPermissionGroup = errors.New(nodeerrors.UnknownPermissionGroup)
 )
 
-// adminChange is a checked admin request: the event, where it goes and the node the acting player needs.
+// adminChange is a checked admin request: the event, where it goes and the nodes the acting player needs.
 type adminChange struct {
-	topic      string
-	event      func(*eventsv1.EventMetadata) proto.Message
-	key        string
-	permission string
+	topic       string
+	event       func(*eventsv1.EventMetadata) proto.Message
+	key         string
+	permissions []string
+	// Punishes by this template, whose kind decides which permission it needs.
+	template string
 	// The read model that must exist for the change to make sense.
 	target     valkeykeys.ReadModelKind
 	targetID   string
@@ -53,7 +55,14 @@ func (s *Service) issueAdminChange(ctx context.Context, session *Session, reques
 	if !ok || request.GetRequestId() == "" || !uuidText.MatchString(player) {
 		return errInvalid
 	}
-	if err := s.adminCheck(ctx, session, player, change.permission); err != nil {
+	if change.template != "" {
+		node, err := s.punishingNode(ctx, change.template)
+		if err != nil {
+			return err
+		}
+		change.permissions = []string{node}
+	}
+	if err := s.adminCheck(ctx, session, player, change.permissions...); err != nil {
 		return err
 	}
 	if change.target != "" {
@@ -78,29 +87,29 @@ func adminChangeOf(request *nodev1.AdminRequest) (adminChange, bool) {
 	case *nodev1.AdminRequest_GroupMaintenance:
 		id := requested.GroupMaintenance.GetGroupId()
 		return adminChange{
-			topic:      kafkatopics.AdminChange,
-			event:      forTheAPI(&internalv1.AdminChangeRequested{Change: &internalv1.AdminChangeRequested_GroupMaintenance{GroupMaintenance: requested.GroupMaintenance}}),
-			key:        id,
-			permission: permissionnodes.AdminGroup,
-			target:     valkeykeys.ReadModelGroup, targetID: id, targetGone: errUnknownGroup,
+			topic:       kafkatopics.AdminChange,
+			event:       forTheAPI(&internalv1.AdminChangeRequested{Change: &internalv1.AdminChangeRequested_GroupMaintenance{GroupMaintenance: requested.GroupMaintenance}}),
+			key:         id,
+			permissions: []string{permissionnodes.AdminGroup},
+			target:      valkeykeys.ReadModelGroup, targetID: id, targetGone: errUnknownGroup,
 		}, id != ""
 	case *nodev1.AdminRequest_NetworkMaintenance:
 		return adminChange{
-			topic:      kafkatopics.AdminChange,
-			event:      forTheAPI(&internalv1.AdminChangeRequested{Change: &internalv1.AdminChangeRequested_NetworkMaintenance{NetworkMaintenance: requested.NetworkMaintenance}}),
-			key:        kafkakeys.NetworkSubject,
-			permission: permissionnodes.AdminNetwork,
+			topic:       kafkatopics.AdminChange,
+			event:       forTheAPI(&internalv1.AdminChangeRequested{Change: &internalv1.AdminChangeRequested_NetworkMaintenance{NetworkMaintenance: requested.NetworkMaintenance}}),
+			key:         kafkakeys.NetworkSubject,
+			permissions: []string{permissionnodes.AdminNetwork},
 		}, true
 	case *nodev1.AdminRequest_Rank:
 		rank := requested.Rank
 		// Unset is permanent; a set duration must be positive.
 		timed := rank.GetDuration() == nil || rank.GetDuration().AsDuration() > 0
 		return adminChange{
-			topic:      kafkatopics.AdminChange,
-			event:      forTheAPI(&internalv1.AdminChangeRequested{Change: &internalv1.AdminChangeRequested_Rank{Rank: rank}}),
-			key:        rank.GetPlayerUuid(),
-			permission: permissionnodes.AdminPermission,
-			target:     valkeykeys.ReadModelPermissionGroup, targetID: rank.GetPermissionGroupId(), targetGone: errUnknownPermissionGroup,
+			topic:       kafkatopics.AdminChange,
+			event:       forTheAPI(&internalv1.AdminChangeRequested{Change: &internalv1.AdminChangeRequested_Rank{Rank: rank}}),
+			key:         rank.GetPlayerUuid(),
+			permissions: []string{permissionnodes.AdminPermission},
+			target:      valkeykeys.ReadModelPermissionGroup, targetID: rank.GetPermissionGroupId(), targetGone: errUnknownPermissionGroup,
 		}, uuidText.MatchString(rank.GetPlayerUuid()) && rank.GetPermissionGroupId() != "" && timed
 	case *nodev1.AdminRequest_Transfer:
 		transfer := requested.Transfer
@@ -110,9 +119,13 @@ func adminChangeOf(request *nodev1.AdminRequest) (adminChange, bool) {
 				transfer.Metadata = metadata
 				return transfer
 			},
-			key:        transfer.GetPlayerUuid(),
-			permission: permissionnodes.AdminPlayer,
+			key:         transfer.GetPlayerUuid(),
+			permissions: []string{permissionnodes.AdminPlayer},
 		}, validMove(transfer)
+	case *nodev1.AdminRequest_Punish:
+		return punishment(requested.Punish)
+	case *nodev1.AdminRequest_Lift:
+		return lift(requested.Lift)
 	default:
 		return adminChange{}, false
 	}

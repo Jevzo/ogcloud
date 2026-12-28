@@ -551,10 +551,8 @@ func TestInGameAdminChangesNeedTheirAdminNodeAndAKnownTarget(t *testing.T) {
 	}
 
 	for _, c := range cases {
-		c.request.RequestId, c.request.ActingPlayerUuid = c.id, adminUUID
-		send(t, proxy, &nodev1.SessionRequest{Message: &nodev1.SessionRequest_AdminRequest{AdminRequest: c.request}})
-		if got := adminResult(t, proxy, c.id); got.GetError() != c.want {
-			t.Errorf("%s: error %q, want %q", c.id, got.GetError(), c.want)
+		if got := h.ask(t, proxy, c.id, c.request); got != c.want {
+			t.Errorf("%s: error %q, want %q", c.id, got, c.want)
 		}
 	}
 
