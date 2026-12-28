@@ -47,7 +47,7 @@ export const areas: Area[] = [
     name: "Moderation",
     file: "moderation",
     description:
-      "Mute, kick and ban players, and change the templates and texts for it.",
+      "Work on reports, mute, kick and ban players, and change the settings for both.",
   },
   {
     name: "Permission groups",

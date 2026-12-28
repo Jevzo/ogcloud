@@ -1,11 +1,14 @@
 ---
 title: Commands in game
-description: The one command every player has, everything /ogcloud can do, and the permission each command needs.
+description: The commands every player has, everything /ogcloud can do, and the permission each command needs.
 ---
 
 `/hub`, with `/leave` and `/l` as other names, brings a player to the network's [default group](/dashboard/network/#where-players-go) from any
 server. Everybody may use it. The proxy answers it before a game server sees it, so a plugin's own `/leave`, `/hub` or `/l` on a server
 never runs: give that one another name.
+
+`/report <player>` tells your team about somebody, for one of [your reasons](/dashboard/reports/). Everybody may use it, and the proxy answers it
+too, unless there are no reasons.
 
 `/ogcloud`, or `/oc` for short, works for players whose [rank](/dashboard/players/#ranks) has the [permission](#permissions). Tab completes groups,
 servers and players. What you change, start, stop, move or run this way stands under
@@ -52,6 +55,19 @@ Need `ogcloud.admin.player` and, for `perm`, `ogcloud.admin.permission`.
 
 A duration is written like `30d`, `1M 2w` or `1Y`, and `-1` is for ever. The units are `Y`, `M`, `w`, `d`, `h`, `m` and `s`, and here
 capitals matter. The player has to be online. In the dashboard they need not be.
+
+## Reports
+
+Needs `ogcloud.mod.reports`. [What a case is](/dashboard/reports/#cases)
+
+| Command | What it does |
+| --- | --- |
+| `/ogcloud reports` | Lists the cases that wait, yours first |
+| `/ogcloud reports take <case>` | Takes one |
+| `/ogcloud reports release <case>` | Gives it back |
+| `/ogcloud reports assign <case> <moderator>` | Hands it on to somebody who is online |
+| `/ogcloud reports close <case> <punished\|handled\|nothing>` | Closes it |
+| `/ogcloud reports notify <true\|false>` | Whether reports show in your chat |
 
 ## Mute, kick and ban
 
@@ -130,6 +146,7 @@ All of OgCloud's own, to give to a [rank](/dashboard/players/#ranks):
 | `ogcloud.admin.command` | [`/ogcloud command`](#console): run anything on the console of any server |
 | `ogcloud.admin.npc` | [`/ogcloud npc`](#npcs): make, change and remove NPCs |
 | `ogcloud.admin.portal` | [`/ogcloud portal`](#portals): paint, change and remove portals |
+| `ogcloud.mod.reports` | [`/ogcloud reports`](#reports): read reports in the chat and work on cases |
 | `ogcloud.mod.mute`, `.kick`, `.ban` | [`/ogcloud punish`](#mute-kick-and-ban) with that kind, by a template |
 | `ogcloud.mod.custom` | A reason and a length of one's own, for the kinds above |
 | `ogcloud.mod.lift` | `/ogcloud lift`: ending mutes and bans early |
@@ -139,5 +156,5 @@ All of OgCloud's own, to give to a [rank](/dashboard/players/#ranks):
 | `ogcloud.maintenance.bypass` | Joining and staying while a group or the network is in maintenance |
 | `ogcloud.notify` | Reading in the chat when servers start and stop, and when maintenance begins or ends |
 
-`ogcloud.admin.*` grants all commands but those to mute, kick and ban, `ogcloud.mod.*` those, and `ogcloud.*` everything in this list, being
+`ogcloud.admin.*` grants all commands but those for reports and punishments, `ogcloud.mod.*` those, and `ogcloud.*` everything in this list, being
 protected included. Capitals do not matter.
