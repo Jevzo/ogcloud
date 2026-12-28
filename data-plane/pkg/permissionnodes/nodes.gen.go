@@ -14,6 +14,7 @@ const (
 	// AdminCommand Run console commands on other servers.
 	AdminCommand      = "ogcloud.admin.command"
 	AdminNpc          = "ogcloud.admin.npc"
+	AdminPortal       = "ogcloud.admin.portal"
 	MaintenanceBypass = "ogcloud.maintenance.bypass"
 	// Notify Receive admin notifications about server lifecycle events on the proxy.
 	Notify = "ogcloud.notify"

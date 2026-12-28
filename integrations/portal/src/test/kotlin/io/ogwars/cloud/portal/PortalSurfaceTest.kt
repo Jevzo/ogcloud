@@ -1,6 +1,7 @@
 package io.ogwars.cloud.portal
 
 import io.ogwars.cloud.node.core.world.Position
+import io.ogwars.cloud.text.PortalKind
 import io.ogwars.cloud.text.PortalShape
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull

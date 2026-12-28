@@ -23,7 +23,7 @@ const (
 
 // Topic ogcloud.config.changed, key subject_id. The API announces committed changes;
 // the controller refreshes read models and publishes NodeBroadcast. subject_id is the
-// entity id, "network" for network settings, and the NPC's group id for NPC changes.
+// entity id, "network" for network settings, and the group id for changes of its NPCs and portals.
 type ConfigChanged struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Metadata  *EventMetadata         `protobuf:"bytes,1,opt,name=metadata,proto3" json:"metadata,omitempty"`
@@ -35,6 +35,7 @@ type ConfigChanged struct {
 	//	*ConfigChanged_PermissionGroup
 	//	*ConfigChanged_PlayerRank
 	//	*ConfigChanged_Npc
+	//	*ConfigChanged_Portal
 	Change        isConfigChanged_Change `protobuf_oneof:"change"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -136,6 +137,15 @@ func (x *ConfigChanged) GetNpc() *EntityChanged {
 	return nil
 }
 
+func (x *ConfigChanged) GetPortal() *EntityChanged {
+	if x != nil {
+		if x, ok := x.Change.(*ConfigChanged_Portal); ok {
+			return x.Portal
+		}
+	}
+	return nil
+}
+
 type isConfigChanged_Change interface {
 	isConfigChanged_Change()
 }
@@ -160,6 +170,10 @@ type ConfigChanged_Npc struct {
 	Npc *EntityChanged `protobuf:"bytes,8,opt,name=npc,proto3,oneof"`
 }
 
+type ConfigChanged_Portal struct {
+	Portal *EntityChanged `protobuf:"bytes,9,opt,name=portal,proto3,oneof"`
+}
+
 func (*ConfigChanged_Group) isConfigChanged_Change() {}
 
 func (*ConfigChanged_NetworkSettings) isConfigChanged_Change() {}
@@ -169,6 +183,8 @@ func (*ConfigChanged_PermissionGroup) isConfigChanged_Change() {}
 func (*ConfigChanged_PlayerRank) isConfigChanged_Change() {}
 
 func (*ConfigChanged_Npc) isConfigChanged_Change() {}
+
+func (*ConfigChanged_Portal) isConfigChanged_Change() {}
 
 // The entity is reloaded from PostgreSQL; only its new state is signalled.
 type EntityChanged struct {
@@ -271,7 +287,7 @@ var File_ogcloud_events_v1_config_proto protoreflect.FileDescriptor
 
 const file_ogcloud_events_v1_config_proto_rawDesc = "" +
 	"\n" +
-	"\x1eogcloud/events/v1/config.proto\x12\x11ogcloud.events.v1\x1a\x1eogcloud/events/v1/common.proto\"\xed\x03\n" +
+	"\x1eogcloud/events/v1/config.proto\x12\x11ogcloud.events.v1\x1a\x1eogcloud/events/v1/common.proto\"\xa9\x04\n" +
 	"\rConfigChanged\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12\x1d\n" +
 	"\n" +
@@ -281,7 +297,8 @@ const file_ogcloud_events_v1_config_proto_rawDesc = "" +
 	"\x10permission_group\x18\x05 \x01(\v2 .ogcloud.events.v1.EntityChangedH\x00R\x0fpermissionGroup\x12G\n" +
 	"\vplayer_rank\x18\a \x01(\v2$.ogcloud.events.v1.PlayerRankChangedH\x00R\n" +
 	"playerRank\x124\n" +
-	"\x03npc\x18\b \x01(\v2 .ogcloud.events.v1.EntityChangedH\x00R\x03npcB\b\n" +
+	"\x03npc\x18\b \x01(\v2 .ogcloud.events.v1.EntityChangedH\x00R\x03npc\x12:\n" +
+	"\x06portal\x18\t \x01(\v2 .ogcloud.events.v1.EntityChangedH\x00R\x06portalB\b\n" +
 	"\x06changeJ\x04\b\x06\x10\aR\x18default_permission_group\"9\n" +
 	"\rEntityChanged\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
@@ -317,11 +334,12 @@ var file_ogcloud_events_v1_config_proto_depIdxs = []int32{
 	1, // 3: ogcloud.events.v1.ConfigChanged.permission_group:type_name -> ogcloud.events.v1.EntityChanged
 	2, // 4: ogcloud.events.v1.ConfigChanged.player_rank:type_name -> ogcloud.events.v1.PlayerRankChanged
 	1, // 5: ogcloud.events.v1.ConfigChanged.npc:type_name -> ogcloud.events.v1.EntityChanged
-	6, // [6:6] is the sub-list for method output_type
-	6, // [6:6] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	1, // 6: ogcloud.events.v1.ConfigChanged.portal:type_name -> ogcloud.events.v1.EntityChanged
+	7, // [7:7] is the sub-list for method output_type
+	7, // [7:7] is the sub-list for method input_type
+	7, // [7:7] is the sub-list for extension type_name
+	7, // [7:7] is the sub-list for extension extendee
+	0, // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_events_v1_config_proto_init() }
@@ -336,6 +354,7 @@ func file_ogcloud_events_v1_config_proto_init() {
 		(*ConfigChanged_PermissionGroup)(nil),
 		(*ConfigChanged_PlayerRank)(nil),
 		(*ConfigChanged_Npc)(nil),
+		(*ConfigChanged_Portal)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

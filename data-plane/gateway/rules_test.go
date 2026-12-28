@@ -457,6 +457,54 @@ func TestInGameNpcEditsNeedAnAdminOnTheBackend(t *testing.T) {
 	}
 }
 
+func TestInGamePortalEditsNeedAnAdminOnTheBackend(t *testing.T) {
+	h := start(t, patience)
+	h.state.sessions[adminUUID] = &internalv1.PlayerSession{PlayerUuid: adminUUID, ProxyId: "s-proxy", ServerId: "s-lobby", PermissionGroupId: "builder"}
+	h.state.sessions[visitorUUID] = &internalv1.PlayerSession{PlayerUuid: visitorUUID, ProxyId: "s-proxy", ServerId: "s-lobby", PermissionGroupId: "npcs"}
+	h.state.models[string(valkeykeys.ReadModelPermissionGroup)+":builder"] = marshal(t, &nodev1.PermissionGroup{Permissions: []string{permissionnodes.AdminPortal}})
+	h.state.models[string(valkeykeys.ReadModelPermissionGroup)+":npcs"] = marshal(t, &nodev1.PermissionGroup{Permissions: []string{permissionnodes.AdminNpc}})
+	backend := h.welcomed(t, lobbyToken, eventsv1.NodeType_NODE_TYPE_BACKEND)
+	const gate, old = "0192d2c1-0000-7000-8000-00000000000a", "0192d2c1-0000-7000-8000-00000000000b"
+	change := func(actor string, request *nodev1.PortalChangeRequest) *nodev1.SessionRequest {
+		request.ActingPlayerUuid = actor
+		return &nodev1.SessionRequest{Message: &nodev1.SessionRequest_PortalChange{PortalChange: request}}
+	}
+	create := func(group string) *nodev1.PortalChangeRequest {
+		return &nodev1.PortalChangeRequest{Change: &nodev1.PortalChangeRequest_Create{Create: &nodev1.Portal{PortalId: gate, GroupId: group, Name: "gate"}}}
+	}
+	update := func(id string) *nodev1.PortalChangeRequest {
+		return &nodev1.PortalChangeRequest{Change: &nodev1.PortalChangeRequest_Update{Update: &nodev1.PortalPatch{PortalId: id, Name: proto.String("gate")}}}
+	}
+
+	send(t, backend, change(adminUUID, create("lobby")))
+	send(t, backend, change(adminUUID, update(gate)))
+	send(t, backend, change(adminUUID, &nodev1.PortalChangeRequest{Change: &nodev1.PortalChangeRequest_DeletePortalId{DeletePortalId: old}}))
+	send(t, backend, change(adminUUID, create("bedwars")))
+	send(t, backend, change(adminUUID, update("gate")))
+	send(t, backend, change(adminUUID, &nodev1.PortalChangeRequest{}))
+	send(t, backend, change("Jevzo", create("lobby")))
+	send(t, backend, change(visitorUUID, create("lobby")))
+
+	published := h.settle(t, backend)
+	if len(published) != 3 || published[0].topic != kafkatopics.PortalChange {
+		t.Fatalf("published %+v", published)
+	}
+	created := published[0].event.(*internalv1.PortalChangeRequested)
+	if id := created.GetCreate().GetPortalId(); id == gate || !uuidText.MatchString(id) || published[0].key != id ||
+		created.GetCreate().GetName() != "gate" || created.GetGroupId() != "lobby" || created.GetMetadata().GetActor().GetPlayerUuid() != adminUUID {
+		t.Errorf("a new portal gets a gateway id and the admin as actor: %v", created)
+	}
+	if published[1].key != gate || published[1].event.(*internalv1.PortalChangeRequested).GetUpdate() == nil || published[2].key != old {
+		t.Errorf("published %+v", published[1:])
+	}
+	if invalid := testutil.ToFloat64(h.metrics.rejected.WithLabelValues(messagePortalChange, rejectInvalid)); invalid != 4 {
+		t.Errorf("%v invalid edits were refused, want 4", invalid)
+	}
+	if denied := testutil.ToFloat64(h.metrics.rejected.WithLabelValues(messagePortalChange, errNotPermitted.Error())); denied != 1 {
+		t.Errorf("%v edits without the permission were refused, want 1", denied)
+	}
+}
+
 // adminResult reads session messages until the result of requestID arrives.
 func adminResult(t *testing.T, stream nodev1.GatewayService_SessionClient, requestID string) *nodev1.AdminRequestResult {
 	t.Helper()

@@ -19,6 +19,8 @@ enum class ApiPermission(
     TEMPLATES_WRITE("templates:write"),
     NPCS_READ("npcs:read"),
     NPCS_WRITE("npcs:write"),
+    PORTALS_READ("portals:read"),
+    PORTALS_WRITE("portals:write"),
     LOGS_READ("logs:read"),
     USERS_READ("users:read"),
     USERS_WRITE("users:write"),

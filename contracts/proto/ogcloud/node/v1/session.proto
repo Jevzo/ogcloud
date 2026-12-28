@@ -25,6 +25,7 @@ service GatewayService {
   rpc GetPlayerProfile(GetPlayerProfileRequest) returns (GetPlayerProfileResponse);
   rpc GetPermissionGroup(GetPermissionGroupRequest) returns (GetPermissionGroupResponse);
   rpc ListNpcs(ListNpcsRequest) returns (ListNpcsResponse);
+  rpc ListPortals(ListPortalsRequest) returns (ListPortalsResponse);
   rpc ListGroups(ListGroupsRequest) returns (ListGroupsResponse);
   rpc ListPermissionGroups(ListPermissionGroupsRequest) returns (ListPermissionGroupsResponse);
   // The players on a backend or connected through a proxy.
@@ -52,6 +53,7 @@ message SessionRequest {
     PlayerSnapshot player_snapshot = 11;
     NpcChangeRequest npc_change = 12;
     AdminRequest admin_request = 13;
+    PortalChangeRequest portal_change = 14;
   }
 }
 
@@ -163,6 +165,18 @@ message NpcChangeRequest {
     Npc create = 2;
     NpcPatch update = 3;
     string delete_npc_id = 4;
+  }
+}
+
+// A portal change by an in-game admin on the sending backend (D-0361); only portals of the sender's group.
+message PortalChangeRequest {
+  // Must be on the sending backend and hold ogcloud.admin.portal.
+  string acting_player_uuid = 1;
+  oneof change {
+    // A new portal; the gateway assigns its id.
+    Portal create = 2;
+    PortalPatch update = 3;
+    string delete_portal_id = 4;
   }
 }
 

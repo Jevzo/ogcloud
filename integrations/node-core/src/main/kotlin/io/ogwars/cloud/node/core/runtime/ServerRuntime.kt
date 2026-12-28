@@ -2,6 +2,7 @@ package io.ogwars.cloud.node.core.runtime
 
 import io.ogwars.cloud.contracts.events.v1.NpcUpdated
 import io.ogwars.cloud.contracts.node.v1.NpcChangeRequest
+import io.ogwars.cloud.contracts.node.v1.PortalChangeRequest
 import io.ogwars.cloud.contracts.node.v1.SessionRequest
 import io.ogwars.cloud.contracts.node.v1.Welcome
 import io.ogwars.cloud.node.client.NodeSession
@@ -68,9 +69,15 @@ class ServerRuntime(
     fun requestNpcChange(change: NpcChangeRequest.Builder): Boolean =
         session.send(SessionRequest.newBuilder().setNpcChange(change).build())
 
+    /** The same for a portal (D-0361). */
+    fun requestPortalChange(change: PortalChangeRequest.Builder): Boolean =
+        session.send(SessionRequest.newBuilder().setPortalChange(change).build())
+
     override fun welcomed(welcome: Welcome) = platform.welcomed()
 
     override fun npcChanged(update: NpcUpdated) = platform.npcChanged(update)
+
+    override fun portalsChanged() = platform.portalsChanged()
 
     private companion object {
         val HOLD_CHECK: Duration = Duration.ofSeconds(1)

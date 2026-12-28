@@ -146,6 +146,7 @@ type NodeBroadcast struct {
 	//	*NodeBroadcast_PermissionGroup
 	//	*NodeBroadcast_PlayerPermissions
 	//	*NodeBroadcast_Npc
+	//	*NodeBroadcast_Portals
 	Update        isNodeBroadcast_Update `protobuf_oneof:"update"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -247,6 +248,15 @@ func (x *NodeBroadcast) GetNpc() *NpcUpdated {
 	return nil
 }
 
+func (x *NodeBroadcast) GetPortals() *PortalsUpdated {
+	if x != nil {
+		if x, ok := x.Update.(*NodeBroadcast_Portals); ok {
+			return x.Portals
+		}
+	}
+	return nil
+}
+
 type isNodeBroadcast_Update interface {
 	isNodeBroadcast_Update()
 }
@@ -271,6 +281,10 @@ type NodeBroadcast_Npc struct {
 	Npc *NpcUpdated `protobuf:"bytes,7,opt,name=npc,proto3,oneof"`
 }
 
+type NodeBroadcast_Portals struct {
+	Portals *PortalsUpdated `protobuf:"bytes,8,opt,name=portals,proto3,oneof"`
+}
+
 func (*NodeBroadcast_NetworkSettings) isNodeBroadcast_Update() {}
 
 func (*NodeBroadcast_Group) isNodeBroadcast_Update() {}
@@ -280,6 +294,8 @@ func (*NodeBroadcast_PermissionGroup) isNodeBroadcast_Update() {}
 func (*NodeBroadcast_PlayerPermissions) isNodeBroadcast_Update() {}
 
 func (*NodeBroadcast_Npc) isNodeBroadcast_Update() {}
+
+func (*NodeBroadcast_Portals) isNodeBroadcast_Update() {}
 
 // The texts are in OgCloud's tag format (D-0200), except server_list's, which the controller renders.
 type NetworkSettingsUpdated struct {
@@ -757,6 +773,51 @@ func (x *NpcUpdated) GetDeleted() bool {
 	return false
 }
 
+// A portal of the group changed: its servers load them all again (D-0361).
+type PortalsUpdated struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GroupId       string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PortalsUpdated) Reset() {
+	*x = PortalsUpdated{}
+	mi := &file_ogcloud_events_v1_node_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PortalsUpdated) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PortalsUpdated) ProtoMessage() {}
+
+func (x *PortalsUpdated) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_events_v1_node_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PortalsUpdated.ProtoReflect.Descriptor instead.
+func (*PortalsUpdated) Descriptor() ([]byte, []int) {
+	return file_ogcloud_events_v1_node_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *PortalsUpdated) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
 // Topic ogcloud.node.command, key target. Run a console command on matching nodes.
 type NodeCommand struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
@@ -774,7 +835,7 @@ type NodeCommand struct {
 
 func (x *NodeCommand) Reset() {
 	*x = NodeCommand{}
-	mi := &file_ogcloud_events_v1_node_proto_msgTypes[8]
+	mi := &file_ogcloud_events_v1_node_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -786,7 +847,7 @@ func (x *NodeCommand) String() string {
 func (*NodeCommand) ProtoMessage() {}
 
 func (x *NodeCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_events_v1_node_proto_msgTypes[8]
+	mi := &file_ogcloud_events_v1_node_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -799,7 +860,7 @@ func (x *NodeCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeCommand.ProtoReflect.Descriptor instead.
 func (*NodeCommand) Descriptor() ([]byte, []int) {
-	return file_ogcloud_events_v1_node_proto_rawDescGZIP(), []int{8}
+	return file_ogcloud_events_v1_node_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *NodeCommand) GetMetadata() *EventMetadata {
@@ -891,7 +952,7 @@ const file_ogcloud_events_v1_node_proto_rawDesc = "" +
 	"game_state\x18\n" +
 	" \x01(\x0e2\x1c.ogcloud.events.v1.GameStateR\tgameStateB\x06\n" +
 	"\x04_tpsB\a\n" +
-	"\x05_msptJ\x04\b\x03\x10\x04R\tnode_type\"\xf0\x03\n" +
+	"\x05_msptJ\x04\b\x03\x10\x04R\tnode_type\"\xaf\x04\n" +
 	"\rNodeBroadcast\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12\x1d\n" +
 	"\n" +
@@ -900,7 +961,8 @@ const file_ogcloud_events_v1_node_proto_rawDesc = "" +
 	"\x05group\x18\x04 \x01(\v2\x1f.ogcloud.events.v1.GroupUpdatedH\x00R\x05group\x12V\n" +
 	"\x10permission_group\x18\x05 \x01(\v2).ogcloud.events.v1.PermissionGroupUpdatedH\x00R\x0fpermissionGroup\x12\\\n" +
 	"\x12player_permissions\x18\x06 \x01(\v2+.ogcloud.events.v1.PlayerPermissionsUpdatedH\x00R\x11playerPermissions\x121\n" +
-	"\x03npc\x18\a \x01(\v2\x1d.ogcloud.events.v1.NpcUpdatedH\x00R\x03npcB\b\n" +
+	"\x03npc\x18\a \x01(\v2\x1d.ogcloud.events.v1.NpcUpdatedH\x00R\x03npc\x12=\n" +
+	"\aportals\x18\b \x01(\v2!.ogcloud.events.v1.PortalsUpdatedH\x00R\aportalsB\b\n" +
 	"\x06update\"\xf4\x04\n" +
 	"\x16NetworkSettingsUpdated\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x04R\aversion\x12 \n" +
@@ -946,7 +1008,9 @@ const file_ogcloud_events_v1_node_proto_rawDesc = "" +
 	"\aversion\x18\x01 \x01(\x04R\aversion\x12\x15\n" +
 	"\x06npc_id\x18\x02 \x01(\tR\x05npcId\x12\x19\n" +
 	"\bgroup_id\x18\x03 \x01(\tR\agroupId\x12\x18\n" +
-	"\adeleted\x18\x04 \x01(\bR\adeleted\"\xbf\x01\n" +
+	"\adeleted\x18\x04 \x01(\bR\adeleted\"+\n" +
+	"\x0ePortalsUpdated\x12\x19\n" +
+	"\bgroup_id\x18\x01 \x01(\tR\agroupId\"\xbf\x01\n" +
 	"\vNodeCommand\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12\x12\n" +
 	"\x03all\x18\x02 \x01(\bH\x00R\x03all\x12\x1d\n" +
@@ -968,7 +1032,7 @@ func file_ogcloud_events_v1_node_proto_rawDescGZIP() []byte {
 	return file_ogcloud_events_v1_node_proto_rawDescData
 }
 
-var file_ogcloud_events_v1_node_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_ogcloud_events_v1_node_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_ogcloud_events_v1_node_proto_goTypes = []any{
 	(*NodeHeartbeat)(nil),            // 0: ogcloud.events.v1.NodeHeartbeat
 	(*NodeBroadcast)(nil),            // 1: ogcloud.events.v1.NodeBroadcast
@@ -978,30 +1042,32 @@ var file_ogcloud_events_v1_node_proto_goTypes = []any{
 	(*PermissionGroupUpdated)(nil),   // 5: ogcloud.events.v1.PermissionGroupUpdated
 	(*PlayerPermissionsUpdated)(nil), // 6: ogcloud.events.v1.PlayerPermissionsUpdated
 	(*NpcUpdated)(nil),               // 7: ogcloud.events.v1.NpcUpdated
-	(*NodeCommand)(nil),              // 8: ogcloud.events.v1.NodeCommand
-	(*EventMetadata)(nil),            // 9: ogcloud.events.v1.EventMetadata
-	(GameState)(0),                   // 10: ogcloud.events.v1.GameState
-	(RoutingStrategy)(0),             // 11: ogcloud.events.v1.RoutingStrategy
-	(GroupType)(0),                   // 12: ogcloud.events.v1.GroupType
+	(*PortalsUpdated)(nil),           // 8: ogcloud.events.v1.PortalsUpdated
+	(*NodeCommand)(nil),              // 9: ogcloud.events.v1.NodeCommand
+	(*EventMetadata)(nil),            // 10: ogcloud.events.v1.EventMetadata
+	(GameState)(0),                   // 11: ogcloud.events.v1.GameState
+	(RoutingStrategy)(0),             // 12: ogcloud.events.v1.RoutingStrategy
+	(GroupType)(0),                   // 13: ogcloud.events.v1.GroupType
 }
 var file_ogcloud_events_v1_node_proto_depIdxs = []int32{
-	9,  // 0: ogcloud.events.v1.NodeHeartbeat.metadata:type_name -> ogcloud.events.v1.EventMetadata
-	10, // 1: ogcloud.events.v1.NodeHeartbeat.game_state:type_name -> ogcloud.events.v1.GameState
-	9,  // 2: ogcloud.events.v1.NodeBroadcast.metadata:type_name -> ogcloud.events.v1.EventMetadata
+	10, // 0: ogcloud.events.v1.NodeHeartbeat.metadata:type_name -> ogcloud.events.v1.EventMetadata
+	11, // 1: ogcloud.events.v1.NodeHeartbeat.game_state:type_name -> ogcloud.events.v1.GameState
+	10, // 2: ogcloud.events.v1.NodeBroadcast.metadata:type_name -> ogcloud.events.v1.EventMetadata
 	2,  // 3: ogcloud.events.v1.NodeBroadcast.network_settings:type_name -> ogcloud.events.v1.NetworkSettingsUpdated
 	4,  // 4: ogcloud.events.v1.NodeBroadcast.group:type_name -> ogcloud.events.v1.GroupUpdated
 	5,  // 5: ogcloud.events.v1.NodeBroadcast.permission_group:type_name -> ogcloud.events.v1.PermissionGroupUpdated
 	6,  // 6: ogcloud.events.v1.NodeBroadcast.player_permissions:type_name -> ogcloud.events.v1.PlayerPermissionsUpdated
 	7,  // 7: ogcloud.events.v1.NodeBroadcast.npc:type_name -> ogcloud.events.v1.NpcUpdated
-	11, // 8: ogcloud.events.v1.NetworkSettingsUpdated.routing_strategy:type_name -> ogcloud.events.v1.RoutingStrategy
-	3,  // 9: ogcloud.events.v1.NetworkSettingsUpdated.server_list:type_name -> ogcloud.events.v1.ServerListTexts
-	12, // 10: ogcloud.events.v1.GroupUpdated.group_type:type_name -> ogcloud.events.v1.GroupType
-	9,  // 11: ogcloud.events.v1.NodeCommand.metadata:type_name -> ogcloud.events.v1.EventMetadata
-	12, // [12:12] is the sub-list for method output_type
-	12, // [12:12] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	8,  // 8: ogcloud.events.v1.NodeBroadcast.portals:type_name -> ogcloud.events.v1.PortalsUpdated
+	12, // 9: ogcloud.events.v1.NetworkSettingsUpdated.routing_strategy:type_name -> ogcloud.events.v1.RoutingStrategy
+	3,  // 10: ogcloud.events.v1.NetworkSettingsUpdated.server_list:type_name -> ogcloud.events.v1.ServerListTexts
+	13, // 11: ogcloud.events.v1.GroupUpdated.group_type:type_name -> ogcloud.events.v1.GroupType
+	10, // 12: ogcloud.events.v1.NodeCommand.metadata:type_name -> ogcloud.events.v1.EventMetadata
+	13, // [13:13] is the sub-list for method output_type
+	13, // [13:13] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_events_v1_node_proto_init() }
@@ -1017,8 +1083,9 @@ func file_ogcloud_events_v1_node_proto_init() {
 		(*NodeBroadcast_PermissionGroup)(nil),
 		(*NodeBroadcast_PlayerPermissions)(nil),
 		(*NodeBroadcast_Npc)(nil),
+		(*NodeBroadcast_Portals)(nil),
 	}
-	file_ogcloud_events_v1_node_proto_msgTypes[8].OneofWrappers = []any{
+	file_ogcloud_events_v1_node_proto_msgTypes[9].OneofWrappers = []any{
 		(*NodeCommand_All)(nil),
 		(*NodeCommand_ServerId)(nil),
 		(*NodeCommand_GroupId)(nil),
@@ -1029,7 +1096,7 @@ func file_ogcloud_events_v1_node_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ogcloud_events_v1_node_proto_rawDesc), len(file_ogcloud_events_v1_node_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -40,6 +40,10 @@
         "description": "Players and their sessions; changing covers moves and kicks.",
         "name": "Players"
       },
+      "portals": {
+        "description": "Portals in the worlds and where they lead.",
+        "name": "Portals"
+      },
       "privacy": {
         "description": "A person's data: exports and erasure.",
         "name": "Privacy"

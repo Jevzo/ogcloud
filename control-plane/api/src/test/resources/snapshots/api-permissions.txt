@@ -7,6 +7,7 @@ DELETE /api/v1/me/totp any-caller
 DELETE /api/v1/npcs/{id} npcs:write
 DELETE /api/v1/oauth-clients/{clientId} oauth-clients:write
 DELETE /api/v1/permission-groups/{id} permissions:write
+DELETE /api/v1/portals/{id} portals:write
 DELETE /api/v1/roles/{id} roles:write
 DELETE /api/v1/users/{id} users:write
 DELETE /api/v1/users/{id}/logins users:write
@@ -34,6 +35,8 @@ GET /api/v1/permission-groups/{id} permissions:read
 GET /api/v1/players players:read
 GET /api/v1/players/known players:read
 GET /api/v1/players/{uuid} players:read
+GET /api/v1/portals portals:read
+GET /api/v1/portals/{id} portals:read
 GET /api/v1/privacy/players/{uuid} privacy:export
 GET /api/v1/privacy/users/{id} privacy:export
 GET /api/v1/roles roles:read
@@ -93,6 +96,7 @@ PUT /api/v1/npcs/{id} npcs:write
 PUT /api/v1/oauth-clients/{clientId} oauth-clients:write
 PUT /api/v1/permission-groups/{id} permissions:write
 PUT /api/v1/players/{uuid}/rank permissions:write
+PUT /api/v1/portals/{id} portals:write
 PUT /api/v1/roles/{id} roles:write
 PUT /api/v1/users/sign-in-rules users:write
 PUT /api/v1/users/{id} users:write

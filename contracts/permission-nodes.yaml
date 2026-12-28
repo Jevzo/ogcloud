@@ -21,6 +21,8 @@ constants:
     doc: Run console commands on other servers.
   - name: adminNpc
     value: ogcloud.admin.npc
+  - name: adminPortal
+    value: ogcloud.admin.portal
   - name: maintenanceBypass
     value: ogcloud.maintenance.bypass
   - name: notify

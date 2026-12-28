@@ -43,8 +43,9 @@ const (
 	ReadModelGroup           ReadModelKind = "group"
 	ReadModelPermissionGroup ReadModelKind = "permission-group"
 	// The rank of a player; the one kind that expires, since anybody may join.
-	ReadModelPlayerProfile ReadModelKind = "player-profile"
-	ReadModelNpcsByGroup   ReadModelKind = "npcs-by-group"
+	ReadModelPlayerProfile  ReadModelKind = "player-profile"
+	ReadModelNpcsByGroup    ReadModelKind = "npcs-by-group"
+	ReadModelPortalsByGroup ReadModelKind = "portals-by-group"
 	// Every group, for the gateway's ListGroups (D-0132).
 	ReadModelGroupList ReadModelKind = "group-list"
 	// Every permission group, for the gateway's ListPermissionGroups (D-0132).

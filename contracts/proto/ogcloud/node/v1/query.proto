@@ -166,6 +166,58 @@ message NpcTransfer {
   ogcloud.events.v1.RoutingStrategy routing_strategy = 2;
 }
 
+message ListPortalsRequest {
+  string group_id = 1;
+}
+
+// Also the portals-by-group read model (D-0361).
+message ListPortalsResponse {
+  repeated Portal portals = 1;
+}
+
+// A portal that moves players to a group; the nodes draw it, the world's blocks stay as they are (D-0361).
+message Portal {
+  string portal_id = 1;
+  string group_id = 2;
+  string name = 3;
+  PortalPlace place = 4;
+  PortalTarget target = 5;
+}
+
+// The block a portal is made of and how it lies.
+enum PortalKind {
+  PORTAL_KIND_UNSPECIFIED = 0;
+  // A nether portal along the x axis.
+  PORTAL_KIND_NETHER_X = 1;
+  PORTAL_KIND_NETHER_Z = 2;
+  // An end portal, always flat.
+  PORTAL_KIND_END = 3;
+}
+
+message PortalPlace {
+  PortalKind kind = 1;
+  string world = 2;
+  // The block with its lowest coordinates.
+  int32 x = 3;
+  int32 y = 4;
+  int32 z = 5;
+  // '#' for a block of portal, '.' for none; the top row first, or the northernmost of a flat one.
+  repeated string rows = 6;
+}
+
+message PortalTarget {
+  string group_id = 1;
+  ogcloud.events.v1.RoutingStrategy routing_strategy = 2;
+}
+
+// A portal update naming only what changes, as NpcPatch; fields left unset keep their stored values.
+message PortalPatch {
+  string portal_id = 1;
+  optional string name = 2;
+  PortalPlace place = 3;
+  PortalTarget target = 4;
+}
+
 message ListGroupsRequest {}
 
 // Also the group-list read model, which the controller keeps current (D-0132).

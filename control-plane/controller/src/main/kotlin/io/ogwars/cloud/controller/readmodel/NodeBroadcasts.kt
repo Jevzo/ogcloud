@@ -8,6 +8,7 @@ import io.ogwars.cloud.contracts.events.v1.NodeBroadcast.UpdateCase
 import io.ogwars.cloud.contracts.events.v1.NpcUpdated
 import io.ogwars.cloud.contracts.events.v1.PermissionGroupUpdated
 import io.ogwars.cloud.contracts.events.v1.PlayerPermissionsUpdated
+import io.ogwars.cloud.contracts.events.v1.PortalsUpdated
 import io.ogwars.cloud.controller.CONTROLLER
 import io.ogwars.cloud.messaging.EventMetadataFactory
 import io.ogwars.cloud.messaging.EventPublisher
@@ -131,3 +132,7 @@ fun NodeBroadcasts.npc(
             .setDeleted(deleted),
     )
 }
+
+/** The group's servers load all their portals again (D-0361). */
+fun NodeBroadcasts.portals(groupId: String) =
+    send(groupId) { setPortals(PortalsUpdated.newBuilder().setGroupId(groupId)) }

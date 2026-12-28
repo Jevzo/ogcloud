@@ -1,6 +1,7 @@
 package io.ogwars.cloud.portal
 
 import io.ogwars.cloud.node.core.world.Position
+import io.ogwars.cloud.text.PortalKind
 import io.ogwars.cloud.text.PortalShape
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -13,38 +14,30 @@ data class BlockPosition(
     val z: Int,
 )
 
-/** Which block a portal is made of and how it lies: a nether portal stands along x or along z, an end portal is flat. */
-enum class PortalKind {
-    NETHER_X,
-    NETHER_Z,
-    END,
-    ;
+/** The coordinate that counts along a row of the shape. */
+internal fun PortalKind.across(block: BlockPosition): Int = if (this == PortalKind.NETHER_Z) block.z else block.x
 
-    /** The coordinate that counts along a row of the shape. */
-    internal fun across(block: BlockPosition): Int = if (this == NETHER_Z) block.z else block.x
+/** The coordinate that counts from row to row. */
+internal fun PortalKind.along(block: BlockPosition): Int = if (this == PortalKind.END) block.z else block.y
 
-    /** The coordinate that counts from row to row. */
-    internal fun along(block: BlockPosition): Int = if (this == END) block.z else block.y
+/** The coordinate all blocks of a portal share. */
+internal fun PortalKind.depth(block: BlockPosition): Int =
+    when (this) {
+        PortalKind.NETHER_X -> block.z
+        PortalKind.NETHER_Z -> block.x
+        PortalKind.END -> block.y
+    }
 
-    /** The coordinate all blocks of a portal share. */
-    internal fun depth(block: BlockPosition): Int =
-        when (this) {
-            NETHER_X -> block.z
-            NETHER_Z -> block.x
-            END -> block.y
-        }
-
-    internal fun block(
-        across: Int,
-        along: Int,
-        depth: Int,
-    ): BlockPosition =
-        when (this) {
-            NETHER_X -> BlockPosition(across, along, depth)
-            NETHER_Z -> BlockPosition(depth, along, across)
-            END -> BlockPosition(across, depth, along)
-        }
-}
+internal fun PortalKind.block(
+    across: Int,
+    along: Int,
+    depth: Int,
+): BlockPosition =
+    when (this) {
+        PortalKind.NETHER_X -> BlockPosition(across, along, depth)
+        PortalKind.NETHER_Z -> BlockPosition(depth, along, across)
+        PortalKind.END -> BlockPosition(across, depth, along)
+    }
 
 /** A portal's blocks in a world, all in one plane. */
 class PortalSurface(

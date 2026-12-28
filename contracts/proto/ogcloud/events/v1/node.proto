@@ -36,6 +36,7 @@ message NodeBroadcast {
     PermissionGroupUpdated permission_group = 5;
     PlayerPermissionsUpdated player_permissions = 6;
     NpcUpdated npc = 7;
+    PortalsUpdated portals = 8;
   }
 }
 
@@ -95,6 +96,11 @@ message NpcUpdated {
   string npc_id = 2;
   string group_id = 3;
   bool deleted = 4;
+}
+
+// A portal of the group changed: its servers load them all again (D-0361).
+message PortalsUpdated {
+  string group_id = 1;
 }
 
 // Topic ogcloud.node.command, key target. Run a console command on matching nodes.

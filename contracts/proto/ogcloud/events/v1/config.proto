@@ -9,7 +9,7 @@ option java_package = "io.ogwars.cloud.contracts.events.v1";
 
 // Topic ogcloud.config.changed, key subject_id. The API announces committed changes;
 // the controller refreshes read models and publishes NodeBroadcast. subject_id is the
-// entity id, "network" for network settings, and the NPC's group id for NPC changes.
+// entity id, "network" for network settings, and the group id for changes of its NPCs and portals.
 message ConfigChanged {
   reserved 6;
   reserved "default_permission_group";
@@ -21,6 +21,7 @@ message ConfigChanged {
     EntityChanged permission_group = 5;
     PlayerRankChanged player_rank = 7;
     EntityChanged npc = 8;
+    EntityChanged portal = 9;
   }
 }
 

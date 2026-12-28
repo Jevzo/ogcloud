@@ -87,6 +87,8 @@ func (r *Router) broadcast(ctx context.Context, broadcast *eventsv1.NodeBroadcas
 		targets = r.Sessions.Select(func(s *Session) bool { return isProxy(s) || isBackendOf(s, update.Group.GetGroupId()) })
 	case *eventsv1.NodeBroadcast_Npc:
 		targets = r.Sessions.Select(func(s *Session) bool { return isBackendOf(s, update.Npc.GetGroupId()) })
+	case *eventsv1.NodeBroadcast_Portals:
+		targets = r.Sessions.Select(func(s *Session) bool { return isBackendOf(s, update.Portals.GetGroupId()) })
 	case *eventsv1.NodeBroadcast_PlayerPermissions:
 		player, err := r.State.Session(ctx, update.PlayerPermissions.GetPlayerUuid())
 		if err != nil {

@@ -30,6 +30,7 @@ func TestQueriesAnswerFromLiveStateAndReadModels(t *testing.T) {
 	h.state.sessions[visitorUUID] = &internalv1.PlayerSession{PlayerUuid: visitorUUID, PlayerName: "Jevzo", ProxyId: "s-proxy", ServerId: "s-lobby"}
 	h.state.models[string(valkeykeys.ReadModelPlayerProfile)+":"+visitorUUID] = marshal(t, &nodev1.PlayerProfile{PlayerUuid: visitorUUID, PermissionGroupId: "vip"})
 	h.state.models[string(valkeykeys.ReadModelPermissionGroup)+":vip"] = marshal(t, &nodev1.PermissionGroup{PermissionGroupId: "vip", Weight: 5})
+	h.state.models[string(valkeykeys.ReadModelPortalsByGroup)+":lobby"] = marshal(t, &nodev1.ListPortalsResponse{Portals: []*nodev1.Portal{{PortalId: "p-1"}}})
 	h.state.models[string(valkeykeys.ReadModelNpcsByGroup)+":lobby"] = marshal(t, &nodev1.ListNpcsResponse{Npcs: []*nodev1.Npc{{NpcId: "n-1"}}})
 	h.state.models[string(valkeykeys.ReadModelGroupList)+":"+valkeykeys.ListId] = marshal(t, &nodev1.ListGroupsResponse{
 		Groups: []*nodev1.GroupInfo{{GroupId: "lobby", MinOnline: 2}},
@@ -65,6 +66,10 @@ func TestQueriesAnswerFromLiveStateAndReadModels(t *testing.T) {
 	if err != nil || len(npcs.GetNpcs()) != 1 {
 		t.Errorf("ListNpcs = %v, %v", npcs, err)
 	}
+	portals, err := h.client.ListPortals(ctx, &nodev1.ListPortalsRequest{GroupId: "lobby"})
+	if err != nil || len(portals.GetPortals()) != 1 {
+		t.Errorf("ListPortals = %v, %v", portals, err)
+	}
 	groups, err := h.client.ListGroups(ctx, &nodev1.ListGroupsRequest{})
 	if err != nil || len(groups.GetGroups()) != 1 || groups.GetGroups()[0].GetMinOnline() != 2 {
 		t.Errorf("ListGroups = %v, %v", groups, err)
@@ -93,6 +98,7 @@ func TestQueriesForMissingThings(t *testing.T) {
 	_, notUUIDErr := h.client.FindPlayer(ctx, &nodev1.FindPlayerRequest{Player: &nodev1.FindPlayerRequest_PlayerUuid{PlayerUuid: "name:jevzo"}})
 	offline, err := h.client.FindPlayer(ctx, &nodev1.FindPlayerRequest{Player: &nodev1.FindPlayerRequest_PlayerUuid{PlayerUuid: visitorUUID}})
 	npcs, npcErr := h.client.ListNpcs(ctx, &nodev1.ListNpcsRequest{GroupId: "bedwars"})
+	portals, portalErr := h.client.ListPortals(ctx, &nodev1.ListPortalsRequest{GroupId: "bedwars"})
 	_, groupsErr := h.client.ListGroups(ctx, &nodev1.ListGroupsRequest{})
 	_, ranksErr := h.client.ListPermissionGroups(ctx, &nodev1.ListPermissionGroupsRequest{})
 	_, playersErr := h.client.ListPlayers(ctx, &nodev1.ListPlayersRequest{})
@@ -105,6 +111,9 @@ func TestQueriesForMissingThings(t *testing.T) {
 	}
 	if npcErr != nil || len(npcs.GetNpcs()) != 0 {
 		t.Errorf("a group without NPCs = %v, %v", npcs, npcErr)
+	}
+	if portalErr != nil || len(portals.GetPortals()) != 0 {
+		t.Errorf("a group without portals = %v, %v", portals, portalErr)
 	}
 	// A missing group list is not yet written, never an empty network.
 	if status.Code(groupsErr) != codes.Unavailable || status.Code(ranksErr) != codes.Unavailable || status.Code(playersErr) != codes.InvalidArgument {

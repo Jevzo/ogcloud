@@ -15,6 +15,7 @@ const AREAS = [
   "permissions",
   "templates",
   "npcs",
+  "portals",
   "logs",
   "users",
   "roles",

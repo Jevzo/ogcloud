@@ -7,6 +7,7 @@ import io.ogwars.cloud.contracts.node.v1.GroupInfo
 import io.ogwars.cloud.contracts.node.v1.ListGroupsResponse
 import io.ogwars.cloud.contracts.node.v1.ListNpcsResponse
 import io.ogwars.cloud.contracts.node.v1.ListPermissionGroupsResponse
+import io.ogwars.cloud.contracts.node.v1.ListPortalsResponse
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.contracts.toTimestamp
@@ -14,6 +15,7 @@ import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.network.NetworkSettings
 import io.ogwars.cloud.domain.npc.Npc
 import io.ogwars.cloud.domain.player.Player
+import io.ogwars.cloud.domain.portal.Portal
 import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.livestate.toProto
 import io.ogwars.cloud.text.RichText
@@ -141,4 +143,7 @@ object ReadModelMessages {
 
     fun npcs(npcs: List<Npc>): ListNpcsResponse =
         ListNpcsResponse.newBuilder().addAllNpcs(npcs.map(Npc::toProto)).build()
+
+    fun portals(portals: List<Portal>): ListPortalsResponse =
+        ListPortalsResponse.newBuilder().addAllPortals(portals.map(Portal::toProto)).build()
 }

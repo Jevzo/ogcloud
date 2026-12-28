@@ -13,6 +13,7 @@ enum class ReadModelKind(
     /** The rank of a player; the one kind that expires, since anybody may join. */
     PLAYER_PROFILE("player-profile"),
     NPCS_BY_GROUP("npcs-by-group"),
+    PORTALS_BY_GROUP("portals-by-group"),
     /** Every group, for the gateway's ListGroups (D-0132). */
     GROUP_LIST("group-list"),
     /** Every permission group, for the gateway's ListPermissionGroups (D-0132). */

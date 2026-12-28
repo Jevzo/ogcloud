@@ -105,6 +105,9 @@ interface ServerPlatform : NodePlatform {
     /** A managed NPC of this server's group changed (T-0506). */
     fun npcChanged(update: NpcUpdated) = Unit
 
-    /** The gateway session opened, also again after an outage; what the gateway does not replay, NPCs, is reloaded. */
+    /** Portals of this server's group changed (D-0361). */
+    fun portalsChanged() = Unit
+
+    /** The gateway session opened, also again after an outage; NPCs and portals, which it does not replay, are reloaded. */
     fun welcomed() = Unit
 }

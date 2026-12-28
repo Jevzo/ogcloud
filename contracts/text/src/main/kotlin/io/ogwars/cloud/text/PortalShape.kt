@@ -1,5 +1,21 @@
 package io.ogwars.cloud.text
 
+/** Which block a portal is made of and how it lies: a nether portal stands along x or along z, an end portal is flat. */
+enum class PortalKind {
+    NETHER_X,
+    NETHER_Z,
+    END,
+}
+
+/** A portal's name, one per group; admins type it in game, so it is a single word. */
+object PortalName {
+    /** Also published in the API contract for the dashboard's form. */
+    const val PATTERN = "^[A-Za-z0-9_-]{1,32}$"
+    private val NAME = Regex(PATTERN)
+
+    fun matches(name: String): Boolean = NAME.matches(name)
+}
+
 /**
  * The blocks a portal fills in its plane, as its record keeps them (D-0361): rows of `#` for a block of portal and `.`
  * for none. An upright portal's first row is its top one, a flat portal's the northernmost.

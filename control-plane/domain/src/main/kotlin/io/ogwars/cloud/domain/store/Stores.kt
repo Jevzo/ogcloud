@@ -10,6 +10,7 @@ import io.ogwars.cloud.domain.npc.Npc
 import io.ogwars.cloud.domain.permission.PermissionGroup
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.player.Player
+import io.ogwars.cloud.domain.portal.Portal
 import io.ogwars.cloud.domain.retention.RetentionKind
 import io.ogwars.cloud.domain.runtime.RuntimeArtifact
 import io.ogwars.cloud.domain.scaling.ScalingLogEntry
@@ -80,13 +81,19 @@ interface GroupStore {
     fun deletedBefore(cutoff: Instant): List<GroupId>
 
     /**
-     * Removes a group soft-deleted before [deletedBefore], with its template versions and NPCs.
+     * Removes a group soft-deleted before [deletedBefore], with its template versions, NPCs and portals.
      * Returns false if it was restored meanwhile.
      */
     fun purge(
         id: GroupId,
         deletedBefore: Instant,
     ): Boolean
+}
+
+/** Refuses a group that does not exist, or one of proxies, where nobody can stand. */
+fun GroupStore.requireBackend(id: GroupId) {
+    val group = requireNotNull(find(id)) { "Group $id does not exist" }
+    group.value.requireBackend()
 }
 
 interface NetworkSettingsStore {
@@ -214,6 +221,31 @@ interface NpcStore {
     fun update(
         expectedVersion: Long,
         npc: Npc,
+    )
+
+    fun delete(id: UUID)
+}
+
+interface PortalStore {
+    fun findAll(): List<Revisioned<Portal>>
+
+    fun findByGroup(groupId: GroupId): List<Revisioned<Portal>>
+
+    fun find(id: UUID): Revisioned<Portal>?
+
+    /**
+     * Adds [portal] unless its id is taken, as when an in-game create is delivered again. Throws [ConflictException]
+     * when its group has another one of that name.
+     */
+    fun create(portal: Portal)
+
+    /**
+     * Saves if the stored portal still has [expectedVersion]; throws [StaleUpdateException] otherwise, and
+     * [ConflictException] when its group has another one of that name.
+     */
+    fun update(
+        expectedVersion: Long,
+        portal: Portal,
     )
 
     fun delete(id: UUID)

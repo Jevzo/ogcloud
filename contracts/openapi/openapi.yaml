@@ -191,6 +191,77 @@ paths:
       - accessToken:
         - roles:write
       x-owners-only: true
+  /api/v1/portals/{id}:
+    get:
+      tags:
+      - Portals
+      summary: Get a portal
+      operationId: portalGet
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PortalView"
+      security:
+      - accessToken:
+        - portals:read
+    put:
+      tags:
+      - Portals
+      summary: Change a portal
+      description: "Its place and shape change in game only, where it is made too.\
+        \ It replaces all settings: one that is left out counts as `null`."
+      operationId: portalUpdate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePortalRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PortalView"
+      security:
+      - accessToken:
+        - portals:write
+    delete:
+      tags:
+      - Portals
+      summary: Delete a portal
+      operationId: portalDelete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      security:
+      - accessToken:
+        - portals:write
   /api/v1/players/{uuid}/rank:
     put:
       tags:
@@ -1844,6 +1915,30 @@ paths:
       security:
       - accessToken:
         - privacy:export
+  /api/v1/portals:
+    get:
+      tags:
+      - Portals
+      summary: List the portals
+      operationId: portalList
+      parameters:
+      - name: groupId
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PortalView"
+      security:
+      - accessToken:
+        - portals:read
   /api/v1/players:
     get:
       tags:
@@ -2431,6 +2526,89 @@ components:
       - id
       - name
       - permissions
+      - version
+    PortalSettings:
+      type: object
+      properties:
+        name:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,32}$"
+        targetGroupId:
+          type: string
+        routingStrategy:
+          type:
+          - string
+          - "null"
+          enum:
+          - LEAST_FILLED
+          - MOST_FILLED
+          - BALANCED
+          - ROUND_ROBIN
+      required:
+      - name
+      - targetGroupId
+    UpdatePortalRequest:
+      type: object
+      properties:
+        settings:
+          $ref: "#/components/schemas/PortalSettings"
+        version:
+          type: integer
+          format: int64
+      required:
+      - settings
+      - version
+    PortalPlaceView:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - NETHER_X
+          - NETHER_Z
+          - END
+        world:
+          type: string
+        x:
+          type: integer
+          format: int32
+        "y":
+          type: integer
+          format: int32
+        z:
+          type: integer
+          format: int32
+        rows:
+          type: array
+          items:
+            type: string
+      required:
+      - kind
+      - rows
+      - world
+      - x
+      - "y"
+      - z
+    PortalView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        groupId:
+          type: string
+        settings:
+          $ref: "#/components/schemas/PortalSettings"
+        place:
+          $ref: "#/components/schemas/PortalPlaceView"
+        version:
+          type: integer
+          format: int64
+      required:
+      - groupId
+      - id
+      - place
+      - settings
       - version
     SetRankRequest:
       type: object
@@ -4257,6 +4435,8 @@ components:
             templates:write: ""
             npcs:read: ""
             npcs:write: ""
+            portals:read: ""
+            portals:write: ""
             logs:read: ""
             users:read: ""
             users:write: ""

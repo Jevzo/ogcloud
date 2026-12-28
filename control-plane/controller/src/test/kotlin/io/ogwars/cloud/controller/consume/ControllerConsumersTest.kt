@@ -7,6 +7,7 @@ import io.ogwars.cloud.controller.login.LoginResolver
 import io.ogwars.cloud.controller.readmodel.InMemoryNpcStore
 import io.ogwars.cloud.controller.readmodel.InMemoryPermissionGroupStore
 import io.ogwars.cloud.controller.readmodel.InMemoryPlayerStore
+import io.ogwars.cloud.controller.readmodel.InMemoryPortalStore
 import io.ogwars.cloud.controller.readmodel.PlayerPermissions
 import io.ogwars.cloud.controller.readmodel.ReadModelSync
 import io.ogwars.cloud.controller.readmodel.RecordingBroadcasts
@@ -85,6 +86,7 @@ class ControllerConsumersTest {
                 f.network,
                 permissionGroups,
                 InMemoryNpcStore(),
+                InMemoryPortalStore(),
                 readModels,
                 broadcasts,
                 permissions,

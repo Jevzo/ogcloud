@@ -59,6 +59,7 @@ import type {
   PermissionGroupView,
   PlayerExport,
   PlayerView,
+  PortalView,
   PromoteRequest,
   RankView,
   RequestServerRequest,
@@ -92,6 +93,7 @@ import type {
   UpdateNpcRequest,
   UpdateOAuthClientRequest,
   UpdatePermissionGroupRequest,
+  UpdatePortalRequest,
   UpdateRoleRequest,
   UpdateUserRequest,
   UserExport,
@@ -108,6 +110,10 @@ export const getSignInRuleGetResponseMock = (overrideResponse: Partial<Extract<S
 export const getSignInRuleUpdateResponseMock = (overrideResponse: Partial<Extract<SignInRulesView, object>> = {}): SignInRulesView => ({requireMinecraftLink: faker.datatype.boolean(), ...overrideResponse})
 
 export const getRoleUpdateResponseMock = (overrideResponse: Partial<Extract<RoleView, object>> = {}): RoleView => ({id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), builtIn: faker.datatype.boolean(), permissions: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), version: faker.number.int(), ...overrideResponse})
+
+export const getPortalGetResponseMock = (overrideResponse: Partial<Extract<PortalView, object>> = {}): PortalView => ({id: faker.string.uuid(), groupId: faker.string.alpha({length: {min: 10, max: 20}}), settings: {name: faker.helpers.fromRegExp("^[A-Za-z0-9_-]{1,32}$"), targetGroupId: faker.string.alpha({length: {min: 10, max: 20}}), routingStrategy: faker.helpers.arrayElement([faker.helpers.arrayElement(['LEAST_FILLED','MOST_FILLED','BALANCED','ROUND_ROBIN'] as const), null])}, place: {kind: faker.helpers.arrayElement(['NETHER_X','NETHER_Z','END'] as const), world: faker.string.alpha({length: {min: 10, max: 20}}), x: faker.number.int(), y: faker.number.int(), z: faker.number.int(), rows: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}})))}, version: faker.number.int(), ...overrideResponse})
+
+export const getPortalUpdateResponseMock = (overrideResponse: Partial<Extract<PortalView, object>> = {}): PortalView => ({id: faker.string.uuid(), groupId: faker.string.alpha({length: {min: 10, max: 20}}), settings: {name: faker.helpers.fromRegExp("^[A-Za-z0-9_-]{1,32}$"), targetGroupId: faker.string.alpha({length: {min: 10, max: 20}}), routingStrategy: faker.helpers.arrayElement([faker.helpers.arrayElement(['LEAST_FILLED','MOST_FILLED','BALANCED','ROUND_ROBIN'] as const), null])}, place: {kind: faker.helpers.arrayElement(['NETHER_X','NETHER_Z','END'] as const), world: faker.string.alpha({length: {min: 10, max: 20}}), x: faker.number.int(), y: faker.number.int(), z: faker.number.int(), rows: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}})))}, version: faker.number.int(), ...overrideResponse})
 
 export const getRankSetResponseMock = (overrideResponse: Partial<Extract<RankView, object>> = {}): RankView => ({permissionGroupId: faker.string.alpha({length: {min: 10, max: 20}}), expiresAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), ...overrideResponse})
 
@@ -289,6 +295,8 @@ export const getPrivacyExportPlayerResponseMock = (overrideResponse: Partial<Ext
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }})), ...overrideResponse})
 
+export const getPortalListResponseMock = (overrideResponse?: PortalView[]): PortalView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), groupId: faker.string.alpha({length: {min: 10, max: 20}}), settings: {name: faker.helpers.fromRegExp("^[A-Za-z0-9_-]{1,32}$"), targetGroupId: faker.string.alpha({length: {min: 10, max: 20}}), routingStrategy: faker.helpers.arrayElement([faker.helpers.arrayElement(['LEAST_FILLED','MOST_FILLED','BALANCED','ROUND_ROBIN'] as const), null])}, place: {kind: faker.helpers.arrayElement(['NETHER_X','NETHER_Z','END'] as const), world: faker.string.alpha({length: {min: 10, max: 20}}), x: faker.number.int(), y: faker.number.int(), z: faker.number.int(), rows: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}})))}, version: faker.number.int()})))
+
 export const getPlayerOnlineResponseMock = (overrideResponse: Partial<Extract<PageOnlinePlayerView, object>> = {}): PageOnlinePlayerView => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({uuid: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), session: {proxyId: faker.string.uuid(), serverId: faker.helpers.arrayElement([faker.string.uuid(), null]), permissionGroupId: faker.string.alpha({length: {min: 10, max: 20}}), connectedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ...overrideResponse})
 
 export const getPlayerGetResponseSessionViewMock = (overrideResponse: Partial<SessionView> = {}): SessionView => ({...{proxyId: faker.string.uuid(), serverId: faker.helpers.arrayElement([faker.string.uuid(), null]), permissionGroupId: faker.string.alpha({length: {min: 10, max: 20}}), connectedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, ...overrideResponse});
@@ -422,6 +430,40 @@ export const getRoleUpdateMockHandler = (overrideResponse?: RoleView | ((info: P
 
 export const getRoleDeleteMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
   return http.delete<{ id: string }>('*/api/v1/roles/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getPortalGetMockHandler = (overrideResponse?: PortalView | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<PortalView> | PortalView), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/v1/portals/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPortalGetResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getPortalUpdateMockHandler = (overrideResponse?: PortalView | ((info: Parameters<HttpResponseResolver<{ id: string }, UpdatePortalRequest>>[0]) => Promise<PortalView> | PortalView), options?: RequestHandlerOptions) => {
+  return http.put<{ id: string }, UpdatePortalRequest>('*/api/v1/portals/:id', async (info: Parameters<HttpResponseResolver<{ id: string }, UpdatePortalRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPortalUpdateResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getPortalDeleteMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ id: string }>('*/api/v1/portals/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -1295,6 +1337,18 @@ export const getPrivacyExportPlayerMockHandler = (overrideResponse?: PlayerExpor
   }, options)
 }
 
+export const getPortalListMockHandler = (overrideResponse?: PortalView[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PortalView[]> | PortalView[]), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/portals', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPortalListResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getPlayerOnlineMockHandler = (overrideResponse?: PageOnlinePlayerView | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PageOnlinePlayerView> | PageOnlinePlayerView), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/players', async (info: Parameters<HttpResponseResolver>[0]) => {
 
@@ -1513,6 +1567,9 @@ export const getOgCloudAPIMock = () => [
   getSignInRuleUpdateMockHandler(),
   getRoleUpdateMockHandler(),
   getRoleDeleteMockHandler(),
+  getPortalGetMockHandler(),
+  getPortalUpdateMockHandler(),
+  getPortalDeleteMockHandler(),
   getRankSetMockHandler(),
   getPermissionGroupGetMockHandler(),
   getPermissionGroupUpdateMockHandler(),
@@ -1588,6 +1645,7 @@ export const getOgCloudAPIMock = () => [
   getRolePermissionsMockHandler(),
   getPrivacyExportUserMockHandler(),
   getPrivacyExportPlayerMockHandler(),
+  getPortalListMockHandler(),
   getPlayerOnlineMockHandler(),
   getPlayerGetMockHandler(),
   getPlayerKnownMockHandler(),

@@ -23,6 +23,61 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// The block a portal is made of and how it lies.
+type PortalKind int32
+
+const (
+	PortalKind_PORTAL_KIND_UNSPECIFIED PortalKind = 0
+	// A nether portal along the x axis.
+	PortalKind_PORTAL_KIND_NETHER_X PortalKind = 1
+	PortalKind_PORTAL_KIND_NETHER_Z PortalKind = 2
+	// An end portal, always flat.
+	PortalKind_PORTAL_KIND_END PortalKind = 3
+)
+
+// Enum value maps for PortalKind.
+var (
+	PortalKind_name = map[int32]string{
+		0: "PORTAL_KIND_UNSPECIFIED",
+		1: "PORTAL_KIND_NETHER_X",
+		2: "PORTAL_KIND_NETHER_Z",
+		3: "PORTAL_KIND_END",
+	}
+	PortalKind_value = map[string]int32{
+		"PORTAL_KIND_UNSPECIFIED": 0,
+		"PORTAL_KIND_NETHER_X":    1,
+		"PORTAL_KIND_NETHER_Z":    2,
+		"PORTAL_KIND_END":         3,
+	}
+)
+
+func (x PortalKind) Enum() *PortalKind {
+	p := new(PortalKind)
+	*p = x
+	return p
+}
+
+func (x PortalKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PortalKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_ogcloud_node_v1_query_proto_enumTypes[0].Descriptor()
+}
+
+func (PortalKind) Type() protoreflect.EnumType {
+	return &file_ogcloud_node_v1_query_proto_enumTypes[0]
+}
+
+func (x PortalKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PortalKind.Descriptor instead.
+func (PortalKind) EnumDescriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{0}
+}
+
 type ServerInfo struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	ServerId         string                 `protobuf:"bytes,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
@@ -1430,6 +1485,379 @@ func (x *NpcTransfer) GetRoutingStrategy() v1.RoutingStrategy {
 	return v1.RoutingStrategy(0)
 }
 
+type ListPortalsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GroupId       string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPortalsRequest) Reset() {
+	*x = ListPortalsRequest{}
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPortalsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPortalsRequest) ProtoMessage() {}
+
+func (x *ListPortalsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPortalsRequest.ProtoReflect.Descriptor instead.
+func (*ListPortalsRequest) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ListPortalsRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+// Also the portals-by-group read model (D-0361).
+type ListPortalsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Portals       []*Portal              `protobuf:"bytes,1,rep,name=portals,proto3" json:"portals,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPortalsResponse) Reset() {
+	*x = ListPortalsResponse{}
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPortalsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPortalsResponse) ProtoMessage() {}
+
+func (x *ListPortalsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPortalsResponse.ProtoReflect.Descriptor instead.
+func (*ListPortalsResponse) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ListPortalsResponse) GetPortals() []*Portal {
+	if x != nil {
+		return x.Portals
+	}
+	return nil
+}
+
+// A portal that moves players to a group; the nodes draw it, the world's blocks stay as they are (D-0361).
+type Portal struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PortalId      string                 `protobuf:"bytes,1,opt,name=portal_id,json=portalId,proto3" json:"portal_id,omitempty"`
+	GroupId       string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Place         *PortalPlace           `protobuf:"bytes,4,opt,name=place,proto3" json:"place,omitempty"`
+	Target        *PortalTarget          `protobuf:"bytes,5,opt,name=target,proto3" json:"target,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Portal) Reset() {
+	*x = Portal{}
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Portal) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Portal) ProtoMessage() {}
+
+func (x *Portal) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Portal.ProtoReflect.Descriptor instead.
+func (*Portal) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *Portal) GetPortalId() string {
+	if x != nil {
+		return x.PortalId
+	}
+	return ""
+}
+
+func (x *Portal) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *Portal) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Portal) GetPlace() *PortalPlace {
+	if x != nil {
+		return x.Place
+	}
+	return nil
+}
+
+func (x *Portal) GetTarget() *PortalTarget {
+	if x != nil {
+		return x.Target
+	}
+	return nil
+}
+
+type PortalPlace struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  PortalKind             `protobuf:"varint,1,opt,name=kind,proto3,enum=ogcloud.node.v1.PortalKind" json:"kind,omitempty"`
+	World string                 `protobuf:"bytes,2,opt,name=world,proto3" json:"world,omitempty"`
+	// The block with its lowest coordinates.
+	X int32 `protobuf:"varint,3,opt,name=x,proto3" json:"x,omitempty"`
+	Y int32 `protobuf:"varint,4,opt,name=y,proto3" json:"y,omitempty"`
+	Z int32 `protobuf:"varint,5,opt,name=z,proto3" json:"z,omitempty"`
+	// '#' for a block of portal, '.' for none; the top row first, or the northernmost of a flat one.
+	Rows          []string `protobuf:"bytes,6,rep,name=rows,proto3" json:"rows,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PortalPlace) Reset() {
+	*x = PortalPlace{}
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PortalPlace) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PortalPlace) ProtoMessage() {}
+
+func (x *PortalPlace) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PortalPlace.ProtoReflect.Descriptor instead.
+func (*PortalPlace) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *PortalPlace) GetKind() PortalKind {
+	if x != nil {
+		return x.Kind
+	}
+	return PortalKind_PORTAL_KIND_UNSPECIFIED
+}
+
+func (x *PortalPlace) GetWorld() string {
+	if x != nil {
+		return x.World
+	}
+	return ""
+}
+
+func (x *PortalPlace) GetX() int32 {
+	if x != nil {
+		return x.X
+	}
+	return 0
+}
+
+func (x *PortalPlace) GetY() int32 {
+	if x != nil {
+		return x.Y
+	}
+	return 0
+}
+
+func (x *PortalPlace) GetZ() int32 {
+	if x != nil {
+		return x.Z
+	}
+	return 0
+}
+
+func (x *PortalPlace) GetRows() []string {
+	if x != nil {
+		return x.Rows
+	}
+	return nil
+}
+
+type PortalTarget struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	GroupId         string                 `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	RoutingStrategy v1.RoutingStrategy     `protobuf:"varint,2,opt,name=routing_strategy,json=routingStrategy,proto3,enum=ogcloud.events.v1.RoutingStrategy" json:"routing_strategy,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *PortalTarget) Reset() {
+	*x = PortalTarget{}
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PortalTarget) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PortalTarget) ProtoMessage() {}
+
+func (x *PortalTarget) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PortalTarget.ProtoReflect.Descriptor instead.
+func (*PortalTarget) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *PortalTarget) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *PortalTarget) GetRoutingStrategy() v1.RoutingStrategy {
+	if x != nil {
+		return x.RoutingStrategy
+	}
+	return v1.RoutingStrategy(0)
+}
+
+// A portal update naming only what changes, as NpcPatch; fields left unset keep their stored values.
+type PortalPatch struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PortalId      string                 `protobuf:"bytes,1,opt,name=portal_id,json=portalId,proto3" json:"portal_id,omitempty"`
+	Name          *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Place         *PortalPlace           `protobuf:"bytes,3,opt,name=place,proto3" json:"place,omitempty"`
+	Target        *PortalTarget          `protobuf:"bytes,4,opt,name=target,proto3" json:"target,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PortalPatch) Reset() {
+	*x = PortalPatch{}
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PortalPatch) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PortalPatch) ProtoMessage() {}
+
+func (x *PortalPatch) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PortalPatch.ProtoReflect.Descriptor instead.
+func (*PortalPatch) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *PortalPatch) GetPortalId() string {
+	if x != nil {
+		return x.PortalId
+	}
+	return ""
+}
+
+func (x *PortalPatch) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *PortalPatch) GetPlace() *PortalPlace {
+	if x != nil {
+		return x.Place
+	}
+	return nil
+}
+
+func (x *PortalPatch) GetTarget() *PortalTarget {
+	if x != nil {
+		return x.Target
+	}
+	return nil
+}
+
 type ListGroupsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1438,7 +1866,7 @@ type ListGroupsRequest struct {
 
 func (x *ListGroupsRequest) Reset() {
 	*x = ListGroupsRequest{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[21]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1450,7 +1878,7 @@ func (x *ListGroupsRequest) String() string {
 func (*ListGroupsRequest) ProtoMessage() {}
 
 func (x *ListGroupsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[21]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1463,7 +1891,7 @@ func (x *ListGroupsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGroupsRequest.ProtoReflect.Descriptor instead.
 func (*ListGroupsRequest) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{21}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{27}
 }
 
 // Also the group-list read model, which the controller keeps current (D-0132).
@@ -1476,7 +1904,7 @@ type ListGroupsResponse struct {
 
 func (x *ListGroupsResponse) Reset() {
 	*x = ListGroupsResponse{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[22]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1488,7 +1916,7 @@ func (x *ListGroupsResponse) String() string {
 func (*ListGroupsResponse) ProtoMessage() {}
 
 func (x *ListGroupsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[22]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1501,7 +1929,7 @@ func (x *ListGroupsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGroupsResponse.ProtoReflect.Descriptor instead.
 func (*ListGroupsResponse) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{22}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListGroupsResponse) GetGroups() []*GroupInfo {
@@ -1527,7 +1955,7 @@ type GroupInfo struct {
 
 func (x *GroupInfo) Reset() {
 	*x = GroupInfo{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[23]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1539,7 +1967,7 @@ func (x *GroupInfo) String() string {
 func (*GroupInfo) ProtoMessage() {}
 
 func (x *GroupInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[23]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1552,7 +1980,7 @@ func (x *GroupInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GroupInfo.ProtoReflect.Descriptor instead.
 func (*GroupInfo) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{23}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *GroupInfo) GetGroupId() string {
@@ -1612,7 +2040,7 @@ type ListPermissionGroupsRequest struct {
 
 func (x *ListPermissionGroupsRequest) Reset() {
 	*x = ListPermissionGroupsRequest{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[24]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1624,7 +2052,7 @@ func (x *ListPermissionGroupsRequest) String() string {
 func (*ListPermissionGroupsRequest) ProtoMessage() {}
 
 func (x *ListPermissionGroupsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[24]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1637,7 +2065,7 @@ func (x *ListPermissionGroupsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPermissionGroupsRequest.ProtoReflect.Descriptor instead.
 func (*ListPermissionGroupsRequest) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{24}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{30}
 }
 
 // Also the permission-group-list read model, which the controller keeps current (D-0132).
@@ -1650,7 +2078,7 @@ type ListPermissionGroupsResponse struct {
 
 func (x *ListPermissionGroupsResponse) Reset() {
 	*x = ListPermissionGroupsResponse{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[25]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1662,7 +2090,7 @@ func (x *ListPermissionGroupsResponse) String() string {
 func (*ListPermissionGroupsResponse) ProtoMessage() {}
 
 func (x *ListPermissionGroupsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[25]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1675,7 +2103,7 @@ func (x *ListPermissionGroupsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPermissionGroupsResponse.ProtoReflect.Descriptor instead.
 func (*ListPermissionGroupsResponse) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{25}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListPermissionGroupsResponse) GetPermissionGroups() []*PermissionGroup {
@@ -1695,7 +2123,7 @@ type ListPlayersRequest struct {
 
 func (x *ListPlayersRequest) Reset() {
 	*x = ListPlayersRequest{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[26]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1707,7 +2135,7 @@ func (x *ListPlayersRequest) String() string {
 func (*ListPlayersRequest) ProtoMessage() {}
 
 func (x *ListPlayersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[26]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1720,7 +2148,7 @@ func (x *ListPlayersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPlayersRequest.ProtoReflect.Descriptor instead.
 func (*ListPlayersRequest) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{26}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ListPlayersRequest) GetServerId() string {
@@ -1739,7 +2167,7 @@ type ListPlayersResponse struct {
 
 func (x *ListPlayersResponse) Reset() {
 	*x = ListPlayersResponse{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[27]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1751,7 +2179,7 @@ func (x *ListPlayersResponse) String() string {
 func (*ListPlayersResponse) ProtoMessage() {}
 
 func (x *ListPlayersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[27]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1764,7 +2192,7 @@ func (x *ListPlayersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPlayersResponse.ProtoReflect.Descriptor instead.
 func (*ListPlayersResponse) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{27}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListPlayersResponse) GetPlayers() []*PlayerLocation {
@@ -1904,7 +2332,33 @@ const file_ogcloud_node_v1_query_proto_rawDesc = "" +
 	"\x06action\"w\n" +
 	"\vNpcTransfer\x12\x19\n" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12M\n" +
-	"\x10routing_strategy\x18\x02 \x01(\x0e2\".ogcloud.events.v1.RoutingStrategyR\x0froutingStrategy\"\x13\n" +
+	"\x10routing_strategy\x18\x02 \x01(\x0e2\".ogcloud.events.v1.RoutingStrategyR\x0froutingStrategy\"/\n" +
+	"\x12ListPortalsRequest\x12\x19\n" +
+	"\bgroup_id\x18\x01 \x01(\tR\agroupId\"H\n" +
+	"\x13ListPortalsResponse\x121\n" +
+	"\aportals\x18\x01 \x03(\v2\x17.ogcloud.node.v1.PortalR\aportals\"\xbf\x01\n" +
+	"\x06Portal\x12\x1b\n" +
+	"\tportal_id\x18\x01 \x01(\tR\bportalId\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x122\n" +
+	"\x05place\x18\x04 \x01(\v2\x1c.ogcloud.node.v1.PortalPlaceR\x05place\x125\n" +
+	"\x06target\x18\x05 \x01(\v2\x1d.ogcloud.node.v1.PortalTargetR\x06target\"\x92\x01\n" +
+	"\vPortalPlace\x12/\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x1b.ogcloud.node.v1.PortalKindR\x04kind\x12\x14\n" +
+	"\x05world\x18\x02 \x01(\tR\x05world\x12\f\n" +
+	"\x01x\x18\x03 \x01(\x05R\x01x\x12\f\n" +
+	"\x01y\x18\x04 \x01(\x05R\x01y\x12\f\n" +
+	"\x01z\x18\x05 \x01(\x05R\x01z\x12\x12\n" +
+	"\x04rows\x18\x06 \x03(\tR\x04rows\"x\n" +
+	"\fPortalTarget\x12\x19\n" +
+	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12M\n" +
+	"\x10routing_strategy\x18\x02 \x01(\x0e2\".ogcloud.events.v1.RoutingStrategyR\x0froutingStrategy\"\xb7\x01\n" +
+	"\vPortalPatch\x12\x1b\n" +
+	"\tportal_id\x18\x01 \x01(\tR\bportalId\x12\x17\n" +
+	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x122\n" +
+	"\x05place\x18\x03 \x01(\v2\x1c.ogcloud.node.v1.PortalPlaceR\x05place\x125\n" +
+	"\x06target\x18\x04 \x01(\v2\x1d.ogcloud.node.v1.PortalTargetR\x06targetB\a\n" +
+	"\x05_name\"\x13\n" +
 	"\x11ListGroupsRequest\"H\n" +
 	"\x12ListGroupsResponse\x122\n" +
 	"\x06groups\x18\x01 \x03(\v2\x1a.ogcloud.node.v1.GroupInfoR\x06groups\"\x96\x02\n" +
@@ -1925,7 +2379,13 @@ const file_ogcloud_node_v1_query_proto_rawDesc = "" +
 	"\x12ListPlayersRequest\x12\x1b\n" +
 	"\tserver_id\x18\x01 \x01(\tR\bserverId\"P\n" +
 	"\x13ListPlayersResponse\x129\n" +
-	"\aplayers\x18\x01 \x03(\v2\x1f.ogcloud.node.v1.PlayerLocationR\aplayersB\xc9\x01\n" +
+	"\aplayers\x18\x01 \x03(\v2\x1f.ogcloud.node.v1.PlayerLocationR\aplayers*r\n" +
+	"\n" +
+	"PortalKind\x12\x1b\n" +
+	"\x17PORTAL_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14PORTAL_KIND_NETHER_X\x10\x01\x12\x18\n" +
+	"\x14PORTAL_KIND_NETHER_Z\x10\x02\x12\x13\n" +
+	"\x0fPORTAL_KIND_END\x10\x03B\xc9\x01\n" +
 	"\x13com.ogcloud.node.v1B\n" +
 	"QueryProtoP\x01ZHgithub.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1;nodev1\xa2\x02\x03ONX\xaa\x02\x0fOgcloud.Node.V1\xca\x02\x0fOgcloud\\Node\\V1\xe2\x02\x1bOgcloud\\Node\\V1\\GPBMetadata\xea\x02\x11Ogcloud::Node::V1b\x06proto3"
 
@@ -1941,70 +2401,85 @@ func file_ogcloud_node_v1_query_proto_rawDescGZIP() []byte {
 	return file_ogcloud_node_v1_query_proto_rawDescData
 }
 
-var file_ogcloud_node_v1_query_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_ogcloud_node_v1_query_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_ogcloud_node_v1_query_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
 var file_ogcloud_node_v1_query_proto_goTypes = []any{
-	(*ServerInfo)(nil),                   // 0: ogcloud.node.v1.ServerInfo
-	(*GetServerRequest)(nil),             // 1: ogcloud.node.v1.GetServerRequest
-	(*GetServerResponse)(nil),            // 2: ogcloud.node.v1.GetServerResponse
-	(*ListServersRequest)(nil),           // 3: ogcloud.node.v1.ListServersRequest
-	(*ListServersResponse)(nil),          // 4: ogcloud.node.v1.ListServersResponse
-	(*FindPlayerRequest)(nil),            // 5: ogcloud.node.v1.FindPlayerRequest
-	(*FindPlayerResponse)(nil),           // 6: ogcloud.node.v1.FindPlayerResponse
-	(*PlayerLocation)(nil),               // 7: ogcloud.node.v1.PlayerLocation
-	(*GetPlayerProfileRequest)(nil),      // 8: ogcloud.node.v1.GetPlayerProfileRequest
-	(*GetPlayerProfileResponse)(nil),     // 9: ogcloud.node.v1.GetPlayerProfileResponse
-	(*PlayerProfile)(nil),                // 10: ogcloud.node.v1.PlayerProfile
-	(*GetPermissionGroupRequest)(nil),    // 11: ogcloud.node.v1.GetPermissionGroupRequest
-	(*GetPermissionGroupResponse)(nil),   // 12: ogcloud.node.v1.GetPermissionGroupResponse
-	(*PermissionGroup)(nil),              // 13: ogcloud.node.v1.PermissionGroup
-	(*ListNpcsRequest)(nil),              // 14: ogcloud.node.v1.ListNpcsRequest
-	(*ListNpcsResponse)(nil),             // 15: ogcloud.node.v1.ListNpcsResponse
-	(*Npc)(nil),                          // 16: ogcloud.node.v1.Npc
-	(*NpcPatch)(nil),                     // 17: ogcloud.node.v1.NpcPatch
-	(*Location)(nil),                     // 18: ogcloud.node.v1.Location
-	(*NpcAction)(nil),                    // 19: ogcloud.node.v1.NpcAction
-	(*NpcTransfer)(nil),                  // 20: ogcloud.node.v1.NpcTransfer
-	(*ListGroupsRequest)(nil),            // 21: ogcloud.node.v1.ListGroupsRequest
-	(*ListGroupsResponse)(nil),           // 22: ogcloud.node.v1.ListGroupsResponse
-	(*GroupInfo)(nil),                    // 23: ogcloud.node.v1.GroupInfo
-	(*ListPermissionGroupsRequest)(nil),  // 24: ogcloud.node.v1.ListPermissionGroupsRequest
-	(*ListPermissionGroupsResponse)(nil), // 25: ogcloud.node.v1.ListPermissionGroupsResponse
-	(*ListPlayersRequest)(nil),           // 26: ogcloud.node.v1.ListPlayersRequest
-	(*ListPlayersResponse)(nil),          // 27: ogcloud.node.v1.ListPlayersResponse
-	(v1.GroupType)(0),                    // 28: ogcloud.events.v1.GroupType
-	(v1.ServerState)(0),                  // 29: ogcloud.events.v1.ServerState
-	(v1.GameState)(0),                    // 30: ogcloud.events.v1.GameState
-	(*timestamppb.Timestamp)(nil),        // 31: google.protobuf.Timestamp
-	(v1.RoutingStrategy)(0),              // 32: ogcloud.events.v1.RoutingStrategy
+	(PortalKind)(0),                      // 0: ogcloud.node.v1.PortalKind
+	(*ServerInfo)(nil),                   // 1: ogcloud.node.v1.ServerInfo
+	(*GetServerRequest)(nil),             // 2: ogcloud.node.v1.GetServerRequest
+	(*GetServerResponse)(nil),            // 3: ogcloud.node.v1.GetServerResponse
+	(*ListServersRequest)(nil),           // 4: ogcloud.node.v1.ListServersRequest
+	(*ListServersResponse)(nil),          // 5: ogcloud.node.v1.ListServersResponse
+	(*FindPlayerRequest)(nil),            // 6: ogcloud.node.v1.FindPlayerRequest
+	(*FindPlayerResponse)(nil),           // 7: ogcloud.node.v1.FindPlayerResponse
+	(*PlayerLocation)(nil),               // 8: ogcloud.node.v1.PlayerLocation
+	(*GetPlayerProfileRequest)(nil),      // 9: ogcloud.node.v1.GetPlayerProfileRequest
+	(*GetPlayerProfileResponse)(nil),     // 10: ogcloud.node.v1.GetPlayerProfileResponse
+	(*PlayerProfile)(nil),                // 11: ogcloud.node.v1.PlayerProfile
+	(*GetPermissionGroupRequest)(nil),    // 12: ogcloud.node.v1.GetPermissionGroupRequest
+	(*GetPermissionGroupResponse)(nil),   // 13: ogcloud.node.v1.GetPermissionGroupResponse
+	(*PermissionGroup)(nil),              // 14: ogcloud.node.v1.PermissionGroup
+	(*ListNpcsRequest)(nil),              // 15: ogcloud.node.v1.ListNpcsRequest
+	(*ListNpcsResponse)(nil),             // 16: ogcloud.node.v1.ListNpcsResponse
+	(*Npc)(nil),                          // 17: ogcloud.node.v1.Npc
+	(*NpcPatch)(nil),                     // 18: ogcloud.node.v1.NpcPatch
+	(*Location)(nil),                     // 19: ogcloud.node.v1.Location
+	(*NpcAction)(nil),                    // 20: ogcloud.node.v1.NpcAction
+	(*NpcTransfer)(nil),                  // 21: ogcloud.node.v1.NpcTransfer
+	(*ListPortalsRequest)(nil),           // 22: ogcloud.node.v1.ListPortalsRequest
+	(*ListPortalsResponse)(nil),          // 23: ogcloud.node.v1.ListPortalsResponse
+	(*Portal)(nil),                       // 24: ogcloud.node.v1.Portal
+	(*PortalPlace)(nil),                  // 25: ogcloud.node.v1.PortalPlace
+	(*PortalTarget)(nil),                 // 26: ogcloud.node.v1.PortalTarget
+	(*PortalPatch)(nil),                  // 27: ogcloud.node.v1.PortalPatch
+	(*ListGroupsRequest)(nil),            // 28: ogcloud.node.v1.ListGroupsRequest
+	(*ListGroupsResponse)(nil),           // 29: ogcloud.node.v1.ListGroupsResponse
+	(*GroupInfo)(nil),                    // 30: ogcloud.node.v1.GroupInfo
+	(*ListPermissionGroupsRequest)(nil),  // 31: ogcloud.node.v1.ListPermissionGroupsRequest
+	(*ListPermissionGroupsResponse)(nil), // 32: ogcloud.node.v1.ListPermissionGroupsResponse
+	(*ListPlayersRequest)(nil),           // 33: ogcloud.node.v1.ListPlayersRequest
+	(*ListPlayersResponse)(nil),          // 34: ogcloud.node.v1.ListPlayersResponse
+	(v1.GroupType)(0),                    // 35: ogcloud.events.v1.GroupType
+	(v1.ServerState)(0),                  // 36: ogcloud.events.v1.ServerState
+	(v1.GameState)(0),                    // 37: ogcloud.events.v1.GameState
+	(*timestamppb.Timestamp)(nil),        // 38: google.protobuf.Timestamp
+	(v1.RoutingStrategy)(0),              // 39: ogcloud.events.v1.RoutingStrategy
 }
 var file_ogcloud_node_v1_query_proto_depIdxs = []int32{
-	28, // 0: ogcloud.node.v1.ServerInfo.group_type:type_name -> ogcloud.events.v1.GroupType
-	29, // 1: ogcloud.node.v1.ServerInfo.state:type_name -> ogcloud.events.v1.ServerState
-	30, // 2: ogcloud.node.v1.ServerInfo.game_state:type_name -> ogcloud.events.v1.GameState
-	0,  // 3: ogcloud.node.v1.GetServerResponse.server:type_name -> ogcloud.node.v1.ServerInfo
-	0,  // 4: ogcloud.node.v1.ListServersResponse.servers:type_name -> ogcloud.node.v1.ServerInfo
-	7,  // 5: ogcloud.node.v1.FindPlayerResponse.location:type_name -> ogcloud.node.v1.PlayerLocation
-	10, // 6: ogcloud.node.v1.GetPlayerProfileResponse.profile:type_name -> ogcloud.node.v1.PlayerProfile
-	31, // 7: ogcloud.node.v1.PlayerProfile.rank_expires_at:type_name -> google.protobuf.Timestamp
-	13, // 8: ogcloud.node.v1.GetPermissionGroupResponse.permission_group:type_name -> ogcloud.node.v1.PermissionGroup
-	16, // 9: ogcloud.node.v1.ListNpcsResponse.npcs:type_name -> ogcloud.node.v1.Npc
-	18, // 10: ogcloud.node.v1.Npc.location:type_name -> ogcloud.node.v1.Location
-	19, // 11: ogcloud.node.v1.Npc.left_click:type_name -> ogcloud.node.v1.NpcAction
-	19, // 12: ogcloud.node.v1.Npc.right_click:type_name -> ogcloud.node.v1.NpcAction
-	18, // 13: ogcloud.node.v1.NpcPatch.location:type_name -> ogcloud.node.v1.Location
-	19, // 14: ogcloud.node.v1.NpcPatch.left_click:type_name -> ogcloud.node.v1.NpcAction
-	19, // 15: ogcloud.node.v1.NpcPatch.right_click:type_name -> ogcloud.node.v1.NpcAction
-	20, // 16: ogcloud.node.v1.NpcAction.transfer:type_name -> ogcloud.node.v1.NpcTransfer
-	32, // 17: ogcloud.node.v1.NpcTransfer.routing_strategy:type_name -> ogcloud.events.v1.RoutingStrategy
-	23, // 18: ogcloud.node.v1.ListGroupsResponse.groups:type_name -> ogcloud.node.v1.GroupInfo
-	28, // 19: ogcloud.node.v1.GroupInfo.group_type:type_name -> ogcloud.events.v1.GroupType
-	13, // 20: ogcloud.node.v1.ListPermissionGroupsResponse.permission_groups:type_name -> ogcloud.node.v1.PermissionGroup
-	7,  // 21: ogcloud.node.v1.ListPlayersResponse.players:type_name -> ogcloud.node.v1.PlayerLocation
-	22, // [22:22] is the sub-list for method output_type
-	22, // [22:22] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	35, // 0: ogcloud.node.v1.ServerInfo.group_type:type_name -> ogcloud.events.v1.GroupType
+	36, // 1: ogcloud.node.v1.ServerInfo.state:type_name -> ogcloud.events.v1.ServerState
+	37, // 2: ogcloud.node.v1.ServerInfo.game_state:type_name -> ogcloud.events.v1.GameState
+	1,  // 3: ogcloud.node.v1.GetServerResponse.server:type_name -> ogcloud.node.v1.ServerInfo
+	1,  // 4: ogcloud.node.v1.ListServersResponse.servers:type_name -> ogcloud.node.v1.ServerInfo
+	8,  // 5: ogcloud.node.v1.FindPlayerResponse.location:type_name -> ogcloud.node.v1.PlayerLocation
+	11, // 6: ogcloud.node.v1.GetPlayerProfileResponse.profile:type_name -> ogcloud.node.v1.PlayerProfile
+	38, // 7: ogcloud.node.v1.PlayerProfile.rank_expires_at:type_name -> google.protobuf.Timestamp
+	14, // 8: ogcloud.node.v1.GetPermissionGroupResponse.permission_group:type_name -> ogcloud.node.v1.PermissionGroup
+	17, // 9: ogcloud.node.v1.ListNpcsResponse.npcs:type_name -> ogcloud.node.v1.Npc
+	19, // 10: ogcloud.node.v1.Npc.location:type_name -> ogcloud.node.v1.Location
+	20, // 11: ogcloud.node.v1.Npc.left_click:type_name -> ogcloud.node.v1.NpcAction
+	20, // 12: ogcloud.node.v1.Npc.right_click:type_name -> ogcloud.node.v1.NpcAction
+	19, // 13: ogcloud.node.v1.NpcPatch.location:type_name -> ogcloud.node.v1.Location
+	20, // 14: ogcloud.node.v1.NpcPatch.left_click:type_name -> ogcloud.node.v1.NpcAction
+	20, // 15: ogcloud.node.v1.NpcPatch.right_click:type_name -> ogcloud.node.v1.NpcAction
+	21, // 16: ogcloud.node.v1.NpcAction.transfer:type_name -> ogcloud.node.v1.NpcTransfer
+	39, // 17: ogcloud.node.v1.NpcTransfer.routing_strategy:type_name -> ogcloud.events.v1.RoutingStrategy
+	24, // 18: ogcloud.node.v1.ListPortalsResponse.portals:type_name -> ogcloud.node.v1.Portal
+	25, // 19: ogcloud.node.v1.Portal.place:type_name -> ogcloud.node.v1.PortalPlace
+	26, // 20: ogcloud.node.v1.Portal.target:type_name -> ogcloud.node.v1.PortalTarget
+	0,  // 21: ogcloud.node.v1.PortalPlace.kind:type_name -> ogcloud.node.v1.PortalKind
+	39, // 22: ogcloud.node.v1.PortalTarget.routing_strategy:type_name -> ogcloud.events.v1.RoutingStrategy
+	25, // 23: ogcloud.node.v1.PortalPatch.place:type_name -> ogcloud.node.v1.PortalPlace
+	26, // 24: ogcloud.node.v1.PortalPatch.target:type_name -> ogcloud.node.v1.PortalTarget
+	30, // 25: ogcloud.node.v1.ListGroupsResponse.groups:type_name -> ogcloud.node.v1.GroupInfo
+	35, // 26: ogcloud.node.v1.GroupInfo.group_type:type_name -> ogcloud.events.v1.GroupType
+	14, // 27: ogcloud.node.v1.ListPermissionGroupsResponse.permission_groups:type_name -> ogcloud.node.v1.PermissionGroup
+	8,  // 28: ogcloud.node.v1.ListPlayersResponse.players:type_name -> ogcloud.node.v1.PlayerLocation
+	29, // [29:29] is the sub-list for method output_type
+	29, // [29:29] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_node_v1_query_proto_init() }
@@ -2020,18 +2495,20 @@ func file_ogcloud_node_v1_query_proto_init() {
 	file_ogcloud_node_v1_query_proto_msgTypes[19].OneofWrappers = []any{
 		(*NpcAction_Transfer)(nil),
 	}
+	file_ogcloud_node_v1_query_proto_msgTypes[26].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ogcloud_node_v1_query_proto_rawDesc), len(file_ogcloud_node_v1_query_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   28,
+			NumEnums:      1,
+			NumMessages:   34,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_ogcloud_node_v1_query_proto_goTypes,
 		DependencyIndexes: file_ogcloud_node_v1_query_proto_depIdxs,
+		EnumInfos:         file_ogcloud_node_v1_query_proto_enumTypes,
 		MessageInfos:      file_ogcloud_node_v1_query_proto_msgTypes,
 	}.Build()
 	File_ogcloud_node_v1_query_proto = out.File

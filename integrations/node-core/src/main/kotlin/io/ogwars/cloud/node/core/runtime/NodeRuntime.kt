@@ -127,6 +127,8 @@ abstract class NodeRuntime(
 
     protected open fun npcChanged(update: NpcUpdated) = Unit
 
+    protected open fun portalsChanged() = Unit
+
     /** Deliveries only some node types get: transfers and link codes go to proxies (D-0116). */
     protected open fun deliverOther(delivery: Delivery): CompletableFuture<DeliveryOutcome> =
         CompletableFuture.completedFuture(DeliveryOutcome(false, "not for ${identity.groupType}"))
@@ -183,6 +185,10 @@ abstract class NodeRuntime(
 
             NodeBroadcast.UpdateCase.NPC -> {
                 npcChanged(event.npc)
+            }
+
+            NodeBroadcast.UpdateCase.PORTALS -> {
+                portalsChanged()
             }
 
             NodeBroadcast.UpdateCase.UPDATE_NOT_SET, null -> {

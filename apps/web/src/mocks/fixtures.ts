@@ -57,6 +57,8 @@ export const ALL_PERMISSIONS = [
   "templates:write",
   "npcs:read",
   "npcs:write",
+  "portals:read",
+  "portals:write",
   "logs:read",
   "users:read",
   "users:write",
