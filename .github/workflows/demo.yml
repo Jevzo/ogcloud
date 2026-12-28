@@ -10,6 +10,8 @@ on:
       - packages/**
       - apps/landing/scripts/**
       - apps/landing/src/address.ts
+      # Lists what the pages hold of others.
+      - data-plane/pkg/**/notices/**
       - package.json
       - pnpm-lock.yaml
       - pnpm-workspace.yaml

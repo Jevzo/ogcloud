@@ -1,3 +1,4 @@
+import { thirdParty } from "@ogcloud/ui/third-party";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
@@ -39,7 +40,7 @@ const demoPage: Plugin = {
 
 /** The public demo at demo.ogcloud.dev (D-0357): the dashboard on made-up data, built into files of its own. */
 export default defineConfig({
-  plugins: [react(), tailwindcss(), demoPage],
+  plugins: [react(), tailwindcss(), demoPage, thirdParty()],
   publicDir: false,
   cacheDir: `${import.meta.dirname}/node_modules/.vite-demo`,
   build: { outDir: "dist-demo", emptyOutDir: true },

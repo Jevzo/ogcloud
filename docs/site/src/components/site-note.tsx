@@ -25,6 +25,9 @@ export function SiteNote() {
         <a className="underline" href={`${landingUrl}/privacy/`}>
           Privacy
         </a>
+        <a className="underline" href="/third-party.txt">
+          Third-party licences
+        </a>
       </p>
     </div>
   );
