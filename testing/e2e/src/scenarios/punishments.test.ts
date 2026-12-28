@@ -262,8 +262,10 @@ test("a moderator punishes by a template in game, once at a time and longer the 
 
   // The rank and the template reach the proxy a moment later.
   await eventually(`${moderator.name} to be offered the template`, () => {
-    moderator.bot.chat(`/ogcloud punish ${name}`);
-    return moderator.messages.find((text) => text.includes(template));
+    const offered = moderator.messages.find((text) => text.includes(template));
+    // Velocity passes a command on to the server when it follows another within 50 ms.
+    if (offered === undefined) moderator.bot.chat(`/ogcloud punish ${name}`);
+    return offered;
   });
   punishByTemplate();
   await reads(`Muted ${name} (1 hour): ${template}`);

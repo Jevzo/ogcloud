@@ -67,6 +67,9 @@ export async function writeInBook(
   run: Console,
   text: string,
 ): Promise<void> {
+  // While another window is open, such as an anvil's, the server tells of the inventory only in there.
+  const { currentWindow } = player.bot;
+  if (currentWindow) player.bot.closeWindow(currentWindow);
   const book = await given(player, run, "writable_book");
   // It waits for the book to show the text, which a refused one never does.
   await player.bot.writeBook(book.slot, [text]);
