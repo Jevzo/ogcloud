@@ -43,7 +43,7 @@ func TestWriteListsEveryComponentAndEachTextOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `This comes with software of others, 3 components, each under its own licence.
+	want := `Software of others that comes along (3), each part under its own licence.
 The numbers lead to the texts below.
 
 alpha 1

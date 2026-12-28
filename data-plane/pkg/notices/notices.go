@@ -45,7 +45,7 @@ func (k Known) Write(out io.Writer, components []Component) error {
 		}
 		fmt.Fprintf(&list, "  Texts: %s\n\n", strings.Join(texts.of(c, slices.Concat(c.Texts, c.Notices)), ", "))
 	}
-	if _, err := fmt.Fprintf(out, "This comes with software of others, %d components, each under its own licence.\n"+
+	if _, err := fmt.Fprintf(out, "Software of others that comes along (%d), each part under its own licence.\n"+
 		"The numbers lead to the texts below.\n\n%s", len(complete), list.String()); err != nil {
 		return fmt.Errorf("write the list: %w", err)
 	}
