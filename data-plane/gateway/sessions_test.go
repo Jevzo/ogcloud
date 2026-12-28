@@ -59,6 +59,10 @@ func TestEveryCallNeedsAPodToken(t *testing.T) {
 			_, err := h.client.GetPunishments(ctx, &nodev1.GetPunishmentsRequest{PlayerName: "Steve"})
 			return err
 		},
+		"ListCases": func(ctx context.Context) error {
+			_, err := h.client.ListCases(ctx, &nodev1.ListCasesRequest{ActingPlayerUuid: adminUUID})
+			return err
+		},
 		"ResolveLogin": func(ctx context.Context) error {
 			_, err := h.client.ResolveLogin(ctx, &nodev1.ResolveLoginRequest{})
 			return err
