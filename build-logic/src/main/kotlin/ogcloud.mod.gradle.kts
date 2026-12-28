@@ -58,3 +58,4 @@ tasks.assemble {
 }
 
 writeVersionInto("fabric.mod.json", "META-INF/neoforge.mods.toml")
+listLicenses(shade)

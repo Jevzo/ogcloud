@@ -85,6 +85,24 @@ class ConventionPluginsTest {
     }
 
     @Test
+    fun `mc-plugin lists the libraries in its jar, with a licence that only a library's parent names`() {
+        project("ogcloud.mc-plugin")
+        write(
+            "build.gradle.kts",
+            "plugins { id(\"ogcloud.mc-plugin\") }\ndependencies { implementation(libs.protobuf.java) }\n",
+        )
+
+        run("writeLicenses", "--configuration-cache")
+
+        val libraries = File(projectDir, "build/licenses.tsv").readLines().map { it.split('\t') }
+        val (_, version, licences, address, jar) = libraries.single { it.first() == "com.google.protobuf:protobuf-java" }
+        licences shouldBe "BSD-3-Clause"
+        address shouldBe "https://developers.google.com/protocol-buffers/"
+        File(jar).name shouldBe "protobuf-java-$version.jar"
+        libraries.single { it.first() == "org.jetbrains.kotlin:kotlin-stdlib" }[2] shouldBe "Apache-2.0"
+    }
+
+    @Test
     fun `spring-service applies Spring Boot`() {
         project("ogcloud.spring-service")
 

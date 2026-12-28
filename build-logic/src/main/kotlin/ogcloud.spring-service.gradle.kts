@@ -8,3 +8,5 @@ plugins {
 tasks.withType<Test>().configureEach {
     systemProperty("ogcloud.updateSnapshots", providers.gradleProperty("updateSnapshots").getOrElse("false"))
 }
+
+listLicenses(configurations.productionRuntimeClasspath.get())

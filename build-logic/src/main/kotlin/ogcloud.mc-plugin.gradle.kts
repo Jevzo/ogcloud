@@ -21,3 +21,4 @@ tasks.assemble {
 }
 
 writeVersionInto("plugin.yml", "velocity-plugin.json")
+listLicenses(configurations.runtimeClasspath.get())
