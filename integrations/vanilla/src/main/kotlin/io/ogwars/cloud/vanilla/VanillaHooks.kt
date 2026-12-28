@@ -53,6 +53,15 @@ interface VanillaHooks {
         at: BlockPos,
     ): Boolean
 
+    /** Whether the player may write, in the chat, on a sign or anywhere; one who is muted reads why not (D-0364). */
+    fun mayWrite(player: ServerPlayer): Boolean
+
+    /** The same for a [command], without its slash, that may be one for talking. */
+    fun mayRun(
+        player: ServerPlayer,
+        command: String,
+    ): Boolean
+
     /** Shows a player's chat line in their rank's format; false leaves it to vanilla. */
     fun chat(
         player: ServerPlayer,

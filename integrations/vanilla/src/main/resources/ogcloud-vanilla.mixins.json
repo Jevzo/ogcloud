@@ -4,9 +4,11 @@
   "package": "io.ogwars.cloud.vanilla.mixin",
   "compatibilityLevel": "JAVA_25",
   "server": [
+    "AnvilMenuMixin",
     "ClientIntentionPacketMixin",
     "ClientboundPlayerInfoUpdatePacketAccessor",
     "ClientboundRotateHeadPacketAccessor",
+    "CommandsMixin",
     "ConnectionMixin",
     "DedicatedServerMixin",
     "EntityAccessor",
@@ -15,7 +17,8 @@
     "PortalBlockMixin",
     "ServerGamePacketListenerImplMixin",
     "ServerHandshakePacketListenerImplMixin",
-    "ServerLoginPacketListenerImplMixin"
+    "ServerLoginPacketListenerImplMixin",
+    "SignBlockEntityMixin"
   ],
   "injectors": {
     "defaultRequire": 1

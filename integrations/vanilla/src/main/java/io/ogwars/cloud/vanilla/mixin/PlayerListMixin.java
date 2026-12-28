@@ -18,8 +18,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Players joining, respawning, leaving and chatting, on the server thread, whichever loader runs. */
-@Mixin(PlayerList.class)
+/**
+ * Players joining, respawning, leaving and chatting, on the server thread, whichever loader runs. The priority puts the
+ * mute ahead of Fabric API's chat events, so no other mod passes on what a muted player wrote (D-0364).
+ */
+@Mixin(value = PlayerList.class, priority = 1100)
 abstract class PlayerListMixin {
     @Shadow
     @Final
@@ -35,6 +38,16 @@ abstract class PlayerListMixin {
     private void ogcloud$left(ServerPlayer player, CallbackInfo leave) {
         VanillaHooks hooks = ((OgCloudServer) server).ogcloud$hooks();
         if (hooks != null) hooks.left(player);
+    }
+
+    @Inject(
+        method = "broadcastChatMessage(Lnet/minecraft/network/chat/PlayerChatMessage;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/chat/ChatType$Bound;)V",
+        at = @At("HEAD"),
+        cancellable = true
+    )
+    private void ogcloud$muted(PlayerChatMessage message, ServerPlayer sender, ChatType.Bound chatType, CallbackInfo broadcast) {
+        VanillaHooks hooks = ((OgCloudServer) server).ogcloud$hooks();
+        if (hooks != null && !hooks.mayWrite(sender)) broadcast.cancel();
     }
 
     /**
