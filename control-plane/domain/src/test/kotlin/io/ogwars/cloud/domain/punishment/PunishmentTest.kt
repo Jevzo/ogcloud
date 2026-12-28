@@ -42,7 +42,7 @@ class PunishmentTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["", " ", " Spam", "Spam ", "Sp\nam", "§cSpam", "ban evasion", "MUTE"])
+    @ValueSource(strings = ["", " ", " Spam", "Spam ", "Sp\nam", "§cSpam"])
     fun `a template's name can be typed and read`(name: String) {
         shouldThrow<IllegalArgumentException> { spam.copy(name = name).requireValid() }
     }

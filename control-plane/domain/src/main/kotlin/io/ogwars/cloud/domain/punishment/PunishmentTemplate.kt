@@ -21,9 +21,6 @@ data class PunishmentTemplate(
     fun requireValid() {
         requireReason(name)
         require(name == name.trim()) { "The name starts or ends with a space" }
-        require(name.substringBefore(' ').uppercase() !in KINDS) {
-            "The name starts with what a command takes for a kind of punishment"
-        }
         message?.let {
             require(it.isNotBlank()) { "message must not be blank; leave it out for the network's" }
             requireTexts(FieldText("message", kind.textField, it))
@@ -45,7 +42,6 @@ data class PunishmentTemplate(
     }
 
     private companion object {
-        val KINDS = PunishmentKind.entries.map { it.name }.toSet()
         const val MAX_STEPS = 20
     }
 }

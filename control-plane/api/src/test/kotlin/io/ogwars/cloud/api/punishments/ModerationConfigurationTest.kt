@@ -66,7 +66,7 @@ class ModerationConfigurationTest(
             settings(kind = "KICK"),
             settings(message = "<frog>"),
             settings(message = " "),
-            settings(name = "ban evasion"),
+            settings(name = " Spam"),
             settings(steps = listOf(mapOf("durationSeconds" to Long.MAX_VALUE))),
         ).forEach { oauth.call("POST", TEMPLATES, admin, mapOf("settings" to it)).statusCode() shouldBe BAD_REQUEST }
 
