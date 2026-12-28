@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.0.0-alpha.15](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.14...v2.0.0-alpha.15) (2026-12-27)
+
+
+### Features
+
+* audit in-game commands, drop the network's version name ([#154](https://github.com/Jevzo/ogcloud/issues/154)) ([1938ccf](https://github.com/Jevzo/ogcloud/commit/1938ccf15e4e5181d1205931a9645b708826df1a))
+* the dashboard shows servers' TPS and memory ([#156](https://github.com/Jevzo/ogcloud/issues/156)) ([3fc1d7d](https://github.com/Jevzo/ogcloud/commit/3fc1d7d9d835ce83b8d7746266ce410b522922fc))
+* the landing page at ogcloud.dev ([#157](https://github.com/Jevzo/ogcloud/issues/157)) ([883124a](https://github.com/Jevzo/ogcloud/commit/883124a0d580a07f8d228458f7815aa73facd1c3))
+
+
+### Bug Fixes
+
+* **landing:** browsers no longer keep a missing file for a year ([0d946da](https://github.com/Jevzo/ogcloud/commit/0d946da53590f9dc95a18049f0a6acdf9dc479b9))
+
 ## [2.0.0-alpha.14](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.13...v2.0.0-alpha.14) (2026-12-27)
 
 
