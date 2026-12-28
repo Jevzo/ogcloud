@@ -1,0 +1,187 @@
+# What licences software in OgCloud's images, packages and websites may have, and what its makers forgot to put into it
+# (D-0360). A build fails on anything that neither the software nor this file answers.
+
+# The best liked first: where a maker leaves the choice, the first one counts. `text` is for licences that read the same for
+# everybody; the others name their makers, so software that brings none needs an entry with its text below.
+licenses:
+  - id: Apache-2.0
+    names:
+      - apache 2.0
+      - apache license 2.0
+      - apache license, version 2.0
+      - asf 2.0
+      - the apache license, version 2.0
+      - the apache software license, version 2.0
+    marks: ["apache license version 2.0, january 2004"]
+    text: Apache-2.0.txt
+  - id: MIT
+    names: [mit license, the mit license, the mit license (mit)]
+    marks: ["permission is hereby granted, free of charge, to any person obtaining a copy", "the above copyright notice"]
+  - id: MIT-0
+    marks: ["permission is hereby granted, free of charge, to any person obtaining a copy"]
+    without: ["the above copyright notice"]
+  - id: BSD-3-Clause
+    names: [the bsd 3-clause licence, the bsd license, edl 1.0, eclipse distribution license - v 1.0]
+    marks: ["redistribution and use in source and binary forms", "prior written permission"]
+    without: ["all advertising materials"]
+  - id: BSD-2-Clause
+    names: [bsd 2-clause license]
+    marks: ["redistribution and use in source and binary forms"]
+    without: ["prior written permission"]
+  - id: ISC
+    marks: ["distribute this software for any purpose with or without fee", "appear in all copies"]
+  - id: 0BSD
+    marks: ["distribute this software for any purpose with or without fee is hereby granted."]
+    without: ["appear in all copies"]
+    text: 0BSD.txt
+  - id: Zlib
+  - id: Unicode-3.0
+  - id: CC0-1.0
+    names: ["public domain, per creative commons cc0"]
+    marks: ["cc0 1.0 universal"]
+    text: CC0-1.0.txt
+  - id: Unlicense
+    marks: ["this is free and unencumbered software released into the public domain"]
+  - id: CDLA-Permissive-2.0
+    text: CDLA-Permissive-2.0.txt
+  - id: OFL-1.1
+  - id: MPL-2.0
+    marks: ["mozilla public license version 2.0"]
+    text: MPL-2.0.txt
+    copyleft: true
+  - id: EPL-2.0
+    names: [epl 2.0, eclipse public license - v 2.0]
+    marks: ["eclipse public license - v 2.0"]
+    text: EPL-2.0.txt
+    copyleft: true
+  - id: EPL-1.0
+    names: [eclipse public license - v 1.0, "eclipse public license, version 1.0"]
+    marks: ["eclipse public license - v 1.0"]
+    text: EPL-1.0.txt
+    copyleft: true
+  # Game servers bring what their makers chose.
+  - id: CDDL-1.1
+    names: [dual license consisting of the cddl v1.1 and gpl v2]
+    marks: ["common development and distribution license"]
+    text: CDDL-1.1.txt
+    copyleft: true
+    servers: true
+  - id: LGPL-2.1
+    names: [lgpl-2.1-only, lgpl-2.1-or-later, lgpl version 2.1 or later]
+    marks: ["gnu lesser general public license version 2.1, february 1999"]
+    text: LGPL-2.1.txt
+    copyleft: true
+    servers: true
+  - id: LGPL-3.0
+    marks: ["gnu lesser general public license version 3, 29 june 2007"]
+    text: LGPL-3.0.txt
+    copyleft: true
+    servers: true
+  - id: GPL-3.0
+    names: [gnu general public license version 3]
+    marks: ["gnu general public license version 3, 29 june 2007"]
+    without: ["gnu lesser general public license version 3, 29 june 2007"]
+    text: GPL-3.0.txt
+    copyleft: true
+    servers: true
+  - id: GPL-2.0
+    marks: ["gnu general public license version 2, june 1991"]
+    copyleft: true
+    servers: true
+  - id: BungeeCord
+    servers: true
+  - id: Minecraft-EULA
+    text: Minecraft.txt
+    servers: true
+
+# `match` is a Go module, a Java library as group:artifact, a Rust crate or an npm package; "*" stands for any rest, and the
+# longest match counts. `license` replaces what it says about itself, `source` where its source is; `texts` join its own.
+# MIT.txt is for makers who name nobody.
+components:
+  # Go
+  - match: github.com/miekg/dns
+    license: BSD-3-Clause
+  - match: github.com/zeebo/blake3
+    license: CC0-1.0
+
+  # Java, wherever it is
+  - {match: "com.github.luben:zstd-jni", texts: [zstd-jni.txt, zstd.txt]}
+  - {match: "com.google.protobuf:*", license: BSD-3-Clause, texts: [protobuf.txt]}
+  - {match: "commons-*", license: Apache-2.0}
+  - {match: "io.netty:*", license: Apache-2.0}
+  - {match: "net.kyori:*", license: MIT, texts: [adventure.txt]}
+  - {match: "net.kyori:ansi", license: MIT, texts: [ansi.txt]}
+  - {match: "net.kyori:option", license: MIT, texts: [option.txt]}
+  - {match: "org.codehaus.mojo:animal-sniffer-annotations", license: MIT, texts: [animal-sniffer.txt]}
+  - {match: "org.reactivestreams:reactive-streams", texts: [reactive-streams.txt]}
+  - {match: "redis.clients.authentication:*", texts: [redis-authx.txt]}
+
+  # Java in the game servers, whose libraries often lack their makers' project files
+  - {match: "ca.spottedleaf.leafpile:*", license: GPL-3.0, source: "https://github.com/Tuinity/LeafPile"}
+  - {match: "cglib:cglib", license: Apache-2.0}
+  - {match: "com.amihaiemil.web:eo-yaml", texts: [eo-yaml.txt]}
+  - {match: "com.azure:*", texts: [azure-sdk-for-java.txt]}
+  - {match: "com.electronwill.night-config:*", license: LGPL-3.0, source: "https://github.com/TheElectronWill/night-config"}
+  - {match: "com.github.oshi:*", license: MIT, texts: [oshi.txt]}
+  - {match: "com.google.*", license: Apache-2.0}
+  - {match: "com.hpfxd.pandaspigot:*", license: GPL-3.0, source: "https://github.com/hpfxd/PandaSpigot"}
+  - {match: "com.lmax:disruptor", license: Apache-2.0}
+  - {match: "com.microsoft.azure:msal4j", texts: [msal4j.txt]}
+  - {match: "com.moandjiezana.toml:toml4j", texts: [toml4j.txt]}
+  - {match: "com.mojang:*", license: Minecraft-EULA}
+  - {match: "com.mojang:brigadier", license: MIT, texts: [brigadier.txt]}
+  - {match: "com.mojang:datafixerupper", license: MIT, texts: [datafixerupper.txt]}
+  - {match: "com.mysql:mysql-connector-j", license: GPL-2.0, source: "https://github.com/mysql/mysql-connector-j"}
+  - {match: "com.nukkitx*", license: Apache-2.0}
+  - {match: "com.velocitypowered:*", license: GPL-3.0, source: "https://github.com/PaperMC/Velocity"}
+  - {match: "dev.folia:folia-api", license: GPL-3.0, source: "https://github.com/PaperMC/Folia"}
+  - {match: "io.leangen.geantyref:*", license: Apache-2.0}
+  - {match: "io.papermc.paper:paper-api", license: GPL-3.0, source: "https://github.com/PaperMC/Paper"}
+  - {match: "io.sigpipe:jbsdiff", texts: [jbsdiff.txt]}
+  - {match: "it.unimi.dsi:fastutil", license: Apache-2.0}
+  - {match: "javax.inject:javax.inject", license: Apache-2.0}
+  - {match: "javax.json:javax.json-api", license: CDDL-1.1, source: "https://github.com/javaee/jsonp"}
+  - {match: "me.lucko:spark-*", license: GPL-3.0, source: "https://github.com/lucko/spark"}
+  - {match: "net.java.dev.jna:*", license: Apache-2.0}
+  - {match: "net.md-5:bungeecord-chat", license: BungeeCord, texts: [bungeecord.txt]}
+  - {match: "net.minecraft:*", license: Minecraft-EULA}
+  - {match: "net.minecrell:terminalconsoleappender", license: MIT, texts: [terminalconsoleappender.txt]}
+  - {match: "net.neoforged:*", license: LGPL-2.1, source: "https://github.com/neoforged"}
+  - {match: "net.neoforged.fancymodloader:*", license: LGPL-2.1, source: "https://github.com/neoforged/FancyModLoader"}
+  - {match: "net.neoforged.installertools:*", license: LGPL-2.1, source: "https://github.com/neoforged/InstallerTools"}
+  - {match: "net.neoforged:accesstransformers", license: MIT, texts: [accesstransformers.txt]}
+  - {match: "net.neoforged.accesstransformers:*", license: MIT, texts: [accesstransformers.txt]}
+  - {match: "net.neoforged.neoforge-coremods", license: LGPL-2.1, source: "https://github.com/neoforged/NeoForge"}
+  - {match: "net.neoforged:minecraft-server-patched", license: Minecraft-EULA AND LGPL-2.1, source: "https://github.com/neoforged/NeoForge"}
+  - {match: "net.sf.jopt-simple:jopt-simple", license: MIT, texts: [jopt-simple.txt]}
+  - {match: "org.apache.*", license: Apache-2.0}
+  - {match: "org.cloudburstmc.math:*", license: MIT, texts: [MIT.txt]}
+  - {match: "org.codehaus.plexus:plexus-interpolation", license: Apache-2.0}
+  - {match: "org.eclipse.sisu:*", license: EPL-1.0, source: "https://github.com/eclipse-sisu/sisu-project"}
+  - {match: "org.java-websocket:Java-WebSocket", texts: [java-websocket.txt]}
+  - {match: "org.jline:*", license: BSD-3-Clause, texts: [jline.txt]}
+  - {match: "org.joml:joml", license: MIT, texts: [joml.txt]}
+  - {match: "org.jspecify:jspecify", license: Apache-2.0}
+  - {match: "org.lwjgl:*", license: BSD-3-Clause, texts: [lwjgl.txt]}
+  - {match: "org.ow2.asm:*", license: BSD-3-Clause, texts: [asm.txt]}
+  - {match: "org.slf4j:*", license: MIT, texts: [slf4j.txt]}
+  - {match: "org.slf4j:jcl-over-slf4j", license: Apache-2.0}
+  - {match: "org.spongepowered:configurate-*", license: Apache-2.0}
+  - {match: "org.xerial:sqlite-jdbc", license: Apache-2.0}
+  - {match: "org.yaml:snakeyaml", license: Apache-2.0}
+
+  # Rust
+  - {match: "alloc-stdlib", texts: [rust-alloc-no-stdlib.txt]}
+  - {match: "block2", texts: [objc2.txt]}
+  - {match: "dlopen2", texts: [dlopen2.txt]}
+  - {match: "jsonschema-*", texts: [jsonschema.txt]}
+  - {match: "objc2*", texts: [objc2.txt]}
+  - {match: "uuid-simd", texts: [simd.txt]}
+  - {match: "vsimd", texts: [simd.txt]}
+  - {match: "webview2-com*", texts: [webview2.txt]}
+  - {match: "webview2-com-sys", texts: [webview2.txt, webview2-sdk.txt]}
+
+  # npm
+  - {match: "fumadocs-*", texts: [fumadocs.txt]}
+  - {match: "is-node-process", texts: [MIT.txt]}
+  - {match: "react-remove-scroll-bar", texts: [react-remove-scroll-bar.txt]}

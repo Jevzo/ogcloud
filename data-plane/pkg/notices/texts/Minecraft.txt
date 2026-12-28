@@ -1,0 +1,3 @@
+This is software of Mojang Studios and Microsoft. It is not open source: the Minecraft End User License Agreement
+(https://www.minecraft.net/eula) says what may be done with it. Whoever runs the server has to accept that agreement
+first; OgCloud starts no server before a network's owner did.
