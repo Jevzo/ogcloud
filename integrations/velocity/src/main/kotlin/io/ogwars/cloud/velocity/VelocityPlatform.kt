@@ -27,7 +27,7 @@ internal class VelocityPlatform(
     override fun onlinePlayers(): List<OnlinePlayer> = proxy.allPlayers.map { it.asOnline() }
 
     // Velocity has no tick loop, so there is no tick rate to report.
-    override fun sample() = HeartbeatSample.now(proxy.playerCount)
+    override fun sample() = HeartbeatSample.now()
 
     override fun hasPermission(
         player: UUID,

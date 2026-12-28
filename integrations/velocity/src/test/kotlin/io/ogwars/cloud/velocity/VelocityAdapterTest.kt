@@ -15,6 +15,7 @@ import io.ogwars.cloud.node.core.text.ChatAction
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.node.core.visibility.HiddenLogin
 import io.ogwars.cloud.text.RichText
 import io.ogwars.cloud.text.toPlain
 import com.velocitypowered.api.event.ResultedEvent
@@ -39,6 +40,7 @@ import com.velocitypowered.api.proxy.ProxyServer
 import com.velocitypowered.api.proxy.ServerConnection
 import com.velocitypowered.api.proxy.server.RegisteredServer
 import com.velocitypowered.api.proxy.server.ServerInfo
+import com.velocitypowered.api.util.GameProfile
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -312,6 +314,31 @@ class VelocityAdapterTest {
         verify { playing.sendMessage(match<Component> { plain(it) == words(Message.SWITCH_GROUP_MAINTENANCE) }) }
         verify(exactly = 0) { playing.disconnect(any()) }
         verify { joining.disconnect(match { plain(it) == words(Message.KICK_GROUP_MAINTENANCE) }) }
+    }
+
+    @Test
+    fun `a server reads in the login whether the player hides, and the next one nothing older`() {
+        val skin = GameProfile.Property("textures", "abc", "sig")
+        val player = player(currentServer = null)
+        var properties = listOf(skin)
+        every { player.gameProfileProperties } answers { properties }
+        every { player.setGameProfileProperties(any()) } answers { properties = firstArg() }
+        val runtime = mockk<ProxyRuntime>()
+        val listeners = VelocityListeners(mockk(), runtime)
+
+        fun forwarded(hidden: HiddenLogin?): List<GameProfile.Property> {
+            every { runtime.hiddenLogin(steve, "bedwars") } returns hidden
+            listeners.afterPreConnect(ServerPreConnectEvent(player, registered("bedwars")))
+            return properties
+        }
+
+        val target = UUID.randomUUID()
+        forwarded(HiddenLogin(7, target)).drop(1).associate { it.name to it.value } shouldBe
+            HiddenLogin(7, target).toProperties()
+        forwarded(HiddenLogin(7)).map { it.value } shouldContainExactly listOf("abc", "7")
+        forwarded(null) shouldContainExactly listOf(skin)
+        forwarded(null)
+        verify(exactly = 3) { player.setGameProfileProperties(any()) }
     }
 
     @Test

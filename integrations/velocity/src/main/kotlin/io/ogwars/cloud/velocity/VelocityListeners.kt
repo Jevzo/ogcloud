@@ -7,6 +7,7 @@ import io.ogwars.cloud.node.core.routing.Route
 import io.ogwars.cloud.node.core.runtime.LoginDecision
 import io.ogwars.cloud.node.core.runtime.ProxyRuntime
 import io.ogwars.cloud.node.core.text.Message
+import io.ogwars.cloud.node.core.visibility.HiddenLogin
 import io.ogwars.cloud.text.toComponent
 import io.ogwars.cloud.text.toPlain
 import com.velocitypowered.api.event.EventTask
@@ -28,6 +29,7 @@ import com.velocitypowered.api.permission.PermissionProvider
 import com.velocitypowered.api.permission.Tristate
 import com.velocitypowered.api.proxy.Player
 import com.velocitypowered.api.proxy.ProxyServer
+import com.velocitypowered.api.util.GameProfile
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.TranslatableComponent
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
@@ -111,6 +113,22 @@ internal class VelocityListeners(
         } else {
             player.disconnect(text(Message.KICK_GROUP_MAINTENANCE))
         }
+    }
+
+    /**
+     * Tells the server a player really goes to whether they hide (D-0363), in the profile that Velocity is about to
+     * forward with its token. Whatever was said to the last server goes.
+     */
+    @Subscribe(priority = Short.MIN_VALUE)
+    fun afterPreConnect(event: ServerPreConnectEvent) {
+        val target = event.result.server.orElse(null) ?: return
+        val player = event.player
+        val marks = runtime.hiddenLogin(player.uniqueId, target.serverInfo.name)?.toProperties().orEmpty()
+        val held = player.gameProfileProperties
+        val told =
+            held.filterNot { it.name in HiddenLogin.PROPERTIES } +
+                marks.map { (name, value) -> GameProfile.Property(name, value, "") }
+        if (told != held) player.gameProfileProperties = told
     }
 
     /**
