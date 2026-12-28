@@ -18,9 +18,20 @@ import java.util.UUID
 /** Pinned in testing/images.properties (D-0113). */
 val K3S_IMAGE: String = System.getProperty("ogcloud.image.k3s")
 
+/**
+ * Starts k3s with shared mounts. Else the kubelet mounts its directory over itself while it renames its pod-resources
+ * socket in there, and exits when the one meets the other: "invalid cross-device link".
+ */
+private const val START_SHARED = "mount --make-rshared / && exec /bin/k3s \"$@\""
+
 /** One k3s cluster per test JVM; starting it is the slow part, so test classes share it. */
 object TestCluster {
-    private val k3s: K3sContainer by lazy { K3sContainer(DockerImageName.parse(K3S_IMAGE)).also { it.start() } }
+    private val k3s: K3sContainer by lazy {
+        K3sContainer(DockerImageName.parse(K3S_IMAGE)).also { container ->
+            container.withCreateContainerCmdModifier { it.withEntrypoint("sh", "-c", START_SHARED, "k3s") }
+            container.start()
+        }
+    }
 
     val config: Config by lazy { Config.fromKubeconfig(k3s.kubeConfigYaml) }
 

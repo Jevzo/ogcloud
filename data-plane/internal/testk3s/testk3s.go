@@ -18,6 +18,10 @@ import (
 	"github.com/jevzo/ogcloud/data-plane/internal/testimages"
 )
 
+// Starts k3s with shared mounts. Else the kubelet mounts its directory over itself while it renames its pod-resources
+// socket in there, and exits when the one meets the other: "invalid cross-device link".
+const startShared = `mount --make-rshared / && exec /bin/k3s "$@"`
+
 // Cluster is a running k3s with an admin client.
 type Cluster struct {
 	Client kubernetes.Interface
@@ -35,7 +39,8 @@ func Start(t *testing.T, opts ...testcontainers.ContainerCustomizer) *Cluster {
 	if err != nil {
 		t.Fatalf("image: %v", err)
 	}
-	container, err := k3s.Run(ctx, image, opts...)
+	shared := testcontainers.WithEntrypoint("sh", "-c", startShared, "k3s")
+	container, err := k3s.Run(ctx, image, append([]testcontainers.ContainerCustomizer{shared}, opts...)...)
 	testcontainers.CleanupContainer(t, container)
 	if err != nil {
 		t.Fatalf("start k3s: %v", err)
