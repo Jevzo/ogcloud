@@ -216,7 +216,7 @@ backups, orphaned objects).
   `data-plane/pkg/cmd/notices` (D-0360): from the lists of Gradle, Go, Vite, Cargo and Caddy's own binary, for server images
   from the jars once they are installed. What a component forgets to say stands in `pkg/notices/known.yaml`, and the build
   fails on one without a licence, without a text or under a licence that file does not admit. The desktop packages carry
-  such a list too, and each site one at `/third-party.txt` (`packages/ui/build`).
+  such a list too, and each site one at `/third-party.txt` (`packages/ui/vite`).
   The api and controller run on distroless Java 25, the Go services and the web image (Caddy's binary, copied without
   the file capability its own image grants, D-0214) on distroless static, all as uid 1000 (D-0128);
   the api and controller give half of their memory limit to the heap, since they use as much beside it, and
