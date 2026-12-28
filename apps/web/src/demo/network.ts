@@ -17,6 +17,8 @@ import type {
   PermissionGroupSettings,
   PermissionGroupView,
   PlayerView,
+  PortalSettings,
+  PortalView,
   RankView,
   ScalingLogView,
   SearchResult,
@@ -104,6 +106,7 @@ export class DemoNetwork {
   readonly #groups = structuredClone(first.groups);
   readonly #deleted = structuredClone(first.deletedGroups);
   readonly #npcs = structuredClone(first.npcs);
+  readonly #portals = structuredClone(first.portals);
   readonly #ranks = structuredClone(first.permissionGroups);
   readonly #audit = structuredClone(first.auditEntries);
   readonly #scaling = structuredClone(first.overview.recentScaling);
@@ -261,6 +264,8 @@ export class DemoNetwork {
     this.#npcs.filter(
       ({ settings }) => !groupId || settings.groupId === groupId,
     );
+  portals = (groupId?: string | null): PortalView[] =>
+    this.#portals.filter((portal) => !groupId || portal.groupId === groupId);
   ranks = (): PermissionGroupView[] => this.#ranks;
   settings = (): NetworkSettingsView => this.#settings;
   scaling = (groupId?: string | null): ScalingLogView[] =>
@@ -273,6 +278,10 @@ export class DemoNetwork {
 
   npc(id: string): NpcView {
     return this.#npcs.find((npc) => npc.id === id) ?? gone("NPC");
+  }
+
+  portal(id: string): PortalView {
+    return this.#portals.find((portal) => portal.id === id) ?? gone("portal");
   }
 
   rank(id: string): PermissionGroupView {
@@ -460,6 +469,19 @@ export class DemoNetwork {
 
   deleteNpc(id: string): void {
     without(this.#npcs, this.npc(id).id);
+  }
+
+  updatePortal(id: string, settings: PortalSettings): PortalView {
+    const portal = this.portal(id);
+    return replace(this.#portals, {
+      ...portal,
+      settings,
+      version: portal.version + 1,
+    });
+  }
+
+  deletePortal(id: string): void {
+    without(this.#portals, this.portal(id).id);
   }
 
   createRank(

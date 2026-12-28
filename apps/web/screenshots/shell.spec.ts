@@ -32,6 +32,8 @@ const PAGES = [
   "/network",
   "/npcs",
   "/npcs/0195b1d2-7c4e-7a10-9f3e-0000000a0001",
+  "/portals",
+  "/portals/0195b1d2-7c4e-7a10-9f3e-0000000d0001",
   "/users",
   `/users/${users[2]?.id}`,
   "/roles",
@@ -71,13 +73,15 @@ const slug = (path: string) =>
           ? "player"
           : path.startsWith("/npcs/")
             ? "npc"
-            : path.startsWith("/users/")
-              ? "user"
-              : path.startsWith("/roles/")
-                ? "role"
-                : path.startsWith("/clients/")
-                  ? "client"
-                  : path.slice(1).replaceAll("/", "-");
+            : path.startsWith("/portals/")
+              ? "portal"
+              : path.startsWith("/users/")
+                ? "user"
+                : path.startsWith("/roles/")
+                  ? "role"
+                  : path.startsWith("/clients/")
+                    ? "client"
+                    : path.slice(1).replaceAll("/", "-");
 
 for (const theme of THEMES) {
   for (const viewport of VIEWPORTS) {

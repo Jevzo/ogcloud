@@ -13,6 +13,7 @@ type Area =
   | "players"
   | "permissions"
   | "npcs"
+  | "portals"
   | "users"
   | "roles"
   | "clients";

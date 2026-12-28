@@ -34,6 +34,11 @@ export const gameLook = {
   /** Stands for the picture the game shows for a server without an icon. */
   noIcon: "#808080",
   text: "#FFFFFF",
+  /** The blocks of the two kinds of portals. */
+  portals: {
+    nether: { base: "#8A3FE8", light: "#C08BFF", dark: "#5C1FB4" },
+    end: { base: "#1C7A70", light: "#9FF5E4", dark: "#0F4F49" },
+  },
 } as const;
 
 /** The game draws each glyph's shadow in the same colour at a quarter of its brightness. */

@@ -14,6 +14,7 @@ import type {
   PasskeyView,
   PermissionGroupView,
   PlayerView,
+  PortalView,
   RoleView,
   RuntimeProfileView,
   ScalingLogView,
@@ -147,6 +148,25 @@ export const placeholderNpc: NpcView = {
     lookAtPlayers: true,
     leftClick: { groupId: "lobby" },
     rightClick: null,
+  },
+  version: 0,
+};
+
+export const placeholderPortal: PortalView = {
+  id: ID,
+  groupId: "lobby",
+  settings: {
+    name: "bedwars",
+    targetGroupId: "bedwars",
+    routingStrategy: null,
+  },
+  place: {
+    kind: "NETHER_X",
+    world: "world",
+    x: 0,
+    y: 64,
+    z: 0,
+    rows: ["###", "###", "###"],
   },
   version: 0,
 };

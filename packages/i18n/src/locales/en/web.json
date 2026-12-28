@@ -179,6 +179,7 @@
       "DELETE /api/v1/npcs/{id}": "NPC deleted",
       "DELETE /api/v1/oauth-clients/{clientId}": "OAuth client deleted",
       "DELETE /api/v1/permission-groups/{id}": "Permission group deleted",
+      "DELETE /api/v1/portals/{id}": "Portal deleted",
       "DELETE /api/v1/roles/{id}": "Role deleted",
       "DELETE /api/v1/users/{id}": "User deleted",
       "DELETE /api/v1/users/{id}/logins": "User signed out everywhere",
@@ -206,6 +207,7 @@
       "POST /api/v1/oauth-clients/{clientId}/secret": "OAuth client secret replaced",
       "POST /api/v1/permission-groups": "Permission group created",
       "POST /api/v1/players/{uuid}/transfer": "Player moved or kicked",
+      "POST /api/v1/portals": "Portal created",
       "POST /api/v1/privacy/players/{uuid}/erasure": "Player's data erased",
       "POST /api/v1/privacy/users/{id}/erasure": "User's data erased",
       "POST /api/v1/roles": "Role created",
@@ -228,6 +230,7 @@
       "PUT /api/v1/oauth-clients/{clientId}": "OAuth client changed",
       "PUT /api/v1/permission-groups/{id}": "Permission group changed",
       "PUT /api/v1/players/{uuid}/rank": "Rank changed",
+      "PUT /api/v1/portals/{id}": "Portal changed",
       "PUT /api/v1/roles/{id}": "Role changed",
       "PUT /api/v1/users/sign-in-rules": "Sign-in rules changed",
       "PUT /api/v1/users/{id}": "User changed",
@@ -618,6 +621,7 @@
     "overview": "Overview",
     "permissions": "Permissions",
     "players": "Players",
+    "portals": "Portals",
     "privacy": "Privacy",
     "roles": "Roles",
     "servers": "Servers",
@@ -689,7 +693,9 @@
         "LEAST_FILLED": "Least filled",
         "MOST_FILLED": "Most filled",
         "ROUND_ROBIN": "Round robin"
-      }
+      },
+      "networks": "Network's strategy",
+      "placedBy": "Placed by"
     },
     "runtime": {
       "bundle": "Bundle",
@@ -752,7 +758,6 @@
       "lookAt": "Look at nearby players",
       "lookAtHint": "The NPC turns its head toward the closest player.",
       "moveTo": "Move to {{group}}",
-      "networkStrategy": "Network's strategy",
       "nothing": "Nothing",
       "pitch": "Pitch",
       "rightClick": "Right click",
@@ -760,7 +765,6 @@
       "skinHint": "The texture value of a signed skin; empty uses the default model.",
       "skinSignature": "Skin signature",
       "skinTexture": "Skin texture",
-      "strategy": "Placed by",
       "subtitle": "Subtitle",
       "subtitleHint": "{players} and {servers} show the target group's live counts.",
       "title": "Title",
@@ -1004,6 +1008,57 @@
       "to": "Move to"
     },
     "view": "Show"
+  },
+  "portals": {
+    "columns": {
+      "blocks": "Blocks",
+      "group": "Group",
+      "location": "Where",
+      "name": "Portal",
+      "target": "Leads to"
+    },
+    "delete": {
+      "action": "Delete portal",
+      "description": "It disappears from every server of its group for good. The frame around it stays, since that is part of the world.",
+      "done": "Portal deleted",
+      "title": "Delete this portal?"
+    },
+    "detail": {
+      "back": "Back to portals",
+      "failed": "This portal could not be loaded",
+      "gone": "This portal does not exist",
+      "goneDescription": "It may have been deleted here or in game.",
+      "id": "Portal id"
+    },
+    "empty": "No portals yet",
+    "emptyDescription": "Paint one in game with the wand of /ogcloud portal wand nether or /ogcloud portal wand end.",
+    "form": {
+      "name": "Name",
+      "nameHint": "Letters, digits, - and _, for the commands in game. No other portal of its group may have the same.",
+      "target": "Group",
+      "targetHint": "Whoever walks in moves to a server of this group.",
+      "title": "Where it leads"
+    },
+    "game": {
+      "edit": "Change its blocks",
+      "hint": "Its place and its shape change in game, on a server of its group.",
+      "teleport": "Go there",
+      "title": "In game"
+    },
+    "noMatch": "No portal in this group",
+    "open": "Open",
+    "shape": {
+      "blocks_one": "{{count}} block",
+      "blocks_other": "{{count}} blocks",
+      "kind": {
+        "END": "An end portal, seen from above with north at the top.",
+        "NETHER_X": "A nether portal, facing north and south.",
+        "NETHER_Z": "A nether portal, facing east and west."
+      },
+      "size": "{{width}} by {{height}}, {{blocks}}",
+      "sizeLabel": "Size",
+      "title": "Shape"
+    }
   },
   "privacy": {
     "effects": {

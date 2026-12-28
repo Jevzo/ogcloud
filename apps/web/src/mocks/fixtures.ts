@@ -14,6 +14,9 @@ import type {
   PasskeyView,
   PermissionGroupView,
   PlayerView,
+  PortalPlaceView,
+  PortalSettings,
+  PortalView,
   ProblemView,
   RoleView,
   RuntimeProfileView,
@@ -788,6 +791,78 @@ export const npcs: NpcView[] = [
 export function npcById(id: string): NpcView {
   const found = npcs.find((candidate) => candidate.id === id) ?? npcs[0];
   if (found === undefined) throw new Error("The NPC fixture is empty");
+  return found;
+}
+
+const portal = (
+  n: number,
+  settings: PortalSettings,
+  place: PortalPlaceView,
+): PortalView => ({
+  id: `0195b1d2-7c4e-7a10-9f3e-0000000d${n.toString().padStart(4, "0")}`,
+  groupId: "lobby",
+  settings,
+  place,
+  version: 0,
+});
+
+export const portals: PortalView[] = [
+  portal(
+    1,
+    { name: "bedwars", targetGroupId: "bedwars", routingStrategy: null },
+    {
+      kind: "NETHER_X",
+      world: "world",
+      x: -10,
+      y: 65,
+      z: 24,
+      rows: [
+        "...###...",
+        ".#######.",
+        ".#######.",
+        "#########",
+        "#########",
+        "#########",
+        ".#######.",
+        ".#######.",
+        "...###...",
+      ],
+    },
+  ),
+  portal(
+    2,
+    {
+      name: "skywars",
+      targetGroupId: "skywars",
+      routingStrategy: "MOST_FILLED",
+    },
+    {
+      kind: "END",
+      world: "world",
+      x: 14,
+      y: 63,
+      z: 8,
+      rows: [".###.", "#####", "#####", "#####", ".###."],
+    },
+  ),
+  portal(
+    3,
+    { name: "smp", targetGroupId: "smp", routingStrategy: null },
+    {
+      kind: "NETHER_Z",
+      world: "world",
+      x: 32,
+      y: 65,
+      z: -1,
+      rows: ["####", "####", "####", "####", "####"],
+    },
+  ),
+];
+
+/** A portal by id; unknown ids get the first one. */
+export function portalById(id: string): PortalView {
+  const found = portals.find((candidate) => candidate.id === id) ?? portals[0];
+  if (found === undefined) throw new Error("The portal fixture is empty");
   return found;
 }
 
