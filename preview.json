@@ -1,45 +1,45 @@
 {
-  "version": "2.0.0-alpha.14",
+  "version": "2.0.0-alpha.15",
   "platforms": {
     "darwin-aarch64": {
-      "url": "https://github.com/Jevzo/ogcloud/releases/download/v2.0.0-alpha.14/ogcloud-desktop-2.0.0-alpha.14-macos.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTUHh5cERKdzJrc3VNaHltbHhxZmRpdDF2WHNJUVh3dzNiYmViOHZjOUlTcG9yeSt1OGJQdDBta01Ic3FaQ1oxWDNXc3haaVNTUll0eEFJMitCeVVnSFpZQVlyd3pkWXdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4Mzg4OTM5CWZpbGU6b2djbG91ZC1kZXNrdG9wLTIuMC4wLWFscGhhLjE0LW1hY29zLmFwcC50YXIuZ3oJdmVyc2lvbjoyLjAuMC1hbHBoYS4xNApsWFBEbFlGK0xBbEJwLzBjZlFkVllvdEozOHA3NW9mUWNFZFRxOFQ4ODFwTmdaWkIvMlJxNHdrckdyS0QrZFB5SjV2bzVibENKV3J5R05rZDVEVldCQT09Cg=="
+      "url": "https://github.com/Jevzo/ogcloud/releases/download/v2.0.0-alpha.15/ogcloud-desktop-2.0.0-alpha.15-macos.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTUHh5cERKdzJrc29kUy9CR2M2eGxYY0MvSDZuYm1VcGN1MmlrK1pGeXFXbzM4aFZteDlFL0w0VUVKaFFhdmRpcnFNWThnemc3ck1wcE5YMGpyQjRCdEdsQkEvMWpFNFE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDE5NjYwCWZpbGU6b2djbG91ZC1kZXNrdG9wLTIuMC4wLWFscGhhLjE1LW1hY29zLmFwcC50YXIuZ3oJdmVyc2lvbjoyLjAuMC1hbHBoYS4xNQpYQ09qQzQwaTVDVmRnZ0R1bkVPcFNkVFkxamtQRVV6WHc4SDFwMWprL0V2bDc1ODlvSzR1RW5WY0xhWHk2VEQ3VmU5RjRod3lIblpMVitoMDZSUEFDUT09Cg=="
     },
     "darwin-x86_64": {
-      "url": "https://github.com/Jevzo/ogcloud/releases/download/v2.0.0-alpha.14/ogcloud-desktop-2.0.0-alpha.14-macos.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTUHh5cERKdzJrc3VNaHltbHhxZmRpdDF2WHNJUVh3dzNiYmViOHZjOUlTcG9yeSt1OGJQdDBta01Ic3FaQ1oxWDNXc3haaVNTUll0eEFJMitCeVVnSFpZQVlyd3pkWXdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4Mzg4OTM5CWZpbGU6b2djbG91ZC1kZXNrdG9wLTIuMC4wLWFscGhhLjE0LW1hY29zLmFwcC50YXIuZ3oJdmVyc2lvbjoyLjAuMC1hbHBoYS4xNApsWFBEbFlGK0xBbEJwLzBjZlFkVllvdEozOHA3NW9mUWNFZFRxOFQ4ODFwTmdaWkIvMlJxNHdrckdyS0QrZFB5SjV2bzVibENKV3J5R05rZDVEVldCQT09Cg=="
+      "url": "https://github.com/Jevzo/ogcloud/releases/download/v2.0.0-alpha.15/ogcloud-desktop-2.0.0-alpha.15-macos.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTUHh5cERKdzJrc29kUy9CR2M2eGxYY0MvSDZuYm1VcGN1MmlrK1pGeXFXbzM4aFZteDlFL0w0VUVKaFFhdmRpcnFNWThnemc3ck1wcE5YMGpyQjRCdEdsQkEvMWpFNFE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDE5NjYwCWZpbGU6b2djbG91ZC1kZXNrdG9wLTIuMC4wLWFscGhhLjE1LW1hY29zLmFwcC50YXIuZ3oJdmVyc2lvbjoyLjAuMC1hbHBoYS4xNQpYQ09qQzQwaTVDVmRnZ0R1bkVPcFNkVFkxamtQRVV6WHc4SDFwMWprL0V2bDc1ODlvSzR1RW5WY0xhWHk2VEQ3VmU5RjRod3lIblpMVitoMDZSUEFDUT09Cg=="
     },
     "linux-aarch64-appimage": {
-      "url": "https://github.com/Jevzo/ogcloud/releases/download/v2.0.0-alpha.14/ogcloud-desktop-2.0.0-alpha.14-linux-arm64.AppImage",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTUHh5cERKdzJrc3A4S0RaVE9SQTBZaXRUdUNLOVB2T210YnQ2YTNzK0lRR0FiWWwwbzBDZ09zaFBKTFJqUGt3Z2Z4bnQ4enkwbjdFNTd4TXJ2R0xNN1h4YWtHNUZLendJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4Mzg4OTM4CWZpbGU6b2djbG91ZC1kZXNrdG9wLTIuMC4wLWFscGhhLjE0LWxpbnV4LWFybTY0LkFwcEltYWdlCXZlcnNpb246Mi4wLjAtYWxwaGEuMTQKcmN6UGFUWkhvMUdrNlphQlU0SnBEQVFCVWNxdTgzM3FNdldRTUgvcjhwS2x5OFFCZFU4QWFsVmVJTFNOdXJvK1plVExnbi9YaHR5Sm9sbHd2emIwQ2c9PQo="
+      "url": "https://github.com/Jevzo/ogcloud/releases/download/v2.0.0-alpha.15/ogcloud-desktop-2.0.0-alpha.15-linux-arm64.AppImage",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTUHh5cERKdzJrc3Irc2xHd3hCTnZSUnhFeXB1MS9xNUM2ekx5cUptOVlBVHNWbmFDYmxlRi8rQ1drcXg5UTBTMVMvcXgyNDNqUUdxTUIyTVoramNFcjFoUDBDNXlreVEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDE5NjU3CWZpbGU6b2djbG91ZC1kZXNrdG9wLTIuMC4wLWFscGhhLjE1LWxpbnV4LWFybTY0LkFwcEltYWdlCXZlcnNpb246Mi4wLjAtYWxwaGEuMTUKNFlDTlRlV1huYzgrSW42MTJaeW4xTDdLc3hYNkZtYVhXd3RXQVJaMkdHeWJxWllYSXNMVmlWbDNRWHhUblN5c203Nnppck8wZytNN2V2bEg3NHl5RGc9PQo="
     },
     "linux-aarch64-deb": {
-      "url": "https://github.com/Jevzo/ogcloud/releases/download/v2.0.0-alpha.14/ogcloud-desktop-2.0.0-alpha.14-linux-arm64.deb",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTUHh5cERKdzJrc3Fyd2Y0K3BZTFVTaWdvZXJ6dkhJWnJQWVo0MVIzeVdNL0ROY2R1cGF3MWI3c3NJWDM5WlZ2VmVvMU9oYlpkOVN5N1c1Ti9QcVR5UFZKaEdhbHNXSUE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4Mzg4OTM4CWZpbGU6b2djbG91ZC1kZXNrdG9wLTIuMC4wLWFscGhhLjE0LWxpbnV4LWFybTY0LmRlYgl2ZXJzaW9uOjIuMC4wLWFscGhhLjE0Cm5yb0xZempoVzlsL3k5Yy9GNkVFa2p6M21vaERPWTlFWGlkL2M5dEJacitDRyt2Q0VNRkt2OHFIMUNodGdiY0VDMFprZVhlSTJoN0piUzRBUlAyZUNnPT0K"
+      "url": "https://github.com/Jevzo/ogcloud/releases/download/v2.0.0-alpha.15/ogcloud-desktop-2.0.0-alpha.15-linux-arm64.deb",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTUHh5cERKdzJrc2lZRXlnallyeWMvZTdOd0t6N3BkdmhvcUhSUUhrSlNzOGlJNm55YWg2VTBsVXhrR3FIZ3hoaXh3U3AvNDNqODRucUFNM3IzbjlXak5LMDZibFZUQVE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDE5NjU4CWZpbGU6b2djbG91ZC1kZXNrdG9wLTIuMC4wLWFscGhhLjE1LWxpbnV4LWFybTY0LmRlYgl2ZXJzaW9uOjIuMC4wLWFscGhhLjE1CnVRNHlaZXlVL1FPTWl2cEs0UXIvaldrWEZ1bUpYQXg1YzJkQUhITVNoOXlGVGhmZHloNVpZWmt4RGozcStxWENGVFRaSFhVdXZhRmtEcGlkb0pDbkFRPT0K"
     },
     "linux-aarch64-rpm": {
-      "url": "https://github.com/Jevzo/ogcloud/releases/download/v2.0.0-alpha.14/ogcloud-desktop-2.0.0-alpha.14-linux-arm64.rpm",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTUHh5cERKdzJrc3MxSWRIV0tVMU93TmJkWFRFcGIydGxCNTd4a0VqNkZ0M252cFV3WmI4NjJQVmtyaUpTWmZYNUZMN2ljYkgwMDZSWkxBbjJuek5sUy9lVnpFaExUaUFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4Mzg4OTM4CWZpbGU6b2djbG91ZC1kZXNrdG9wLTIuMC4wLWFscGhhLjE0LWxpbnV4LWFybTY0LnJwbQl2ZXJzaW9uOjIuMC4wLWFscGhhLjE0CkdObDNSTFdqSFU4d2xJSDI5RmZ2MjZtb2txS0ZvVjRSb3hVREE5Nmh1OE45UmtyeHZYNVNub3FUTGYrdXFXY1J3Ni9EMXV6aWErTThsbVp1QUVUTkRRPT0K"
+      "url": "https://github.com/Jevzo/ogcloud/releases/download/v2.0.0-alpha.15/ogcloud-desktop-2.0.0-alpha.15-linux-arm64.rpm",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTUHh5cERKdzJrc3RzVlJGRllEYzZnTXY0UElKYjFXL045Z1FZVDRhTFdHQU5UVWRDR3ZqQ1ZHck82Qlh0TGV6bmFoYkNveW9sREVRZFFoSWhDMzROZUFQS2hnUFpHa3dRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDE5NjU4CWZpbGU6b2djbG91ZC1kZXNrdG9wLTIuMC4wLWFscGhhLjE1LWxpbnV4LWFybTY0LnJwbQl2ZXJzaW9uOjIuMC4wLWFscGhhLjE1CmtLeE8vK05oSGhDb2ZEVjZzRnRxUEFCNmRaZkNtdW9CTGtmaWs3YWtGWHE0QzlnOTNnM0Zvd0dHaDdkNWhRUHE2a0FvcC9qajUrQ21ma0xjNE52V0JnPT0K"
     },
     "linux-x86_64-appimage": {
-      "url": "https://github.com/Jevzo/ogcloud/releases/download/v2.0.0-alpha.14/ogcloud-desktop-2.0.0-alpha.14-linux-x64.AppImage",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTUHh5cERKdzJrc3NmU3p4NldGTnlwelppRGJvYVg4MGgxaXZoaGxDWG1PZksveXE0eE5Tbm1iVHhjU1dFV0hwVjhkRzM0TjF6OWtNVVJoWnpIYnFYamdjM1Z4Z3MrUlFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4Mzg4OTM4CWZpbGU6b2djbG91ZC1kZXNrdG9wLTIuMC4wLWFscGhhLjE0LWxpbnV4LXg2NC5BcHBJbWFnZQl2ZXJzaW9uOjIuMC4wLWFscGhhLjE0ClRMNThWcGNVRGdSdXVSUDFnMm5XVFNzcDljVGlXRWhoRUZraXp4OU94YVNtSU5vZnFlanB6bkJaSGh3NVNmRXNpRUJLdTlwOHBPdExTdFRMbGxaQ0N3PT0K"
+      "url": "https://github.com/Jevzo/ogcloud/releases/download/v2.0.0-alpha.15/ogcloud-desktop-2.0.0-alpha.15-linux-x64.AppImage",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTUHh5cERKdzJrc2xuM25URTVkQTg5ZkZ0Q25salZJeitiSTZYZkhoZUNpNklCaDRTWElSNmxvV3FnWHFEcE1DZEpkVlZ0VURaRlh0TFhUTXVhNmlZWnVPQmoxNVh3YXdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDE5NjU5CWZpbGU6b2djbG91ZC1kZXNrdG9wLTIuMC4wLWFscGhhLjE1LWxpbnV4LXg2NC5BcHBJbWFnZQl2ZXJzaW9uOjIuMC4wLWFscGhhLjE1CmJpb2hlV1ptZmY4Qy8zTDY0cWsxQTNhUzV2YmxaYWx5LzFSYkx1NzY3ZHBXQVpjMG82aUNud0RJQ0lRNnBkNmthdWVLZTQ1QzZWM1NVL0c5WVNFSkNBPT0K"
     },
     "linux-x86_64-deb": {
-      "url": "https://github.com/Jevzo/ogcloud/releases/download/v2.0.0-alpha.14/ogcloud-desktop-2.0.0-alpha.14-linux-x64.deb",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTUHh5cERKdzJrc3BSNEFzRkZBOHZkQXR5dFVNWlMyTHVCTGRUV2xMZm1TY0x0ZHMxZGtFcEQ1TGlXN0xYRnIzOG9uZzI3WE9EVm1YZXRxZDAxNHE3bXowazhOWHgwQkFJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4Mzg4OTM5CWZpbGU6b2djbG91ZC1kZXNrdG9wLTIuMC4wLWFscGhhLjE0LWxpbnV4LXg2NC5kZWIJdmVyc2lvbjoyLjAuMC1hbHBoYS4xNAp0RU15STN4Q0dCdXBZUXpNVUNPZDBBczVpUkhlZkgvY0RrTmdXTDlvUUUyQ2JtdHNkZDBaQVpKR2FTQXhVQ3VHU0hNQ2hZZHV5ZUxaRktoQUdCSXRBQT09Cg=="
+      "url": "https://github.com/Jevzo/ogcloud/releases/download/v2.0.0-alpha.15/ogcloud-desktop-2.0.0-alpha.15-linux-x64.deb",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTUHh5cERKdzJrc3ZQL1pHL05tdGxkTHBUcWM3RTc2SDBvektOYVNnUThROVRiNStxRk1zbGkxMVdtcGFFblJPaEd2K2JDcHFRQ0dxaE8rdW9URlBqak1XUVpQU2x3VXdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDE5NjU5CWZpbGU6b2djbG91ZC1kZXNrdG9wLTIuMC4wLWFscGhhLjE1LWxpbnV4LXg2NC5kZWIJdmVyc2lvbjoyLjAuMC1hbHBoYS4xNQpZcncvYUp4Umd0OVdpWHo0M0pqdGFLR01SSjRNNFVLY3JZZnczbkVoVDdiY0c0cFg5QzNzemZmQm1nNTEwRzdIa1dZUXRUR1pzdmNMT1haaGpqMmJDUT09Cg=="
     },
     "linux-x86_64-rpm": {
-      "url": "https://github.com/Jevzo/ogcloud/releases/download/v2.0.0-alpha.14/ogcloud-desktop-2.0.0-alpha.14-linux-x64.rpm",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTUHh5cERKdzJrc213SlVLVWlZUThkNUpLS0RyV1BaL2tCL3dUN29NRnZMUVZielBKWjVKUUMxLzdkK1ptaFE2bGt2cUFEV0MwVVJYYWh0dFBDZXR1WXFtSmtMMzhOMVEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4Mzg4OTM5CWZpbGU6b2djbG91ZC1kZXNrdG9wLTIuMC4wLWFscGhhLjE0LWxpbnV4LXg2NC5ycG0JdmVyc2lvbjoyLjAuMC1hbHBoYS4xNApNY1o5cmZMOHc2TllQbmluenYxVVNUZkhkMFpIYTlLb1g2b0pFTE1ZdlE3TitPeER6UEhia1V3VW9RcE8zZ2N1YS9rRUxlMEtyZzYrTmlKM09xZlVCUT09Cg=="
+      "url": "https://github.com/Jevzo/ogcloud/releases/download/v2.0.0-alpha.15/ogcloud-desktop-2.0.0-alpha.15-linux-x64.rpm",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTUHh5cERKdzJrc2s3RGpRcnB2Vkoxc3E4ajR0Z3lMbGRSNXpsay9lUm5kRnVQLzVWUS83ajFnRE8rZExRaTlyVVJxZEYwcWhOUE9oeVJ3Z2wrUVFKa2ZqNGR2N0lEM0FZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDE5NjU5CWZpbGU6b2djbG91ZC1kZXNrdG9wLTIuMC4wLWFscGhhLjE1LWxpbnV4LXg2NC5ycG0JdmVyc2lvbjoyLjAuMC1hbHBoYS4xNQo2MEhwaXp6L21XcFN2TWxweis2U3lLNWpoeXhVaVZpWFJLQU9sSC92cFMzc01lWHVQclBTbERqd0lVOHh6WHJycmU2Z1dBRGJGWURyc1h5UDJxWU5CUT09Cg=="
     },
     "windows-aarch64": {
-      "url": "https://github.com/Jevzo/ogcloud/releases/download/v2.0.0-alpha.14/ogcloud-desktop-2.0.0-alpha.14-windows-arm64.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTUHh5cERKdzJrc204b0tNQXVRSWZCYkxiaFRTRjlPMlA2WmdhNG4zWHJhWTh5Uno1amU3SlkrZDR3ZFlhS0E3Qy9DRDkyVkFDSmMvLzYrWUJWVlhXR2p3VDFLaW45NGdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4Mzg4OTQwCWZpbGU6b2djbG91ZC1kZXNrdG9wLTIuMC4wLWFscGhhLjE0LXdpbmRvd3MtYXJtNjQuZXhlCXZlcnNpb246Mi4wLjAtYWxwaGEuMTQKKzFiOGZlTm9MVFoycWR3QktraENNRkNEbnFUdXE5VnBBWDdZT2JvRWFFbDB5ajMweS9ybWM3cGxGSGZQcU9YZHdNUVZIdGxWOGxHRHNVMWdOYnMvRFE9PQo="
+      "url": "https://github.com/Jevzo/ogcloud/releases/download/v2.0.0-alpha.15/ogcloud-desktop-2.0.0-alpha.15-windows-arm64.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTUHh5cERKdzJrc2dMMUZGL0o4VGN5cmVIUVJla3VWV2lpbUdwOVEvbDhXYVJ0WWRpNDQvQjQvQTV3U3dKaTAzM3lxZ3laVE96OHVpOUxLdTNSdVV2ZnBQSjVTTm9SeXdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDE5NjYwCWZpbGU6b2djbG91ZC1kZXNrdG9wLTIuMC4wLWFscGhhLjE1LXdpbmRvd3MtYXJtNjQuZXhlCXZlcnNpb246Mi4wLjAtYWxwaGEuMTUKTGhPTXUxM1EzTnpFaC8vd2FWemxIdW9YelhMUnRqQXhjNVhYL2tCVHVYZUE0UmEyci8ySmJKbU4zVkVjZmFkNlo5Q2FRL2pwUE4yOUtveHczTTZOQVE9PQo="
     },
     "windows-x86_64": {
-      "url": "https://github.com/Jevzo/ogcloud/releases/download/v2.0.0-alpha.14/ogcloud-desktop-2.0.0-alpha.14-windows-x64.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTUHh5cERKdzJrc294QkxFajRCYUxWclVBZGwza0ZXcUR1ZnoxUWV5WjFpbmZlYlkyQlltbXVyNml0bjU2UGJJcXZtQlYvK3g4QmhYdlNZTmJObVVCcGlBR3dSUVZDNlFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4Mzg4OTQwCWZpbGU6b2djbG91ZC1kZXNrdG9wLTIuMC4wLWFscGhhLjE0LXdpbmRvd3MteDY0LmV4ZQl2ZXJzaW9uOjIuMC4wLWFscGhhLjE0ClFSSWxsMGdkdFpNQ3lwdUVETE5EamRxb0MzampTV3dpT2tZQy9peXRlZkJrMTV4QmQ0N3ZRQTlTSFJlS1JsUTBicGZyTnhXQUE1UFBRS0Z1eHgzekJ3PT0K"
+      "url": "https://github.com/Jevzo/ogcloud/releases/download/v2.0.0-alpha.15/ogcloud-desktop-2.0.0-alpha.15-windows-x64.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTUHh5cERKdzJrc25oeTNSMWFuU1JLKzNBbW14clZ0TDZJaUpydDRpeFBQbXh6QkoxVFdFSThCdXdVdjRqdWJheUkwYkwxY1NvbG1PU0RiUFdnT3g0b2VVcld2Ym56QUFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDE5NjYwCWZpbGU6b2djbG91ZC1kZXNrdG9wLTIuMC4wLWFscGhhLjE1LXdpbmRvd3MteDY0LmV4ZQl2ZXJzaW9uOjIuMC4wLWFscGhhLjE1Cnc2K1QwUHRvSXpkRHFvUnd2eW4reFc5WTdVUWl3akRacE96Ulp4SjJBMUhYRjJ6QzlyM1lMWTNLRkVzSENIa1I4U09Icnp4dGRCb3dKYkZPVGxrekF3PT0K"
     }
   }
 }
