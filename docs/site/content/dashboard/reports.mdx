@@ -16,7 +16,7 @@ lists what somebody can be reported for: click a line, or type the rest of it. N
 at once, and whoever reported hears how it ended, without details, right away or when they join the next time.
 
 A player can be reported while they are online and for an hour after. Everybody may send 3 reports in 10 minutes, and the same one
-about the same player only once. To change these numbers, set `moderation.reports` in your
+about the same player only once while their case is open. To change these numbers, set `moderation.reports` in your
 [values](/install/server/#changing-a-setting-later).
 
 **Moderation settings › Texts and reports** holds the reasons, one a line. A new network starts with six. Without any there is no
@@ -45,17 +45,19 @@ One moderator at a time works on a case:
 You can **give back** a case or **hand it on**. It is free again by itself once its moderator was neither in game nor at the
 dashboard for 15 minutes.
 
-A case about yourself you never see, as long as your [Minecraft account is linked](/dashboard/users/#your-own-account).
+A case about yourself you never see, as long as your [Minecraft account is linked](/dashboard/users/#your-own-account): that is how
+OgCloud knows it is you. Whoever removes their link stands under [Activity](/dashboard/users/#who-did-what).
 
 ## In game
 
 Whoever has `ogcloud.mod.reports` reads every report in the chat, with a click to take it.
 
-The [commands](/dashboard/commands/#reports) take, give back, hand on and close a case, and `/ogcloud reports` lists those that wait.
+The [commands](/dashboard/commands/#reports) take, give back, hand on and close a case, and `/ogcloud reports` lists all that are open,
+yours first.
 `/ogcloud reports notify false` keeps new reports out of your chat.
 
 To punish, use [`/ogcloud punish`](/dashboard/punishments/#in-game) while the case is yours. Comments and the chat before the report are in the
-dashboard only.
+dashboard only. `/ogcloud history` shows what a player was reported and punished for before.
 
 If your Minecraft account is linked, you are the same person in both: take a case in game and go on with it in the dashboard.
 
@@ -63,15 +65,15 @@ If your Minecraft account is linked, you are the same person in both: take a cas
 
 OgCloud remembers what players write for 15 minutes, then forgets it. A report saves a copy with its case:
 
-- the chat of the servers the reported player was or wrote on,
+- the chat of the server the reported player was on, and of those they wrote on,
 - the private messages between them and whoever reported. Nobody else's.
 
-It reads Minecraft's commands for private messages and the usual ones of plugins, such as `/msg`, `/pm` and `/r`. What a muted player tries to write
-is not in it. While there are no reasons to report for, OgCloud reads no chat at all.
+It reads Minecraft's commands for private messages and the usual ones of plugins, such as `/msg`, `/pm` and `/r`, and also `/me` and
+`/teammsg`. What a muted player tries to write is not in it. While there are no reasons to report for, OgCloud reads no chat at all.
 
 Cases stay until somebody deletes them. Tell your players about it: [Data about people](/run/privacy/) lists what is stored.
 
 ## Who may do what
 
 In the dashboard, moderators work on cases. Admins and owners can also take over a case from somebody, and delete one with
-everything in it.
+everything in it. Viewers read all of it, private messages included, so give a [role](/dashboard/users/) of your own to those who should not.

@@ -62,7 +62,7 @@ Needs `ogcloud.mod.reports`. [What a case is](/dashboard/reports/#cases)
 
 | Command | What it does |
 | --- | --- |
-| `/ogcloud reports` | Lists the cases that wait, yours first |
+| `/ogcloud reports` | Lists the open cases and who works on them, yours first |
 | `/ogcloud reports take <case>` | Takes one |
 | `/ogcloud reports release <case>` | Gives it back |
 | `/ogcloud reports assign <case> <moderator>` | Hands it on to somebody who is online |
@@ -80,7 +80,7 @@ Each needs [its own permission](#permissions).
 | `/ogcloud punish <player> mute <length> <reason>`, `ban` | The same for a reason and a length of your own |
 | `/ogcloud punish <player> kick <reason>` | Disconnects them |
 | `/ogcloud lift <player> <mute\|ban>` | Ends it early |
-| `/ogcloud history <player>` | Their last punishments, and the notes about them |
+| `/ogcloud history <player>` | Their last punishments and cases, and the notes about them |
 
 ## Console
 
@@ -150,7 +150,7 @@ All of OgCloud's own, to give to a [rank](/dashboard/players/#ranks):
 | `ogcloud.mod.mute`, `.kick`, `.ban` | [`/ogcloud punish`](#mute-kick-and-ban) with that kind, by a template |
 | `ogcloud.mod.custom` | A reason and a length of one's own, for the kinds above |
 | `ogcloud.mod.lift` | `/ogcloud lift`: ending mutes and bans early |
-| `ogcloud.mod.history` | `/ogcloud history`: seeing a player's punishments and notes |
+| `ogcloud.mod.history` | `/ogcloud history`: seeing a player's punishments, cases and notes |
 | `ogcloud.mod.protected` | Nobody can punish this player |
 | `ogcloud.mod.override` | Punishing protected players too |
 | `ogcloud.maintenance.bypass` | Joining and staying while a group or the network is in maintenance |
