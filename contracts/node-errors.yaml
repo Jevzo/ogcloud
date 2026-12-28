@@ -39,6 +39,9 @@ constants:
   - name: unknownPunishment
     value: unknown_punishment
     doc: There is no punishment template of that name.
+  - name: alreadyPunished
+    value: already_punished
+    doc: A punishment by the same template still runs for the player, so this would be for the same offence.
   - name: nothingToLift
     value: nothing_to_lift
     doc: No mute or ban of the player runs.

@@ -9,7 +9,6 @@ import io.ogwars.cloud.controller.readmodel.writeProfile
 import io.ogwars.cloud.domain.permission.PermissionGroup
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.player.Player
-import io.ogwars.cloud.domain.punishment.Punishment
 import io.ogwars.cloud.domain.punishment.PunishmentKind
 import io.ogwars.cloud.domain.punishment.inForce
 import io.ogwars.cloud.domain.session.PlayerSession
@@ -26,8 +25,8 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * Decides a login on the controller, so the proxy waits for one answer instead of polling (v1): it records the
- * player, refuses a banned one, resolves their rank and writes the session. A reconnect replaces the session; the old proxy's late
+ * Decides a login on the controller, so the proxy waits for one answer instead of polling (v1): it refuses a banned
+ * player, records any other, resolves their rank and writes the session. A reconnect replaces the session; the old proxy's late
  * disconnect then no longer matches it (D-0069), and a player still connected there is disconnected (D-0325).
  */
 @Component
@@ -46,16 +45,17 @@ class LoginResolver(
         proxyId: UUID,
     ): ResolveLoginResponse {
         val now = clock.instant()
-        val settings = network.load().value
-        val (player, group) = rank(playerUuid, name, now)
-        val running = punishments.running(playerUuid, now)
-        running.inForce(PunishmentKind.BAN, now)?.let { ban ->
+        punishments.running(playerUuid, now).inForce(PunishmentKind.BAN, now)?.let { ban ->
+            // Their name may have changed; but whoever was erased is stored again only once they are let in (D-0365).
+            if (ban.playerName != null) rank(playerUuid, name, now)
             return ResolveLoginResponse
                 .newBuilder()
                 .setAllowed(false)
                 .setBan(ban.toProto())
                 .build()
         }
+        val settings = network.load().value
+        val (player, group) = rank(playerUuid, name, now)
         // With the permission system off, the proxy asks its own permission plugin for the bypass (ProxyRuntime.login).
         if (settings.maintenance && settings.permissionSystemEnabled &&
             !group.grants(PermissionNodes.MAINTENANCE_BYPASS)
@@ -71,7 +71,7 @@ class LoginResolver(
         return ResolveLoginResponse
             .newBuilder()
             .setAllowed(true)
-            .setProfile(writeProfile(player, group, running, now))
+            .setProfile(writeProfile(player, group, now))
             .build()
     }
 
@@ -92,7 +92,7 @@ class LoginResolver(
         val session =
             PlayerSession(playerUuid, player.name, proxyId, serverId, group.id, player.rankVersion, connectedAt)
         if (!sessions.createIfAbsent(session)) return false
-        writeProfile(player, group, punishments.running(playerUuid, now), now)
+        writeProfile(player, group, now)
         return true
     }
 
@@ -126,10 +126,11 @@ class LoginResolver(
     private fun writeProfile(
         player: Player,
         group: PermissionGroup,
-        running: List<Punishment>,
         now: Instant,
     ): PlayerProfile {
         val ranked = player.copy(rank = player.rank.copy(groupId = group.id))
+        // Read after the player, or a mute that comes between the two would be missing under the version it raised.
+        val running = punishments.running(player.uuid, now)
         val read = ReadModelMessages.playerProfile(ranked, running, now)
         // Rank, mute and ban may change between this login's read and its session. Whoever changes one writes the profile
         // before looking for a session, so either they find this one, or their newer profile stands and counts here.

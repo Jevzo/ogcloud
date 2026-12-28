@@ -17,6 +17,7 @@ import io.ogwars.cloud.api.logs.toView
 import io.ogwars.cloud.api.punishments.PunishmentView
 import io.ogwars.cloud.api.punishments.toView
 import io.ogwars.cloud.domain.audit.Actor
+import io.ogwars.cloud.domain.audit.ActorType
 import io.ogwars.cloud.domain.privacy.Pseudonymizer
 import io.ogwars.cloud.domain.punishment.PunishmentFilter
 import io.ogwars.cloud.domain.store.AuditLogStore
@@ -35,10 +36,13 @@ import java.time.Clock
 import java.util.UUID
 
 data class PlayerExport(
-    val player: PlayerView,
+    /** Null once they were erased, which a running mute or ban outlives (D-0365). */
+    val player: PlayerView?,
     val linkedUserId: UUID?,
     /** Every mute, kick and ban they got, the newest first. */
     val punishments: List<PunishmentView>,
+    /** Those of others that they gave or lifted. */
+    val punishmentsGiven: List<PunishmentView>,
     val auditEntries: List<AuditEntryView>,
 )
 
@@ -47,6 +51,8 @@ data class UserExport(
     val totpEnabled: Boolean,
     val passkeys: List<PasskeyView>,
     val logins: List<ActiveLogin>,
+    /** Those that they gave or lifted. */
+    val punishmentsGiven: List<PunishmentView>,
     val auditEntries: List<AuditEntryView>,
 )
 
@@ -77,23 +83,31 @@ class Privacy(
         actor: Actor,
         uuid: UUID,
     ): PlayerExport {
-        val player = players.find(uuid) ?: throw NoSuchElementException("Nothing is stored about player $uuid")
+        val player = players.find(uuid)
+        val punished = punishments(PunishmentFilter(playerUuid = uuid))
+        if (player == null && punished.isEmpty()) {
+            throw NoSuchElementException("Nothing is stored about player $uuid")
+        }
         val export =
             PlayerExport(
-                player.toView(sessions.get(uuid)?.value),
+                player?.toView(sessions.get(uuid)?.value),
                 users.findByLinkedPlayer(uuid)?.value?.id,
-                punishmentsOf(uuid),
-                audit.about(uuid.toString(), setOf(player.name)).map { it.toView() },
+                punished,
+                givenBy(ActorType.PLAYER, uuid),
+                audit.about(uuid.toString(), setOfNotNull(player?.name)).map { it.toView() },
             )
         trail.record(actor, "GET $PRIVACY$PLAYER", TARGET_TYPE, uuid.toString())
         return export
     }
 
-    private fun punishmentsOf(uuid: UUID): List<PunishmentView> {
+    private fun givenBy(
+        type: ActorType,
+        id: UUID,
+    ) = punishments(PunishmentFilter(moderator = Actor(type, id.toString())))
+
+    private fun punishments(filter: PunishmentFilter): List<PunishmentView> {
         val now = clock.instant()
-        return punishments
-            .list(PunishmentFilter(playerUuid = uuid), now, before = null, limit = Int.MAX_VALUE)
-            .map { it.toView(now) }
+        return punishments.list(filter, now, before = null, limit = Int.MAX_VALUE).map { it.toView(now) }
     }
 
     /**
@@ -109,8 +123,9 @@ class Privacy(
         val names = setOfNotNull(players.find(uuid)?.name)
         val stored =
             transactions.execute {
-                val punished = punishments.erase(uuid, clock.instant())
-                val deleted = players.delete(uuid) || punished > 0
+                // First, since it waits for whoever punishes them right now, which has to be found next.
+                val known = players.delete(uuid)
+                val deleted = punishments.erase(uuid, clock.instant()) > 0 || known
                 val pseudonymised = pseudonyms.pseudonymise(uuid.toString(), pseudonym, names)
                 (deleted || pseudonymised > 0).also {
                     if (it) recordErasure(actor, "POST $PRIVACY$PLAYER$ERASURE", uuid.toString(), pseudonym)
@@ -132,6 +147,7 @@ class Privacy(
                 totp.isEnrolled(id),
                 passkeys.list(id).map(PasskeyView::of),
                 logins.stored(id),
+                givenBy(ActorType.USER, id),
                 audit.about(id.toString(), user.value.names()).map { it.toView() },
             )
         trail.record(actor, "GET $PRIVACY$USER", TARGET_TYPE, id.toString())

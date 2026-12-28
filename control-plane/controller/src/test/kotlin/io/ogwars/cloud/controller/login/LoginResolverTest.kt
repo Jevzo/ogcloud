@@ -128,6 +128,19 @@ class LoginResolverTest {
     }
 
     @Test
+    fun `an erased player is not stored again while they are banned`() {
+        players.recordSeen(player, "Steve", f.clock.instant(), PlayerRank(player, "default", null))
+        punish(PunishmentKind.BAN, null)
+        resolver.resolve(player, "Steven", proxyA).allowed shouldBe false
+        players.find(player)?.name shouldBe "Steven"
+        players.delete(player)
+
+        resolver.resolve(player, "Steven", proxyA).allowed shouldBe false
+
+        players.find(player) shouldBe null
+    }
+
+    @Test
     fun `a muted player gets in, and their server knows`() {
         players.recordSeen(player, "Steve", f.clock.instant(), PlayerRank(player, "default", null))
         punish(PunishmentKind.MUTE, null)

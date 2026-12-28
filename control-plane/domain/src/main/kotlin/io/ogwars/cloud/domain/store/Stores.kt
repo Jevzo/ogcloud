@@ -283,8 +283,8 @@ interface PunishmentTemplateStore {
 interface PunishmentStore {
     /**
      * Punishes a player for what [sentence] makes of their earlier punishments by [templateId] that nobody lifted, and
-     * returns it. One whose [id] is there already stays as it is, as when an in-game order is delivered again. Throws
-     * [NoSuchElementException] for a player who was never seen.
+     * returns it; what [sentence] throws refuses it. One whose [id] is there already stays as it is, as when an in-game
+     * order is delivered again. Throws [NoSuchElementException] for a player who was never seen.
      */
     fun add(
         id: UUID,
@@ -292,7 +292,7 @@ interface PunishmentStore {
         by: Moderator,
         at: Instant,
         templateId: UUID?,
-        sentence: (earlier: Int) -> Sentence,
+        sentence: (earlier: List<Punishment>) -> Sentence,
     ): Punishment
 
     fun find(id: UUID): Punishment?
@@ -303,7 +303,10 @@ interface PunishmentStore {
         now: Instant,
     ): List<Punishment>
 
-    /** Ends every running one of [kind] at once; returns how many. */
+    /**
+     * Ends every one of [kind] that ran at [at] already; returns how many. The same call again counts those it ended
+     * before, so an in-game order that is delivered twice, or late, ends nothing newer.
+     */
     fun lift(
         playerUuid: UUID,
         kind: PunishmentKind,

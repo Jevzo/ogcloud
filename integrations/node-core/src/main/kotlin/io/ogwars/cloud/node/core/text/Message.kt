@@ -33,6 +33,7 @@ enum class Message(
     ERROR_PLAYER_OFFLINE("error.player-offline"),
     ERROR_PLAYER_PROTECTED("error.player-protected"),
     ERROR_UNKNOWN_PUNISHMENT("error.unknown-punishment"),
+    ERROR_ALREADY_PUNISHED("error.already-punished"),
     ERROR_NOTHING_TO_LIFT("error.nothing-to-lift"),
     ERROR_UNAVAILABLE("error.unavailable"),
     ERROR_INVALID("error.invalid"),

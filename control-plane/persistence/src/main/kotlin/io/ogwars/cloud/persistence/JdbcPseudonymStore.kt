@@ -11,6 +11,9 @@ internal const val HOLDS_A_TERM =
     "exists (select 1 from jsonb_each_text(metadata) held, unnest(array[:terms]::text[]) term " +
         "where position(lower(term) in lower(held.value)) > 0)"
 
+private const val REASON_HOLDS_A_TERM =
+    "exists (select 1 from unnest(array[:terms]::text[]) term where position(lower(term) in lower(reason)) > 0)"
+
 /** Audit entries, job and template authors and whoever punished somebody are the records that name people (D-0049). */
 @Repository
 class JdbcPseudonymStore(
@@ -27,6 +30,7 @@ class JdbcPseudonymStore(
                 "${it.name.lowercase()}:$identifier" to
                     "${it.name.lowercase()}:$pseudonym"
             }
+        val person = Mentions(identifier, names)
         var changed =
             update(
                 "update audit_log set actor_id = :pseudonym where actor_type in ($PERSONS) and actor_id = :id",
@@ -34,7 +38,8 @@ class JdbcPseudonymStore(
                 pseudonym,
             ) +
                 update("update audit_log set target_id = :pseudonym where target_id = :id", identifier, pseudonym) +
-                replaceMentions(Mentions(identifier, names), pseudonym)
+                replaceMentions(person, pseudonym) +
+                replaceInReasons(person, pseudonym)
         actors.forEach { (actor, replacement) ->
             changed += update("update jobs set created_by = :pseudonym where created_by = :id", actor, replacement)
             changed +=
@@ -77,6 +82,25 @@ class JdbcPseudonymStore(
                     .update()
             }
 
+    /** What moderators wrote themselves stays with other players' punishments, so it must not name this one. */
+    private fun replaceInReasons(
+        person: Mentions,
+        pseudonym: String,
+    ): Int =
+        jdbc
+            .sql("select id, reason from punishments where $REASON_HOLDS_A_TERM")
+            .param("terms", person.terms)
+            .query { rs, _ -> rs.uuid("id") to mapOf(REASON to rs.getString("reason")) }
+            .list()
+            .filter { (_, held) -> person.areIn(held) }
+            .sumOf { (id, held) ->
+                jdbc
+                    .sql("update punishments set reason = :reason where id = :id")
+                    .param("id", id)
+                    .param("reason", person.replaceIn(held, pseudonym).getValue(REASON))
+                    .update()
+            }
+
     private fun update(
         sql: String,
         identifier: String,
@@ -87,5 +111,8 @@ class JdbcPseudonymStore(
         .param("pseudonym", pseudonym)
         .update()
 }
+
+/** As audit entries call it, among what people write themselves. */
+private const val REASON = "reason"
 
 internal val PERSONS = Actor.PERSON_TYPES.joinToString { "'${it.name}'" }

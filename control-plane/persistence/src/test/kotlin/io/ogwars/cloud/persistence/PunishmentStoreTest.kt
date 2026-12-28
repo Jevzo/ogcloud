@@ -134,7 +134,7 @@ class PunishmentStoreTest(
         val banned = punishments.add(nextId(), rita, alex, NOW, null) { ban(null) }
         punishments.shorten(banned.id, NOW.plusSeconds(60), NOW)
         punishments.lift(rita, PunishmentKind.BAN, alex, NOW)
-        punishments.lift(rita, PunishmentKind.BAN, alex, NOW) shouldBe 0
+        punishments.lift(rita, PunishmentKind.BAN, alex, NOW.plusSeconds(1)) shouldBe 0
 
         players.find(rita)?.rankVersion shouldBe 3
     }
@@ -150,6 +150,18 @@ class PunishmentStoreTest(
 
         punishments.running(rita, NOW) shouldContainExactly listOf(muted)
         punishments.find(long.id)?.lift shouldBe Lift(NOW, alex)
+    }
+
+    @Test
+    fun `a lift that is delivered again, or late, ends nothing newer`() {
+        punishments.add(nextId(), rita, alex, NOW, null) { ban(null) }
+        punishments.lift(rita, PunishmentKind.BAN, alex, NOW) shouldBe 1
+        val newer = punishments.add(nextId(), rita, alex, NOW.plusSeconds(1), null) { ban(null) }
+
+        punishments.lift(rita, PunishmentKind.BAN, alex, NOW) shouldBe 1
+
+        punishments.running(rita, NOW.plusSeconds(1)) shouldContainExactly listOf(newer)
+        players.find(rita)?.rankVersion shouldBe 3
     }
 
     @Test
@@ -178,6 +190,8 @@ class PunishmentStoreTest(
         list(PunishmentFilter(kind = PunishmentKind.BAN)) shouldContainExactly listOf(banned, over)
         list(PunishmentFilter(running = true)) shouldContainExactly listOf(banned, muted)
         list(PunishmentFilter(running = false)) shouldContainExactly listOf(over, kicked)
+        list(PunishmentFilter(moderator = alex.actor)) shouldContainExactly listOf(banned, muted, over, kicked)
+        list(PunishmentFilter(moderator = alex.actor.copy(id = "somebody else"))).shouldBeEmpty()
         punishments.list(PunishmentFilter(), NOW, before = muted.id, limit = 1) shouldContainExactly listOf(over)
     }
 
@@ -212,11 +226,23 @@ class PunishmentStoreTest(
         listOf(stored?.lift) shouldContain Lift(NOW, nobody)
     }
 
+    @Test
+    fun `an erased player is no longer named by what somebody else was punished for`() {
+        val muted =
+            punishments.add(nextId(), rita, alex, NOW, null) {
+                Sentence(PunishmentKind.MUTE, "Insulted steve, not Steven", null)
+            }
+
+        pseudonyms.pseudonymise(UUID.randomUUID().toString(), "erased-2", setOf("Steve")) shouldBe 1
+
+        punishments.find(muted.id)?.reason shouldBe "Insulted erased-2, not Steven"
+    }
+
     private fun list(filter: PunishmentFilter) = punishments.list(filter, NOW, before = null, limit = 10)
 
     private fun due(at: Instant): Int = retention.deleteOlderThan(RetentionKind.ERASED_PUNISHMENT, at, limit = 10)
 
-    private fun byTemplate() = punishments.add(nextId(), rita, alex, NOW, flood.id) { flood.sentence(it) }
+    private fun byTemplate() = punishments.add(nextId(), rita, alex, NOW, flood.id) { flood.sentence(it.size) }
 
     private fun ban(duration: Duration?) = Sentence(PunishmentKind.BAN, "Cheating", duration)
 

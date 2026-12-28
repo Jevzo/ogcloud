@@ -8,18 +8,21 @@ import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.Cursors
 import io.ogwars.cloud.api.web.Page
 import io.ogwars.cloud.api.web.Requires
+import io.ogwars.cloud.domain.privacy.Pseudonymizer
 import io.ogwars.cloud.domain.punishment.MAX_REASON
 import io.ogwars.cloud.domain.punishment.Moderator
 import io.ogwars.cloud.domain.punishment.Punishment
 import io.ogwars.cloud.domain.punishment.PunishmentFilter
 import io.ogwars.cloud.domain.punishment.PunishmentKind
 import io.ogwars.cloud.domain.punishment.Sentence
+import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.user.ApiPermission
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.http.HttpStatus
+import org.springframework.stereotype.Component
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -117,7 +120,25 @@ const val PLAYER_PUNISHMENTS_PATH = "$PLAYERS_PATH/{uuid}/punishments"
 /** Of what somebody got, for the audit log. */
 fun Punishment.auditDetails(): Map<String, String> {
     val end = if (kind == PunishmentKind.KICK) emptyMap() else mapOf("endsAt" to (endsAt?.toString() ?: "never"))
-    return mapOf("number" to "#$number", "kind" to kind.name, "reason" to reason) + end
+    // Without its number: a running ban outlives its player's erasure and would tell whom a pseudonym stands for.
+    return mapOf("kind" to kind.name, "reason" to reason) + end
+}
+
+/** Names a punished player in the audit log as their erasure did, if there was one: a running ban outlives it (D-0365). */
+@Component
+class PunishedInAudit(
+    private val players: PlayerStore,
+    private val pseudonymizer: Pseudonymizer,
+    private val notes: AuditNotes,
+) {
+    fun note(
+        playerUuid: UUID,
+        details: Map<String, String>,
+    ) {
+        val id = playerUuid.toString()
+        notes.target(if (players.find(playerUuid) == null) pseudonymizer.pseudonym(id) else id, "players")
+        notes.details(details)
+    }
 }
 
 @Tag(name = ApiArea.MODERATION)
@@ -130,6 +151,7 @@ class PlayerPunishmentController(
     private val moderators: ActingModerators,
     private val actors: CurrentActor,
     private val notes: AuditNotes,
+    private val punished: PunishedInAudit,
     private val clock: Clock,
 ) {
     @Operation(
@@ -167,9 +189,8 @@ class PlayerPunishmentController(
         @PathVariable uuid: UUID,
         @RequestBody request: LiftRequest,
     ) {
-        val (player) = players.get(uuid)
-        punishments.lift(moderators.caller(actors.current()), player, request.kind)
-        notes.details(mapOf("kind" to request.kind.name))
+        punishments.lift(moderators.caller(actors.current()), uuid, request.kind)
+        punished.note(uuid, mapOf("kind" to request.kind.name))
     }
 }
 
@@ -182,7 +203,7 @@ class PunishmentController(
     private val punishments: Punishments,
     private val moderators: ActingModerators,
     private val actors: CurrentActor,
-    private val notes: AuditNotes,
+    private val punished: PunishedInAudit,
     private val clock: Clock,
 ) {
     @Operation(summary = "List the punishments", description = "The newest first.")
@@ -217,8 +238,7 @@ class PunishmentController(
         @RequestBody request: ShortenRequest,
     ): PunishmentView {
         val shorter = punishments.shorten(moderators.caller(actors.current()), id, request.endsAt)
-        notes.target(shorter.playerUuid, "players")
-        notes.details(shorter.auditDetails())
+        punished.note(shorter.playerUuid, shorter.auditDetails())
         return shorter.toView(clock.instant())
     }
 }

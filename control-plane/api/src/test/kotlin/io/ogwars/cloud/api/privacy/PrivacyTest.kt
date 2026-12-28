@@ -123,6 +123,9 @@ class PrivacyTest(
         val ban =
             punishments.add(UUID.randomUUID(), banned, by, T0, null) { Sentence(PunishmentKind.BAN, "Cheats", null) }
 
+        val given = oauth.json(oauth.call("GET", "$PLAYERS/$moderator", owner))["punishmentsGiven"] as List<*>
+        given.map { (it as Map<*, *>)["id"] } shouldContain ban.id.toString()
+
         for (uuid in listOf(banned, moderator)) {
             oauth.call("POST", "$PLAYERS/$uuid/erasure", owner).statusCode() shouldBe NO_CONTENT
         }
@@ -133,6 +136,15 @@ class PrivacyTest(
         left.issuedBy shouldBe
             Moderator(Actor(ActorType.PLAYER, pseudonymizer.pseudonym(moderator.toString())), null)
         traces(moderator) shouldBe 0
+
+        val export = oauth.json(oauth.call("GET", "$PLAYERS/$banned", owner))
+        export["player"] shouldBe null
+        (export["punishments"] as List<*>).map { (it as Map<*, *>)["id"] } shouldBe listOf(ban.id.toString())
+        val lift = "/api/v1/players/$banned/punishments/lift"
+        oauth.call("POST", lift, owner, mapOf("kind" to "BAN")).statusCode() shouldBe NO_CONTENT
+        punishments.running(banned, Instant.now()).shouldBeEmpty()
+        audit.about(pseudonymizer.pseudonym(banned.toString())).map { it.action } shouldContain
+            "POST /api/v1/players/{uuid}/punishments/lift"
     }
 
     @Test

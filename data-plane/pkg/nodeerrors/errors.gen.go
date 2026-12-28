@@ -26,6 +26,8 @@ const (
 	PlayerProtected = "player_protected"
 	// UnknownPunishment There is no punishment template of that name.
 	UnknownPunishment = "unknown_punishment"
+	// AlreadyPunished A punishment by the same template still runs for the player, so this would be for the same offence.
+	AlreadyPunished = "already_punished"
 	// NothingToLift No mute or ban of the player runs.
 	NothingToLift = "nothing_to_lift"
 )

@@ -27,10 +27,10 @@ class InMemoryPunishmentStore(
         by: Moderator,
         at: Instant,
         templateId: UUID?,
-        sentence: (earlier: Int) -> Sentence,
+        sentence: (earlier: List<Punishment>) -> Sentence,
     ): Punishment {
         val player = players.find(playerUuid) ?: throw NoSuchElementException()
-        val ordered = sentence(punishments.values.count { it.template?.templateId == templateId && it.lift == null })
+        val ordered = sentence(punishments.values.filter { it.template?.templateId == templateId && it.lift == null })
         return save(
             Punishment(
                 id,
@@ -60,7 +60,9 @@ class InMemoryPunishmentStore(
     override fun running(
         playerUuid: UUID,
         now: Instant,
-    ) = punishments.values.filter { it.playerUuid == playerUuid && it.isRunning(now) }
+    ) = punishments.values
+        .filter { it.playerUuid == playerUuid && it.isRunning(now) }
+        .map { it.copy(playerName = players.find(playerUuid)?.name) }
 
     override fun lift(
         playerUuid: UUID,

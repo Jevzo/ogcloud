@@ -25,6 +25,8 @@ object NodeErrors {
     const val PLAYER_PROTECTED = "player_protected"
     /** There is no punishment template of that name. */
     const val UNKNOWN_PUNISHMENT = "unknown_punishment"
+    /** A punishment by the same template still runs for the player, so this would be for the same offence. */
+    const val ALREADY_PUNISHED = "already_punished"
     /** No mute or ban of the player runs. */
     const val NOTHING_TO_LIFT = "nothing_to_lift"
 }

@@ -35,6 +35,10 @@ data class AuditEntry(
                 "maintenanceKickMessage",
                 "tablistHeader",
                 "tablistFooter",
+                "message",
+                "muteMessage",
+                "banMessage",
+                "permanentText",
             )
     }
 }

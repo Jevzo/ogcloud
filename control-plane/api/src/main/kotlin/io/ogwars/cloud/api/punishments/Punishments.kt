@@ -87,6 +87,8 @@ class Punishments(
         order: Order,
         id: UUID,
     ): Punishment {
+        // Delivered again: whoever was kicked is offline, or back and kicked only once.
+        punishments.find(id)?.let { return it }
         if (sessions.get(player.uuid) == null) {
             throw refused(HttpStatus.CONFLICT, NodeErrors.PLAYER_OFFLINE, "${player.name} is not online")
         }
@@ -104,23 +106,25 @@ class Punishments(
         player: Player,
         order: Order,
         id: UUID,
-    ): Punishment =
-        when (order) {
+    ): Punishment {
+        val now = clock.instant()
+        return when (order) {
             is Order.ByTemplate -> {
-                punishments.add(
-                    id,
-                    player.uuid,
-                    moderator.who,
-                    clock.instant(),
-                    order.template.id,
-                    order.template::sentence,
-                )
+                punishments.add(id, player.uuid, moderator.who, now, order.template.id) { earlier ->
+                    // Two moderators saw the same offence, which must not cost the player the next step.
+                    if (earlier.any { it.isRunning(now) }) {
+                        val message = "'${order.template.name}' still runs for ${player.name}"
+                        throw refused(HttpStatus.CONFLICT, NodeErrors.ALREADY_PUNISHED, message)
+                    }
+                    order.template.sentence(earlier.size)
+                }
             }
 
             is Order.Custom -> {
-                punishments.add(id, player.uuid, moderator.who, clock.instant(), null) { order.sentence }
+                punishments.add(id, player.uuid, moderator.who, now, null) { order.sentence }
             }
         }
+    }
 
     /** Refuses what the moderator may not do to this player; returns what kind it is. */
     private fun checked(
@@ -152,24 +156,20 @@ class Punishments(
         return kind
     }
 
-    /** Ends every mute, or every ban, of the player at once; returns how many. */
+    /** Ends every mute, or every ban, that ran for the player when it was ordered. An erased player may have one too (D-0365). */
     fun lift(
         moderator: ActingModerator,
-        player: Player,
+        playerUuid: UUID,
         kind: PunishmentKind,
-    ): Int {
+        ordered: Instant = clock.instant(),
+    ) {
         moderator.require(PunishmentRight.LIFT)
         require(kind != PunishmentKind.KICK) { "A kick cannot be lifted" }
-        val lifted = punishments.lift(player.uuid, kind, moderator.who, clock.instant())
-        if (lifted == 0) {
-            throw refused(
-                HttpStatus.CONFLICT,
-                NodeErrors.NOTHING_TO_LIFT,
-                "${player.name} has no ${kind.name.lowercase()} that runs",
-            )
+        if (punishments.lift(playerUuid, kind, moderator.who, ordered) == 0) {
+            val message = "The player has no ${kind.name.lowercase()} that runs"
+            throw refused(HttpStatus.CONFLICT, NodeErrors.NOTHING_TO_LIFT, message)
         }
-        announcements.playerProfiles(moderator.who.actor, listOf(player.uuid))
-        return lifted
+        announcements.playerProfiles(moderator.who.actor, listOf(playerUuid))
     }
 
     fun shorten(

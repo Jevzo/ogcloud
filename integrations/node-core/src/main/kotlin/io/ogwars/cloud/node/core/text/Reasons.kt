@@ -17,6 +17,7 @@ fun Messages.reason(reason: String): RichText =
         NodeErrors.PLAYER_OFFLINE -> text(Message.ERROR_PLAYER_OFFLINE)
         NodeErrors.PLAYER_PROTECTED -> text(Message.ERROR_PLAYER_PROTECTED)
         NodeErrors.UNKNOWN_PUNISHMENT -> text(Message.ERROR_UNKNOWN_PUNISHMENT)
+        NodeErrors.ALREADY_PUNISHED -> text(Message.ERROR_ALREADY_PUNISHED)
         NodeErrors.NOTHING_TO_LIFT -> text(Message.ERROR_NOTHING_TO_LIFT)
         NodeErrors.UNAVAILABLE -> text(Message.ERROR_UNAVAILABLE)
         NodeErrors.INVALID, NodeErrors.NODE_TYPE -> text(Message.ERROR_INVALID)

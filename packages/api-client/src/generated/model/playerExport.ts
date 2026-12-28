@@ -9,9 +9,10 @@ import type { PlayerView } from './playerView.ts';
 import type { PunishmentView } from './punishmentView.ts';
 
 export interface PlayerExport {
-  player: PlayerView;
+  player?: PlayerView | null;
   /** @nullable */
   linkedUserId?: string | null;
   punishments: PunishmentView[];
+  punishmentsGiven: PunishmentView[];
   auditEntries: AuditEntryView[];
 }

@@ -1,5 +1,8 @@
 package io.ogwars.cloud.api.punishments
 
+import io.ogwars.cloud.api.events.Announcements
+import io.ogwars.cloud.api.events.Commands
+import io.ogwars.cloud.api.ingame.InGamePunishments
 import io.ogwars.cloud.apitest.ApiTest
 import io.ogwars.cloud.apitest.KafkaProbe
 import io.ogwars.cloud.apitest.OAuthHttp
@@ -24,6 +27,7 @@ import io.ogwars.cloud.domain.punishment.Moderator
 import io.ogwars.cloud.domain.punishment.PunishmentFilter
 import io.ogwars.cloud.domain.punishment.PunishmentKind
 import io.ogwars.cloud.domain.punishment.PunishmentTemplate
+import io.ogwars.cloud.domain.punishment.Sentence
 import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.AuditLogStore
@@ -40,17 +44,22 @@ import io.ogwars.cloud.messaging.EventMetadataFactory
 import io.ogwars.cloud.messaging.EventPublisher
 import io.ogwars.cloud.messaging.KafkaTopics
 import io.kotest.assertions.nondeterministic.eventually
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.comparables.shouldBeBetween
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.security.crypto.password.PasswordEncoder
+import org.springframework.transaction.support.TransactionTemplate
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -71,6 +80,10 @@ class PunishmentsTest(
     @Autowired private val audit: AuditLogStore,
     @Autowired private val publisher: EventPublisher,
     @Autowired private val metadata: EventMetadataFactory,
+    @Autowired private val moderators: ActingModerators,
+    @Autowired private val announcements: Announcements,
+    @Autowired private val transactions: TransactionTemplate,
+    @Autowired private val inGame: InGamePunishments,
     @Value("\${ogcloud.kafka.bootstrap-servers}") kafka: String,
 ) {
     private val oauth = OAuthHttp(port)
@@ -79,13 +92,17 @@ class PunishmentsTest(
     private val user = testUsers.create(BuiltInRole.MODERATOR.id)
     private val moderator = testUsers.token(user)
     private val player = newPlayer()
+    private val by = Moderator(Actor(ActorType.USER, user.id.toString()), user.username)
 
     @Test
     fun `a template gives each time what its steps say, and stands in the audit log`() {
         val spam = template(steps = listOf(Duration.ofHours(1), null))
+        val other = newPlayer()
 
         val first = punished(mapOf("templateId" to spam.id))
-        val second = punished(mapOf("templateId" to spam.id))
+        val twice = punish(player, mapOf("templateId" to spam.id))
+        punishments.add(UUID.randomUUID(), other.uuid, by, T0, spam.id) { spam.sentence(it.size) }
+        val second = oauth.json(punish(other, mapOf("templateId" to spam.id)))
 
         first["reason"] shouldBe spam.name
         first["step"] shouldBe 1
@@ -94,13 +111,14 @@ class PunishmentsTest(
             .parse(
                 first["endsAt"].toString(),
             ).shouldBeBetween(in59Minutes(), Instant.now().plus(Duration.ofHours(1)))
+        twice.statusCode() shouldBe CONFLICT
+        oauth.json(twice)["detail"] shouldBe "'${spam.name}' still runs for ${player.name}"
         second["step"] shouldBe 2
         second["endsAt"] shouldBe null
         announced(player) shouldBe true
-        val entries = audit.about(player.uuid.toString())
-        entries.map { it.action } shouldContainExactly List(2) { "POST $PLAYER_PUNISHMENTS_PATH" }
-        entries.map { it.metadata["endsAt"] }.count { it == "never" } shouldBe 1
-        entries.map { it.metadata["reason"] }.toSet() shouldBe setOf(spam.name)
+        val entry = audit.about(other.uuid.toString()).single()
+        entry.action shouldBe "POST $PLAYER_PUNISHMENTS_PATH"
+        entry.metadata shouldBe mapOf("kind" to "MUTE", "reason" to spam.name, "endsAt" to "never")
     }
 
     @Test
@@ -116,6 +134,66 @@ class PunishmentsTest(
             sent.playerUuid == player.uuid.toString() && sent.punishment.number.toInt() == number
         } shouldBe true
         punish(player, custom("KICK", "Bye", seconds = 60)).statusCode() shouldBe BAD_REQUEST
+    }
+
+    @Test
+    fun `a kick that never reached the proxies stands in no history`() {
+        sessions.put(PlayerSession(player.uuid, player.name, UUID.randomUUID(), null, DEFAULT_GROUP, 0, T0))
+        val broken =
+            mockk<Commands> {
+                every { transferPlayer(any(), any(), any()) } throws
+                    IllegalStateException("Kafka")
+            }
+        val service =
+            Punishments(punishments, sessions, moderators, announcements, broken, transactions, UUID::randomUUID, CLOCK)
+        val kick = Order.Custom(Sentence(PunishmentKind.KICK, "Bye", null))
+
+        shouldThrow<IllegalStateException> {
+            service.punish(ActingModerator(by, PunishmentRight.entries.toSet()), player, kick)
+        }
+
+        punishments.of(player).shouldBeEmpty()
+    }
+
+    @Test
+    fun `an order from the game that is delivered again kicks once, and lifts nothing newer`() {
+        val admin = newPlayer(rank("ogcloud.mod.*"))
+        val event = metadata.create(Actor(ActorType.PLAYER, admin.uuid.toString()))
+        val kick = CustomPunishment.newBuilder().setKind(KindMessage.PUNISHMENT_KIND_KICK).setReason("Bye")
+        val order =
+            PunishmentOrder
+                .newBuilder()
+                .setPlayerName(player.name)
+                .setCustom(kick)
+                .build()
+        val session = PlayerSession(player.uuid, player.name, UUID.randomUUID(), null, DEFAULT_GROUP, 0, T0)
+        sessions.put(session)
+        inGame.punish(event, order)
+        sessions.remove(sessions.get(player.uuid).shouldNotBeNull())
+
+        inGame.punish(event, order)
+
+        val number = punishments.of(player).single().number
+        var answers = 0
+        told(admin) { it.punished.number == number && ++answers == 2 } shouldBe true
+        punished(custom("MUTE", "Rude"))
+        val lifting = metadata.create(Actor(ActorType.PLAYER, admin.uuid.toString()))
+        inGame.lift(lifting, liftOf(player, KindMessage.PUNISHMENT_KIND_MUTE).build())
+        val newer = punished(custom("MUTE", "Rude again"))["id"]
+
+        inGame.lift(lifting, liftOf(player, KindMessage.PUNISHMENT_KIND_MUTE).build())
+
+        listed("running=true").map { it["id"] } shouldContainExactly listOf(newer)
+    }
+
+    @Test
+    fun `a rank that ended neither punishes nor protects`() {
+        val rank = rank("ogcloud.mod.*")
+        val former = newPlayer()
+        players.updateRank(PlayerRank(former.uuid, rank, T0))
+
+        moderators.inGame(Actor(ActorType.PLAYER, former.uuid.toString())).rights.shouldBeEmpty()
+        moderators.isProtected(players.find(former.uuid).shouldNotBeNull()) shouldBe false
     }
 
     @Test
@@ -352,5 +430,6 @@ class PunishmentsTest(
         const val NOT_FOUND = 404
         const val CONFLICT = 409
         val WAIT = 30.seconds
+        val CLOCK: Clock = Clock.systemUTC()
     }
 }

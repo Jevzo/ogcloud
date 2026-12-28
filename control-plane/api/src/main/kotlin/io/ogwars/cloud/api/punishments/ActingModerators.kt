@@ -14,6 +14,7 @@ import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.ApiPermission
 import org.springframework.stereotype.Component
+import java.time.Clock
 import java.util.UUID
 
 /** What a moderator may do, by a permission of the dashboard or one of the game (D-0364). */
@@ -53,6 +54,7 @@ class ActingModerators(
     private val clients: OAuthClientManagement,
     private val players: PlayerStore,
     private val groups: PermissionGroupStore,
+    private val clock: Clock,
 ) {
     /** Somebody at the dashboard, or a script, with the rights of their access token. */
     fun caller(actor: Actor): ActingModerator {
@@ -70,9 +72,13 @@ class ActingModerators(
     }
 
     /** Whom only holders of [PunishmentRight.OVERRIDE] may punish. */
-    fun isProtected(player: Player): Boolean = rankOf(player)?.grants(PermissionNodes.MOD_PROTECTED) == true
+    fun isProtected(player: Player): Boolean = rankOf(player).grants(PermissionNodes.MOD_PROTECTED)
 
-    private fun rankOf(player: Player): PermissionGroup? = groups.find(player.rank.groupId)?.value
+    /** As a login resolves it: a rank that ended no longer counts, even before the controller took it away. */
+    private fun rankOf(player: Player): PermissionGroup {
+        val held = player.rank.takeUnless { it.isExpired(clock.instant()) }?.let { groups.find(it.groupId) }
+        return (held ?: groups.findDefault()).value
+    }
 
     private fun nameOf(actor: Actor): String? =
         when (actor.type) {

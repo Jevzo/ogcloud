@@ -13,6 +13,7 @@ import io.ogwars.cloud.contracts.events.v1.AdminOutcome
 import io.ogwars.cloud.contracts.events.v1.EventMetadata
 import io.ogwars.cloud.contracts.node.v1.PunishmentLift
 import io.ogwars.cloud.contracts.node.v1.PunishmentOrder
+import io.ogwars.cloud.contracts.toInstant
 import io.ogwars.cloud.domain.player.Player
 import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.PunishmentTemplateStore
@@ -56,7 +57,7 @@ class InGamePunishments(
         request: PunishmentLift,
     ) = answering(event, request.playerName) { player ->
         val kind = request.kind.toDomain()
-        punishments.lift(moderators.inGame(event.actor()), player, kind)
+        punishments.lift(moderators.inGame(event.actor()), player.uuid, kind, event.occurredAt.toInstant())
         record(event, "/lift", player, mapOf("kind" to kind.name))
         ({ setLifted(request.kind) })
     }

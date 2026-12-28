@@ -4581,27 +4581,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActiveLogin"
-        auditEntries:
-          type: array
-          items:
-            $ref: "#/components/schemas/AuditEntryView"
-      required:
-      - auditEntries
-      - logins
-      - passkeys
-      - totpEnabled
-      - user
-    PlayerExport:
-      type: object
-      properties:
-        player:
-          $ref: "#/components/schemas/PlayerView"
-        linkedUserId:
-          type:
-          - string
-          - "null"
-          format: uuid
-        punishments:
+        punishmentsGiven:
           type: array
           items:
             $ref: "#/components/schemas/PunishmentView"
@@ -4611,8 +4591,39 @@ components:
             $ref: "#/components/schemas/AuditEntryView"
       required:
       - auditEntries
-      - player
+      - logins
+      - passkeys
+      - punishmentsGiven
+      - totpEnabled
+      - user
+    PlayerExport:
+      type: object
+      properties:
+        player:
+          oneOf:
+          - $ref: "#/components/schemas/PlayerView"
+          - type: "null"
+        linkedUserId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        punishments:
+          type: array
+          items:
+            $ref: "#/components/schemas/PunishmentView"
+        punishmentsGiven:
+          type: array
+          items:
+            $ref: "#/components/schemas/PunishmentView"
+        auditEntries:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditEntryView"
+      required:
+      - auditEntries
       - punishments
+      - punishmentsGiven
     PlayerView:
       type: object
       properties:

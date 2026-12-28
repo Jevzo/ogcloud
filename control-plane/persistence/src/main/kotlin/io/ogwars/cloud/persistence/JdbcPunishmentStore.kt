@@ -29,12 +29,12 @@ class JdbcPunishmentStore(
         by: Moderator,
         at: Instant,
         templateId: UUID?,
-        sentence: (earlier: Int) -> Sentence,
+        sentence: (earlier: List<Punishment>) -> Sentence,
     ): Punishment {
-        // Two moderators at once take turns, so the second one gives the next step.
+        // Two moderators at once take turns, so the second one sees what the first one gave.
         lockPlayer(playerUuid)
         find(id)?.let { return it }
-        val ordered = sentence(templateId?.let { earlier(playerUuid, it) } ?: 0)
+        val ordered = sentence(templateId?.let { earlier(playerUuid, it) }.orEmpty())
         jdbc
             .sql(
                 """
@@ -71,13 +71,13 @@ class JdbcPunishmentStore(
     private fun earlier(
         playerUuid: UUID,
         templateId: UUID,
-    ): Int =
+    ): List<Punishment> =
         jdbc
-            .sql("select count(*) from punishments where player_uuid = ? and template_id = ? and lifted_at is null")
+            .sql("$SELECT where p.player_uuid = ? and p.template_id = ? and p.lifted_at is null")
             .param(playerUuid)
             .param(templateId)
-            .query(Int::class.java)
-            .single()
+            .query(PUNISHMENT)
+            .list()
 
     /** The player's profile holds their mute and ban, and nodes take only a newer one. */
     private fun raiseVersion(playerUuid: UUID) =
@@ -117,7 +117,7 @@ class JdbcPunishmentStore(
                     """
                     update punishments p set lifted_at = :now, lifted_by = :by, lifted_by_name = :byName,
                         erased_until = case when erased_until is not null then cast(:now as timestamptz) end
-                    where p.player_uuid = :player and p.kind = :kind and $RUNNING
+                    where p.player_uuid = :player and p.kind = :kind and p.issued_at <= :now and $RUNNING
                     """.trimIndent(),
                 ).param("player", playerUuid)
                 .param("kind", kind.name)
@@ -125,9 +125,29 @@ class JdbcPunishmentStore(
                 .param("by", by.actor.toString())
                 .param("byName", by.name)
                 .update()
-        if (lifted > 0) raiseVersion(playerUuid)
+        if (lifted == 0) return liftedBefore(playerUuid, kind, by, at)
+        raiseVersion(playerUuid)
         return lifted
     }
+
+    private fun liftedBefore(
+        playerUuid: UUID,
+        kind: PunishmentKind,
+        by: Moderator,
+        at: Instant,
+    ): Int =
+        jdbc
+            .sql(
+                """
+                select count(*) from punishments
+                where player_uuid = :player and kind = :kind and lifted_at = :at and lifted_by = :by
+                """.trimIndent(),
+            ).param("player", playerUuid)
+            .param("kind", kind.name)
+            .param("at", at.toTimestamp())
+            .param("by", by.actor.toString())
+            .query(Int::class.java)
+            .single()
 
     @Transactional
     override fun shorten(
@@ -169,6 +189,10 @@ class JdbcPunishmentStore(
         filter.kind?.let {
             conditions += "p.kind = :kind"
             params["kind"] = it.name
+        }
+        filter.moderator?.let {
+            conditions += ":moderator in (p.issued_by, p.lifted_by)"
+            params["moderator"] = it.toString()
         }
         filter.running?.let { conditions += if (it) RUNNING else "not ($RUNNING)" }
         return jdbc

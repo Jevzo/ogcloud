@@ -84,6 +84,8 @@ data class PunishmentFilter(
     val kind: PunishmentKind? = null,
     /** True for those that still run, false for those that are over. */
     val running: Boolean? = null,
+    /** Who gave or lifted them. */
+    val moderator: Actor? = null,
 )
 
 internal fun requireReason(reason: String) {
