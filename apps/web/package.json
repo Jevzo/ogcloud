@@ -7,6 +7,8 @@
     "dev": "vite",
     "mocks": "msw init mocks/public --save=false && vite --mode mocks",
     "build": "vite build && vite build --config vite.login.config.ts",
+    "build:demo": "vite build --config vite.demo.config.ts --mode demo",
+    "demo": "vite --config vite.demo.config.ts --mode demo",
     "typecheck": "tsc --noEmit",
     "screenshots": "msw init mocks/public --save=false && playwright test",
     "mocks:login": "vite --config vite.login.config.ts --mode mocks"

@@ -13,6 +13,8 @@ import { motion } from "motion/react";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AlertsContext, alertMessage, useAlertList } from "../alerts.ts";
+import { DemoFoot } from "../demo/demo-foot.tsx";
+import { demoMode } from "../demo/mode.ts";
 import { type Alert, useLiveEvents } from "../live.ts";
 import { navItemOf, PRIMARY_PERMISSIONS } from "../navigation.ts";
 import { MeContext } from "../permissions.ts";
@@ -111,7 +113,12 @@ export function AppShell() {
                 permissions={
                   loading ? PRIMARY_PERMISSIONS : profile.permissions
                 }
-                account={<AccountMenu me={profile} />}
+                account={
+                  <>
+                    {demoMode ? <DemoFoot /> : null}
+                    <AccountMenu me={profile} />
+                  </>
+                }
               />
             </Loading>
             <div className="page-ground flex min-w-0 flex-1 flex-col">

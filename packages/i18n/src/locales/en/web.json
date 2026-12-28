@@ -351,6 +351,13 @@
       "title": "{{name}}'s secret"
     }
   },
+  "demo": {
+    "badge": "Demo",
+    "imprint": "Imprint",
+    "install": "Install OgCloud",
+    "note": "Everybody here is made up, and nothing you change is kept.",
+    "privacy": "Privacy policy"
+  },
   "editing": {
     "cancel": "Cancel",
     "createLeave": "Leave",

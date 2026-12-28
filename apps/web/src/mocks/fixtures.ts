@@ -21,16 +21,21 @@ import type {
   ServerView,
   ServerVitalsView,
   TemplateVersionView,
-  TextPreview,
-  TextPreviewRequest,
   UserView,
 } from "@ogcloud/api-client";
 import { MIB } from "../quantity.ts";
 
-// Fixed answers for the screenshots, so pages look the same on every run; everything else comes from orval's mocks.
+// Fixed answers for the screenshots, so pages look the same on every run; everything else comes from orval's mocks. The
+// demo starts from them too, counted back from the moment somebody opens it.
 
-/** The moment the screenshots pretend it is (their browser clock is fixed to it); fixtures count back from it. */
-export const MOCK_NOW = Date.parse("2026-11-11T18:40:00Z");
+/**
+ * The moment the screenshots pretend it is (their browser clock is fixed to it); fixtures count back from it. Their test
+ * runner reads this file too, where Vite puts in no MODE.
+ */
+export const MOCK_NOW =
+  import.meta.env?.MODE === "demo"
+    ? Date.now()
+    : Date.parse("2026-11-11T18:40:00Z");
 const MINUTE_MS = 60_000;
 const minutesAgo = (minutes: number) =>
   new Date(MOCK_NOW - minutes * MINUTE_MS).toISOString();
@@ -197,15 +202,17 @@ function scaling(): ScalingLogView[] {
 }
 
 const DAY_MINUTES = 24 * 60;
-const EVENING_PEAK_HOUR = 20.5;
+// Counted from the moment the fixtures pretend it is, so that it is early evening whenever somebody looks.
+const MINUTES_TO_PEAK = 110;
 
 /** A day of players a minute apart: quiet mornings, a peak in the evening, a little jitter. */
 export function loadHistory(): LoadHistoryView {
   const points = Array.from({ length: DAY_MINUTES + 1 }, (_, index) => {
     const minutes = DAY_MINUTES - index;
     const at = new Date(MOCK_NOW - minutes * MINUTE_MS);
-    const hour = at.getUTCHours() + at.getUTCMinutes() / 60;
-    const evening = Math.cos(((hour - EVENING_PEAK_HOUR) / 24) * 2 * Math.PI);
+    const evening = Math.cos(
+      ((minutes + MINUTES_TO_PEAK) / DAY_MINUTES) * 2 * Math.PI,
+    );
     const jitter = Math.sin(index * 0.37) * 18 + Math.sin(index * 0.051) * 35;
     const players = Math.max(0, Math.round(760 + 640 * evening + jitter));
     return {
@@ -658,63 +665,6 @@ export const permissionGroups: PermissionGroupView[] = [
     },
   },
 ];
-
-const TAG = /<[^>]*>/g;
-const HEX = /#[0-9a-fA-F]{6}/;
-const NAMED: Record<string, string> = {
-  gold: "#FFAA00",
-  green: "#55FF55",
-  gray: "#AAAAAA",
-  red: "#FF5555",
-  yellow: "#FFFF55",
-  aqua: "#55FFFF",
-};
-const PLACEHOLDERS: Partial<Record<TextPreviewRequest["field"], string[]>> = {
-  NAME_FORMAT: ["name"],
-  TABLIST_HEADER: [
-    "onlinePlayers",
-    "maxPlayers",
-    "server",
-    "group",
-    "proxy",
-    "ping",
-    "permissionGroup",
-  ],
-  TABLIST_FOOTER: [
-    "onlinePlayers",
-    "maxPlayers",
-    "server",
-    "group",
-    "proxy",
-    "ping",
-    "permissionGroup",
-  ],
-};
-
-/** The mocks draw a text in its first colour with its tags removed; the real API renders every tag (D-0202). */
-export function previewOf(request: TextPreviewRequest): TextPreview {
-  const named = /<([a-z_]+)>/.exec(request.text)?.[1];
-  const color =
-    HEX.exec(request.text)?.[0] ??
-    (named === undefined ? null : (NAMED[named] ?? null));
-  const span = {
-    text: request.text
-      .replace(TAG, "")
-      .replaceAll("{name}", request.values?.["name"] ?? "Steve")
-      .replaceAll("{onlinePlayers}", "1,284"),
-    color,
-    bold: false,
-    italic: false,
-    underlined: false,
-    strikethrough: false,
-    obfuscated: false,
-  };
-  return {
-    errors: [],
-    rendering: { modern: [span], legacy: [span] },
-    placeholders: PLACEHOLDERS[request.field] ?? [],
-  };
-}
 
 /** A permission group by id; unknown ids get the first one. */
 export function permissionGroupById(id: string): PermissionGroupView {
