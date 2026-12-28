@@ -3,6 +3,7 @@ package io.ogwars.cloud.livestate
 import io.ogwars.cloud.domain.group.GroupType
 import io.ogwars.cloud.domain.job.JobState
 import io.ogwars.cloud.domain.network.RoutingStrategy
+import io.ogwars.cloud.domain.punishment.PunishmentKind
 import io.ogwars.cloud.domain.scaling.ScalingAction
 import io.ogwars.cloud.domain.server.GameState
 import io.ogwars.cloud.domain.server.ServerState
@@ -10,6 +11,7 @@ import io.ogwars.cloud.text.PortalKind
 import io.ogwars.cloud.contracts.events.v1.GameState as ProtoGameState
 import io.ogwars.cloud.contracts.events.v1.GroupType as ProtoGroupType
 import io.ogwars.cloud.contracts.events.v1.JobState as ProtoJobState
+import io.ogwars.cloud.contracts.events.v1.PunishmentKind as ProtoPunishmentKind
 import io.ogwars.cloud.contracts.events.v1.RoutingStrategy as ProtoRoutingStrategy
 import io.ogwars.cloud.contracts.events.v1.ScalingAction as ProtoScalingAction
 import io.ogwars.cloud.contracts.events.v1.ServerState as ProtoServerState
@@ -28,6 +30,8 @@ fun JobState.toProto(): ProtoJobState = ProtoJobState.valueOf("JOB_STATE_$name")
 fun ScalingAction.toProto(): ProtoScalingAction = ProtoScalingAction.valueOf("SCALING_ACTION_$name")
 
 fun PortalKind.toProto(): ProtoPortalKind = ProtoPortalKind.valueOf("PORTAL_KIND_$name")
+
+fun PunishmentKind.toProto(): ProtoPunishmentKind = ProtoPunishmentKind.valueOf("PUNISHMENT_KIND_$name")
 
 /** Servers without a game state map to UNSPECIFIED. */
 fun GameState?.toProto(): ProtoGameState =
@@ -64,6 +68,10 @@ fun ProtoGameState.toDomain(): GameState? =
 /** An in-game admin's server names the kind, so another one is refused like any other bad value. */
 fun ProtoPortalKind.toDomain(): PortalKind =
     requireNotNull(PortalKind.entries.find { it.toProto() == this }) { "No portal is of the kind $name" }
+
+/** As with portals, an in-game admin's server names it. */
+fun ProtoPunishmentKind.toDomain(): PunishmentKind =
+    requireNotNull(PunishmentKind.entries.find { it.toProto() == this }) { "No punishment is of the kind $name" }
 
 /** Unknown or unspecified values are errors: they come from a newer or broken writer. */
 private inline fun <reified E : Enum<E>> domainEnum(

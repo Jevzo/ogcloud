@@ -1,7 +1,9 @@
 package io.ogwars.cloud.persistence
 
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.network.DateFormat
 import io.ogwars.cloud.domain.network.RoutingStrategy
+import io.ogwars.cloud.domain.network.moderationSettings
 import io.ogwars.cloud.domain.permission.PermissionGroup
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.permission.RankDisplay
@@ -10,6 +12,7 @@ import io.ogwars.cloud.domain.store.NetworkSettingsStore
 import io.ogwars.cloud.domain.store.PermissionGroupStore
 import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.StaleUpdateException
+import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -34,6 +37,8 @@ class SettingsAndPermissionsTest(
         seeded.value.defaultGroupId shouldBe GroupId("lobby")
         seeded.value.eulaAccepted shouldBe false
         seeded.value.serverIcon shouldBe null
+        // Whoever changes something else must be able to save them.
+        shouldNotThrowAny { seeded.value.requireValid() }
 
         val changed =
             seeded.value.copy(
@@ -41,6 +46,9 @@ class SettingsAndPermissionsTest(
                 routingStrategy = RoutingStrategy.ROUND_ROBIN,
                 eulaAcceptedAt = NOW,
                 serverIcon = "aWNvbg==",
+                timeZone = "Europe/Vienna",
+                dateFormat = DateFormat.MONTH_DAY_YEAR,
+                moderation = moderationSettings(mutedCommands = listOf("r", "party")),
             )
         settings.save(seeded.revision, changed)
 

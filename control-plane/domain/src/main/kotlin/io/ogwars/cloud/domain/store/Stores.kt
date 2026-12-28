@@ -11,6 +11,12 @@ import io.ogwars.cloud.domain.permission.PermissionGroup
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.player.Player
 import io.ogwars.cloud.domain.portal.Portal
+import io.ogwars.cloud.domain.punishment.Moderator
+import io.ogwars.cloud.domain.punishment.Punishment
+import io.ogwars.cloud.domain.punishment.PunishmentFilter
+import io.ogwars.cloud.domain.punishment.PunishmentKind
+import io.ogwars.cloud.domain.punishment.PunishmentTemplate
+import io.ogwars.cloud.domain.punishment.Sentence
 import io.ogwars.cloud.domain.retention.RetentionKind
 import io.ogwars.cloud.domain.runtime.RuntimeArtifact
 import io.ogwars.cloud.domain.scaling.ScalingLogEntry
@@ -249,6 +255,85 @@ interface PortalStore {
     )
 
     fun delete(id: UUID)
+}
+
+interface PunishmentTemplateStore {
+    /** By name. */
+    fun findAll(): List<Revisioned<PunishmentTemplate>>
+
+    fun find(id: UUID): Revisioned<PunishmentTemplate>?
+
+    /** Whatever the case it is written in. */
+    fun findByName(name: String): Revisioned<PunishmentTemplate>?
+
+    /** Throws [NameTakenException] when there is another one of that name. */
+    fun create(template: PunishmentTemplate)
+
+    /** Saves if it still has [expectedVersion]; throws [StaleUpdateException] otherwise, and [NameTakenException] as [create]. */
+    fun update(
+        expectedVersion: Long,
+        template: PunishmentTemplate,
+    )
+
+    /** Punishments by it stay, with the network's text. */
+    fun delete(id: UUID)
+}
+
+/** Whoever is muted or banned gets a new rank version with every change, since their profile tells the nodes (D-0364). */
+interface PunishmentStore {
+    /**
+     * Punishes a player for what [sentence] makes of their earlier punishments by [templateId] that nobody lifted, and
+     * returns it. One whose [id] is there already stays as it is, as when an in-game order is delivered again. Throws
+     * [NoSuchElementException] for a player who was never seen.
+     */
+    fun add(
+        id: UUID,
+        playerUuid: UUID,
+        by: Moderator,
+        at: Instant,
+        templateId: UUID?,
+        sentence: (earlier: Int) -> Sentence,
+    ): Punishment
+
+    fun find(id: UUID): Punishment?
+
+    /** The player's mutes and bans that still run at [now]. */
+    fun running(
+        playerUuid: UUID,
+        now: Instant,
+    ): List<Punishment>
+
+    /** Ends every running one of [kind] at once; returns how many. */
+    fun lift(
+        playerUuid: UUID,
+        kind: PunishmentKind,
+        by: Moderator,
+        at: Instant,
+    ): Int
+
+    /** Lets a running one end at [endsAt]; throws [ConflictException] when it is over at [now] or would end before that anyway. */
+    fun shorten(
+        id: UUID,
+        endsAt: Instant,
+        now: Instant,
+    ): Punishment
+
+    /** Newest first, below [before]; ids are UUIDv7, so this is the order in which they were given (D-0064). */
+    fun list(
+        filter: PunishmentFilter,
+        now: Instant,
+        before: UUID?,
+        limit: Int,
+    ): List<Punishment>
+
+    /**
+     * Forgets the player's punishments, but keeps what runs at [now]: it goes once it is over
+     * ([io.ogwars.cloud.domain.retention.RetentionKind.ERASED_PUNISHMENT], D-0365). Returns how many it found.
+     */
+    fun erase(
+        playerUuid: UUID,
+        now: Instant,
+    ): Int
 }
 
 interface JobStore {

@@ -11,7 +11,7 @@ internal const val HOLDS_A_TERM =
     "exists (select 1 from jsonb_each_text(metadata) held, unnest(array[:terms]::text[]) term " +
         "where position(lower(term) in lower(held.value)) > 0)"
 
-/** Audit entries, job and template authors are the records that name people (D-0049). */
+/** Audit entries, job and template authors and whoever punished somebody are the records that name people (D-0049). */
 @Repository
 class JdbcPseudonymStore(
     private val jdbc: JdbcClient,
@@ -43,9 +43,21 @@ class JdbcPseudonymStore(
                     actor,
                     replacement,
                 )
+            changed += punisher("issued_by", actor, replacement) + punisher("lifted_by", actor, replacement)
         }
         return changed
     }
+
+    /** Beside whom a punishment names in [column] stands what they were called. */
+    private fun punisher(
+        column: String,
+        actor: String,
+        replacement: String,
+    ) = update(
+        "update punishments set $column = :pseudonym, ${column}_name = null where $column = :id",
+        actor,
+        replacement,
+    )
 
     private fun replaceMentions(
         person: Mentions,

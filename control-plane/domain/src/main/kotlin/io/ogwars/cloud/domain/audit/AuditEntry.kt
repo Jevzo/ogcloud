@@ -22,6 +22,7 @@ data class AuditEntry(
         private val FREE_TEXTS =
             setOf(
                 "command",
+                "reason",
                 "kickMessage",
                 "name",
                 "title",

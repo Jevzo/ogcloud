@@ -7,25 +7,25 @@ import java.time.Instant
 import java.util.UUID
 
 /** Data kinds deleted once they are older than their retention (D-0043). */
-enum class RetentionKind {
-    AUDIT_LOG,
-    SCALING_LOG,
-    FINISHED_JOB,
+enum class RetentionKind(
+    /** Unless the settings say otherwise. */
+    val age: Duration,
+) {
+    AUDIT_LOG(Duration.ofDays(90)),
+    SCALING_LOG(Duration.ofDays(30)),
+    FINISHED_JOB(Duration.ofDays(30)),
+
+    /** What an erasure had to leave until it was over (D-0365). */
+    ERASED_PUNISHMENT(Duration.ZERO),
 }
 
 data class RetentionSettings(
     val templateVersionsToKeep: Int = 3,
     val deletedGroupGrace: Duration = Duration.ofDays(7),
-    val ages: Map<RetentionKind, Duration> =
-        mapOf(
-            RetentionKind.AUDIT_LOG to Duration.ofDays(90),
-            RetentionKind.SCALING_LOG to Duration.ofDays(30),
-            RetentionKind.FINISHED_JOB to Duration.ofDays(30),
-        ),
+    val ages: Map<RetentionKind, Duration> = emptyMap(),
 ) {
     init {
         require(templateVersionsToKeep >= 0) { "templateVersionsToKeep must not be negative" }
-        require(RetentionKind.entries.all { it in ages }) { "Every retention kind needs an age" }
     }
 }
 
@@ -53,5 +53,5 @@ class RetentionPolicy(
     fun cutoff(
         kind: RetentionKind,
         now: Instant,
-    ): Instant = now.minus(settings.ages.getValue(kind))
+    ): Instant = now.minus(settings.ages[kind] ?: kind.age)
 }
