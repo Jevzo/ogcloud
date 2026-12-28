@@ -1,0 +1,3 @@
+The AOP Alliance: all the source code provided by AOP Alliance is Public Domain.
+
+https://aopalliance.sourceforge.net

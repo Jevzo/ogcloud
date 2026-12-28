@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./styles.css": "./src/styles.css",
     "./fonts.css": "./src/fonts.css",
-    "./mascot.png": "./src/assets/mascot-256.png"
+    "./mascot.png": "./src/assets/mascot-256.png",
+    "./third-party": "./vite/third-party.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

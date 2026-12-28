@@ -1,3 +1,4 @@
+import { everyPage, thirdParty } from "@ogcloud/ui/third-party";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
@@ -13,7 +14,7 @@ export default defineConfig({
     tailwindcss(),
     tanstackStart({
       router: { generatedRouteTree: "generated/route-tree.ts" },
-      prerender: { enabled: true, crawlLinks: true, failOnError: true },
+      prerender: everyPage,
       pages: [{ path: "/" }, { path: "/search.json" }],
       // The frame without a page, which GitHub Pages sends for every address that has no file.
       spa: {
@@ -23,5 +24,6 @@ export default defineConfig({
       },
     }),
     react(),
+    thirdParty(),
   ],
 });

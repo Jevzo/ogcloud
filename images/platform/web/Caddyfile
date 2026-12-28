@@ -41,6 +41,12 @@
 		file_server
 	}
 
+	# The licences of what the pages carry of others (D-0360).
+	handle /third-party.txt {
+		header Cache-Control no-cache
+		file_server
+	}
+
 	# Every other path is one of the app's routes. Each response gets a fresh nonce in index.html and in the CSP,
 	# so the styles the app inserts load and nothing else inline does (D-0219). Minecraft heads come from mc-heads.net
 	# (D-0235), and the modpack picker reads Modrinth's API (D-0268).

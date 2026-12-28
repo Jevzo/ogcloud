@@ -162,7 +162,8 @@
     "licence": "Licence",
     "imprint": "Imprint",
     "privacy": "Privacy",
-    "note": "OgCloud is not affiliated with Mojang or Microsoft."
+    "note": "OgCloud is not affiliated with Mojang or Microsoft.",
+    "thirdParty": "Third-party licences"
   },
   "missing": {
     "title": "This page does not exist",

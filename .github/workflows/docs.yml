@@ -17,6 +17,9 @@ on:
       - packages/tokens/**
       - packages/ui/src/fonts.css
       - packages/ui/**/mascot*.png
+      - packages/ui/vite/**
+      # Lists what the pages hold of others.
+      - data-plane/pkg/**/notices/**
       - package.json
       - pnpm-lock.yaml
       - pnpm-workspace.yaml

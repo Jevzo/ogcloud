@@ -31,6 +31,9 @@ take() {
   cp "$1" "$folder/ogcloud-desktop-$version-$name"
 }
 
+# What every AppImage starts with.
+readonly APPIMAGE_RUNTIME=20251108
+
 # What Tauri would download without looking at it, each checked against its hash.
 appimage_tools() {
   local arch=$1 from=https://github.com
@@ -55,10 +58,10 @@ appimage_tools() {
   download "$tauri/apprun-old/AppRun-$arch" "$apprun" "$tools/AppRun-$arch"
   download "$tauri/linuxdeploy-07333c6/linuxdeploy-$arch.AppImage" "$linuxdeploy" \
     "$tools/linuxdeploy-07333c6-$arch/linuxdeploy-07333c6-$arch.AppImage"
-  download "$plugin/linuxdeploy-plugin-appimage-$arch.AppImage" "$appimage" \
-    "$tools/linuxdeploy-plugin-appimage-$arch/linuxdeploy-plugin-appimage.AppImage"
+  appimage_plugin=$tools/linuxdeploy-plugin-appimage-$arch/linuxdeploy-plugin-appimage.AppImage
+  download "$plugin/linuxdeploy-plugin-appimage-$arch.AppImage" "$appimage" "$appimage_plugin"
   export LDAI_RUNTIME_FILE=$tools/runtime-$arch
-  download "$from/AppImage/type2-runtime/releases/download/20251108/runtime-$arch" "$runtime" "$LDAI_RUNTIME_FILE"
+  download "$from/AppImage/type2-runtime/releases/download/$APPIMAGE_RUNTIME/runtime-$arch" "$runtime" "$LDAI_RUNTIME_FILE"
 }
 
 download() {
@@ -69,10 +72,27 @@ download() {
   chmod +x "$file"
 }
 
+# Packs the AppImage again, with the licences of what Tauri's tools took from this system into it (D-0360).
+complete_appimage() {
+  local images=("$built"/appimage/*.AppImage)
+  [[ ${#images[@]} -eq 1 ]] || fail "expected one AppImage: ${images[*]}"
+  ./appimage-licences.sh "$built/appimage/OgCloud.AppDir" "$APPIMAGE_RUNTIME"
+  rm "${images[0]}"
+  ARCH=$1 LDAI_OUTPUT=$PWD/${images[0]} "$appimage_plugin" --appimage-extract-and-run --appdir "$built/appimage/OgCloud.AppDir"
+}
+
 # Whatever Tauri had to download; the plugin for GStreamer comes with it.
 tools_there() {
   find "$tools" -type f -not -path '*/gstreamer-1.0/*' | sort
 }
+
+# What the app holds of others, with its licences (D-0360): its Rust code here, its pages in a list of their own.
+licences=src-tauri/target/third-party
+mkdir -p "$licences"
+cargo metadata --format-version 1 --locked --manifest-path src-tauri/Cargo.toml >"$licences/crates.json"
+rust=$(rustc -vV | sed -n 's/^release: //p')
+(cd ../.. && go run ./data-plane/pkg/cmd/notices -cargo "apps/desktop/$licences/crates.json" \
+  -other "Rust|$rust|MIT OR Apache-2.0|https://github.com/rust-lang/rust|" "apps/desktop/$licences/THIRD-PARTY.txt")
 
 # Otherwise a Mac arranges the disk image's window through Finder, which first asks whoever sits there.
 export CI=true
@@ -84,6 +104,13 @@ config=$(mktemp -d)/version.json
 cat >"$config" <<EOF
 {
   "version": "$version",
+  "bundle": {
+    "resources": {
+      "../../../LICENSE": "licenses/LICENSE",
+      "target/third-party/THIRD-PARTY.txt": "licenses/THIRD-PARTY.txt",
+      "../dist/third-party.txt": "licenses/THIRD-PARTY-PAGES.txt"
+    }
+  },
   "plugins": {
     "updater": { "endpoints": ["https://raw.githubusercontent.com/Jevzo/ogcloud/desktop-updates/$channel.json"] }
   }
@@ -121,6 +148,7 @@ case $host in
     COPYFILE_DISABLE=1 tar -czf "$folder/ogcloud-desktop-$version-macos.app.tar.gz" -C "$built/macos" OgCloud.app
     ;;
   *-linux-gnu)
+    complete_appimage "${host%%-*}"
     [[ $(tools_there) == "$pinned" ]] || fail "Tauri uses other tools than the ones above: $(tools_there)"
     take "linux-$arch.deb" "$built"/deb/*.deb
     take "linux-$arch.rpm" "$built"/rpm/*.rpm

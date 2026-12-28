@@ -35,7 +35,7 @@ kubernetes = "1.37.0"
 # Each ecosystem has its own check, fmt, build and test tasks; `check` aggregates them through `depends`.
 [tasks.check]
 description = "Run every quality gate: lint, format check, tests, secret scan"
-depends = ["check:secrets", "check:jvm", "check:go", "check:ts", "check:desktop", "check:chart", "check:shell", "check:duplication", "check:text", "check:proto", "check:terraform", "check:generated", "check:vulns", "check:actions", "check:commits"]
+depends = ["check:secrets", "check:jvm", "check:go", "check:licences", "check:ts", "check:desktop", "check:chart", "check:shell", "check:duplication", "check:text", "check:proto", "check:terraform", "check:generated", "check:vulns", "check:actions", "check:commits"]
 
 [tasks."check:secrets"]
 description = "Scan the working tree and git history for committed secrets"
@@ -89,7 +89,7 @@ mkdir -p "$out/plugins"
 # What the plugins, mods and template agents call themselves: the release, or 0.0.0-<tag> for any other image tag.
 version=${VERSION:-dev}
 [[ $version == [0-9]* ]] || version=0.0.0-$version
-./gradlew -PogcloudVersion="$version" :control-plane:api:bootJar :control-plane:controller:bootJar :integrations:paper:shadowJar :integrations:legacy-paper:shadowJar :integrations:velocity:shadowJar :integrations:fabric:shadowJar :integrations:neoforge:shadowJar
+./gradlew -PogcloudVersion="$version" :control-plane:api:bootJar :control-plane:controller:bootJar :integrations:paper:shadowJar :integrations:legacy-paper:shadowJar :integrations:velocity:shadowJar :integrations:fabric:shadowJar :integrations:neoforge:shadowJar writeLicenses
 for service in api controller; do
   java -Djarmode=tools -jar "control-plane/$service/build/libs/$service.jar" extract --layers --launcher --destination "$out/$service"
 done
@@ -112,6 +112,20 @@ for binary in gateway loadbalancer template-loader bootstrap backup; do
 done
 # Only for the contract test (T-0510): fake pod identities, never published.
 build -tags contracttest -o "../$out/linux-$arch/gateway-contracttest" ./cmd/gateway
+# What each image holds of others, with its licences; the server images run the tool themselves (D-0360).
+build -o "../$out/linux-$arch/notices" ./pkg/cmd/notices
+images/notices.sh "$out" "$arch"
+cp LICENSE "$out/LICENSE"
+"""
+
+# The images' build does the same, but only after a merge.
+[tasks."check:licences"]
+description = "Check that OgCloud may hand out all software of others in its platform images, and has its texts (D-0360)"
+shell = "bash -c"
+run = """
+set -euo pipefail
+./gradlew writeLicenses
+images/notices.sh build/licences "$(go env GOARCH)"
 """
 
 [tasks."images:build"]
@@ -315,6 +329,9 @@ run = """
 set -euo pipefail
 OGCLOUD_TEST_IMAGES_HASH=$(git hash-object testing/images.properties)
 export OGCLOUD_TEST_IMAGES_HASH
+# All packages share Testcontainers' reaper, which ends 10 s after the last one that used it; a package that starts in
+# that very moment finds it "removing" and fails.
+export RYUK_RECONNECTION_TIMEOUT=5m
 for module in $(go list -m -f '{% raw %}{{.Dir}}{% endraw %}'); do
   echo "== $module"
   cd "$module"
