@@ -17,10 +17,11 @@ var files embed.FS
 // Known is what known.yaml says: the licences OgCloud may hand out, best liked first, and the components that bring too
 // little themselves.
 type Known struct {
-	Licenses   []License   `yaml:"licenses"`
-	Components []KnownPart `yaml:"components"`
-	// Servers admits the licences of game servers, which no software of OgCloud's own may contain.
-	Servers bool `yaml:"-"`
+	Licenses   []License      `yaml:"licenses"`
+	Components []KnownPart    `yaml:"components"`
+	Packages   []KnownPackage `yaml:"packages"`
+	// Separate admits the licences of software beside OgCloud's own, such as game servers, which ours may not contain.
+	Separate bool `yaml:"-"`
 
 	texts map[string]string
 }
@@ -38,25 +39,34 @@ type License struct {
 	Text string `yaml:"text"`
 	// Copyleft marks one that asks to say where the source is.
 	Copyleft bool `yaml:"copyleft"`
-	// Servers marks one that only game server images may hold.
-	Servers bool `yaml:"servers"`
+	// Separate marks one that only software beside OgCloud's own may have.
+	Separate bool `yaml:"separate"`
 }
 
 // KnownPart completes components whose name matches, "*" standing for any rest.
 type KnownPart struct {
-	Match   string   `yaml:"match"`
-	License string   `yaml:"license"`
+	Match   string `yaml:"match"`
+	License string `yaml:"license"`
+	// Instead is what the maker declares where License says something else on purpose.
+	Instead string   `yaml:"instead"`
 	Source  string   `yaml:"source"`
 	Texts   []string `yaml:"texts"`
 }
 
-// Load reads what is known, for game server images with their licences too.
-func Load(servers bool) (Known, error) {
+// KnownPackage says whose the classes and native files below a path in a jar are.
+type KnownPackage struct {
+	Path string `yaml:"path"`
+	// Of is the component's name, "*" standing for any rest; empty for what is always the jar's own.
+	Of string `yaml:"of"`
+}
+
+// Load reads what is known.
+func Load() (Known, error) {
 	data, err := files.ReadFile("known.yaml")
 	if err != nil {
 		return Known{}, fmt.Errorf("read known.yaml: %w", err)
 	}
-	return parse(data, servers, func(name string) (string, error) {
+	return parse(data, func(name string) (string, error) {
 		text, err := files.ReadFile(path.Join("texts", name))
 		if err != nil {
 			return "", fmt.Errorf("read a text: %w", err)
@@ -65,15 +75,17 @@ func Load(servers bool) (Known, error) {
 	})
 }
 
-func parse(data []byte, servers bool, read func(name string) (string, error)) (Known, error) {
+func parse(data []byte, read func(name string) (string, error)) (Known, error) {
 	known := Known{}
 	if err := strictyaml.Decode(data, &known); err != nil {
 		return Known{}, fmt.Errorf("known.yaml: %w", err)
 	}
-	known.Servers = servers
 	known.texts = map[string]string{}
 	var names []string
 	for _, license := range known.Licenses {
+		if len(license.Marks) == 0 {
+			return Known{}, fmt.Errorf("known.yaml: nothing tells the text of %s from others", license.ID)
+		}
 		if license.Text != "" {
 			names = append(names, license.Text)
 		}
@@ -97,6 +109,9 @@ func parse(data []byte, servers bool, read func(name string) (string, error)) (K
 // fill completes c or says what nobody knows about it.
 func (k Known) fill(c Component) (Component, error) {
 	if part, ok := k.part(c.Name); ok {
+		if err := k.agree(part, c.Licenses); err != nil {
+			return c, err
+		}
 		if part.License != "" {
 			c.Licenses = []string{part.License}
 		}
@@ -113,7 +128,7 @@ func (k Known) fill(c Component) (Component, error) {
 	if len(c.Licenses) == 0 {
 		return c, errors.New("no licence known; name it in known.yaml")
 	}
-	chosen, err := k.choose(c.Licenses)
+	chosen, err := k.choose(c.Licenses, c.Texts)
 	if err != nil {
 		return c, err
 	}
@@ -121,17 +136,29 @@ func (k Known) fill(c Component) (Component, error) {
 		if license.Copyleft && c.Source == "" {
 			return c, fmt.Errorf("%s asks where its source is; name that in known.yaml", license.ID)
 		}
-	}
-	for _, license := range chosen {
-		switch {
-		case slices.ContainsFunc(c.Texts, func(text string) bool { return license.isIn(plain(text)) }):
-		case license.Text != "":
+		if !license.isInOne(c.Texts) {
+			if license.Text == "" {
+				return c, fmt.Errorf("brings no text of its %s; add its maker's to known.yaml", license.ID)
+			}
 			c.Texts = append(c.Texts, k.texts[license.Text])
-		case len(c.Texts) == 0:
-			return c, fmt.Errorf("brings no text of its %s; add its maker's to known.yaml", license.ID)
 		}
 	}
 	return c, nil
+}
+
+// agree makes sure that known.yaml hides no licence a maker declares, also not one that comes with a later version.
+func (k Known) agree(part KnownPart, declared []string) error {
+	says := strings.Join(declared, " OR ")
+	if part.License == "" || says == "" || says == part.Instead {
+		return nil
+	}
+	admitted := k.ids(says)
+	for _, id := range k.ids(part.License) {
+		if !slices.Contains(admitted, id) {
+			return fmt.Errorf("its maker says %q, known.yaml %q; name the first there as `instead` if that is right", says, part.License)
+		}
+	}
+	return nil
 }
 
 // part is the entry that names the component most exactly.
@@ -139,13 +166,16 @@ func (k Known) part(name string) (KnownPart, bool) {
 	var best KnownPart
 	found := false
 	for _, part := range k.Components {
-		start, open := strings.CutSuffix(part.Match, "*")
-		matches := part.Match == name || open && strings.HasPrefix(name, start)
-		if matches && (!found || len(part.Match) > len(best.Match)) {
+		if matches(part.Match, name) && (!found || len(part.Match) > len(best.Match)) {
 			best, found = part, true
 		}
 	}
 	return best, found
+}
+
+func matches(pattern, name string) bool {
+	start, open := strings.CutSuffix(pattern, "*")
+	return pattern == name || open && strings.HasPrefix(name, start)
 }
 
 // recognise names the licences that the texts are; all of them apply.
@@ -172,14 +202,23 @@ func (k Known) recognise(texts []string) []string {
 	return []string{strings.Join(ids, " AND ")}
 }
 
-// plain is a text as phrases are looked for in it: small letters on one line.
+// isInOne tells whether one of the texts is this licence, or holds it.
+func (l License) isInOne(texts []string) bool {
+	return slices.ContainsFunc(texts, func(text string) bool { return l.isIn(plain(text)) })
+}
+
+// plain is a text as phrases are looked for in it: small letters on one line, without what makes it a comment.
 func plain(text string) string {
-	return strings.ToLower(strings.Join(strings.Fields(text), " "))
+	var words []string
+	for line := range strings.Lines(text) {
+		words = append(words, strings.Fields(strings.TrimLeft(line, "/*# \t"))...)
+	}
+	return strings.ToLower(strings.Join(words, " "))
 }
 
 // isIn tells whether the plain text is this licence, or holds it.
 func (l License) isIn(text string) bool {
 	has := func(phrase string) bool { return strings.Contains(text, phrase) }
-	return len(l.Marks) > 0 && !slices.ContainsFunc(l.Marks, func(mark string) bool { return !has(mark) }) &&
+	return !slices.ContainsFunc(l.Marks, func(mark string) bool { return !has(mark) }) &&
 		!slices.ContainsFunc(l.Without, has)
 }

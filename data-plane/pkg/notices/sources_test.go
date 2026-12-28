@@ -86,16 +86,6 @@ func TestGoRoot(t *testing.T) {
 	expect(t, []Component{got}, err, Component{Name: "Go", Version: "1.27.4", Source: "https://go.dev/dl/", Texts: []string{"go"}})
 }
 
-func TestGoModules(t *testing.T) {
-	dir := write(t, t.TempDir(), map[string]string{"LICENSE.txt": "module"})
-	got, err := GoModules(strings.NewReader(fmt.Sprintf(`{"Path": "a", "Version": "v1.0.0", "Dir": %q}`, dir)))
-	expect(t, got, err, Component{Name: "a", Version: "v1.0.0", Source: "https://pkg.go.dev/a@v1.0.0", Texts: []string{"module"}})
-
-	if _, err := GoModules(strings.NewReader(`{"Path": "a", "Error": "not found"}`)); err == nil {
-		t.Error("a module that could not be fetched has to fail")
-	}
-}
-
 func TestNpm(t *testing.T) {
 	got, err := ViteLicenses(strings.NewReader(`[{"name": "@a/b", "version": "1.0.0", "identifier": "MIT", "text": "mit"},
 		{"name": "c", "version": "2.0.0"}]`))
@@ -159,7 +149,7 @@ func TestGradleLibrariesHoldOthersUnpacked(t *testing.T) {
 		"META-INF/maven/g/b/pom.properties": "#made by Maven\nversion=2\n", "META-INF/maven/g/b/pom.xml": pom,
 	})
 
-	got, err := GradleLibraries(strings.NewReader("g:a\t1\tEPL-2.0|LGPL-2.1\thttps://example.com/a\t" + jar + "\n"))
+	got, err := known(t, false).GradleLibraries(strings.NewReader("g:a\t1\tEPL-2.0|LGPL-2.1\thttps://example.com/a\t" + jar + "\n"))
 
 	expect(t, got, err,
 		Component{
@@ -168,7 +158,7 @@ func TestGradleLibrariesHoldOthersUnpacked(t *testing.T) {
 		},
 		Component{Name: "g:b", Version: "2", Licenses: []string{"Apache License", "MIT"}, Source: "https://example.com/b"})
 
-	if _, err := GradleLibraries(strings.NewReader("g:a\t1\n")); err == nil {
+	if _, err := known(t, false).GradleLibraries(strings.NewReader("g:a\t1\n")); err == nil {
 		t.Error("a broken line has to fail")
 	}
 }
@@ -189,7 +179,7 @@ func TestJarFolder(t *testing.T) {
 		Jars:      []string{"server*.jar"},
 	}
 
-	got, err := JarFolder(dir, []Software{server})
+	got, err := known(t, true).JarFolder(dir, []Software{server})
 
 	expect(t, got, err,
 		Component{Name: "org.example:lib", Version: "1.5", Licenses: []string{"Apache License", "MIT"}, Source: "https://example.com/b"},
@@ -201,13 +191,47 @@ func TestJarFolder(t *testing.T) {
 			Texts: []string{"server", "patched"},
 		})
 
-	if _, err := JarFolder(dir, nil); err == nil || !strings.Contains(err.Error(), "server.jar: whose jar is this?") {
+	if _, err := known(t, true).JarFolder(dir, nil); err == nil || !strings.Contains(err.Error(), "server.jar: whose jar is this?") {
 		t.Errorf("a jar nobody names has to fail: %v", err)
 	}
 	server.Jars = append(server.Jars, "gone/*.jar")
-	if _, err := JarFolder(dir, []Software{server}); err == nil || !strings.Contains(err.Error(), "no gone/*.jar") {
+	if _, err := known(t, true).JarFolder(dir, []Software{server}); err == nil || !strings.Contains(err.Error(), "no gone/*.jar") {
 		t.Errorf("named jars that are not there have to fail: %v", err)
 	}
+}
+
+func TestJarsNameWhoseCodeLiesInThem(t *testing.T) {
+	inJar := func(whole bool, c Component, files ...string) ([]Component, error) {
+		contents := map[string]string{}
+		for _, file := range files {
+			contents[file] = ""
+		}
+		file := filepath.Join(t.TempDir(), "a.jar")
+		writeJar(t, file, contents)
+		return known(t, true).readJarFile(file, &c, whole)
+	}
+	server, library := Component{Name: "Server", Version: "2"}, Component{Name: "g:a", Version: "1"}
+
+	got, err := inJar(true, server, "server/A.class", "org/asm/ours/B.class", "META-INF/versions/9/org/asm/C.class", "native/zip.so", "module-info.class")
+	expect(t, got, err, Component{Name: "org.asm:asm", Version: "inside Server 2"}, Component{Name: "zip", Version: "inside Server 2"})
+	got, err = inJar(true, server, "io/netty/A.class", "META-INF/maven/io.netty/netty-buffer/pom.properties")
+	expect(t, got, err, Component{Name: "io.netty:netty-buffer"})
+	if _, err := inJar(true, server, "server/A.class", "who/B.class"); err == nil || !strings.Contains(err.Error(), "whose are who?") {
+		t.Errorf("a program has to answer for all it holds: %v", err)
+	}
+
+	for name, files := range map[string][]string{
+		"its own packages nobody named": {"a/A.class", "a/b/B.class"}, "one that others hold too": {"org/asm/A.class", "org/asm/b/B.class"},
+	} {
+		if got, err := inJar(false, library, files...); err != nil || got != nil {
+			t.Errorf("%s: got %v, %v", name, got, err)
+		}
+	}
+	if _, err := inJar(false, library, "a/A.class", "org/asm/B.class"); err == nil || !strings.Contains(err.Error(), "whose are a?") {
+		t.Errorf("a library with another one in it has to be named as a whole: %v", err)
+	}
+	got, err = inJar(false, Component{Name: "io.netty:netty-codec"}, "io/netty/A.class", "org/asm/B.class")
+	expect(t, got, err, Component{Name: "org.asm:asm", Version: "inside io.netty:netty-codec"})
 }
 
 func TestFileNames(t *testing.T) {

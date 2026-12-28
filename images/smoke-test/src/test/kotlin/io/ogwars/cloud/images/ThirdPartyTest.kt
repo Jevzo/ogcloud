@@ -37,6 +37,16 @@ class ThirdPartyTest {
         missing(files, files.below("/opt/ogcloud/server/libraries").filter { it.endsWith(".jar") }).shouldBeEmpty()
     }
 
+    @ParameterizedTest
+    @MethodSource("serversOfOneJar")
+    fun `a server of one jar names the libraries unpacked into it`(image: String) {
+        ImageFiles(image)
+            .text("/licenses/THIRD-PARTY.txt")
+            .lines()
+            .filter { " inside " in it }
+            .shouldNotBeEmpty()
+    }
+
     /** The [jars] that no line of the image's list names. */
     private fun missing(
         files: ImageFiles,
@@ -76,10 +86,12 @@ class ThirdPartyTest {
         @JvmStatic
         fun images() = PLATFORM.map(::imageOf) + RuntimeProfiles.ALL.map(::imageOf)
 
+        val ONE_JAR = setOf(Platform.VELOCITY, Platform.PANDASPIGOT)
+
         @JvmStatic
-        fun serversWithLibraries() =
-            RuntimeProfiles.ALL
-                .filter { it.platform in setOf(Platform.PAPER, Platform.FOLIA, Platform.FABRIC, Platform.NEOFORGE) }
-                .map(::imageOf)
+        fun serversWithLibraries() = RuntimeProfiles.ALL.filter { it.platform !in ONE_JAR }.map(::imageOf)
+
+        @JvmStatic
+        fun serversOfOneJar() = RuntimeProfiles.ALL.filter { it.platform in ONE_JAR }.map(::imageOf) + imageOf("geyser")
     }
 }

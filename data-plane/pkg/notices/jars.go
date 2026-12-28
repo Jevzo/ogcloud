@@ -9,10 +9,12 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -22,11 +24,16 @@ const (
 	pomProperties = "pom.properties"
 )
 
-var versionStart = regexp.MustCompile(`-\d`)
+var (
+	versionStart = regexp.MustCompile(`-\d`)
+	codeInJar    = regexp.MustCompile(`\.(class|so|dll|dylib|jnilib|a)$`)
+	// Classes for newer Javas lie in a folder of their own.
+	versionInJar = regexp.MustCompile(`^META-INF/versions/\d+/`)
+)
 
 // GradleLibraries reads what the Gradle task writeLicenses lists, one library per line: name, version, licences, address
 // and jar, with tabs between them and "|" between licences. The texts come from the jars.
-func GradleLibraries(list io.Reader) ([]Component, error) {
+func (k Known) GradleLibraries(list io.Reader) ([]Component, error) {
 	var components []Component
 	lines := bufio.NewScanner(list)
 	for lines.Scan() {
@@ -38,7 +45,7 @@ func GradleLibraries(list io.Reader) ([]Component, error) {
 		if fields[2] != "" {
 			c.Licenses = strings.Split(fields[2], "|")
 		}
-		inside, err := readJarFile(fields[4], &c)
+		inside, err := k.readJarFile(fields[4], &c, false)
 		if err != nil {
 			return nil, err
 		}
@@ -59,7 +66,7 @@ type Software struct {
 
 // JarFolder reads every jar below dir. Those that are not of the software itself name themselves by a Maven repository's
 // folders, as servers keep their libraries.
-func JarFolder(dir string, software []Software) ([]Component, error) {
+func (k Known) JarFolder(dir string, software []Software) ([]Component, error) {
 	var components []Component
 	found := map[string]bool{}
 	err := filepath.WalkDir(dir, func(file string, entry fs.DirEntry, err error) error {
@@ -77,7 +84,7 @@ func JarFolder(dir string, software []Software) ([]Component, error) {
 					return fmt.Errorf("read %s: %w", pattern, err)
 				} else if ok {
 					found[pattern] = true
-					inside, err := readJarFile(file, &software[i].Component)
+					inside, err := k.readJarFile(file, &software[i].Component, true)
 					components = append(components, inside...)
 					return err
 				}
@@ -87,7 +94,7 @@ func JarFolder(dir string, software []Software) ([]Component, error) {
 		if !ok {
 			return fmt.Errorf("%s: whose jar is this?", below)
 		}
-		inside, err := readJarFile(file, &c)
+		inside, err := k.readJarFile(file, &c, false)
 		components = append(append(components, c), inside...)
 		return err
 	})
@@ -125,39 +132,43 @@ func loneJar(file string) Component {
 	return Component{Name: name}
 }
 
-func readJarFile(file string, c *Component) (inside []Component, err error) {
+func (k Known) readJarFile(file string, c *Component, whole bool) (inside []Component, err error) {
 	jar, err := zip.OpenReader(file)
 	if err != nil {
 		return nil, fmt.Errorf("open %s: %w", file, err)
 	}
 	defer func() { err = errors.Join(err, jar.Close()) }()
-	inside, err = readJar(&jar.Reader, c)
+	inside, err = k.readJar(&jar.Reader, c, whole)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
 	return inside, nil
 }
 
-// readJar puts the jar's own texts into c and returns the software of others in it: as jars, or as libraries unpacked into
-// it, by the traces Maven left of them.
-func readJar(jar *zip.Reader, c *Component) ([]Component, error) {
-	var inside []Component
+// readJar puts the jar's own texts into c and returns the software of others in it: as jars, or unpacked into it, by the
+// traces Maven left or by the packages known.yaml names. A whole program has to answer for each of its packages.
+func (k Known) readJar(jar *zip.Reader, c *Component, whole bool) ([]Component, error) {
+	var inside, traced []Component
+	var code []string
 	for _, entry := range jar.File {
 		switch {
 		case entry.FileInfo().IsDir():
 		case strings.HasSuffix(entry.Name, jarSuffix):
-			more, err := readJarInside(entry, c)
+			more, err := k.readJarInside(entry, c, whole)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", entry.Name, err)
 			}
 			inside = append(inside, more...)
+		case path.Base(entry.Name) == "module-info.class":
+		case codeInJar.MatchString(entry.Name):
+			code = append(code, versionInJar.ReplaceAllString(entry.Name, ""))
 		case strings.HasPrefix(entry.Name, mavenFolder) && path.Base(entry.Name) == pomProperties:
 			library, err := unpacked(jar, path.Dir(entry.Name))
 			switch {
 			case err != nil:
 				return nil, err
 			case library.Name != c.Name:
-				inside = append(inside, library)
+				traced = append(traced, library)
 			case len(c.Licenses) == 0:
 				c.Licenses, c.Source = library.Licenses, library.Source
 			}
@@ -167,10 +178,61 @@ func readJar(jar *zip.Reader, c *Component) ([]Component, error) {
 			}
 		}
 	}
-	return inside, nil
+	untraced, err := k.untraced(code, *c, traced, whole)
+	return slices.Concat(inside, traced, untraced), err
 }
 
-func readJarInside(entry *zip.File, of *Component) ([]Component, error) {
+// untraced names whose classes and native files lie in the jar of c without a trace. A library's jar is its maker's as a
+// whole, unless known.yaml knows a part of it as somebody else's.
+func (k Known) untraced(code []string, c Component, traced []Component, whole bool) ([]Component, error) {
+	owners := map[string]bool{}
+	unnamed := map[string]bool{}
+	for _, file := range code {
+		if owner, ok := k.ownerOf(file); ok {
+			owners[owner] = true
+		} else {
+			unnamed[path.Dir(file)] = true
+		}
+	}
+	if !whole && len(owners)+min(len(unnamed), 1) <= 1 {
+		return nil, nil
+	}
+	var others []Component
+	for _, owner := range slices.Sorted(maps.Keys(owners)) {
+		if owner != "" && !matches(owner, c.Name) &&
+			!slices.ContainsFunc(traced, func(library Component) bool { return matches(owner, library.Name) }) {
+			others = append(others, Component{Name: owner, Version: "inside " + c.String()})
+		}
+	}
+	if len(unnamed) > 0 && (whole || len(others) > 0) {
+		return nil, fmt.Errorf("whose are %s? Name them in known.yaml", strings.Join(topmost(slices.Sorted(maps.Keys(unnamed))), ", "))
+	}
+	return others, nil
+}
+
+// topmost leaves out the folders that lie in others of the sorted ones.
+func topmost(folders []string) []string {
+	var top []string
+	for _, folder := range folders {
+		if len(top) == 0 || !strings.HasPrefix(folder, top[len(top)-1]+"/") {
+			top = append(top, folder)
+		}
+	}
+	return top
+}
+
+// ownerOf is what known.yaml says about the longest path that leads to the file.
+func (k Known) ownerOf(file string) (string, bool) {
+	var best KnownPackage
+	for _, known := range k.Packages {
+		if below, ok := strings.CutPrefix(file, known.Path); ok && (below == "" || below[0] == '/') && len(known.Path) > len(best.Path) {
+			best = known
+		}
+	}
+	return best.Of, best.Path != ""
+}
+
+func (k Known) readJarInside(entry *zip.File, of *Component, whole bool) ([]Component, error) {
 	content, err := readEntry(entry)
 	if err != nil {
 		return nil, err
@@ -181,13 +243,13 @@ func readJarInside(entry *zip.File, of *Component) ([]Component, error) {
 	}
 	// Mojang's bundler, which Paper took over, keeps the server itself there.
 	if strings.HasPrefix(entry.Name, "META-INF/versions/") {
-		return readJar(jar, of)
+		return k.readJar(jar, of, whole)
 	}
 	c, ok := repositoryJar(entry.Name)
 	if !ok {
 		c = loneJar(entry.Name)
 	}
-	inside, err := readJar(jar, &c)
+	inside, err := k.readJar(jar, &c, false)
 	return append(inside, c), err
 }
 

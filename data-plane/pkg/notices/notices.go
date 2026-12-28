@@ -69,6 +69,9 @@ func (k Known) complete(components []Component) ([]Component, error) {
 		}
 		key := c.String()
 		if before, ok := byName[key]; ok {
+			if !slices.Equal(before.Licenses, done.Licenses) {
+				problems = append(problems, fmt.Errorf("%s: comes twice, once under %q and once under %q", c, before.Licenses, done.Licenses))
+			}
 			done.Texts = union(before.Texts, done.Texts)
 			done.Notices = union(before.Notices, done.Notices)
 		}

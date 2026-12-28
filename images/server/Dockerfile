@@ -48,7 +48,7 @@ FROM download AS paper-server
 # Paperclip fetches Mojang's server and patches it here, once, so pods never reach Mojang (D-0139).
 RUN java -Dpaperclip.patchonly=true -DbundlerRepoDir=/opt/ogcloud/server -jar server.jar
 # Mojang's server stays in cache/, since Paperclip does not start without it.
-RUN --mount=from=notices,target=/tools /tools/notices -servers -jars . \
+RUN --mount=from=notices,target=/tools /tools/notices -separate -jars . \
       -software "${SERVER_NAME}|${SERVER_VERSION}|${SERVER_LICENSE}|${SERVER_SOURCE}|server.jar,versions/*/*.jar" \
       -software "Minecraft|${SERVER_VERSION}|Minecraft-EULA||cache/*.jar" /THIRD-PARTY.txt
 
@@ -60,7 +60,7 @@ USER 1000:1000
 
 # A server that is one jar.
 FROM download AS single-server
-RUN --mount=from=notices,target=/tools /tools/notices -servers -jars . \
+RUN --mount=from=notices,target=/tools /tools/notices -separate -jars . \
       -software "${SERVER_NAME}|${SERVER_VERSION}|${SERVER_LICENSE}|${SERVER_SOURCE}|server.jar" /THIRD-PARTY.txt
 
 FROM download AS pandaspigot-server
@@ -68,7 +68,7 @@ FROM download AS pandaspigot-server
 RUN java -Dpaperclip.patchonly=true -jar server.jar \
  && mv cache/patched_*.jar server.jar \
  && rm -r cache
-RUN --mount=from=notices,target=/tools /tools/notices -servers -jars . \
+RUN --mount=from=notices,target=/tools /tools/notices -separate -jars . \
       -software "${SERVER_NAME}|${SERVER_VERSION}|${SERVER_LICENSE}|${SERVER_SOURCE}|server.jar" /THIRD-PARTY.txt
 
 FROM base AS pandaspigot
@@ -93,7 +93,7 @@ RUN mv server.jar fabric-installer.jar \
       -downloadMinecraft -dir /opt/ogcloud/server \
  && rm fabric-installer.jar \
  && java -DbundlerRepoDir=/opt/ogcloud/server -jar server.jar --help > /dev/null
-RUN --mount=from=notices,target=/tools /tools/notices -servers -jars . \
+RUN --mount=from=notices,target=/tools /tools/notices -separate -jars . \
       -software "${SERVER_NAME}|${LOADER_VERSION}|${SERVER_LICENSE}|${SERVER_SOURCE}|fabric-server-launch.jar" \
       -software "Minecraft|${MINECRAFT_VERSION}|Minecraft-EULA||server.jar,versions/*/*.jar" /THIRD-PARTY.txt
 
@@ -117,7 +117,7 @@ RUN mv server.jar neoforge-installer.jar \
  && sed -e 's#-DlibraryDirectory=libraries#-DlibraryDirectory=/opt/ogcloud/server/libraries#' \
         -e 's#\(^\|[ :]\)libraries/#\1/opt/ogcloud/server/libraries/#g' \
         "libraries/net/neoforged/neoforge/${LOADER_VERSION}/unix_args.txt" > unix_args.txt
-RUN --mount=from=notices,target=/tools /tools/notices -servers -jars . \
+RUN --mount=from=notices,target=/tools /tools/notices -separate -jars . \
       -software "${SERVER_NAME}|${LOADER_VERSION}|${SERVER_LICENSE}|${SERVER_SOURCE}|libraries/net/neoforged/neoforge/*/*.jar" \
       /THIRD-PARTY.txt
 

@@ -14,20 +14,33 @@ licenses:
   - {id: Apache-2.0, names: ["apache license, version 2.0"], marks: ["apache license version 2.0"], text: apache}
   - {id: MIT, marks: ["permission is hereby granted, free of charge"], without: ["no notice"]}
   - {id: BSD-3-Clause, marks: ["redistribution"]}
-  - {id: MPL-2.0, text: mpl, copyleft: true}
-  - {id: GPL-3.0, marks: ["gnu general public license"], text: gpl, copyleft: true, servers: true}
+  - {id: MPL-2.0, marks: ["mozilla"], text: mpl, copyleft: true}
+  - {id: GPL-3.0, marks: ["gnu general public license"], text: gpl, copyleft: true, separate: true}
 components:
   - {match: "io.netty:*", license: Apache-2.0}
   - {match: "io.netty:netty-odd", license: MIT, texts: [odd]}
   - {match: "sourced", source: "https://example.com/sourced"}
+  - {match: "relicensed", license: MIT, instead: SSPL-1.0, texts: [odd]}
+packages:
+  - {path: org/asm, of: "org.asm:asm"}
+  - {path: org/asm/ours}
+  - {path: io/netty, of: "io.netty:*"}
+  - {path: native/zip.so, of: zip}
+  - {path: server}
 `
 
-func known(t *testing.T, servers bool) Known {
+func known(t *testing.T, separate bool) Known {
 	t.Helper()
-	k, err := parse([]byte(testKnown), servers, func(name string) (string, error) { return "the text of " + name, nil })
+	k, err := parse([]byte(testKnown), func(name string) (string, error) {
+		if name == "odd" {
+			return mitText, nil
+		}
+		return "the text of " + name, nil
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	k.Separate = separate
 	return k
 }
 
@@ -85,7 +98,7 @@ by Ada
 func TestWriteRefusesWhatNobodyKnows(t *testing.T) {
 	tests := map[string]struct {
 		component Component
-		servers   bool
+		separate  bool
 		want      string
 	}{
 		"no licence":               {Component{Name: "a"}, false, "no licence known"},
@@ -95,13 +108,15 @@ func TestWriteRefusesWhatNobodyKnows(t *testing.T) {
 		"a name nobody knows":      {Component{Name: "a", Licenses: []string{"My (own licence"}}, false, `"My (own licence" is not a licence`},
 		"one of an AND unknown":    {Component{Name: "a", Licenses: []string{"MIT AND SSPL-1.0"}}, false, `"SSPL-1.0" is not a licence`},
 		"no text of its maker's":   {Component{Name: "a", Licenses: []string{"MIT"}}, false, "brings no text of its MIT"},
+		"another text":             {Component{Name: "a", Licenses: []string{"MIT"}, Texts: []string{"127.0.0.1 localhost"}}, false, "brings no text of its MIT"},
+		"a maker's new licence":    {Component{Name: "io.netty:a", Licenses: []string{"SSPL-1.0"}}, false, `its maker says "SSPL-1.0"`},
 		"a server's licence":       {Component{Name: "a", Licenses: []string{"GPL-3.0"}}, false, `"GPL-3.0" is not a licence`},
 		"a server's text in ours":  {Component{Name: "a", Texts: []string{mitText + " GNU General Public License"}}, false, `"GPL-3.0" is not a licence`},
 		"copyleft without address": {Component{Name: "a", Licenses: []string{"MPL-2.0"}}, false, "where its source is"},
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
-			err := known(t, test.servers).Write(&strings.Builder{}, []Component{test.component})
+			err := known(t, test.separate).Write(&strings.Builder{}, []Component{test.component})
 			if err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Errorf("got %v, want %q", err, test.want)
 			}
@@ -116,11 +131,21 @@ func TestEveryProblemIsNamedAtOnce(t *testing.T) {
 	}
 }
 
+func TestOneComponentUnderTwoLicencesIsNoOne(t *testing.T) {
+	err := known(t, false).Write(&strings.Builder{}, []Component{
+		{Name: "a", Version: "1", Licenses: []string{"MIT"}, Texts: []string{mitText}}, {Name: "a", Version: "1", Licenses: []string{"Apache-2.0"}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "a 1: comes twice") {
+		t.Errorf("got %v", err)
+	}
+}
+
 func TestChoose(t *testing.T) {
 	tests := map[string]struct {
 		declared []string
 		want     string
 	}{
+		"one whose text is there":       {[]string{"BSD-3-Clause OR MIT"}, "BSD-3-Clause"},
 		"an id in any case":             {[]string{"mit"}, "MIT"},
 		"a name":                        {[]string{"Apache License, Version 2.0"}, "Apache-2.0"},
 		"the best of an OR":             {[]string{"MIT OR Apache-2.0"}, "Apache-2.0"},
@@ -134,7 +159,7 @@ func TestChoose(t *testing.T) {
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
-			licenses, err := known(t, false).choose(test.declared)
+			licenses, err := known(t, false).choose(test.declared, []string{"Redistribution"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -156,12 +181,16 @@ func TestFillTakesWhatIsKnown(t *testing.T) {
 		t.Errorf("got %+v, %v", netty, err)
 	}
 	odd, err := k.fill(Component{Name: "io.netty:netty-odd"})
-	if err != nil || odd.Licenses[0] != "MIT" || odd.Texts[0] != "the text of odd" {
+	if err != nil || odd.Licenses[0] != "MIT" || odd.Texts[0] != mitText {
 		t.Errorf("the longest match has to win: %+v, %v", odd, err)
 	}
 	sourced, err := k.fill(Component{Name: "sourced", Licenses: []string{"GPL-3.0"}})
 	if err != nil || sourced.Source != "https://example.com/sourced" {
 		t.Errorf("got %+v, %v", sourced, err)
+	}
+	relicensed, err := k.fill(Component{Name: "relicensed", Licenses: []string{"SSPL-1.0"}})
+	if err != nil || relicensed.Licenses[0] != "MIT" {
+		t.Errorf("got %+v, %v", relicensed, err)
 	}
 }
 
@@ -172,15 +201,19 @@ func TestFillAddsTheLicenceToOtherTexts(t *testing.T) {
 	}
 }
 
-func TestParseRefusesAnEmptyText(t *testing.T) {
-	_, err := parse([]byte(testKnown), true, func(string) (string, error) { return "\n", nil })
+func TestParseRefusesAnEmptyTextAndALicenceWithoutMarks(t *testing.T) {
+	_, err := parse([]byte(testKnown), func(string) (string, error) { return "\n", nil })
 	if err == nil || !strings.Contains(err.Error(), "is empty") {
+		t.Errorf("got %v", err)
+	}
+	_, err = parse([]byte("licenses: [{id: Zlib}]"), nil)
+	if err == nil || !strings.Contains(err.Error(), "the text of Zlib") {
 		t.Errorf("got %v", err)
 	}
 }
 
 func TestTheRealListReadsAndUsesEveryText(t *testing.T) {
-	k, err := Load(true)
+	k, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +227,7 @@ func TestTheRealListReadsAndUsesEveryText(t *testing.T) {
 		}
 	}
 	for _, license := range k.Licenses {
-		if license.Text == "" || len(license.Marks) == 0 {
+		if license.Text == "" {
 			continue
 		}
 		if got := k.recognise([]string{k.texts[license.Text]}); len(got) != 1 || got[0] != license.ID {
@@ -204,7 +237,7 @@ func TestTheRealListReadsAndUsesEveryText(t *testing.T) {
 }
 
 func TestRecognisesRealTexts(t *testing.T) {
-	k, err := Load(true)
+	k, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,6 +247,10 @@ func TestRecognisesRealTexts(t *testing.T) {
 		if got := k.recognise([]string{k.texts[text]}); len(got) != 1 || got[0] != want {
 			t.Errorf("%s is recognised as %v, not %s", text, got, want)
 		}
+	}
+	comment := "// " + strings.ReplaceAll(k.texts["asm.txt"], "\n", "\n// ")
+	if got := k.recognise([]string{comment}); len(got) != 1 || got[0] != "BSD-3-Clause" {
+		t.Errorf("a text in a comment is recognised as %v", got)
 	}
 	both := k.texts["Apache-2.0.txt"] + k.texts["asm.txt"]
 	if got := k.recognise([]string{both}); len(got) != 1 || got[0] != "Apache-2.0 AND BSD-3-Clause" {

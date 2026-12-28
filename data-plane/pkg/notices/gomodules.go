@@ -15,11 +15,6 @@ type goModule struct {
 	Version string
 	Dir     string
 	Main    bool
-	Error   string
-}
-
-func (m goModule) component() Component {
-	return Component{Name: m.Path, Version: m.Version, Source: "https://pkg.go.dev/" + m.Path + "@" + m.Version}
 }
 
 type goPackage struct {
@@ -51,8 +46,8 @@ func GoPackages(list io.Reader) ([]Component, error) {
 		}
 		c := modules[p.Module.Path]
 		if c == nil {
-			module := p.Module.component()
-			c = &module
+			m := p.Module
+			c = &Component{Name: m.Path, Version: m.Version, Source: "https://pkg.go.dev/" + m.Path + "@" + m.Version}
 			modules[p.Module.Path] = c
 			order = append(order, p.Module.Path)
 		}
@@ -75,23 +70,6 @@ func GoPackages(list io.Reader) ([]Component, error) {
 		components = append(components, *modules[name])
 	}
 	return components, nil
-}
-
-// GoModules reads `go mod download -json` for modules of a binary that others built.
-func GoModules(list io.Reader) ([]Component, error) {
-	var components []Component
-	err := eachJSON(list, func(m goModule) error {
-		if m.Error != "" {
-			return fmt.Errorf("%s: %s", m.Path, m.Error)
-		}
-		c := m.component()
-		if err := c.addTexts(os.DirFS(m.Dir)); err != nil {
-			return fmt.Errorf("%s: %w", m.Path, err)
-		}
-		components = append(components, c)
-		return nil
-	})
-	return components, err
 }
 
 // eachJSON reads one JSON value after the other, as Go's tools write them.
