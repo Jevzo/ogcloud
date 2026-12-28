@@ -1,7 +1,11 @@
 ---
 title: Commands in game
-description: Everything /ogcloud can do, and the permission each command needs.
+description: The one command every player has, everything /ogcloud can do, and the permission each command needs.
 ---
+
+`/hub`, with `/leave` and `/l` as other names, brings a player to the network's [default group](/dashboard/network/#where-players-go) from any
+server. Everybody may use it. The proxy answers it before a game server sees it, so a plugin's own `/leave`, `/hub` or `/l` on a server
+never runs: give that one another name.
 
 `/ogcloud`, or `/oc` for short, works for players whose [rank](/dashboard/players/#ranks) has the permission. Tab completes groups,
 servers and players. What you change, start, stop, move or run this way stands under

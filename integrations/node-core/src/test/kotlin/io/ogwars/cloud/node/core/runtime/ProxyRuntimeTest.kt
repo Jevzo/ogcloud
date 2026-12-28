@@ -409,7 +409,7 @@ class ProxyRuntimeTest {
     }
 
     @Test
-    fun `a transfer without room leaves the players where they are and reports it`() {
+    fun `a transfer without room leaves the players where they are, tells them and reports it`() {
         welcomeLobby(maxPlayers = 1, "l-7")
         platform.players += OnlinePlayer(UUID.randomUUID(), "Sitting", "l-7")
         platform.connects.clear()
@@ -419,6 +419,28 @@ class ProxyRuntimeTest {
         outcome.let { it.success to it.message } shouldBe (false to "1 of 1 players had no room")
         platform.connects shouldBe emptyList()
         platform.kicks shouldBe emptyList()
+        platform.messages.last() shouldBe (steve to messages.text(Message.SWITCH_NO_ROOM))
+    }
+
+    @Test
+    fun `the hub command brings a player to the default group, or says why they stay`() {
+        val said = { platform.messages.last() }
+
+        runtime.toDefaultGroup(steve)
+        platform.connects shouldContainExactly listOf(steve to "l-1")
+        platform.messages shouldBe emptyList()
+
+        runtime.toDefaultGroup(admin)
+        said() shouldBe (admin to messages.text(Message.HUB_THERE))
+
+        session.listener.broadcast(maintenance("lobby"))
+        runtime.toDefaultGroup(steve)
+        said() shouldBe (steve to messages.text(Message.SWITCH_GROUP_MAINTENANCE))
+        platform.connects.size shouldBe 1
+
+        // Somebody who left while they typed it.
+        runtime.toDefaultGroup(UUID.randomUUID())
+        platform.messages.count { it.first !in setOf(steve, admin) } shouldBe 0
     }
 
     @Test

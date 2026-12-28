@@ -99,6 +99,8 @@ enum class Message(
     KICK_OTHER_LOGIN("kick.other-login"),
     SWITCH_SERVER_DOWN("switch.server-down"),
     SWITCH_GROUP_MAINTENANCE("switch.group-maintenance"),
+    SWITCH_NO_ROOM("switch.no-room"),
+    HUB_THERE("hub.there"),
     KICK_SHUTDOWN("kick.shutdown"),
     KICK_GROUP_MAINTENANCE("kick.group-maintenance"),
     KICK_LOGIN_FAILED("kick.login-failed"),

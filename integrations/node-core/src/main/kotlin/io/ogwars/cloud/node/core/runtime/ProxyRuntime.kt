@@ -282,6 +282,17 @@ class ProxyRuntime(
         destination: Destination,
     ): Route = sending(player) { full, players -> router.route(destination, bypass(player), full, players) }
 
+    /** `/hub`: brings a player to the default group from wherever they are (D-0362). */
+    fun toDefaultGroup(player: UUID) {
+        val here = platform.onlinePlayers().firstOrNull { it.uuid == player } ?: return
+        val group = network.settings.defaultGroupId
+        if (here.serverId?.let { directory[it] }?.groupId == group) {
+            platform.message(player, messages.text(Message.HUB_THERE))
+        } else {
+            move(listOf(here), Destination.Group(group))
+        }
+    }
+
     override fun startTasks() {
         every(SNAPSHOT, "player snapshot", task = ::snapshot)
         every(SERVERS, "server refresh", task = ::refreshServers)
@@ -464,7 +475,7 @@ class ProxyRuntime(
     }
 
     // A player stays on their backend, or goes on to the one they are on their way to, when a move finds no room for them
-    // (D-0176) or leads into a group in maintenance, which they are told (D-0325); the delivery reports both.
+    // (D-0176) or leads into a group in maintenance (D-0325). They are told, and the delivery reports both.
     private fun move(
         players: List<OnlinePlayer>,
         destination: Destination,
@@ -475,6 +486,7 @@ class ProxyRuntime(
             admitted
                 .map { it.uuid to route(it.uuid, destination) }
                 .partition { (_, route) -> route == Route.NoRoom }
+        unplaced.forEach { (player, _) -> platform.message(player, messages.text(Message.SWITCH_NO_ROOM)) }
         val moves = placed.map { (player, route) -> apply(player, route) }
         return CompletableFuture.allOf(*moves.toTypedArray()).thenApply {
             val counts =
