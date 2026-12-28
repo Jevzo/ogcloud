@@ -125,13 +125,17 @@ export async function standOnStrip(
 
 const ARRIVED = 0.4;
 const FELL = 2;
+const WALK_MS = 60_000;
 
-/** Walks [player] in a straight line to [x], [z] with the client's own physics; falling or being cut off fails. */
+/**
+ * Walks [player] in a straight line to [x], [z] with the client's own physics; falling, being cut off or stopped by the
+ * [signal] fails.
+ */
 export async function walkTo(
   player: Player,
   x: number,
   z: number,
-  timeoutMs = 60_000,
+  signal?: AbortSignal,
 ): Promise<void> {
   const { bot, name } = player;
   const height = bot.entity.position.y;
@@ -142,15 +146,17 @@ export async function walkTo(
         clearTimeout(timer);
         bot.off("physicsTick", step);
         bot.off("end", cutOff);
+        signal?.removeEventListener("abort", stopped);
         bot.clearControlStates();
         error === undefined ? resolve() : reject(error);
       };
       const where = () => `${name} at ${bot.entity.position}`;
       const timer = setTimeout(
         () => stop(new Error(`${where()} did not reach ${x}, ${z}`)),
-        timeoutMs,
+        WALK_MS,
       );
       const cutOff = () => stop(new Error(`${name} was cut off on the way`));
+      const stopped = () => stop(new Error(`${where()} was stopped`));
       const step = () => {
         const { position } = bot.entity;
         if (position.y < height - FELL) {
@@ -169,6 +175,7 @@ export async function walkTo(
       };
       bot.on("physicsTick", step);
       bot.once("end", cutOff);
+      signal?.addEventListener("abort", stopped);
     });
   } finally {
     bot.physicsEnabled = false;

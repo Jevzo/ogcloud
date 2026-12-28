@@ -141,7 +141,8 @@ export async function paint(
   });
 }
 
-// A new portal may take 3 s to arrive, for which its painter keeps the drawing; no portal takes somebody who draws.
+// The painter keeps the drawing until the portal is there, for which the server looks once a second; no portal takes
+// somebody who draws.
 const DRAWING_ENDS_MS = 4_000;
 
 /** Runs [body] while what [player] painted leads from the group they are on, [from], to the group [to]. */

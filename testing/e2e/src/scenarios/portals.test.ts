@@ -2,8 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { groupCreate, groupDelete } from "@ogcloud/api-client";
 import { expectStatus } from "../api.ts";
-import { join, LEGACY_VERSION, message, STEADY_VERSION } from "../bots.ts";
-import { standOnStrip, walkTo } from "../npcs.ts";
+import {
+  join,
+  LEGACY_VERSION,
+  message,
+  type Player,
+  STEADY_VERSION,
+} from "../bots.ts";
+import { type Strip, standOnStrip, walkTo } from "../npcs.ts";
 import {
   paint,
   roundPortal,
@@ -30,13 +36,37 @@ const { context } = scenario();
 const STRIP_LENGTH = 14;
 const ADMIN = { "ogcloud.admin.portal": "Painting portals" };
 
+// None leads to the default group, where players land for many other reasons too.
 const SERVERS = [
   { name: "Paper", from: GROUPS.lobby, to: GROUPS.legacy },
-  { name: "Folia", from: GROUPS.folia, to: GROUPS.lobby },
-  { name: "PandaSpigot", from: GROUPS.legacy, to: GROUPS.lobby },
-  { name: "Fabric", from: GROUPS.fabric, to: GROUPS.lobby },
-  { name: "NeoForge", from: GROUPS.neoforge, to: GROUPS.lobby },
+  { name: "Folia", from: GROUPS.folia, to: GROUPS.fabric },
+  { name: "PandaSpigot", from: GROUPS.legacy, to: GROUPS.folia },
+  { name: "Fabric", from: GROUPS.fabric, to: GROUPS.neoforge },
+  { name: "NeoForge", from: GROUPS.neoforge, to: GROUPS.folia },
 ] as const;
+// How far in front of a portal somebody may be put back: a step or two, more when their packets came late.
+const BACK_WITHIN = 4;
+
+/** Has [player] walk towards the far end of [strip], through whatever stands on it, until the walk is ended. */
+function walkOn(player: Player, strip: Strip) {
+  const walking = new AbortController();
+  const walk = walkTo(
+    player,
+    strip.x + STRIP_LENGTH - 2,
+    strip.z,
+    walking.signal,
+  ).then(
+    () => undefined,
+    (error: Error) => error,
+  );
+  return {
+    /** Why they did not get there; undefined when they did. */
+    end: () => {
+      walking.abort();
+      return walk;
+    },
+  };
+}
 
 for (const { name, from, to } of SERVERS) {
   test(`an admin on ${name} paints a round nether portal and a round end portal, which take them to another server`, async (t) => {
@@ -58,19 +88,16 @@ for (const { name, from, to } of SERVERS) {
         assert.deepEqual(saved.place, place);
         assert.equal(saved.settings.targetGroupId, to);
         assert.ok(showsPortal(admin, place), "the saved portal shows");
-        // How far the walk itself gets depends on when the move comes.
-        const walk = walkTo(admin, strip.x + STRIP_LENGTH - 2, strip.z).catch(
-          (error: Error) => error,
-        );
+        const walk = walkOn(admin, strip);
         try {
           await arrival(api, admin.name, to);
         } catch (error) {
           throw new Error(
-            `The ${kind} portal moved nobody; the walk: ${await walk}`,
+            `The ${kind} portal moved nobody; the walk: ${await walk.end()}`,
             { cause: error },
           );
         }
-        await walk;
+        await walk.end();
       });
     }
   });
@@ -140,10 +167,13 @@ test("a portal shows to everybody, and puts back in front of it whom the other g
     visitor.bot.on("forcedMove", () => {
       putBack ??= visitor.bot.entity.position.x;
     });
-    await walkTo(visitor, place.x + 1, strip.z);
+    const walk = walkOn(visitor, strip);
     await message(visitor, /That server is in maintenance, so you stay here/);
+    assert.ok(await walk.end(), `${visitor.name} got past the closed portal`);
     assert.ok(
-      putBack !== undefined && putBack < place.x,
+      putBack !== undefined &&
+        putBack < place.x &&
+        putBack > place.x - BACK_WITHIN,
       `${visitor.name} was put back to ${putBack}, the portal is at ${place.x}`,
     );
     assert.equal(await groupOf(api, visitor.name), from);
