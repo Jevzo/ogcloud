@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="apps/web/src/assets/mascot-256.png" alt="" width="128">
+  <img src="packages/ui/src/assets/mascot-256.png" alt="" width="128">
 </p>
 
 <h1 align="center">OgCloud</h1>
