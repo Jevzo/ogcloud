@@ -1,6 +1,5 @@
 package io.ogwars.cloud.node.core.runtime
 
-import io.ogwars.cloud.contracts.events.v1.NpcUpdated
 import io.ogwars.cloud.contracts.node.v1.AdminRequest
 import io.ogwars.cloud.contracts.node.v1.AdminRequestResult
 import io.ogwars.cloud.contracts.node.v1.ServerCommandRequest
@@ -171,8 +170,8 @@ class FakeWorld(
 class FakeServerPlatform :
     FakePlatform(),
     ServerPlatform {
-    val npcUpdates = mutableListOf<NpcUpdated>()
-    var welcomes = 0
+    var npcChanges = 0
+    var portalChanges = 0
     val loadedWorlds = mutableListOf<FakeWorld>()
     val serverTasks = ArrayDeque<() -> Unit>()
     var worldsWritten = 0
@@ -194,11 +193,11 @@ class FakeServerPlatform :
         writing()
     }
 
-    override fun npcChanged(update: NpcUpdated) {
-        npcUpdates += update
+    override fun npcsChanged() {
+        npcChanges++
     }
 
-    override fun welcomed() {
-        welcomes++
+    override fun portalsChanged() {
+        portalChanges++
     }
 }

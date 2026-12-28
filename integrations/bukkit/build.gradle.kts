@@ -5,6 +5,7 @@ plugins {
 // Built against the oldest Bukkit API OgCloud supports, so Paper and PandaSpigot share it (D-0138).
 dependencies {
     api(project(":integrations:npc"))
+    api(project(":integrations:portal"))
     compileOnly(libs.pandaspigot.api)
     // The PacketEvents plugin provides its API and Adventure at runtime (D-0137).
     compileOnly(libs.packetevents.api)

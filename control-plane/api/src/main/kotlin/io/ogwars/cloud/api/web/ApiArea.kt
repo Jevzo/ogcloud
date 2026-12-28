@@ -9,6 +9,7 @@ object ApiArea {
     const val PLAYERS = "Players"
     const val PERMISSION_GROUPS = "Permission groups"
     const val NPCS = "NPCs"
+    const val PORTALS = "Portals"
     const val NETWORK = "Network"
     const val TEXTS = "Texts"
     const val ACTIVITY = "Activity"

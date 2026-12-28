@@ -1,7 +1,7 @@
 package io.ogwars.cloud.node.core.runtime
 
-import io.ogwars.cloud.contracts.events.v1.NpcUpdated
 import io.ogwars.cloud.contracts.node.v1.NpcChangeRequest
+import io.ogwars.cloud.contracts.node.v1.PortalChangeRequest
 import io.ogwars.cloud.contracts.node.v1.SessionRequest
 import io.ogwars.cloud.contracts.node.v1.Welcome
 import io.ogwars.cloud.node.client.NodeSession
@@ -68,9 +68,19 @@ class ServerRuntime(
     fun requestNpcChange(change: NpcChangeRequest.Builder): Boolean =
         session.send(SessionRequest.newBuilder().setNpcChange(change).build())
 
-    override fun welcomed(welcome: Welcome) = platform.welcomed()
+    /** The same for a portal (D-0361). */
+    fun requestPortalChange(change: PortalChangeRequest.Builder): Boolean =
+        session.send(SessionRequest.newBuilder().setPortalChange(change).build())
 
-    override fun npcChanged(update: NpcUpdated) = platform.npcChanged(update)
+    // The gateway does not replay what changed before a session opened.
+    override fun welcomed(welcome: Welcome) {
+        npcsChanged()
+        portalsChanged()
+    }
+
+    override fun npcsChanged() = platform.npcsChanged()
+
+    override fun portalsChanged() = platform.portalsChanged()
 
     private companion object {
         val HOLD_CHECK: Duration = Duration.ofSeconds(1)

@@ -108,3 +108,13 @@ internal fun RoutingStrategy.toProto(): ProtoRoutingStrategy =
         RoutingStrategy.BALANCED -> ProtoRoutingStrategy.ROUTING_STRATEGY_BALANCED
         RoutingStrategy.ROUND_ROBIN -> ProtoRoutingStrategy.ROUTING_STRATEGY_ROUND_ROBIN
     }
+
+/** Null leaves the choice to the network, also for a strategy this version does not know. */
+internal fun ProtoRoutingStrategy.toSdk(): RoutingStrategy? =
+    when (this) {
+        ProtoRoutingStrategy.ROUTING_STRATEGY_LEAST_FILLED -> RoutingStrategy.LEAST_FILLED
+        ProtoRoutingStrategy.ROUTING_STRATEGY_MOST_FILLED -> RoutingStrategy.MOST_FILLED
+        ProtoRoutingStrategy.ROUTING_STRATEGY_BALANCED -> RoutingStrategy.BALANCED
+        ProtoRoutingStrategy.ROUTING_STRATEGY_ROUND_ROBIN -> RoutingStrategy.ROUND_ROBIN
+        ProtoRoutingStrategy.ROUTING_STRATEGY_UNSPECIFIED, ProtoRoutingStrategy.UNRECOGNIZED -> null
+    }

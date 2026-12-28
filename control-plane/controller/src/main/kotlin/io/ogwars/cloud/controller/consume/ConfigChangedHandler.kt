@@ -43,6 +43,10 @@ class ConfigChangedHandler(
                 sync.npc(event.npc.id, event.subjectId.toGroupId(), event.npc.deleted)
             }
 
+            ChangeCase.PORTAL -> {
+                sync.portals(event.subjectId.toGroupId())
+            }
+
             // During an upgrade the other release may announce a change this one no longer has.
             ChangeCase.CHANGE_NOT_SET, null -> {
                 log.info(

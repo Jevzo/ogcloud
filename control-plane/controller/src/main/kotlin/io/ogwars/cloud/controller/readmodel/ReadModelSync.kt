@@ -9,6 +9,7 @@ import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.NetworkSettingsStore
 import io.ogwars.cloud.domain.store.NpcStore
 import io.ogwars.cloud.domain.store.PermissionGroupStore
+import io.ogwars.cloud.domain.store.PortalStore
 import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.store.ReadModelStore
 import io.ogwars.cloud.domain.store.SessionStore
@@ -31,6 +32,7 @@ class ReadModelSync(
     private val network: NetworkSettingsStore,
     private val permissionGroups: PermissionGroupStore,
     private val npcs: NpcStore,
+    private val portals: PortalStore,
     private val readModels: ReadModelStore,
     private val broadcasts: NodeBroadcasts,
     private val permissions: PlayerPermissions,
@@ -141,8 +143,20 @@ class ReadModelSync(
         broadcasts.npc(npcId, groupId.value, deleted)
     }
 
+    /** The group's portals; its servers load them all again on any change (D-0361). */
+    fun portals(
+        groupId: GroupId,
+        resync: Boolean = false,
+    ) {
+        val write = ReadModelWrite.of(readModels, ReadModelKind.PORTALS_BY_GROUP, groupId.value, resync)
+        val current = ReadModelMessages.portals(portals.findByGroup(groupId).map { it.value })
+        val changed =
+            readModels.write(ReadModelKind.PORTALS_BY_GROUP, groupId.value, current.toByteArray(), write)
+        if (changed || !resync) broadcasts.portals(groupId.value)
+    }
+
     /**
-     * Rebuilds the config read models (groups, active templates, NPCs, network, permission groups) and the online
+     * Rebuilds the config read models (groups, active templates, NPCs, portals, network, permission groups) and the online
      * players' ranks, and broadcasts what differs, e.g. after a lost announcement or a Valkey failover.
      */
     fun resyncAll() {
@@ -151,15 +165,14 @@ class ReadModelSync(
         active.forEach { id ->
             group(id, resync = true)
             resyncNpcs(id)
+            portals(id, resync = true)
         }
         (readModels.ids(ReadModelKind.GROUP) - activeIds).forEach { group(GroupId(it), resync = true) }
         groupList()
         // A group restored meanwhile gets its list back on the next resync.
-        (
-            readModels.ids(
-                ReadModelKind.NPCS_BY_GROUP,
-            ) - activeIds
-        ).forEach { readModels.delete(ReadModelKind.NPCS_BY_GROUP, it) }
+        listOf(ReadModelKind.NPCS_BY_GROUP, ReadModelKind.PORTALS_BY_GROUP).forEach { kind ->
+            (readModels.ids(kind) - activeIds).forEach { readModels.delete(kind, it) }
+        }
         networkSettings(resync = true)
         val permissionGroupIds = permissionGroups.findAll().map { it.value.id }.toSet()
         (

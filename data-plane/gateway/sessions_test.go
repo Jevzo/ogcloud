@@ -47,6 +47,10 @@ func TestEveryCallNeedsAPodToken(t *testing.T) {
 			_, err := h.client.ListNpcs(ctx, &nodev1.ListNpcsRequest{GroupId: "x"})
 			return err
 		},
+		"ListPortals": func(ctx context.Context) error {
+			_, err := h.client.ListPortals(ctx, &nodev1.ListPortalsRequest{GroupId: "x"})
+			return err
+		},
 		"ResolveLogin": func(ctx context.Context) error {
 			_, err := h.client.ResolveLogin(ctx, &nodev1.ResolveLoginRequest{})
 			return err

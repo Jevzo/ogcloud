@@ -1,7 +1,6 @@
 package io.ogwars.cloud.vanilla
 
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
-import io.ogwars.cloud.contracts.events.v1.NpcUpdated
 import io.ogwars.cloud.node.core.format.TeamTablist
 import io.ogwars.cloud.node.core.runtime.HeartbeatSample
 import io.ogwars.cloud.node.core.runtime.OnlinePlayer
@@ -9,6 +8,7 @@ import io.ogwars.cloud.node.core.runtime.ServerPlatform
 import io.ogwars.cloud.node.core.runtime.ServerWorld
 import io.ogwars.cloud.node.core.runtime.TickWindow
 import io.ogwars.cloud.npc.NpcHub
+import io.ogwars.cloud.portal.PortalHub
 import io.ogwars.cloud.text.RichText
 import net.minecraft.commands.Commands
 import net.minecraft.server.MinecraftServer
@@ -24,6 +24,7 @@ class VanillaPlatform(
     private val players: OnlinePlayers,
     private val tablist: TeamTablist<ServerPlayer>,
     private val npcs: NpcHub<*>,
+    private val portals: PortalHub<*>,
     private val ticks: TickWindow,
     private val permitted: (ServerPlayer, String) -> Boolean,
 ) : ServerPlatform {
@@ -81,9 +82,9 @@ class VanillaPlatform(
         server.saveEverything(true, false, false)
     }
 
-    override fun npcChanged(update: NpcUpdated) = npcs.refresh()
+    override fun npcsChanged() = npcs.refresh()
 
-    override fun welcomed() = npcs.refresh()
+    override fun portalsChanged() = portals.refresh()
 
     override fun settingsChanged(settings: NetworkSettingsUpdated) =
         server.onItsThread {

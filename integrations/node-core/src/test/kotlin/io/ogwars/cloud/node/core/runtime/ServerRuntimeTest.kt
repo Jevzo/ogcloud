@@ -6,6 +6,7 @@ import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
 import io.ogwars.cloud.contracts.events.v1.NodeCommand
 import io.ogwars.cloud.contracts.events.v1.NpcUpdated
 import io.ogwars.cloud.contracts.events.v1.PlayerPermissionsUpdated
+import io.ogwars.cloud.contracts.events.v1.PortalsUpdated
 import io.ogwars.cloud.contracts.node.v1.Delivery
 import io.ogwars.cloud.contracts.node.v1.LiveChannelDelivery
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
@@ -258,17 +259,22 @@ class ServerRuntimeTest {
     }
 
     @Test
-    fun `every Welcome lets the platform reload what the gateway does not replay, such as NPCs`() {
+    fun `every Welcome lets the platform reload what the gateway does not replay`() {
         session.listener.welcomed(Welcome.getDefaultInstance())
 
-        platform.welcomes shouldBe 2
+        platform.npcChanges shouldBe 2
+        platform.portalChanges shouldBe 2
     }
 
     @Test
-    fun `NPC updates reach the platform`() {
+    fun `changed NPCs and portals reach the platform`() {
         session.listener.broadcast(NodeBroadcast.newBuilder().setNpc(NpcUpdated.newBuilder().setNpcId("n-1")).build())
+        platform.npcChanges shouldBe 2
+        platform.portalChanges shouldBe 1
 
-        platform.npcUpdates.map { it.npcId } shouldContainExactly listOf("n-1")
+        session.listener.broadcast(NodeBroadcast.newBuilder().setPortals(PortalsUpdated.getDefaultInstance()).build())
+        platform.npcChanges shouldBe 2
+        platform.portalChanges shouldBe 2
     }
 
     @Test

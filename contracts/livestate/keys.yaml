@@ -46,6 +46,8 @@ readModelKinds:
     doc: The rank of a player; the one kind that expires, since anybody may join.
   - name: npcsByGroup
     key: npcs-by-group
+  - name: portalsByGroup
+    key: portals-by-group
   - name: groupList
     key: group-list
     doc: Every group, for the gateway's ListGroups (D-0132).

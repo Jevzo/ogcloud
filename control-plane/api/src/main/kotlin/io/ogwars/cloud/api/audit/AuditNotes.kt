@@ -10,17 +10,17 @@ import tools.jackson.databind.json.JsonMapper
 class AuditChanges(
     private val json: JsonMapper,
 ) {
-    /** One entry per changed field; the values of [personal] fields and of long ones stay out of the log. */
+    /** One entry per changed field; the values of [unshown] fields, such as personal ones, and of long ones stay out. */
     fun between(
         before: Any,
         after: Any,
-        personal: Set<String> = emptySet(),
+        unshown: Set<String> = emptySet(),
     ): Map<String, String> {
         val old = fields(json.valueToTree(before))
         val new = fields(json.valueToTree(after))
         return (old.keys + new.keys)
             .filter { old[it] != new[it] }
-            .associateWith { if (it in personal) CHANGED else describe(old[it], new[it]) }
+            .associateWith { if (it in unshown) CHANGED else describe(old[it], new[it]) }
     }
 
     private fun fields(

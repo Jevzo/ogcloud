@@ -13,6 +13,7 @@ object PermissionNodes {
     /** Run console commands on other servers. */
     const val ADMIN_COMMAND = "ogcloud.admin.command"
     const val ADMIN_NPC = "ogcloud.admin.npc"
+    const val ADMIN_PORTAL = "ogcloud.admin.portal"
     const val MAINTENANCE_BYPASS = "ogcloud.maintenance.bypass"
     /** Receive admin notifications about server lifecycle events on the proxy. */
     const val NOTIFY = "ogcloud.notify"

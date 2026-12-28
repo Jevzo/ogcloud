@@ -52,6 +52,8 @@ import type {
   PlayerKnownParams,
   PlayerOnlineParams,
   PlayerView,
+  PortalListParams,
+  PortalView,
   PromoteRequest,
   RankView,
   RequestServerRequest,
@@ -83,6 +85,7 @@ import type {
   UpdateNpcRequest,
   UpdateOAuthClientRequest,
   UpdatePermissionGroupRequest,
+  UpdatePortalRequest,
   UpdateRoleRequest,
   UpdateUserRequest,
   UserExport,
@@ -793,6 +796,114 @@ export const getRoleDeleteUrl = (id: string,) => {
 export const roleDelete = async (id: string, options?: Parameters<typeof request>[1]): Promise<roleDeleteResponse> => {
 
   return request<roleDeleteResponse>(getRoleDeleteUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type portalGetResponse200 = {
+  data: PortalView
+  status: 200
+}
+
+export type portalGetResponseSuccess = (portalGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type portalGetResponse = (portalGetResponseSuccess)
+
+export const getPortalGetUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/portals/${id}`
+}
+
+/**
+ * @summary Get a portal
+ */
+export const portalGet = async (id: string, options?: Parameters<typeof request>[1]): Promise<portalGetResponse> => {
+
+  return request<portalGetResponse>(getPortalGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type portalUpdateResponse200 = {
+  data: PortalView
+  status: 200
+}
+
+export type portalUpdateResponseSuccess = (portalUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type portalUpdateResponse = (portalUpdateResponseSuccess)
+
+export const getPortalUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/portals/${id}`
+}
+
+/**
+ * Its place and shape change in game only, where it is made too. It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a portal
+ */
+export const portalUpdate = async (id: string,
+    updatePortalRequest: UpdatePortalRequest, options?: Parameters<typeof request>[1]): Promise<portalUpdateResponse> => {
+
+  return request<portalUpdateResponse>(getPortalUpdateUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', updatePortalRequest, options?.headers)
+  }
+);}
+
+
+
+export type portalDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type portalDeleteResponseSuccess = (portalDeleteResponse204) & {
+  headers: Headers;
+};
+;
+
+export type portalDeleteResponse = (portalDeleteResponseSuccess)
+
+export const getPortalDeleteUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/portals/${id}`
+}
+
+/**
+ * @summary Delete a portal
+ */
+export const portalDelete = async (id: string, options?: Parameters<typeof request>[1]): Promise<portalDeleteResponse> => {
+
+  return request<portalDeleteResponse>(getPortalDeleteUrl(id),
   {
     ...options,
     method: 'DELETE'
@@ -3513,6 +3624,49 @@ export const getPrivacyExportPlayerUrl = (uuid: string,) => {
 export const privacyExportPlayer = async (uuid: string, options?: Parameters<typeof request>[1]): Promise<privacyExportPlayerResponse> => {
 
   return request<privacyExportPlayerResponse>(getPrivacyExportPlayerUrl(uuid),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type portalListResponse200 = {
+  data: PortalView[]
+  status: 200
+}
+
+export type portalListResponseSuccess = (portalListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type portalListResponse = (portalListResponseSuccess)
+
+export const getPortalListUrl = (params?: PortalListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/portals?${stringifiedParams}` : `/api/v1/portals`
+}
+
+/**
+ * @summary List the portals
+ */
+export const portalList = async (params?: PortalListParams, options?: Parameters<typeof request>[1]): Promise<portalListResponse> => {
+
+  return request<portalListResponse>(getPortalListUrl(params),
   {
     ...options,
     method: 'GET'

@@ -11,11 +11,13 @@ import io.ogwars.cloud.contracts.node.v1.ListGroupsRequest
 import io.ogwars.cloud.contracts.node.v1.ListNpcsRequest
 import io.ogwars.cloud.contracts.node.v1.ListPermissionGroupsRequest
 import io.ogwars.cloud.contracts.node.v1.ListPlayersRequest
+import io.ogwars.cloud.contracts.node.v1.ListPortalsRequest
 import io.ogwars.cloud.contracts.node.v1.ListServersRequest
 import io.ogwars.cloud.contracts.node.v1.Npc
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerLocation
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
+import io.ogwars.cloud.contracts.node.v1.Portal
 import io.ogwars.cloud.contracts.node.v1.ResolveLoginRequest
 import io.ogwars.cloud.contracts.node.v1.ResolveLoginResponse
 import io.ogwars.cloud.contracts.node.v1.ServerInfo
@@ -53,6 +55,8 @@ interface NodeQueries {
     fun groups(): CompletableFuture<List<GroupInfo>>
 
     fun npcs(groupId: String): CompletableFuture<List<Npc>>
+
+    fun portals(groupId: String): CompletableFuture<List<Portal>>
 
     /** Proxies only: whether a joining player may log in, with their rank. */
     fun resolveLogin(request: ResolveLoginRequest): CompletableFuture<ResolveLoginResponse>
@@ -108,6 +112,9 @@ class GrpcNodeQueries(
 
     override fun npcs(groupId: String) =
         call { listNpcs(ListNpcsRequest.newBuilder().setGroupId(groupId).build()) }.thenApply { it.npcsList }
+
+    override fun portals(groupId: String) =
+        call { listPortals(ListPortalsRequest.newBuilder().setGroupId(groupId).build()) }.thenApply { it.portalsList }
 
     override fun resolveLogin(request: ResolveLoginRequest) = call { resolveLogin(request) }
 

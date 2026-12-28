@@ -1,31 +1,18 @@
 import type { NpcView } from "@ogcloud/api-client";
 import { useNpcList } from "@ogcloud/api-client/react";
-import {
-  Button,
-  columnsFor,
-  DataTable,
-  EmptyState,
-  PageHeader,
-} from "@ogcloud/ui";
+import { Button, columnsFor } from "@ogcloud/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { ArrowUpRight, Bot, Plus, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Bot, Plus } from "lucide-react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { DetailRow } from "../../details.tsx";
-import { loadFailure } from "../../errors.ts";
-import { useHeld } from "../../held.ts";
-import { useListFilters } from "../../list-filters.ts";
-import { ListCard, ListPage } from "../../list-page.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderNpc } from "../../placeholders.ts";
-import { RecordDrawer } from "../../record-drawer.tsx";
 import {
-  ALL_GROUPS,
-  GROUP_ONLY,
-  GroupFilterBar,
-} from "../groups/group-filter.tsx";
-import { useBackendGroupIds } from "../groups/group-ids.ts";
+  GroupRecordsPage,
+  useGroupRecords,
+} from "../groups/group-records-page.tsx";
 import { GroupLink } from "../groups/group-status.tsx";
 import { useDeleteNpc } from "./npc-delete.tsx";
 import { NpcTitleChip } from "./npc-look.tsx";
@@ -39,23 +26,9 @@ export function NpcsPage() {
   const { t } = useTranslation("web");
   const navigate = useNavigate();
   const canWrite = useCan("npcs:write");
-  const groupIds = useBackendGroupIds();
-  const list = useListFilters(GROUP_ONLY);
-  const { active } = list;
-  const { group } = list.filters;
-  const npcs = useNpcList(
-    group === ALL_GROUPS ? undefined : { groupId: group },
-  );
+  const { list, query } = useGroupRecords();
+  const npcs = useNpcList(query);
   const remove = useDeleteNpc();
-  const [opened, setOpened] = useState<NpcView | null>(null);
-  // The drawer follows the list's refreshes and slides out once its NPC is gone.
-  const current =
-    opened === null
-      ? null
-      : ((npcs.data?.data ?? []).find((npc) => npc.id === opened.id) ?? null);
-  const npc = useHeld(current);
-  const open = (id: string) =>
-    navigate({ to: "/npcs/$npcId", params: { npcId: id } });
 
   const npcColumns = useMemo(
     () =>
@@ -97,9 +70,10 @@ export function NpcsPage() {
   );
 
   return (
-    <ListPage>
-      <PageHeader
-        title={t("nav.npcs")}
+    <>
+      <GroupRecordsPage
+        area="npcs"
+        icon={Bot}
         actions={
           canWrite ? (
             <Button
@@ -111,76 +85,38 @@ export function NpcsPage() {
             </Button>
           ) : undefined
         }
+        list={list}
+        records={npcs}
+        columns={npcColumns}
+        placeholder={placeholderNpc}
+        onOpenPage={({ id }) =>
+          void navigate({ to: "/npcs/$npcId", params: { npcId: id } })
+        }
+        deleteItem={canWrite ? remove.itemFor : undefined}
+        drawerTitle={({ settings }) =>
+          t("npcs.detail.title", { group: settings.groupId })
+        }
+        facts={(npc) => (
+          <>
+            <DetailRow label={t("npcs.columns.title")}>
+              <NpcTitleChip title={npc.settings.title} />
+            </DetailRow>
+            <DetailRow label={t("npcs.columns.group")}>
+              <GroupLink id={npc.settings.groupId} />
+            </DetailRow>
+            <DetailRow label={t("npcs.columns.location")}>
+              <span className="font-mono text-mono">
+                {placeOf(npc.settings.location)}
+              </span>
+            </DetailRow>
+            <DetailRow label={t("npcs.columns.click")}>
+              {clicksOf(npc, t)}
+            </DetailRow>
+          </>
+        )}
       />
-      <GroupFilterBar groupIds={groupIds} list={list} />
-      <ListCard>
-        <DataTable
-          label={t("nav.npcs")}
-          data={npcs.data?.data ?? []}
-          failure={loadFailure(npcs, t)}
-          columns={npcColumns}
-          getRowId={(npc) => npc.id}
-          placeholder={placeholderNpc}
-          actions={(npc) => ({
-            menu: [
-              [
-                {
-                  label: t("npcs.open"),
-                  icon: ArrowUpRight,
-                  onSelect: () => open(npc.id),
-                },
-              ],
-              ...(canWrite
-                ? [
-                    [
-                      {
-                        label: t("npcs.delete.action"),
-                        icon: Trash2,
-                        danger: true,
-                        onSelect: () => remove.ask(npc.id),
-                      },
-                    ],
-                  ]
-                : []),
-            ],
-          })}
-          onRowOpen={setOpened}
-          loading={npcs.isPending}
-          fills
-          empty={
-            <EmptyState
-              icon={Bot}
-              title={t(active ? "npcs.noMatch" : "npcs.empty")}
-              description={t("npcs.emptyDescription")}
-            />
-          }
-        />
-      </ListCard>
-      {npc === null ? null : (
-        <RecordDrawer
-          open={current !== null}
-          title={t("npcs.detail.title", { group: npc.settings.groupId })}
-          onClose={() => setOpened(null)}
-          onOpenPage={() => void open(npc.id)}
-        >
-          <DetailRow label={t("npcs.columns.title")}>
-            <NpcTitleChip title={npc.settings.title} />
-          </DetailRow>
-          <DetailRow label={t("npcs.columns.group")}>
-            <GroupLink id={npc.settings.groupId} />
-          </DetailRow>
-          <DetailRow label={t("npcs.columns.location")}>
-            <span className="font-mono text-mono">
-              {placeOf(npc.settings.location)}
-            </span>
-          </DetailRow>
-          <DetailRow label={t("npcs.columns.click")}>
-            {clicksOf(npc, t)}
-          </DetailRow>
-        </RecordDrawer>
-      )}
       {remove.dialog}
-    </ListPage>
+    </>
   );
 }
 

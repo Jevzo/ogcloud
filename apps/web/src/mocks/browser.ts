@@ -23,6 +23,8 @@ import {
   getPlayerGetMockHandler,
   getPlayerKnownMockHandler,
   getPlayerOnlineMockHandler,
+  getPortalGetMockHandler,
+  getPortalListMockHandler,
   getRoleListMockHandler,
   getRolePermissionsMockHandler,
   getRuntimeListMockHandler,
@@ -59,6 +61,8 @@ import {
   permissionGroupById,
   permissionGroups,
   playerById,
+  portalById,
+  portals,
   problems,
   roles,
   runtimeProfiles,
@@ -107,6 +111,7 @@ export async function startMocks(): Promise<void> {
     ),
     getSetupStatusMockHandler({ pending: true }),
     getNpcListMockHandler(npcs),
+    getPortalListMockHandler(portals),
     getLogAuditMockHandler({ items: auditEntries, nextCursor: null }),
     getLogScalingMockHandler({
       items: overview.recentScaling,
@@ -114,6 +119,7 @@ export async function startMocks(): Promise<void> {
     }),
     getJobListMockHandler({ items: jobs, nextCursor: null }),
     getNpcGetMockHandler(({ params }) => npcById(String(params.id))),
+    getPortalGetMockHandler(({ params }) => portalById(String(params.id))),
     getPlayerOnlineMockHandler({ items: onlinePlayers, nextCursor: null }),
     getPlayerKnownMockHandler(({ request }) => {
       // Players are found by the start of their name, as the API does.

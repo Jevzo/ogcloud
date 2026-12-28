@@ -47,6 +47,8 @@ Questions, ideas or trouble with an install? Come to the [Discord](https://disco
   one.
 - Ranks with prefixes, gradients, permissions and an end date, shown in chat, tablist and nametags.
 - NPCs that send players to a group, with live player counts, set up in the dashboard or in game.
+- Nether and end portals of any shape that take players to a group, painted in game block by block. `/hub` brings
+  everybody back.
 - Maintenance for the whole network or a single group.
 
 **Running it**
@@ -149,13 +151,13 @@ server.getLiveChannels().subscribe("party", message -> handle(message.payload())
 - [x] [Website](https://ogcloud.dev) with a small network to play with
 - [x] [Demo](https://demo.ogcloud.dev) of the dashboard with made-up players, open to everybody
 - [x] [Documentation](https://docs.ogcloud.dev): installing, running, the dashboard, plugins, every API call, and moving from 1.x
+- [x] Nether and end portals that take players to another group, and `/hub`
 
 **In progress**
+- [ ] Moderation: reports, mutes, kicks and bans, and a chat filter
 - [ ] Bedrock with a real device and Xbox sign-in
 
 **Coming next**
-- [ ] Nether and end portals that take players to another group, and `/hub`
-- [ ] Moderation: reports, mutes, kicks and bans, and a chat filter
 - [ ] **2.0**, which replaces 1.x on `main` and brings the SDK to Maven Central
 
 **Later**

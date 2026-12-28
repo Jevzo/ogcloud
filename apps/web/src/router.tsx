@@ -28,6 +28,8 @@ import { PermissionGroupPage } from "./pages/permissions/permission-group-page.t
 import { PermissionGroupsPage } from "./pages/permissions/permission-groups-page.tsx";
 import { PlayerPage } from "./pages/players/player-page.tsx";
 import { PLAYER_FILTERS, PlayersPage } from "./pages/players/players-page.tsx";
+import { PortalPage } from "./pages/portals/portal-page.tsx";
+import { PortalsPage } from "./pages/portals/portals-page.tsx";
 import { PrivacyPage } from "./pages/privacy/privacy-page.tsx";
 import { RolePage } from "./pages/roles/role-page.tsx";
 import { RolesPage } from "./pages/roles/roles-page.tsx";
@@ -132,6 +134,17 @@ const npc = createRoute({
   path: "/npcs/$npcId",
   component: NpcPage,
 });
+const portals = createRoute({
+  getParentRoute: () => app,
+  path: "/portals",
+  validateSearch: (search) => filtersIn(GROUP_ONLY, search),
+  component: PortalsPage,
+});
+const portal = createRoute({
+  getParentRoute: () => app,
+  path: "/portals/$portalId",
+  component: PortalPage,
+});
 const activity = createRoute({
   getParentRoute: () => app,
   path: "/activity",
@@ -209,6 +222,8 @@ const routeTree = root.addChildren([
     npcs,
     npcCreate,
     npc,
+    portals,
+    portal,
     activity,
     users,
     user,

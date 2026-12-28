@@ -142,9 +142,12 @@ class CleanupLoop(
         pods.deleteVolumeClaim(PodSpecBuilder.staticClaimName(id))
         unsaved.clear(id)
         failures.clear(id)
-        listOf(ReadModelKind.GROUP, ReadModelKind.ACTIVE_TEMPLATE, ReadModelKind.NPCS_BY_GROUP).forEach {
-            readModels.delete(it, id.value)
-        }
+        listOf(
+            ReadModelKind.GROUP,
+            ReadModelKind.ACTIVE_TEMPLATE,
+            ReadModelKind.NPCS_BY_GROUP,
+            ReadModelKind.PORTALS_BY_GROUP,
+        ).forEach { readModels.delete(it, id.value) }
         log.info("Purged group {} and {} template versions", id, objectKeys.size)
         return true
     }

@@ -9,6 +9,7 @@ import io.ogwars.cloud.contracts.events.v1.PlayerRankChanged
 import io.ogwars.cloud.contracts.node.v1.ListGroupsResponse
 import io.ogwars.cloud.contracts.node.v1.ListNpcsResponse
 import io.ogwars.cloud.contracts.node.v1.ListPermissionGroupsResponse
+import io.ogwars.cloud.contracts.node.v1.ListPortalsResponse
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.controller.TestValkey
@@ -16,6 +17,7 @@ import io.ogwars.cloud.controller.lifecycle.LifecycleFixture
 import io.ogwars.cloud.controller.readmodel.InMemoryNpcStore
 import io.ogwars.cloud.controller.readmodel.InMemoryPermissionGroupStore
 import io.ogwars.cloud.controller.readmodel.InMemoryPlayerStore
+import io.ogwars.cloud.controller.readmodel.InMemoryPortalStore
 import io.ogwars.cloud.controller.readmodel.PlayerPermissions
 import io.ogwars.cloud.controller.readmodel.ReadModelMessages
 import io.ogwars.cloud.controller.readmodel.ReadModelSync
@@ -29,6 +31,9 @@ import io.ogwars.cloud.domain.network.serverIcon
 import io.ogwars.cloud.domain.npc.Location
 import io.ogwars.cloud.domain.npc.Npc
 import io.ogwars.cloud.domain.permission.PlayerRank
+import io.ogwars.cloud.domain.portal.Portal
+import io.ogwars.cloud.domain.portal.PortalPlace
+import io.ogwars.cloud.domain.portal.PortalTarget
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.InMemoryObjectStore
@@ -37,6 +42,8 @@ import io.ogwars.cloud.livestate.ValkeyKeys
 import io.ogwars.cloud.livestate.ValkeyReadModelStore
 import io.ogwars.cloud.livestate.ValkeySessionStore
 import io.ogwars.cloud.messaging.NonRetryableEventException
+import io.ogwars.cloud.text.PortalKind
+import io.ogwars.cloud.text.PortalShape
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.ints.shouldBeLessThan
@@ -60,6 +67,7 @@ class ConfigChangedHandlerTest {
             ),
         )
     private val npcs = InMemoryNpcStore()
+    private val portals = InMemoryPortalStore()
     private val players = InMemoryPlayerStore()
     private val broadcasts = RecordingBroadcasts()
     private val templates =
@@ -81,6 +89,7 @@ class ConfigChangedHandlerTest {
             f.network,
             permissionGroups,
             npcs,
+            portals,
             readModels,
             broadcasts,
             permissions,
@@ -222,6 +231,22 @@ class ConfigChangedHandlerTest {
     }
 
     @Test
+    fun `a portal change rebuilds its group's list and tells its servers`() {
+        val gate = portal("lobby")
+        portals.create(gate)
+
+        handler.handle(change("lobby") { setPortal(entity(gate.id.toString())) })
+
+        ListPortalsResponse
+            .parseFrom(readModels.get(ReadModelKind.PORTALS_BY_GROUP, "lobby"))
+            .portalsList
+            .map { it.name } shouldContainExactly listOf("gate")
+        broadcasts.sent
+            .single()
+            .portals.groupId shouldBe "lobby"
+    }
+
+    @Test
     fun `a change only another release knows is left alone`() {
         handler.handle(change("network") {})
     }
@@ -321,6 +346,7 @@ class ConfigChangedHandlerTest {
                 f.network,
                 permissionGroups,
                 npcs,
+                portals,
                 readModels,
                 broadcasts,
                 permissions,
@@ -356,6 +382,7 @@ class ConfigChangedHandlerTest {
                 f.network,
                 permissionGroups,
                 npcs,
+                portals,
                 readModels,
                 broadcasts,
                 permissions,
@@ -401,6 +428,7 @@ class ConfigChangedHandlerTest {
                 f.network,
                 permissionGroups,
                 npcs,
+                portals,
                 readModels,
                 broadcasts,
                 permissions,
@@ -426,4 +454,29 @@ class ConfigChangedHandlerTest {
 
         broadcasts.sent.single().updateCase shouldBe UpdateCase.NPC
     }
+
+    @Test
+    fun `a resync tells only servers whose portals changed, and forgets those of a group that is gone`() {
+        sync.resyncAll()
+        broadcasts.sent.clear()
+        readModels.put(ReadModelKind.PORTALS_BY_GROUP, "gone", byteArrayOf(1))
+        portals.create(portal("lobby"))
+
+        sync.resyncAll()
+        sync.resyncAll()
+
+        broadcasts.sent
+            .single()
+            .portals.groupId shouldBe "lobby"
+        readModels.get(ReadModelKind.PORTALS_BY_GROUP, "gone") shouldBe null
+    }
+
+    private fun portal(group: String) =
+        Portal(
+            UUID(7, 2),
+            GroupId(group),
+            "gate",
+            PortalPlace(PortalKind.END, "world", 0, 64, 0, PortalShape(listOf("#"))),
+            PortalTarget(GroupId("bedwars"), null),
+        )
 }

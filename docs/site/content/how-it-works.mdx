@@ -33,8 +33,8 @@ templates and worlds. [Infisical](/run/secrets/) holds every password.
 1. The load balancer picks a proxy with room and hands the player over.
 2. The proxy asks the controller, through the gateway, who this is: rank, permissions, and whether the network is open to them.
 3. The player lands on a server of the default group.
-4. When they move on, by a plugin, an NPC or the dashboard, the proxy picks a server of the target group by the network's
-   routing.
+4. When they move on, by a plugin, an NPC, a portal or the dashboard, the proxy picks a server of the target group by the
+   network's routing.
 
 A server that stops gives its players time to finish, then sends them on. When one crashes, its players land on another server of the default group
 instead of losing the connection.

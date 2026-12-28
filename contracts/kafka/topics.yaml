@@ -80,6 +80,15 @@ topics:
     consumers: [api]
     deadLetter: true
 
+  # In-game portal edits, applied by the API (D-0361).
+  - name: ogcloud.portal.change
+    message: ogcloud.internal.v1.PortalChangeRequested
+    key: portal_id
+    partitions: 3
+    producers: [gateway]
+    consumers: [api]
+    deadLetter: true
+
   # In-game admin changes: maintenance and ranks, applied by the API (D-0132).
   - name: ogcloud.admin.change
     message: ogcloud.internal.v1.AdminChangeRequested

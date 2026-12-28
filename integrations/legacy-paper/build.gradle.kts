@@ -9,4 +9,5 @@ dependencies {
     compileOnly(libs.packetevents.api)
     // No MockBukkit for 1.8 (D-0126): these rules are unit-tested with MockK, the rest by the smoke test.
     testImplementation(libs.pandaspigot.api)
+    testImplementation(libs.packetevents.api)
 }

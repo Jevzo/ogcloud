@@ -8,6 +8,7 @@ import io.ogwars.cloud.contracts.node.v1.NpcTransfer
 import io.ogwars.cloud.contracts.node.v1.ServerInfo
 import io.ogwars.cloud.node.core.query.NodeQueries
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.node.core.world.Position
 import io.ogwars.cloud.text.RichText
 import io.ogwars.cloud.text.toLegacy
 import io.kotest.matchers.collections.shouldContainExactly
@@ -28,7 +29,6 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import io.ogwars.cloud.contracts.node.v1.Npc as ManagedNpc
-import io.ogwars.cloud.sdk.RoutingStrategy as SdkRoutingStrategy
 
 /** Records what each player was sent. */
 class RecordingPackets : NpcPackets<Unit> {
@@ -80,7 +80,7 @@ class NpcHubTest {
             every { npcs("lobby") } answers { completedFuture(npcs.toList()) }
             every { servers("bedwars") } answers { completedFuture(servers.toList()) }
         }
-    private val transfers = mutableListOf<Triple<UUID, String, SdkRoutingStrategy?>>()
+    private val transfers = mutableListOf<Triple<UUID, String, RoutingStrategy>>()
     private val tasks = mutableListOf<Runnable>()
     private val scheduler =
         mockk<ScheduledExecutorService>(relaxed = true) {
@@ -134,7 +134,7 @@ class NpcHubTest {
     private fun viewer(
         x: Double,
         world: String = "world",
-    ) = NpcViewer(steve, NpcLocation(world, x, 64.0, 0.0), Unit)
+    ) = NpcViewer(steve, Position(world, x, 64.0, 0.0), Unit)
 
     @Test
     fun `managed NPCs show to players near them, and leave when they walk away or change worlds`() {
@@ -212,7 +212,7 @@ class NpcHubTest {
         hub.clicked(steve, body, rightClick = false)
         hub.clicked(steve, 42, rightClick = true)
 
-        transfers shouldContainExactly listOf(Triple(steve, "bedwars", SdkRoutingStrategy.MOST_FILLED))
+        transfers shouldContainExactly listOf(Triple(steve, "bedwars", RoutingStrategy.ROUTING_STRATEGY_MOST_FILLED))
     }
 
     @Test
@@ -304,15 +304,15 @@ class NpcHubTest {
 
     @Test
     fun `NPCs face players and are found by where players look`() {
-        val (yaw, pitch) = NpcHub.facing(NpcLocation("world", 0.0, 64.0, 0.0), NpcLocation("world", 0.0, 64.0, 5.0))
+        val (yaw, pitch) = NpcHub.facing(Position("world", 0.0, 64.0, 0.0), Position("world", 0.0, 64.0, 5.0))
         yaw shouldBe 0f
         pitch shouldBe 0f
-        NpcHub.facing(NpcLocation("world", 0.0, 64.0, 0.0), NpcLocation("world", 5.0, 64.0, 0.0)).first shouldBe -90f
+        NpcHub.facing(Position("world", 0.0, 64.0, 0.0), Position("world", 5.0, 64.0, 0.0)).first shouldBe -90f
 
         npcs += shop
         hub.reload().join()
-        hub.lookedAt(NpcLocation("world", 0.0, 64.0, -4.0, yaw = 0f, pitch = 0f))?.npcId shouldBe shop.npcId
-        hub.lookedAt(NpcLocation("world", 0.0, 64.0, -4.0, yaw = 180f, pitch = 0f)) shouldBe null
+        hub.lookedAt(Position("world", 0.0, 64.0, -4.0, yaw = 0f, pitch = 0f))?.npcId shouldBe shop.npcId
+        hub.lookedAt(Position("world", 0.0, 64.0, -4.0, yaw = 180f, pitch = 0f)) shouldBe null
         hub.findManaged("0000000A") shouldBe shop
     }
 }

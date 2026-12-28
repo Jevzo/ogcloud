@@ -1,5 +1,6 @@
 package io.ogwars.cloud.domain.npc
 
+import io.ogwars.cloud.domain.common.requireWorldName
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.network.RoutingStrategy
 import io.ogwars.cloud.domain.text.FieldText
@@ -17,7 +18,7 @@ data class Location(
     val pitch: Float = 0f,
 ) {
     fun requireValid() {
-        require(world.isNotBlank() && world.none(Char::isISOControl)) { "The location names no world" }
+        requireWorldName(world)
         // JSON writes neither infinity nor NaN as a number, so the API could not give such a place back.
         require(listOf(x, y, z).all(Double::isFinite) && yaw.isFinite() && pitch.isFinite()) {
             "The location's coordinates must be numbers"

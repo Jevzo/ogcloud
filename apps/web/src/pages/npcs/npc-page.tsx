@@ -9,7 +9,7 @@ import { NpcUpdateBody } from "@ogcloud/api-client/zod";
 import { Card, PageHeader, Value } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
 import { useParams } from "@tanstack/react-router";
-import { Bot, Trash2 } from "lucide-react";
+import { Bot } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { useLeaveDeleted } from "../../delete-action.tsx";
@@ -77,20 +77,7 @@ function NpcEditor({ view }: { view: NpcView }) {
           </Value>
         }
         actions={
-          <MoreMenu
-            groups={[
-              canWrite
-                ? [
-                    {
-                      label: t("npcs.delete.action"),
-                      icon: Trash2,
-                      danger: true,
-                      onSelect: () => remove.ask(view.id),
-                    },
-                  ]
-                : [],
-            ]}
-          />
+          canWrite ? <MoreMenu groups={[[remove.itemFor(view)]]} /> : undefined
         }
       />
       <EditorForm

@@ -1,7 +1,6 @@
 package io.ogwars.cloud.node.core.runtime
 
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
-import io.ogwars.cloud.contracts.events.v1.NpcUpdated
 import io.ogwars.cloud.node.core.state.Backend
 import io.ogwars.cloud.node.core.state.ServerDirectory
 import io.ogwars.cloud.text.RichText
@@ -102,9 +101,9 @@ interface ServerPlatform : NodePlatform {
     /** Writes the worlds and players out as a regular save does; asked for on the server thread. */
     fun writeWorlds()
 
-    /** A managed NPC of this server's group changed (T-0506). */
-    fun npcChanged(update: NpcUpdated) = Unit
+    /** Managed NPCs of this server's group changed, or may have while the gateway was away (T-0506). */
+    fun npcsChanged() = Unit
 
-    /** The gateway session opened, also again after an outage; what the gateway does not replay, NPCs, is reloaded. */
-    fun welcomed() = Unit
+    /** The same for portals (D-0361). */
+    fun portalsChanged() = Unit
 }

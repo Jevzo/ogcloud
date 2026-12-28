@@ -5,6 +5,7 @@ import io.ogwars.cloud.contracts.node.v1.Npc
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerLocation
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
+import io.ogwars.cloud.contracts.node.v1.Portal
 import io.ogwars.cloud.contracts.node.v1.ResolveLoginRequest
 import io.ogwars.cloud.contracts.node.v1.ResolveLoginResponse
 import io.ogwars.cloud.contracts.node.v1.ServerInfo
@@ -24,6 +25,7 @@ class FakeQueries : NodeQueries {
     val askedGroups = mutableListOf<String>()
     val groups = mutableListOf<GroupInfo>()
     val npcs = mutableListOf<Npc>()
+    val portals = mutableListOf<Portal>()
 
     /** Whether the plugins' lookups fail, as while the gateway cannot be reached. */
     var down = false
@@ -65,6 +67,9 @@ class FakeQueries : NodeQueries {
                     groupId
             },
         )
+
+    override fun portals(groupId: String): CompletableFuture<List<Portal>> =
+        lookup(portals.filter { it.groupId == groupId })
 
     override fun resolveLogin(request: ResolveLoginRequest): CompletableFuture<ResolveLoginResponse> =
         login?.let { completedFuture(it) } ?: CompletableFuture.failedFuture(IllegalStateException("gateway down"))

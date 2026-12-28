@@ -124,6 +124,49 @@ export const RoleDeleteResponse = zod.void()
 
 
 /**
+ * @summary Get a portal
+ */
+export const PortalGetParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const PortalGetResponse = zod.unknown()
+
+
+/**
+ * Its place and shape change in game only, where it is made too. It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a portal
+ */
+export const PortalUpdateParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const portalUpdateBodySettingsNameRegExp = new RegExp('^[A-Za-z0-9_-]{1,32}$');
+
+
+export const PortalUpdateBody = zod.object({
+  "settings": zod.object({
+  "name": zod.string().regex(portalUpdateBodySettingsNameRegExp),
+  "targetGroupId": zod.string(),
+  "routingStrategy": zod.union([zod.literal('LEAST_FILLED'),zod.literal('MOST_FILLED'),zod.literal('BALANCED'),zod.literal('ROUND_ROBIN'),zod.literal(null)]).nullish()
+}),
+  "version": zod.int()
+})
+
+export const PortalUpdateResponse = zod.unknown()
+
+
+/**
+ * @summary Delete a portal
+ */
+export const PortalDeleteParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const PortalDeleteResponse = zod.void()
+
+
+/**
  * @summary Give a player a rank
  */
 export const RankSetParams = zod.object({
@@ -1197,6 +1240,16 @@ export const PrivacyExportPlayerParams = zod.object({
 })
 
 export const PrivacyExportPlayerResponse = zod.unknown()
+
+
+/**
+ * @summary List the portals
+ */
+export const PortalListQueryParams = zod.object({
+  "groupId": zod.string().optional()
+})
+
+export const PortalListResponse = zod.unknown()
 
 
 /**

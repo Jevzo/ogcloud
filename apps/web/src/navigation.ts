@@ -1,6 +1,7 @@
 import {
   Activity,
   Bot,
+  DoorOpen,
   Globe,
   KeyRound,
   Layers,
@@ -22,6 +23,7 @@ export type NavLabel =
   | "permissions"
   | "network"
   | "npcs"
+  | "portals"
   | "activity"
   | "users"
   | "roles"
@@ -36,6 +38,7 @@ export type NavPath =
   | "/permissions"
   | "/network"
   | "/npcs"
+  | "/portals"
   | "/activity"
   | "/users"
   | "/roles"
@@ -97,6 +100,12 @@ export const PRIMARY_NAV: readonly NavItem[] = [
     permissions: ["network:read"],
   },
   { path: "/npcs", label: "npcs", icon: Bot, permissions: ["npcs:read"] },
+  {
+    path: "/portals",
+    label: "portals",
+    icon: DoorOpen,
+    permissions: ["portals:read"],
+  },
   {
     path: "/activity",
     label: "activity",

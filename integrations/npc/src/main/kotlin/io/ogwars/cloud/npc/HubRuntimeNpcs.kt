@@ -1,5 +1,6 @@
 package io.ogwars.cloud.npc
 
+import io.ogwars.cloud.node.core.world.Position
 import io.ogwars.cloud.sdk.NpcClick
 import io.ogwars.cloud.sdk.RuntimeNpc
 import io.ogwars.cloud.sdk.RuntimeNpcs
@@ -27,7 +28,7 @@ class HubRuntimeNpcs(
     private inner class Builder(
         private val id: String,
     ) : RuntimeNpc.Builder {
-        private var location: NpcLocation? = null
+        private var location: Position? = null
         private var title = ""
         private var subtitle = ""
         private var skin: NpcSkin? = null
@@ -41,7 +42,7 @@ class HubRuntimeNpcs(
             z: Double,
             yaw: Float,
             pitch: Float,
-        ) = apply { location = NpcLocation(world, x, y, z, yaw, pitch) }
+        ) = apply { location = Position(world, x, y, z, yaw, pitch) }
 
         override fun title(title: String) = apply { this.title = title }
 

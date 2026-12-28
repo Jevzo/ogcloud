@@ -71,6 +71,8 @@ import type {
   PlayerKnownParams,
   PlayerOnlineParams,
   PlayerView,
+  PortalListParams,
+  PortalView,
   PromoteRequest,
   RankView,
   RequestServerRequest,
@@ -102,6 +104,7 @@ import type {
   UpdateNpcRequest,
   UpdateOAuthClientRequest,
   UpdatePermissionGroupRequest,
+  UpdatePortalRequest,
   UpdateRoleRequest,
   UpdateUserRequest,
   UserExport,
@@ -1348,6 +1351,309 @@ export const useRoleDelete = <TError = unknown,
         TContext
       > => {
       return useMutation(useRoleDeleteMutationOptions(options), queryClient);
+    }
+
+export type portalGetResponse200 = {
+  data: PortalView
+  status: 200
+}
+
+export type portalGetResponseSuccess = (portalGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type portalGetResponse = (portalGetResponseSuccess)
+
+export const getPortalGetUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/portals/${id}`
+}
+
+/**
+ * @summary Get a portal
+ */
+export const usePortalGetHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<portalGetResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPortalGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPortalGetQueryKey = (id: string,) => {
+    const queryKey = [
+    `/api/v1/portals/${id}`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, unknown>;
+    }
+
+
+export const usePortalGetQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPortalGetQueryKey(id);
+
+  const portalGet =  usePortalGetHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>> = ({ signal }) => portalGet(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError> }
+}
+
+export type PortalGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>>
+export type PortalGetQueryError = unknown
+
+
+/** @summary Get a portal */
+export function usePortalGet<TData = Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError = unknown>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError> }
+/** @summary Get a portal */
+export function usePortalGet<TData = Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError> }
+/** @summary Get a portal */
+export function usePortalGet<TData = Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError> }
+/** @summary Get a portal */
+export function usePortalGet<TData = Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError> } {
+
+  const queryOptions = usePortalGetQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalGetHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type portalUpdateResponse200 = {
+  data: PortalView
+  status: 200
+}
+
+export type portalUpdateResponseSuccess = (portalUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type portalUpdateResponse = (portalUpdateResponseSuccess)
+
+export const getPortalUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/portals/${id}`
+}
+
+/**
+ * Its place and shape change in game only, where it is made too. It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a portal
+ */
+export const usePortalUpdateHook = (): (id: string,
+    updatePortalRequest: UpdatePortalRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<portalUpdateResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string,
+    updatePortalRequest: UpdatePortalRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPortalUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updatePortalRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPortalUpdateMutationKey = () => ['portalUpdate'] as const;
+
+export const usePortalUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePortalUpdateHook>>>, TError,PortalUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePortalUpdateHook>>>, TError,PortalUpdateMutationVariables, TContext> => {
+
+const mutationKey = getPortalUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const portalUpdate =  usePortalUpdateHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof usePortalUpdateHook>>>, PortalUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  portalUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PortalUpdateMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePortalUpdateHook>>>>
+    export type PortalUpdateMutationBody = UpdatePortalRequest
+    export type PortalUpdateMutationError = unknown
+    export type PortalUpdateMutationVariables = {id: string;data: UpdatePortalRequest}
+
+    /**
+ * Its place and shape change in game only, where it is made too. It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a portal
+ */
+export const usePortalUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePortalUpdateHook>>>, TError,PortalUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof usePortalUpdateHook>>>,
+        TError,
+        PortalUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(usePortalUpdateMutationOptions(options), queryClient);
+    }
+
+export type portalDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type portalDeleteResponseSuccess = (portalDeleteResponse204) & {
+  headers: Headers;
+};
+;
+
+export type portalDeleteResponse = (portalDeleteResponseSuccess)
+
+export const getPortalDeleteUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/portals/${id}`
+}
+
+/**
+ * @summary Delete a portal
+ */
+export const usePortalDeleteHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<portalDeleteResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPortalDeleteUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPortalDeleteMutationKey = () => ['portalDelete'] as const;
+
+export const usePortalDeleteMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePortalDeleteHook>>>, TError,PortalDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePortalDeleteHook>>>, TError,PortalDeleteMutationVariables, TContext> => {
+
+const mutationKey = getPortalDeleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const portalDelete =  usePortalDeleteHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof usePortalDeleteHook>>>, PortalDeleteMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  portalDelete(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PortalDeleteMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePortalDeleteHook>>>>
+
+    export type PortalDeleteMutationError = unknown
+    export type PortalDeleteMutationVariables = {id: string}
+
+    /** @summary Delete a portal */
+export const usePortalDelete = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePortalDeleteHook>>>, TError,PortalDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof usePortalDeleteHook>>>,
+        TError,
+        PortalDeleteMutationVariables,
+        TContext
+      > => {
+      return useMutation(usePortalDeleteMutationOptions(options), queryClient);
     }
 
 export type rankSetResponse200 = {
@@ -8902,6 +9208,132 @@ export function usePrivacyExportPlayer<TData = Awaited<ReturnType<ReturnType<typ
   const queryOptions = usePrivacyExportPlayerQueryOptions(uuid,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePrivacyExportPlayerHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type portalListResponse200 = {
+  data: PortalView[]
+  status: 200
+}
+
+export type portalListResponseSuccess = (portalListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type portalListResponse = (portalListResponseSuccess)
+
+export const getPortalListUrl = (params?: PortalListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/portals?${stringifiedParams}` : `/api/v1/portals`
+}
+
+/**
+ * @summary List the portals
+ */
+export const usePortalListHook = (): (params?: PortalListParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<portalListResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (params?: PortalListParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPortalListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPortalListQueryKey = (params?: PortalListParams,) => {
+    const queryKey = [
+    `/api/v1/portals`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, unknown>;
+    }
+
+
+export const usePortalListQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError = unknown>(params?: PortalListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPortalListQueryKey(params);
+
+  const portalList =  usePortalListHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>> = ({ signal }) => portalList(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError> }
+}
+
+export type PortalListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>>
+export type PortalListQueryError = unknown
+
+
+/** @summary List the portals */
+export function usePortalList<TData = Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError = unknown>(
+ params: undefined |  PortalListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError> }
+/** @summary List the portals */
+export function usePortalList<TData = Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError = unknown>(
+ params?: PortalListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError> }
+/** @summary List the portals */
+export function usePortalList<TData = Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError = unknown>(
+ params?: PortalListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError> }
+/** @summary List the portals */
+export function usePortalList<TData = Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError = unknown>(
+ params?: PortalListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError> } {
+
+  const queryOptions = usePortalListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePortalListHook>>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

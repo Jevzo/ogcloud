@@ -16,7 +16,6 @@ import (
 
 	"github.com/jevzo/ogcloud/data-plane/pkg/events"
 	eventsv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/events/v1"
-	internalv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1"
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
 	"github.com/jevzo/ogcloud/data-plane/pkg/kafkakeys"
 	"github.com/jevzo/ogcloud/data-plane/pkg/kafkatopics"
@@ -37,6 +36,7 @@ const (
 	messageHeartbeat      = "heartbeat"
 	messagePlayerSnapshot = "player_snapshot"
 	messageNpcChange      = "npc_change"
+	messagePortalChange   = "portal_change"
 	messageAdminRequest   = "admin_request"
 )
 
@@ -120,6 +120,10 @@ func (s *Service) handle(ctx context.Context, session *Session, request *nodev1.
 	case *nodev1.SessionRequest_NpcChange:
 		if s.permits(session, messageNpcChange, backends) {
 			s.npcChange(ctx, session, message.NpcChange)
+		}
+	case *nodev1.SessionRequest_PortalChange:
+		if s.permits(session, messagePortalChange, backends) {
+			s.portalChange(ctx, session, message.PortalChange)
 		}
 	case *nodev1.SessionRequest_AdminRequest:
 		if s.permits(session, messageAdminRequest, proxies) {
@@ -333,72 +337,6 @@ func (s *Service) playerSnapshot(ctx context.Context, session *Session, snapshot
 		func(metadata *eventsv1.EventMetadata) proto.Message {
 			return &eventsv1.ProxyPlayersSnapshot{Metadata: metadata, ProxyId: proxyID, Players: snapshot.GetPlayers()}
 		})
-}
-
-// npcChange forwards an in-game admin's NPC edit of the sending server's group to the API (D-0129).
-func (s *Service) npcChange(ctx context.Context, session *Session, request *nodev1.NpcChangeRequest) {
-	change, err := s.npcChangeOf(session, request)
-	if err != nil {
-		s.reject(session, messageNpcChange, err.Error())
-		return
-	}
-	if err := s.adminCheck(ctx, session, request.GetActingPlayerUuid(), permissionnodes.AdminNpc); err != nil {
-		s.reject(session, messageNpcChange, err.Error())
-		return
-	}
-	s.emit(ctx, session, messageNpcChange, kafkatopics.NpcChange, npcIDOf(change), events.Player(request.GetActingPlayerUuid()),
-		func(metadata *eventsv1.EventMetadata) proto.Message {
-			change.Metadata = metadata
-			return change
-		})
-}
-
-// npcChangeOf checks a requested change against the sender's group and gives a new NPC its id.
-func (s *Service) npcChangeOf(session *Session, request *nodev1.NpcChangeRequest) (*internalv1.NpcChangeRequested, error) {
-	if !uuidText.MatchString(request.GetActingPlayerUuid()) {
-		return nil, errInvalid
-	}
-	change := &internalv1.NpcChangeRequested{GroupId: session.Peer.GroupID}
-	switch requested := request.GetChange().(type) {
-	case *nodev1.NpcChangeRequest_Create:
-		if requested.Create.GetGroupId() != session.Peer.GroupID {
-			return nil, errInvalid
-		}
-		id, err := s.IDs.Next()
-		if err != nil {
-			s.Logger.Error("no NPC id", "error", err)
-			return nil, errUnavailable
-		}
-		npc := proto.CloneOf(requested.Create)
-		npc.NpcId = id
-		change.Change = &internalv1.NpcChangeRequested_Create{Create: npc}
-	case *nodev1.NpcChangeRequest_Update:
-		// The API checks that the stored NPC belongs to the sender's group (group_id).
-		if !uuidText.MatchString(requested.Update.GetNpcId()) {
-			return nil, errInvalid
-		}
-		change.Change = &internalv1.NpcChangeRequested_Update{Update: requested.Update}
-	case *nodev1.NpcChangeRequest_DeleteNpcId:
-		if !uuidText.MatchString(requested.DeleteNpcId) {
-			return nil, errInvalid
-		}
-		change.Change = &internalv1.NpcChangeRequested_DeleteNpcId{DeleteNpcId: requested.DeleteNpcId}
-	default:
-		return nil, errInvalid
-	}
-	return change, nil
-}
-
-// npcIDOf keys a change by its NPC, so edits of one NPC stay in order.
-func npcIDOf(change *internalv1.NpcChangeRequested) string {
-	switch requested := change.GetChange().(type) {
-	case *internalv1.NpcChangeRequested_Create:
-		return requested.Create.GetNpcId()
-	case *internalv1.NpcChangeRequested_Update:
-		return requested.Update.GetNpcId()
-	default:
-		return change.GetDeleteNpcId()
-	}
 }
 
 // nodeCommandKey keys a command by its target, as the API does.

@@ -54,6 +54,12 @@ export const areas: Area[] = [
     description: "The figures that send players on to a group.",
   },
   {
+    name: "Portals",
+    file: "portals",
+    description:
+      "The portals that send players on to a group. New ones are painted in game.",
+  },
+  {
     name: "Network",
     file: "network",
     description:

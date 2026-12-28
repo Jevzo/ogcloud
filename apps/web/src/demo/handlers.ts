@@ -15,6 +15,7 @@ import type {
   UpdateNetworkSettingsRequest,
   UpdateNpcRequest,
   UpdatePermissionGroupRequest,
+  UpdatePortalRequest,
 } from "@ogcloud/api-client";
 import * as api from "@ogcloud/api-client";
 import { delay, HttpResponse, http } from "msw";
@@ -294,6 +295,19 @@ export function handlersOf(network: DemoNetwork) {
     ),
     change("delete", api.getNpcDeleteUrl(":id"), ({ id }) =>
       network.deleteNpc(id),
+    ),
+
+    reads(api.getPortalListUrl(), ({ query }) =>
+      network.portals(query.get("groupId")),
+    ),
+    reads(api.getPortalGetUrl(":id"), ({ id }) => network.portal(id)),
+    change<UpdatePortalRequest>(
+      "put",
+      api.getPortalUpdateUrl(":id"),
+      ({ id, body }) => network.updatePortal(id, body.settings),
+    ),
+    change("delete", api.getPortalDeleteUrl(":id"), ({ id }) =>
+      network.deletePortal(id),
     ),
 
     reads(api.getLogAuditUrl(), ({ query }) =>

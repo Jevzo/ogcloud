@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { after, before, type TestContext } from "node:test";
 import {
   type Call,
+  commandRun,
   type JobView,
   jobList,
   type NetworkSettingsFields,
@@ -237,8 +238,31 @@ export async function moveTo(
     202,
     `Moving ${name} to ${groupId}`,
   );
+  await arrival(api, name, groupId);
+}
+
+/** Waits until the named player is on a server of [groupId]. */
+export async function arrival(
+  api: Call,
+  name: string,
+  groupId: string,
+): Promise<void> {
   await eventually(`${name} to reach ${groupId}`, async () =>
     (await groupOf(api, name)) === groupId ? groupId : undefined,
+  );
+}
+
+/** Runs [command] on the console of the server the named player is on. */
+export async function runBeside(
+  api: Call,
+  name: string,
+  command: string,
+): Promise<void> {
+  const id = (await onlinePlayer(api, name))?.session.serverId ?? null;
+  expectStatus(
+    await commandRun({ target: "SERVER", id, command }, api),
+    202,
+    `Running ${command}`,
   );
 }
 

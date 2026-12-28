@@ -5,8 +5,8 @@ import { expectStatus } from "../api.ts";
 import { join } from "../bots.ts";
 import { GROUPS } from "../seed.ts";
 import {
+  arrival,
   giveRank,
-  groupOf,
   playerName,
   playersOf,
   runningServer,
@@ -54,9 +54,5 @@ test("an admin's console command and move in game stand in the audit log under t
   assert.deepEqual(command.metadata, { command: say });
   assert.equal(move.targetId, uuid);
   assert.deepEqual(move.metadata, { groupId: GROUPS.folia });
-  await eventually(`${admin.name} to reach ${GROUPS.folia}`, async () =>
-    (await groupOf(context.api, admin.name)) === GROUPS.folia
-      ? GROUPS.folia
-      : undefined,
-  );
+  await arrival(context.api, admin.name, GROUPS.folia);
 });

@@ -28,6 +28,7 @@ import com.velocitypowered.api.permission.PermissionFunction
 import com.velocitypowered.api.permission.PermissionProvider
 import com.velocitypowered.api.permission.Tristate
 import com.velocitypowered.api.proxy.ConnectionRequestBuilder
+import com.velocitypowered.api.proxy.ConsoleCommandSource
 import com.velocitypowered.api.proxy.Player
 import com.velocitypowered.api.proxy.ProxyServer
 import com.velocitypowered.api.proxy.ServerConnection
@@ -135,6 +136,26 @@ class VelocityAdapterTest {
     }
 
     @Test
+    fun `the hub command moves the player who types it, and the console is told it cannot`() {
+        val runtime = mockk<ProxyRuntime>(relaxed = true)
+        val command = HubCommand(runtime, Messages.load())
+        val console = mockk<ConsoleCommandSource>(relaxed = true)
+
+        command.execute(mockk { every { source() } returns player(currentServer = null) })
+        command.execute(mockk { every { source() } returns console })
+
+        verify(exactly = 1) { runtime.toDefaultGroup(steve) }
+        verify {
+            console.sendMessage(
+                match<Component> {
+                    plain(it) ==
+                        words(Message.PLAYERS_ONLY)
+                },
+            )
+        }
+    }
+
+    @Test
     fun `OgCloud decides permissions while its system is on, the previous provider otherwise`() {
         val runtime = mockk<ProxyRuntime>()
         every { runtime.network.settings.permissionSystemEnabled } returns true
@@ -218,7 +239,6 @@ class VelocityAdapterTest {
         entered(playing, "closed") shouldBe false
         entered(joining, "closed") shouldBe false
 
-        fun words(message: Message) = Messages.load().text(message).toPlain()
         verify { playing.sendMessage(match<Component> { plain(it) == words(Message.SWITCH_GROUP_MAINTENANCE) }) }
         verify(exactly = 0) { playing.disconnect(any()) }
         verify { joining.disconnect(match { plain(it) == words(Message.KICK_GROUP_MAINTENANCE) }) }
@@ -253,7 +273,7 @@ class VelocityAdapterTest {
         ) {
             val player = player(currentServer = null)
             chosen(route, player) shouldBe null
-            verify { player.disconnect(match { plain(it) == Messages.load().text(message).toPlain() }) }
+            verify { player.disconnect(match { plain(it) == words(message) }) }
         }
         told(Route.Kick(Message.KICK_GROUP_MAINTENANCE), Message.KICK_GROUP_MAINTENANCE)
         told(Route.NoRoom, Message.KICK_NO_SERVERS)
@@ -372,7 +392,6 @@ class VelocityAdapterTest {
         fun disconnect(event: KickedFromServerEvent) =
             plain(event.result.shouldBeInstanceOf<KickedFromServerEvent.DisconnectPlayer>().reasonComponent)
 
-        fun words(message: Message) = Messages.load().text(message).toPlain()
         val serverDown = words(Message.KICK_SERVER_DOWN)
         // Without a message of its own Velocity tells a rescued player that it could not connect them.
         joinersSentOn.forEach { redirect(it).messageComponent shouldBe Component.empty() }
@@ -436,19 +455,20 @@ class VelocityAdapterTest {
         listOf(redirected, legacyRedirected, ogcloudRedirected).forEach {
             redirect(it).messageComponent shouldBe Component.empty()
         }
-        plain(redirect(toLobby).messageComponent!!) shouldBe Messages.load().text(Message.KICK_SERVER_FULL).toPlain()
+        plain(redirect(toLobby).messageComponent!!) shouldBe words(Message.KICK_SERVER_FULL)
         redirect(sentBack).messageComponent shouldBe banned
         (nowhereToGo.result as KickedFromServerEvent.DisconnectPlayer).reasonComponent shouldBe banned
         (bannedThere.result as KickedFromServerEvent.DisconnectPlayer).reasonComponent shouldBe banned
         plain((stranded.result as KickedFromServerEvent.DisconnectPlayer).reasonComponent) shouldBe
-            Messages.load().text(Message.KICK_NO_SERVERS).toPlain()
+            words(Message.KICK_NO_SERVERS)
         verify(exactly = 5) { runtime.refused(steve, backend.id) }
     }
 
     @Test
-    fun `only the backend's npc command passes through the proxy (v1 bug 4)`() {
+    fun `only the backends' commands pass through the proxy (v1 bug 4)`() {
         VelocityListeners.isBackendCommand("ogcloud npc list") shouldBe true
         VelocityListeners.isBackendCommand("OC npc") shouldBe true
+        VelocityListeners.isBackendCommand("ogcloud portal wand nether") shouldBe true
         VelocityListeners.isBackendCommand("ogcloud server list") shouldBe false
         VelocityListeners.isBackendCommand("ogcloud npcs") shouldBe false
     }
@@ -469,6 +489,8 @@ class VelocityAdapterTest {
 
     private fun registered(name: String) =
         mockk<RegisteredServer> { every { serverInfo } returns ServerInfo(name, InetSocketAddress(0)) }
+
+    private fun words(message: Message) = Messages.load().text(message).toPlain()
 
     private fun plain(text: Component) = PlainTextComponentSerializer.plainText().serialize(text)
 }

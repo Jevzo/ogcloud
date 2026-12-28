@@ -41,6 +41,7 @@ export {
 } from "./components/colour-picker.tsx";
 export { CopyField } from "./components/copy-field.tsx";
 export {
+  type Columns,
   columnsFor,
   DataTable,
   type RowAction,
@@ -95,6 +96,7 @@ export {
   type MinecraftColour,
   minecraftColours,
 } from "./game/minecraft.ts";
+export { PortalShape } from "./game/portal-shape.tsx";
 export {
   ChatPreview,
   NametagPreview,

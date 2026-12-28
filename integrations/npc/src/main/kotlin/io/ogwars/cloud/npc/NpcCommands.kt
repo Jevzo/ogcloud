@@ -1,36 +1,28 @@
 package io.ogwars.cloud.npc
 
 import io.ogwars.cloud.contracts.PermissionNodes
-import io.ogwars.cloud.contracts.node.v1.Location
 import io.ogwars.cloud.contracts.node.v1.NpcAction
 import io.ogwars.cloud.contracts.node.v1.NpcChangeRequest
 import io.ogwars.cloud.contracts.node.v1.NpcPatch
 import io.ogwars.cloud.contracts.node.v1.NpcTransfer
 import io.ogwars.cloud.node.core.command.Argument
+import io.ogwars.cloud.node.core.command.BackendCommand
+import io.ogwars.cloud.node.core.command.EditCommands
 import io.ogwars.cloud.node.core.command.Invocation
 import io.ogwars.cloud.node.core.command.Subcommand
 import io.ogwars.cloud.node.core.command.say
+import io.ogwars.cloud.node.core.command.typed
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.node.core.world.PlayerPlaces
+import io.ogwars.cloud.node.core.world.toPosition
 import io.ogwars.cloud.text.RichText
 import io.ogwars.cloud.text.TextField
 import io.ogwars.cloud.text.describe
 import java.util.Locale
 import java.util.UUID
-import io.ogwars.cloud.contracts.events.v1.RoutingStrategy as ProtoRoutingStrategy
 import io.ogwars.cloud.contracts.node.v1.Npc as ManagedNpc
-
-/** Where players stand and how they move, from the platform. */
-interface NpcPlaces {
-    fun location(player: UUID): NpcLocation?
-
-    /** False when the player or the location's world is not on this server. */
-    fun teleport(
-        player: UUID,
-        location: NpcLocation,
-    ): Boolean
-}
 
 /**
  * `/ogcloud npc ...` on a backend (D-0129, v1's NPC command): changes go to the API through the gateway with the
@@ -41,92 +33,80 @@ class NpcCommands(
     private val messages: Messages,
     private val texts: StoredTexts,
     private val groupId: String,
-    private val places: NpcPlaces,
+    private val places: PlayerPlaces,
     private val send: (NpcChangeRequest.Builder) -> Boolean,
 ) {
     private val npc = Argument("npc", suggestions = { hub.managed().map { short(it.npcId) } })
 
+    private val edits = EditCommands(BackendCommand.NPC, PermissionNodes.ADMIN_NPC, messages, Message.NPC_CHANGE_SENT)
+
     val subcommands: List<Subcommand> =
         listOf(
-            read(listOf("list"), emptyList()) { list(it) },
-            read(listOf("info"), listOf(Argument("npc", optional = true, suggestions = npc.suggestions))) { info(it) },
-            change(listOf("create"), listOf(Argument("title", Argument.Kind.REST, optional = true))) { create(it) },
-            change(listOf("delete"), listOf(npc)) { call ->
+            edits.read("list") { list(it) },
+            edits.read("info", Argument("npc", optional = true, suggestions = npc.suggestions)) { info(it) },
+            edits.change("create", Argument("title", Argument.Kind.REST, optional = true)) { create(it) },
+            edits.change("delete", npc) { call ->
                 withNpc(call) { send(call, NpcChangeRequest.newBuilder().setDeleteNpcId(it.npcId)) }
             },
-            change(listOf("movehere"), listOf(npc)) { call ->
-                val here = places.location(call.player) ?: return@change positionUnknown(call)
+            edits.change("movehere", npc) { call ->
+                val here = places.position(call.player) ?: return@change positionUnknown(call)
                 update(call) { setLocation(here.toProto()) }
             },
-            change(listOf("teleport"), listOf(npc)) { call ->
+            edits.change("teleport", npc) { call ->
                 withNpc(call) { target ->
-                    if (places.teleport(call.player, target.location.toNpcLocation())) {
+                    if (places.teleport(call.player, target.location.toPosition())) {
                         call.sender.say(messages, Message.NPC_TELEPORTED, "npc" to short(target.npcId))
                     } else {
-                        call.sender.say(messages, Message.NPC_WORLD_MISSING, "world" to target.location.world)
+                        call.sender.say(messages, Message.WORLD_MISSING, "world" to target.location.world)
                     }
                 }
             },
-            change(listOf("title"), listOf(npc, Argument("text", Argument.Kind.REST))) { call ->
+            edits.change("title", npc, Argument("text", Argument.Kind.REST)) { call ->
                 checked(call, TextField.NPC_TITLE, text(call)) { update(call) { setTitle(it) } }
             },
-            change(listOf("subtitle"), listOf(npc, Argument("text", Argument.Kind.REST))) { call ->
+            edits.change("subtitle", npc, Argument("text", Argument.Kind.REST)) { call ->
                 checked(call, TextField.NPC_SUBTITLE, text(call)) { update(call) { setSubtitle(it) } }
             },
-            change(listOf("skin"), listOf(npc, Argument("clear"))) { call ->
+            edits.change("skin", npc, Argument("clear")) { call ->
                 if (!call.word("clear").equals(CLEAR, ignoreCase = true)) return@change usage(call, "skin <npc> $CLEAR")
                 update(call) { setSkinTexture("").setSkinSignature("") }
             },
-            change(listOf("lookat"), listOf(npc, Argument("enabled", Argument.Kind.BOOLEAN))) { call ->
+            edits.change("lookat", npc, Argument("enabled", Argument.Kind.BOOLEAN)) { call ->
                 update(call) { setLookAtPlayers(call.bool("enabled")) }
             },
             action("leftaction") { action -> setLeftClick(action) },
             action("rightaction") { action -> setRightClick(action) },
         )
 
-    private fun read(
-        path: List<String>,
-        arguments: List<Argument>,
-        run: (Invocation) -> Unit,
-    ) = Subcommand(listOf(ROOT) + path, arguments, PermissionNodes.ADMIN_NPC, run = run)
-
-    private fun change(
-        path: List<String>,
-        arguments: List<Argument>,
-        run: (Invocation) -> Unit,
-    ) = Subcommand(listOf(ROOT) + path, arguments, PermissionNodes.ADMIN_NPC, playersOnly = true, run = run)
-
     /** `leftaction|rightaction <npc> none` or `... transfer <group> [strategy]`. */
     private fun action(
         name: String,
         set: NpcPatch.Builder.(NpcAction) -> NpcPatch.Builder,
-    ) = change(
-        listOf(name),
-        listOf(npc, Argument("action"), Argument("group", optional = true), Argument("strategy", optional = true)),
+    ) = edits.change(
+        name,
+        npc,
+        Argument("action", suggestions = { listOf(NONE, TRANSFER) }),
+        Argument("group", optional = true),
+        EditCommands.strategyArgument,
     ) { call ->
-        val action =
-            when (call.word("action").lowercase(Locale.ROOT)) {
-                NONE -> NpcAction.getDefaultInstance()
-                TRANSFER -> transfer(call) ?: return@change
-                else -> return@change call.sender.say(messages, Message.NPC_ACTION_INVALID)
+        val action = call.word("action").lowercase(Locale.ROOT)
+        val group = call.optional("group")
+        when {
+            action == NONE -> {
+                update(call) { set(NpcAction.getDefaultInstance()) }
             }
-        update(call) { set(action) }
-    }
 
-    private fun transfer(call: Invocation): NpcAction? {
-        val group = call.optional("group") ?: return null.also { call.sender.say(messages, Message.NPC_ACTION_INVALID) }
-        val strategy =
-            call.optional("strategy")?.let { name ->
-                ProtoRoutingStrategy.entries.firstOrNull {
-                    it.name == "ROUTING_STRATEGY_" +
-                        name.uppercase(
-                            Locale.ROOT,
-                        )
+            action == TRANSFER && group != null -> {
+                edits.withStrategy(call) { strategy ->
+                    val transfer = NpcTransfer.newBuilder().setGroupId(group).setRoutingStrategy(strategy)
+                    update(call) { set(NpcAction.newBuilder().setTransfer(transfer).build()) }
                 }
-                    ?: return null.also { call.sender.say(messages, Message.NPC_STRATEGY_INVALID, "strategy" to name) }
             }
-        val transfer = NpcTransfer.newBuilder().setGroupId(group).apply { strategy?.let(::setRoutingStrategy) }
-        return NpcAction.newBuilder().setTransfer(transfer).build()
+
+            else -> {
+                call.sender.say(messages, Message.NPC_ACTION_INVALID)
+            }
+        }
     }
 
     private fun list(call: Invocation) {
@@ -153,7 +133,7 @@ class NpcCommands(
                 hub.findManaged(reference)
                     ?: return call.sender.say(messages, Message.NPC_NOT_FOUND, "npc" to reference)
             } ?: call.sender.player
-                ?.let(places::location)
+                ?.let(places::position)
                 ?.let(hub::lookedAt)
                 ?: return call.sender.say(messages, Message.NPC_NOT_LOOKING)
         val say = { message: Message, values: Array<Pair<String, Any?>> -> call.sender.say(messages, message, *values) }
@@ -183,7 +163,7 @@ class NpcCommands(
     /** A new NPC of this server's group where the player stands; the gateway gives it its id (D-0129). */
     private fun create(call: Invocation) =
         checked(call, TextField.NPC_TITLE, call.optional("title").orEmpty()) { title ->
-            val here = places.location(call.player) ?: return@checked positionUnknown(call)
+            val here = places.position(call.player) ?: return@checked positionUnknown(call)
             val npc =
                 ManagedNpc
                     .newBuilder()
@@ -221,7 +201,7 @@ class NpcCommands(
         send(call, NpcChangeRequest.newBuilder().setUpdate(NpcPatch.newBuilder().setNpcId(it.npcId).edit()))
     }
 
-    private fun positionUnknown(call: Invocation) = call.sender.say(messages, Message.NPC_POSITION_UNKNOWN)
+    private fun positionUnknown(call: Invocation) = call.sender.say(messages, Message.POSITION_UNKNOWN)
 
     private fun withNpc(
         call: Invocation,
@@ -236,19 +216,12 @@ class NpcCommands(
     private fun send(
         call: Invocation,
         change: NpcChangeRequest.Builder,
-    ) {
-        val sent = send(change.setActingPlayerUuid(call.player.toString()))
-        if (sent) {
-            call.sender.say(messages, Message.NPC_CHANGE_SENT)
-        } else {
-            call.sender.say(messages, Message.FAILED, "error" to messages.text(Message.ERROR_NOT_CONNECTED))
-        }
-    }
+    ) = edits.answer(call, send(change.setActingPlayerUuid(call.player.toString())))
 
     private fun usage(
         call: Invocation,
         usage: String,
-    ) = call.sender.say(messages, Message.USAGE, "usage" to "$ROOT $usage")
+    ) = call.sender.say(messages, Message.USAGE, "usage" to "${BackendCommand.NPC.word} $usage")
 
     /** `off` clears a line, as in v1. */
     private fun text(call: Invocation): String =
@@ -258,11 +231,8 @@ class NpcCommands(
         if (!action.hasTransfer()) {
             messages.text(Message.NONE)
         } else {
-            val strategy =
-                action.transfer.routingStrategy.name
-                    .removePrefix("ROUTING_STRATEGY_")
-                    .lowercase(Locale.ROOT)
-            messages.text(Message.NPC_ACTION_TRANSFER, "group" to action.transfer.groupId, "strategy" to strategy)
+            val (group, strategy) = action.transfer.let { it.groupId to it.routingStrategy.typed() }
+            messages.text(Message.NPC_ACTION_TRANSFER, "group" to group, "strategy" to strategy)
         }
 
     /** The id's random tail, as UUIDv7s made in the same minute share their start. */
@@ -270,21 +240,7 @@ class NpcCommands(
 
     private fun round(value: Double) = "%.1f".format(Locale.ROOT, value)
 
-    private fun NpcLocation.toProto(): Location =
-        Location
-            .newBuilder()
-            .setWorld(world)
-            .setX(x)
-            .setY(y)
-            .setZ(z)
-            .setYaw(yaw)
-            .setPitch(pitch)
-            .build()
-
-    private fun Location.toNpcLocation() = NpcLocation(world, x, y, z, yaw, pitch)
-
     private companion object {
-        const val ROOT = "npc"
         const val SHORT_ID = 8
         const val CLEAR = "clear"
         const val OFF = "off"

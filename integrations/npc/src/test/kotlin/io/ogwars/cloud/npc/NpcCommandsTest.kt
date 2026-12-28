@@ -10,6 +10,8 @@ import io.ogwars.cloud.node.core.query.NodeQueries
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.node.core.world.PlayerPlaces
+import io.ogwars.cloud.node.core.world.Position
 import io.ogwars.cloud.text.RichText
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
@@ -60,8 +62,8 @@ class NpcCommandsTest {
             Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
             StoredTexts(),
         )
-    private val here = NpcLocation("world", 10.5, 70.0, -3.0, 90f, 0f)
-    private val teleports = mutableListOf<NpcLocation>()
+    private val here = Position("world", 10.5, 70.0, -3.0, 90f, 0f)
+    private val teleports = mutableListOf<Position>()
     private val sent = mutableListOf<NpcChangeRequest>()
     private val commands =
         NpcCommands(
@@ -69,13 +71,13 @@ class NpcCommandsTest {
             messages,
             StoredTexts(),
             "lobby",
-            object : NpcPlaces {
-                override fun location(player: UUID) = here
+            object : PlayerPlaces {
+                override fun position(player: UUID) = here
 
                 override fun teleport(
                     player: UUID,
-                    location: NpcLocation,
-                ) = (location.world == "world").also { if (it) teleports += location }
+                    to: Position,
+                ) = (to.world == "world").also { if (it) teleports += to }
             },
         ) { sent.add(it.build()) }
     private val tree = CommandTree(messages, commands.subcommands, Message.INFO)
@@ -142,7 +144,7 @@ class NpcCommandsTest {
         run("npc delete nothing")
 
         sent shouldBe emptyList()
-        admin.replies shouldContain prefixed(Message.NPC_STRATEGY_INVALID, "strategy" to "sideways")
+        admin.replies shouldContain prefixed(Message.STRATEGY_INVALID, "strategy" to "sideways")
         admin.replies shouldContain prefixed(Message.NPC_NOT_FOUND, "npc" to "nothing")
     }
 
@@ -160,7 +162,7 @@ class NpcCommandsTest {
         run("npc teleport 11112222")
 
         teleports shouldBe emptyList()
-        admin.replies shouldContain prefixed(Message.NPC_WORLD_MISSING, "world" to "void")
+        admin.replies shouldContain prefixed(Message.WORLD_MISSING, "world" to "void")
     }
 
     @Test

@@ -97,11 +97,22 @@ func (s *Service) GetPermissionGroup(ctx context.Context, request *nodev1.GetPer
 // ListNpcs returns a group's NPCs; a group without NPCs has none.
 func (s *Service) ListNpcs(ctx context.Context, request *nodev1.ListNpcsRequest) (*nodev1.ListNpcsResponse, error) {
 	npcs := &nodev1.ListNpcsResponse{}
-	err := s.readModel(ctx, valkeykeys.ReadModelNpcsByGroup, request.GetGroupId(), npcs)
+	return npcs, s.modelOrNone(ctx, valkeykeys.ReadModelNpcsByGroup, request.GetGroupId(), npcs)
+}
+
+// ListPortals returns a group's portals; a group without portals has none (D-0361).
+func (s *Service) ListPortals(ctx context.Context, request *nodev1.ListPortalsRequest) (*nodev1.ListPortalsResponse, error) {
+	portals := &nodev1.ListPortalsResponse{}
+	return portals, s.modelOrNone(ctx, valkeykeys.ReadModelPortalsByGroup, request.GetGroupId(), portals)
+}
+
+// modelOrNone reads a read model into target, which stays empty when there is none.
+func (s *Service) modelOrNone(ctx context.Context, kind valkeykeys.ReadModelKind, id string, target proto.Message) error {
+	err := s.readModel(ctx, kind, id, target)
 	if status.Code(err) == codes.NotFound {
-		return npcs, nil
+		return nil
 	}
-	return npcs, err
+	return err
 }
 
 // ListGroups returns every group from the group-list read model (D-0132).

@@ -8,9 +8,11 @@ import io.ogwars.cloud.domain.permission.PermissionGroup
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.permission.RankDisplay
 import io.ogwars.cloud.domain.player.Player
+import io.ogwars.cloud.domain.portal.Portal
 import io.ogwars.cloud.domain.store.NpcStore
 import io.ogwars.cloud.domain.store.PermissionGroupStore
 import io.ogwars.cloud.domain.store.PlayerStore
+import io.ogwars.cloud.domain.store.PortalStore
 import io.ogwars.cloud.domain.store.Revisioned
 import java.time.Instant
 import java.util.UUID
@@ -85,6 +87,29 @@ class InMemoryNpcStore : NpcStore {
 
     override fun delete(id: UUID) {
         npcs.remove(id)
+    }
+}
+
+class InMemoryPortalStore : PortalStore {
+    private val portals = mutableMapOf<UUID, Revisioned<Portal>>()
+
+    override fun findAll() = portals.values.toList()
+
+    override fun findByGroup(groupId: GroupId) = findAll().filter { it.value.groupId == groupId }
+
+    override fun find(id: UUID) = portals[id]
+
+    override fun create(portal: Portal) {
+        portals[portal.id] = Revisioned(portal, 0)
+    }
+
+    override fun update(
+        expectedVersion: Long,
+        portal: Portal,
+    ) = portals.update(portal.id, expectedVersion, portal)
+
+    override fun delete(id: UUID) {
+        portals.remove(id)
     }
 }
 
