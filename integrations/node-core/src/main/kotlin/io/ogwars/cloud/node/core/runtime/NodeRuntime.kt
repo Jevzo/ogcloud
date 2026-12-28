@@ -17,14 +17,18 @@ import io.ogwars.cloud.node.client.NodeSession
 import io.ogwars.cloud.node.client.SessionListener
 import io.ogwars.cloud.node.core.moderation.MuteGuard
 import io.ogwars.cloud.node.core.moderation.PunishmentTexts
+import io.ogwars.cloud.node.core.moderation.TypedCommand
 import io.ogwars.cloud.node.core.permission.PermissionCache
 import io.ogwars.cloud.node.core.permission.Rank
 import io.ogwars.cloud.node.core.query.NodeQueries
 import io.ogwars.cloud.node.core.sdk.LiveChannelHub
 import io.ogwars.cloud.node.core.state.NetworkState
+import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.node.core.visibility.Visibility
 import io.ogwars.cloud.sdk.OgCloudNode
+import io.ogwars.cloud.text.RichText
 import java.time.Clock
 import java.time.Duration
 import java.util.UUID
@@ -57,6 +61,9 @@ abstract class NodeRuntime(
 
     /** What muted players may not write here (D-0364). */
     val mutes = MuteGuard(permissions, network, punishments, clock)
+
+    /** Who hides here, and who sees them all the same (D-0363). */
+    val visibility = Visibility(permissions)
     protected val session: NodeSession = sessionOf(Listener())
     internal val live = LiveChannelHub(session, callbacks)
 
@@ -79,6 +86,31 @@ abstract class NodeRuntime(
         tasks.forEach { it.cancel(false) }
         session.close()
     }
+
+    /**
+     * What [player] reads instead of running [command]: they are muted (D-0364), or write to somebody they cannot see, for
+     * whom Minecraft would tell them that the message arrived.
+     */
+    fun refusal(
+        player: UUID,
+        command: String,
+    ): RichText? =
+        mutes.refusal(player, command)
+            ?: messages.text(Message.WHISPER_NOBODY).takeIf { whispersToHidden(player, TypedCommand(command)) }
+
+    private fun whispersToHidden(
+        player: UUID,
+        command: TypedCommand,
+    ): Boolean {
+        if (command.name !in WHISPERS) return false
+        val name = command.arguments.substringBefore(' ')
+        val recipient = platform.onlinePlayers().find { it.name.equals(name, ignoreCase = true) } ?: return false
+        return !visibility.sees(player, recipient.uuid)
+    }
+
+    /** Whom players know to be here; hidden moderators count nowhere. */
+    protected fun visiblePlayers(): List<OnlinePlayer> =
+        platform.onlinePlayers().filterNot { visibility.isHidden(it.uuid) }
 
     /** A joined player's rank: the proxy passes the profile its login returned, a backend loads it. */
     protected fun loadRank(
@@ -172,7 +204,7 @@ abstract class NodeRuntime(
         val heartbeat =
             Heartbeat
                 .newBuilder()
-                .setPlayers(sample.players)
+                .setPlayers(visiblePlayers().size)
                 .setMaxPlayers(identity.maxPlayers)
                 .setTps(sample.tps)
                 .setMspt(sample.mspt)
@@ -258,6 +290,8 @@ abstract class NodeRuntime(
     }
 
     private companion object {
+        /** Minecraft's own; other plugins ask the server whom a player sees. */
+        val WHISPERS = setOf("msg", "tell", "w")
         val HEARTBEAT: Duration = Duration.ofSeconds(5)
 
         /** Often, since a mute counts only once it is known (D-0364). */

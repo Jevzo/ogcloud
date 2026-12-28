@@ -7,6 +7,7 @@ import io.ogwars.cloud.contracts.events.v1.CaseChanged
 import io.ogwars.cloud.contracts.events.v1.CaseReported
 import io.ogwars.cloud.contracts.events.v1.GroupType
 import io.ogwars.cloud.contracts.events.v1.GroupUpdated
+import io.ogwars.cloud.contracts.events.v1.HiddenArrival
 import io.ogwars.cloud.contracts.events.v1.LinkCodeIssued
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
@@ -25,6 +26,7 @@ import io.ogwars.cloud.contracts.node.v1.ServerInfo
 import io.ogwars.cloud.contracts.node.v1.SessionRequest
 import io.ogwars.cloud.contracts.node.v1.Welcome
 import io.ogwars.cloud.node.core.MutableClock
+import io.ogwars.cloud.node.core.command.RecordingSender
 import io.ogwars.cloud.node.core.moderation.moderationSettings
 import io.ogwars.cloud.node.core.moderation.punishment
 import io.ogwars.cloud.node.core.query.FakeQueries
@@ -33,6 +35,7 @@ import io.ogwars.cloud.node.core.routing.Route
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.node.core.visibility.HiddenLogin
 import io.ogwars.cloud.text.toLegacy
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
@@ -752,6 +755,72 @@ class ProxyRuntimeTest {
             LoginDecision.Denied(messages.text(Message.KICK_PROXY_FULL))
         runtime.login(steve, "Steve") { false }.join() shouldBe
             LoginDecision.Denied(messages.text(Message.KICK_LOGIN_FAILED))
+    }
+
+    /** [admin] is one of the team, whom the version [hidden] of their profile hid; null for one who shows. */
+    private fun team(hidden: Long?) {
+        val nodes = listOf(PermissionNodes.MOD_VANISH)
+        queries.permissionGroups["team"] =
+            PermissionGroup
+                .newBuilder()
+                .setPermissionGroupId("team")
+                .addAllPermissions(nodes)
+                .build()
+        val profile = profile(admin).toBuilder().setPermissionGroupId("team").setHidden(hidden != null)
+        runtime.permissions.load(admin, profile.setVersion(hidden ?: 1).build()).join()
+    }
+
+    @Test
+    fun `hidden moderators take no place and count nowhere, but the network knows where they are`() {
+        team(hidden = 3)
+        repeat(MAX_PLAYERS - 2) { platform.players += OnlinePlayer(UUID.randomUUID(), "p$it", null) }
+        scheduler.runAll()
+
+        runtime.networkPlayers shouldBe MAX_PLAYERS - 1
+        session.sent
+            .first { it.hasHeartbeat() }
+            .heartbeat.players shouldBe MAX_PLAYERS - 1
+        session.sent
+            .first { it.hasPlayerSnapshot() }
+            .playerSnapshot.playersCount shouldBe MAX_PLAYERS
+        // The place the moderator does not take is still free.
+        runtime.login(UUID.randomUUID(), "Late") { false }.join() shouldBe
+            LoginDecision.Denied(messages.text(Message.KICK_LOGIN_FAILED))
+        runtime.reports.complete(RecordingSender(player = steve), listOf("A")) shouldBe emptyList()
+        runtime.reports.complete(RecordingSender(player = admin), listOf("A")) shouldContainExactly listOf("Admin")
+    }
+
+    @Test
+    fun `a moderator is brought beside a player at once, hidden and also onto a full server`() {
+        team(hidden = null)
+        repeat(50) { platform.players += OnlinePlayer(UUID.randomUUID(), "b$it", "b-1") }
+        runtime.hiddenLogin(admin, "b-1") shouldBe null
+        var told: HiddenLogin? = null
+        platform.connecting = { told = runtime.hiddenLogin(admin, "b-1") }
+
+        val arrival = HiddenArrival.newBuilder().setBesidePlayerUuid(steve.toString()).setProfileVersion(4)
+        val request =
+            transfer {
+                setPlayerUuid(admin.toString())
+                setServerId("b-1")
+                setHiddenArrival(arrival)
+            }
+        session.listener
+            .deliver(request)
+            .join()
+            .success shouldBe true
+
+        platform.connects shouldContainExactly listOf(admin to "b-1")
+        // The server learns whom to stand beside from this one connect, later ones only that they hide.
+        told shouldBe HiddenLogin(4, steve)
+        runtime.hiddenLogin(admin, "b-1") shouldBe HiddenLogin(4)
+
+        platform.switching += admin
+        session.listener
+            .deliver(request)
+            .join()
+            .success shouldBe false
+        platform.messages.last() shouldBe (admin to messages.text(Message.CASE_JOIN_FAILED))
     }
 
     @Test

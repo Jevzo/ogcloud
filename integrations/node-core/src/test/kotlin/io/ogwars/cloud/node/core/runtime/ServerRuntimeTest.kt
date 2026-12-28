@@ -1,12 +1,15 @@
 package io.ogwars.cloud.node.core.runtime
 
 import io.ogwars.cloud.contracts.NodeErrors
+import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.contracts.SaveHold
+import io.ogwars.cloud.contracts.events.v1.HiddenArrival
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
 import io.ogwars.cloud.contracts.events.v1.NodeCommand
 import io.ogwars.cloud.contracts.events.v1.NpcUpdated
 import io.ogwars.cloud.contracts.events.v1.PlayerPermissionsUpdated
 import io.ogwars.cloud.contracts.events.v1.PortalsUpdated
+import io.ogwars.cloud.contracts.events.v1.TransferRequested
 import io.ogwars.cloud.contracts.node.v1.Delivery
 import io.ogwars.cloud.contracts.node.v1.LiveChannelDelivery
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
@@ -14,10 +17,12 @@ import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.contracts.node.v1.ServerCommandResult
 import io.ogwars.cloud.contracts.node.v1.SessionRequest
 import io.ogwars.cloud.contracts.node.v1.Welcome
+import io.ogwars.cloud.node.core.forwarding.ForwardedLogin
 import io.ogwars.cloud.node.core.query.FakeQueries
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.node.core.visibility.HiddenLogin
 import io.ogwars.cloud.sdk.GameState
 import io.ogwars.cloud.sdk.GroupType
 import io.ogwars.cloud.sdk.LiveMessage
@@ -100,6 +105,7 @@ class ServerRuntimeTest {
 
     @Test
     fun `heartbeats report the platform's numbers`() {
+        platform.players += List(3) { OnlinePlayer(UUID.randomUUID(), "p$it", "s-1") }
         scheduler.runAll()
 
         val heartbeat = session.sent.last { it.hasHeartbeat() }.heartbeat
@@ -256,6 +262,96 @@ class ServerRuntimeTest {
             ?.group
             ?.permissionGroupId shouldBe "vip"
         platform.rankChanges shouldContainExactly listOf(setOf(steve), setOf(steve))
+    }
+
+    private fun arrives(
+        player: UUID,
+        hidden: HiddenLogin?,
+    ) = runtime.arriving(ForwardedLogin("host", "203.0.113.7", player, "[]", hidden))
+
+    @Test
+    fun `a hidden moderator comes onto a full server, counts nowhere and stands beside whom they came for`() {
+        val moderator = UUID.randomUUID()
+        platform.players += List(50) { OnlinePlayer(UUID.randomUUID(), "p$it", "s-1") }
+        platform.players += OnlinePlayer(steve, "Steve", "s-1")
+        arrives(moderator, HiddenLogin(3, steve))
+
+        runtime.admitsPastLimit(moderator) shouldBe true
+        platform.players += OnlinePlayer(moderator, "Rita", "s-1")
+        runtime.joined(moderator)
+        runtime.joined(moderator)
+        scheduler.runAll()
+
+        platform.besides shouldContainExactly listOf(moderator to steve)
+        session.sent
+            .last { it.hasHeartbeat() }
+            .heartbeat.players shouldBe 51
+
+        // Their place is still free, but not two of them.
+        val late = UUID.randomUUID()
+        runtime.admitsPastLimit(late) shouldBe false
+        platform.players.removeAll(platform.players.take(2))
+        runtime.admitsPastLimit(late) shouldBe true
+    }
+
+    @Test
+    fun `a moderator who hid here is still hidden as the server says goodbye`() {
+        val nodes = listOf(PermissionNodes.MOD_VANISH)
+        queries.permissionGroups["team"] =
+            PermissionGroup.newBuilder().setPermissionGroupId("team").addAllPermissions(nodes).build()
+        queries.profiles[steve] = profile("team", 2).toBuilder().setHidden(true).build()
+        runtime.joined(steve).join()
+
+        runtime.left(steve)
+
+        runtime.permissions.rank(steve) shouldBe null
+        runtime.visibility.isHidden(steve) shouldBe true
+    }
+
+    @Test
+    fun `players without a mark are bound by the limit, and a later login without one shows them again`() {
+        arrives(steve, HiddenLogin(3))
+        runtime.visibility.isHidden(steve) shouldBe true
+        arrives(steve, null)
+
+        runtime.visibility.isHidden(steve) shouldBe false
+        runtime.admitsPastLimit(steve) shouldBe false
+    }
+
+    @Test
+    fun `a moderator who is here already hides first, then goes beside the player`() {
+        val moderator = UUID.randomUUID()
+        platform.players += OnlinePlayer(moderator, "Rita", "s-1")
+        val arrival = HiddenArrival.newBuilder().setBesidePlayerUuid(steve.toString()).setProfileVersion(4)
+        val transfer = TransferRequested.newBuilder().setPlayerUuid(moderator.toString()).setHiddenArrival(arrival)
+        val delivery = Delivery.newBuilder().setTransfer(transfer).build()
+
+        session.listener
+            .deliver(delivery)
+            .join()
+            .success shouldBe false
+        platform.messages.map { it.second } shouldContainExactly listOf(messages.text(Message.CASE_JOIN_FAILED))
+        platform.players += OnlinePlayer(steve, "Steve", "s-1")
+        session.listener
+            .deliver(delivery)
+            .join()
+            .success shouldBe true
+
+        runtime.visibility.isHidden(moderator) shouldBe true
+        platform.rankChanges shouldContainExactly List(2) { setOf(moderator) }
+        platform.besides shouldContainExactly List(2) { moderator to steve }
+    }
+
+    @Test
+    fun `nobody learns by a private message that a hidden moderator is there`() {
+        platform.players += OnlinePlayer(steve, "Steve", "s-1")
+        val moderator = UUID.randomUUID()
+        platform.players += OnlinePlayer(moderator, "Rita", "s-1")
+        arrives(moderator, HiddenLogin(3))
+
+        runtime.refusal(steve, "/minecraft:tell rita hi") shouldBe messages.text(Message.WHISPER_NOBODY)
+        listOf("/tell Steve hi", "/tell Nobody hi", "/warp Rita").forEach { runtime.refusal(steve, it) shouldBe null }
+        runtime.refusal(moderator, "/tell Rita hi") shouldBe null
     }
 
     @Test

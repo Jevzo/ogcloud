@@ -4,6 +4,7 @@ import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.contracts.events.v1.AdminOutcome
 import io.ogwars.cloud.contracts.events.v1.CaseChanged
 import io.ogwars.cloud.contracts.events.v1.GroupType
+import io.ogwars.cloud.contracts.events.v1.HiddenArrival
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.events.v1.PermissionGroupUpdated
 import io.ogwars.cloud.contracts.events.v1.PlayerConnected
@@ -44,6 +45,7 @@ import io.ogwars.cloud.node.core.text.ChatAction
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.node.core.visibility.HiddenLogin
 import io.ogwars.cloud.sdk.OgCloudProxy
 import io.ogwars.cloud.text.RichText
 import java.time.Clock
@@ -123,6 +125,9 @@ class ProxyRuntime(
     private val routing = ReentrantLock()
     private val refreshFailing = AtomicBoolean()
 
+    // The server each hidden moderator is on their way to, and beside whom they want to stand there (D-0363).
+    private val besides = ConcurrentHashMap<UUID, Pair<String, UUID>>()
+
     private data class EnRoute(
         val backendId: String,
         val since: Instant,
@@ -133,10 +138,10 @@ class ProxyRuntime(
         val last: Instant,
     )
 
-    private val cases = CaseCommands(messages, queries, session, platform::onlinePlayers, platform::hasPermission)
+    private val cases =
+        CaseCommands(messages, queries, session, visibility, ::seenBy, platform::hasPermission)
 
-    private val moderation =
-        ModerationCommands(messages, punishments, queries, cases, session, platform::onlinePlayers, clock)
+    private val moderation = ModerationCommands(messages, punishments, queries, cases, session, ::seenBy, clock)
 
     /** What players write, for the adapter to tell (D-0365). */
     val chat =
@@ -145,7 +150,7 @@ class ProxyRuntime(
         }
 
     /** `/report`, for the adapter to register. */
-    val reports = ReportCommand(messages, session, network, chat, platform::onlinePlayers)
+    val reports = ReportCommand(messages, session, network, chat, ::seenBy)
 
     /** `/ogcloud`, for the adapter to register. */
     val commands =
@@ -158,15 +163,19 @@ class ProxyRuntime(
                 session,
                 network,
                 directory,
-                platform::onlinePlayers,
+                ::seenBy,
                 { permissionGroups },
                 clock,
             ).subcommands + moderation.subcommands + cases.subcommands,
             Message.INFO,
         )
 
+    /** This proxy's players as [viewer] knows them; the console, null, knows everybody. */
+    private fun seenBy(viewer: UUID?): List<OnlinePlayer> =
+        platform.onlinePlayers().filter { viewer == null || visibility.sees(viewer, it.uuid) }
+
     /** Everybody online on the network, this proxy's players counted live. */
-    val networkPlayers: Int get() = playersElsewhere + platform.onlinePlayers().size
+    val networkPlayers: Int get() = playersElsewhere + visiblePlayers().size
 
     /**
      * Refuses players while this proxy is full (D-0134), else asks the controller and loads the rank. With the
@@ -179,7 +188,7 @@ class ProxyRuntime(
         bypass: () -> Boolean,
     ): CompletableFuture<LoginDecision> {
         // A player who logs in again takes over their own place.
-        if (platform.onlinePlayers().count { it.uuid != player } >= identity.maxPlayers) {
+        if (visiblePlayers().count { it.uuid != player } >= identity.maxPlayers) {
             return CompletableFuture.completedFuture(LoginDecision.Denied(messages.text(Message.KICK_PROXY_FULL)))
         }
         val settings = network.settings
@@ -263,6 +272,15 @@ class ProxyRuntime(
         backendId: String,
     ): Boolean = directory[backendId]?.let { !isClosedTo(player, it.groupId) } ?: true
 
+    /** What [backendId] has to know of a player who is about to go there, if they hide (D-0363). */
+    fun hiddenLogin(
+        player: UUID,
+        backendId: String,
+    ): HiddenLogin? =
+        visibility.hiddenSince(player)?.let { since ->
+            HiddenLogin(since, besides[player]?.takeIf { it.first == backendId }?.second)
+        }
+
     fun joined(
         player: UUID,
         name: String,
@@ -316,6 +334,7 @@ class ProxyRuntime(
         enRoute.remove(player)
         failures.remove(player)
         permissions.unload(player)
+        visibility.forget(player)
         toldMutes.remove(player)
         report(player) { setDisconnected(PlayerDisconnected.getDefaultInstance()) }
     }
@@ -522,7 +541,11 @@ class ProxyRuntime(
 
             TransferRequested.DestinationCase.SERVER_ID -> {
                 val backend = directory[request.serverId] ?: return outcome(false, "unknown server")
-                move(players, Destination.Server(backend))
+                if (request.hasHiddenArrival()) {
+                    bringBeside(players.first(), backend, request.hiddenArrival)
+                } else {
+                    move(players, Destination.Server(backend))
+                }
             }
 
             TransferRequested.DestinationCase.GROUP_ID -> {
@@ -553,7 +576,7 @@ class ProxyRuntime(
      * their own answer.
      */
     override fun caseChanged(change: CaseChanged) {
-        val note = cases.news(change) ?: return
+        if (change.newsCase == CaseChanged.NewsCase.NEWS_NOT_SET) return
         val assigned = if (change.hasAssigned()) change.assigned.playerUuid else null
         platform
             .onlinePlayers()
@@ -561,7 +584,9 @@ class ProxyRuntime(
                 val uuid = player.uuid.toString()
                 val meant = if (assigned != null) uuid == assigned else showsReports(player.uuid)
                 meant && uuid != change.playerUuid && uuid != change.metadata.actor.playerUuid
-            }.forEach { platform.message(it.uuid, note.text, note.actions) }
+            }.forEach { player ->
+                cases.news(change, player.uuid)?.let { platform.message(player.uuid, it.text, it.actions) }
+            }
     }
 
     private fun showsReports(player: UUID) =
@@ -610,6 +635,25 @@ class ProxyRuntime(
                     "$count of ${players.size} players $what"
                 }
             DeliveryOutcome(problems.isEmpty(), problems.joinToString())
+        }
+    }
+
+    /** A moderator goes to somebody, hidden, however full that server is (D-0363). */
+    private fun bringBeside(
+        player: OnlinePlayer,
+        backend: Backend,
+        arrival: HiddenArrival,
+    ): CompletableFuture<DeliveryOutcome> {
+        visibility.hide(player.uuid, arrival.profileVersion)
+        if (isClosedTo(player.uuid, backend.groupId)) {
+            platform.message(player.uuid, messages.text(Message.SWITCH_GROUP_MAINTENANCE))
+            return outcome(false, "may not enter during maintenance")
+        }
+        besides[player.uuid] = backend.id to UUID.fromString(arrival.besidePlayerUuid)
+        return connect(player.uuid, backend).thenApply { arrived ->
+            besides.remove(player.uuid)
+            if (!arrived) platform.message(player.uuid, messages.text(Message.CASE_JOIN_FAILED))
+            DeliveryOutcome(arrived, if (arrived) "" else "did not get there")
         }
     }
 
@@ -695,7 +739,7 @@ class ProxyRuntime(
     /** The network's servers as the gateway lists them now: who plays where, and this proxy's own name. */
     private fun listed(servers: List<ServerInfo>) {
         servers.firstOrNull { it.serverId == identity.serverId }?.let { displayName = it.displayName }
-        val mine = platform.onlinePlayers().groupingBy { it.serverId }.eachCount()
+        val mine = visiblePlayers().groupingBy { it.serverId }.eachCount()
         otherProxies = servers.associate { it.serverId to (it.players - (mine[it.serverId] ?: 0)).coerceAtLeast(0) }
         playersElsewhere =
             servers
@@ -736,8 +780,13 @@ class ProxyRuntime(
         val online = platform.onlinePlayers()
         val where = online.associate { it.uuid to it.serverId }
         enRoute.entries.removeIf { (player, route) -> route.since < oldest || where[player] == route.backendId }
-        val here = online.groupingBy { it.serverId }.eachCount()
-        val coming = enRoute.values.groupingBy { it.backendId }.eachCount()
+        val here = online.filterNot { visibility.isHidden(it.uuid) }.groupingBy { it.serverId }.eachCount()
+        val coming =
+            enRoute
+                .filterKeys { !visibility.isHidden(it) }
+                .values
+                .groupingBy { it.backendId }
+                .eachCount()
         return { backend -> (here[backend.id] ?: 0) + (coming[backend.id] ?: 0) }
     }
 

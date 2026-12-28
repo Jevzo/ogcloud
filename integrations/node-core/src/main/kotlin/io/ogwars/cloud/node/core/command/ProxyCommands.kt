@@ -48,12 +48,12 @@ internal class ProxyCommands(
     session: NodeSession,
     private val network: NetworkState,
     private val directory: ServerDirectory,
-    private val onlinePlayers: () -> List<OnlinePlayer>,
+    onlinePlayers: (UUID?) -> List<OnlinePlayer>,
     private val permissionGroupIds: () -> Collection<String>,
     private val clock: Clock,
 ) : GatewayCommands(messages, session) {
     private val servers = Argument("server", suggestions = { directory.all().map { it.displayName } })
-    private val players = Argument("player", suggestions = { onlinePlayers().map { it.name } })
+    private val players = Argument("player", suggestions = { sender -> onlinePlayers(sender.player).map { it.name } })
     private val groups = Argument("group", suggestions = { network.groupIds() })
     private val permissionGroups = Argument("group", suggestions = { permissionGroupIds().toList() })
 
