@@ -17,6 +17,7 @@ import io.ogwars.cloud.domain.user.ApiPermission
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -79,10 +80,9 @@ class TemplateController(
         return versions.map { it.toView(group.activeTemplateVersionId) }
     }
 
-    /** The raw `.tar.gz`, streamed into storage (D-0087). STATIC groups activate it at once. */
     @Operation(
         summary = "Upload a template",
-        description = "The body is the `.tar.gz` itself. A static group activates it at once.",
+        description = "The body is the `.tar.gz` itself. $STATIC_ACTIVATES",
     )
     @Requires(ApiPermission.TEMPLATES_WRITE)
     @PostMapping(consumes = [GZIP])
@@ -98,7 +98,8 @@ class TemplateController(
         return version.toView(templates.list(group).first.activeTemplateVersionId)
     }
 
-    @Operation(summary = "Download a template version")
+    @Operation(summary = "Download a template version", description = "The answer is the `.tar.gz` itself.")
+    @AnswersArchive
     @Requires(ApiPermission.TEMPLATES_READ)
     @GetMapping("/{versionId}/content", produces = [GZIP])
     fun download(
@@ -151,7 +152,11 @@ class TemplateDownloadController(
     private val templates: Templates,
     private val tickets: Tickets,
 ) {
-    @Operation(summary = "Download a template version with a ticket")
+    @Operation(
+        summary = "Download a template version with a ticket",
+        description = "The answer is the `.tar.gz` itself. Another call gives the ticket.",
+    )
+    @AnswersArchive
     @Anonymous
     @GetMapping(produces = [GZIP])
     fun get(
@@ -166,6 +171,17 @@ class TemplateDownloadController(
 }
 
 private const val GZIP = "application/gzip"
+
+@Target(AnnotationTarget.FUNCTION)
+@ApiResponse(
+    responseCode = "200",
+    description = "The archive",
+    content = [Content(mediaType = GZIP, schema = Schema(type = "string", format = "binary"))],
+)
+internal annotation class AnswersArchive
+
+/** What the contract says about everything that gives a group a new version (D-0042). */
+const val STATIC_ACTIVATES = "A static group activates it at once."
 
 private fun Templates.send(
     version: TemplateVersion,

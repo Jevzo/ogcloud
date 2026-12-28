@@ -2,6 +2,7 @@ package io.ogwars.cloud.api.live
 
 import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
+import io.ogwars.cloud.api.templates.STATIC_ACTIVATES
 import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.Cursors
 import io.ogwars.cloud.api.web.Page
@@ -42,7 +43,10 @@ class ServerController(
     private val notes: AuditNotes,
     private val clock: Clock,
 ) {
-    @Operation(summary = "List the running servers")
+    @Operation(
+        summary = "List the servers",
+        description = "Every one there is, proxies and those that still start or already stop included.",
+    )
     @Requires(ApiPermission.SERVERS_READ)
     @GetMapping
     fun list(
@@ -90,8 +94,7 @@ class ServerController(
         @PathVariable id: UUID,
     ) = servers.kill(actors.current(), id)
 
-    /** Saves the server's files as a new template version (D-0042). */
-    @Operation(summary = "Save a server's files as a new template version")
+    @Operation(summary = "Save a server's files as a new template version", description = STATIC_ACTIVATES)
     @Requires(ApiPermission.TEMPLATES_WRITE)
     @PostMapping("/{id}/template-push")
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -209,7 +212,10 @@ class PlayerController(
 class SearchController(
     private val search: Search,
 ) {
-    @Operation(summary = "Search servers, groups and players")
+    @Operation(
+        summary = "Search servers, groups and players",
+        description = "What the token may not read is `null`. It takes at least 2 characters.",
+    )
     @Requires(ApiPermission.OVERVIEW_READ)
     @GetMapping
     fun find(

@@ -6,18 +6,19 @@ import {
   DocsTitle,
 } from "fumadocs-ui/layouts/notebook/page";
 import mdxComponents from "fumadocs-ui/mdx";
-import { lazy, Suspense, use } from "react";
+import { Suspense, use } from "react";
 import { apiPages, loadContract } from "../api/contract.ts";
 import { Picture } from "../components/picture.tsx";
 import { SiteNote } from "../components/site-note.tsx";
+import { once } from "../once.ts";
 import { siteName, siteUrl } from "../site.ts";
 import type { PageEntry } from "../site-index.ts";
 import { texts } from "../texts.ts";
 
 const components = { ...mdxComponents, Picture };
 
-const loadReference = () => import("../components/api-reference.tsx");
-const ApiReference = lazy(loadReference);
+/** On the API's pages alone, as the others need none of it. */
+const loadReference = once(() => import("../components/api-reference.tsx"));
 
 export const Route = createFileRoute("/$")({
   loader: async ({ params, parentMatchPromise }) => {
@@ -71,6 +72,7 @@ function Text({ path, title, description }: PageEntry) {
 }
 
 function Reference({ path, title, description }: PageEntry) {
+  const { ApiReference } = use(loadReference());
   const area = apiPages(use(loadContract())).find(({ name }) => name === title);
   if (!area) throw new Error(`no calls for ${path}`);
   return (
@@ -78,7 +80,7 @@ function Reference({ path, title, description }: PageEntry) {
       <DocsTitle>{title}</DocsTitle>
       <DocsDescription>{description}</DocsDescription>
       <DocsBody>
-        <ApiReference {...area} />
+        <ApiReference operations={area.operations} />
       </DocsBody>
     </DocsPage>
   );

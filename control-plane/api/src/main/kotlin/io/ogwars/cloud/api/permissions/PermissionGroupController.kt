@@ -75,7 +75,10 @@ data class UpdatePermissionGroupRequest(
 
 data class SetRankRequest(
     val permissionGroupId: String,
-    /** Like v1: "1Y 2M 3w 4d 5h 6m 7s", or "-1" for a permanent rank. */
+    @field:Schema(
+        description = "How long from now, such as `1Y 2M 3w 4d 5h 6m 7s` or a part of it; `-1` for good",
+        examples = ["30d"],
+    )
     val duration: String,
 )
 

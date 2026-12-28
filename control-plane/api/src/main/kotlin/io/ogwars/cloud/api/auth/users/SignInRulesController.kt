@@ -4,6 +4,7 @@ import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.network.NetworkManagement
 import io.ogwars.cloud.api.web.ApiArea
+import io.ogwars.cloud.api.web.OwnersOnly
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.domain.network.NetworkSettings
 import io.ogwars.cloud.domain.user.ApiPermission
@@ -39,7 +40,8 @@ class SignInRulesController(
     fun get(): SignInRulesView = network.get().value.toSignInRules()
 
     /** Owners only, checked in [NetworkManagement.requireMinecraftLink]. */
-    @Operation(summary = "Change the sign-in rules", description = "Only owners can.")
+    @Operation(summary = "Change the sign-in rules")
+    @OwnersOnly
     @Requires(ApiPermission.USERS_WRITE)
     @PutMapping
     fun update(

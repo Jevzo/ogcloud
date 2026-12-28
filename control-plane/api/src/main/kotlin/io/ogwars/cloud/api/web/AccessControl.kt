@@ -29,6 +29,11 @@ annotation class AnyCaller
 @Retention(AnnotationRetention.RUNTIME)
 annotation class Anonymous
 
+/** Tells the contract's readers that only owners may, and so no machine client. The service is what refuses the others. */
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.RUNTIME)
+annotation class OwnersOnly
+
 /** The permissions the caller's access token grants (D-0092). */
 fun callerPermissions(): Set<String> =
     SecurityContextHolder

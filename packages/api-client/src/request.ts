@@ -66,8 +66,8 @@ export async function request<T>(path: string, call: Call): Promise<T> {
     headers: sent,
     body: body ?? null,
   });
-  const text = EMPTY_BODIES.has(response.status) ? "" : await response.text();
   if (!response.ok) {
+    const text = await response.text();
     throw new ApiError(
       init.method ?? "GET",
       path,
@@ -76,11 +76,20 @@ export async function request<T>(path: string, call: Call): Promise<T> {
       text,
     );
   }
-  const isJson =
-    response.headers.get("content-type")?.includes("json") ?? false;
-  const data: unknown =
-    text === "" ? undefined : isJson ? JSON.parse(text) : text;
+  const data = EMPTY_BODIES.has(response.status)
+    ? undefined
+    : await bodyOf(response);
   return { data, status: response.status, headers: response.headers } as T;
+}
+
+/** JSON as its value, text as text, and any other type as the file it is. */
+async function bodyOf(response: Response): Promise<unknown> {
+  const type = response.headers.get("content-type") ?? "text/plain";
+  const isJson = type.includes("json");
+  if (!isJson && !type.startsWith("text/")) return response.blob();
+  const text = await response.text();
+  if (text === "") return undefined;
+  return isJson ? JSON.parse(text) : text;
 }
 
 /** The ProblemDetail in an error answer's body, if it holds one. */

@@ -5,6 +5,7 @@ import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.jobs.JobView
 import io.ogwars.cloud.api.jobs.toView
 import io.ogwars.cloud.api.web.ApiArea
+import io.ogwars.cloud.api.web.REPLACES_ALL
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.user.ApiPermission
@@ -60,7 +61,7 @@ class GroupController(
         return groups.create(actors.current(), GroupId(request.id), request.type, request.settings).toView()
     }
 
-    @Operation(summary = "Change a group's settings")
+    @Operation(summary = "Change a group's settings", description = REPLACES_ALL)
     @Requires(ApiPermission.GROUPS_WRITE)
     @PutMapping("/{id}")
     fun update(

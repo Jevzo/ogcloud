@@ -3,6 +3,7 @@ package io.ogwars.cloud.api.auth.clients
 import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.web.ApiArea
+import io.ogwars.cloud.api.web.OwnersOnly
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.domain.user.AccountNames
 import io.ogwars.cloud.domain.user.ApiPermission
@@ -46,7 +47,8 @@ class OAuthClientController(
     @GetMapping
     fun list(): List<OAuthClientView> = clients.list()
 
-    @Operation(summary = "Create an OAuth client", description = "Only owners can. The secret is shown only here.")
+    @Operation(summary = "Create an OAuth client", description = "The secret is shown only here.")
+    @OwnersOnly
     @Requires(ApiPermission.OAUTH_CLIENTS_WRITE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -58,7 +60,8 @@ class OAuthClientController(
             notes.details(mapOf("scopes" to it.scopes.joinToString()))
         }
 
-    @Operation(summary = "Change an OAuth client", description = "Only owners can.")
+    @Operation(summary = "Change an OAuth client")
+    @OwnersOnly
     @Requires(ApiPermission.OAUTH_CLIENTS_WRITE)
     @PutMapping("/{clientId}")
     fun update(
@@ -71,14 +74,16 @@ class OAuthClientController(
             .also { notes.changed(before, it) }
     }
 
-    @Operation(summary = "Replace a client's secret", description = "Only owners can. The secret is shown only here.")
+    @Operation(summary = "Replace a client's secret", description = "The secret is shown only here.")
+    @OwnersOnly
     @Requires(ApiPermission.OAUTH_CLIENTS_WRITE)
     @PostMapping("/{clientId}/secret")
     fun rotateSecret(
         @PathVariable clientId: String,
     ): OAuthClientCredentials = clients.rotateSecret(actors.current(), clientId)
 
-    @Operation(summary = "Delete an OAuth client", description = "Only owners can.")
+    @Operation(summary = "Delete an OAuth client")
+    @OwnersOnly
     @Requires(ApiPermission.OAUTH_CLIENTS_WRITE)
     @DeleteMapping("/{clientId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

@@ -8,6 +8,8 @@ import io.ogwars.cloud.api.jobs.JobView
 import io.ogwars.cloud.api.jobs.toView
 import io.ogwars.cloud.api.web.AnyCaller
 import io.ogwars.cloud.api.web.ApiArea
+import io.ogwars.cloud.api.web.OwnersOnly
+import io.ogwars.cloud.api.web.REPLACES_ALL
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.network.NetworkSettings
@@ -120,7 +122,7 @@ class NetworkController(
     @GetMapping
     fun get(): NetworkSettingsView = network.get().toView()
 
-    @Operation(summary = "Change the network settings")
+    @Operation(summary = "Change the network settings", description = REPLACES_ALL)
     @Requires(ApiPermission.NETWORK_WRITE)
     @PutMapping
     fun update(
@@ -145,7 +147,8 @@ class NetworkController(
     }
 
     /** Owners only, checked in [NetworkManagement.acceptEula]. */
-    @Operation(summary = "Accept the Minecraft EULA", description = "Only owners can.")
+    @Operation(summary = "Accept the Minecraft EULA")
+    @OwnersOnly
     @AnyCaller
     @PostMapping("/eula")
     fun acceptEula(): NetworkSettingsView = network.acceptEula(actors.current()).toView()

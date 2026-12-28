@@ -14,28 +14,24 @@ import { createOpenAPIPage } from "fumadocs-openapi/ui";
 import type { ReactNode } from "react";
 import { anchor, loadContract } from "../api/contract.ts";
 
-/** The files a call may take as its whole body, by their type. */
+/** The files that are a call's whole body or answer, by their type. */
 const files: Record<string, string> = {
   "application/gzip": "template.tar.gz",
   "application/zip": "pack.zip",
   "application/x-modrinth-modpack+zip": "pack.mrpack",
 };
 
+const stream = "text/event-stream";
+
 const codeUsages = createCodeUsageGeneratorRegistry();
 /** As on the page "Use the API": the token stands in a variable, and curl knows by itself what a GET is. */
 codeUsages.add("curl", {
   ...curl,
-  generate: (request, context) => {
-    const type = request.bodyMediaType ?? "";
-    const file = files[type];
-    const command = curl
+  generate: (request, context) =>
+    curl
       .generate(request, context)
       .replace("curl -X GET ", "curl ")
-      .replace("'Authorization: Bearer '", '"Authorization: Bearer $TOKEN"');
-    return file
-      ? `${command} \\\n  -H 'Content-Type: ${type}' \\\n  -T ${file}`
-      : command;
-  },
+      .replace("'Authorization: Bearer '", '"Authorization: Bearer $TOKEN"'),
 });
 
 const Calls = createOpenAPIPage({
@@ -46,8 +42,8 @@ const Calls = createOpenAPIPage({
 });
 
 /** Every call of one area. */
-export default function ApiReference(props: { operations: OperationItem[] }) {
-  return <Calls document="api" payload={{}} {...props} />;
+export function ApiReference({ operations }: { operations: OperationItem[] }) {
+  return <Calls document="api" payload={{}} operations={operations} />;
 }
 
 function Call(props: PageOperationProps) {
@@ -100,6 +96,7 @@ function CallText() {
                   id={`${id}.${item.name}`}
                   name={item.name}
                   required={item.required ?? false}
+                  description={item.description}
                   media={item}
                   sent
                 />
@@ -107,14 +104,12 @@ function CallText() {
             </div>
           </Part>
         ))}
-        {Object.entries(call.requestBody?.content ?? {}).map(
-          ([type, media]) => (
+        {Object.entries(call.requestBody?.content ?? {}).map(([type, media]) =>
+          type in files ? (
+            <Part key={type} title={`Send the file itself, as ${type}`} />
+          ) : (
             <Part key={type} title={`Send, as ${type}`}>
-              {type in files ? (
-                <p className="my-0!">The file itself.</p>
-              ) : (
-                <Shape id={`${id}.body`} media={media} sent />
-              )}
+              <Shape id={`${id}.body`} media={media} sent />
             </Part>
           ),
         )}
@@ -142,10 +137,11 @@ function Answer({ id, answer }: { id: string; answer: OperationResponse }) {
   const [body] = Object.entries(answer.content);
   if (!body) return <Part title={`Answers ${answer.status}`} />;
   const [type, media] = body;
+  if (type in files)
+    return <Part title={`Answers ${answer.status} with the file itself`} />;
   const schema = media.schema && resolve(media.schema);
   const list = typeof schema === "object" && schema.type === "array";
-  const kind =
-    type === "text/event-stream" ? " a stream of" : list ? " a list of" : "";
+  const kind = type === stream ? " a stream of" : list ? " a list of" : "";
   return (
     <Part title={`Answers ${answer.status} with${kind}`}>
       <Shape id={id} media={media} />
@@ -174,6 +170,8 @@ interface ShapeProps {
   media: MediaTypeObject;
   name?: string;
   required?: boolean;
+  /** A parameter's own; a schema brings its own along. */
+  description?: string | undefined;
   /** Whether the script sends it, or gets it. */
   sent?: boolean;
 }
@@ -183,12 +181,17 @@ function Shape({
   media,
   name,
   required = false,
+  description,
   sent = false,
 }: ShapeProps) {
   const { SchemaUI, Markdown, CodeBlock } = useComponents();
   const { resolve } = useOpenAPI().doc;
   if (media.schema === undefined) return null;
-  const schema = resolve(media.schema);
+  const given = resolve(media.schema);
+  const schema =
+    description && typeof given === "object"
+      ? { ...given, description }
+      : given;
   const list = typeof schema === "object" && schema.type === "array";
   return (
     <SchemaUI
@@ -207,16 +210,31 @@ function Shape({
   );
 }
 
+/** With what curl needs for files and streams, which the example's maker does not know of. */
+function command(request: string, sent: string, got: string): string {
+  const options = [
+    sent in files && `-H 'Content-Type: ${sent}'`,
+    sent in files && `-T ${files[sent]}`,
+    got in files && `-o ${files[got]}`,
+    got === stream && "-N",
+  ];
+  return [request, ...options.filter(Boolean)].join(" \\\n  ");
+}
+
 function Examples() {
   const { CodeBlock } = useComponents();
+  const { requestBody, responses } = useOperation();
+  const [sent = ""] = Object.keys(requestBody?.content ?? {});
+  const [got = ""] = Object.keys(responses[0]?.content ?? {});
   const request = useCodeUsage("curl");
-  const answer = useResponseExamples()[0]?.examples?.[0]?.sample;
+  const sample = useResponseExamples()[0]?.examples?.[0]?.sample;
+  const answer = got in files || got === stream ? undefined : sample;
   return (
     <div className="flex min-w-0 flex-col gap-4 *:my-0! @4xl:sticky @4xl:top-[calc(var(--fd-docs-row-3,0px)+1rem)] @4xl:w-[25rem]">
       {request && (
         <CodeBlock
           lang="bash"
-          code={request}
+          code={command(request, sent, got)}
           codeblock={{ title: "Example" }}
         />
       )}

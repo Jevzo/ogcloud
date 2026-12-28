@@ -6,6 +6,7 @@
  */
 
 /**
+ * How a server of the group is picked; the network's own way when it is left out
  * @nullable
  */
 export type TransferRequestRoutingStrategy = typeof TransferRequestRoutingStrategy[keyof typeof TransferRequestRoutingStrategy] | null;

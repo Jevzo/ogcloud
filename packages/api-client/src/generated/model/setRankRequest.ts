@@ -7,5 +7,6 @@
 
 export interface SetRankRequest {
   permissionGroupId: string;
+  /** How long from now, such as `1Y 2M 3w 4d 5h 6m 7s` or a part of it; `-1` for good */
   duration: string;
 }

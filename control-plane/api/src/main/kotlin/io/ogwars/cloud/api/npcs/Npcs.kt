@@ -4,6 +4,7 @@ import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.events.Announcements
 import io.ogwars.cloud.api.web.ApiArea
+import io.ogwars.cloud.api.web.REPLACES_ALL
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.api.web.orLeftOut
 import io.ogwars.cloud.domain.audit.Actor
@@ -213,7 +214,7 @@ class NpcController(
         @RequestBody settings: NpcSettings,
     ): NpcView = npcs.create(actors.current(), settings).toView().also { notes.target(it.id) }
 
-    @Operation(summary = "Change an NPC")
+    @Operation(summary = "Change an NPC", description = REPLACES_ALL)
     @Requires(ApiPermission.NPCS_WRITE)
     @PutMapping("/{id}")
     fun update(

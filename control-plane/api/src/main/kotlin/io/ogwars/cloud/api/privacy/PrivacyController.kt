@@ -7,6 +7,7 @@ import io.ogwars.cloud.api.privacy.Privacy.Companion.PLAYER
 import io.ogwars.cloud.api.privacy.Privacy.Companion.PRIVACY
 import io.ogwars.cloud.api.privacy.Privacy.Companion.USER
 import io.ogwars.cloud.api.web.ApiArea
+import io.ogwars.cloud.api.web.OWNERS_AMONG_THEMSELVES
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.domain.user.ApiPermission
 import io.swagger.v3.oas.annotations.Operation
@@ -52,7 +53,7 @@ class PrivacyController(
         @PathVariable id: UUID,
     ): UserExport = privacy.exportUser(actors.current(), id)
 
-    @Operation(summary = "Erase a user")
+    @Operation(summary = "Erase a user", description = OWNERS_AMONG_THEMSELVES)
     @Requires(ApiPermission.PRIVACY_ERASE)
     @NotAudited
     @PostMapping(USER + ERASURE)

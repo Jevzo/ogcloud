@@ -32,7 +32,8 @@ paths:
       tags:
       - Users
       summary: Change a user
-      description: Only owners change a role.
+      description: "Only owners change a role. Refused for an owner, unless another\
+        \ owner asks."
       operationId: userUpdate
       parameters:
       - name: id
@@ -61,6 +62,7 @@ paths:
       tags:
       - Users
       summary: Delete a user
+      description: "Refused for an owner, unless another owner asks."
       operationId: userDelete
       parameters:
       - name: id
@@ -80,6 +82,7 @@ paths:
       tags:
       - Users
       summary: Set a user's password
+      description: Refused for a user who may do more than the token.
       operationId: userResetPassword
       parameters:
       - name: id
@@ -138,6 +141,7 @@ paths:
       security:
       - accessToken:
         - users:write
+      x-owners-only: true
   /api/v1/roles/{id}:
     put:
       tags:
@@ -167,6 +171,7 @@ paths:
       security:
       - accessToken:
         - roles:write
+      x-owners-only: true
     delete:
       tags:
       - Roles
@@ -185,6 +190,7 @@ paths:
       security:
       - accessToken:
         - roles:write
+      x-owners-only: true
   /api/v1/players/{uuid}/rank:
     put:
       tags:
@@ -310,6 +316,7 @@ paths:
       security:
       - accessToken:
         - oauth-clients:write
+      x-owners-only: true
     delete:
       tags:
       - OAuth clients
@@ -328,6 +335,7 @@ paths:
       security:
       - accessToken:
         - oauth-clients:write
+      x-owners-only: true
   /api/v1/npcs/{id}:
     get:
       tags:
@@ -355,6 +363,7 @@ paths:
       tags:
       - NPCs
       summary: Change an NPC
+      description: "It replaces all of them: a field that is left out counts as `null`."
       operationId: npcUpdate
       parameters:
       - name: id
@@ -417,6 +426,7 @@ paths:
       tags:
       - Network
       summary: Change the network settings
+      description: "It replaces all of them: a field that is left out counts as `null`."
       operationId: networkUpdate
       requestBody:
         content:
@@ -549,6 +559,7 @@ paths:
       tags:
       - Groups
       summary: Change a group's settings
+      description: "It replaces all of them: a field that is left out counts as `null`."
       operationId: groupUpdate
       parameters:
       - name: id
@@ -700,6 +711,7 @@ paths:
       security:
       - accessToken:
         - users:write
+      x-owners-only: true
   /api/v1/text/preview:
     post:
       tags:
@@ -756,7 +768,9 @@ paths:
     get:
       tags:
       - Servers
-      summary: List the running servers
+      summary: List the servers
+      description: "Every one there is, proxies and those that still start or already\
+        \ stop included."
       operationId: serverList
       parameters:
       - name: groupId
@@ -840,6 +854,7 @@ paths:
       tags:
       - Servers
       summary: Save a server's files as a new template version
+      description: A static group activates it at once.
       operationId: serverPushTemplate
       parameters:
       - name: id
@@ -961,11 +976,13 @@ paths:
       security:
       - accessToken:
         - roles:write
+      x-owners-only: true
   /api/v1/privacy/users/{id}/erasure:
     post:
       tags:
       - Privacy
       summary: Erase a user
+      description: "Refused for an owner, unless another owner asks."
       operationId: privacyEraseUser
       parameters:
       - name: id
@@ -1104,6 +1121,7 @@ paths:
       security:
       - accessToken:
         - oauth-clients:write
+      x-owners-only: true
   /api/v1/oauth-clients/{clientId}/secret:
     post:
       tags:
@@ -1127,6 +1145,7 @@ paths:
       security:
       - accessToken:
         - oauth-clients:write
+      x-owners-only: true
   /api/v1/npcs:
     get:
       tags:
@@ -1227,6 +1246,7 @@ paths:
                 $ref: "#/components/schemas/NetworkSettingsView"
       security:
       - accessToken: []
+      x-owners-only: true
   /api/v1/me/totp:
     post:
       tags:
@@ -1528,7 +1548,7 @@ paths:
       - Templates
       summary: Import a Modrinth pack from a file
       description: The body is the `.mrpack` itself. The new version gets the id of
-        the job.
+        the job. A static group activates it at once.
       operationId: importUpload
       parameters:
       - name: groupId
@@ -1558,7 +1578,7 @@ paths:
       - Templates
       summary: Import a CurseForge server pack
       description: The body is the `.zip` itself. The new version gets the id of the
-        job.
+        job. A static group activates it at once.
       operationId: importServerPack
       parameters:
       - name: groupId
@@ -1587,7 +1607,8 @@ paths:
       tags:
       - Templates
       summary: Import a pack from Modrinth
-      description: The new version gets the id of the job.
+      description: The new version gets the id of the job. A static group activates
+        it at once.
       operationId: importModrinth
       parameters:
       - name: groupId
@@ -1677,6 +1698,7 @@ paths:
       tags:
       - Templates
       summary: Download a template version with a ticket
+      description: The answer is the `.tar.gz` itself. Another call gives the ticket.
       operationId: templateDownloadGet
       parameters:
       - name: ticket
@@ -1686,7 +1708,12 @@ paths:
           type: string
       responses:
         "200":
-          description: OK
+          description: The archive
+          content:
+            application/gzip:
+              schema:
+                type: string
+                format: binary
   /api/v1/servers/{id}:
     get:
       tags:
@@ -1715,6 +1742,7 @@ paths:
       tags:
       - Overview
       summary: "Search servers, groups and players"
+      description: What the token may not read is `null`. It takes at least 2 characters.
       operationId: searchFind
       parameters:
       - name: q
@@ -2042,6 +2070,7 @@ paths:
       parameters:
       - name: actor
         in: query
+        description: "Who did it, as the entries show it: such as `user:<id>` or `client:<id>`."
         required: false
         schema:
           type: string
@@ -2126,6 +2155,7 @@ paths:
       tags:
       - Templates
       summary: Download a template version
+      description: The answer is the `.tar.gz` itself.
       operationId: templateDownload
       parameters:
       - name: groupId
@@ -2141,7 +2171,12 @@ paths:
           format: uuid
       responses:
         "200":
-          description: OK
+          description: The archive
+          content:
+            application/gzip:
+              schema:
+                type: string
+                format: binary
       security:
       - accessToken:
         - templates:read
@@ -2168,8 +2203,10 @@ paths:
       tags:
       - Events
       summary: Listen to what happens
-      description: "Server-Sent Events. Each kind needs its permission, and the stream\
-        \ ends with the access token."
+      description: "Server-Sent Events. `/api/v1/events/tickets` gives the ticket.\
+        \ An event's name, `server`, `job`, `scaling` or `alert`, tells which of these\
+        \ its data is. Each kind needs its permission, and the stream ends with the\
+        \ access token."
       operationId: eventStream
       parameters:
       - name: ticket
@@ -2193,6 +2230,7 @@ paths:
       tags:
       - Users
       summary: Remove a user's Minecraft link
+      description: "Refused for an owner, unless another owner asks."
       operationId: userUnlinkMinecraft
       parameters:
       - name: id
@@ -2212,6 +2250,7 @@ paths:
       tags:
       - Users
       summary: Sign a user out everywhere
+      description: "Refused for an owner, unless another owner asks."
       operationId: userRevokeLogins
       parameters:
       - name: id
@@ -2398,6 +2437,10 @@ components:
           type: string
         duration:
           type: string
+          description: "How long from now, such as `1Y 2M 3w 4d 5h 6m 7s` or a part\
+            \ of it; `-1` for good"
+          examples:
+          - 30d
       required:
       - duration
       - permissionGroupId
@@ -3119,6 +3162,9 @@ components:
       - serverId
     TransferRequest:
       type: object
+      description: "Exactly one of `serverId`, `groupId` and `kickMessage`."
+      examples:
+      - groupId: lobby
       properties:
         serverId:
           type:
@@ -3133,6 +3179,8 @@ components:
           type:
           - string
           - "null"
+          description: How a server of the group is picked; the network's own way
+            when it is left out
           enum:
           - LEAST_FILLED
           - MOST_FILLED
@@ -3142,6 +3190,7 @@ components:
           type:
           - string
           - "null"
+          description: Disconnects them with this in-game text instead of moving them
     RestartRequest:
       type: object
       properties:
@@ -3373,6 +3422,10 @@ components:
       properties:
         versionId:
           type: string
+          description: "The id Modrinth gives to one version of a modpack, not that\
+            \ version's number"
+          examples:
+          - uim1dISX
       required:
       - versionId
     ConsoleCommandRequest:
@@ -3388,6 +3441,7 @@ components:
           type:
           - string
           - "null"
+          description: The server's or the group's id; left out for `ALL`
         command:
           type: string
       required:

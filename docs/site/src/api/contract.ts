@@ -1,15 +1,11 @@
 import type { TOCItemType } from "fumadocs-core/toc";
 import type { Document, HttpMethods, OperationItem } from "fumadocs-openapi";
+import { once } from "../once.ts";
 
-let loading: Promise<Document> | undefined;
-
-/** The same promise every time, so that React can wait for it while it renders. */
-export const loadContract = () =>
-  (loading ??= import("virtual:api-contract").then(({ default: contract }) => ({
-    ...contract,
-    // The contract names no address, since every network has its own.
-    servers: [{ url: "https://play.example.com" }],
-  })));
+export const loadContract = once(async () => {
+  const { default: contract } = await import("virtual:api-contract");
+  return contract;
+});
 
 /** A page of the reference: one area of the contract, by the name the contract gives it. */
 interface Area {
@@ -18,8 +14,8 @@ interface Area {
   description: string;
 }
 
-/** In the order of the sidebar, which `content/api/meta.json` holds. */
-const areas: Area[] = [
+/** In the order of the sidebar. */
+export const areas: Area[] = [
   {
     name: "Overview",
     file: "overview",
@@ -111,7 +107,7 @@ const methods = [
   "delete",
 ] as const satisfies HttpMethods[];
 
-/** As the headings get theirs; the link check fails when the two part. */
+/** Of a call's heading, as the search knows it. */
 export const anchor = (title: string) =>
   title
     .toLowerCase()
@@ -132,7 +128,10 @@ function pathsInOrder(contract: Document): string[] {
   return paths.sort((a, b) => weight(b) - weight(a));
 }
 
-/** The reference's pages. An area that has no page here and is not left out on purpose fails the build. */
+/**
+ * The reference's pages: every call a script can make. An area that has no page here and is not left out on purpose fails
+ * the build, and so do two calls by one name.
+ */
 export function apiPages(contract: Document): ApiPage[] {
   const pages = new Map(
     areas.map((area): [string, ApiPage] => [
@@ -144,19 +143,17 @@ export function apiPages(contract: Document): ApiPage[] {
     for (const method of methods) {
       const operation = contract.paths?.[path]?.[method];
       if (!operation) continue;
-      const area = operation.tags?.[0] ?? "";
-      if (leftOut.includes(area)) continue;
+      const { tags = [], summary: title } = operation;
+      const [area = ""] = tags;
+      if (leftOut.includes(area) || "x-owners-only" in operation) continue;
       const page = pages.get(area);
-      if (!page || !operation.summary)
+      const url = `#${anchor(title ?? "")}`;
+      if (!page || !title || page.toc.some((call) => call.url === url))
         throw new Error(
-          `no page or no summary for ${method} ${path} (${area})`,
+          `no page or no name of its own for ${method} ${path} (${area})`,
         );
       page.operations.push({ path, method });
-      page.toc.push({
-        title: operation.summary,
-        url: `#${anchor(operation.summary)}`,
-        depth: 2,
-      });
+      page.toc.push({ title, url, depth: 2 });
     }
   return [...pages.values()];
 }

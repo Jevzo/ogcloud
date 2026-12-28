@@ -33,7 +33,10 @@ import java.io.InputStream
 import io.swagger.v3.oas.annotations.parameters.RequestBody as ApiRequestBody
 
 data class ModrinthImportRequest(
-    /** The id of a version of a modpack project on Modrinth, e.g. `uim1dISX`. */
+    @field:Schema(
+        description = "The id Modrinth gives to one version of a modpack, not that version's number",
+        examples = ["uim1dISX"],
+    )
     val versionId: String,
 )
 
@@ -111,10 +114,9 @@ class PackImportController(
     private val actors: CurrentActor,
     private val notes: AuditNotes,
 ) {
-    /** The raw `.mrpack`; the new template version gets the job's id. STATIC groups activate it at once. */
     @Operation(
         summary = "Import a Modrinth pack from a file",
-        description = "The body is the `.mrpack` itself. The new version gets the id of the job.",
+        description = "The body is the `.mrpack` itself. $IMPORTED",
     )
     @Requires(ApiPermission.TEMPLATES_WRITE)
     @PostMapping(consumes = [MRPACK])
@@ -131,7 +133,7 @@ class PackImportController(
     /** The raw `.zip` of a server pack, as CurseForge offers them (D-0265, D-0280). */
     @Operation(
         summary = "Import a CurseForge server pack",
-        description = "The body is the `.zip` itself. The new version gets the id of the job.",
+        description = "The body is the `.zip` itself. $IMPORTED",
     )
     @Requires(ApiPermission.TEMPLATES_WRITE)
     @PostMapping("/server-pack", consumes = [ZIP])
@@ -146,7 +148,7 @@ class PackImportController(
         )
 
     /** A pack from Modrinth, which the controller downloads (D-0266). */
-    @Operation(summary = "Import a pack from Modrinth", description = "The new version gets the id of the job.")
+    @Operation(summary = "Import a pack from Modrinth", description = IMPORTED)
     @Requires(ApiPermission.TEMPLATES_WRITE)
     @PostMapping("/modrinth")
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -163,5 +165,6 @@ class PackImportController(
     private companion object {
         const val MRPACK = "application/x-modrinth-modpack+zip"
         const val ZIP = "application/zip"
+        const val IMPORTED = "The new version gets the id of the job. $STATIC_ACTIVATES"
     }
 }

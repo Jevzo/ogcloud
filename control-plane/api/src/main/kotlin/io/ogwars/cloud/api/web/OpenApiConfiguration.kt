@@ -49,6 +49,10 @@ class OpenApiConfiguration {
         OperationCustomizer { operation, handler ->
             checkNotNull(operation.summary) { "${handler.shortLogMessage} needs an @Operation summary" }
             scopes(handler)?.let { operation.addSecurityItem(SecurityRequirement().addList(TOKEN, it)) }
+            if (handler.hasMethodAnnotation(OwnersOnly::class.java)) {
+                operation.addExtension(OWNERS_ONLY, true)
+                operation.description = listOfNotNull("Only owners can.", operation.description).joinToString(" ")
+            }
             operation
         }
 
@@ -68,6 +72,7 @@ class OpenApiConfiguration {
     companion object {
         private const val API_VERSION = "v1"
         private const val TOKEN = "accessToken"
+        private const val OWNERS_ONLY = "x-owners-only"
 
         /** The singular, camel-case resource of a path: `/api/v1/oauth-clients` is `oauthClient`. */
         fun resourceName(path: String): String {

@@ -16,6 +16,7 @@ import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.ScalingLogStore
 import io.ogwars.cloud.domain.user.ApiPermission
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
@@ -57,11 +58,11 @@ class LogController(
     private val audit: AuditLogStore,
     private val scaling: ScalingLogStore,
 ) {
-    /** Narrowed by any of: who acted (`user:<id>` as entries show it), the exact action, the target, a time range. */
     @Operation(summary = "List who changed what")
     @Requires(ApiPermission.LOGS_READ)
     @GetMapping("/audit")
     fun audit(
+        @Parameter(description = "Who did it, as the entries show it: such as `user:<id>` or `client:<id>`.")
         @RequestParam actor: String?,
         @RequestParam action: String?,
         @RequestParam targetType: String?,

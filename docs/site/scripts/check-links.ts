@@ -1,5 +1,6 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
+import { areas } from "../src/api/contract.ts";
 import { siteUrl as docsUrl, sourceUrl } from "../src/site.ts";
 
 /** The folder of a built site, whose pages are checked. */
@@ -22,15 +23,6 @@ const pages = new Map(
   ]),
 );
 
-/** Whether its folder's `meta.json` names a page, as it does those the build makes from the API's contract. */
-function inSidebar(page: string): boolean {
-  const folder = join(dirname(page), "meta.json");
-  return (
-    existsSync(folder) &&
-    JSON.parse(readFileSync(folder, "utf8")).pages.includes(basename(page))
-  );
-}
-
 function problem(link: string, from: string): string | undefined {
   if (link.startsWith(sourceUrl))
     return existsSync(
@@ -42,7 +34,7 @@ function problem(link: string, from: string): string | undefined {
     const page = join(docs, new URL(link).pathname).replace(/\/$/, "");
     return existsSync(join(page, "index.mdx")) ||
       existsSync(`${page}.mdx`) ||
-      inSidebar(page)
+      areas.some(({ file }) => page === join(docs, "api", file))
       ? undefined
       : "no such page in the docs";
   }

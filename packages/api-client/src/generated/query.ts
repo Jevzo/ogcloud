@@ -688,7 +688,7 @@ export const getUserUpdateUrl = (id: string,) => {
 }
 
 /**
- * Only owners change a role.
+ * Only owners change a role. Refused for an owner, unless another owner asks.
  * @summary Change a user
  */
 export const useUserUpdateHook = (): (id: string,
@@ -748,7 +748,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UserUpdateMutationVariables = {id: string;data: UpdateUserRequest}
 
     /**
- * Only owners change a role.
+ * Only owners change a role. Refused for an owner, unless another owner asks.
  * @summary Change a user
  */
 export const useUserUpdate = <TError = unknown,
@@ -783,6 +783,7 @@ export const getUserDeleteUrl = (id: string,) => {
 }
 
 /**
+ * Refused for an owner, unless another owner asks.
  * @summary Delete a user
  */
 export const useUserDeleteHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<userDeleteResponse> => {
@@ -839,7 +840,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UserDeleteMutationError = unknown
     export type UserDeleteMutationVariables = {id: string}
 
-    /** @summary Delete a user */
+    /**
+ * Refused for an owner, unless another owner asks.
+ * @summary Delete a user
+ */
 export const useUserDelete = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useUserDeleteHook>>>, TError,UserDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -872,6 +876,7 @@ export const getUserResetPasswordUrl = (id: string,) => {
 }
 
 /**
+ * Refused for a user who may do more than the token.
  * @summary Set a user's password
  */
 export const useUserResetPasswordHook = (): (id: string,
@@ -930,7 +935,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UserResetPasswordMutationError = unknown
     export type UserResetPasswordMutationVariables = {id: string;data: PasswordRequest}
 
-    /** @summary Set a user's password */
+    /**
+ * Refused for a user who may do more than the token.
+ * @summary Set a user's password
+ */
 export const useUserResetPassword = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useUserResetPasswordHook>>>, TError,UserResetPasswordMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -2064,6 +2072,7 @@ export const getNpcUpdateUrl = (id: string,) => {
 }
 
 /**
+ * It replaces all of them: a field that is left out counts as `null`.
  * @summary Change an NPC
  */
 export const useNpcUpdateHook = (): (id: string,
@@ -2122,7 +2131,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type NpcUpdateMutationError = unknown
     export type NpcUpdateMutationVariables = {id: string;data: UpdateNpcRequest}
 
-    /** @summary Change an NPC */
+    /**
+ * It replaces all of them: a field that is left out counts as `null`.
+ * @summary Change an NPC
+ */
 export const useNpcUpdate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNpcUpdateHook>>>, TError,NpcUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -2363,6 +2375,7 @@ export const getNetworkUpdateUrl = () => {
 }
 
 /**
+ * It replaces all of them: a field that is left out counts as `null`.
  * @summary Change the network settings
  */
 export const useNetworkUpdateHook = (): (updateNetworkSettingsRequest: UpdateNetworkSettingsRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<networkUpdateResponse> => {
@@ -2419,7 +2432,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type NetworkUpdateMutationError = unknown
     export type NetworkUpdateMutationVariables = {data: UpdateNetworkSettingsRequest}
 
-    /** @summary Change the network settings */
+    /**
+ * It replaces all of them: a field that is left out counts as `null`.
+ * @summary Change the network settings
+ */
 export const useNetworkUpdate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNetworkUpdateHook>>>, TError,NetworkUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -2935,6 +2951,7 @@ export const getGroupUpdateUrl = (id: string,) => {
 }
 
 /**
+ * It replaces all of them: a field that is left out counts as `null`.
  * @summary Change a group's settings
  */
 export const useGroupUpdateHook = (): (id: string,
@@ -2993,7 +3010,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type GroupUpdateMutationError = unknown
     export type GroupUpdateMutationVariables = {id: string;data: UpdateGroupRequest}
 
-    /** @summary Change a group's settings */
+    /**
+ * It replaces all of them: a field that is left out counts as `null`.
+ * @summary Change a group's settings
+ */
 export const useGroupUpdate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useGroupUpdateHook>>>, TError,GroupUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -3824,7 +3844,8 @@ export const getServerListUrl = (params?: ServerListParams,) => {
 }
 
 /**
- * @summary List the running servers
+ * Every one there is, proxies and those that still start or already stop included.
+ * @summary List the servers
  */
 export const useServerListHook = (): (params?: ServerListParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<serverListResponse> => {
 
@@ -3876,7 +3897,10 @@ export type ServerListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<ty
 export type ServerListQueryError = unknown
 
 
-/** @summary List the running servers */
+/**
+ * Every one there is, proxies and those that still start or already stop included.
+ * @summary List the servers
+ */
 export function useServerList<TData = Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError = unknown>(
  params: undefined |  ServerListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -3887,7 +3911,10 @@ export function useServerList<TData = Awaited<ReturnType<ReturnType<typeof useSe
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError> }
-/** @summary List the running servers */
+/**
+ * Every one there is, proxies and those that still start or already stop included.
+ * @summary List the servers
+ */
 export function useServerList<TData = Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError = unknown>(
  params?: ServerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -3898,12 +3925,18 @@ export function useServerList<TData = Awaited<ReturnType<ReturnType<typeof useSe
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError> }
-/** @summary List the running servers */
+/**
+ * Every one there is, proxies and those that still start or already stop included.
+ * @summary List the servers
+ */
 export function useServerList<TData = Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError = unknown>(
  params?: ServerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError> }
-/** @summary List the running servers */
+/**
+ * Every one there is, proxies and those that still start or already stop included.
+ * @summary List the servers
+ */
 export function useServerList<TData = Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError = unknown>(
  params?: ServerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -4123,6 +4156,7 @@ export const getServerPushTemplateUrl = (id: string,) => {
 }
 
 /**
+ * A static group activates it at once.
  * @summary Save a server's files as a new template version
  */
 export const useServerPushTemplateHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<serverPushTemplateResponse> => {
@@ -4179,7 +4213,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ServerPushTemplateMutationError = unknown
     export type ServerPushTemplateMutationVariables = {id: string}
 
-    /** @summary Save a server's files as a new template version */
+    /**
+ * A static group activates it at once.
+ * @summary Save a server's files as a new template version
+ */
 export const useServerPushTemplate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useServerPushTemplateHook>>>, TError,ServerPushTemplateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -4697,6 +4734,7 @@ export const getPrivacyEraseUserUrl = (id: string,) => {
 }
 
 /**
+ * Refused for an owner, unless another owner asks.
  * @summary Erase a user
  */
 export const usePrivacyEraseUserHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<privacyEraseUserResponse> => {
@@ -4753,7 +4791,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PrivacyEraseUserMutationError = unknown
     export type PrivacyEraseUserMutationVariables = {id: string}
 
-    /** @summary Erase a user */
+    /**
+ * Refused for an owner, unless another owner asks.
+ * @summary Erase a user
+ */
 export const usePrivacyEraseUser = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePrivacyEraseUserHook>>>, TError,PrivacyEraseUserMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -7310,7 +7351,7 @@ export const getImportUploadUrl = (groupId: string,) => {
 }
 
 /**
- * The body is the `.mrpack` itself. The new version gets the id of the job.
+ * The body is the `.mrpack` itself. The new version gets the id of the job. A static group activates it at once.
  * @summary Import a Modrinth pack from a file
  */
 export const useImportUploadHook = (): (groupId: string,
@@ -7370,7 +7411,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ImportUploadMutationVariables = {groupId: string;data?: Blob}
 
     /**
- * The body is the `.mrpack` itself. The new version gets the id of the job.
+ * The body is the `.mrpack` itself. The new version gets the id of the job. A static group activates it at once.
  * @summary Import a Modrinth pack from a file
  */
 export const useImportUpload = <TError = unknown,
@@ -7405,7 +7446,7 @@ export const getImportServerPackUrl = (groupId: string,) => {
 }
 
 /**
- * The body is the `.zip` itself. The new version gets the id of the job.
+ * The body is the `.zip` itself. The new version gets the id of the job. A static group activates it at once.
  * @summary Import a CurseForge server pack
  */
 export const useImportServerPackHook = (): (groupId: string,
@@ -7465,7 +7506,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ImportServerPackMutationVariables = {groupId: string;data?: Blob}
 
     /**
- * The body is the `.zip` itself. The new version gets the id of the job.
+ * The body is the `.zip` itself. The new version gets the id of the job. A static group activates it at once.
  * @summary Import a CurseForge server pack
  */
 export const useImportServerPack = <TError = unknown,
@@ -7500,7 +7541,7 @@ export const getImportModrinthUrl = (groupId: string,) => {
 }
 
 /**
- * The new version gets the id of the job.
+ * The new version gets the id of the job. A static group activates it at once.
  * @summary Import a pack from Modrinth
  */
 export const useImportModrinthHook = (): (groupId: string,
@@ -7560,7 +7601,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ImportModrinthMutationVariables = {groupId: string;data: ModrinthImportRequest}
 
     /**
- * The new version gets the id of the job.
+ * The new version gets the id of the job. A static group activates it at once.
  * @summary Import a pack from Modrinth
  */
 export const useImportModrinth = <TError = unknown,
@@ -7999,7 +8040,7 @@ export function useMfaSetup<TData = Awaited<ReturnType<ReturnType<typeof useMfaS
 
 
 export type templateDownloadGetResponse200 = {
-  data: void
+  data: Blob
   status: 200
 }
 
@@ -8026,6 +8067,7 @@ export const getTemplateDownloadGetUrl = (params: TemplateDownloadGetParams,) =>
 }
 
 /**
+ * The answer is the `.tar.gz` itself. Another call gives the ticket.
  * @summary Download a template version with a ticket
  */
 export const useTemplateDownloadGetHook = (): (params: TemplateDownloadGetParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<templateDownloadGetResponse> => {
@@ -8078,7 +8120,10 @@ export type TemplateDownloadGetQueryResult = NonNullable<Awaited<ReturnType<Retu
 export type TemplateDownloadGetQueryError = unknown
 
 
-/** @summary Download a template version with a ticket */
+/**
+ * The answer is the `.tar.gz` itself. Another call gives the ticket.
+ * @summary Download a template version with a ticket
+ */
 export function useTemplateDownloadGet<TData = Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError = unknown>(
  params: TemplateDownloadGetParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -8089,7 +8134,10 @@ export function useTemplateDownloadGet<TData = Awaited<ReturnType<ReturnType<typ
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError> }
-/** @summary Download a template version with a ticket */
+/**
+ * The answer is the `.tar.gz` itself. Another call gives the ticket.
+ * @summary Download a template version with a ticket
+ */
 export function useTemplateDownloadGet<TData = Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError = unknown>(
  params: TemplateDownloadGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -8100,12 +8148,18 @@ export function useTemplateDownloadGet<TData = Awaited<ReturnType<ReturnType<typ
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError> }
-/** @summary Download a template version with a ticket */
+/**
+ * The answer is the `.tar.gz` itself. Another call gives the ticket.
+ * @summary Download a template version with a ticket
+ */
 export function useTemplateDownloadGet<TData = Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError = unknown>(
  params: TemplateDownloadGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError> }
-/** @summary Download a template version with a ticket */
+/**
+ * The answer is the `.tar.gz` itself. Another call gives the ticket.
+ * @summary Download a template version with a ticket
+ */
 export function useTemplateDownloadGet<TData = Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError = unknown>(
  params: TemplateDownloadGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -8271,6 +8325,7 @@ export const getSearchFindUrl = (params: SearchFindParams,) => {
 }
 
 /**
+ * What the token may not read is `null`. It takes at least 2 characters.
  * @summary Search servers, groups and players
  */
 export const useSearchFindHook = (): (params: SearchFindParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<searchFindResponse> => {
@@ -8323,7 +8378,10 @@ export type SearchFindQueryResult = NonNullable<Awaited<ReturnType<ReturnType<ty
 export type SearchFindQueryError = unknown
 
 
-/** @summary Search servers, groups and players */
+/**
+ * What the token may not read is `null`. It takes at least 2 characters.
+ * @summary Search servers, groups and players
+ */
 export function useSearchFind<TData = Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError = unknown>(
  params: SearchFindParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -8334,7 +8392,10 @@ export function useSearchFind<TData = Awaited<ReturnType<ReturnType<typeof useSe
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError> }
-/** @summary Search servers, groups and players */
+/**
+ * What the token may not read is `null`. It takes at least 2 characters.
+ * @summary Search servers, groups and players
+ */
 export function useSearchFind<TData = Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError = unknown>(
  params: SearchFindParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -8345,12 +8406,18 @@ export function useSearchFind<TData = Awaited<ReturnType<ReturnType<typeof useSe
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError> }
-/** @summary Search servers, groups and players */
+/**
+ * What the token may not read is `null`. It takes at least 2 characters.
+ * @summary Search servers, groups and players
+ */
 export function useSearchFind<TData = Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError = unknown>(
  params: SearchFindParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError> }
-/** @summary Search servers, groups and players */
+/**
+ * What the token may not read is `null`. It takes at least 2 characters.
+ * @summary Search servers, groups and players
+ */
 export function useSearchFind<TData = Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError = unknown>(
  params: SearchFindParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -10223,7 +10290,7 @@ export function useJobList<TData = Awaited<ReturnType<ReturnType<typeof useJobLi
 
 
 export type templateDownloadResponse200 = {
-  data: void
+  data: Blob
   status: 200
 }
 
@@ -10244,6 +10311,7 @@ export const getTemplateDownloadUrl = (groupId: string,
 }
 
 /**
+ * The answer is the `.tar.gz` itself.
  * @summary Download a template version
  */
 export const useTemplateDownloadHook = (): (groupId: string,
@@ -10300,7 +10368,10 @@ export type TemplateDownloadQueryResult = NonNullable<Awaited<ReturnType<ReturnT
 export type TemplateDownloadQueryError = unknown
 
 
-/** @summary Download a template version */
+/**
+ * The answer is the `.tar.gz` itself.
+ * @summary Download a template version
+ */
 export function useTemplateDownload<TData = Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError = unknown>(
  groupId: string,
     versionId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError, TData>> & Pick<
@@ -10312,7 +10383,10 @@ export function useTemplateDownload<TData = Awaited<ReturnType<ReturnType<typeof
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError> }
-/** @summary Download a template version */
+/**
+ * The answer is the `.tar.gz` itself.
+ * @summary Download a template version
+ */
 export function useTemplateDownload<TData = Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError = unknown>(
  groupId: string,
     versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError, TData>> & Pick<
@@ -10324,13 +10398,19 @@ export function useTemplateDownload<TData = Awaited<ReturnType<ReturnType<typeof
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError> }
-/** @summary Download a template version */
+/**
+ * The answer is the `.tar.gz` itself.
+ * @summary Download a template version
+ */
 export function useTemplateDownload<TData = Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError = unknown>(
  groupId: string,
     versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError> }
-/** @summary Download a template version */
+/**
+ * The answer is the `.tar.gz` itself.
+ * @summary Download a template version
+ */
 export function useTemplateDownload<TData = Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError = unknown>(
  groupId: string,
     versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
@@ -10497,7 +10577,7 @@ export const getEventStreamUrl = (params: EventStreamParams,) => {
 }
 
 /**
- * Server-Sent Events. Each kind needs its permission, and the stream ends with the access token.
+ * Server-Sent Events. `/api/v1/events/tickets` gives the ticket. An event's name, `server`, `job`, `scaling` or `alert`, tells which of these its data is. Each kind needs its permission, and the stream ends with the access token.
  * @summary Listen to what happens
  */
 export const useEventStreamHook = (): (params: EventStreamParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1] & { retryDelay?: number; maxRetryDelay?: number; reconnect?: boolean }) => Promise<eventStreamResponse> => {
@@ -10575,6 +10655,7 @@ export const getUserUnlinkMinecraftUrl = (id: string,) => {
 }
 
 /**
+ * Refused for an owner, unless another owner asks.
  * @summary Remove a user's Minecraft link
  */
 export const useUserUnlinkMinecraftHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<userUnlinkMinecraftResponse> => {
@@ -10631,7 +10712,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UserUnlinkMinecraftMutationError = unknown
     export type UserUnlinkMinecraftMutationVariables = {id: string}
 
-    /** @summary Remove a user's Minecraft link */
+    /**
+ * Refused for an owner, unless another owner asks.
+ * @summary Remove a user's Minecraft link
+ */
 export const useUserUnlinkMinecraft = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useUserUnlinkMinecraftHook>>>, TError,UserUnlinkMinecraftMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -10664,6 +10748,7 @@ export const getUserRevokeLoginsUrl = (id: string,) => {
 }
 
 /**
+ * Refused for an owner, unless another owner asks.
  * @summary Sign a user out everywhere
  */
 export const useUserRevokeLoginsHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<userRevokeLoginsResponse> => {
@@ -10720,7 +10805,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UserRevokeLoginsMutationError = unknown
     export type UserRevokeLoginsMutationVariables = {id: string}
 
-    /** @summary Sign a user out everywhere */
+    /**
+ * Refused for an owner, unless another owner asks.
+ * @summary Sign a user out everywhere
+ */
 export const useUserRevokeLogins = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useUserRevokeLoginsHook>>>, TError,UserRevokeLoginsMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<

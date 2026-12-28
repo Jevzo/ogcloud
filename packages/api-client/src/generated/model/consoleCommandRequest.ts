@@ -8,7 +8,10 @@ import type { ConsoleCommandRequestTarget } from './consoleCommandRequestTarget.
 
 export interface ConsoleCommandRequest {
   target: ConsoleCommandRequestTarget;
-  /** @nullable */
+  /**
+     * The server's or the group's id; left out for `ALL`
+     * @nullable
+     */
   id?: string | null;
   command: string;
 }

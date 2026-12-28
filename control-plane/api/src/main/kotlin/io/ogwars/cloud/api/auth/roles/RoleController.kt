@@ -3,6 +3,7 @@ package io.ogwars.cloud.api.auth.roles
 import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.web.ApiArea
+import io.ogwars.cloud.api.web.OwnersOnly
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.domain.user.AccountNames
@@ -76,7 +77,8 @@ class RoleController(
     @GetMapping("/permissions")
     fun permissions(): List<String> = ApiPermission.entries.map { it.scope }
 
-    @Operation(summary = "Create a role", description = "Only owners can.")
+    @Operation(summary = "Create a role")
+    @OwnersOnly
     @Requires(ApiPermission.ROLES_WRITE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -88,7 +90,8 @@ class RoleController(
         return roles.create(actors.current(), request.id, request.name, request.permissions).toView()
     }
 
-    @Operation(summary = "Change a role", description = "Only owners can.")
+    @Operation(summary = "Change a role")
+    @OwnersOnly
     @Requires(ApiPermission.ROLES_WRITE)
     @PutMapping("/{id}")
     fun update(
@@ -101,7 +104,8 @@ class RoleController(
         }
     }
 
-    @Operation(summary = "Delete a role", description = "Only owners can.")
+    @Operation(summary = "Delete a role")
+    @OwnersOnly
     @Requires(ApiPermission.ROLES_WRITE)
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

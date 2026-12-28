@@ -571,7 +571,7 @@ export const getUserUpdateUrl = (id: string,) => {
 }
 
 /**
- * Only owners change a role.
+ * Only owners change a role. Refused for an owner, unless another owner asks.
  * @summary Change a user
  */
 export const userUpdate = async (id: string,
@@ -607,6 +607,7 @@ export const getUserDeleteUrl = (id: string,) => {
 }
 
 /**
+ * Refused for an owner, unless another owner asks.
  * @summary Delete a user
  */
 export const userDelete = async (id: string, options?: Parameters<typeof request>[1]): Promise<userDeleteResponse> => {
@@ -643,6 +644,7 @@ export const getUserResetPasswordUrl = (id: string,) => {
 }
 
 /**
+ * Refused for a user who may do more than the token.
  * @summary Set a user's password
  */
 export const userResetPassword = async (id: string,
@@ -1074,6 +1076,7 @@ export const getNpcUpdateUrl = (id: string,) => {
 }
 
 /**
+ * It replaces all of them: a field that is left out counts as `null`.
  * @summary Change an NPC
  */
 export const npcUpdate = async (id: string,
@@ -1181,6 +1184,7 @@ export const getNetworkUpdateUrl = () => {
 }
 
 /**
+ * It replaces all of them: a field that is left out counts as `null`.
  * @summary Change the network settings
  */
 export const networkUpdate = async (updateNetworkSettingsRequest: UpdateNetworkSettingsRequest, options?: Parameters<typeof request>[1]): Promise<networkUpdateResponse> => {
@@ -1390,6 +1394,7 @@ export const getGroupUpdateUrl = (id: string,) => {
 }
 
 /**
+ * It replaces all of them: a field that is left out counts as `null`.
  * @summary Change a group's settings
  */
 export const groupUpdate = async (id: string,
@@ -1721,7 +1726,8 @@ export const getServerListUrl = (params?: ServerListParams,) => {
 }
 
 /**
- * @summary List the running servers
+ * Every one there is, proxies and those that still start or already stop included.
+ * @summary List the servers
  */
 export const serverList = async (params?: ServerListParams, options?: Parameters<typeof request>[1]): Promise<serverListResponse> => {
 
@@ -1826,6 +1832,7 @@ export const getServerPushTemplateUrl = (id: string,) => {
 }
 
 /**
+ * A static group activates it at once.
  * @summary Save a server's files as a new template version
  */
 export const serverPushTemplate = async (id: string, options?: Parameters<typeof request>[1]): Promise<serverPushTemplateResponse> => {
@@ -2041,6 +2048,7 @@ export const getPrivacyEraseUserUrl = (id: string,) => {
 }
 
 /**
+ * Refused for an owner, unless another owner asks.
  * @summary Erase a user
  */
 export const privacyEraseUser = async (id: string, options?: Parameters<typeof request>[1]): Promise<privacyEraseUserResponse> => {
@@ -3012,7 +3020,7 @@ export const getImportUploadUrl = (groupId: string,) => {
 }
 
 /**
- * The body is the `.mrpack` itself. The new version gets the id of the job.
+ * The body is the `.mrpack` itself. The new version gets the id of the job. A static group activates it at once.
  * @summary Import a Modrinth pack from a file
  */
 export const importUpload = async (groupId: string,
@@ -3050,7 +3058,7 @@ export const getImportServerPackUrl = (groupId: string,) => {
 }
 
 /**
- * The body is the `.zip` itself. The new version gets the id of the job.
+ * The body is the `.zip` itself. The new version gets the id of the job. A static group activates it at once.
  * @summary Import a CurseForge server pack
  */
 export const importServerPack = async (groupId: string,
@@ -3088,7 +3096,7 @@ export const getImportModrinthUrl = (groupId: string,) => {
 }
 
 /**
- * The new version gets the id of the job.
+ * The new version gets the id of the job. A static group activates it at once.
  * @summary Import a pack from Modrinth
  */
 export const importModrinth = async (groupId: string,
@@ -3248,7 +3256,7 @@ export const mfaSetup = async ( options?: Parameters<typeof request>[1]): Promis
 
 
 export type templateDownloadGetResponse200 = {
-  data: void
+  data: Blob
   status: 200
 }
 
@@ -3275,6 +3283,7 @@ export const getTemplateDownloadGetUrl = (params: TemplateDownloadGetParams,) =>
 }
 
 /**
+ * The answer is the `.tar.gz` itself. Another call gives the ticket.
  * @summary Download a template version with a ticket
  */
 export const templateDownloadGet = async (params: TemplateDownloadGetParams, options?: Parameters<typeof request>[1]): Promise<templateDownloadGetResponse> => {
@@ -3354,6 +3363,7 @@ export const getSearchFindUrl = (params: SearchFindParams,) => {
 }
 
 /**
+ * What the token may not read is `null`. It takes at least 2 characters.
  * @summary Search servers, groups and players
  */
 export const searchFind = async (params: SearchFindParams, options?: Parameters<typeof request>[1]): Promise<searchFindResponse> => {
@@ -3954,7 +3964,7 @@ export const jobList = async (params?: JobListParams, options?: Parameters<typeo
 
 
 export type templateDownloadResponse200 = {
-  data: void
+  data: Blob
   status: 200
 }
 
@@ -3975,6 +3985,7 @@ export const getTemplateDownloadUrl = (groupId: string,
 }
 
 /**
+ * The answer is the `.tar.gz` itself.
  * @summary Download a template version
  */
 export const templateDownload = async (groupId: string,
@@ -4055,7 +4066,7 @@ export const getEventStreamUrl = (params: EventStreamParams,) => {
 }
 
 /**
- * Server-Sent Events. Each kind needs its permission, and the stream ends with the access token.
+ * Server-Sent Events. `/api/v1/events/tickets` gives the ticket. An event's name, `server`, `job`, `scaling` or `alert`, tells which of these its data is. Each kind needs its permission, and the stream ends with the access token.
  * @summary Listen to what happens
  */
 export const eventStream = async (params: EventStreamParams, options?: Parameters<typeof request>[1] & { retryDelay?: number; maxRetryDelay?: number; reconnect?: boolean }): Promise<eventStreamResponse> => {
@@ -4128,6 +4139,7 @@ export const getUserUnlinkMinecraftUrl = (id: string,) => {
 }
 
 /**
+ * Refused for an owner, unless another owner asks.
  * @summary Remove a user's Minecraft link
  */
 export const userUnlinkMinecraft = async (id: string, options?: Parameters<typeof request>[1]): Promise<userUnlinkMinecraftResponse> => {
@@ -4164,6 +4176,7 @@ export const getUserRevokeLoginsUrl = (id: string,) => {
 }
 
 /**
+ * Refused for an owner, unless another owner asks.
  * @summary Sign a user out everywhere
  */
 export const userRevokeLogins = async (id: string, options?: Parameters<typeof request>[1]): Promise<userRevokeLoginsResponse> => {
