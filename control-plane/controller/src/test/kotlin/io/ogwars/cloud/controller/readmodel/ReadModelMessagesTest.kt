@@ -2,9 +2,13 @@ package io.ogwars.cloud.controller.readmodel
 
 import io.ogwars.cloud.domain.network.moderationSettings
 import io.ogwars.cloud.domain.network.networkSettings
+import io.ogwars.cloud.domain.permission.PlayerRank
+import io.ogwars.cloud.domain.player.Player
 import io.ogwars.cloud.domain.store.Revisioned
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import java.time.Instant
+import java.util.UUID
 
 /** The load balancer parses no tags, so the controller renders the server list's texts for it (D-0202, D-0204). */
 class ReadModelMessagesTest {
@@ -42,6 +46,17 @@ class ReadModelMessagesTest {
         punishments.timeZone shouldBe "Europe/Vienna"
         punishments.datePattern shouldBe "dd.MM.yyyy HH:mm"
         punishments.mutedCommandsList shouldBe listOf("r")
+    }
+
+    @Test
+    fun `nodes learn who hides`() {
+        val uuid = UUID.randomUUID()
+        val now = Instant.EPOCH
+        val player = Player(uuid, "Rita", PlayerRank(uuid, "default", null), 1, now, now)
+
+        listOf(true, false).map {
+            ReadModelMessages.playerProfile(player.copy(hidden = it), emptyList(), now).hidden
+        } shouldBe listOf(true, false)
     }
 
     @Test

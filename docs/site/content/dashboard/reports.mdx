@@ -29,7 +29,7 @@ One moderator at a time works on a case:
 
 1. **Take case.** Everybody else sees who has it.
 2. Read who reported what, what was written before, what the player was punished for, and your team's notes about them.
-   Write **comments** for each other. No player sees them.
+   Write **comments** for each other. No player sees them. **Join player** [takes you there](#look-without-being-seen).
 3. **Punish**, if you have to. The [punishment](/dashboard/punishments/) then names the case.
 4. **Close case**, and say what came of it: punished, dealt with, or nothing found.
 
@@ -60,6 +60,24 @@ To punish, use [`/ogcloud punish`](/dashboard/punishments/#in-game) while the ca
 dashboard only. `/ogcloud history` shows what a player was reported and punished for before.
 
 If your Minecraft account is linked, you are the same person in both: take a case in game and go on with it in the dashboard.
+
+## Look without being seen
+
+`/ogcloud reports join <case>`, the `[Join]` behind a report in the chat and **Join player** on a case all do the same: they hide you, take you to
+the server the player is on and put you beside them. A full server takes you too. The button in the dashboard needs a [linked Minecraft
+account](/dashboard/users/#your-own-account) that is on the network.
+
+`/ogcloud vanish` hides you wherever you are, and typed again it shows you. You stay hidden on every server and after you log in again.
+
+It needs `ogcloud.mod.vanish`, and whoever has that sees all who hide. For everybody else you are not there: no figure, no name in the
+tablist or among the suggestions, no dot in the locator bar, and no message when you come, go or die. You push nobody, press no plates
+and pick nothing up, mobs leave you alone, and nothing hurts you but falling out of the world. No count that players see has you in it.
+
+<Callout type="warn" title="What you do can still give you away">
+  What you write in the chat, a door you open or a block you break is seen as always. On Paper an animal may turn its head to you. On Fabric and
+  NeoForge you still trample fields. On 1.8 servers Minecraft's own `/list` counts one player too many. And plugins find you when
+  they ask the server who is online, so one with a player list or counter of its own may show you.
+</Callout>
 
 ## What is kept of the chat
 

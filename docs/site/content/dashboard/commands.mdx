@@ -64,10 +64,12 @@ Needs `ogcloud.mod.reports`. [What a case is](/dashboard/reports/#cases)
 | --- | --- |
 | `/ogcloud reports` | Lists the open cases and who works on them, yours first |
 | `/ogcloud reports take <case>` | Takes one |
+| `/ogcloud reports join <case>` | Brings you to the player, [hidden](/dashboard/reports/#look-without-being-seen). Also needs `ogcloud.mod.vanish` |
 | `/ogcloud reports release <case>` | Gives it back |
 | `/ogcloud reports assign <case> <moderator>` | Hands it on to somebody who is online |
 | `/ogcloud reports close <case> <punished\|handled\|nothing>` | Closes it |
 | `/ogcloud reports notify <true\|false>` | Whether reports show in your chat |
+| `/ogcloud vanish` | Hides you from everybody but the team, or shows you again. Needs only `ogcloud.mod.vanish` |
 
 ## Mute, kick and ban
 
@@ -147,6 +149,7 @@ All of OgCloud's own, to give to a [rank](/dashboard/players/#ranks):
 | `ogcloud.admin.npc` | [`/ogcloud npc`](#npcs): make, change and remove NPCs |
 | `ogcloud.admin.portal` | [`/ogcloud portal`](#portals): paint, change and remove portals |
 | `ogcloud.mod.reports` | [`/ogcloud reports`](#reports): read reports in the chat and work on cases |
+| `ogcloud.mod.vanish` | [`/ogcloud vanish`](/dashboard/reports/#look-without-being-seen): hiding, and seeing others of the team who hide |
 | `ogcloud.mod.mute`, `.kick`, `.ban` | [`/ogcloud punish`](#mute-kick-and-ban) with that kind, by a template |
 | `ogcloud.mod.custom` | A reason and a length of one's own, for the kinds above |
 | `ogcloud.mod.lift` | `/ogcloud lift`: ending mutes and bans early |
