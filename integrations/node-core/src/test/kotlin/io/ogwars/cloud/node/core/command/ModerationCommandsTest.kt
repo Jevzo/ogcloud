@@ -54,28 +54,7 @@ class ModerationCommandsTest {
             clock,
         )
     private val tree = CommandTree(messages, commands.subcommands, Message.INFO)
-    private val moderator = Moderator(PermissionNodes.WILDCARD)
-
-    private class Moderator(
-        private vararg val nodes: String,
-    ) : CommandSender {
-        override val player: UUID = UUID.randomUUID()
-        val replies = mutableListOf<String>()
-        val offers = mutableListOf<Pair<String, String>>()
-
-        override fun hasPermission(node: String) = PermissionNodes.WILDCARD in nodes || node in nodes
-
-        override fun reply(text: RichText) {
-            replies += text.toPlain().removePrefix(PREFIX)
-        }
-
-        override fun offer(
-            text: RichText,
-            command: String,
-        ) {
-            offers += text.toPlain().removePrefix(PREFIX) to command
-        }
-    }
+    private val moderator = RecordingSender(PermissionNodes.WILDCARD)
 
     init {
         queries.templates += template("Spam", PUNISHMENT_KIND_MUTE, Duration.ofHours(1), Duration.ofDays(1))
@@ -99,12 +78,12 @@ class ModerationCommandsTest {
 
     private fun run(
         line: String,
-        by: Moderator = moderator,
+        by: RecordingSender = moderator,
     ) = tree.execute(by, line.split(" "))
 
     private fun complete(
         line: String,
-        by: Moderator = moderator,
+        by: RecordingSender = moderator,
     ) = tree.complete(by, line.split(" "))
 
     @Test
@@ -112,30 +91,30 @@ class ModerationCommandsTest {
         run("punish Steve")
 
         moderator.replies shouldContainExactly listOf("Punish Steve for:")
-        moderator.offers shouldContainExactly
+        moderator.clicks shouldContainExactly
             listOf(
-                "- Bad name (kick)" to "/ogcloud punish Steve Bad name",
-                "- Ban evasion (ban: 30 days, for ever)" to "/ogcloud punish Steve Ban evasion",
-                "- Spam (mute: 1 hour, 1 day)" to "/ogcloud punish Steve Spam",
-                "- your own: mute <length> <reason>" to "/ogcloud punish Steve mute ",
-                "- your own: kick <reason>" to "/ogcloud punish Steve kick ",
-                "- your own: ban <length> <reason>" to "/ogcloud punish Steve ban ",
+                "- Bad name (kick)" to "/ogcloud punish Steve Bad name...",
+                "- Ban evasion (ban: 30 days, for ever)" to "/ogcloud punish Steve Ban evasion...",
+                "- Spam (mute: 1 hour, 1 day)" to "/ogcloud punish Steve Spam...",
+                "- your own: mute <length> <reason>" to "/ogcloud punish Steve mute ...",
+                "- your own: kick <reason>" to "/ogcloud punish Steve kick ...",
+                "- your own: ban <length> <reason>" to "/ogcloud punish Steve ban ...",
             )
         session.adminRequests shouldBe emptyList()
     }
 
     @Test
     fun `moderators see and complete only what they may give`() {
-        val muting = Moderator(PermissionNodes.MOD_MUTE)
-        val lifting = Moderator(PermissionNodes.MOD_LIFT)
+        val muting = RecordingSender(PermissionNodes.MOD_MUTE)
+        val lifting = RecordingSender(PermissionNodes.MOD_LIFT)
 
         run("punish Steve", muting)
-        muting.offers shouldContainExactly listOf("- Spam (mute: 1 hour, 1 day)" to "/ogcloud punish Steve Spam")
+        muting.clicks shouldContainExactly listOf("- Spam (mute: 1 hour, 1 day)" to "/ogcloud punish Steve Spam...")
         complete("punish Steve ", muting) shouldContainExactly listOf("Spam")
         complete("punish Steve ") shouldContainExactly listOf("Bad name", "Ban evasion", "Spam", "ban", "kick", "mute")
         complete("punish Steve ban ev") shouldContainExactly listOf("evasion")
 
-        run("punish Steve", Moderator(PermissionNodes.MOD_BAN).also { queries.templates.clear() })
+        run("punish Steve", RecordingSender(PermissionNodes.MOD_BAN).also { queries.templates.clear() })
         run("punish Steve", lifting)
         lifting.replies shouldContainExactly listOf("You may not do that.")
     }
@@ -268,6 +247,5 @@ class ModerationCommandsTest {
     }
 
     private companion object {
-        const val PREFIX = "| OgCloud > "
     }
 }

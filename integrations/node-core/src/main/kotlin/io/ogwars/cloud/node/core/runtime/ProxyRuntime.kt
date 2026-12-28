@@ -2,6 +2,7 @@ package io.ogwars.cloud.node.core.runtime
 
 import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.contracts.events.v1.AdminOutcome
+import io.ogwars.cloud.contracts.events.v1.CaseChanged
 import io.ogwars.cloud.contracts.events.v1.GroupType
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.events.v1.PermissionGroupUpdated
@@ -24,9 +25,13 @@ import io.ogwars.cloud.contracts.node.v1.Welcome
 import io.ogwars.cloud.node.client.DeliveryOutcome
 import io.ogwars.cloud.node.client.NodeSession
 import io.ogwars.cloud.node.client.SessionListener
+import io.ogwars.cloud.node.core.command.CaseCommands
+import io.ogwars.cloud.node.core.command.ChatNote
 import io.ogwars.cloud.node.core.command.CommandTree
 import io.ogwars.cloud.node.core.command.ModerationCommands
 import io.ogwars.cloud.node.core.command.ProxyCommands
+import io.ogwars.cloud.node.core.command.ReportCommand
+import io.ogwars.cloud.node.core.moderation.ChatWatch
 import io.ogwars.cloud.node.core.moderation.runsAt
 import io.ogwars.cloud.node.core.query.NodeQueries
 import io.ogwars.cloud.node.core.routing.Destination
@@ -35,6 +40,7 @@ import io.ogwars.cloud.node.core.routing.Router
 import io.ogwars.cloud.node.core.sdk.ProxyApi
 import io.ogwars.cloud.node.core.state.Backend
 import io.ogwars.cloud.node.core.state.ServerDirectory
+import io.ogwars.cloud.node.core.text.ChatAction
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
@@ -130,6 +136,17 @@ class ProxyRuntime(
     private val moderation =
         ModerationCommands(messages, punishments, queries, session, platform::onlinePlayers, clock)
 
+    private val cases = CaseCommands(messages, queries, session, platform::onlinePlayers)
+
+    /** What players write, for the adapter to tell (D-0365). */
+    val chat =
+        ChatWatch(mutes, network, clock) { lines ->
+            session.send(SessionRequest.newBuilder().setChat(lines).build())
+        }
+
+    /** `/report`, for the adapter to register. */
+    val reports = ReportCommand(messages, session, network, chat, platform::onlinePlayers)
+
     /** `/ogcloud`, for the adapter to register. */
     val commands =
         CommandTree(
@@ -144,7 +161,7 @@ class ProxyRuntime(
                 platform::onlinePlayers,
                 { permissionGroups },
                 clock,
-            ).subcommands + moderation.subcommands,
+            ).subcommands + moderation.subcommands + cases.subcommands,
             Message.INFO,
         )
 
@@ -324,6 +341,7 @@ class ProxyRuntime(
 
     override fun startTasks() {
         every(SNAPSHOT, "player snapshot", task = ::snapshot)
+        every(CHAT, "chat watch", task = chat::flush)
         every(SERVERS, "server refresh", task = ::refreshServers)
         every(TEMPLATES, "punishment template refresh", task = moderation::refreshTemplates)
     }
@@ -524,14 +542,36 @@ class ProxyRuntime(
     ): CompletableFuture<DeliveryOutcome> =
         tell(UUID.fromString(player), messages.text(Message.LINK_CODE, "code" to code))
 
-    private fun adminOutcome(outcome: AdminOutcome) =
-        tell(UUID.fromString(outcome.playerUuid), moderation.answer(outcome))
+    private fun adminOutcome(outcome: AdminOutcome): CompletableFuture<DeliveryOutcome> {
+        val player = UUID.fromString(outcome.playerUuid)
+        val name = platform.onlinePlayers().firstOrNull { it.uuid == player }?.name
+        val note = cases.answer(outcome, name) ?: ChatNote(moderation.answer(outcome))
+        return tell(player, note.text, note.actions)
+    }
+
+    /** The team reads of reports, but never whom they are about, nor who switched that off (D-0363). */
+    override fun caseChanged(change: CaseChanged) {
+        val note = cases.news(change) ?: return
+        val assigned = if (change.hasAssigned()) change.assigned.playerUuid else null
+        platform
+            .onlinePlayers()
+            .filter { player ->
+                val uuid = player.uuid.toString()
+                val meant = if (assigned != null) uuid == assigned else showsReports(player.uuid)
+                meant && uuid != change.playerUuid
+            }.forEach { platform.message(it.uuid, note.text, note.actions) }
+    }
+
+    private fun showsReports(player: UUID) =
+        platform.hasPermission(player, PermissionNodes.MOD_REPORTS) &&
+            permissions.rank(player)?.profile?.reportNoticesOff != true
 
     private fun tell(
         player: UUID,
         text: RichText,
+        actions: List<ChatAction> = emptyList(),
     ): CompletableFuture<DeliveryOutcome> {
-        val shown = platform.message(player, text)
+        val shown = platform.message(player, text, actions)
         return outcome(shown, if (shown) "" else "player not here")
     }
 
@@ -705,6 +745,7 @@ class ProxyRuntime(
     private companion object {
         val SNAPSHOT: Duration = Duration.ofSeconds(60)
         val SERVERS: Duration = Duration.ofSeconds(5)
+        val CHAT: Duration = Duration.ofSeconds(1)
         val TEMPLATES: Duration = Duration.ofMinutes(1)
 
         // Longer than a backend takes to accept a player.

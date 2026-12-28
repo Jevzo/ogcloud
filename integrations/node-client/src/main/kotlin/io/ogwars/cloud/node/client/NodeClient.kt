@@ -225,6 +225,10 @@ class NodeClient(
                     listener.liveMessage(response.liveMessage)
                 }
 
+                SessionResponse.MessageCase.CASE_CHANGED -> {
+                    listener.caseChanged(response.caseChanged)
+                }
+
                 SessionResponse.MessageCase.SERVER_COMMAND_RESULT -> {
                     pending.remove(response.serverCommandResult.requestId)?.complete(response)
                 }

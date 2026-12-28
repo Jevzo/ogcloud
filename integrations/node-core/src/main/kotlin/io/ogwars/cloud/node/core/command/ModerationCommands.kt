@@ -19,6 +19,7 @@ import io.ogwars.cloud.node.core.moderation.PunishmentTexts
 import io.ogwars.cloud.node.core.moderation.runsAt
 import io.ogwars.cloud.node.core.query.NodeQueries
 import io.ogwars.cloud.node.core.runtime.OnlinePlayer
+import io.ogwars.cloud.node.core.text.ChatAction
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.reason
@@ -82,7 +83,7 @@ internal class ModerationCommands(
                 messages.prefixed(if (banned) Message.LIFTED_BAN else Message.LIFTED_MUTE, "player" to name)
             }
 
-            AdminOutcome.OutcomeCase.REFUSED, AdminOutcome.OutcomeCase.OUTCOME_NOT_SET, null -> {
+            else -> {
                 messages.prefixed(Message.FAILED, "error" to messages.reason(outcome.refused))
             }
         }
@@ -157,10 +158,11 @@ internal class ModerationCommands(
         } else {
             reply(call, Message.PUNISH_LIST_HEADER, "player" to target)
         }
-        usable.forEach { call.sender.offer(entry(it), "/ogcloud $PUNISH $target ${it.name}") }
+        // A click only fills in the command, since nobody should be banned by one.
+        usable.forEach { call.sender.offer(ChatAction(entry(it), "/ogcloud $PUNISH $target ${it.name}", runs = false)) }
         Kind.entries.filter { mayMakeUp(call.sender, it) }.forEach {
             val line = messages.prefixed(Message.PUNISH_LIST_OWN, "usage" to it.usage)
-            call.sender.offer(line, "/ogcloud $PUNISH $target ${it.typed} ")
+            call.sender.offer(ChatAction(line, "/ogcloud $PUNISH $target ${it.typed} ", runs = false))
         }
     }
 
@@ -281,8 +283,8 @@ internal class ModerationCommands(
         }
     }
 
-    private companion object {
+    companion object {
         const val PUNISH = "punish"
-        val LASTING = Kind.entries.filter { it.lasts }
+        private val LASTING = Kind.entries.filter { it.lasts }
     }
 }

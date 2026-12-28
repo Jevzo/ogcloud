@@ -9,7 +9,7 @@ import io.ogwars.cloud.text.RichText
 import java.util.concurrent.CompletableFuture
 
 /** What subcommands that ask the gateway share: they answer in the catalog's words, failures included. */
-internal abstract class GatewayCommands(
+abstract class GatewayCommands(
     protected val messages: Messages,
     protected val session: NodeSession,
 ) {

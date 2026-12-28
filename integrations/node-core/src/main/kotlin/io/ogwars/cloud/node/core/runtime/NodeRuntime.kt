@@ -1,5 +1,6 @@
 package io.ogwars.cloud.node.core.runtime
 
+import io.ogwars.cloud.contracts.events.v1.CaseChanged
 import io.ogwars.cloud.contracts.events.v1.GameState
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
@@ -139,6 +140,9 @@ abstract class NodeRuntime(
 
     protected open fun portalsChanged() = Unit
 
+    /** A case was opened or changed (D-0363); only proxies hear of it. */
+    protected open fun caseChanged(change: CaseChanged) = Unit
+
     /** Deliveries only some node types get: transfers, link codes and moderators' answers go to proxies (D-0116). */
     protected open fun deliverOther(delivery: Delivery): CompletableFuture<DeliveryOutcome> =
         CompletableFuture.completedFuture(DeliveryOutcome(false, "not for ${identity.groupType}"))
@@ -243,6 +247,8 @@ abstract class NodeRuntime(
         override fun broadcast(event: NodeBroadcast) = this@NodeRuntime.broadcast(event)
 
         override fun deliver(delivery: Delivery) = this@NodeRuntime.deliver(delivery)
+
+        override fun caseChanged(change: CaseChanged) = this@NodeRuntime.caseChanged(change)
 
         override fun liveMessage(message: LiveChannelDelivery) = live.deliver(message)
 

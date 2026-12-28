@@ -1,5 +1,6 @@
 package io.ogwars.cloud.node.client
 
+import io.ogwars.cloud.contracts.events.v1.CaseChanged
 import io.ogwars.cloud.contracts.events.v1.KillServer
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
 import io.ogwars.cloud.contracts.events.v1.NodeType
@@ -52,6 +53,7 @@ class NodeClientTest {
     private val gateway = FakeGateway()
     private val scheduler = RecordingScheduler()
     private val welcomes = LinkedBlockingQueue<Welcome>()
+    private val cases = LinkedBlockingQueue<CaseChanged>()
     private var outcome: CompletableFuture<DeliveryOutcome> =
         CompletableFuture.completedFuture(
             DeliveryOutcome(true, "done"),
@@ -71,6 +73,10 @@ class NodeClientTest {
             override fun broadcast(event: NodeBroadcast) = Unit
 
             override fun deliver(delivery: Delivery) = outcome
+
+            override fun caseChanged(change: CaseChanged) {
+                cases += change
+            }
 
             override fun liveMessage(message: LiveChannelDelivery) = Unit
 
@@ -228,6 +234,16 @@ class NodeClientTest {
         client.close()
 
         scheduler.delays shouldBe emptyList()
+    }
+
+    @Test
+    fun `proxies hear of cases`() {
+        client.start()
+        val change = CaseChanged.newBuilder().setNumber(12).build()
+
+        welcomed().send(SessionResponse.newBuilder().setCaseChanged(change).build())
+
+        cases.poll(5, TimeUnit.SECONDS) shouldBe change
     }
 
     @Test

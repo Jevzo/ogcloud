@@ -2,6 +2,9 @@ package io.ogwars.cloud.node.core.runtime
 
 import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.contracts.events.v1.AdminOutcome
+import io.ogwars.cloud.contracts.events.v1.CaseAssigned
+import io.ogwars.cloud.contracts.events.v1.CaseChanged
+import io.ogwars.cloud.contracts.events.v1.CaseReported
 import io.ogwars.cloud.contracts.events.v1.GroupType
 import io.ogwars.cloud.contracts.events.v1.GroupUpdated
 import io.ogwars.cloud.contracts.events.v1.LinkCodeIssued
@@ -235,6 +238,63 @@ class ProxyRuntimeTest {
             listOf(steve to "§cSteve was kicked for Spam by Alex")
         told.join().success shouldBe true
         platform.messages.single().first shouldBe admin
+    }
+
+    @Test
+    fun `the team hears of reports, but not whom they are about nor who wants no messages`() {
+        val quiet = OnlinePlayer(UUID.randomUUID(), "Quiet", "l-1").also { platform.players += it }.uuid
+        listOf(admin, steve, quiet).forEach {
+            platform.granted.getOrPut(it) { mutableSetOf() } += PermissionNodes.MOD_REPORTS
+        }
+        runtime.permissions.load(quiet, profile(quiet).toBuilder().setReportNoticesOff(true).build())
+        val change =
+            CaseChanged
+                .newBuilder()
+                .setNumber(12)
+                .setPlayerUuid(steve.toString())
+                .setPlayerName("Steve")
+
+        session.listener.caseChanged(change.build())
+        platform.messages shouldBe emptyList()
+        session.listener.caseChanged(change.setReported(CaseReported.newBuilder().setReason("Insults")).build())
+        platform.messages.map { it.first } shouldContainExactly listOf(admin)
+        platform.actions.map { it.command } shouldContainExactly listOf("/ogcloud reports take 12")
+
+        // Who gets a case is told, however they set the messages.
+        val assigned = CaseAssigned.newBuilder().setPlayerUuid(quiet.toString())
+        session.listener.caseChanged(change.setAssigned(assigned).build())
+        platform.messages.map { it.first } shouldContainExactly listOf(admin, quiet)
+    }
+
+    @Test
+    fun `reporters are told what became of it, and chat is passed on every second`() {
+        val reasons =
+            runtime.network.settings
+                .toBuilder()
+                .setVersion(2)
+                .addReportReasons("Insults")
+        session.listener.broadcast(NodeBroadcast.newBuilder().setNetworkSettings(reasons).build())
+        val outcome =
+            AdminOutcome
+                .newBuilder()
+                .setPlayerUuid(
+                    steve.toString(),
+                ).setSubjectName("Admin")
+                .setReported(true)
+
+        session.listener
+            .deliver(Delivery.newBuilder().setAdminOutcome(outcome).build())
+            .join()
+            .success shouldBe true
+        runtime.chat.said(OnlinePlayer(steve, "Steve", "b-1"), "Hi")
+        scheduler.runAll()
+
+        platform.messages.single().first shouldBe steve
+        session.sent
+            .filter { it.hasChat() }
+            .flatMap { it.chat.linesList }
+            .map { it.said.text } shouldContainExactly
+            listOf("Hi")
     }
 
     private fun moderate() =

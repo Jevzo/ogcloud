@@ -4,7 +4,6 @@ import io.ogwars.cloud.node.core.permission.PermissionCache
 import io.ogwars.cloud.node.core.state.NetworkState
 import io.ogwars.cloud.text.RichText
 import java.time.Clock
-import java.util.Locale
 import java.util.UUID
 
 /**
@@ -37,16 +36,9 @@ class MuteGuard(
     ): RichText? = if (isForTalking(command)) refusal(player) else null
 
     private fun isForTalking(command: String): Boolean {
-        val typed =
-            command
-                .removePrefix("/")
-                .trimStart()
-                .substringBefore(' ')
-                .lowercase(Locale.ROOT)
-        // Every command also goes by its full name, as /minecraft:msg does.
-        val name = typed.substringAfterLast(':')
+        val typed = TypedCommand(command)
         val ownersList = network.settings.punishments.mutedCommandsList
-        return name in EVERYWHERE || name in ownersList || typed in ownersList
+        return typed.name in EVERYWHERE || typed.name in ownersList || typed.typed in ownersList
     }
 
     private companion object {

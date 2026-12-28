@@ -1,7 +1,9 @@
 package io.ogwars.cloud.node.core.command
 
+import io.ogwars.cloud.node.core.text.ChatAction
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
+import io.ogwars.cloud.node.core.text.followedBy
 import io.ogwars.cloud.text.RichText
 import java.util.UUID
 
@@ -13,11 +15,14 @@ interface CommandSender {
 
     fun reply(text: RichText)
 
-    /** A line that, once clicked, puts [command] into the chat box, where the platform can do that. */
-    fun offer(
+    /** A line with parts to click, where the platform can do that. */
+    fun reply(
         text: RichText,
-        command: String,
-    ) = reply(text)
+        actions: List<ChatAction>,
+    ) = reply(text.followedBy(actions))
+
+    /** A line that is clicked as a whole. */
+    fun offer(action: ChatAction) = reply(RichText.plain(""), listOf(action))
 }
 
 /** A catalog text behind OgCloud's prefix, as command replies show it. */
@@ -153,18 +158,9 @@ class CommandTree(
 
             Argument.Kind.REST -> {
                 val begun = typed.drop(subcommand.path.size + subcommand.arguments.lastIndex)
-                argument.suggestions(sender).mapNotNull { rest(it, begun) }
+                argument.suggestions(sender).mapNotNull { restOf(it, begun) }
             }
         }
-    }
-
-    /** What is left of [suggestion] behind the words [begun] of it; null when they are of something else. */
-    private fun rest(
-        suggestion: String,
-        begun: List<String>,
-    ): String? {
-        val words = suggestion.split(' ')
-        return if (words.size > begun.size && matches(begun, words)) words.drop(begun.size).joinToString(" ") else null
     }
 
     private fun help(sender: CommandSender) {
@@ -174,12 +170,6 @@ class CommandTree(
         sender.reply(messages.text(Message.HELP_HEADER))
         usable.forEach { sender.reply(messages.text(Message.HELP_ENTRY, "usage" to it.usage)) }
     }
-
-    /** True when [words] start with every word of [prefix], ignoring case. */
-    private fun matches(
-        prefix: List<String>,
-        words: List<String>,
-    ) = words.size >= prefix.size && prefix.indices.all { prefix[it].equals(words[it], ignoreCase = true) }
 
     /** The arguments by name, or null when the words do not fit them. */
     private fun parse(
@@ -202,4 +192,19 @@ class CommandTree(
         }
         return values.takeIf { next >= words.size }
     }
+}
+
+/** True when [words] start with every word of [prefix], ignoring case. */
+private fun matches(
+    prefix: List<String>,
+    words: List<String>,
+) = words.size >= prefix.size && prefix.indices.all { prefix[it].equals(words[it], ignoreCase = true) }
+
+/** What is left of [suggestion] behind the words [begun] of it; null when they are of something else. */
+internal fun restOf(
+    suggestion: String,
+    begun: List<String>,
+): String? {
+    val words = suggestion.split(' ')
+    return if (words.size > begun.size && matches(begun, words)) words.drop(begun.size).joinToString(" ") else null
 }

@@ -2,6 +2,7 @@ package io.ogwars.cloud.node.core.query
 
 import io.ogwars.cloud.contracts.node.v1.GetPunishmentsResponse
 import io.ogwars.cloud.contracts.node.v1.GroupInfo
+import io.ogwars.cloud.contracts.node.v1.ListCasesResponse
 import io.ogwars.cloud.contracts.node.v1.Npc
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerLocation
@@ -31,6 +32,8 @@ class FakeQueries : NodeQueries {
 
     val templates = mutableListOf<PunishmentTemplate>()
     val punishments = mutableMapOf<String, GetPunishmentsResponse>()
+
+    var cases: ListCasesResponse = ListCasesResponse.getDefaultInstance()
 
     /** Whether the plugins' lookups fail, as while the gateway cannot be reached. */
     var down = false
@@ -80,6 +83,8 @@ class FakeQueries : NodeQueries {
 
     override fun punishments(playerName: String): CompletableFuture<GetPunishmentsResponse?> =
         lookup(punishments[playerName])
+
+    override fun cases(moderator: UUID): CompletableFuture<ListCasesResponse> = lookup(cases)
 
     override fun resolveLogin(request: ResolveLoginRequest): CompletableFuture<ResolveLoginResponse> =
         login?.let { completedFuture(it) } ?: CompletableFuture.failedFuture(IllegalStateException("gateway down"))
