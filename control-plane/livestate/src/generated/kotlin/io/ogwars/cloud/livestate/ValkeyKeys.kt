@@ -16,6 +16,10 @@ object ValkeyKeys {
     val SESSION_TTL: Duration = Duration.ofHours(24)
     /** Renewed while the player is online; every login writes the profile again. */
     val PLAYER_PROFILE_TTL: Duration = Duration.ofHours(24)
+    /** Chat is forgotten after this, but for what a report copied (D-0365). */
+    val CHAT_TTL: Duration = Duration.ofMinutes(15)
+    /** An open dashboard asks for something far more often than this. */
+    val USER_SEEN_TTL: Duration = Duration.ofMinutes(2)
     /** Longer than a proxy's player snapshot is under way. */
     val PLAYER_LEFT_TTL: Duration = Duration.ofMinutes(5)
     /** Spring Session's namespace for the API's login sessions (D-0091). */
@@ -49,6 +53,14 @@ object ValkeyKeys {
     fun rateLimit(bucket: String, client: String) = "ratelimit:${bucket}:${client}"
     fun oneTime(kind: OneTimeKind, id: String) = "onetime:${kind.key}:${id}"
     fun readModel(kind: ReadModelKind, id: String) = "readmodel:${kind.key}:${id}"
+    /** What everybody on a server could read, by time (D-0365). */
+    fun chat(serverId: UUID) = "chat:server:${serverId}"
+    /** The servers a player wrote on, by when they last did. */
+    fun chatServers(playerUuid: UUID) = "chat:servers:${playerUuid}"
+    /** What two players wrote to each other, their names in alphabetical order. */
+    fun privateChat(first: String, second: String) = "chat:private:${first.lowercase()}:${second.lowercase()}"
+    /** A dashboard user asked for something lately, so the case they hold stays theirs (D-0363). */
+    fun userSeen(userId: UUID) = "user:seen:${userId}"
     /** One load sample a minute by time, kept 24 hours for the dashboard's charts (D-0213). */
     const val LOAD_HISTORY = "history:load"
 }

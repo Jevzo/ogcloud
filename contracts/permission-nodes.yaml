@@ -44,6 +44,9 @@ constants:
     doc: Cannot be punished, but by holders of the next one.
   - name: modOverride
     value: ogcloud.mod.override
+  - name: modReports
+    value: ogcloud.mod.reports
+    doc: Hear of reports and work on their cases (D-0363).
   - name: maintenanceBypass
     value: ogcloud.maintenance.bypass
   - name: notify

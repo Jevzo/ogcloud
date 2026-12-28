@@ -16,6 +16,12 @@ ttls:
   - name: playerProfile
     duration: 24h
     doc: Renewed while the player is online; every login writes the profile again.
+  - name: chat
+    duration: 15m
+    doc: Chat is forgotten after this, but for what a report copied (D-0365).
+  - name: userSeen
+    duration: 2m
+    doc: An open dashboard asks for something far more often than this.
   - name: playerLeft
     duration: 5m
     doc: Longer than a proxy's player snapshot is under way.
@@ -57,6 +63,9 @@ readModelKinds:
   - name: punishmentTemplateList
     key: punishment-template-list
     doc: Every punishment template, for the gateway's checks and ListPunishmentTemplates (D-0364).
+  - name: reportReasonList
+    key: report-reason-list
+    doc: Every reason to report a player for, for the gateway's ListReportReasons (D-0363).
   - name: runtimeBundle
     key: runtime-bundle
     doc: A profile's bundle manifest for the gateway's GetPodAssets (D-0080).
@@ -118,6 +127,18 @@ keys:
     pattern: onetime:{kind:oneTimeKind}:{id:string}
   - name: readModel
     pattern: readmodel:{kind:readModelKind}:{id:string}
+  - name: chat
+    pattern: chat:server:{serverId:uuid}
+    doc: What everybody on a server could read, by time (D-0365).
+  - name: chatServers
+    pattern: chat:servers:{playerUuid:uuid}
+    doc: The servers a player wrote on, by when they last did.
+  - name: privateChat
+    pattern: chat:private:{first:lowercase}:{second:lowercase}
+    doc: What two players wrote to each other, their names in alphabetical order.
+  - name: userSeen
+    pattern: user:seen:{userId:uuid}
+    doc: A dashboard user asked for something lately, so the case they hold stays theirs (D-0363).
   - name: loadHistory
     pattern: history:load
     doc: One load sample a minute by time, kept 24 hours for the dashboard's charts (D-0213).

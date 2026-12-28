@@ -190,11 +190,11 @@ func (x *Punishment) GetLiftedAt() *timestamppb.Timestamp {
 	return nil
 }
 
-// Topic ogcloud.admin.outcome, key player_uuid. What became of an in-game admin's request that the API decided.
+// Topic ogcloud.admin.outcome, key player_uuid. What became of a request from the game that the API decided.
 type AdminOutcome struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Metadata *EventMetadata         `protobuf:"bytes,1,opt,name=metadata,proto3" json:"metadata,omitempty"`
-	// The admin, who is told.
+	// Who asked, and is told.
 	PlayerUuid string `protobuf:"bytes,2,opt,name=player_uuid,json=playerUuid,proto3" json:"player_uuid,omitempty"`
 	// The player the request was about.
 	SubjectName string `protobuf:"bytes,3,opt,name=subject_name,json=subjectName,proto3" json:"subject_name,omitempty"`
@@ -203,6 +203,10 @@ type AdminOutcome struct {
 	//	*AdminOutcome_Punished
 	//	*AdminOutcome_Lifted
 	//	*AdminOutcome_Refused
+	//	*AdminOutcome_Reported
+	//	*AdminOutcome_ReportClosed
+	//	*AdminOutcome_Case
+	//	*AdminOutcome_ReportNotices
 	Outcome       isAdminOutcome_Outcome `protobuf_oneof:"outcome"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -293,6 +297,42 @@ func (x *AdminOutcome) GetRefused() string {
 	return ""
 }
 
+func (x *AdminOutcome) GetReported() bool {
+	if x != nil {
+		if x, ok := x.Outcome.(*AdminOutcome_Reported); ok {
+			return x.Reported
+		}
+	}
+	return false
+}
+
+func (x *AdminOutcome) GetReportClosed() CaseOutcome {
+	if x != nil {
+		if x, ok := x.Outcome.(*AdminOutcome_ReportClosed); ok {
+			return x.ReportClosed
+		}
+	}
+	return CaseOutcome_CASE_OUTCOME_UNSPECIFIED
+}
+
+func (x *AdminOutcome) GetCase() *CaseInfo {
+	if x != nil {
+		if x, ok := x.Outcome.(*AdminOutcome_Case); ok {
+			return x.Case
+		}
+	}
+	return nil
+}
+
+func (x *AdminOutcome) GetReportNotices() bool {
+	if x != nil {
+		if x, ok := x.Outcome.(*AdminOutcome_ReportNotices); ok {
+			return x.ReportNotices
+		}
+	}
+	return false
+}
+
 type isAdminOutcome_Outcome interface {
 	isAdminOutcome_Outcome()
 }
@@ -310,17 +350,45 @@ type AdminOutcome_Refused struct {
 	Refused string `protobuf:"bytes,6,opt,name=refused,proto3,oneof"`
 }
 
+type AdminOutcome_Reported struct {
+	// A player's report reached the team (D-0363).
+	Reported bool `protobuf:"varint,7,opt,name=reported,proto3,oneof"`
+}
+
+type AdminOutcome_ReportClosed struct {
+	// How a case ended that the player had reported.
+	ReportClosed CaseOutcome `protobuf:"varint,8,opt,name=report_closed,json=reportClosed,proto3,enum=ogcloud.events.v1.CaseOutcome,oneof"`
+}
+
+type AdminOutcome_Case struct {
+	// A moderator's own change to a case.
+	Case *CaseInfo `protobuf:"bytes,9,opt,name=case,proto3,oneof"`
+}
+
+type AdminOutcome_ReportNotices struct {
+	// Whether reports show in the moderator's chat from now on.
+	ReportNotices bool `protobuf:"varint,10,opt,name=report_notices,json=reportNotices,proto3,oneof"`
+}
+
 func (*AdminOutcome_Punished) isAdminOutcome_Outcome() {}
 
 func (*AdminOutcome_Lifted) isAdminOutcome_Outcome() {}
 
 func (*AdminOutcome_Refused) isAdminOutcome_Outcome() {}
 
+func (*AdminOutcome_Reported) isAdminOutcome_Outcome() {}
+
+func (*AdminOutcome_ReportClosed) isAdminOutcome_Outcome() {}
+
+func (*AdminOutcome_Case) isAdminOutcome_Outcome() {}
+
+func (*AdminOutcome_ReportNotices) isAdminOutcome_Outcome() {}
+
 var File_ogcloud_events_v1_punishment_proto protoreflect.FileDescriptor
 
 const file_ogcloud_events_v1_punishment_proto_rawDesc = "" +
 	"\n" +
-	"\"ogcloud/events/v1/punishment.proto\x12\x11ogcloud.events.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eogcloud/events/v1/common.proto\"\xe6\x02\n" +
+	"\"ogcloud/events/v1/punishment.proto\x12\x11ogcloud.events.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eogcloud/events/v1/common.proto\x1a\"ogcloud/events/v1/moderation.proto\"\xe6\x02\n" +
 	"\n" +
 	"Punishment\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x04R\x06number\x125\n" +
@@ -331,7 +399,7 @@ const file_ogcloud_events_v1_punishment_proto_rawDesc = "" +
 	"\aends_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\x12\x1c\n" +
 	"\tmoderator\x18\a \x01(\tR\tmoderator\x12\x12\n" +
 	"\x04step\x18\b \x01(\rR\x04step\x127\n" +
-	"\tlifted_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\bliftedAt\"\xb1\x02\n" +
+	"\tlifted_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\bliftedAt\"\xf2\x03\n" +
 	"\fAdminOutcome\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12\x1f\n" +
 	"\vplayer_uuid\x18\x02 \x01(\tR\n" +
@@ -339,7 +407,12 @@ const file_ogcloud_events_v1_punishment_proto_rawDesc = "" +
 	"\fsubject_name\x18\x03 \x01(\tR\vsubjectName\x12;\n" +
 	"\bpunished\x18\x04 \x01(\v2\x1d.ogcloud.events.v1.PunishmentH\x00R\bpunished\x12;\n" +
 	"\x06lifted\x18\x05 \x01(\x0e2!.ogcloud.events.v1.PunishmentKindH\x00R\x06lifted\x12\x1a\n" +
-	"\arefused\x18\x06 \x01(\tH\x00R\arefusedB\t\n" +
+	"\arefused\x18\x06 \x01(\tH\x00R\arefused\x12\x1c\n" +
+	"\breported\x18\a \x01(\bH\x00R\breported\x12E\n" +
+	"\rreport_closed\x18\b \x01(\x0e2\x1e.ogcloud.events.v1.CaseOutcomeH\x00R\freportClosed\x121\n" +
+	"\x04case\x18\t \x01(\v2\x1b.ogcloud.events.v1.CaseInfoH\x00R\x04case\x12'\n" +
+	"\x0ereport_notices\x18\n" +
+	" \x01(\bH\x00R\rreportNoticesB\t\n" +
 	"\aoutcome*~\n" +
 	"\x0ePunishmentKind\x12\x1f\n" +
 	"\x1bPUNISHMENT_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
@@ -368,6 +441,8 @@ var file_ogcloud_events_v1_punishment_proto_goTypes = []any{
 	(*AdminOutcome)(nil),          // 2: ogcloud.events.v1.AdminOutcome
 	(*timestamppb.Timestamp)(nil), // 3: google.protobuf.Timestamp
 	(*EventMetadata)(nil),         // 4: ogcloud.events.v1.EventMetadata
+	(CaseOutcome)(0),              // 5: ogcloud.events.v1.CaseOutcome
+	(*CaseInfo)(nil),              // 6: ogcloud.events.v1.CaseInfo
 }
 var file_ogcloud_events_v1_punishment_proto_depIdxs = []int32{
 	0, // 0: ogcloud.events.v1.Punishment.kind:type_name -> ogcloud.events.v1.PunishmentKind
@@ -377,11 +452,13 @@ var file_ogcloud_events_v1_punishment_proto_depIdxs = []int32{
 	4, // 4: ogcloud.events.v1.AdminOutcome.metadata:type_name -> ogcloud.events.v1.EventMetadata
 	1, // 5: ogcloud.events.v1.AdminOutcome.punished:type_name -> ogcloud.events.v1.Punishment
 	0, // 6: ogcloud.events.v1.AdminOutcome.lifted:type_name -> ogcloud.events.v1.PunishmentKind
-	7, // [7:7] is the sub-list for method output_type
-	7, // [7:7] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	5, // 7: ogcloud.events.v1.AdminOutcome.report_closed:type_name -> ogcloud.events.v1.CaseOutcome
+	6, // 8: ogcloud.events.v1.AdminOutcome.case:type_name -> ogcloud.events.v1.CaseInfo
+	9, // [9:9] is the sub-list for method output_type
+	9, // [9:9] is the sub-list for method input_type
+	9, // [9:9] is the sub-list for extension type_name
+	9, // [9:9] is the sub-list for extension extendee
+	0, // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_events_v1_punishment_proto_init() }
@@ -390,10 +467,15 @@ func file_ogcloud_events_v1_punishment_proto_init() {
 		return
 	}
 	file_ogcloud_events_v1_common_proto_init()
+	file_ogcloud_events_v1_moderation_proto_init()
 	file_ogcloud_events_v1_punishment_proto_msgTypes[1].OneofWrappers = []any{
 		(*AdminOutcome_Punished)(nil),
 		(*AdminOutcome_Lifted)(nil),
 		(*AdminOutcome_Refused)(nil),
+		(*AdminOutcome_Reported)(nil),
+		(*AdminOutcome_ReportClosed)(nil),
+		(*AdminOutcome_Case)(nil),
+		(*AdminOutcome_ReportNotices)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

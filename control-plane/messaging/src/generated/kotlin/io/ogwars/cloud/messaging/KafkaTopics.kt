@@ -40,6 +40,10 @@ object KafkaTopics {
     const val ADMIN_OUTCOME = "ogcloud.admin.outcome"
     /** Carries ogcloud.events.v1.TransferRequested. */
     const val PLAYER_TRANSFER = "ogcloud.player.transfer"
+    /** Carries ogcloud.events.v1.ChatSaid. */
+    const val CHAT_SAID = "ogcloud.chat.said"
+    /** Carries ogcloud.events.v1.CaseChanged. */
+    const val CASE_CHANGED = "ogcloud.case.changed"
     /** Carries ogcloud.events.v1.LinkCodeIssued. */
     const val ACCOUNT_LINK = "ogcloud.account.link"
     /** Carries ogcloud.events.v1.ConfigChanged. */

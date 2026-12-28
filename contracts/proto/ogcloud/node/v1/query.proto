@@ -5,6 +5,7 @@ package ogcloud.node.v1;
 import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "ogcloud/events/v1/common.proto";
+import "ogcloud/events/v1/moderation.proto";
 import "ogcloud/events/v1/punishment.proto";
 
 option java_multiple_files = true;
@@ -84,6 +85,8 @@ message PlayerProfile {
   // The mute and the ban that end last, if any runs (D-0364). They run out by themselves.
   ogcloud.events.v1.Punishment mute = 6;
   ogcloud.events.v1.Punishment ban = 7;
+  // A moderator who does not want to read of new reports in the chat (D-0363).
+  bool report_notices_off = 8;
 }
 
 message GetPermissionGroupRequest {
@@ -296,4 +299,22 @@ message PlayerNote {
   google.protobuf.Timestamp written_at = 2;
   // Empty once they were erased.
   string moderator = 3;
+}
+
+message ListReportReasonsRequest {}
+
+// Also the report-reason-list read model, which the controller keeps current (D-0363).
+message ListReportReasonsResponse {
+  // In the order players see them.
+  repeated string reasons = 1;
+}
+
+message ListCasesRequest {
+  // The moderator who asks.
+  string acting_player_uuid = 1;
+}
+
+message ListCasesResponse {
+  // The oldest first.
+  repeated ogcloud.events.v1.CaseInfo cases = 1;
 }

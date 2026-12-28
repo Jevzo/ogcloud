@@ -20,6 +20,10 @@ const (
 	SessionTTL = 24 * time.Hour
 	// Renewed while the player is online; every login writes the profile again.
 	PlayerProfileTTL = 24 * time.Hour
+	// Chat is forgotten after this, but for what a report copied (D-0365).
+	ChatTTL = 15 * time.Minute
+	// An open dashboard asks for something far more often than this.
+	UserSeenTTL = 2 * time.Minute
 	// Longer than a proxy's player snapshot is under way.
 	PlayerLeftTTL = 5 * time.Minute
 )
@@ -52,6 +56,8 @@ const (
 	ReadModelPermissionGroupList ReadModelKind = "permission-group-list"
 	// Every punishment template, for the gateway's checks and ListPunishmentTemplates (D-0364).
 	ReadModelPunishmentTemplateList ReadModelKind = "punishment-template-list"
+	// Every reason to report a player for, for the gateway's ListReportReasons (D-0363).
+	ReadModelReportReasonList ReadModelKind = "report-reason-list"
 	// A profile's bundle manifest for the gateway's GetPodAssets (D-0080).
 	ReadModelRuntimeBundle ReadModelKind = "runtime-bundle"
 	// A group's active template for the gateway's GetPodAssets (D-0081).
@@ -151,6 +157,26 @@ func OneTime(kind OneTimeKind, id string) string {
 // ReadModel returns the key readmodel:{kind:readModelKind}:{id:string}.
 func ReadModel(kind ReadModelKind, id string) string {
 	return "readmodel:" + string(kind) + ":" + id
+}
+
+// Chat returns the key chat:server:{serverId:uuid}. What everybody on a server could read, by time (D-0365).
+func Chat(serverId string) string {
+	return "chat:server:" + serverId
+}
+
+// ChatServers returns the key chat:servers:{playerUuid:uuid}. The servers a player wrote on, by when they last did.
+func ChatServers(playerUuid string) string {
+	return "chat:servers:" + playerUuid
+}
+
+// PrivateChat returns the key chat:private:{first:lowercase}:{second:lowercase}. What two players wrote to each other, their names in alphabetical order.
+func PrivateChat(first string, second string) string {
+	return "chat:private:" + strings.ToLower(first) + ":" + strings.ToLower(second)
+}
+
+// UserSeen returns the key user:seen:{userId:uuid}. A dashboard user asked for something lately, so the case they hold stays theirs (D-0363).
+func UserSeen(userId string) string {
+	return "user:seen:" + userId
 }
 
 // One load sample a minute by time, kept 24 hours for the dashboard's charts (D-0213).

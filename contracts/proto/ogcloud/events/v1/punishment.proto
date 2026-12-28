@@ -4,6 +4,7 @@ package ogcloud.events.v1;
 
 import "google/protobuf/timestamp.proto";
 import "ogcloud/events/v1/common.proto";
+import "ogcloud/events/v1/moderation.proto";
 
 option java_multiple_files = true;
 option java_package = "io.ogwars.cloud.contracts.events.v1";
@@ -35,10 +36,10 @@ message Punishment {
   google.protobuf.Timestamp lifted_at = 9;
 }
 
-// Topic ogcloud.admin.outcome, key player_uuid. What became of an in-game admin's request that the API decided.
+// Topic ogcloud.admin.outcome, key player_uuid. What became of a request from the game that the API decided.
 message AdminOutcome {
   EventMetadata metadata = 1;
-  // The admin, who is told.
+  // Who asked, and is told.
   string player_uuid = 2;
   // The player the request was about.
   string subject_name = 3;
@@ -47,5 +48,13 @@ message AdminOutcome {
     PunishmentKind lifted = 5;
     // One of contracts/node-errors.yaml.
     string refused = 6;
+    // A player's report reached the team (D-0363).
+    bool reported = 7;
+    // How a case ended that the player had reported.
+    CaseOutcome report_closed = 8;
+    // A moderator's own change to a case.
+    CaseInfo case = 9;
+    // Whether reports show in the moderator's chat from now on.
+    bool report_notices = 10;
   }
 }

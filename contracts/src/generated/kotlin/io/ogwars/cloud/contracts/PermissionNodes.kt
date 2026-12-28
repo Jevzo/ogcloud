@@ -27,6 +27,8 @@ object PermissionNodes {
     /** Cannot be punished, but by holders of the next one. */
     const val MOD_PROTECTED = "ogcloud.mod.protected"
     const val MOD_OVERRIDE = "ogcloud.mod.override"
+    /** Hear of reports and work on their cases (D-0363). */
+    const val MOD_REPORTS = "ogcloud.mod.reports"
     const val MAINTENANCE_BYPASS = "ogcloud.maintenance.bypass"
     /** Receive admin notifications about server lifecycle events on the proxy. */
     const val NOTIFY = "ogcloud.notify"

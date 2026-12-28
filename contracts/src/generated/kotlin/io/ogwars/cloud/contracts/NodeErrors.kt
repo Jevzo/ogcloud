@@ -29,4 +29,20 @@ object NodeErrors {
     const val ALREADY_PUNISHED = "already_punished"
     /** No mute or ban of the player runs. */
     const val NOTHING_TO_LIFT = "nothing_to_lift"
+    /** Nobody configured this reason to report a player for (D-0363). */
+    const val UNKNOWN_REASON = "unknown_reason"
+    /** Players cannot report themselves. */
+    const val OWN_REPORT = "own_report"
+    /** Only somebody who was online within the last hour can be reported. */
+    const val NOT_SEEN_LATELY = "not_seen_lately"
+    /** The player reported the same person for the same reason, and the case is still open. */
+    const val ALREADY_REPORTED = "already_reported"
+    /** There is no such case, it is closed, or it is about the moderator who asks. */
+    const val UNKNOWN_CASE = "unknown_case"
+    /** Another moderator was faster. */
+    const val CASE_TAKEN = "case_taken"
+    /** Only whoever works on the case may do this. */
+    const val CASE_NOT_YOURS = "case_not_yours"
+    /** The player cannot work on cases, or is not online. */
+    const val NOT_MODERATOR = "not_moderator"
 }

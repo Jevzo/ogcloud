@@ -8,8 +8,8 @@ import "ogcloud/node/v1/admin.proto";
 option java_multiple_files = true;
 option java_package = "io.ogwars.cloud.contracts.internal.v1";
 
-// Topic ogcloud.admin.change, key: the group id, "network", the player uuid or, for a punishment, their name. An in-game admin's change for the
-// API to apply like a dashboard edit, with the player as actor (D-0132).
+// Topic ogcloud.admin.change, key: the group id, "network", the player uuid or, for a punishment or report, their name, or
+// the case's number. A change from the game for the API to apply like a dashboard edit, with the player as actor (D-0132).
 message AdminChangeRequested {
   ogcloud.events.v1.EventMetadata metadata = 1;
   oneof change {
@@ -18,5 +18,8 @@ message AdminChangeRequested {
     ogcloud.node.v1.RankChange rank = 4;
     ogcloud.node.v1.PunishmentOrder punish = 5;
     ogcloud.node.v1.PunishmentLift lift = 6;
+    ogcloud.node.v1.PlayerReport report = 7;
+    ogcloud.node.v1.CaseCommand case_command = 8;
+    ogcloud.node.v1.ReportNotices report_notices = 9;
   }
 }

@@ -20,6 +20,8 @@ enum class ReadModelKind(
     PERMISSION_GROUP_LIST("permission-group-list"),
     /** Every punishment template, for the gateway's checks and ListPunishmentTemplates (D-0364). */
     PUNISHMENT_TEMPLATE_LIST("punishment-template-list"),
+    /** Every reason to report a player for, for the gateway's ListReportReasons (D-0363). */
+    REPORT_REASON_LIST("report-reason-list"),
     /** A profile's bundle manifest for the gateway's GetPodAssets (D-0080). */
     RUNTIME_BUNDLE("runtime-bundle"),
     /** A group's active template for the gateway's GetPodAssets (D-0081). */
