@@ -33,7 +33,10 @@ Keep the token and get a new one when it has run out, not for every call: one ad
 | `servers:read`, `servers:command` | See servers. Start and stop them, and run console commands |
 | `groups:read`, `groups:write` | See groups. Make, change, restart and delete them |
 | `templates:read`, `templates:write` | See and download templates. Upload, import and activate them |
-| `players:read`, `players:write` | See players. Move and kick them |
+| `players:read`, `players:write` | See players. Move them |
+| `moderation:read`, `moderation:configure` | See punishments and templates. Change the templates and the texts |
+| `punishments:mute`, `punishments:kick`, `punishments:ban` | Punish players that way, by a template |
+| `punishments:custom`, `punishments:lift`, `punishments:override` | For a reason and a length of one's own. End mutes and bans early. Punish protected players too |
 | `permissions:read`, `permissions:write` | See ranks. Change them, and who has them |
 | `npcs:read`, `npcs:write` | See NPCs. Change them |
 | `portals:read`, `portals:write` | See portals. Change where they lead, or delete them |

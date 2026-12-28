@@ -53,6 +53,19 @@ Need `ogcloud.admin.player` and, for `perm`, `ogcloud.admin.permission`.
 A duration is written like `30d`, `1M 2w` or `1Y`, and `-1` is for ever. The units are `Y`, `M`, `w`, `d`, `h`, `m` and `s`, and here
 capitals matter. The player has to be online. In the dashboard they need not be.
 
+## Mute, kick and ban
+
+Each needs [its own permission](#permissions).
+
+| Command | What it does |
+| --- | --- |
+| `/ogcloud punish <player>` | Lists the templates you may use |
+| `/ogcloud punish <player> <template>` | Punishes them by it |
+| `/ogcloud punish <player> mute <length> <reason>`, `ban` | The same for a reason and a length of your own |
+| `/ogcloud punish <player> kick <reason>` | Disconnects them |
+| `/ogcloud lift <player> <mute\|ban>` | Ends it early |
+| `/ogcloud history <player>` | Their last punishments |
+
 ## Console
 
 Needs `ogcloud.admin.command`. The answer goes to the server's log.
@@ -117,7 +130,14 @@ All of OgCloud's own, to give to a [rank](/dashboard/players/#ranks):
 | `ogcloud.admin.command` | [`/ogcloud command`](#console): run anything on the console of any server |
 | `ogcloud.admin.npc` | [`/ogcloud npc`](#npcs): make, change and remove NPCs |
 | `ogcloud.admin.portal` | [`/ogcloud portal`](#portals): paint, change and remove portals |
+| `ogcloud.mod.mute`, `.kick`, `.ban` | [`/ogcloud punish`](#mute-kick-and-ban) with that kind, by a template |
+| `ogcloud.mod.custom` | A reason and a length of one's own, for the kinds above |
+| `ogcloud.mod.lift` | `/ogcloud lift`: ending mutes and bans early |
+| `ogcloud.mod.history` | `/ogcloud history`: seeing a player's punishments |
+| `ogcloud.mod.protected` | Nobody can punish this player |
+| `ogcloud.mod.override` | Punishing protected players too |
 | `ogcloud.maintenance.bypass` | Joining and staying while a group or the network is in maintenance |
 | `ogcloud.notify` | Reading in the chat when servers start and stop, and when maintenance begins or ends |
 
-`ogcloud.admin.*` grants all commands, and `ogcloud.*` everything in this list. Capitals do not matter.
+`ogcloud.admin.*` grants all commands but those to mute, kick and ban, `ogcloud.mod.*` those, and `ogcloud.*` everything in this list, being
+protected included. Capitals do not matter.
