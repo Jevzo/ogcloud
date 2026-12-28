@@ -151,13 +151,13 @@ server.getLiveChannels().subscribe("party", message -> handle(message.payload())
 - [x] [Website](https://ogcloud.dev) with a small network to play with
 - [x] [Demo](https://demo.ogcloud.dev) of the dashboard with made-up players, open to everybody
 - [x] [Documentation](https://docs.ogcloud.dev): installing, running, the dashboard, plugins, every API call, and moving from 1.x
+- [x] Nether and end portals that take players to another group, and `/hub`
 
 **In progress**
+- [ ] Moderation: reports, mutes, kicks and bans, and a chat filter
 - [ ] Bedrock with a real device and Xbox sign-in
 
 **Coming next**
-- [ ] Nether and end portals that take players to another group, and `/hub`
-- [ ] Moderation: reports, mutes, kicks and bans, and a chat filter
 - [ ] **2.0**, which replaces 1.x on `main` and brings the SDK to Maven Central
 
 **Later**
