@@ -6,6 +6,7 @@ import io.ogwars.cloud.contracts.toTimestamp
 import io.ogwars.cloud.controller.lifecycle.MutableClock
 import io.ogwars.cloud.controller.readmodel.InMemoryPlayerStore
 import io.ogwars.cloud.domain.moderation.PlayerNote
+import io.ogwars.cloud.domain.moderation.TeamText
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.punishment.MODERATOR
 import io.ogwars.cloud.domain.punishment.Moderator
@@ -42,7 +43,7 @@ class PunishmentGrpcServiceTest {
         }
 
         val note = PlayerNote(UUID.randomUUID(), rita, "Says sorry", Moderator(MODERATOR.actor, null), T0)
-        val long = note.copy(text = "x".repeat(PlayerNote.MAX_LENGTH))
+        val long = note.copy(text = "x".repeat(TeamText.MAX_LENGTH))
         every { notes.list(rita, 5) } returns listOf(note, long)
 
         service.getPunishments(of("rITA"), response)

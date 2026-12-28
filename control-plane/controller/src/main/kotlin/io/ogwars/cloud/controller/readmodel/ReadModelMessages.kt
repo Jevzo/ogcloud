@@ -65,6 +65,7 @@ object ReadModelMessages {
             .setMaintenanceKickMessage(s.maintenanceKickMessage)
             .setServerList(serverList(s, invalid))
             .setPunishments(punishmentSettings(s))
+            .addAllReportReasons(s.moderation.reportReasons)
             .build()
     }
 
@@ -163,6 +164,7 @@ object ReadModelMessages {
             .setPlayerName(player.name)
             .setPermissionGroupId(player.rank.groupId)
             .setVersion(player.rankVersion)
+            .setReportNoticesOff(!player.reportNotices)
             .apply {
                 player.rank.expiresAt?.let { setRankExpiresAt(it.toTimestamp()) }
                 punishments.inForce(PunishmentKind.MUTE, now)?.let { setMute(it.toProto()) }
