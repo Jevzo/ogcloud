@@ -95,7 +95,10 @@ class ConventionPluginsTest {
         run("writeLicenses", "--configuration-cache")
 
         val libraries = File(projectDir, "build/licenses.tsv").readLines().map { it.split('\t') }
-        val (_, version, licences, address, jar) = libraries.single { it.first() == "com.google.protobuf:protobuf-java" }
+        val (_, version, licences, address, jar) =
+            libraries.single {
+                it.first() == "com.google.protobuf:protobuf-java"
+            }
         licences shouldBe "BSD-3-Clause"
         address shouldBe "https://developers.google.com/protocol-buffers/"
         File(jar).name shouldBe "protobuf-java-$version.jar"
