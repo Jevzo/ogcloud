@@ -1,6 +1,7 @@
 package io.ogwars.cloud.bukkit
 
 import io.ogwars.cloud.node.core.moderation.MuteGuard
+import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.text.RichText
 import io.kotest.matchers.shouldBe
 import io.mockk.every
@@ -38,7 +39,10 @@ class MuteListenerTest {
         }
 
     init {
-        server.pluginManager.registerEvents(MuteListener(mutes, InlineLine()), MockBukkit.createMockPlugin())
+        val runtime = mockk<ServerRuntime>()
+        every { runtime.mutes } returns mutes
+        every { runtime.refusal(any(), any()) } answers { mutes.refusal(firstArg(), secondArg()) }
+        server.pluginManager.registerEvents(MuteListener(runtime, InlineLine()), MockBukkit.createMockPlugin())
     }
 
     @AfterEach

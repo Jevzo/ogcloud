@@ -7,6 +7,7 @@ import io.ogwars.cloud.node.core.format.TeamTablist
 import io.ogwars.cloud.node.core.runtime.NodePod
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.node.core.text.Message
+import io.ogwars.cloud.node.core.visibility.Sight
 import io.ogwars.cloud.npc.HubRuntimeNpcs
 import io.ogwars.cloud.npc.NpcCommands
 import io.ogwars.cloud.npc.NpcPackets
@@ -44,7 +45,11 @@ class BackendNode(
     private val server = plugin.server
     private val pod = NodePod(NodeType.NODE_TYPE_BACKEND, integrationVersion)
     val identity = pod.identity
-    private val tablist = TeamTablist(BukkitPlayers(server), boards, pod.texts) { runtime.permissions.rank(it) }
+    private val tablist =
+        TeamTablist(BukkitPlayers(server), boards, pod.texts, { runtime.visibility }) { runtime.permissions.rank(it) }
+
+    /** Who sees whom, for the one line that has to look after it (D-0363). */
+    val sight: Sight<Player> = Sight(server::getOnlinePlayers, Player::getUniqueId, { runtime.visibility }, line)
     private val places = BukkitPlaces(server, line)
     private val npcs = pod.npcHub(npcPackets) { runtime }
     val portals: PortalHub<Player> = pod.portalHub(portalBlocks, places) { runtime }
@@ -57,7 +62,7 @@ class BackendNode(
     val runtime: ServerRuntime =
         ServerRuntime(
             identity,
-            BukkitPlatform(server, identity.serverId, tablist, npcs, portals, line, ticks),
+            BukkitPlatform(server, identity.serverId, tablist, npcs, portals, sight, line, ticks),
             pod.connection.queries,
             pod.messages,
             pod.texts,
@@ -71,9 +76,10 @@ class BackendNode(
     @OptIn(OgCloudInternalApi::class)
     fun start(vararg extras: Listener) {
         val tracker = PlayerTracker(line, listOf(NpcFollower(npcs), PortalFollower(portals, wands)))
-        val listeners = BackendListeners(runtime, pod.forwardingTokens(), tablist, plugin.logger)
+        val listeners = BackendListeners(runtime, pod.forwardingTokens(), tablist, sight, plugin.logger)
         val clicks = PortalClicks(portals, wands, wand, portalBlocks, line, pod.messages)
-        (listOf(listeners, tracker, clicks, MuteListener(runtime.mutes, line)) + extras)
+        val rules = listOf(MuteListener(runtime, line), HiddenListener(runtime.visibility))
+        (listOf(listeners, tracker, clicks) + rules + extras)
             .forEach { server.pluginManager.registerEvents(it, plugin) }
         ticks.start(plugin)
         tracker.start()

@@ -9,6 +9,7 @@ import org.bukkit.World
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
+import java.util.concurrent.CompletableFuture
 
 /** Paper: region-aware schedulers and async teleports, never the Bukkit scheduler, so Folia works too (D-0135). */
 internal class PaperLine(
@@ -27,8 +28,24 @@ internal class PaperLine(
     override fun teleport(
         player: Player,
         to: Location,
+    ): CompletableFuture<Boolean> = player.teleportAsync(to)
+
+    /**
+     * Under this plugin's name, so a game that shows everybody to everybody shows no hidden moderator. Folia lets it
+     * be called from the region of either of the two, and waiting for the other's would show somebody who joins.
+     */
+    override fun draw(
+        viewer: Player,
+        player: Player,
+        seen: Boolean,
+    ) = if (seen) viewer.showPlayer(plugin, player) else viewer.hidePlayer(plugin, player)
+
+    override fun conceal(
+        player: Player,
+        hidden: Boolean,
     ) {
-        player.teleportAsync(to)
+        player.isCollidable = !hidden
+        player.isSleepingIgnored = hidden
     }
 
     override fun watchPlayers(task: (Player) -> Unit) {

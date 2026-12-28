@@ -3,13 +3,17 @@ package io.ogwars.cloud.legacy
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.node.core.permission.Rank
+import io.ogwars.cloud.node.core.runtime.NodeIdentity
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.node.core.visibility.Visibility
+import io.ogwars.cloud.sdk.GroupType
 import io.ogwars.cloud.text.Color
 import io.ogwars.cloud.text.NamedColor
 import io.ogwars.cloud.text.RichText
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfo.Action
 import io.kotest.matchers.shouldBe
 import io.mockk.Runs
 import io.mockk.every
@@ -125,7 +129,13 @@ class LegacyRulesTest {
     fun `logins beyond the group's players per server are refused, below it the server's own limit is lifted`() {
         val online = mutableListOf<Player>()
         val server = mockk<Server> { every { onlinePlayers } answers { online } }
-        val limit = PlayerLimit(server, 2, messages)
+        val runtime =
+            mockk<ServerRuntime> {
+                every { identity } returns NodeIdentity("s-1", "bedwars", GroupType.DYNAMIC, 2)
+                every { messages } returns this@LegacyRulesTest.messages
+                every { admitsPastLimit(steve.uniqueId) } returns false
+            }
+        val limit = PlayerLimit(server, runtime)
 
         fun login(serverSays: PlayerLoginEvent.Result) =
             PlayerLoginEvent(steve, "mc.example", InetAddress.getLoopbackAddress()).apply {
@@ -139,5 +149,32 @@ class LegacyRulesTest {
         val refused = login(PlayerLoginEvent.Result.ALLOWED)
         refused.result shouldBe PlayerLoginEvent.Result.KICK_FULL
         refused.kickMessage shouldBe "§cThis server is full."
+        // A hidden moderator takes no place.
+        every { runtime.admitsPastLimit(steve.uniqueId) } returns true
+        login(PlayerLoginEvent.Result.KICK_FULL).result shouldBe PlayerLoginEvent.Result.ALLOWED
+    }
+
+    @Test
+    fun `a client hears nothing of a hidden player but that somebody it knew is gone`() {
+        val (rita, alex) = List(2) { UUID.randomUUID() }
+        val hidden = mutableSetOf(rita)
+        val visibility = mockk<Visibility> { every { sees(any(), any()) } answers { secondArg<UUID>() !in hidden } }
+        val clients = TablistClients(visibility)
+
+        fun hears(
+            player: UUID,
+            action: Action,
+        ) = clients.hears("connection", steve.uniqueId, player, action)
+
+        listOf(Action.ADD_PLAYER, Action.UPDATE_LATENCY, Action.REMOVE_PLAYER).map { hears(rita, it) } shouldBe
+            listOf(false, false, false)
+        listOf(Action.UPDATE_LATENCY, Action.ADD_PLAYER, Action.REMOVE_PLAYER).map { hears(alex, it) } shouldBe
+            listOf(true, true, true)
+
+        // Whom it knew before they hid has to leave its tablist, once.
+        hidden -= rita
+        hears(rita, Action.ADD_PLAYER) shouldBe true
+        hidden += rita
+        List(2) { hears(rita, Action.REMOVE_PLAYER) } shouldBe listOf(true, false)
     }
 }

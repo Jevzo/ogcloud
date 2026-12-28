@@ -13,6 +13,7 @@ import io.ogwars.cloud.node.core.permission.Rank
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.node.core.visibility.Sight
 import io.ogwars.cloud.text.NamedColor
 import io.ogwars.cloud.text.RichText
 import com.destroystokyo.paper.event.player.PlayerHandshakeEvent
@@ -22,6 +23,7 @@ import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.mockk.verifyOrder
 import net.kyori.adventure.text.Component
 import org.bukkit.entity.Player
 import org.bukkit.event.player.PlayerJoinEvent
@@ -50,11 +52,14 @@ class BackendListenersTest {
             .addPermissions("vip.fly")
             .build()
     private val ranks = mutableMapOf<UUID, Rank>()
+    private val hidden = mutableSetOf<UUID>()
     private val runtime =
         mockk<ServerRuntime>(relaxed = true) {
             every { messages } returns Messages.load()
             every { network.settings.permissionSystemEnabled } returns true
             every { permissions.rank(any()) } answers { ranks[firstArg()] }
+            every { visibility.isHidden(any()) } answers { firstArg<UUID>() in hidden }
+            every { visibility.sees(any(), any()) } answers { secondArg<UUID>() !in hidden }
             every { permissions.decide(any(), any(), any()) } answers {
                 if (ranks[firstArg()]?.grants(secondArg()) == true) Decision.ALLOW else Decision.DENY
             }
@@ -65,12 +70,15 @@ class BackendListenersTest {
             BukkitPlayers(server),
             PacketTeams(Player::getUniqueId, { _, _ -> false }) { to, change -> changes += to to change },
             StoredTexts(),
+            { runtime.visibility },
         ) { ranks[it] }
+    private val sight = mockk<Sight<Player>>(relaxed = true)
     private val listeners =
         BackendListeners(
             runtime,
             ForwardingTokens(Path.of("tokens"), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)) { "known\n" },
             tablist,
+            sight,
             Logger.getAnonymousLogger(),
         )
 
@@ -108,6 +116,7 @@ class BackendListenersTest {
                     throw java.io.IOException("not mounted")
                 },
                 tablist,
+                sight,
                 Logger.getAnonymousLogger(),
             )
         val noTokens = PlayerHandshakeEvent(handshake(player, "known"), "10.0.0.5", false)
@@ -126,7 +135,7 @@ class BackendListenersTest {
         val tokens = ForwardingTokens(Path.of("tokens"), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)) { "known\n" }
 
         shouldThrow<IllegalStateException> {
-            BackendListeners(broken, tokens, tablist, Logger.getAnonymousLogger()).onHandshake(forged)
+            BackendListeners(broken, tokens, tablist, sight, Logger.getAnonymousLogger()).onHandshake(forged)
         }
 
         forged.isFailed shouldBe true
@@ -154,7 +163,35 @@ class BackendListenersTest {
 
         steve.hasPermission("vip.fly") shouldBe true
         steve.hasPermission("vip.build") shouldBe false
-        verify { runtime.joined(steve.uniqueId) }
+        verifyOrder {
+            sight.joined(steve)
+            runtime.joined(steve.uniqueId)
+        }
+    }
+
+    @Test
+    fun `the server knows from the login itself whether the player hides`() {
+        val event = PlayerHandshakeEvent(handshake(steve.uniqueId, "known"), "10.0.0.5", false)
+
+        listeners.onHandshake(event)
+
+        verify { runtime.arriving(match { it.uuid == steve.uniqueId }) }
+    }
+
+    @Test
+    fun `no tablist team names a player whom its viewer cannot see`() {
+        val alex = server.addPlayer("Alex")
+        ranks[steve.uniqueId] = Rank(PlayerProfile.getDefaultInstance(), admins)
+        hidden += steve.uniqueId
+        tablist.enable(true)
+        tablist.refresh(steve)
+        changes shouldBe emptyList()
+
+        // Whoever may see them from now on gets their team too.
+        hidden.clear()
+        every { runtime.visibility.isHidden(steve.uniqueId) } returns true
+        tablist.refresh(alex)
+        changes.map { it.first } shouldBe listOf(alex)
     }
 
     @Test
