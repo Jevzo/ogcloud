@@ -14,6 +14,8 @@ import io.ogwars.cloud.contracts.node.v1.Welcome
 import io.ogwars.cloud.node.client.DeliveryOutcome
 import io.ogwars.cloud.node.client.NodeSession
 import io.ogwars.cloud.node.client.SessionListener
+import io.ogwars.cloud.node.core.moderation.MuteGuard
+import io.ogwars.cloud.node.core.moderation.PunishmentTexts
 import io.ogwars.cloud.node.core.permission.PermissionCache
 import io.ogwars.cloud.node.core.permission.Rank
 import io.ogwars.cloud.node.core.query.NodeQueries
@@ -22,6 +24,7 @@ import io.ogwars.cloud.node.core.state.NetworkState
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
 import io.ogwars.cloud.sdk.OgCloudNode
+import java.time.Clock
 import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -43,11 +46,16 @@ abstract class NodeRuntime(
     val texts: StoredTexts,
     private val scheduler: ScheduledExecutorService,
     protected val callbacks: Executor,
+    protected val clock: Clock,
     sessionOf: (SessionListener) -> NodeSession,
 ) : AutoCloseable {
     protected val log: System.Logger = System.getLogger(javaClass.name)
     val network = NetworkState()
     val permissions = PermissionCache(queries)
+    protected val punishments = PunishmentTexts(messages, texts, network, clock)
+
+    /** What muted players may not write here (D-0364). */
+    val mutes = MuteGuard(permissions, network, punishments, clock)
     protected val session: NodeSession = sessionOf(Listener())
     internal val live = LiveChannelHub(session, callbacks)
 
@@ -91,10 +99,13 @@ abstract class NodeRuntime(
                 }
 
                 else -> {
-                    platform.ranksChanged(setOf(player))
+                    ranksChanged(setOf(player))
                 }
             }
         }
+
+    /** These players' ranks, or what they may not do, were loaded or changed. */
+    protected open fun ranksChanged(players: Set<UUID>) = platform.ranksChanged(players)
 
     /** Runs [task] every [interval]; a failure is logged and the next run still happens. */
     protected fun every(
@@ -128,7 +139,7 @@ abstract class NodeRuntime(
 
     protected open fun portalsChanged() = Unit
 
-    /** Deliveries only some node types get: transfers and link codes go to proxies (D-0116). */
+    /** Deliveries only some node types get: transfers, link codes and moderators' answers go to proxies (D-0116). */
     protected open fun deliverOther(delivery: Delivery): CompletableFuture<DeliveryOutcome> =
         CompletableFuture.completedFuture(DeliveryOutcome(false, "not for ${identity.groupType}"))
 
@@ -139,7 +150,7 @@ abstract class NodeRuntime(
         if (error != null) {
             log.log(System.Logger.Level.WARNING, "Could not reload ranks", error)
         } else if (!players.isNullOrEmpty()) {
-            platform.ranksChanged(players)
+            ranksChanged(players)
         }
     }
 

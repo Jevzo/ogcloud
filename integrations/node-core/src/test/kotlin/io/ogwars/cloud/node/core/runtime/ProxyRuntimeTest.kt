@@ -1,11 +1,14 @@
 package io.ogwars.cloud.node.core.runtime
 
 import io.ogwars.cloud.contracts.PermissionNodes
+import io.ogwars.cloud.contracts.events.v1.AdminOutcome
 import io.ogwars.cloud.contracts.events.v1.GroupType
 import io.ogwars.cloud.contracts.events.v1.GroupUpdated
 import io.ogwars.cloud.contracts.events.v1.LinkCodeIssued
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
+import io.ogwars.cloud.contracts.events.v1.PlayerPermissionsUpdated
+import io.ogwars.cloud.contracts.events.v1.PunishmentKind
 import io.ogwars.cloud.contracts.events.v1.ReplacedLogin
 import io.ogwars.cloud.contracts.events.v1.ServerLifecycleChanged
 import io.ogwars.cloud.contracts.events.v1.ServerState
@@ -18,6 +21,8 @@ import io.ogwars.cloud.contracts.node.v1.ResolveLoginResponse
 import io.ogwars.cloud.contracts.node.v1.ServerInfo
 import io.ogwars.cloud.contracts.node.v1.SessionRequest
 import io.ogwars.cloud.contracts.node.v1.Welcome
+import io.ogwars.cloud.node.core.moderation.moderationSettings
+import io.ogwars.cloud.node.core.moderation.punishment
 import io.ogwars.cloud.node.core.query.FakeQueries
 import io.ogwars.cloud.node.core.routing.Destination
 import io.ogwars.cloud.node.core.routing.Route
@@ -29,10 +34,12 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldStartWith
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
@@ -155,6 +162,114 @@ class ProxyRuntimeTest {
         queries.login = null
         runtime.login(steve, "Steve") { false }.join() shouldBe
             LoginDecision.Denied(messages.text(Message.KICK_LOGIN_FAILED))
+    }
+
+    @Test
+    fun `a banned player reads why at the login`() {
+        moderate()
+        queries.login =
+            ResolveLoginResponse
+                .newBuilder()
+                .setBan(punishment(PunishmentKind.PUNISHMENT_KIND_BAN, now, Duration.ofDays(1)))
+                .build()
+
+        denial(runtime.login(steve, "Steve") { false }.join()) shouldBe
+            "§cSteve is banned for Spam until 04.11.2026 13:00, 1 day left, #1042"
+    }
+
+    @Test
+    fun `a ban ends the player's connection, also one that came during the login`() {
+        moderate()
+        playing(profile(steve))
+        val ban = punishment(PunishmentKind.PUNISHMENT_KIND_BAN, now, null)
+
+        change(profile(steve).toBuilder().setBan(ban))
+        platform.kicks.map { it.first } shouldContainExactly listOf(steve)
+
+        platform.kicks.clear()
+        runtime.joined(steve, "Steve")
+        platform.kicks
+            .single()
+            .second
+            .toLegacy() shouldStartWith "§cSteve is banned for Spam"
+    }
+
+    @Test
+    fun `whoever is muted while they play hears it once, and once more when it is lifted`() {
+        moderate()
+        playing(profile(steve))
+        val mute = punishment(PunishmentKind.PUNISHMENT_KIND_MUTE, now, Duration.ofHours(1))
+
+        change(profile(steve).toBuilder().setMute(mute))
+        change(profile(steve).toBuilder().setMute(mute))
+        change(profile(steve).toBuilder())
+
+        platform.messages.map { it.second.toLegacy() } shouldContainExactly
+            listOf(
+                "§cSteve is muted for Spam until 03.11.2026 14:00, 1 hour left",
+                messages.text(Message.PUNISHMENT_MUTE_OVER).toLegacy(),
+            )
+        platform.kicks shouldBe emptyList()
+    }
+
+    @Test
+    fun `nobody hears of a mute they joined with, or of one that ran out`() {
+        moderate()
+        val mute = punishment(PunishmentKind.PUNISHMENT_KIND_MUTE, now, Duration.ofHours(1))
+        playing(profile(steve).toBuilder().setMute(mute).build())
+
+        now = now.plus(Duration.ofHours(1))
+        change(profile(steve).toBuilder())
+
+        platform.messages shouldBe emptyList()
+    }
+
+    @Test
+    fun `a kick names its reason, and the moderator hears what became of it`() {
+        moderate()
+        val kick = punishment(PunishmentKind.PUNISHMENT_KIND_KICK, now, null)
+
+        val kicked = session.listener.deliver(transfer { setPlayerUuid(steve.toString()).setPunishment(kick) })
+        val outcome =
+            AdminOutcome
+                .newBuilder()
+                .setPlayerUuid(
+                    admin.toString(),
+                ).setSubjectName("Steve")
+                .setPunished(kick)
+        val told = session.listener.deliver(Delivery.newBuilder().setAdminOutcome(outcome).build())
+
+        kicked.join().success shouldBe true
+        platform.kicks.map { it.first to it.second.toLegacy() } shouldContainExactly
+            listOf(steve to "§cSteve was kicked for Spam by Alex")
+        told.join().success shouldBe true
+        platform.messages.single().first shouldBe admin
+    }
+
+    private fun moderate() =
+        session.listener.broadcast(NodeBroadcast.newBuilder().setNetworkSettings(moderationSettings(2)).build())
+
+    /** Steve logged in with [profile]. */
+    private fun playing(profile: PlayerProfile) {
+        queries.login =
+            ResolveLoginResponse
+                .newBuilder()
+                .setAllowed(true)
+                .setProfile(profile)
+                .build()
+        runtime.login(steve, "Steve") { false }.join() shouldBe LoginDecision.Allowed
+    }
+
+    /** The read model says something else of Steve from now on. */
+    private fun change(profile: PlayerProfile.Builder) {
+        val held =
+            runtime.permissions
+                .rank(steve)
+                ?.profile
+                ?.version ?: 0
+        queries.profiles[steve] = profile.setVersion(held + 1).build()
+        val update = PlayerPermissionsUpdated.newBuilder().setPlayerUuid(steve.toString()).setVersion(held + 1)
+        session.listener.broadcast(NodeBroadcast.newBuilder().setPlayerPermissions(update).build())
     }
 
     @Test
@@ -873,6 +988,7 @@ class ProxyRuntimeTest {
         PlayerProfile
             .newBuilder()
             .setPlayerUuid(player.toString())
+            .setPlayerName("Steve")
             .setPermissionGroupId("default")
             .build()
 

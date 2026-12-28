@@ -14,6 +14,7 @@ import io.ogwars.cloud.node.core.text.StoredTexts
 import io.ogwars.cloud.sdk.OgCloudServer
 import io.ogwars.cloud.sdk.RuntimeNpcs
 import java.nio.file.Path
+import java.time.Clock
 import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.Executor
@@ -36,8 +37,9 @@ class ServerRuntime(
     data: Path = Path.of(""),
     private val files: ScheduledExecutorService = daemonScheduler("ogcloud-files"),
     nanoTime: () -> Long = System::nanoTime,
+    clock: Clock = Clock.systemUTC(),
     sessionOf: (SessionListener) -> NodeSession,
-) : NodeRuntime(identity, platform, queries, messages, texts, scheduler, callbacks, sessionOf) {
+) : NodeRuntime(identity, platform, queries, messages, texts, scheduler, callbacks, clock, sessionOf) {
     private val server =
         ServerApi(identity, queries, session, messages, live, ready, callbacks, npcs) { player ->
             platform.onlinePlayers().any { it.uuid == player }

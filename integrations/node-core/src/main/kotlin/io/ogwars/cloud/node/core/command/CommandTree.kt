@@ -12,6 +12,12 @@ interface CommandSender {
     fun hasPermission(node: String): Boolean
 
     fun reply(text: RichText)
+
+    /** A line that, once clicked, puts [command] into the chat box, where the platform can do that. */
+    fun offer(
+        text: RichText,
+        command: String,
+    ) = reply(text)
 }
 
 /** A catalog text behind OgCloud's prefix, as command replies show it. */
@@ -43,12 +49,16 @@ class Argument(
 class Subcommand(
     val path: List<String>,
     val arguments: List<Argument>,
-    val permission: String,
+    private val permission: String,
     /** Admin changes need an acting player for the gateway's checks (D-0115, D-0132). */
     val playersOnly: Boolean = false,
+    /** Nodes any one of which does as well. */
+    private val otherPermissions: List<String> = emptyList(),
     val run: (Invocation) -> Unit,
 ) {
     val usage: String = (path + arguments.map { it.usage }).joinToString(" ")
+
+    fun isFor(sender: CommandSender): Boolean = (otherPermissions + permission).any(sender::hasPermission)
 }
 
 /** A parsed call: the sender and the arguments by name. */
@@ -82,7 +92,7 @@ class CommandTree(
         val subcommand = subcommands.filter { matches(it.path, words) }.maxByOrNull { it.path.size }
         if (subcommand == null) return help(sender)
         when {
-            !sender.hasPermission(subcommand.permission) -> {
+            !subcommand.isFor(sender) -> {
                 sender.reply(messages.text(Message.NO_PERMISSION))
             }
 
@@ -109,7 +119,7 @@ class CommandTree(
         val typed = words.dropLast(1)
         val partial = words.lastOrNull().orEmpty()
         return subcommands
-            .filter { sender.hasPermission(it.permission) }
+            .filter { it.isFor(sender) }
             .flatMap { candidates(it, sender, typed) }
             .filter { it.startsWith(partial, ignoreCase = true) }
             .distinct()
@@ -128,16 +138,38 @@ class CommandTree(
         val argument =
             subcommand.arguments.getOrNull(typed.size - subcommand.path.size)
                 ?: subcommand.arguments.lastOrNull()?.takeIf { it.kind == Argument.Kind.REST }
-        return when {
-            argument == null -> emptyList()
-            argument.kind == Argument.Kind.BOOLEAN -> listOf("true", "false")
-            else -> argument.suggestions(sender)
+        return when (argument?.kind) {
+            null -> {
+                emptyList()
+            }
+
+            Argument.Kind.BOOLEAN -> {
+                listOf("true", "false")
+            }
+
+            Argument.Kind.WORD -> {
+                argument.suggestions(sender)
+            }
+
+            Argument.Kind.REST -> {
+                val begun = typed.drop(subcommand.path.size + subcommand.arguments.lastIndex)
+                argument.suggestions(sender).mapNotNull { rest(it, begun) }
+            }
         }
+    }
+
+    /** What is left of [suggestion] behind the words [begun] of it; null when they are of something else. */
+    private fun rest(
+        suggestion: String,
+        begun: List<String>,
+    ): String? {
+        val words = suggestion.split(' ')
+        return if (words.size > begun.size && matches(begun, words)) words.drop(begun.size).joinToString(" ") else null
     }
 
     private fun help(sender: CommandSender) {
         sender.reply(messages.text(info))
-        val usable = subcommands.filter { sender.hasPermission(it.permission) }
+        val usable = subcommands.filter { it.isFor(sender) }
         if (usable.isEmpty()) return
         sender.reply(messages.text(Message.HELP_HEADER))
         usable.forEach { sender.reply(messages.text(Message.HELP_ENTRY, "usage" to it.usage)) }

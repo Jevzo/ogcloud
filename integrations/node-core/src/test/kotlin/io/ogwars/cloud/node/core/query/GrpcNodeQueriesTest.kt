@@ -5,6 +5,8 @@ import io.ogwars.cloud.contracts.node.v1.FindPlayerResponse
 import io.ogwars.cloud.contracts.node.v1.GatewayServiceGrpc
 import io.ogwars.cloud.contracts.node.v1.GetPermissionGroupRequest
 import io.ogwars.cloud.contracts.node.v1.GetPermissionGroupResponse
+import io.ogwars.cloud.contracts.node.v1.GetPunishmentsRequest
+import io.ogwars.cloud.contracts.node.v1.GetPunishmentsResponse
 import io.ogwars.cloud.contracts.node.v1.GetServerRequest
 import io.ogwars.cloud.contracts.node.v1.GetServerResponse
 import io.ogwars.cloud.contracts.node.v1.PlayerLocation
@@ -47,6 +49,8 @@ class GrpcNodeQueriesTest {
         queries.server("gone").join() shouldBe null
         queries.findPlayer(UUID.randomUUID()).join() shouldBe null
         queries.findPlayer("Jevzo").join()?.serverId shouldBe "s-1"
+        queries.punishments("Jevzo").join()?.playerName shouldBe "Jevzo"
+        queries.punishments("Nobody").join() shouldBe null
     }
 
     @Test
@@ -79,6 +83,18 @@ class GrpcNodeQueriesTest {
             val response = FindPlayerResponse.newBuilder()
             if (request.hasPlayerName()) response.setLocation(PlayerLocation.newBuilder().setServerId("s-1"))
             responseObserver.onNext(response.build())
+            responseObserver.onCompleted()
+        }
+
+        override fun getPunishments(
+            request: GetPunishmentsRequest,
+            responseObserver: StreamObserver<GetPunishmentsResponse>,
+        ) {
+            if (request.playerName != "Jevzo") {
+                responseObserver.onError(Status.NOT_FOUND.asRuntimeException())
+                return
+            }
+            responseObserver.onNext(GetPunishmentsResponse.newBuilder().setPlayerName(request.playerName).build())
             responseObserver.onCompleted()
         }
 

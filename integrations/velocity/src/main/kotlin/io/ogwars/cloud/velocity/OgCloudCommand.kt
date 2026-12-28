@@ -7,6 +7,7 @@ import io.ogwars.cloud.text.toComponent
 import com.velocitypowered.api.command.CommandSource
 import com.velocitypowered.api.command.SimpleCommand
 import com.velocitypowered.api.proxy.Player
+import net.kyori.adventure.text.event.ClickEvent
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 
@@ -28,6 +29,11 @@ internal class OgCloudCommand(
         override fun hasPermission(node: String) = source.hasPermission(node)
 
         override fun reply(text: RichText) = source.sendMessage(text.toComponent())
+
+        override fun offer(
+            text: RichText,
+            command: String,
+        ) = source.sendMessage(text.toComponent().clickEvent(ClickEvent.suggestCommand(command)))
     }
 
     companion object {

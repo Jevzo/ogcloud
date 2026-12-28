@@ -1,12 +1,14 @@
 package io.ogwars.cloud.node.core.runtime
 
 import io.ogwars.cloud.contracts.PermissionNodes
+import io.ogwars.cloud.contracts.events.v1.AdminOutcome
 import io.ogwars.cloud.contracts.events.v1.GroupType
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.events.v1.PermissionGroupUpdated
 import io.ogwars.cloud.contracts.events.v1.PlayerConnected
 import io.ogwars.cloud.contracts.events.v1.PlayerDisconnected
 import io.ogwars.cloud.contracts.events.v1.PlayerSwitched
+import io.ogwars.cloud.contracts.events.v1.Punishment
 import io.ogwars.cloud.contracts.events.v1.RoutingStrategy
 import io.ogwars.cloud.contracts.events.v1.ServerLifecycleChanged
 import io.ogwars.cloud.contracts.events.v1.SnapshotPlayer
@@ -22,7 +24,10 @@ import io.ogwars.cloud.contracts.node.v1.Welcome
 import io.ogwars.cloud.node.client.DeliveryOutcome
 import io.ogwars.cloud.node.client.NodeSession
 import io.ogwars.cloud.node.client.SessionListener
+import io.ogwars.cloud.node.core.command.CommandTree
+import io.ogwars.cloud.node.core.command.ModerationCommands
 import io.ogwars.cloud.node.core.command.ProxyCommands
+import io.ogwars.cloud.node.core.moderation.runsAt
 import io.ogwars.cloud.node.core.query.NodeQueries
 import io.ogwars.cloud.node.core.routing.Destination
 import io.ogwars.cloud.node.core.routing.Route
@@ -38,6 +43,7 @@ import io.ogwars.cloud.text.RichText
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.util.Optional
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -68,9 +74,9 @@ class ProxyRuntime(
     texts: StoredTexts,
     scheduler: ScheduledExecutorService,
     callbacks: Executor,
-    private val clock: Clock,
+    clock: Clock,
     sessionOf: (SessionListener) -> NodeSession,
-) : NodeRuntime(identity, platform, queries, messages, texts, scheduler, callbacks, sessionOf) {
+) : NodeRuntime(identity, platform, queries, messages, texts, scheduler, callbacks, clock, sessionOf) {
     val directory = ServerDirectory(platform)
     val router = Router(directory, network)
     override val api: OgCloudProxy = ProxyApi(identity, queries, session, messages, live, ready, callbacks)
@@ -105,6 +111,9 @@ class ProxyRuntime(
 
     // The backends that broke off on a player, one after another; forgotten a while after the last one.
     private val failures = ConcurrentHashMap<UUID, Failures>()
+
+    // The mute each player here was told of, if any, so they hear of a new one and of its end only once.
+    private val toldMutes = ConcurrentHashMap<UUID, Optional<Punishment>>()
     private val routing = ReentrantLock()
     private val refreshFailing = AtomicBoolean()
 
@@ -118,19 +127,26 @@ class ProxyRuntime(
         val last: Instant,
     )
 
+    private val moderation =
+        ModerationCommands(messages, punishments, queries, session, platform::onlinePlayers, clock)
+
     /** `/ogcloud`, for the adapter to register. */
     val commands =
-        ProxyCommands(
+        CommandTree(
             messages,
-            texts,
-            queries,
-            session,
-            network,
-            directory,
-            platform::onlinePlayers,
-            { permissionGroups },
-            clock,
-        ).tree
+            ProxyCommands(
+                messages,
+                texts,
+                queries,
+                session,
+                network,
+                directory,
+                platform::onlinePlayers,
+                { permissionGroups },
+                clock,
+            ).subcommands + moderation.subcommands,
+            Message.INFO,
+        )
 
     /** Everybody online on the network, this proxy's players counted live. */
     val networkPlayers: Int get() = playersElsewhere + platform.onlinePlayers().size
@@ -162,10 +178,12 @@ class ProxyRuntime(
         return queries
             .resolveLogin(request)
             .thenCompose { response ->
-                if (!response.allowed) {
-                    CompletableFuture.completedFuture(LoginDecision.Denied(texts.parse(response.kickMessage)))
-                } else {
+                if (response.allowed) {
                     loadRank(player, response.profile).thenApply { admit(bypass) }
+                } else {
+                    val banned = response.takeIf { it.hasBan() }?.let { punishments.of(it.ban, name) }
+                    val message = banned ?: texts.parse(response.kickMessage)
+                    CompletableFuture.completedFuture(LoginDecision.Denied(message))
                 }
             }.exceptionally { error ->
                 log.log(System.Logger.Level.WARNING, "The login of $name ($player) failed", error)
@@ -235,8 +253,8 @@ class ProxyRuntime(
         // Left over from an older connection that this one replaced.
         settled.remove(player)
         report(player) { setConnected(PlayerConnected.newBuilder().setPlayerName(name)) }
-        // Maintenance that began during the login found nobody here to disconnect.
-        maintenanceKick()?.takeUnless { bypass(player) }?.let { platform.kick(player, it) }
+        // Maintenance or a ban that began during the login found nobody here to disconnect.
+        (maintenanceKick()?.takeUnless { bypass(player) } ?: banKick(player))?.let { platform.kick(player, it) }
     }
 
     /** What players without the bypass read while the network or this proxy's group is closed; null while it is open. */
@@ -246,6 +264,14 @@ class ProxyRuntime(
             network.inMaintenance(identity.groupId) -> messages.text(Message.KICK_GROUP_MAINTENANCE)
             else -> null
         }
+
+    /** What a player reads whose ban runs. */
+    private fun banKick(player: UUID): RichText? =
+        permissions
+            .rank(player)
+            ?.profile
+            ?.takeIf { it.hasBan() && it.ban.runsAt(clock.instant()) }
+            ?.let { punishments.of(it.ban, it.playerName) }
 
     fun switched(
         player: UUID,
@@ -273,6 +299,7 @@ class ProxyRuntime(
         enRoute.remove(player)
         failures.remove(player)
         permissions.unload(player)
+        toldMutes.remove(player)
         report(player) { setDisconnected(PlayerDisconnected.getDefaultInstance()) }
     }
 
@@ -298,6 +325,29 @@ class ProxyRuntime(
     override fun startTasks() {
         every(SNAPSHOT, "player snapshot", task = ::snapshot)
         every(SERVERS, "server refresh", task = ::refreshServers)
+        every(TEMPLATES, "punishment template refresh", task = moderation::refreshTemplates)
+    }
+
+    override fun ranksChanged(players: Set<UUID>) {
+        super.ranksChanged(players)
+        players.forEach { player ->
+            banKick(player)?.let { platform.kick(player, it) }
+            tellOfMute(player)
+        }
+    }
+
+    /** Whoever is muted while they play reads it at once, and hears when somebody lifts it; one joining does not. */
+    private fun tellOfMute(player: UUID) {
+        val now = clock.instant()
+        val profile = permissions.rank(player)?.profile ?: return
+        val mute = profile.takeIf { it.hasMute() && it.mute.runsAt(now) }?.mute
+        val told = toldMutes.put(player, Optional.ofNullable(mute)) ?: return
+        val before = told.orElse(null)
+        when {
+            mute?.number == before?.number -> Unit
+            mute != null -> platform.message(player, punishments.of(mute, profile.playerName))
+            before?.runsAt(now) == true -> platform.message(player, messages.text(Message.PUNISHMENT_MUTE_OVER))
+        }
     }
 
     override fun welcomed(welcome: Welcome) {
@@ -334,6 +384,7 @@ class ProxyRuntime(
                 permissionGroups.addAll(ids)
             }
         }
+        moderation.refreshTemplates()
         // Joins, switches and leaves reported while the session was gone never arrived.
         snapshot()
     }
@@ -402,6 +453,7 @@ class ProxyRuntime(
         when (delivery.actionCase) {
             Delivery.ActionCase.TRANSFER -> transfer(delivery.transfer)
             Delivery.ActionCase.LINK_CODE -> linkCode(delivery.linkCode.playerUuid, delivery.linkCode.code)
+            Delivery.ActionCase.ADMIN_OUTCOME -> adminOutcome(delivery.adminOutcome)
             else -> outcome(false, "not for a proxy")
         }
 
@@ -445,6 +497,11 @@ class ProxyRuntime(
                 outcome(true)
             }
 
+            TransferRequested.DestinationCase.PUNISHMENT -> {
+                players.forEach { platform.kick(it.uuid, punishments.of(request.punishment, it.name)) }
+                outcome(true)
+            }
+
             TransferRequested.DestinationCase.SERVER_ID -> {
                 val backend = directory[request.serverId] ?: return outcome(false, "unknown server")
                 move(players, Destination.Server(backend))
@@ -464,8 +521,17 @@ class ProxyRuntime(
     private fun linkCode(
         player: String,
         code: String,
+    ): CompletableFuture<DeliveryOutcome> =
+        tell(UUID.fromString(player), messages.text(Message.LINK_CODE, "code" to code))
+
+    private fun adminOutcome(outcome: AdminOutcome) =
+        tell(UUID.fromString(outcome.playerUuid), moderation.answer(outcome))
+
+    private fun tell(
+        player: UUID,
+        text: RichText,
     ): CompletableFuture<DeliveryOutcome> {
-        val shown = platform.message(UUID.fromString(player), messages.text(Message.LINK_CODE, "code" to code))
+        val shown = platform.message(player, text)
         return outcome(shown, if (shown) "" else "player not here")
     }
 
@@ -639,6 +705,7 @@ class ProxyRuntime(
     private companion object {
         val SNAPSHOT: Duration = Duration.ofSeconds(60)
         val SERVERS: Duration = Duration.ofSeconds(5)
+        val TEMPLATES: Duration = Duration.ofMinutes(1)
 
         // Longer than a backend takes to accept a player.
         val EN_ROUTE: Duration = Duration.ofSeconds(15)

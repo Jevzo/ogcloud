@@ -37,7 +37,7 @@ class CommandTreeTest {
                 },
                 Subcommand(
                     listOf("command", "all"),
-                    listOf(Argument("command", Argument.Kind.REST) { listOf("hello") }),
+                    listOf(Argument("command", Argument.Kind.REST) { listOf("hello there", "bye") }),
                     "a.command",
                 ) {
                     calls += "all " + it.word("command")
@@ -110,8 +110,36 @@ class CommandTreeTest {
     }
 
     @Test
-    fun `completion offers nothing past the last argument, unless it takes the rest of the line`() {
+    fun `completion offers nothing past the last argument`() {
         tree.complete(admin, listOf("group", "info", "lobby", "")) shouldBe emptyList()
-        tree.complete(admin, listOf("command", "all", "say", "")) shouldContainExactly listOf("hello")
+    }
+
+    @Test
+    fun `the rest of a line is completed word by word`() {
+        tree.complete(admin, listOf("command", "all", "")) shouldContainExactly listOf("bye", "hello there")
+        tree.complete(admin, listOf("command", "all", "HELLO", "th")) shouldContainExactly listOf("there")
+        tree.complete(admin, listOf("command", "all", "hello", "there", "")) shouldBe emptyList()
+        tree.complete(admin, listOf("command", "all", "say", "")) shouldBe emptyList()
+    }
+
+    @Test
+    fun `any one of several nodes is enough`() {
+        val run = mutableListOf<String>()
+        val both =
+            CommandTree(
+                messages,
+                listOf(
+                    Subcommand(listOf("punish"), emptyList(), "mute", otherPermissions = listOf("ban")) {
+                        run +=
+                            "ran"
+                    },
+                ),
+                Message.INFO,
+            )
+
+        both.execute(Sender(null, setOf("ban")), listOf("punish"))
+        both.execute(Sender(null, setOf("kick")), listOf("punish"))
+
+        run shouldContainExactly listOf("ran")
     }
 }
