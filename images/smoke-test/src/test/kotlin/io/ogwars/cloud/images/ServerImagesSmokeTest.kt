@@ -224,9 +224,6 @@ class ServerImagesSmokeTest {
                 emptyMap()
             }
 
-    private fun imageOf(profile: RuntimeProfile) =
-        "${property("registry")}/${profile.platform.name.lowercase()}:${profile.version}-${property("version")}"
-
     companion object {
         private const val SEED = "/seed"
         private const val SECRETS = "/seed-secrets"
@@ -252,12 +249,6 @@ class ServerImagesSmokeTest {
         fun profiles() = RuntimeProfiles.ALL.map { Named.of(it.id, it) }
     }
 }
-
-/** The smoke settings Gradle passes, set by `mise run check:images`. */
-internal fun property(name: String): String =
-    checkNotNull(
-        System.getProperty("ogcloud.smoke.$name"),
-    ) { "ogcloud.smoke.$name is not set; run mise run check:images" }
 
 /** What a platform logs when OgCloud's plugin enabled, and what it logs when it did not. */
 private data class ImageChecks(

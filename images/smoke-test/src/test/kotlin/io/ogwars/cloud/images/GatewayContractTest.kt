@@ -244,7 +244,7 @@ class GatewayContractTest {
                 PodLabels.ROLE to "backend",
             )
         val pods = """[{"name": "${server.podName}", "uid": "contract-uid", "labels": ${json(labels)}}]"""
-        return GenericContainer("${property("registry")}/gateway-contracttest:${property("version")}")
+        return GenericContainer(imageOf("gateway-contracttest"))
             .withNetwork(network)
             .withCopyToContainer(Transferable.of(pods), PODS_FILE)
             .withCopyToContainer(Transferable.of("contract"), "$SECRETS/s3-access")

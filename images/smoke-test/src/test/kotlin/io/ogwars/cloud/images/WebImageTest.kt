@@ -62,6 +62,17 @@ class WebImageTest {
         }
     }
 
+    // The browser gets that software too, so its licences are where the pages come from (D-0360).
+    @Test
+    fun `the page's own list of third-party software is served as text`() {
+        web().use { web ->
+            val list = get(web, "/third-party.txt")
+
+            list.headers().firstValue("Content-Type").orElse("") shouldContain "text/plain"
+            list.body() shouldContain "\nreact-dom "
+        }
+    }
+
     // During a rollout a pod of the old release is asked for the new one's files; a kept 404 left the page blank for a year.
     @Test
     fun `an asset of another release is not found, and no browser remembers that`() {
@@ -75,7 +86,7 @@ class WebImageTest {
     }
 
     private fun web(): GenericContainer<*> =
-        GenericContainer(DockerImageName.parse("${property("registry")}/web:${property("version")}"))
+        GenericContainer(DockerImageName.parse(imageOf("web")))
             .withExposedPorts(PORT)
             .withTmpFs(mapOf("/tmp" to "rw"))
             .withCreateContainerCmdModifier { command ->

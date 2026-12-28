@@ -89,7 +89,7 @@ mkdir -p "$out/plugins"
 # What the plugins, mods and template agents call themselves: the release, or 0.0.0-<tag> for any other image tag.
 version=${VERSION:-dev}
 [[ $version == [0-9]* ]] || version=0.0.0-$version
-./gradlew -PogcloudVersion="$version" :control-plane:api:bootJar :control-plane:controller:bootJar :integrations:paper:shadowJar :integrations:legacy-paper:shadowJar :integrations:velocity:shadowJar :integrations:fabric:shadowJar :integrations:neoforge:shadowJar
+./gradlew -PogcloudVersion="$version" :control-plane:api:bootJar :control-plane:controller:bootJar :integrations:paper:shadowJar :integrations:legacy-paper:shadowJar :integrations:velocity:shadowJar :integrations:fabric:shadowJar :integrations:neoforge:shadowJar writeLicenses
 for service in api controller; do
   java -Djarmode=tools -jar "control-plane/$service/build/libs/$service.jar" extract --layers --launcher --destination "$out/$service"
 done
@@ -112,6 +112,10 @@ for binary in gateway loadbalancer template-loader bootstrap backup; do
 done
 # Only for the contract test (T-0510): fake pod identities, never published.
 build -tags contracttest -o "../$out/linux-$arch/gateway-contracttest" ./cmd/gateway
+# What each image holds of others, with its licences; the server images run the tool themselves (D-0360).
+build -o "../$out/linux-$arch/notices" ./pkg/cmd/notices
+images/notices.sh "$out" "$arch"
+cp LICENSE "$out/LICENSE"
 """
 
 [tasks."images:build"]

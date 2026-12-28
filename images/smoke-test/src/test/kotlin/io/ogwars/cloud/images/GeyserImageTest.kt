@@ -25,7 +25,7 @@ class GeyserImageTest {
     @Test
     fun `Geyser answers the server list and keeps the mounted identity`() {
         val identity = ecKey()
-        GenericContainer(DockerImageName.parse("${property("registry")}/geyser:${property("version")}")).use { geyser ->
+        GenericContainer(DockerImageName.parse(imageOf("geyser"))).use { geyser ->
             geyser
                 .withEnv("OGCLOUD_GEYSER_CONFIG_FILE", "$MOUNTED/config.yml")
                 .withEnv("OGCLOUD_GEYSER_IDENTITY_FILE", "$MOUNTED/identity.pem")
@@ -49,7 +49,6 @@ class GeyserImageTest {
             answer.statusCode() shouldBe 200
             answer.body() shouldContain "\"name\":\"Smoke\""
             geyser.execInContainer("cat", "nethernet/identity.pem").stdout shouldBe identity
-            geyser.execInContainer("cat", "/licenses/MIT.txt").stdout shouldContain "GeyserMC"
         }
     }
 
