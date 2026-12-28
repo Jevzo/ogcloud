@@ -4,10 +4,14 @@ import io.ogwars.cloud.bukkit.BukkitLine
 import io.ogwars.cloud.text.RichText
 import io.ogwars.cloud.text.toComponent
 import org.bukkit.Location
+import org.bukkit.NamespacedKey
 import org.bukkit.Server
 import org.bukkit.World
+import org.bukkit.attribute.Attribute
+import org.bukkit.attribute.AttributeModifier
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
+import org.bukkit.inventory.EquipmentSlotGroup
 import org.bukkit.plugin.Plugin
 import java.util.concurrent.CompletableFuture
 
@@ -16,6 +20,15 @@ internal class PaperLine(
     private val plugin: Plugin,
     private val folia: Boolean,
 ) : BukkitLine {
+    /** What Minecraft itself does to the dot of a player who sneaks; nothing of it is saved with them. */
+    private val noDot =
+        AttributeModifier(
+            NamespacedKey(plugin, "hidden"),
+            -1.0,
+            AttributeModifier.Operation.MULTIPLY_SCALAR_1,
+            EquipmentSlotGroup.ANY,
+        )
+
     override fun global(task: Runnable) = plugin.server.globalRegionScheduler.execute(plugin, task)
 
     override fun player(
@@ -46,6 +59,11 @@ internal class PaperLine(
     ) {
         player.isCollidable = !hidden
         player.isSleepingIgnored = hidden
+        // Who joins hears of the locator bar's dots before any plugin can hide somebody from them.
+        player.getAttribute(Attribute.WAYPOINT_TRANSMIT_RANGE)?.run {
+            removeModifier(noDot)
+            if (hidden) addTransientModifier(noDot)
+        }
     }
 
     override fun watchPlayers(task: (Player) -> Unit) {

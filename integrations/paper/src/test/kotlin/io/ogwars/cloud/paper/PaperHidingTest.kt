@@ -5,9 +5,13 @@ import com.destroystokyo.paper.profile.PlayerProfile
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verifyOrder
 import io.papermc.paper.event.player.PlayerServerFullCheckEvent
 import net.kyori.adventure.text.Component
 import org.bukkit.GameEvent
+import org.bukkit.attribute.Attribute
+import org.bukkit.attribute.AttributeInstance
+import org.bukkit.attribute.AttributeModifier
 import org.bukkit.entity.Player
 import org.bukkit.event.Event
 import org.bukkit.event.block.BlockReceiveGameEvent
@@ -77,7 +81,30 @@ class PaperHidingTest {
 
         line.draw(steve, rita, seen = true)
         steve.canSee(rita) shouldBe true
-        line.conceal(rita, hidden = true)
-        (rita.isCollidable to rita.isSleepingIgnored) shouldBe (false to true)
+    }
+
+    @Test
+    fun `they push nobody, delay no night and have no dot in the locator bar`() {
+        val line = PaperLine(plugin, folia = false)
+        val applied = mutableSetOf<AttributeModifier>()
+        // MockBukkit does not know this attribute yet. Like the server's own, it takes no modifier twice.
+        val dot =
+            mockk<AttributeInstance> {
+                every { addTransientModifier(any()) } answers { check(applied.add(firstArg())) }
+                every { removeModifier(any<AttributeModifier>()) } answers { applied.remove(firstArg()) }
+            }
+        val player =
+            mockk<Player>(relaxUnitFun = true) { every { getAttribute(Attribute.WAYPOINT_TRANSMIT_RANGE) } returns dot }
+
+        repeat(2) { line.conceal(player, hidden = true) }
+        applied.map { it.operation to it.amount } shouldBe listOf(AttributeModifier.Operation.MULTIPLY_SCALAR_1 to -1.0)
+        repeat(2) { line.conceal(player, hidden = false) }
+        applied shouldBe emptySet()
+        verifyOrder {
+            player.isCollidable = false
+            player.isSleepingIgnored = true
+            player.isCollidable = true
+            player.isSleepingIgnored = false
+        }
     }
 }
