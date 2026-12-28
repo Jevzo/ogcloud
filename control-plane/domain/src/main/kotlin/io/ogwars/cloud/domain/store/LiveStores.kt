@@ -207,6 +207,12 @@ interface ChatMemory {
         second: String,
         now: Instant,
     ): List<ChatLine>
+
+    /** Whom [playerName] wrote to or heard from in private lately, in small letters. */
+    fun partners(
+        playerName: String,
+        now: Instant,
+    ): List<String>
 }
 
 /** Which dashboard users asked for something within the last 2 minutes, so the cases they hold stay theirs (D-0363). */

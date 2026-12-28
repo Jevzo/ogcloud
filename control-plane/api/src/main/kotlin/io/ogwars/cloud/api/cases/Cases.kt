@@ -133,6 +133,12 @@ class Cases(
                 .setReporterName(players.find(reporter)?.name.orEmpty())
                 .setReason(configured)
                 .setReports(case.reports)
+                .setModerator(
+                    case.holder
+                        ?.who
+                        ?.name
+                        .orEmpty(),
+                )
         announcements.case(Actor(ActorType.PLAYER, reporter.toString()), case) { setReported(news) }
         return case
     }

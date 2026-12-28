@@ -197,6 +197,8 @@ type SaidLine struct {
 	RecipientName string                 `protobuf:"bytes,3,opt,name=recipient_name,json=recipientName,proto3" json:"recipient_name,omitempty"`
 	Text          string                 `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
 	SaidAt        *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=said_at,json=saidAt,proto3" json:"said_at,omitempty"`
+	// A private answer that names nobody, as /r writes it; the controller works out whom it went to.
+	Reply         bool `protobuf:"varint,6,opt,name=reply,proto3" json:"reply,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -264,6 +266,13 @@ func (x *SaidLine) GetSaidAt() *timestamppb.Timestamp {
 		return x.SaidAt
 	}
 	return nil
+}
+
+func (x *SaidLine) GetReply() bool {
+	if x != nil {
+		return x.Reply
+	}
+	return false
 }
 
 // Topic ogcloud.case.changed, key case_id. A case was opened or changed (D-0363).
@@ -415,7 +424,9 @@ type CaseReported struct {
 	ReporterName string                 `protobuf:"bytes,1,opt,name=reporter_name,json=reporterName,proto3" json:"reporter_name,omitempty"`
 	Reason       string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
 	// This one included.
-	Reports       uint32 `protobuf:"varint,3,opt,name=reports,proto3" json:"reports,omitempty"`
+	Reports uint32 `protobuf:"varint,3,opt,name=reports,proto3" json:"reports,omitempty"`
+	// Who works on the case already; empty while nobody does.
+	Moderator     string `protobuf:"bytes,4,opt,name=moderator,proto3" json:"moderator,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -469,6 +480,13 @@ func (x *CaseReported) GetReports() uint32 {
 		return x.Reports
 	}
 	return 0
+}
+
+func (x *CaseReported) GetModerator() string {
+	if x != nil {
+		return x.Moderator
+	}
+	return ""
 }
 
 type CaseFreed struct {
@@ -656,7 +674,7 @@ const file_ogcloud_events_v1_moderation_proto_rawDesc = "" +
 	"\bChatSaid\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12\x1b\n" +
 	"\tserver_id\x18\x02 \x01(\tR\bserverId\x121\n" +
-	"\x05lines\x18\x03 \x03(\v2\x1b.ogcloud.events.v1.SaidLineR\x05lines\"\xbc\x01\n" +
+	"\x05lines\x18\x03 \x03(\v2\x1b.ogcloud.events.v1.SaidLineR\x05lines\"\xd2\x01\n" +
 	"\bSaidLine\x12\x1f\n" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
 	"playerUuid\x12\x1f\n" +
@@ -664,7 +682,8 @@ const file_ogcloud_events_v1_moderation_proto_rawDesc = "" +
 	"playerName\x12%\n" +
 	"\x0erecipient_name\x18\x03 \x01(\tR\rrecipientName\x12\x12\n" +
 	"\x04text\x18\x04 \x01(\tR\x04text\x123\n" +
-	"\asaid_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06saidAt\"\xfa\x02\n" +
+	"\asaid_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06saidAt\x12\x14\n" +
+	"\x05reply\x18\x06 \x01(\bR\x05reply\"\xfa\x02\n" +
 	"\vCaseChanged\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12\x17\n" +
 	"\acase_id\x18\x02 \x01(\tR\x06caseId\x12\x16\n" +
@@ -676,11 +695,12 @@ const file_ogcloud_events_v1_moderation_proto_rawDesc = "" +
 	"\breported\x18\x06 \x01(\v2\x1f.ogcloud.events.v1.CaseReportedH\x00R\breported\x124\n" +
 	"\x05freed\x18\a \x01(\v2\x1c.ogcloud.events.v1.CaseFreedH\x00R\x05freed\x12=\n" +
 	"\bassigned\x18\b \x01(\v2\x1f.ogcloud.events.v1.CaseAssignedH\x00R\bassignedB\x06\n" +
-	"\x04news\"e\n" +
+	"\x04news\"\x83\x01\n" +
 	"\fCaseReported\x12#\n" +
 	"\rreporter_name\x18\x01 \x01(\tR\freporterName\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x18\n" +
-	"\areports\x18\x03 \x01(\rR\areports\"\v\n" +
+	"\areports\x18\x03 \x01(\rR\areports\x12\x1c\n" +
+	"\tmoderator\x18\x04 \x01(\tR\tmoderator\"\v\n" +
 	"\tCaseFreed\"/\n" +
 	"\fCaseAssigned\x12\x1f\n" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +

@@ -22,6 +22,8 @@ message SaidLine {
   string recipient_name = 3;
   string text = 4;
   google.protobuf.Timestamp said_at = 5;
+  // A private answer that names nobody, as /r writes it; the controller works out whom it went to.
+  bool reply = 6;
 }
 
 enum CaseState {
@@ -63,6 +65,8 @@ message CaseReported {
   string reason = 2;
   // This one included.
   uint32 reports = 3;
+  // Who works on the case already; empty while nobody does.
+  string moderator = 4;
 }
 
 message CaseFreed {}

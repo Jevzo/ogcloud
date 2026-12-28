@@ -172,6 +172,11 @@ func PrivateChat(first string, second string) string {
 	return "chat:private:" + strings.ToLower(first) + ":" + strings.ToLower(second)
 }
 
+// ChatPartners returns the key chat:partners:{name:lowercase}. Whom a player wrote with in private, by when they last did, for answers that name nobody.
+func ChatPartners(name string) string {
+	return "chat:partners:" + strings.ToLower(name)
+}
+
 // UserSeen returns the key user:seen:{userId:uuid}. A dashboard user asked for something lately, so the case they hold stays theirs (D-0363).
 func UserSeen(userId string) string {
 	return "user:seen:" + userId

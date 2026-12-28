@@ -133,6 +133,9 @@ keys:
   - name: privateChat
     pattern: chat:private:{first:lowercase}:{second:lowercase}
     doc: What two players wrote to each other, their names in alphabetical order.
+  - name: chatPartners
+    pattern: chat:partners:{name:lowercase}
+    doc: Whom a player wrote with in private, by when they last did, for answers that name nobody.
   - name: userSeen
     pattern: user:seen:{userId:uuid}
     doc: A dashboard user asked for something lately, so the case they hold stays theirs (D-0363).

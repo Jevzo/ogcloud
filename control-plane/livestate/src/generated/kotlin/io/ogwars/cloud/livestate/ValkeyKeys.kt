@@ -59,6 +59,8 @@ object ValkeyKeys {
     fun chatServers(playerUuid: UUID) = "chat:servers:${playerUuid}"
     /** What two players wrote to each other, their names in alphabetical order. */
     fun privateChat(first: String, second: String) = "chat:private:${first.lowercase()}:${second.lowercase()}"
+    /** Whom a player wrote with in private, by when they last did, for answers that name nobody. */
+    fun chatPartners(name: String) = "chat:partners:${name.lowercase()}"
     /** A dashboard user asked for something lately, so the case they hold stays theirs (D-0363). */
     fun userSeen(userId: UUID) = "user:seen:${userId}"
     /** One load sample a minute by time, kept 24 hours for the dashboard's charts (D-0213). */

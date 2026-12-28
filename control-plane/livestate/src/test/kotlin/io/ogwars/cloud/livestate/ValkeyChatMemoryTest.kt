@@ -3,6 +3,7 @@ package io.ogwars.cloud.livestate
 import io.ogwars.cloud.domain.moderation.ChatLine
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.longs.shouldBeInRange
 import io.kotest.matchers.shouldBe
@@ -43,6 +44,9 @@ class ValkeyChatMemoryTest : ValkeyTest() {
         chat.between("Rita", "Steve", NOW) shouldContainExactly listOf(asked, answered)
         chat.between("STEVE", "alex", NOW) shouldContainExactly listOf(other)
         chat.aroundPlayer(steve, current = lobby, NOW).shouldBeEmpty()
+        chat.partners("Steve", NOW) shouldContainExactlyInAnyOrder listOf("rita", "alex")
+        chat.partners("RITA", NOW) shouldContainExactly listOf("steve")
+        chat.partners("Steve", NOW.plusSeconds(16 * 60)).shouldBeEmpty()
     }
 
     @Test

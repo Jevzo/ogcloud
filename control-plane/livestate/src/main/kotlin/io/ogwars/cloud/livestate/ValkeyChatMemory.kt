@@ -30,6 +30,12 @@ class ValkeyChatMemory(
         private.groupBy { privateKey(it.playerName, it.recipientName.orEmpty()) }.forEach { (key, theirs) ->
             add(key, now, theirs.map { it.saidAt to RecordCodec.encode(it) })
         }
+        private
+            .flatMap { line ->
+                val recipient = line.recipientName.orEmpty()
+                listOf(line.playerName to recipient, recipient to line.playerName).map { it to line.saidAt }
+            }.groupBy({ (pair, _) -> pair.first.lowercase() }) { (pair, at) -> at to pair.second.lowercase().utf8() }
+            .forEach { (name, others) -> add(ValkeyKeys.chatPartners(name), now, others) }
     }
 
     private fun add(
@@ -62,6 +68,11 @@ class ValkeyChatMemory(
         second: String,
         now: Instant,
     ): List<ChatLine> = lines(privateKey(first, second), now).inOrder()
+
+    override fun partners(
+        playerName: String,
+        now: Instant,
+    ): List<String> = members(ValkeyKeys.chatPartners(playerName), now).map { it.utf8() }
 
     private fun List<ChatLine>.inOrder() = sortedWith(compareBy({ it.saidAt }, { it.id }))
 

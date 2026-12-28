@@ -214,9 +214,11 @@ class CasesTest(
     @Test
     fun `reporters hear once how it ended, at the latest on their first server`() {
         val later = people.create(seenAt = now())
-        inGame.report(inGameAdmins.eventOf(later), about(reported, INSULTS))
         val case = report()
         act(case, "take")
+        inGame.report(inGameAdmins.eventOf(later), about(reported, INSULTS))
+        val held = caseAbout(reported).holder?.who?.name
+        changed(case) { it.reported.reporterName == later.name && it.reported.moderator == held } shouldBe true
 
         val closed = act(case, "close", mapOf("outcome" to "NOTHING_FOUND"))
 

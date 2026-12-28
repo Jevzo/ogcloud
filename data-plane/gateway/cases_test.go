@@ -119,6 +119,8 @@ func TestChatIsPassedOnByServerWithoutWhatMakesNoSense(t *testing.T) {
 		line(lobbyUUID, func(said *eventsv1.SaidLine) { said.Text = "" }),
 		line(lobbyUUID, func(said *eventsv1.SaidLine) { said.Text = strings.Repeat("ü", maxChatText+1) }),
 		line(lobbyUUID, func(said *eventsv1.SaidLine) { said.SaidAt = nil }),
+		line(lobbyUUID, func(said *eventsv1.SaidLine) { said.Text = "Hi\x00" }),
+		line(lobbyUUID, func(said *eventsv1.SaidLine) { said.RecipientName, said.Reply = "Rita", true }),
 	}}}})
 
 	passedOn := map[string]int{}
@@ -132,8 +134,8 @@ func TestChatIsPassedOnByServerWithoutWhatMakesNoSense(t *testing.T) {
 	if len(passedOn) != 2 || passedOn[lobbyUUID] != 2 || passedOn[bedwarsUUID] != 1 {
 		t.Errorf("passed on %v", passedOn)
 	}
-	if got := testutil.ToFloat64(h.metrics.rejected.WithLabelValues(messageChat, rejectInvalid)); got != 7 {
-		t.Errorf("%v lines rejected, want 7", got)
+	if got := testutil.ToFloat64(h.metrics.rejected.WithLabelValues(messageChat, rejectInvalid)); got != 9 {
+		t.Errorf("%v lines rejected, want 9", got)
 	}
 }
 

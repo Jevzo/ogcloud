@@ -25,15 +25,27 @@ class ChatSaidHandler(
         val server = said.serverId.toUuid("server_id")
         val name = servers.get(server)?.value?.displayName ?: server.compactHex()
         val passedOn = said.metadata.occurredAt.toInstant()
-        val lines =
-            said.linesList.mapIndexed {
-                index,
-                line,
-                ->
-                line(line, "${said.metadata.eventId}/$index", name, passedOn)
-            }
-        memory.remember(server, lines, clock.instant())
+        val now = clock.instant()
+        val (answers, others) =
+            said.linesList
+                .mapIndexed { index, line ->
+                    line to line(line, "${said.metadata.eventId}/$index", name, passedOn)
+                }.partition { (line, _) -> line.reply }
+        memory.remember(server, others.map { it.second }, now)
+        memory.remember(server, answers.mapNotNull { addressed(it.second, now) }, now)
     }
+
+    /**
+     * An answer goes to whoever its writer wrote with last. With several of them that is a guess, and a private message
+     * must never show up between two others, so it is left out (D-0367).
+     */
+    private fun addressed(
+        answer: ChatLine,
+        now: Instant,
+    ): ChatLine? =
+        memory.partners(answer.playerName, now).singleOrNull()?.let {
+            answer.copy(recipientName = it)
+        }
 
     private fun line(
         line: SaidLine,

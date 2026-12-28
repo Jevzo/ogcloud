@@ -20,6 +20,7 @@ import io.ogwars.cloud.livestate.ValkeySessionStore
 import io.ogwars.cloud.messaging.NonRetryableEventException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -298,6 +299,40 @@ class ConsumerHandlersTest {
                 ?.value
                 ?.displayName
         memory.between(names[1], names[0], now).map { it.recipientName }.toSet() shouldBe setOf(names[1])
+    }
+
+    @Test
+    fun `an answer that names nobody goes to the only one its writer wrote with, or is forgotten`() {
+        val server = running(bedwars, players = 3)
+        val now = f.clock.instant()
+        val suffix = UUID.randomUUID().toString().take(8)
+        val (steve, rita, alex) = listOf("S$suffix", "R$suffix", "A$suffix")
+
+        fun line(
+            by: String,
+            text: String,
+        ) = SaidLine
+            .newBuilder()
+            .setPlayerUuid(UUID.randomUUID().toString())
+            .setPlayerName(by)
+            .setText(text)
+            .setSaidAt(now.toTimestamp())
+
+        fun texts(
+            first: String,
+            second: String,
+        ) = memory.between(first, second, now).map { it.text }
+
+        chat.handle(events.chat(server, line(steve, "To nobody").setReply(true)))
+        chat.handle(events.chat(server, line(steve, "Coins?").setRecipientName(rita)))
+        chat.handle(events.chat(server, line(rita, "Go away").setReply(true)))
+        texts(steve, rita) shouldContainExactlyInAnyOrder listOf("Coins?", "Go away")
+
+        chat.handle(events.chat(server, line(alex, "Hi Rita").setRecipientName(rita)))
+        chat.handle(events.chat(server, line(rita, "To which of them?").setReply(true)))
+        texts(steve, rita) shouldContainExactlyInAnyOrder listOf("Coins?", "Go away")
+        texts(alex, rita) shouldContainExactly listOf("Hi Rita")
+        memory.aroundPlayer(UUID.randomUUID(), server, now).map { it.text } shouldBe emptyList()
     }
 
     @Test

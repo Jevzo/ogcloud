@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"google.golang.org/grpc/codes"
@@ -105,12 +106,14 @@ func (s *Service) chat(ctx context.Context, session *Session, written *nodev1.Ch
 	}
 }
 
+// validLine admits what Minecraft lets players write. PostgreSQL, where a report keeps it, takes no control characters.
 func validLine(line *nodev1.ChatLine) bool {
 	said := line.GetSaid()
 	recipient := said.GetRecipientName()
 	length := utf8.RuneCountInString(said.GetText())
 	return uuidText.MatchString(line.GetServerId()) && uuidText.MatchString(said.GetPlayerUuid()) && playerName.MatchString(said.GetPlayerName()) &&
-		(recipient == "" || playerName.MatchString(recipient)) && length > 0 && length <= maxChatText && said.GetSaidAt().IsValid()
+		(recipient == "" || !said.GetReply() && playerName.MatchString(recipient)) && said.GetSaidAt().IsValid() &&
+		length > 0 && length <= maxChatText && !strings.ContainsFunc(said.GetText(), unicode.IsControl)
 }
 
 // caseChanged reaches every proxy, whose moderators may be told; without news only dashboards want it.
