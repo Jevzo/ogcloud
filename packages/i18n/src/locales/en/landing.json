@@ -67,19 +67,19 @@
         "text": "Two lobbies, two bedwars servers and the survival world have room for everybody."
       },
       "filling": {
-        "time": "7:40 pm",
+        "time": "7:45 pm",
         "text": "The lobbies fill up. A third one starts before they are full, and one round of bedwars follows the next."
       },
       "crash": {
-        "time": "8:55 pm",
+        "time": "9:45 pm",
         "text": "A bedwars server crashes in the middle of a round. Its players find themselves in the lobby, still connected, and a new server is on its way."
       },
       "map": {
-        "time": "10:10 pm",
+        "time": "11:30 pm",
         "text": "You upload the bedwars template with a new map and make it active. Every server that starts from now on has it, and you can go back to the old one at any time."
       },
       "night": {
-        "time": "2 am",
+        "time": "1:30 am",
         "text": "Most players are asleep. The empty servers have stopped, and what stays is enough for the rest."
       }
     }

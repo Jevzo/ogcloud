@@ -121,7 +121,7 @@ rect[class^="evening-"] { fill: var(--fill); }
 rect.evening-crashed { fill: none; stroke: var(--og-danger); stroke-width: 2.5; }
 .evening-key { width: 12px; height: 12px; background: var(--fill); }
 .evening-axis { stroke: var(--og-border-strong); stroke-width: 1.5; }
-.evening-tick { stroke: var(--og-text); stroke-width: 2.5; }
+.evening-mark { stroke: var(--og-text); stroke-width: 4; }
 
 /*
  * The network's drawing. A block's sides are its --side in two shades, its upper side its --block in three, so a group

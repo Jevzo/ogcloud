@@ -1,23 +1,30 @@
+import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { evening } from "../network/evening.ts";
 import type { GroupId } from "../network/network.ts";
 
 const GROUPS: readonly GroupId[] = ["survival", "lobby", "bedwars"];
+/** What happens in five of the columns. The catalog names their times: 6 pm and a quarter of an hour for each column. */
 const MOMENTS = [
-  { id: "quiet", minute: 0 },
-  { id: "filling", minute: 100 },
-  { id: "crash", minute: 175 },
-  { id: "map", minute: 250 },
-  { id: "night", minute: 480 },
+  { id: "quiet", column: 0 },
+  { id: "filling", column: 7 },
+  { id: "crash", column: 15 },
+  { id: "map", column: 22 },
+  { id: "night", column: 30 },
 ] as const;
+const CRASH = MOMENTS[2].column;
 
 const columns = evening();
-const last = columns.at(-1)?.minute ?? 0;
+/** Each text is as wide as the drawing up to the next moment, so it begins right below its own column. */
+const TEXT_WIDTHS = MOMENTS.map(({ column }, index) => {
+  const next = MOMENTS[index + 1]?.column ?? columns.length;
+  return `minmax(0, ${next - column}fr)`;
+}).join(" ");
 const total = ({ servers }: (typeof columns)[number]) =>
   GROUPS.reduce((sum, group) => sum + servers[group], 0);
 const most = Math.max(...columns.map(total));
 
-/** An evening's servers as columns of blocks, and what happens at five of its minutes. */
+/** An evening's servers as columns of blocks, and what happens in five of them. */
 export function Evening() {
   const { t } = useTranslation("landing");
   return (
@@ -33,9 +40,12 @@ export function Evening() {
         ))}
       </ul>
       <Blocks label={t("evening.picture", { most })} />
-      <ol className="mt-8 grid gap-x-8 gap-y-7 lg:grid-cols-5">
+      <ol
+        className="mt-3 grid gap-y-7 lg:grid-cols-(--texts)"
+        style={{ "--texts": TEXT_WIDTHS } as CSSProperties}
+      >
         {MOMENTS.map(({ id }) => (
-          <li key={id}>
+          <li key={id} className="lg:pr-8">
             <h3 className="mb-1 text-subhead font-bold">
               {t(`evening.moments.${id}.time`)}
             </h3>
@@ -53,8 +63,7 @@ export function Evening() {
 const CELL = 24;
 const ROW = 12;
 const GAP = 2.5;
-const AXIS = 14;
-const CRASH = MOMENTS[2].minute;
+const AXIS = 8;
 
 function Blocks({ label }: { label: string }) {
   const width = columns.length * CELL;
@@ -70,8 +79,6 @@ function Blocks({ label }: { label: string }) {
         const groups = GROUPS.flatMap((group) =>
           Array.from({ length: column.servers[group] }, () => group),
         );
-        // The column closest to the crash shows the server that is gone.
-        const crashes = Math.abs(column.minute - CRASH) < 7;
         return groups.map((group, row) => (
           <rect
             key={`${column.minute}/${row}`}
@@ -80,7 +87,7 @@ function Blocks({ label }: { label: string }) {
             width={CELL - GAP}
             height={ROW - GAP}
             className={
-              crashes && row === groups.length - 2
+              index === CRASH && row === groups.length - 2
                 ? "evening-crashed"
                 : `evening-${group}`
             }
@@ -88,11 +95,11 @@ function Blocks({ label }: { label: string }) {
         ));
       })}
       <path d={`M0 ${height + 2}H${width}`} className="evening-axis" />
-      {MOMENTS.map(({ id, minute }) => (
+      {MOMENTS.map(({ id, column }) => (
         <path
           key={id}
-          d={`M${(minute / last) * (width - CELL) + CELL / 2} ${height + 2}v${AXIS - 3}`}
-          className="evening-tick"
+          d={`M${column * CELL + GAP / 2} ${height + 4}h${CELL - GAP}`}
+          className="evening-mark"
         />
       ))}
     </svg>
