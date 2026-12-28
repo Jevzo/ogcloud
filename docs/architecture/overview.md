@@ -213,10 +213,13 @@ backups, orphaned objects).
   their layers, static Go binaries, the plugin jars) into `build/images`; `mise run images:build` then bakes every image
   from `images/docker-bake.json` (server images, generated from the catalog) and `images/docker-bake.hcl` (platform
   images). Every image names the software of others in it with its licences in `/licenses/THIRD-PARTY.txt`, written by
-  `data-plane/pkg/cmd/notices` (D-0360): from the lists of Gradle, Go, Vite, Cargo and Caddy's own binary, for server images
-  from the jars once they are installed. What a component forgets to say stands in `pkg/notices/known.yaml`, and the build
-  fails on one without a licence, without a text or under a licence that file does not admit. The desktop packages carry
-  such a list too, and each site one at `/third-party.txt` (`packages/ui/vite`).
+  `data-plane/pkg/cmd/notices` (D-0360): from the lists of Gradle, Go, Vite and Cargo, for server images
+  from the jars once they are installed. What a component forgets to say stands in `pkg/notices/known.yaml`, and so does
+  whose the classes in a jar are into which others were unpacked. The build
+  fails on a component without a licence or its text, on one whose maker says something else than that file, on a licence it does
+  not admit, and on classes in a server that belong to nobody; `mise run check:licences` finds most of it before a merge. The
+  desktop packages carry such a list too, the AppImage also one of the system's packages in it, and each site one at
+  `/third-party.txt` (`packages/ui/vite`).
   The api and controller run on distroless Java 25, the Go services and the web image (Caddy's binary, copied without
   the file capability its own image grants, D-0214) on distroless static, all as uid 1000 (D-0128);
   the api and controller give half of their memory limit to the heap, since they use as much beside it, and

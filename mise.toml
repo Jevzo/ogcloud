@@ -35,7 +35,7 @@ kubernetes = "1.37.0"
 # Each ecosystem has its own check, fmt, build and test tasks; `check` aggregates them through `depends`.
 [tasks.check]
 description = "Run every quality gate: lint, format check, tests, secret scan"
-depends = ["check:secrets", "check:jvm", "check:go", "check:ts", "check:desktop", "check:chart", "check:shell", "check:duplication", "check:text", "check:proto", "check:terraform", "check:generated", "check:vulns", "check:actions", "check:commits"]
+depends = ["check:secrets", "check:jvm", "check:go", "check:licences", "check:ts", "check:desktop", "check:chart", "check:shell", "check:duplication", "check:text", "check:proto", "check:terraform", "check:generated", "check:vulns", "check:actions", "check:commits"]
 
 [tasks."check:secrets"]
 description = "Scan the working tree and git history for committed secrets"
@@ -116,6 +116,16 @@ build -tags contracttest -o "../$out/linux-$arch/gateway-contracttest" ./cmd/gat
 build -o "../$out/linux-$arch/notices" ./pkg/cmd/notices
 images/notices.sh "$out" "$arch"
 cp LICENSE "$out/LICENSE"
+"""
+
+# The images' build does the same, but only after a merge.
+[tasks."check:licences"]
+description = "Check that OgCloud may hand out all software of others in its platform images, and has its texts (D-0360)"
+shell = "bash -c"
+run = """
+set -euo pipefail
+./gradlew writeLicenses
+images/notices.sh build/licences "$(go env GOARCH)"
 """
 
 [tasks."images:build"]
