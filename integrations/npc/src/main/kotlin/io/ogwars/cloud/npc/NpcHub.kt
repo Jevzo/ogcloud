@@ -4,8 +4,10 @@ import io.ogwars.cloud.contracts.events.v1.ServerState
 import io.ogwars.cloud.node.core.query.NodeQueries
 import io.ogwars.cloud.node.core.runtime.NodePod
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
+import io.ogwars.cloud.node.core.sdk.GroupTransfer
 import io.ogwars.cloud.node.core.text.StoredTexts
-import io.ogwars.cloud.sdk.RoutingStrategy
+import io.ogwars.cloud.node.core.world.Position
+import io.ogwars.cloud.node.core.world.toPosition
 import io.ogwars.cloud.text.Placeholders
 import io.ogwars.cloud.text.RichText
 import io.ogwars.cloud.text.toPlain
@@ -23,18 +25,8 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
-import io.ogwars.cloud.contracts.events.v1.RoutingStrategy as ProtoRoutingStrategy
 import io.ogwars.cloud.contracts.node.v1.Npc as ManagedNpc
 import io.ogwars.cloud.contracts.node.v1.NpcAction as ManagedAction
-
-/** Moves a player into a group, as the SDK's transfers do. */
-fun interface GroupTransfer {
-    fun transfer(
-        player: UUID,
-        groupId: String,
-        strategy: RoutingStrategy?,
-    )
-}
 
 /**
  * Every NPC on this server (D-0136): the group's managed NPCs and plugins' runtime NPCs, shown to players near them,
@@ -83,7 +75,7 @@ class NpcHub<C>(
         managed[reference] ?: managed.values.filter { it.npcId.endsWith(reference, ignoreCase = true) }.singleOrNull()
 
     /** The managed NPC [from] looks at, within reach. */
-    fun lookedAt(from: NpcLocation): ManagedNpc? {
+    fun lookedAt(from: Position): ManagedNpc? {
         val yaw = Math.toRadians(from.yaw.toDouble())
         val pitch = Math.toRadians(from.pitch.toDouble())
         val dx = -sin(yaw) * cos(pitch)
@@ -297,14 +289,7 @@ class NpcHub<C>(
         val target = actionGroup(npc.rightClick) ?: actionGroup(npc.leftClick)
         return NpcSpec(
             MANAGED + npc.npcId,
-            NpcLocation(
-                npc.location.world,
-                npc.location.x,
-                npc.location.y,
-                npc.location.z,
-                npc.location.yaw,
-                npc.location.pitch,
-            ),
+            npc.location.toPosition(),
             npc.title,
             npc.subtitle,
             npc.skinTexture.takeIf(String::isNotEmpty)?.let { NpcSkin(it, npc.skinSignature) },
@@ -322,28 +307,15 @@ class NpcHub<C>(
         action: ManagedAction,
     ) {
         if (!action.hasTransfer()) return
-        transfers.transfer(player, action.transfer.groupId, action.transfer.routingStrategy.toSdk())
+        transfers.transfer(player, action.transfer.groupId, action.transfer.routingStrategy)
     }
-
-    /** Null leaves the choice to the network, also for a strategy this version does not know. */
-    private fun ProtoRoutingStrategy.toSdk(): RoutingStrategy? =
-        when (this) {
-            ProtoRoutingStrategy.ROUTING_STRATEGY_LEAST_FILLED -> RoutingStrategy.LEAST_FILLED
-            ProtoRoutingStrategy.ROUTING_STRATEGY_MOST_FILLED -> RoutingStrategy.MOST_FILLED
-            ProtoRoutingStrategy.ROUTING_STRATEGY_BALANCED -> RoutingStrategy.BALANCED
-            ProtoRoutingStrategy.ROUTING_STRATEGY_ROUND_ROBIN -> RoutingStrategy.ROUND_ROBIN
-            ProtoRoutingStrategy.ROUTING_STRATEGY_UNSPECIFIED, ProtoRoutingStrategy.UNRECOGNIZED -> null
-        }
 
     private fun actionGroup(action: ManagedAction): String? = action.takeIf { it.hasTransfer() }?.transfer?.groupId
 
     private fun reach(
-        from: NpcLocation,
+        from: Position,
         npc: ManagedNpc,
-    ): Boolean {
-        val at = NpcLocation(npc.location.world, npc.location.x, npc.location.y, npc.location.z)
-        return at.distanceSquared(from) <= LOOK_REACH * LOOK_REACH
-    }
+    ): Boolean = npc.location.toPosition().distanceSquared(from) <= LOOK_REACH * LOOK_REACH
 
     companion object {
         /** Ids of managed NPCs carry this prefix, so runtime NPCs cannot take them. */
@@ -370,8 +342,8 @@ class NpcHub<C>(
 
         /** Yaw and pitch that make an NPC at [from] look at the eyes of a player at [to]. */
         fun facing(
-            from: NpcLocation,
-            to: NpcLocation,
+            from: Position,
+            to: Position,
         ): Pair<Float, Float> {
             val dx = to.x - from.x
             val dy = to.y - from.y
@@ -392,7 +364,7 @@ fun <C> NodePod.npcHub(
         packets,
         connection.queries,
         identity.groupId,
-        { player, group, strategy -> runtime().api.transferPlayerToGroup(player, group, strategy) },
+        GroupTransfer.through(runtime),
         scheduler,
         Clock.systemUTC(),
         texts,

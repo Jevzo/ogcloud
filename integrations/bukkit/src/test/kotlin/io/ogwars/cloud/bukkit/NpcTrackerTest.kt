@@ -1,7 +1,7 @@
 package io.ogwars.cloud.bukkit
 
+import io.ogwars.cloud.node.core.world.Position
 import io.ogwars.cloud.npc.NpcHub
-import io.ogwars.cloud.npc.NpcLocation
 import com.github.retrooper.packetevents.protocol.player.User
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
@@ -37,7 +37,7 @@ class NpcTrackerTest {
             hub.moved(
                 match {
                     it.uuid == steve.uniqueId &&
-                        it.location == NpcLocation(world.name, 3.0, 64.0, 4.0, 90f, 0f) &&
+                        it.location == Position(world.name, 3.0, 64.0, 4.0, 90f, 0f) &&
                         it.connection == user
                 },
             )
@@ -51,7 +51,7 @@ class NpcTrackerTest {
 
         steve.teleport(Location(world, 200.0, 80.0, -7.0, 0f, 0f))
 
-        verify { hub.moved(match { it.location == NpcLocation(world.name, 200.0, 80.0, -7.0, 0f, 0f) }) }
+        verify { hub.moved(match { it.location == Position(world.name, 200.0, 80.0, -7.0, 0f, 0f) }) }
     }
 
     @Test
@@ -63,14 +63,14 @@ class NpcTrackerTest {
         steve.teleport(Location(world, 200.0, 80.0, -7.0, 0f, 0f))
         repeat(2) { line.watch(steve) }
 
-        verify(exactly = 1) { hub.moved(match { it.location == NpcLocation(world.name, 200.0, 80.0, -7.0, 0f, 0f) }) }
+        verify(exactly = 1) { hub.moved(match { it.location == Position(world.name, 200.0, 80.0, -7.0, 0f, 0f) }) }
         verify(exactly = 2) { hub.moved(any()) }
     }
 
     @Test
     fun `admins are placed and moved through the line`() {
-        tracker.teleport(steve.uniqueId, NpcLocation(world.name, 10.0, 70.0, -2.0, 45f, 10f))
+        tracker.teleport(steve.uniqueId, Position(world.name, 10.0, 70.0, -2.0, 45f, 10f))
 
-        tracker.location(steve.uniqueId) shouldBe NpcLocation(world.name, 10.0, 70.0, -2.0, 45f, 10f)
+        tracker.position(steve.uniqueId) shouldBe Position(world.name, 10.0, 70.0, -2.0, 45f, 10f)
     }
 }

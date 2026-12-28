@@ -1,8 +1,8 @@
 package io.ogwars.cloud.bukkit
 
+import io.ogwars.cloud.node.core.world.PlayerPlaces
+import io.ogwars.cloud.node.core.world.Position
 import io.ogwars.cloud.npc.NpcHub
-import io.ogwars.cloud.npc.NpcLocation
-import io.ogwars.cloud.npc.NpcPlaces
 import io.ogwars.cloud.npc.NpcViewer
 import com.github.retrooper.packetevents.PacketEvents
 import com.github.retrooper.packetevents.protocol.player.User
@@ -29,14 +29,14 @@ class NpcTracker(
     // PacketEvents knows a player once their connection is set up; until then there is nobody to send to.
     private val userOf: (Player) -> User? = { PacketEvents.getAPI().playerManager.getUser(it) },
 ) : Listener,
-    NpcPlaces {
-    private val seen = ConcurrentHashMap<UUID, NpcLocation>()
+    PlayerPlaces {
+    private val seen = ConcurrentHashMap<UUID, Position>()
 
     /** Follows the players whose moves no event reports, like those who ride. */
     fun start() =
         line.watchPlayers { player ->
             val at = player.location
-            if (seen[player.uniqueId] != at.toNpcLocation()) show(player, at)
+            if (seen[player.uniqueId] != at.toPosition()) show(player, at)
         }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -61,15 +61,15 @@ class NpcTracker(
         hub.left(event.player.uniqueId)
     }
 
-    override fun location(player: UUID): NpcLocation? = server.getPlayer(player)?.location?.toNpcLocation()
+    override fun position(player: UUID): Position? = server.getPlayer(player)?.location?.toPosition()
 
     override fun teleport(
         player: UUID,
-        location: NpcLocation,
+        to: Position,
     ): Boolean {
         val online = server.getPlayer(player) ?: return false
-        val world = server.getWorld(location.world) ?: return false
-        line.teleport(online, Location(world, location.x, location.y, location.z, location.yaw, location.pitch))
+        val world = server.getWorld(to.world) ?: return false
+        line.teleport(online, Location(world, to.x, to.y, to.z, to.yaw, to.pitch))
         return true
     }
 
@@ -78,10 +78,10 @@ class NpcTracker(
         at: Location,
     ) {
         val user = userOf(player) ?: return
-        val location = at.toNpcLocation()
+        val location = at.toPosition()
         seen[player.uniqueId] = location
         hub.moved(NpcViewer(player.uniqueId, location, user))
     }
 
-    private fun Location.toNpcLocation() = NpcLocation(world.name, x, y, z, yaw, pitch)
+    private fun Location.toPosition() = Position(world.name, x, y, z, yaw, pitch)
 }

@@ -1,8 +1,8 @@
 package io.ogwars.cloud.vanilla
 
+import io.ogwars.cloud.node.core.world.PlayerPlaces
+import io.ogwars.cloud.node.core.world.Position
 import io.ogwars.cloud.npc.NpcHub
-import io.ogwars.cloud.npc.NpcLocation
-import io.ogwars.cloud.npc.NpcPlaces
 import io.ogwars.cloud.npc.NpcViewer
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.ResourceKey
@@ -18,15 +18,15 @@ class VanillaNpcTracker(
     private val server: MinecraftServer,
     private val players: OnlinePlayers,
     private val hub: NpcHub<ServerPlayer>,
-) : NpcPlaces {
-    private val seen = HashMap<UUID, NpcLocation>()
+) : PlayerPlaces {
+    private val seen = HashMap<UUID, Position>()
 
     fun joined(player: ServerPlayer) = show(player)
 
     /** The new player object after a respawn, whose client dropped every NPC. */
     fun respawned(player: ServerPlayer) {
-        seen[player.uuid] = player.npcLocation()
-        hub.reset(NpcViewer(player.uuid, player.npcLocation(), player))
+        seen[player.uuid] = player.standing()
+        hub.reset(NpcViewer(player.uuid, player.standing(), player))
     }
 
     fun left(player: ServerPlayer) {
@@ -35,35 +35,35 @@ class VanillaNpcTracker(
     }
 
     /** Once a tick: everyone who moved or turned since the last one. */
-    fun tick() = players.online().forEach { if (seen[it.uuid] != it.npcLocation()) show(it) }
+    fun tick() = players.online().forEach { if (seen[it.uuid] != it.standing()) show(it) }
 
-    override fun location(player: UUID): NpcLocation? = players[player]?.npcLocation()
+    override fun position(player: UUID): Position? = players[player]?.standing()
 
     override fun teleport(
         player: UUID,
-        location: NpcLocation,
+        to: Position,
     ): Boolean {
         val online = players[player] ?: return false
-        val dimension = WorldNames.dimension(location.world) ?: return false
+        val dimension = WorldNames.dimension(to.world) ?: return false
         val level = server.getLevel(ResourceKey.create(Registries.DIMENSION, dimension)) ?: return false
         return online.teleportTo(
             level,
-            location.x,
-            location.y,
-            location.z,
+            to.x,
+            to.y,
+            to.z,
             emptySet(),
-            location.yaw,
-            location.pitch,
+            to.yaw,
+            to.pitch,
             true,
         )
     }
 
     private fun show(player: ServerPlayer) {
-        val at = player.npcLocation()
+        val at = player.standing()
         seen[player.uuid] = at
         hub.moved(NpcViewer(player.uuid, at, player))
     }
 
-    private fun ServerPlayer.npcLocation() =
-        NpcLocation(WorldNames.name(level().dimension().identifier()), x, y, z, yRot, xRot)
+    private fun ServerPlayer.standing() =
+        Position(WorldNames.name(level().dimension().identifier()), x, y, z, yRot, xRot)
 }
