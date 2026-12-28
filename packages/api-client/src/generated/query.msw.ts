@@ -1489,6 +1489,16 @@ export const getCaseReleaseMockHandler = (overrideResponse?: CaseView | ((info: 
   }, options)
 }
 
+export const getCaseJoinMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/api/v1/cases/:id/join', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 202
+      })
+  }, options)
+}
+
 export const getCaseCommentMockHandler = (overrideResponse?: CaseCommentView | ((info: Parameters<HttpResponseResolver<{ id: string }, CreateCaseCommentRequest>>[0]) => Promise<CaseCommentView> | CaseCommentView), options?: RequestHandlerOptions) => {
   return http.post<{ id: string }, CreateCaseCommentRequest>('*/api/v1/cases/:id/comments', async (info: Parameters<HttpResponseResolver<{ id: string }, CreateCaseCommentRequest>>[0]) => {
 
@@ -2061,6 +2071,7 @@ export const getOgCloudAPIMock = () => [
   getCommandRunMockHandler(),
   getCaseTakeMockHandler(),
   getCaseReleaseMockHandler(),
+  getCaseJoinMockHandler(),
   getCaseCommentMockHandler(),
   getCaseCloseMockHandler(),
   getCaseAssignMockHandler(),

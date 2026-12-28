@@ -35,6 +35,10 @@ func silencing() *nodev1.AdminRequest {
 	return &nodev1.AdminRequest{Change: &nodev1.AdminRequest_ReportNotices{ReportNotices: &nodev1.ReportNotices{Shown: false}}}
 }
 
+func hidingThemselves() *nodev1.AdminRequest {
+	return &nodev1.AdminRequest{Change: &nodev1.AdminRequest_Hiding{Hiding: &nodev1.HidingChange{Hidden: true}}}
+}
+
 func take(number uint64) *nodev1.CaseCommand {
 	return &nodev1.CaseCommand{Number: number, Command: &nodev1.CaseCommand_Take{Take: true}}
 }
@@ -95,6 +99,29 @@ func TestAReportThatKafkaKeepsWaitingHoldsNothingUp(t *testing.T) {
 	close(h.published.holdsReports)
 	if got := adminResult(t, proxy, "waits").GetError(); got != "" {
 		t.Errorf("the report: %q", got)
+	}
+}
+
+func TestHidingAndJoiningNeedARightOfTheirOwn(t *testing.T) {
+	joining := working(&nodev1.CaseCommand{Number: 12, Command: &nodev1.CaseCommand_Join{Join: true}})
+	for name, c := range map[string]struct {
+		held                []string
+		wantHide, wantJoins string
+	}{
+		"both":         {[]string{permissionnodes.ModReports, permissionnodes.ModVanish}, "", ""},
+		"only cases":   {[]string{permissionnodes.ModReports}, errNotPermitted.Error(), errNotPermitted.Error()},
+		"only to hide": {[]string{permissionnodes.ModVanish}, "", errNotPermitted.Error()},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, proxy := moderating(t, c.held...)
+
+			if got := h.ask(t, proxy, "hide", hidingThemselves()); got != c.wantHide {
+				t.Errorf("hiding: error %q, want %q", got, c.wantHide)
+			}
+			if got := h.ask(t, proxy, "join", joining); got != c.wantJoins {
+				t.Errorf("joining: error %q, want %q", got, c.wantJoins)
+			}
+		})
 	}
 }
 

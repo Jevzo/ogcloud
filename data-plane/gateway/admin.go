@@ -135,6 +135,8 @@ func adminChangeOf(request *nodev1.AdminRequest) (adminChange, bool) {
 		return caseCommand(requested.CaseCommand)
 	case *nodev1.AdminRequest_ReportNotices:
 		return reportNotices(request.GetActingPlayerUuid(), requested.ReportNotices)
+	case *nodev1.AdminRequest_Hiding:
+		return hiding(request.GetActingPlayerUuid(), requested.Hiding)
 	default:
 		return adminChange{}, false
 	}

@@ -1383,6 +1383,17 @@ export const CaseReleaseResponse = zod.unknown()
 
 
 /**
+ * Takes the caller's linked Minecraft account, which has to be on the network and needs the rank permission `ogcloud.mod.vanish`, to the player's server and beside them. Only the team sees it from then on, until it shows itself again with `/ogcloud vanish`.
+ * @summary Join the player a case is about
+ */
+export const CaseJoinParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CaseJoinResponse = zod.void()
+
+
+/**
  * Only the team reads it.
  * @summary Write a comment on a case
  */

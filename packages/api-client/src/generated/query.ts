@@ -9550,6 +9550,99 @@ export const useCaseRelease = <TError = unknown,
       return useMutation(useCaseReleaseMutationOptions(options), queryClient);
     }
 
+export type caseJoinResponse202 = {
+  data: void
+  status: 202
+}
+
+export type caseJoinResponseSuccess = (caseJoinResponse202) & {
+  headers: Headers;
+};
+;
+
+export type caseJoinResponse = (caseJoinResponseSuccess)
+
+export const getCaseJoinUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/join`
+}
+
+/**
+ * Takes the caller's linked Minecraft account, which has to be on the network and needs the rank permission `ogcloud.mod.vanish`, to the player's server and beside them. Only the team sees it from then on, until it shows itself again with `/ogcloud vanish`.
+ * @summary Join the player a case is about
+ */
+export const useCaseJoinHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseJoinResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getCaseJoinUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getCaseJoinMutationKey = () => ['caseJoin'] as const;
+
+export const useCaseJoinMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseJoinHook>>>, TError,CaseJoinMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseJoinHook>>>, TError,CaseJoinMutationVariables, TContext> => {
+
+const mutationKey = getCaseJoinMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const caseJoin =  useCaseJoinHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useCaseJoinHook>>>, CaseJoinMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  caseJoin(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CaseJoinMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCaseJoinHook>>>>
+
+    export type CaseJoinMutationError = unknown
+    export type CaseJoinMutationVariables = {id: string}
+
+    /**
+ * Takes the caller's linked Minecraft account, which has to be on the network and needs the rank permission `ogcloud.mod.vanish`, to the player's server and beside them. Only the team sees it from then on, until it shows itself again with `/ogcloud vanish`.
+ * @summary Join the player a case is about
+ */
+export const useCaseJoin = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseJoinHook>>>, TError,CaseJoinMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useCaseJoinHook>>>,
+        TError,
+        CaseJoinMutationVariables,
+        TContext
+      > => {
+      return useMutation(useCaseJoinMutationOptions(options), queryClient);
+    }
+
 export type caseCommentResponse201 = {
   data: CaseCommentView
   status: 201

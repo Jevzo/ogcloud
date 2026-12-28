@@ -87,6 +87,15 @@ func recipients(got map[string][]*nodev1.SessionResponse) []string {
 	return names
 }
 
+// beside takes the player beside another one, hidden.
+func beside(serverID string) *eventsv1.TransferRequested {
+	return &eventsv1.TransferRequested{
+		Subject:       &eventsv1.TransferRequested_PlayerUuid{PlayerUuid: playerUUID},
+		Destination:   &eventsv1.TransferRequested_ServerId{ServerId: serverID},
+		HiddenArrival: &eventsv1.HiddenArrival{BesidePlayerUuid: visitorUUID, ProfileVersion: 4},
+	}
+}
+
 func TestEachRecordReachesOnlyTheSessionsThatNeedIt(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -118,6 +127,8 @@ func TestEachRecordReachesOnlyTheSessionsThatNeedIt(t *testing.T) {
 			[]string{"proxy-1", "proxy-2"}},
 		{"player transfer", kafkatopics.PlayerTransfer, &eventsv1.TransferRequested{Subject: &eventsv1.TransferRequested_PlayerUuid{PlayerUuid: playerUUID}},
 			[]string{"proxy-1"}},
+		{"moderator to another server", kafkatopics.PlayerTransfer, beside("bedwars-1"), []string{"proxy-1"}},
+		{"moderator to somebody on their own server", kafkatopics.PlayerTransfer, beside("lobby-1"), []string{"lobby-1"}},
 		{"server transfer", kafkatopics.PlayerTransfer, &eventsv1.TransferRequested{Subject: &eventsv1.TransferRequested_FromServerId{FromServerId: "lobby-1"}},
 			[]string{"proxy-1", "proxy-2"}},
 		// The player's session names proxy-1, where they logged in again.

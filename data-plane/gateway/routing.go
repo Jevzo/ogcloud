@@ -128,22 +128,35 @@ func (r *Router) transfer(ctx context.Context, transfer *eventsv1.TransferReques
 	var targets []*Session
 	switch subject := transfer.GetSubject().(type) {
 	case *eventsv1.TransferRequested_PlayerUuid:
-		proxy, err := r.playersProxy(ctx, subject.PlayerUuid)
+		mover, err := r.mover(ctx, subject.PlayerUuid, transfer)
 		if err != nil {
 			return err
 		}
-		targets = proxy
+		targets = mover
 	case *eventsv1.TransferRequested_FromServerId:
 		targets = r.Sessions.Select(isProxy)
 	case *eventsv1.TransferRequested_ReplacedLogin:
-		if proxy, ok := r.Sessions.Get(subject.ReplacedLogin.GetProxyId(), eventsv1.NodeType_NODE_TYPE_PROXY); ok {
-			targets = []*Session{proxy}
-		}
+		targets = r.node(subject.ReplacedLogin.GetProxyId(), eventsv1.NodeType_NODE_TYPE_PROXY)
 	default:
 		return fmt.Errorf("transfer without a subject: %w", errUnroutable)
 	}
 	r.deliver(targets, deliveryTransfer, func(d *nodev1.Delivery) { d.Action = &nodev1.Delivery_Transfer{Transfer: transfer} })
 	return nil
+}
+
+// mover is whoever carries a player's transfer out: their proxy, but the server for a moderator who is there already and
+// is to stand beside somebody (D-0363).
+func (r *Router) mover(ctx context.Context, playerUUID string, transfer *eventsv1.TransferRequested) ([]*Session, error) {
+	if transfer.GetHiddenArrival() != nil {
+		player, err := r.State.Session(ctx, playerUUID)
+		if err != nil {
+			return nil, fmt.Errorf("session of %s: %w", playerUUID, err)
+		}
+		if player.GetServerId() == transfer.GetServerId() {
+			return r.node(player.GetServerId(), eventsv1.NodeType_NODE_TYPE_BACKEND), nil
+		}
+	}
+	return r.playersProxy(ctx, playerUUID)
 }
 
 func (r *Router) linkCode(ctx context.Context, code *eventsv1.LinkCodeIssued) error {
@@ -202,14 +215,16 @@ func (r *Router) playersProxy(ctx context.Context, playerUUID string) ([]*Sessio
 	if err != nil {
 		return nil, fmt.Errorf("session of %s: %w", playerUUID, err)
 	}
-	if player == nil {
-		return nil, nil
-	}
-	proxy, ok := r.Sessions.Get(player.GetProxyId(), eventsv1.NodeType_NODE_TYPE_PROXY)
+	return r.node(player.GetProxyId(), eventsv1.NodeType_NODE_TYPE_PROXY), nil
+}
+
+// node is a node's session as the only target, or none when this replica does not hold it.
+func (r *Router) node(serverID string, nodeType eventsv1.NodeType) []*Session {
+	session, ok := r.Sessions.Get(serverID, nodeType)
 	if !ok {
-		return nil, nil
+		return nil
 	}
-	return []*Session{proxy}, nil
+	return []*Session{session}
 }
 
 // send queues one shared, read-only message for every target.
