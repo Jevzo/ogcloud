@@ -238,6 +238,15 @@ class PunishmentStoreTest(
         punishments.find(muted.id)?.reason shouldBe "Insulted erased-2, not Steven"
     }
 
+    @Test
+    fun `a template's name stays when somebody is erased who was called the same`() {
+        val muted = byTemplate()
+
+        pseudonyms.pseudonymise(UUID.randomUUID().toString(), "erased-3", setOf(flood.name)) shouldBe 0
+
+        punishments.find(muted.id)?.reason shouldBe flood.name
+    }
+
     private fun list(filter: PunishmentFilter) = punishments.list(filter, NOW, before = null, limit = 10)
 
     private fun due(at: Instant): Int = retention.deleteOlderThan(RetentionKind.ERASED_PUNISHMENT, at, limit = 10)

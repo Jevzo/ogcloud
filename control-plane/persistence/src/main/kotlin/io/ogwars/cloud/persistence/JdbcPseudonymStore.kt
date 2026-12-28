@@ -82,13 +82,13 @@ class JdbcPseudonymStore(
                     .update()
             }
 
-    /** What moderators wrote themselves stays with other players' punishments, so it must not name this one. */
+    /** Words of their own that moderators gave other players (no template, so no step) must not name this one. */
     private fun replaceInReasons(
         person: Mentions,
         pseudonym: String,
     ): Int =
         jdbc
-            .sql("select id, reason from punishments where $REASON_HOLDS_A_TERM")
+            .sql("select id, reason from punishments where step is null and $REASON_HOLDS_A_TERM")
             .param("terms", person.terms)
             .query { rs, _ -> rs.uuid("id") to mapOf(REASON to rs.getString("reason")) }
             .list()
