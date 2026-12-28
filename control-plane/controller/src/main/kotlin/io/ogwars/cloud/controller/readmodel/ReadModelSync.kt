@@ -10,6 +10,7 @@ import io.ogwars.cloud.domain.store.NetworkSettingsStore
 import io.ogwars.cloud.domain.store.NpcStore
 import io.ogwars.cloud.domain.store.PermissionGroupStore
 import io.ogwars.cloud.domain.store.PortalStore
+import io.ogwars.cloud.domain.store.PunishmentTemplateStore
 import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.store.ReadModelStore
 import io.ogwars.cloud.domain.store.SessionStore
@@ -33,6 +34,7 @@ class ReadModelSync(
     private val permissionGroups: PermissionGroupStore,
     private val npcs: NpcStore,
     private val portals: PortalStore,
+    private val punishmentTemplates: PunishmentTemplateStore,
     private val readModels: ReadModelStore,
     private val broadcasts: NodeBroadcasts,
     private val permissions: PlayerPermissions,
@@ -156,8 +158,8 @@ class ReadModelSync(
     }
 
     /**
-     * Rebuilds the config read models (groups, active templates, NPCs, portals, network, permission groups) and the online
-     * players' ranks, and broadcasts what differs, e.g. after a lost announcement or a Valkey failover.
+     * Rebuilds the config read models (groups, active templates, NPCs, portals, network, permission groups, punishment
+     * templates) and the online players' ranks, and broadcasts what differs, e.g. after a lost announcement or a Valkey failover.
      */
     fun resyncAll() {
         val active = groups.findAll().map { it.value.id }
@@ -182,8 +184,15 @@ class ReadModelSync(
                 )
         ).forEach { permissionGroup(it, resync = true) }
         permissionGroupList()
+        punishmentTemplates()
         sessions.allOnline().forEach(permissions::resync)
     }
+
+    /** The templates for the gateway's checks and the in-game list; only queried, so never broadcast. */
+    fun punishmentTemplates() =
+        writeList(ReadModelKind.PUNISHMENT_TEMPLATE_LIST) {
+            ReadModelMessages.punishmentTemplates(punishmentTemplates.findAll().map { it.value })
+        }
 
     /** Every group for the gateway's ListGroups (D-0132); only queried, so never broadcast. */
     private fun groupList() =

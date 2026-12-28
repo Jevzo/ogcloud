@@ -80,12 +80,17 @@ class CleanupLoopTest {
 
         records.deletes shouldContainExactly
             listOf(RetentionKind.AUDIT_LOG to 1000, RetentionKind.AUDIT_LOG to 1000, RetentionKind.AUDIT_LOG to 500) +
-            listOf(RetentionKind.SCALING_LOG to 1, RetentionKind.FINISHED_JOB to 1)
+            listOf(
+                RetentionKind.SCALING_LOG,
+                RetentionKind.FINISHED_JOB,
+                RetentionKind.ERASED_PUNISHMENT,
+            ).map { it to 1 }
         records.cutoffs.mapValues { Duration.between(it.value, f.clock.instant()).toDays() } shouldBe
             mapOf(
                 RetentionKind.AUDIT_LOG to 90L,
                 RetentionKind.SCALING_LOG to 30L,
                 RetentionKind.FINISHED_JOB to 30L,
+                RetentionKind.ERASED_PUNISHMENT to 0L,
             )
     }
 

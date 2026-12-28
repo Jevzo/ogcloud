@@ -1,5 +1,6 @@
 package io.ogwars.cloud.controller.readmodel
 
+import io.ogwars.cloud.domain.network.moderationSettings
 import io.ogwars.cloud.domain.network.networkSettings
 import io.ogwars.cloud.domain.store.Revisioned
 import io.kotest.matchers.shouldBe
@@ -30,6 +31,17 @@ class ReadModelMessagesTest {
         texts.maintenanceMotdJson shouldBe """{"text":"","extra":[{"text":"Closed","color":"red"}]}"""
         texts.maintenanceMotdLegacy shouldBe "§cClosed"
         texts.maintenanceVersionNameLegacy shouldBe "§4Maintenance"
+    }
+
+    @Test
+    fun `nodes learn how to tell punished players`() {
+        val punishments =
+            ReadModelMessages.networkSettings(Revisioned(networkSettings(), 3)) { _, _, _ -> }.punishments
+
+        punishments.banMessage shouldBe moderationSettings().banMessage
+        punishments.timeZone shouldBe "Europe/Vienna"
+        punishments.datePattern shouldBe "dd.MM.yyyy HH:mm"
+        punishments.mutedCommandsList shouldBe listOf("r")
     }
 
     @Test

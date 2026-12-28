@@ -47,6 +47,10 @@ class ConfigChangedHandler(
                 sync.portals(event.subjectId.toGroupId())
             }
 
+            ChangeCase.PUNISHMENT_TEMPLATE -> {
+                sync.punishmentTemplates()
+            }
+
             // During an upgrade the other release may announce a change this one no longer has.
             ChangeCase.CHANGE_NOT_SET, null -> {
                 log.info(

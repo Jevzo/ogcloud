@@ -4,6 +4,8 @@ import io.ogwars.cloud.controller.TestValkey
 import io.ogwars.cloud.controller.health.OPEN_SCHEMA_GATE
 import io.ogwars.cloud.controller.lifecycle.LifecycleFixture
 import io.ogwars.cloud.controller.login.LoginResolver
+import io.ogwars.cloud.controller.punishment.InMemoryPunishmentStore
+import io.ogwars.cloud.controller.punishment.InMemoryPunishmentTemplateStore
 import io.ogwars.cloud.controller.readmodel.InMemoryNpcStore
 import io.ogwars.cloud.controller.readmodel.InMemoryPermissionGroupStore
 import io.ogwars.cloud.controller.readmodel.InMemoryPlayerStore
@@ -68,9 +70,11 @@ class ControllerConsumersTest {
         val sessions = ValkeySessionStore(TestValkey.connection)
         val permissionGroups = InMemoryPermissionGroupStore(permissionGroup("default", isDefault = true))
         val readModels = ValkeyReadModelStore(TestValkey.connection)
+        val players = InMemoryPlayerStore()
+        val punishments = InMemoryPunishmentStore(players)
         return PlayerSnapshotHandler(
             sessions,
-            LoginResolver(InMemoryPlayerStore(), permissionGroups, f.network, sessions, readModels, f.clock),
+            LoginResolver(players, permissionGroups, punishments, f.network, sessions, readModels, f.clock),
         )
     }
 
@@ -79,7 +83,10 @@ class ControllerConsumersTest {
         val sessions = ValkeySessionStore(TestValkey.connection)
         val permissionGroups = InMemoryPermissionGroupStore(permissionGroup("default", isDefault = true))
         val broadcasts = RecordingBroadcasts()
-        val permissions = PlayerPermissions(InMemoryPlayerStore(), permissionGroups, sessions, readModels, broadcasts)
+        val players = InMemoryPlayerStore()
+        val punishments = InMemoryPunishmentStore(players)
+        val permissions =
+            PlayerPermissions(players, permissionGroups, punishments, sessions, readModels, broadcasts, f.clock)
         val sync =
             ReadModelSync(
                 f.groupStore,
@@ -87,6 +94,7 @@ class ControllerConsumersTest {
                 permissionGroups,
                 InMemoryNpcStore(),
                 InMemoryPortalStore(),
+                InMemoryPunishmentTemplateStore(),
                 readModels,
                 broadcasts,
                 permissions,

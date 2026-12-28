@@ -3,10 +3,12 @@ package io.ogwars.cloud.controller.login
 import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.contracts.events.v1.PlayerActivity
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
+import io.ogwars.cloud.contracts.toTimestamp
 import io.ogwars.cloud.controller.TestValkey
 import io.ogwars.cloud.controller.consume.Events
 import io.ogwars.cloud.controller.consume.PlayerActivityHandler
 import io.ogwars.cloud.controller.lifecycle.LifecycleFixture
+import io.ogwars.cloud.controller.punishment.InMemoryPunishmentStore
 import io.ogwars.cloud.controller.readmodel.InMemoryPermissionGroupStore
 import io.ogwars.cloud.controller.readmodel.InMemoryPlayerStore
 import io.ogwars.cloud.controller.readmodel.PlayerPermissions
@@ -14,6 +16,9 @@ import io.ogwars.cloud.controller.readmodel.RecordingBroadcasts
 import io.ogwars.cloud.controller.readmodel.permissionGroup
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.permission.PlayerRank
+import io.ogwars.cloud.domain.punishment.MODERATOR
+import io.ogwars.cloud.domain.punishment.PunishmentKind
+import io.ogwars.cloud.domain.punishment.Sentence
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.store.SessionStore
@@ -27,6 +32,7 @@ import java.util.UUID
 class LoginResolverTest {
     private val f = LifecycleFixture(listOf(group(id = "lobby")))
     private val players = InMemoryPlayerStore()
+    private val punishments = InMemoryPunishmentStore(players)
     private val permissionGroups =
         InMemoryPermissionGroupStore(
             permissionGroup("default", isDefault = true),
@@ -37,7 +43,18 @@ class LoginResolverTest {
         )
     private val sessions = ValkeySessionStore(TestValkey.connection)
     private val readModels = ValkeyReadModelStore(TestValkey.connection)
-    private val resolver = LoginResolver(players, permissionGroups, f.network, sessions, readModels, f.clock)
+    private val resolver =
+        LoginResolver(players, permissionGroups, punishments, f.network, sessions, readModels, f.clock)
+    private val permissions =
+        PlayerPermissions(
+            players,
+            permissionGroups,
+            punishments,
+            sessions,
+            readModels,
+            RecordingBroadcasts(),
+            f.clock,
+        )
     private val activity = PlayerActivityHandler(sessions, f.events)
     private val player = UUID.randomUUID()
     private val proxyA = UUID.randomUUID()
@@ -91,8 +108,65 @@ class LoginResolverTest {
     }
 
     @Test
+    fun `a banned player does not get in, even past maintenance, until the ban is over`() {
+        maintenance(on = true)
+        players.recordSeen(player, "Steve", f.clock.instant(), PlayerRank(player, "staff", null))
+        punish(PunishmentKind.BAN, Duration.ofHours(1))
+        punish(PunishmentKind.BAN, Duration.ofHours(2))
+
+        val refused = resolver.resolve(player, "Steve", proxyA)
+
+        refused.allowed shouldBe false
+        refused.ban.endsAt shouldBe
+            f.clock
+                .instant()
+                .plus(Duration.ofHours(2))
+                .toTimestamp()
+        sessions.get(player) shouldBe null
+        f.clock.advance(Duration.ofHours(2))
+        resolver.resolve(player, "Steve", proxyA).allowed shouldBe true
+    }
+
+    @Test
+    fun `a muted player gets in, and their server knows`() {
+        players.recordSeen(player, "Steve", f.clock.instant(), PlayerRank(player, "default", null))
+        punish(PunishmentKind.MUTE, null)
+
+        val profile = resolver.resolve(player, "Steve", proxyA).profile
+
+        profile.mute.reason shouldBe "Rude"
+        profile.hasBan() shouldBe false
+        PlayerProfile.parseFrom(readModels.get(ReadModelKind.PLAYER_PROFILE, player.toString())) shouldBe profile
+    }
+
+    @Test
+    fun `a ban given while the player logs in is not lost`() {
+        players.recordSeen(player, "Steve", f.clock.instant(), PlayerRank(player, "default", null))
+        val banning =
+            object : SessionStore by sessions {
+                override fun put(session: PlayerSession): PlayerSession? {
+                    punish(PunishmentKind.BAN, null)
+                    permissions.publish(player)
+                    return sessions.put(session)
+                }
+            }
+
+        val result =
+            LoginResolver(players, permissionGroups, punishments, f.network, banning, readModels, f.clock)
+                .resolve(player, "Steve", proxyA)
+
+        result.profile.hasBan() shouldBe true
+    }
+
+    private fun punish(
+        kind: PunishmentKind,
+        duration: Duration?,
+    ) = punishments.add(UUID.randomUUID(), player, MODERATOR, f.clock.instant(), null) {
+        Sentence(kind, "Rude", duration)
+    }
+
+    @Test
     fun `a rank that changes while the player logs in counts at once`() {
-        val permissions = PlayerPermissions(players, permissionGroups, sessions, readModels, RecordingBroadcasts())
         players.recordSeen(player, "Steve", f.clock.instant(), PlayerRank(player, "default", null))
         val promoting =
             object : SessionStore by sessions {
@@ -104,7 +178,7 @@ class LoginResolverTest {
             }
 
         val result =
-            LoginResolver(players, permissionGroups, f.network, promoting, readModels, f.clock)
+            LoginResolver(players, permissionGroups, punishments, f.network, promoting, readModels, f.clock)
                 .resolve(player, "Steve", proxyA)
 
         result.profile.permissionGroupId shouldBe "staff"

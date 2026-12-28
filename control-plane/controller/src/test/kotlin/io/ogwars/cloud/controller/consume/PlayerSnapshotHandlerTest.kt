@@ -7,6 +7,7 @@ import io.ogwars.cloud.contracts.toTimestamp
 import io.ogwars.cloud.controller.TestValkey
 import io.ogwars.cloud.controller.lifecycle.LifecycleFixture
 import io.ogwars.cloud.controller.login.LoginResolver
+import io.ogwars.cloud.controller.punishment.InMemoryPunishmentStore
 import io.ogwars.cloud.controller.readmodel.InMemoryPermissionGroupStore
 import io.ogwars.cloud.controller.readmodel.InMemoryPlayerStore
 import io.ogwars.cloud.controller.readmodel.permissionGroup
@@ -26,10 +27,12 @@ import java.util.UUID
 class PlayerSnapshotHandlerTest {
     private val f = LifecycleFixture(listOf(group(id = "lobby")))
     private val sessions = ValkeySessionStore(TestValkey.connection)
+    private val players = InMemoryPlayerStore()
     private val logins =
         LoginResolver(
-            InMemoryPlayerStore(),
+            players,
             InMemoryPermissionGroupStore(permissionGroup("default", isDefault = true)),
+            InMemoryPunishmentStore(players),
             f.network,
             sessions,
             ValkeyReadModelStore(TestValkey.connection),

@@ -10,10 +10,13 @@ import io.ogwars.cloud.contracts.node.v1.ListGroupsResponse
 import io.ogwars.cloud.contracts.node.v1.ListNpcsResponse
 import io.ogwars.cloud.contracts.node.v1.ListPermissionGroupsResponse
 import io.ogwars.cloud.contracts.node.v1.ListPortalsResponse
+import io.ogwars.cloud.contracts.node.v1.ListPunishmentTemplatesResponse
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.controller.TestValkey
 import io.ogwars.cloud.controller.lifecycle.LifecycleFixture
+import io.ogwars.cloud.controller.punishment.InMemoryPunishmentStore
+import io.ogwars.cloud.controller.punishment.InMemoryPunishmentTemplateStore
 import io.ogwars.cloud.controller.readmodel.InMemoryNpcStore
 import io.ogwars.cloud.controller.readmodel.InMemoryPermissionGroupStore
 import io.ogwars.cloud.controller.readmodel.InMemoryPlayerStore
@@ -34,6 +37,10 @@ import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.portal.Portal
 import io.ogwars.cloud.domain.portal.PortalPlace
 import io.ogwars.cloud.domain.portal.PortalTarget
+import io.ogwars.cloud.domain.punishment.MODERATOR
+import io.ogwars.cloud.domain.punishment.PunishmentKind
+import io.ogwars.cloud.domain.punishment.Sentence
+import io.ogwars.cloud.domain.punishment.punishmentTemplate
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.InMemoryObjectStore
@@ -82,20 +89,11 @@ class ConfigChangedHandlerTest {
             { UUID.randomUUID() },
             f.clock,
         )
-    private val permissions = PlayerPermissions(players, permissionGroups, sessions, readModels, broadcasts)
-    private val sync =
-        ReadModelSync(
-            f.groupStore,
-            f.network,
-            permissionGroups,
-            npcs,
-            portals,
-            readModels,
-            broadcasts,
-            permissions,
-            sessions,
-            templates,
-        )
+    private val punishments = InMemoryPunishmentStore(players)
+    private val punishmentTemplates = InMemoryPunishmentTemplateStore()
+    private val permissions =
+        PlayerPermissions(players, permissionGroups, punishments, sessions, readModels, broadcasts, f.clock)
+    private val sync = syncOf(f.groupStore)
     private val handler = ConfigChangedHandler(sync, permissions)
 
     @Test
@@ -247,9 +245,60 @@ class ConfigChangedHandlerTest {
     }
 
     @Test
+    fun `a mute reaches the proxy and the profile of an online player`() {
+        val online = UUID.randomUUID()
+        players.recordSeen(online, "Alex", f.clock.instant(), PlayerRank(online, "default", null))
+        sessions.put(PlayerSession(online, "Alex", UUID.randomUUID(), null, "default", 0, f.clock.instant()))
+        punishments.add(UUID.randomUUID(), online, MODERATOR, f.clock.instant(), null) {
+            Sentence(PunishmentKind.MUTE, "Spam", null)
+        }
+
+        handler.handle(change(online.toString()) { setPlayerRank(rank(online)) })
+
+        PlayerProfile
+            .parseFrom(readModels.get(ReadModelKind.PLAYER_PROFILE, online.toString()))
+            .mute.reason shouldBe "Spam"
+        broadcasts.sent.map { it.playerPermissions.playerUuid } shouldContainExactly listOf(online.toString())
+    }
+
+    @Test
+    fun `punishment templates are listed for the gateway, after a change and a resync`() {
+        val template = punishmentTemplate()
+        punishmentTemplates.create(template)
+
+        handler.handle(change(template.id.toString()) { setPunishmentTemplate(entity(template.id.toString())) })
+        templateNames() shouldContainExactly listOf("Chat spam")
+        punishmentTemplates.delete(template.id)
+        sync.resyncAll()
+
+        templateNames() shouldBe emptyList()
+    }
+
+    private fun templateNames() =
+        ListPunishmentTemplatesResponse
+            .parseFrom(readModels.get(ReadModelKind.PUNISHMENT_TEMPLATE_LIST, ValkeyKeys.LIST_ID))
+            .templatesList
+            .map { it.name }
+
+    @Test
     fun `a change only another release knows is left alone`() {
         handler.handle(change("network") {})
     }
+
+    private fun syncOf(groups: GroupStore) =
+        ReadModelSync(
+            groups,
+            f.network,
+            permissionGroups,
+            npcs,
+            portals,
+            punishmentTemplates,
+            readModels,
+            broadcasts,
+            permissions,
+            sessions,
+            templates,
+        )
 
     private fun groupList() =
         ListGroupsResponse
@@ -340,19 +389,7 @@ class ConfigChangedHandlerTest {
                 override fun find(id: GroupId) =
                     f.groupStore.find(id).also { readModels.put(ReadModelKind.GROUP, id.value, newer) }
             }
-        val resync =
-            ReadModelSync(
-                racing,
-                f.network,
-                permissionGroups,
-                npcs,
-                portals,
-                readModels,
-                broadcasts,
-                permissions,
-                sessions,
-                templates,
-            )
+        val resync = syncOf(racing)
 
         resync.resyncAll()
 
@@ -376,19 +413,7 @@ class ConfigChangedHandlerTest {
                         handler.handle(change("arena") { setGroup(entity("arena")) })
                     }
             }
-        val other =
-            ReadModelSync(
-                racing,
-                f.network,
-                permissionGroups,
-                npcs,
-                portals,
-                readModels,
-                broadcasts,
-                permissions,
-                sessions,
-                templates,
-            )
+        val other = syncOf(racing)
 
         other.group(GroupId("lobby"))
 
@@ -422,19 +447,7 @@ class ConfigChangedHandlerTest {
                         }
                     }
             }
-        val resync =
-            ReadModelSync(
-                racing,
-                f.network,
-                permissionGroups,
-                npcs,
-                portals,
-                readModels,
-                broadcasts,
-                permissions,
-                sessions,
-                templates,
-            )
+        val resync = syncOf(racing)
 
         resync.resyncAll()
 

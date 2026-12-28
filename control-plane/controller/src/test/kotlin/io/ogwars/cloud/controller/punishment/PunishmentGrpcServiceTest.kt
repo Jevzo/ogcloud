@@ -1,0 +1,55 @@
+package io.ogwars.cloud.controller.punishment
+
+import io.ogwars.cloud.contracts.internal.v1.GetPunishmentsRequest
+import io.ogwars.cloud.contracts.internal.v1.GetPunishmentsResponse
+import io.ogwars.cloud.controller.lifecycle.MutableClock
+import io.ogwars.cloud.controller.readmodel.InMemoryPlayerStore
+import io.ogwars.cloud.domain.permission.PlayerRank
+import io.ogwars.cloud.domain.punishment.MODERATOR
+import io.ogwars.cloud.domain.punishment.PunishmentKind
+import io.ogwars.cloud.domain.punishment.Sentence
+import io.ogwars.cloud.domain.server.T0
+import io.grpc.Status
+import io.grpc.stub.StreamObserver
+import io.kotest.matchers.shouldBe
+import io.mockk.mockk
+import io.mockk.slot
+import io.mockk.verify
+import org.junit.jupiter.api.Test
+import java.util.UUID
+
+class PunishmentGrpcServiceTest {
+    private val players = InMemoryPlayerStore()
+    private val punishments = InMemoryPunishmentStore(players)
+    private val service = PunishmentGrpcService(players, punishments, MutableClock(T0))
+    private val response = mockk<StreamObserver<GetPunishmentsResponse>>(relaxed = true)
+
+    @Test
+    fun `a player's newest punishments come first, under the name they have now`() {
+        val rita = UUID.randomUUID()
+        players.recordSeen(rita, "Rita", T0, PlayerRank(rita, "default", null))
+        (1..25).forEach { time ->
+            punishments.add(UUID.randomUUID(), rita, MODERATOR, T0, null) {
+                Sentence(PunishmentKind.KICK, "Rude $time", null)
+            }
+        }
+
+        service.getPunishments(of("rITA"), response)
+
+        val answer = slot<GetPunishmentsResponse>()
+        verify { response.onNext(capture(answer)) }
+        answer.captured.result.playerName shouldBe "Rita"
+        answer.captured.result.punishmentsList
+            .map { it.reason } shouldBe (25 downTo 6).map { "Rude $it" }
+    }
+
+    @Test
+    fun `nobody has a history who was never here`() {
+        service.getPunishments(of("Rita"), response)
+
+        verify { response.onError(match { Status.fromThrowable(it).code == Status.Code.NOT_FOUND }) }
+    }
+
+    private fun of(name: String): GetPunishmentsRequest =
+        GetPunishmentsRequest.newBuilder().apply { requestBuilder.setPlayerName(name) }.build()
+}
