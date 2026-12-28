@@ -10,7 +10,8 @@
   },
   "actions": {
     "install": "Install it",
-    "discord": "Join the Discord"
+    "discord": "Join the Discord",
+    "demo": "Try the demo"
   },
   "hero": {
     "come": "Servers come and go.",
@@ -172,21 +173,21 @@
   "imprint": {
     "title": "Imprint",
     "pageTitle": "OgCloud: imprint",
-    "lead": "Responsible for ogcloud.dev and docs.ogcloud.dev:",
+    "lead": "Responsible for ogcloud.dev, docs.ogcloud.dev and demo.ogcloud.dev:",
     "country": "Austria",
     "email": "Email",
     "phone": "Phone",
     "phoneOnRequest": "on request by email",
     "purposeTitle": "What these sites are for",
-    "purpose": "Both are about OgCloud, software that runs Minecraft networks: what it does, how to install it and how to use it."
+    "purpose": "All three are about OgCloud, software that runs Minecraft networks: what it does, how to install it and how to use it."
   },
   "privacy": {
     "title": "Privacy",
     "pageTitle": "OgCloud: privacy",
-    "lead": "This is about ogcloud.dev and docs.ogcloud.dev. Neither sets cookies, tracks you, or loads anything from other sites. <imprint>Who is responsible</imprint> for them is in the imprint.",
+    "lead": "This is about ogcloud.dev, docs.ogcloud.dev and demo.ogcloud.dev. None of them sets cookies, tracks you, or loads anything from other sites. <imprint>Who is responsible</imprint> for them is in the imprint.",
     "visit": {
       "title": "When you open a page",
-      "text": "The server that sends you the page sees your internet address, which page you want, when, and with which browser. ogcloud.dev comes from Cloudflare, docs.ogcloud.dev from GitHub, which keeps visitors' addresses in its logs for security. We keep no logs of our own. Both are companies in the United States and certified under the EU-U.S. Data Privacy Framework; how they treat what they see is in the statements of <cloudflare>Cloudflare</cloudflare> and <github>GitHub</github>."
+      "text": "The server that sends you the page sees your internet address, which page you want, when, and with which browser. ogcloud.dev and demo.ogcloud.dev come from Cloudflare, docs.ogcloud.dev from GitHub, which keeps visitors' addresses in its logs for security. We keep no logs of our own. Both are companies in the United States and certified under the EU-U.S. Data Privacy Framework; how they treat what they see is in the statements of <cloudflare>Cloudflare</cloudflare> and <github>GitHub</github>."
     },
     "reason": {
       "title": "Why that is allowed",
@@ -194,7 +195,7 @@
     },
     "browser": {
       "title": "What stays in your browser",
-      "text": "How far you scrolled, until you close the tab, and in the docs whether you chose the light or the dark look. None of it is sent to us."
+      "text": "How far you scrolled, until you close the tab, and in the docs and the demo whether you chose the light or the dark look. The demo also remembers what you opened through its search. What you type or change there is gone once you load it again. None of it is sent to us."
     },
     "mail": {
       "title": "When you write to us",

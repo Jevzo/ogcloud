@@ -58,6 +58,7 @@ const site = (request: typeof fetch) => ({
   hostname: "example.com",
   assets: [page, style],
   headers: "/*\n  X-Frame-Options: DENY\n",
+  missing: "404-page" as const,
   request,
 });
 

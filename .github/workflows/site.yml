@@ -1,0 +1,68 @@
+name: Site
+
+# Builds one of the sites at Cloudflare and, on v2, puts it live (D-0357); landing.yml and demo.yml say when.
+on:
+  workflow_call:
+    inputs:
+      site:
+        description: The site's name in apps/landing/scripts/publish.ts and in the task that checks it
+        type: string
+        required: true
+      url:
+        description: Its address
+        type: string
+        required: true
+      built:
+        description: Where the task leaves the built files
+        type: string
+        required: true
+    # The environment `landing` holds it; declared here, as GitHub hands a called workflow nothing it does not name.
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - run: pnpm install --frozen-lockfile
+      - run: mise run check:${{ inputs.site }}
+      - if: github.ref == 'refs/heads/v2'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.site }}
+          path: ${{ inputs.built }}
+          retention-days: 1
+          if-no-files-found: error
+
+  # Holds the token, so it installs no package: the script needs Node alone. Every site shares the environment `landing`,
+  # which holds that token and takes only v2.
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/v2'
+    runs-on: ubuntu-latest
+    environment:
+      name: landing
+      url: ${{ inputs.url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: node
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.site }}
+          path: ${{ inputs.built }}
+      - run: node apps/landing/scripts/publish.ts ${{ inputs.site }}
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
