@@ -23,6 +23,9 @@ internal fun Instant.toTimestamp(): Timestamp = Timestamp.from(this)
 internal fun ResultSet.moderator(column: String) =
     Moderator(Actor.parse(getString(column)), getString("${column}_name"))
 
+/** `abc%` for a `like … escape '\'`, with the caller's own wildcards taken literally. */
+internal fun likePrefix(prefix: String) = prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
 /** Sorts before every UUID, so an ascending first page starts at the first row. */
 internal val MIN_ID = UUID(0, 0)
 

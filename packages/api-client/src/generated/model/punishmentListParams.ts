@@ -8,6 +8,8 @@ import type { PunishmentListKind } from './punishmentListKind.ts';
 
 export type PunishmentListParams = {
   playerUuid?: string;
+  /** How the player's name begins */
+  name?: string;
   kind?: PunishmentListKind;
   /** `true` for those that still run, `false` for those that are over */
   running?: boolean;

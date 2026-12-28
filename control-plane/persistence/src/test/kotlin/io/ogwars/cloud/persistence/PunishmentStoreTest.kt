@@ -189,6 +189,8 @@ class PunishmentStoreTest(
         list(PunishmentFilter(playerUuid = rita)) shouldContainExactly listOf(muted, over, kicked)
         list(PunishmentFilter(kind = PunishmentKind.BAN)) shouldContainExactly listOf(banned, over)
         list(PunishmentFilter(running = true)) shouldContainExactly listOf(banned, muted)
+        list(PunishmentFilter(namePrefix = "sT")) shouldContainExactly listOf(banned)
+        list(PunishmentFilter(namePrefix = "_t")).shouldBeEmpty()
         list(PunishmentFilter(running = false)) shouldContainExactly listOf(over, kicked)
         list(PunishmentFilter(moderator = alex.actor)) shouldContainExactly listOf(banned, muted, over, kicked)
         list(PunishmentFilter(moderator = alex.actor.copy(id = "somebody else"))).shouldBeEmpty()

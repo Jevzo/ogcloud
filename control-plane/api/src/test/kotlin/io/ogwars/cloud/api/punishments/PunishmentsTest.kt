@@ -267,6 +267,8 @@ class PunishmentsTest(
         shorter.statusCode() shouldBe OK
         oauth.json(shorter)["running"] shouldBe true
         listed("running=true").map { it["id"] } shouldContainExactly listOf(banned)
+        listed("running=true&name=${player.name.uppercase()}").map { it["id"] } shouldContainExactly listOf(banned)
+        listed("name=x${player.name}").shouldBeEmpty()
         listed("running=false").map { it["id"] } shouldContainExactly muted.reversed()
         listed("kind=MUTE").mapNotNull { (it["liftedBy"] as Map<*, *>)["name"] }.toSet() shouldBe setOf(user.username)
         val later = mapOf("endsAt" to end.plusSeconds(60).toString())

@@ -192,6 +192,10 @@ class JdbcPunishmentStore(
             conditions += ":moderator in (p.issued_by, p.lifted_by)"
             params["moderator"] = it.toString()
         }
+        filter.namePrefix?.let {
+            conditions += "lower(pl.name) like :name escape '\\'"
+            params["name"] = likePrefix(it.lowercase())
+        }
         filter.running?.let { conditions += if (it) RUNNING else "not ($RUNNING)" }
         return jdbc
             .sql("$SELECT where ${conditions.joinToString(" and ")} order by p.id desc limit :limit")

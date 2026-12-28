@@ -2177,6 +2177,12 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: name
+        in: query
+        description: How the player's name begins
+        required: false
+        schema:
+          type: string
       - name: kind
         in: query
         required: false

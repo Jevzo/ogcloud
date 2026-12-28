@@ -1423,6 +1423,7 @@ export const RolePermissionsResponse = zod.unknown()
  */
 export const PunishmentListQueryParams = zod.object({
   "playerUuid": zod.uuid().optional(),
+  "name": zod.string().optional().describe('How the player\'s name begins'),
   "kind": zod.enum(['MUTE', 'KICK', 'BAN']).optional(),
   "running": zod.boolean().optional().describe('`true` for those that still run, `false` for those that are over'),
   "cursor": zod.string().optional(),

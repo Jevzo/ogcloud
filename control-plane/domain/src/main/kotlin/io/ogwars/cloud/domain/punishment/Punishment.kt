@@ -86,6 +86,8 @@ data class PunishmentFilter(
     val running: Boolean? = null,
     /** Who gave or lifted them. */
     val moderator: Actor? = null,
+    /** How the names of the punished begin, whatever the case. */
+    val namePrefix: String? = null,
 )
 
 internal fun requireReason(reason: String) {

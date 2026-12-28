@@ -245,13 +245,15 @@ class PunishmentController(
     @GetMapping
     fun list(
         @RequestParam playerUuid: UUID?,
+        @Parameter(description = "How the player's name begins")
+        @RequestParam name: String?,
         @RequestParam kind: PunishmentKind?,
         @Parameter(description = "`true` for those that still run, `false` for those that are over")
         @RequestParam running: Boolean?,
         @RequestParam cursor: String?,
         @RequestParam limit: Int?,
     ): Page<PunishmentView> {
-        val filter = PunishmentFilter(playerUuid, kind, running)
+        val filter = PunishmentFilter(playerUuid, kind, running, namePrefix = name?.takeIf(String::isNotBlank))
         val page = punishments.list(filter, cursor?.let(Cursors::decode), Cursors.limit(limit))
         val now = clock.instant()
         return Page(page.items.map { it.toView(now) }, page.nextCursor)

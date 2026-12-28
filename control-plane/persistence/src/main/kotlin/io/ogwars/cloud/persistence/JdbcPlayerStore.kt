@@ -147,9 +147,6 @@ class JdbcPlayerStore(
             .list()
 
     private companion object {
-        /** `abc%`, with the caller's own wildcards taken literally. */
-        fun likePrefix(prefix: String) = prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-
         val PLAYER =
             RowMapper { rs, _ ->
                 val uuid = rs.uuid("uuid")
