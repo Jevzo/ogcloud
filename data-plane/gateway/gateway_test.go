@@ -153,9 +153,14 @@ type recorder struct {
 	events chan published
 	// Fails every publish to this topic, e.g. to fake a Kafka outage.
 	failing string
+	// Holds every publish of a report back until it is closed, as a Kafka that does not answer.
+	holdsReports chan struct{}
 }
 
 func (r *recorder) Publish(_ context.Context, topic, key string, event proto.Message) error {
+	if change, ok := event.(*internalv1.AdminChangeRequested); ok && change.GetReport() != nil && r.holdsReports != nil {
+		<-r.holdsReports
+	}
 	if topic == r.failing {
 		return errors.New("kafka is down")
 	}

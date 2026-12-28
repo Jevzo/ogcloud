@@ -41,6 +41,10 @@ var (
 	partDownloadRate = tokenbucket.Limits{Burst: 30, PerSecond: 10}
 	// The controller compares each save with everything the group has stored, one after the other for all groups.
 	saveRate = tokenbucket.Limits{Burst: 10, PerSecond: 0.1}
+	// Lines of chat, each of which stays in memory for 15 minutes (D-0365); 500 players write fewer.
+	chatRate = tokenbucket.Limits{Burst: maxChatLines, PerSecond: 100}
+	// Reports of one player, the refused ones too: everybody may send them, and the API looks into each.
+	reportRate = tokenbucket.Limits{Burst: 5, PerSecond: 0.1}
 )
 
 const (
@@ -50,9 +54,9 @@ const (
 	maxMessageBytes = 1 << 20
 )
 
-// nodeLimits count by server id, so a new connection refills nothing.
+// nodeLimits count by server id, so a new connection refills nothing, but reports by player.
 type nodeLimits struct {
-	sessions, messages, queries *tokenbucket.Buckets[string]
+	sessions, messages, queries, chat, reports *tokenbucket.Buckets[string]
 	// Queries with a limit of their own, by method.
 	special map[string]*tokenbucket.Buckets[string]
 }
@@ -63,6 +67,8 @@ func newNodeLimits() nodeLimits {
 		sessions: tokenbucket.NewBuckets[string](sessionRate),
 		messages: tokenbucket.NewBuckets[string](messageRate),
 		queries:  tokenbucket.NewBuckets[string](queryRate),
+		chat:     tokenbucket.NewBuckets[string](chatRate),
+		reports:  tokenbucket.NewBuckets[string](reportRate),
 		special: map[string]*tokenbucket.Buckets[string]{
 			nodev1.GatewayService_ResolveLogin_FullMethodName:       tokenbucket.NewBuckets[string](loginRate),
 			nodev1.GatewayService_GetPlayerProfile_FullMethodName:   ranks,

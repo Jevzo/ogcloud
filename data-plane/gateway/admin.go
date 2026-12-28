@@ -55,6 +55,9 @@ func (s *Service) issueAdminChange(ctx context.Context, session *Session, reques
 	if !ok || request.GetRequestId() == "" || !uuidText.MatchString(player) {
 		return errInvalid
 	}
+	if request.GetReport() != nil && !s.limits.reports.Take(player, s.Now()) {
+		return errRateLimited
+	}
 	if change.template != "" {
 		node, err := s.punishingNode(ctx, change.template)
 		if err != nil {

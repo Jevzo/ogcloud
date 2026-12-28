@@ -1,6 +1,8 @@
 package gateway
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -37,6 +39,10 @@ func take(number uint64) *nodev1.CaseCommand {
 	return &nodev1.CaseCommand{Number: number, Command: &nodev1.CaseCommand_Take{Take: true}}
 }
 
+func said(text string) *nodev1.ChatLine {
+	return &nodev1.ChatLine{ServerId: lobbyUUID, Said: &eventsv1.SaidLine{PlayerUuid: visitorUUID, PlayerName: "Steve", Text: text, SaidAt: timestamppb.Now()}}
+}
+
 func TestAnybodyReportsButOnlyModeratorsWorkOnCases(t *testing.T) {
 	h, proxy := moderating(t)
 	for id, c := range map[string]struct {
@@ -58,6 +64,37 @@ func TestAnybodyReportsButOnlyModeratorsWorkOnCases(t *testing.T) {
 	published := h.settle(t, proxy)
 	if len(published) != 1 || published[0].key != "steve" || published[0].event.(*internalv1.AdminChangeRequested).GetReport().GetReason() != "Cheating" {
 		t.Errorf("published %+v", published)
+	}
+}
+
+func TestOnePlayersReportsAreLimited(t *testing.T) {
+	h, proxy := moderating(t, permissionnodes.ModReports)
+	for i := range int(reportRate.Burst) {
+		if got := h.ask(t, proxy, fmt.Sprint(i), reporting("Steve", "Cheating")); got != "" {
+			t.Fatalf("report %d: %q", i, got)
+		}
+	}
+
+	if got := h.ask(t, proxy, "one too many", reporting("Steve", "Cheating")); got != errRateLimited.Error() {
+		t.Errorf("one report too many: %q", got)
+	}
+	if got := h.ask(t, proxy, "take", working(take(12))); got != "" {
+		t.Errorf("work on a case after it: %q", got)
+	}
+}
+
+func TestAReportThatKafkaKeepsWaitingHoldsNothingUp(t *testing.T) {
+	h, proxy := moderating(t)
+	h.published.holdsReports = make(chan struct{})
+	report := reporting("Steve", "Cheating")
+	report.RequestId, report.ActingPlayerUuid = "waits", adminUUID
+	send(t, proxy, &nodev1.SessionRequest{Message: &nodev1.SessionRequest_AdminRequest{AdminRequest: report}})
+
+	h.settle(t, proxy)
+
+	close(h.published.holdsReports)
+	if got := adminResult(t, proxy, "waits").GetError(); got != "" {
+		t.Errorf("the report: %q", got)
 	}
 }
 
@@ -102,9 +139,10 @@ func TestChatIsPassedOnByServerWithoutWhatMakesNoSense(t *testing.T) {
 	h := start(t, patience)
 	proxy := h.welcomed(t, proxyToken, eventsv1.NodeType_NODE_TYPE_PROXY)
 	line := func(server string, change func(*eventsv1.SaidLine)) *nodev1.ChatLine {
-		said := &eventsv1.SaidLine{PlayerUuid: visitorUUID, PlayerName: "Steve", Text: "Hi", SaidAt: timestamppb.Now()}
-		change(said)
-		return &nodev1.ChatLine{ServerId: server, Said: said}
+		line := said("Hi")
+		line.ServerId = server
+		change(line.GetSaid())
+		return line
 	}
 	asIs := func(*eventsv1.SaidLine) {}
 
@@ -139,12 +177,33 @@ func TestChatIsPassedOnByServerWithoutWhatMakesNoSense(t *testing.T) {
 	}
 }
 
+func TestAProxysChatIsLimited(t *testing.T) {
+	h := start(t, patience)
+	proxy := h.welcomed(t, proxyToken, eventsv1.NodeType_NODE_TYPE_PROXY)
+	lines := slices.Repeat([]*nodev1.ChatLine{said("Hi")}, maxChatLines)
+	for range 2 {
+		send(t, proxy, &nodev1.SessionRequest{Message: &nodev1.SessionRequest_Chat{Chat: &nodev1.ChatLines{Lines: lines}}})
+	}
+
+	published := h.settle(t, proxy)
+
+	if len(published) != 1 || len(published[0].event.(*eventsv1.ChatSaid).GetLines()) != maxChatLines {
+		t.Errorf("passed on %d records", len(published))
+	}
+	if got := testutil.ToFloat64(h.metrics.rejected.WithLabelValues(messageChat, errRateLimited.Error())); got != maxChatLines {
+		t.Errorf("%v lines rejected, want %d", got, maxChatLines)
+	}
+}
+
 func TestOnlyProxiesSendChatAndReadCases(t *testing.T) {
 	h := start(t, patience)
 	lobby := h.welcomed(t, lobbyToken, eventsv1.NodeType_NODE_TYPE_BACKEND)
-	send(t, lobby, &nodev1.SessionRequest{Message: &nodev1.SessionRequest_Chat{Chat: &nodev1.ChatLines{}}})
+	send(t, lobby, &nodev1.SessionRequest{Message: &nodev1.SessionRequest_Chat{Chat: &nodev1.ChatLines{Lines: []*nodev1.ChatLine{said("Hi")}}}})
 	if published := h.settle(t, lobby); len(published) != 0 {
 		t.Errorf("published %+v", published)
+	}
+	if got := testutil.ToFloat64(h.metrics.rejected.WithLabelValues(messageChat, rejectNodeType)); got != 1 {
+		t.Errorf("a backend's chat was rejected %v times, want once", got)
 	}
 
 	cases, err := h.client.ListCases(as(t, proxyToken), &nodev1.ListCasesRequest{ActingPlayerUuid: adminUUID})

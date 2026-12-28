@@ -96,6 +96,10 @@ func (s *Service) chat(ctx context.Context, session *Session, written *nodev1.Ch
 			s.reject(session, messageChat, rejectInvalid)
 			continue
 		}
+		if !s.limits.chat.Take(session.Peer.ServerID, s.Now()) {
+			s.reject(session, messageChat, errRateLimited.Error())
+			continue
+		}
 		said[line.GetServerId()] = append(said[line.GetServerId()], line.GetSaid())
 	}
 	for serverID, lines := range said {

@@ -128,6 +128,11 @@ func (s *Service) handle(ctx context.Context, session *Session, request *nodev1.
 		}
 	case *nodev1.SessionRequest_AdminRequest:
 		if s.permits(session, messageAdminRequest, proxies) {
+			if message.AdminRequest.GetReport() != nil {
+				// Anybody may send one, so it must not hold up the proxy's other messages while Kafka does not answer.
+				go s.adminRequest(ctx, session, message.AdminRequest)
+				return nil
+			}
 			s.adminRequest(ctx, session, message.AdminRequest)
 		}
 	case *nodev1.SessionRequest_Chat:
