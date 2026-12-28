@@ -102,6 +102,9 @@ node apps/desktop/node_modules/vite/bin/vite.js preview --outDir "$packages/$NEW
   --port "$PORT" --strictPort &
 server=$!
 trap finish EXIT
+# The app asks once when it starts and then only after hours, so it must not be faster than the server.
+curl --silent --show-error --fail --output /dev/null --retry "$BUTTON_WAIT" --retry-delay 1 --retry-connrefused \
+  "http://127.0.0.1:$PORT/updates.json"
 for kind in "${kinds[@]}"; do
   echo "Updating $kind"
   stop
