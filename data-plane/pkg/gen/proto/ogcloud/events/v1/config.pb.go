@@ -37,7 +37,6 @@ type ConfigChanged struct {
 	//	*ConfigChanged_Npc
 	//	*ConfigChanged_Portal
 	//	*ConfigChanged_PunishmentTemplate
-	//	*ConfigChanged_ReportReason
 	Change        isConfigChanged_Change `protobuf_oneof:"change"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -157,15 +156,6 @@ func (x *ConfigChanged) GetPunishmentTemplate() *EntityChanged {
 	return nil
 }
 
-func (x *ConfigChanged) GetReportReason() *EntityChanged {
-	if x != nil {
-		if x, ok := x.Change.(*ConfigChanged_ReportReason); ok {
-			return x.ReportReason
-		}
-	}
-	return nil
-}
-
 type isConfigChanged_Change interface {
 	isConfigChanged_Change()
 }
@@ -198,10 +188,6 @@ type ConfigChanged_PunishmentTemplate struct {
 	PunishmentTemplate *EntityChanged `protobuf:"bytes,10,opt,name=punishment_template,json=punishmentTemplate,proto3,oneof"`
 }
 
-type ConfigChanged_ReportReason struct {
-	ReportReason *EntityChanged `protobuf:"bytes,11,opt,name=report_reason,json=reportReason,proto3,oneof"`
-}
-
 func (*ConfigChanged_Group) isConfigChanged_Change() {}
 
 func (*ConfigChanged_NetworkSettings) isConfigChanged_Change() {}
@@ -215,8 +201,6 @@ func (*ConfigChanged_Npc) isConfigChanged_Change() {}
 func (*ConfigChanged_Portal) isConfigChanged_Change() {}
 
 func (*ConfigChanged_PunishmentTemplate) isConfigChanged_Change() {}
-
-func (*ConfigChanged_ReportReason) isConfigChanged_Change() {}
 
 // The entity is reloaded from PostgreSQL; only its new state is signalled.
 type EntityChanged struct {
@@ -320,7 +304,7 @@ var File_ogcloud_events_v1_config_proto protoreflect.FileDescriptor
 
 const file_ogcloud_events_v1_config_proto_rawDesc = "" +
 	"\n" +
-	"\x1eogcloud/events/v1/config.proto\x12\x11ogcloud.events.v1\x1a\x1eogcloud/events/v1/common.proto\"\xc7\x05\n" +
+	"\x1eogcloud/events/v1/config.proto\x12\x11ogcloud.events.v1\x1a\x1eogcloud/events/v1/common.proto\"\xfe\x04\n" +
 	"\rConfigChanged\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12\x1d\n" +
 	"\n" +
@@ -333,8 +317,7 @@ const file_ogcloud_events_v1_config_proto_rawDesc = "" +
 	"\x03npc\x18\b \x01(\v2 .ogcloud.events.v1.EntityChangedH\x00R\x03npc\x12:\n" +
 	"\x06portal\x18\t \x01(\v2 .ogcloud.events.v1.EntityChangedH\x00R\x06portal\x12S\n" +
 	"\x13punishment_template\x18\n" +
-	" \x01(\v2 .ogcloud.events.v1.EntityChangedH\x00R\x12punishmentTemplate\x12G\n" +
-	"\rreport_reason\x18\v \x01(\v2 .ogcloud.events.v1.EntityChangedH\x00R\freportReasonB\b\n" +
+	" \x01(\v2 .ogcloud.events.v1.EntityChangedH\x00R\x12punishmentTemplateB\b\n" +
 	"\x06changeJ\x04\b\x06\x10\aR\x18default_permission_group\"9\n" +
 	"\rEntityChanged\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
@@ -372,12 +355,11 @@ var file_ogcloud_events_v1_config_proto_depIdxs = []int32{
 	1, // 5: ogcloud.events.v1.ConfigChanged.npc:type_name -> ogcloud.events.v1.EntityChanged
 	1, // 6: ogcloud.events.v1.ConfigChanged.portal:type_name -> ogcloud.events.v1.EntityChanged
 	1, // 7: ogcloud.events.v1.ConfigChanged.punishment_template:type_name -> ogcloud.events.v1.EntityChanged
-	1, // 8: ogcloud.events.v1.ConfigChanged.report_reason:type_name -> ogcloud.events.v1.EntityChanged
-	9, // [9:9] is the sub-list for method output_type
-	9, // [9:9] is the sub-list for method input_type
-	9, // [9:9] is the sub-list for extension type_name
-	9, // [9:9] is the sub-list for extension extendee
-	0, // [0:9] is the sub-list for field type_name
+	8, // [8:8] is the sub-list for method output_type
+	8, // [8:8] is the sub-list for method input_type
+	8, // [8:8] is the sub-list for extension type_name
+	8, // [8:8] is the sub-list for extension extendee
+	0, // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_events_v1_config_proto_init() }
@@ -394,7 +376,6 @@ func file_ogcloud_events_v1_config_proto_init() {
 		(*ConfigChanged_Npc)(nil),
 		(*ConfigChanged_Portal)(nil),
 		(*ConfigChanged_PunishmentTemplate)(nil),
-		(*ConfigChanged_ReportReason)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

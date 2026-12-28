@@ -9,6 +9,7 @@ package eventsv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -127,17 +128,12 @@ func (CaseOutcome) EnumDescriptor() ([]byte, []int) {
 	return file_ogcloud_events_v1_moderation_proto_rawDescGZIP(), []int{1}
 }
 
-// Topic ogcloud.chat.said, key server_id. What a player wrote, for the reports of the next 15 minutes (D-0365).
+// Topic ogcloud.chat.said, key server_id. What was written on a server, for the reports of the next 15 minutes (D-0365).
 type ChatSaid struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Its event id is the line's own.
-	Metadata   *EventMetadata `protobuf:"bytes,1,opt,name=metadata,proto3" json:"metadata,omitempty"`
-	ServerId   string         `protobuf:"bytes,2,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
-	PlayerUuid string         `protobuf:"bytes,3,opt,name=player_uuid,json=playerUuid,proto3" json:"player_uuid,omitempty"`
-	PlayerName string         `protobuf:"bytes,4,opt,name=player_name,json=playerName,proto3" json:"player_name,omitempty"`
-	// Whom a private message went to, as its writer typed it; empty for what everybody reads.
-	RecipientName string `protobuf:"bytes,5,opt,name=recipient_name,json=recipientName,proto3" json:"recipient_name,omitempty"`
-	Text          string `protobuf:"bytes,6,opt,name=text,proto3" json:"text,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Metadata      *EventMetadata         `protobuf:"bytes,1,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	ServerId      string                 `protobuf:"bytes,2,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
+	Lines         []*SaidLine            `protobuf:"bytes,3,rep,name=lines,proto3" json:"lines,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -186,32 +182,88 @@ func (x *ChatSaid) GetServerId() string {
 	return ""
 }
 
-func (x *ChatSaid) GetPlayerUuid() string {
+func (x *ChatSaid) GetLines() []*SaidLine {
+	if x != nil {
+		return x.Lines
+	}
+	return nil
+}
+
+type SaidLine struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	PlayerUuid string                 `protobuf:"bytes,1,opt,name=player_uuid,json=playerUuid,proto3" json:"player_uuid,omitempty"`
+	PlayerName string                 `protobuf:"bytes,2,opt,name=player_name,json=playerName,proto3" json:"player_name,omitempty"`
+	// Whom a private message went to, as its writer typed it; empty for what everybody reads.
+	RecipientName string                 `protobuf:"bytes,3,opt,name=recipient_name,json=recipientName,proto3" json:"recipient_name,omitempty"`
+	Text          string                 `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
+	SaidAt        *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=said_at,json=saidAt,proto3" json:"said_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaidLine) Reset() {
+	*x = SaidLine{}
+	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaidLine) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaidLine) ProtoMessage() {}
+
+func (x *SaidLine) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaidLine.ProtoReflect.Descriptor instead.
+func (*SaidLine) Descriptor() ([]byte, []int) {
+	return file_ogcloud_events_v1_moderation_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *SaidLine) GetPlayerUuid() string {
 	if x != nil {
 		return x.PlayerUuid
 	}
 	return ""
 }
 
-func (x *ChatSaid) GetPlayerName() string {
+func (x *SaidLine) GetPlayerName() string {
 	if x != nil {
 		return x.PlayerName
 	}
 	return ""
 }
 
-func (x *ChatSaid) GetRecipientName() string {
+func (x *SaidLine) GetRecipientName() string {
 	if x != nil {
 		return x.RecipientName
 	}
 	return ""
 }
 
-func (x *ChatSaid) GetText() string {
+func (x *SaidLine) GetText() string {
 	if x != nil {
 		return x.Text
 	}
 	return ""
+}
+
+func (x *SaidLine) GetSaidAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SaidAt
+	}
+	return nil
 }
 
 // Topic ogcloud.case.changed, key case_id. A case was opened or changed (D-0363).
@@ -238,7 +290,7 @@ type CaseChanged struct {
 
 func (x *CaseChanged) Reset() {
 	*x = CaseChanged{}
-	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[1]
+	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -250,7 +302,7 @@ func (x *CaseChanged) String() string {
 func (*CaseChanged) ProtoMessage() {}
 
 func (x *CaseChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[1]
+	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -263,7 +315,7 @@ func (x *CaseChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaseChanged.ProtoReflect.Descriptor instead.
 func (*CaseChanged) Descriptor() ([]byte, []int) {
-	return file_ogcloud_events_v1_moderation_proto_rawDescGZIP(), []int{1}
+	return file_ogcloud_events_v1_moderation_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *CaseChanged) GetMetadata() *EventMetadata {
@@ -370,7 +422,7 @@ type CaseReported struct {
 
 func (x *CaseReported) Reset() {
 	*x = CaseReported{}
-	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[2]
+	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -382,7 +434,7 @@ func (x *CaseReported) String() string {
 func (*CaseReported) ProtoMessage() {}
 
 func (x *CaseReported) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[2]
+	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -395,7 +447,7 @@ func (x *CaseReported) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaseReported.ProtoReflect.Descriptor instead.
 func (*CaseReported) Descriptor() ([]byte, []int) {
-	return file_ogcloud_events_v1_moderation_proto_rawDescGZIP(), []int{2}
+	return file_ogcloud_events_v1_moderation_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *CaseReported) GetReporterName() string {
@@ -427,7 +479,7 @@ type CaseFreed struct {
 
 func (x *CaseFreed) Reset() {
 	*x = CaseFreed{}
-	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[3]
+	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -439,7 +491,7 @@ func (x *CaseFreed) String() string {
 func (*CaseFreed) ProtoMessage() {}
 
 func (x *CaseFreed) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[3]
+	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -452,7 +504,7 @@ func (x *CaseFreed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaseFreed.ProtoReflect.Descriptor instead.
 func (*CaseFreed) Descriptor() ([]byte, []int) {
-	return file_ogcloud_events_v1_moderation_proto_rawDescGZIP(), []int{3}
+	return file_ogcloud_events_v1_moderation_proto_rawDescGZIP(), []int{4}
 }
 
 type CaseAssigned struct {
@@ -465,7 +517,7 @@ type CaseAssigned struct {
 
 func (x *CaseAssigned) Reset() {
 	*x = CaseAssigned{}
-	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[4]
+	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -477,7 +529,7 @@ func (x *CaseAssigned) String() string {
 func (*CaseAssigned) ProtoMessage() {}
 
 func (x *CaseAssigned) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[4]
+	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -490,7 +542,7 @@ func (x *CaseAssigned) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaseAssigned.ProtoReflect.Descriptor instead.
 func (*CaseAssigned) Descriptor() ([]byte, []int) {
-	return file_ogcloud_events_v1_moderation_proto_rawDescGZIP(), []int{4}
+	return file_ogcloud_events_v1_moderation_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CaseAssigned) GetPlayerUuid() string {
@@ -519,7 +571,7 @@ type CaseInfo struct {
 
 func (x *CaseInfo) Reset() {
 	*x = CaseInfo{}
-	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[5]
+	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -531,7 +583,7 @@ func (x *CaseInfo) String() string {
 func (*CaseInfo) ProtoMessage() {}
 
 func (x *CaseInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[5]
+	mi := &file_ogcloud_events_v1_moderation_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -544,7 +596,7 @@ func (x *CaseInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaseInfo.ProtoReflect.Descriptor instead.
 func (*CaseInfo) Descriptor() ([]byte, []int) {
-	return file_ogcloud_events_v1_moderation_proto_rawDescGZIP(), []int{5}
+	return file_ogcloud_events_v1_moderation_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CaseInfo) GetNumber() uint64 {
@@ -600,16 +652,19 @@ var File_ogcloud_events_v1_moderation_proto protoreflect.FileDescriptor
 
 const file_ogcloud_events_v1_moderation_proto_rawDesc = "" +
 	"\n" +
-	"\"ogcloud/events/v1/moderation.proto\x12\x11ogcloud.events.v1\x1a\x1eogcloud/events/v1/common.proto\"\xe2\x01\n" +
+	"\"ogcloud/events/v1/moderation.proto\x12\x11ogcloud.events.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eogcloud/events/v1/common.proto\"\x98\x01\n" +
 	"\bChatSaid\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12\x1b\n" +
-	"\tserver_id\x18\x02 \x01(\tR\bserverId\x12\x1f\n" +
-	"\vplayer_uuid\x18\x03 \x01(\tR\n" +
+	"\tserver_id\x18\x02 \x01(\tR\bserverId\x121\n" +
+	"\x05lines\x18\x03 \x03(\v2\x1b.ogcloud.events.v1.SaidLineR\x05lines\"\xbc\x01\n" +
+	"\bSaidLine\x12\x1f\n" +
+	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
 	"playerUuid\x12\x1f\n" +
-	"\vplayer_name\x18\x04 \x01(\tR\n" +
+	"\vplayer_name\x18\x02 \x01(\tR\n" +
 	"playerName\x12%\n" +
-	"\x0erecipient_name\x18\x05 \x01(\tR\rrecipientName\x12\x12\n" +
-	"\x04text\x18\x06 \x01(\tR\x04text\"\xfa\x02\n" +
+	"\x0erecipient_name\x18\x03 \x01(\tR\rrecipientName\x12\x12\n" +
+	"\x04text\x18\x04 \x01(\tR\x04text\x123\n" +
+	"\asaid_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06saidAt\"\xfa\x02\n" +
 	"\vCaseChanged\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12\x17\n" +
 	"\acase_id\x18\x02 \x01(\tR\x06caseId\x12\x16\n" +
@@ -664,31 +719,35 @@ func file_ogcloud_events_v1_moderation_proto_rawDescGZIP() []byte {
 }
 
 var file_ogcloud_events_v1_moderation_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_ogcloud_events_v1_moderation_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_ogcloud_events_v1_moderation_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_ogcloud_events_v1_moderation_proto_goTypes = []any{
-	(CaseState)(0),        // 0: ogcloud.events.v1.CaseState
-	(CaseOutcome)(0),      // 1: ogcloud.events.v1.CaseOutcome
-	(*ChatSaid)(nil),      // 2: ogcloud.events.v1.ChatSaid
-	(*CaseChanged)(nil),   // 3: ogcloud.events.v1.CaseChanged
-	(*CaseReported)(nil),  // 4: ogcloud.events.v1.CaseReported
-	(*CaseFreed)(nil),     // 5: ogcloud.events.v1.CaseFreed
-	(*CaseAssigned)(nil),  // 6: ogcloud.events.v1.CaseAssigned
-	(*CaseInfo)(nil),      // 7: ogcloud.events.v1.CaseInfo
-	(*EventMetadata)(nil), // 8: ogcloud.events.v1.EventMetadata
+	(CaseState)(0),                // 0: ogcloud.events.v1.CaseState
+	(CaseOutcome)(0),              // 1: ogcloud.events.v1.CaseOutcome
+	(*ChatSaid)(nil),              // 2: ogcloud.events.v1.ChatSaid
+	(*SaidLine)(nil),              // 3: ogcloud.events.v1.SaidLine
+	(*CaseChanged)(nil),           // 4: ogcloud.events.v1.CaseChanged
+	(*CaseReported)(nil),          // 5: ogcloud.events.v1.CaseReported
+	(*CaseFreed)(nil),             // 6: ogcloud.events.v1.CaseFreed
+	(*CaseAssigned)(nil),          // 7: ogcloud.events.v1.CaseAssigned
+	(*CaseInfo)(nil),              // 8: ogcloud.events.v1.CaseInfo
+	(*EventMetadata)(nil),         // 9: ogcloud.events.v1.EventMetadata
+	(*timestamppb.Timestamp)(nil), // 10: google.protobuf.Timestamp
 }
 var file_ogcloud_events_v1_moderation_proto_depIdxs = []int32{
-	8, // 0: ogcloud.events.v1.ChatSaid.metadata:type_name -> ogcloud.events.v1.EventMetadata
-	8, // 1: ogcloud.events.v1.CaseChanged.metadata:type_name -> ogcloud.events.v1.EventMetadata
-	4, // 2: ogcloud.events.v1.CaseChanged.reported:type_name -> ogcloud.events.v1.CaseReported
-	5, // 3: ogcloud.events.v1.CaseChanged.freed:type_name -> ogcloud.events.v1.CaseFreed
-	6, // 4: ogcloud.events.v1.CaseChanged.assigned:type_name -> ogcloud.events.v1.CaseAssigned
-	0, // 5: ogcloud.events.v1.CaseInfo.state:type_name -> ogcloud.events.v1.CaseState
-	1, // 6: ogcloud.events.v1.CaseInfo.outcome:type_name -> ogcloud.events.v1.CaseOutcome
-	7, // [7:7] is the sub-list for method output_type
-	7, // [7:7] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	9,  // 0: ogcloud.events.v1.ChatSaid.metadata:type_name -> ogcloud.events.v1.EventMetadata
+	3,  // 1: ogcloud.events.v1.ChatSaid.lines:type_name -> ogcloud.events.v1.SaidLine
+	10, // 2: ogcloud.events.v1.SaidLine.said_at:type_name -> google.protobuf.Timestamp
+	9,  // 3: ogcloud.events.v1.CaseChanged.metadata:type_name -> ogcloud.events.v1.EventMetadata
+	5,  // 4: ogcloud.events.v1.CaseChanged.reported:type_name -> ogcloud.events.v1.CaseReported
+	6,  // 5: ogcloud.events.v1.CaseChanged.freed:type_name -> ogcloud.events.v1.CaseFreed
+	7,  // 6: ogcloud.events.v1.CaseChanged.assigned:type_name -> ogcloud.events.v1.CaseAssigned
+	0,  // 7: ogcloud.events.v1.CaseInfo.state:type_name -> ogcloud.events.v1.CaseState
+	1,  // 8: ogcloud.events.v1.CaseInfo.outcome:type_name -> ogcloud.events.v1.CaseOutcome
+	9,  // [9:9] is the sub-list for method output_type
+	9,  // [9:9] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_events_v1_moderation_proto_init() }
@@ -697,7 +756,7 @@ func file_ogcloud_events_v1_moderation_proto_init() {
 		return
 	}
 	file_ogcloud_events_v1_common_proto_init()
-	file_ogcloud_events_v1_moderation_proto_msgTypes[1].OneofWrappers = []any{
+	file_ogcloud_events_v1_moderation_proto_msgTypes[2].OneofWrappers = []any{
 		(*CaseChanged_Reported)(nil),
 		(*CaseChanged_Freed)(nil),
 		(*CaseChanged_Assigned)(nil),
@@ -708,7 +767,7 @@ func file_ogcloud_events_v1_moderation_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ogcloud_events_v1_moderation_proto_rawDesc), len(file_ogcloud_events_v1_moderation_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   6,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

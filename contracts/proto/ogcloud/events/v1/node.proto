@@ -58,6 +58,8 @@ message NetworkSettingsUpdated {
   string maintenance_kick_message = 14;
   ServerListTexts server_list = 15;
   PunishmentSettings punishments = 16;
+  // For what players can report each other, in the order they read them; none switches /report off (D-0363).
+  repeated string report_reasons = 17;
 }
 
 // How punished players are told, and what a muted one cannot do (D-0364).

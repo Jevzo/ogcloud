@@ -36,7 +36,6 @@ service GatewayService {
   rpc ListPunishmentTemplates(ListPunishmentTemplatesRequest) returns (ListPunishmentTemplatesResponse);
   // A player's punishments, the newest first; NOT_FOUND for one who was never here.
   rpc GetPunishments(GetPunishmentsRequest) returns (GetPunishmentsResponse);
-  rpc ListReportReasons(ListReportReasonsRequest) returns (ListReportReasonsResponse);
   // The cases that are not closed yet, but none about the player who asks.
   rpc ListCases(ListCasesRequest) returns (ListCasesResponse);
 }
@@ -63,7 +62,7 @@ message SessionRequest {
     NpcChangeRequest npc_change = 12;
     AdminRequest admin_request = 13;
     PortalChangeRequest portal_change = 14;
-    ChatLine chat_line = 15;
+    ChatLines chat = 15;
   }
 }
 
@@ -128,14 +127,14 @@ message PlayerActivityReport {
   }
 }
 
-// What one of the proxy's players wrote on a server (D-0365).
+// What the proxy's players wrote since the last one, sent once a second and before a report (D-0365).
+message ChatLines {
+  repeated ChatLine lines = 1;
+}
+
 message ChatLine {
-  string player_uuid = 1;
-  string player_name = 2;
-  string server_id = 3;
-  // Whom a private message went to, as typed; empty for what everybody reads.
-  string recipient_name = 4;
-  string text = 5;
+  string server_id = 1;
+  ogcloud.events.v1.SaidLine said = 2;
 }
 
 // Commands a node may issue (D-0117): without an acting player a node may request servers and

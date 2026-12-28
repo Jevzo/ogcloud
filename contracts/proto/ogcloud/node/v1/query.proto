@@ -301,20 +301,14 @@ message PlayerNote {
   string moderator = 3;
 }
 
-message ListReportReasonsRequest {}
-
-// Also the report-reason-list read model, which the controller keeps current (D-0363).
-message ListReportReasonsResponse {
-  // In the order players see them.
-  repeated string reasons = 1;
-}
-
 message ListCasesRequest {
   // The moderator who asks.
   string acting_player_uuid = 1;
 }
 
 message ListCasesResponse {
-  // The oldest first.
+  // Their own first, then those nobody works on, each with the oldest first; as many as one can read in the chat.
   repeated ogcloud.events.v1.CaseInfo cases = 1;
+  // How many there are beside these.
+  uint32 more = 2;
 }

@@ -56,8 +56,6 @@ const (
 	ReadModelPermissionGroupList ReadModelKind = "permission-group-list"
 	// Every punishment template, for the gateway's checks and ListPunishmentTemplates (D-0364).
 	ReadModelPunishmentTemplateList ReadModelKind = "punishment-template-list"
-	// Every reason to report a player for, for the gateway's ListReportReasons (D-0363).
-	ReadModelReportReasonList ReadModelKind = "report-reason-list"
 	// A profile's bundle manifest for the gateway's GetPodAssets (D-0080).
 	ReadModelRuntimeBundle ReadModelKind = "runtime-bundle"
 	// A group's active template for the gateway's GetPodAssets (D-0081).

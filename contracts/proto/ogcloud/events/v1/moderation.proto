@@ -2,21 +2,26 @@ syntax = "proto3";
 
 package ogcloud.events.v1;
 
+import "google/protobuf/timestamp.proto";
 import "ogcloud/events/v1/common.proto";
 
 option java_multiple_files = true;
 option java_package = "io.ogwars.cloud.contracts.events.v1";
 
-// Topic ogcloud.chat.said, key server_id. What a player wrote, for the reports of the next 15 minutes (D-0365).
+// Topic ogcloud.chat.said, key server_id. What was written on a server, for the reports of the next 15 minutes (D-0365).
 message ChatSaid {
-  // Its event id is the line's own.
   EventMetadata metadata = 1;
   string server_id = 2;
-  string player_uuid = 3;
-  string player_name = 4;
+  repeated SaidLine lines = 3;
+}
+
+message SaidLine {
+  string player_uuid = 1;
+  string player_name = 2;
   // Whom a private message went to, as its writer typed it; empty for what everybody reads.
-  string recipient_name = 5;
-  string text = 6;
+  string recipient_name = 3;
+  string text = 4;
+  google.protobuf.Timestamp said_at = 5;
 }
 
 enum CaseState {

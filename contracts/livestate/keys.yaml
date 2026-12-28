@@ -63,9 +63,6 @@ readModelKinds:
   - name: punishmentTemplateList
     key: punishment-template-list
     doc: Every punishment template, for the gateway's checks and ListPunishmentTemplates (D-0364).
-  - name: reportReasonList
-    key: report-reason-list
-    doc: Every reason to report a player for, for the gateway's ListReportReasons (D-0363).
   - name: runtimeBundle
     key: runtime-bundle
     doc: A profile's bundle manifest for the gateway's GetPodAssets (D-0080).

@@ -33,7 +33,6 @@ const (
 	GatewayService_ListPlayers_FullMethodName             = "/ogcloud.node.v1.GatewayService/ListPlayers"
 	GatewayService_ListPunishmentTemplates_FullMethodName = "/ogcloud.node.v1.GatewayService/ListPunishmentTemplates"
 	GatewayService_GetPunishments_FullMethodName          = "/ogcloud.node.v1.GatewayService/GetPunishments"
-	GatewayService_ListReportReasons_FullMethodName       = "/ogcloud.node.v1.GatewayService/ListReportReasons"
 	GatewayService_ListCases_FullMethodName               = "/ogcloud.node.v1.GatewayService/ListCases"
 )
 
@@ -62,7 +61,6 @@ type GatewayServiceClient interface {
 	ListPunishmentTemplates(ctx context.Context, in *ListPunishmentTemplatesRequest, opts ...grpc.CallOption) (*ListPunishmentTemplatesResponse, error)
 	// A player's punishments, the newest first; NOT_FOUND for one who was never here.
 	GetPunishments(ctx context.Context, in *GetPunishmentsRequest, opts ...grpc.CallOption) (*GetPunishmentsResponse, error)
-	ListReportReasons(ctx context.Context, in *ListReportReasonsRequest, opts ...grpc.CallOption) (*ListReportReasonsResponse, error)
 	// The cases that are not closed yet, but none about the player who asks.
 	ListCases(ctx context.Context, in *ListCasesRequest, opts ...grpc.CallOption) (*ListCasesResponse, error)
 }
@@ -218,16 +216,6 @@ func (c *gatewayServiceClient) GetPunishments(ctx context.Context, in *GetPunish
 	return out, nil
 }
 
-func (c *gatewayServiceClient) ListReportReasons(ctx context.Context, in *ListReportReasonsRequest, opts ...grpc.CallOption) (*ListReportReasonsResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ListReportReasonsResponse)
-	err := c.cc.Invoke(ctx, GatewayService_ListReportReasons_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *gatewayServiceClient) ListCases(ctx context.Context, in *ListCasesRequest, opts ...grpc.CallOption) (*ListCasesResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListCasesResponse)
@@ -263,7 +251,6 @@ type GatewayServiceServer interface {
 	ListPunishmentTemplates(context.Context, *ListPunishmentTemplatesRequest) (*ListPunishmentTemplatesResponse, error)
 	// A player's punishments, the newest first; NOT_FOUND for one who was never here.
 	GetPunishments(context.Context, *GetPunishmentsRequest) (*GetPunishmentsResponse, error)
-	ListReportReasons(context.Context, *ListReportReasonsRequest) (*ListReportReasonsResponse, error)
 	// The cases that are not closed yet, but none about the player who asks.
 	ListCases(context.Context, *ListCasesRequest) (*ListCasesResponse, error)
 	mustEmbedUnimplementedGatewayServiceServer()
@@ -317,9 +304,6 @@ func (UnimplementedGatewayServiceServer) ListPunishmentTemplates(context.Context
 }
 func (UnimplementedGatewayServiceServer) GetPunishments(context.Context, *GetPunishmentsRequest) (*GetPunishmentsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetPunishments not implemented")
-}
-func (UnimplementedGatewayServiceServer) ListReportReasons(context.Context, *ListReportReasonsRequest) (*ListReportReasonsResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method ListReportReasons not implemented")
 }
 func (UnimplementedGatewayServiceServer) ListCases(context.Context, *ListCasesRequest) (*ListCasesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListCases not implemented")
@@ -586,24 +570,6 @@ func _GatewayService_GetPunishments_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
-func _GatewayService_ListReportReasons_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ListReportReasonsRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(GatewayServiceServer).ListReportReasons(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: GatewayService_ListReportReasons_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(GatewayServiceServer).ListReportReasons(ctx, req.(*ListReportReasonsRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _GatewayService_ListCases_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListCasesRequest)
 	if err := dec(in); err != nil {
@@ -680,10 +646,6 @@ var GatewayService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetPunishments",
 			Handler:    _GatewayService_GetPunishments_Handler,
-		},
-		{
-			MethodName: "ListReportReasons",
-			Handler:    _GatewayService_ListReportReasons_Handler,
 		},
 		{
 			MethodName: "ListCases",

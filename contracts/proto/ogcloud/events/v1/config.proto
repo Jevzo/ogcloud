@@ -23,7 +23,6 @@ message ConfigChanged {
     EntityChanged npc = 8;
     EntityChanged portal = 9;
     EntityChanged punishment_template = 10;
-    EntityChanged report_reason = 11;
   }
 }
 
