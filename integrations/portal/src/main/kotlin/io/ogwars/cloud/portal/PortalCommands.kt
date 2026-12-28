@@ -8,6 +8,7 @@ import io.ogwars.cloud.contracts.node.v1.PortalPatch
 import io.ogwars.cloud.contracts.node.v1.PortalPlace
 import io.ogwars.cloud.contracts.node.v1.PortalTarget
 import io.ogwars.cloud.node.core.command.Argument
+import io.ogwars.cloud.node.core.command.BackendCommand
 import io.ogwars.cloud.node.core.command.EditCommands
 import io.ogwars.cloud.node.core.command.Invocation
 import io.ogwars.cloud.node.core.command.Subcommand
@@ -36,7 +37,8 @@ class PortalCommands(
     private val giveWand: (UUID) -> Unit,
     private val send: (PortalChangeRequest.Builder) -> Boolean,
 ) {
-    private val edits = EditCommands(ROOT, PermissionNodes.ADMIN_PORTAL, messages, Message.PORTAL_CHANGE_SENT)
+    private val edits =
+        EditCommands(BackendCommand.PORTAL, PermissionNodes.ADMIN_PORTAL, messages, Message.PORTAL_CHANGE_SENT)
     private val names = { _: Any -> hub.managed().map { it.record.name } }
     private val portal = Argument(PORTAL, suggestions = names)
     private val portalOrLook = Argument(PORTAL, optional = true, suggestions = names)
@@ -260,7 +262,6 @@ class PortalCommands(
         with(surface) { arrayOf("world" to world, "x" to corner.x, "y" to corner.y, "z" to corner.z) }
 
     private companion object {
-        const val ROOT = "portal"
         const val PORTAL = "portal"
         const val KIND = "kind"
         const val NETHER = "nether"

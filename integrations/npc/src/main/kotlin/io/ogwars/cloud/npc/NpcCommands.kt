@@ -6,6 +6,7 @@ import io.ogwars.cloud.contracts.node.v1.NpcChangeRequest
 import io.ogwars.cloud.contracts.node.v1.NpcPatch
 import io.ogwars.cloud.contracts.node.v1.NpcTransfer
 import io.ogwars.cloud.node.core.command.Argument
+import io.ogwars.cloud.node.core.command.BackendCommand
 import io.ogwars.cloud.node.core.command.EditCommands
 import io.ogwars.cloud.node.core.command.Invocation
 import io.ogwars.cloud.node.core.command.Subcommand
@@ -37,7 +38,7 @@ class NpcCommands(
 ) {
     private val npc = Argument("npc", suggestions = { hub.managed().map { short(it.npcId) } })
 
-    private val edits = EditCommands(ROOT, PermissionNodes.ADMIN_NPC, messages, Message.NPC_CHANGE_SENT)
+    private val edits = EditCommands(BackendCommand.NPC, PermissionNodes.ADMIN_NPC, messages, Message.NPC_CHANGE_SENT)
 
     val subcommands: List<Subcommand> =
         listOf(
@@ -220,7 +221,7 @@ class NpcCommands(
     private fun usage(
         call: Invocation,
         usage: String,
-    ) = call.sender.say(messages, Message.USAGE, "usage" to "$ROOT $usage")
+    ) = call.sender.say(messages, Message.USAGE, "usage" to "${BackendCommand.NPC.word} $usage")
 
     /** `off` clears a line, as in v1. */
     private fun text(call: Invocation): String =
@@ -240,7 +241,6 @@ class NpcCommands(
     private fun round(value: Double) = "%.1f".format(Locale.ROOT, value)
 
     private companion object {
-        const val ROOT = "npc"
         const val SHORT_ID = 8
         const val CLEAR = "clear"
         const val OFF = "off"

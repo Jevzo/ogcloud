@@ -1,6 +1,7 @@
 package io.ogwars.cloud.velocity
 
 import io.ogwars.cloud.contracts.PermissionNodes
+import io.ogwars.cloud.node.core.command.BackendCommand
 import io.ogwars.cloud.node.core.permission.Decision
 import io.ogwars.cloud.node.core.routing.Route
 import io.ogwars.cloud.node.core.runtime.LoginDecision
@@ -219,7 +220,7 @@ internal class VelocityListeners(
             }
     }
 
-    /** `/ogcloud npc` belongs to the backend's plugin, so the proxy passes it on (v1 bug 4). */
+    /** `/ogcloud npc` and its like belong to the backend's plugin, so the proxy passes them on (v1 bug 4). */
     @Subscribe
     fun onCommand(event: CommandExecuteEvent) {
         if (isBackendCommand(event.command)) event.result = CommandExecuteEvent.CommandResult.forwardToServer()
@@ -241,9 +242,13 @@ internal class VelocityListeners(
         // 1.8 backends send their refusals as legacy text, which may reach the proxy with its codes still in it.
         private val LEGACY_CODE = Regex("§[0-9a-fk-or]", RegexOption.IGNORE_CASE)
 
-        private val BACKEND_COMMAND = Regex("^(ogcloud|oc)\\s+npc(\\s.*)?$", RegexOption.IGNORE_CASE)
+        private val BACKEND_COMMAND =
+            Regex(
+                "^(ogcloud|oc)\\s+(${BackendCommand.entries.joinToString("|") { it.word }})(\\s.*)?$",
+                RegexOption.IGNORE_CASE,
+            )
 
-        /** Whether a command line, without its slash, is a backend's `/ogcloud npc ...`. */
+        /** Whether a command line, without its slash, is one of a backend's, such as `/ogcloud npc ...`. */
         fun isBackendCommand(command: String): Boolean = BACKEND_COMMAND.matches(command.trim())
     }
 }

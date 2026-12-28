@@ -465,9 +465,10 @@ class VelocityAdapterTest {
     }
 
     @Test
-    fun `only the backend's npc command passes through the proxy (v1 bug 4)`() {
+    fun `only the backends' commands pass through the proxy (v1 bug 4)`() {
         VelocityListeners.isBackendCommand("ogcloud npc list") shouldBe true
         VelocityListeners.isBackendCommand("OC npc") shouldBe true
+        VelocityListeners.isBackendCommand("ogcloud portal wand nether") shouldBe true
         VelocityListeners.isBackendCommand("ogcloud server list") shouldBe false
         VelocityListeners.isBackendCommand("ogcloud npcs") shouldBe false
     }

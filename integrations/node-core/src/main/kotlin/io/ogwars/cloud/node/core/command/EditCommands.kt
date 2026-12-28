@@ -4,12 +4,20 @@ import io.ogwars.cloud.contracts.events.v1.RoutingStrategy
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 
+/** What of `/ogcloud` belongs to the backends, whose worlds it edits; the proxy passes these on instead of answering. */
+enum class BackendCommand(
+    val word: String,
+) {
+    NPC("npc"),
+    PORTAL("portal"),
+}
+
 /**
  * The frame of the subcommands under one [root], such as `/ogcloud npc`, that edit things of the group: the API applies
  * the changes, which the gateway checks and passes on (D-0129, D-0361).
  */
 class EditCommands(
-    private val root: String,
+    private val root: BackendCommand,
     private val permission: String,
     private val messages: Messages,
     /** What the player reads once a change is on its way. */
@@ -19,14 +27,14 @@ class EditCommands(
         name: String,
         vararg arguments: Argument,
         run: (Invocation) -> Unit,
-    ) = Subcommand(listOf(root, name), arguments.asList(), permission, run = run)
+    ) = Subcommand(listOf(root.word, name), arguments.asList(), permission, run = run)
 
     /** One that needs a player: the gateway asks who acts. */
     fun change(
         name: String,
         vararg arguments: Argument,
         run: (Invocation) -> Unit,
-    ) = Subcommand(listOf(root, name), arguments.asList(), permission, playersOnly = true, run = run)
+    ) = Subcommand(listOf(root.word, name), arguments.asList(), permission, playersOnly = true, run = run)
 
     /** Tells the player whether their change got out. */
     fun answer(
