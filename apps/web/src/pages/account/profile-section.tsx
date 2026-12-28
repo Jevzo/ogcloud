@@ -80,7 +80,7 @@ export function AccessCard() {
                 </div>
               ) : null}
             </div>
-            <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+            <div className="flex max-w-1/2 shrink-0 flex-wrap justify-end gap-1.5">
               {actions.map((action) => (
                 <Badge key={action} tone="neutral" icon={Check}>
                   {isAction(action) ? t(`access.actions.${action}`) : action}

@@ -107,21 +107,18 @@ export function PlayerPage() {
                   }),
                 ]}
               />
+              {actions.can.kick && online ? (
+                <Button icon={LogOut} onClick={() => actions.open("kick", ref)}>
+                  {t("players.actions.kick")}
+                </Button>
+              ) : null}
               {actions.can.move && online ? (
-                <>
-                  <Button
-                    icon={LogOut}
-                    onClick={() => actions.open("kick", ref)}
-                  >
-                    {t("players.actions.kick")}
-                  </Button>
-                  <Button
-                    icon={ArrowRightLeft}
-                    onClick={() => actions.open("transfer", ref)}
-                  >
-                    {t("players.actions.transfer")}
-                  </Button>
-                </>
+                <Button
+                  icon={ArrowRightLeft}
+                  onClick={() => actions.open("transfer", ref)}
+                >
+                  {t("players.actions.transfer")}
+                </Button>
               ) : null}
               {actions.can.rank ? (
                 <Button

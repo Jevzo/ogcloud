@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { type TestContext, test } from "node:test";
-import { playerTransfer } from "@ogcloud/api-client";
+import { playerTransfer, punishmentCreate } from "@ogcloud/api-client";
 import { expectStatus } from "../api.ts";
 import {
   type BedrockPlayer,
@@ -116,12 +116,12 @@ test("the API moves a Bedrock player to modded and 1.8.8 backends and kicks them
   );
   const reason = `E2E kick ${playerName("")}`;
   expectStatus(
-    await playerTransfer(
+    await punishmentCreate(
       online.uuid,
-      { kickMessage: `<red>${reason}</red>` },
+      { custom: { kind: "KICK", reason } },
       context.api,
     ),
-    202,
+    201,
     "Kicking the Bedrock player",
   );
   assert.match(

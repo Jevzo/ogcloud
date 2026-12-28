@@ -284,6 +284,8 @@ export const placeholderNetwork: NetworkSettingsView = {
     tablistHeader: "",
     tablistFooter: "",
     maintenanceKickMessage: "",
+    timeZone: "UTC",
+    dateFormat: "YEAR_MONTH_DAY",
   },
   eulaAcceptedAt: AT,
   version: 0,

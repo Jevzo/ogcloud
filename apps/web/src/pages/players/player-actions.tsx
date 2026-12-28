@@ -22,11 +22,11 @@ export interface PlayerRef {
 
 export type PlayerAction = "rank" | "transfer" | "kick";
 
-/** A player's actions with their dialogs: a rank with an end, a move, a kick with a message (D-0210). */
+/** A player's actions with their dialogs: a rank with an end, a move, a kick with a reason (D-0210). */
 export function usePlayerActions(): {
   actionsFor: (player: PlayerRef) => RowActions;
   open: (action: PlayerAction, player: PlayerRef) => void;
-  can: { move: boolean; rank: boolean };
+  can: { move: boolean; rank: boolean; kick: boolean };
   dialogs: ReactNode;
 } {
   const { t } = useTranslation("web");
@@ -34,9 +34,12 @@ export function usePlayerActions(): {
   // A rank is chosen from the permission groups, so giving one needs to read them too.
   const readsRanks = useCan("permissions:read");
   const writesRanks = useCan("permissions:write");
+  const kicks = useCan("punishments:kick");
+  const givesOwnReasons = useCan("punishments:custom");
   const can = {
     move: useCan("players:write"),
     rank: readsRanks && writesRanks,
+    kick: kicks && givesOwnReasons,
   };
   const groupIds = useBackendGroupIds();
   const pending = usePendingAction<PlayerAction, PlayerRef>();
@@ -52,8 +55,10 @@ export function usePlayerActions(): {
       icon: Crown,
       onPress: () => pending.open("rank", player),
     };
-    const live = can.move && player.online;
-    const everyday = [...(live ? [transfer] : []), ...(can.rank ? [rank] : [])];
+    const everyday = [
+      ...(can.move && player.online ? [transfer] : []),
+      ...(can.rank ? [rank] : []),
+    ];
     return {
       ...(everyday.length === 0 ? {} : { inline: everyday }),
       menu: [
@@ -71,7 +76,7 @@ export function usePlayerActions(): {
         ...(everyday.length === 0
           ? []
           : [everyday.map((item) => ({ ...item, onSelect: item.onPress }))]),
-        ...(live
+        ...(can.kick && player.online
           ? [
               [
                 {

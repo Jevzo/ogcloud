@@ -139,8 +139,8 @@ for (const theme of THEMES) {
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Kick" }).click();
     await page.getByRole("dialog").waitFor();
-    await page.getByLabel("Message").fill("<red>Back in 5 minutes");
-    await page.waitForTimeout(800);
+    await page.getByLabel("Reason").fill("Spamming in the lobby");
+    await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}kick-dialog-${theme}.png` });
   });
 
