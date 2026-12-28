@@ -8,6 +8,7 @@ import {
   punishmentCreate,
   punishmentLift,
   punishmentList,
+  punishmentShorten,
   punishmentTemplateCreate,
   punishmentTemplateDelete,
 } from "@ogcloud/api-client";
@@ -31,7 +32,12 @@ import {
   scenario,
 } from "../suite.ts";
 import { eventually } from "../wait.ts";
-import { nameAtAnvil, writeInBook, writeOnSign } from "../writing.ts";
+import {
+  nameAtAnvil,
+  watchThings,
+  writeInBook,
+  writeOnSign,
+} from "../writing.ts";
 
 // Mutes, kicks and bans (D-0364), from the dashboard's API and in game.
 const { context } = scenario();
@@ -120,6 +126,7 @@ for (const { name, group } of SERVERS) {
       runBeside(context.api, writer.name, command);
     const reason = playerName("quiet");
     const words = playerName("w");
+    const isShown = watchThings(writer);
     await punish(writer.uuid, {
       kind: "MUTE",
       reason,
@@ -130,6 +137,14 @@ for (const { name, group } of SERVERS) {
     await eventually(`${writer.name} to hear of the mute`, () =>
       told() > 0 ? true : undefined,
     );
+
+    // The proxy has told them; their server hears of it by itself.
+    const heard = told();
+    await eventually(`${writer.name}'s server to know of the mute`, () => {
+      if (told() > heard) return true;
+      writer.bot.chat("anybody?");
+      return undefined;
+    });
 
     const chat = (line: string) => async () => writer.bot.chat(line);
     const ways: Record<string, () => Promise<void>> = {
@@ -161,6 +176,9 @@ for (const { name, group } of SERVERS) {
     const free = playerName("free");
     writer.bot.chat(free);
     await message(reader, new RegExp(free));
+    await writeInBook(writer, console, free);
+    assert.ok(isShown(free), "A book that may be written shows its text");
+    assert.ok(!isShown(words), "No sign, book or sword bears the words");
     assert.deepEqual(
       reader.messages.filter((text) => text.includes(words)),
       [],
@@ -221,7 +239,7 @@ async function muteTemplate(
   return name;
 }
 
-test("a moderator punishes by a template in game, longer the second time, and lifts it", async (t) => {
+test("a moderator punishes by a template in game, once at a time and longer the second time, and lifts it", async (t) => {
   const template = await muteTemplate(t, [
     { durationSeconds: HOUR },
     { durationSeconds: DAY },
@@ -239,26 +257,44 @@ test("a moderator punishes by a template in game, longer the second time, and li
   const { name } = player;
   const reads = (text: string) =>
     message(moderator, new RegExp(text.replace(/[()]/g, "\\$&")));
-
-  // The rank reaches the proxy and the gateway a moment later; until then they refuse.
-  await eventually(`${moderator.name} to be let punish`, async () => {
+  const punishByTemplate = () =>
     moderator.bot.chat(`/ogcloud punish ${name} ${template}`);
-    return (await historyOf(player.uuid)).at(0);
+
+  // The rank and the template reach the proxy a moment later.
+  await eventually(`${moderator.name} to be offered the template`, () => {
+    moderator.bot.chat(`/ogcloud punish ${name}`);
+    return moderator.messages.find((text) => text.includes(template));
   });
+  punishByTemplate();
   await reads(`Muted ${name} (1 hour): ${template}`);
   await message(player, new RegExp(template));
 
+  punishByTemplate();
+  await reads("that punishment still runs for them");
+  const [first] = await historyOf(player.uuid);
+  assert.ok(first, "The first punishment");
+  const soon = new Date(Date.now() + 5_000).toISOString();
+  expectStatus(
+    await punishmentShorten(first.id, { endsAt: soon }, context.api),
+    200,
+    "Shortening the first punishment",
+  );
+  await eventually("the first punishment to be over", async () =>
+    (await historyOf(player.uuid)).some(({ running }) => running)
+      ? undefined
+      : true,
+  );
+
+  punishByTemplate();
+  await reads(`Muted ${name} (1 day): ${template}`);
   moderator.bot.chat(`/ogcloud lift ${name} mute`);
   await reads(`${name} can write again`);
-  moderator.bot.chat(`/ogcloud punish ${name} ${template}`);
-  await reads(`Muted ${name} (1 day): ${template}`);
   moderator.bot.chat(`/ogcloud history ${name}`);
-  await reads(`mute (1 hour): ${template} by ${moderator.name}, lifted`);
+  await reads(`mute (1 day): ${template} by ${moderator.name}, lifted`);
 
-  const [second, first] = await historyOf(player.uuid);
-  assert.deepEqual([first?.step, second?.step], [1, 2]);
+  const [second, ...earlier] = await historyOf(player.uuid);
+  assert.deepEqual([...earlier.map(({ step }) => step), second?.step], [1, 2]);
   assert.equal(second?.issuedBy.name, moderator.name);
-  await lift(player.uuid, "MUTE");
 });
 
 test("a protected player is punished by nobody without the right for it", async (t) => {

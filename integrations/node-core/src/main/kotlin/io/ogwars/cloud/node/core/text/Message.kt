@@ -120,6 +120,7 @@ enum class Message(
     PUNISHMENT_PERMANENT("punishment.permanent"),
     PUNISHMENT_BY_NOBODY("punishment.by-nobody"),
     PUNISHMENT_UNKNOWN("punishment.unknown", "punishment", "player"),
+    PUNISHMENT_NOT_KNOWN_YET("punishment.not-known-yet"),
     PUNISHMENT_MUTE_OVER("punishment.mute-over"),
     PUNISH_SENT("punish.sent", "player"),
     PUNISH_LIST_EMPTY("punish.list.empty"),

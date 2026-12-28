@@ -6,9 +6,13 @@ import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.node.core.query.NodeQueries
 import io.ogwars.cloud.text.GrantedNodes
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentMap
 
 /** A player's rank as nodes apply it: their profile and their permission group. */
 data class Rank(
@@ -30,16 +34,22 @@ enum class Decision { ALLOW, DENY, DEFAULT }
  */
 class PermissionCache(
     private val queries: NodeQueries,
+    private val clock: Clock,
 ) {
-    private val ranks = ConcurrentHashMap<UUID, Rank>()
+    private val ranks: ConcurrentMap<UUID, Rank> = ConcurrentHashMap()
 
-    // A rank that finishes loading after its player left is dropped instead of kept forever.
-    private val present = ConcurrentHashMap.newKeySet<UUID>()
+    // Since when each player is here. A rank that finishes loading after its player left is dropped.
+    private val present: ConcurrentMap<UUID, Instant> = ConcurrentHashMap()
 
     // Present players whose rank could not be loaded or refreshed, e.g. while the gateway was unreachable.
     private val pending = ConcurrentHashMap.newKeySet<UUID>()
 
     fun rank(player: UUID): Rank? = ranks[player]
+
+    /** True for the first moments of a player whose rank is still on its way. */
+    fun isAwaiting(player: UUID): Boolean = player !in ranks && present[player]?.let(::isRecent) == true
+
+    private fun isRecent(joined: Instant) = clock.instant().isBefore(joined.plus(SETTLING))
 
     /**
      * Loads [player]'s rank; a proxy passes the profile its login resolution returned, a backend asks the gateway.
@@ -49,7 +59,7 @@ class PermissionCache(
         player: UUID,
         profile: PlayerProfile? = null,
     ): CompletableFuture<Rank?> {
-        present.add(player)
+        present[player] = clock.instant()
         return fetch(player, profile)
     }
 
@@ -57,10 +67,14 @@ class PermissionCache(
      * Loads every player's rank again, since a change may have gone past this node: it goes to the server the player's
      * session names, which lags behind a switch, and nobody hears one while disconnected. Completes with those it changed.
      */
-    fun reloadAll(): CompletableFuture<Set<UUID>> = reload(present.toSet())
+    fun reloadAll(): CompletableFuture<Set<UUID>> = reload(present.keys.toSet())
 
-    /** Tries the ranks again that failed to load or refresh, or are missing; completes with those it changed. */
-    fun reloadPending(): CompletableFuture<Set<UUID>> = reload(pending + (present - ranks.keys))
+    /**
+     * Tries the ranks again that failed to load or refresh, or are missing, and those of players who have just come:
+     * what changed while they switched may have gone to the server they left. Completes with those it changed.
+     */
+    fun reloadPending(): CompletableFuture<Set<UUID>> =
+        reload(pending + (present.keys - ranks.keys) + present.filterValues(::isRecent).keys)
 
     fun unload(player: UUID) {
         present.remove(player)
@@ -162,4 +176,8 @@ class PermissionCache(
                 else -> rank
             }
         }
+
+    private companion object {
+        val SETTLING: Duration = Duration.ofSeconds(10)
+    }
 }

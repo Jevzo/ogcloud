@@ -21,6 +21,7 @@ import io.ogwars.cloud.contracts.node.v1.ResolveLoginResponse
 import io.ogwars.cloud.contracts.node.v1.ServerInfo
 import io.ogwars.cloud.contracts.node.v1.SessionRequest
 import io.ogwars.cloud.contracts.node.v1.Welcome
+import io.ogwars.cloud.node.core.MutableClock
 import io.ogwars.cloud.node.core.moderation.moderationSettings
 import io.ogwars.cloud.node.core.moderation.punishment
 import io.ogwars.cloud.node.core.query.FakeQueries
@@ -38,10 +39,8 @@ import io.kotest.matchers.string.shouldStartWith
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
-import java.time.Clock
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
@@ -53,15 +52,7 @@ class ProxyRuntimeTest {
     private val platform = FakeProxyPlatform()
     private val queries = FakeQueries()
     private val scheduler = ManualScheduler()
-    private var now = Instant.parse("2026-11-03T12:00:00Z")
-    private val clock =
-        object : Clock() {
-            override fun instant() = now
-
-            override fun getZone() = ZoneOffset.UTC
-
-            override fun withZone(zone: java.time.ZoneId) = this
-        }
+    private val clock = MutableClock(Instant.parse("2026-11-03T12:00:00Z"))
     private lateinit var session: FakeSession
     private val runtime =
         ProxyRuntime(
@@ -170,7 +161,7 @@ class ProxyRuntimeTest {
         queries.login =
             ResolveLoginResponse
                 .newBuilder()
-                .setBan(punishment(PunishmentKind.PUNISHMENT_KIND_BAN, now, Duration.ofDays(1)))
+                .setBan(punishment(PunishmentKind.PUNISHMENT_KIND_BAN, clock.now, Duration.ofDays(1)))
                 .build()
 
         denial(runtime.login(steve, "Steve") { false }.join()) shouldBe
@@ -181,7 +172,7 @@ class ProxyRuntimeTest {
     fun `a ban ends the player's connection, also one that came during the login`() {
         moderate()
         playing(profile(steve))
-        val ban = punishment(PunishmentKind.PUNISHMENT_KIND_BAN, now, null)
+        val ban = punishment(PunishmentKind.PUNISHMENT_KIND_BAN, clock.now, null)
 
         change(profile(steve).toBuilder().setBan(ban))
         platform.kicks.map { it.first } shouldContainExactly listOf(steve)
@@ -198,7 +189,7 @@ class ProxyRuntimeTest {
     fun `whoever is muted while they play hears it once, and once more when it is lifted`() {
         moderate()
         playing(profile(steve))
-        val mute = punishment(PunishmentKind.PUNISHMENT_KIND_MUTE, now, Duration.ofHours(1))
+        val mute = punishment(PunishmentKind.PUNISHMENT_KIND_MUTE, clock.now, Duration.ofHours(1))
 
         change(profile(steve).toBuilder().setMute(mute))
         change(profile(steve).toBuilder().setMute(mute))
@@ -215,10 +206,10 @@ class ProxyRuntimeTest {
     @Test
     fun `nobody hears of a mute they joined with, or of one that ran out`() {
         moderate()
-        val mute = punishment(PunishmentKind.PUNISHMENT_KIND_MUTE, now, Duration.ofHours(1))
+        val mute = punishment(PunishmentKind.PUNISHMENT_KIND_MUTE, clock.now, Duration.ofHours(1))
         playing(profile(steve).toBuilder().setMute(mute).build())
 
-        now = now.plus(Duration.ofHours(1))
+        clock.advance(Duration.ofHours(1))
         change(profile(steve).toBuilder())
 
         platform.messages shouldBe emptyList()
@@ -227,7 +218,7 @@ class ProxyRuntimeTest {
     @Test
     fun `a kick names its reason, and the moderator hears what became of it`() {
         moderate()
-        val kick = punishment(PunishmentKind.PUNISHMENT_KIND_KICK, now, null)
+        val kick = punishment(PunishmentKind.PUNISHMENT_KIND_KICK, clock.now, null)
 
         val kicked = session.listener.deliver(transfer { setPlayerUuid(steve.toString()).setPunishment(kick) })
         val outcome =
@@ -411,7 +402,7 @@ class ProxyRuntimeTest {
         runtime.initialServer(third) shouldBe Route.NoRoom
 
         // A route that never arrived, say a refused connection, stops counting.
-        now = now.plusSeconds(60)
+        clock.advance(Duration.ofSeconds(60))
         runtime
             .initialServer(third)
             .shouldBeInstanceOf<Route.To>()
@@ -496,12 +487,12 @@ class ProxyRuntimeTest {
         val second = backend(runtime.failed(player, "l-7"))
         second shouldBe "l-8"
         // Each connection may take seconds to fail, so the first one is not forgotten while they go on failing.
-        now = now.plusSeconds(10)
+        clock.advance(Duration.ofSeconds(10))
         backend(runtime.failed(player, second)) shouldBe "l-9"
-        now = now.plusSeconds(10)
+        clock.advance(Duration.ofSeconds(10))
         runtime.failed(player, "l-9") shouldBe Route.NoRoom
 
-        now = now.plusSeconds(16)
+        clock.advance(Duration.ofSeconds(16))
         backend(runtime.failed(player, "l-7")) shouldBe "l-8"
     }
 
@@ -516,7 +507,7 @@ class ProxyRuntimeTest {
             .initialServer(UUID.randomUUID())
             .shouldBeInstanceOf<Route.To>()
             .backend.id shouldBe "l-9"
-        now = now.plusSeconds(60)
+        clock.advance(Duration.ofSeconds(60))
         runtime
             .initialServer(UUID.randomUUID())
             .shouldBeInstanceOf<Route.To>()

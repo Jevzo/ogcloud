@@ -38,7 +38,8 @@ In the dashboard, **Players › the player › Kick** asks for the reason.
 ## Templates
 
 With a template the same offence costs everybody the same, and more each time. OgCloud counts how often the player was punished by it
-and takes the next length; the last one repeats. Punishments somebody lifted do not count.
+and takes the next length; the last one repeats. Punishments somebody lifted do not count, and while
+one still runs, the same template cannot be used on that player again.
 
 A new network starts with these:
 
@@ -50,7 +51,15 @@ A new network starts with these:
 | Griefing | Ban | 3 days | 14 days | for ever |
 | Cheating | Ban | 30 days | for ever | for ever |
 
-You change them, the texts players read and the commands a muted player cannot use through the [web API](/api/moderation/) for now.
+You change them and the texts players read through the [web API](/api/moderation/) for now.
+
+## Chat plugins
+
+A muted player cannot use Minecraft's own commands for talking, nor `/r`, `/reply`, `/whisper`, `/pm`, `/dm` and `/mail`. If your
+plugins have others, add each of their names to `mutedCommands` in the [settings](/api/moderation/).
+
+Your game servers hold the messages back, so plugins there hear nothing of them. One on a proxy that passes chat on, to Discord for
+example, still does.
 
 ## What players read
 
@@ -59,8 +68,8 @@ The texts take [colours](/plugins/texts/) and these placeholders:
 | Placeholder | What it shows |
 | --- | --- |
 | `{reason}` | The reason: the template's name, or yours |
-| `{until}` | When it ends |
-| `{left}` | How much time is left |
+| `{until}` | When it ends. Not for kicks |
+| `{left}` | How much time is left. Not for kicks |
 | `{id}` | The punishment's number, to ask about it |
 | `{name}` | The player |
 | `{moderator}` | Who did it |

@@ -7,6 +7,24 @@ import { eventually } from "./wait.ts";
 /** Runs a command on the console of the server the player is on. */
 export type Console = (command: string) => Promise<void>;
 
+// What a server sends about signs and items; whatever it accepted comes back in one of them.
+const THINGS = ["tile_entity_data", "set_slot", "window_items"] as const;
+
+/** Tells, from now on, whether the server has shown the player a sign or an item with a text on it. */
+export function watchThings(player: Player): (text: string) => boolean {
+  const seen: string[] = [];
+  for (const packet of THINGS) {
+    player.bot._client.on(packet, (data: unknown) => {
+      seen.push(
+        JSON.stringify(data, (_, value) =>
+          typeof value === "bigint" ? String(value) : value,
+        ),
+      );
+    });
+  }
+  return (text) => seen.some((thing) => thing.includes(text));
+}
+
 /** Puts [block] beside the player, on a floor of its own, and waits until they see it. */
 async function blockBeside(player: Player, run: Console, block: string) {
   const at = player.bot.entity.position.floored().offset(1, 0, 0);

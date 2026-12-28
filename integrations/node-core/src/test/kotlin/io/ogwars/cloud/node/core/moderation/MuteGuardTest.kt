@@ -3,6 +3,7 @@ package io.ogwars.cloud.node.core.moderation
 import io.ogwars.cloud.contracts.events.v1.PunishmentKind.PUNISHMENT_KIND_MUTE
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
+import io.ogwars.cloud.node.core.MutableClock
 import io.ogwars.cloud.node.core.permission.PermissionCache
 import io.ogwars.cloud.node.core.query.FakeQueries
 import io.ogwars.cloud.node.core.state.NetworkState
@@ -13,25 +14,14 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
-import java.time.Clock
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneId
-import java.time.ZoneOffset
 import java.util.UUID
 
 class MuteGuardTest {
-    private var now = Instant.parse("2026-12-28T17:00:00Z")
-    private val clock =
-        object : Clock() {
-            override fun instant() = now
-
-            override fun getZone(): ZoneId = ZoneOffset.UTC
-
-            override fun withZone(zone: ZoneId) = this
-        }
+    private val clock = MutableClock(Instant.parse("2026-12-28T17:00:00Z"))
     private val queries = FakeQueries()
-    private val permissions = PermissionCache(queries)
+    private val permissions = PermissionCache(queries, clock)
     private val network = NetworkState().apply { update(moderationSettings(1)) }
     private val texts = PunishmentTexts(Messages.load(), StoredTexts(), network, clock)
     private val guard = MuteGuard(permissions, network, texts, clock)
@@ -42,7 +32,7 @@ class MuteGuardTest {
         queries.permissionGroups["default"] = PermissionGroup.newBuilder().setPermissionGroupId("default").build()
         permissions.load(
             steve,
-            profile("Steve").setMute(punishment(PUNISHMENT_KIND_MUTE, now, Duration.ofHours(1))).build(),
+            profile("Steve").setMute(punishment(PUNISHMENT_KIND_MUTE, clock.now, Duration.ofHours(1))).build(),
         )
         permissions.load(alex, profile("Alex").build())
     }
@@ -57,8 +47,19 @@ class MuteGuardTest {
     }
 
     @Test
+    fun `whoever has just come waits until the server knows them, but not for long`() {
+        val unknown = UUID.randomUUID()
+        permissions.load(unknown)
+
+        guard.refusal(unknown)?.toPlain() shouldBe "One moment, then you can write."
+        guard.refusal(unknown, "/spawn") shouldBe null
+        clock.advance(Duration.ofSeconds(10))
+        guard.refusal(unknown) shouldBe null
+    }
+
+    @Test
     fun `a mute runs out by itself`() {
-        now = now.plus(Duration.ofHours(1))
+        clock.advance(Duration.ofHours(1))
 
         guard.refusal(steve) shouldBe null
         guard.refusal(steve, "/msg Alex hi") shouldBe null

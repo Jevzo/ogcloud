@@ -55,7 +55,8 @@ alter table network_settings
     add column ban_message     text   not null default
         E'<red><bold>You are banned from this network</bold>\n\n<gray>Reason: <white>{reason}\n<gray>Until: <white>{until}\n<gray>Time left: <white>{left}\n\n<dark_gray>#{id}',
     add column permanent_text  text   not null default 'permanent',
-    add column muted_commands  text[] not null default '{}';
+    -- What plugins usually call theirs for private messages.
+    add column muted_commands  text[] not null default '{r,reply,whisper,pm,dm,mail}';
 
 -- A start, to be changed on the dashboard.
 insert into punishment_templates (id, name, kind, steps) values

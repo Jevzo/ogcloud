@@ -17,10 +17,17 @@ class MuteGuard(
     private val texts: PunishmentTexts,
     private val clock: Clock,
 ) {
-    /** What a muted player who tries to write reads instead; null while they may write. */
+    /**
+     * What a muted player who tries to write reads instead; null while they may write. Whoever has just come waits until
+     * this server knows whether they are muted, but not through an outage.
+     */
     fun refusal(player: UUID): RichText? {
-        val profile = permissions.rank(player)?.profile?.takeIf { it.hasMute() } ?: return null
-        return if (profile.mute.runsAt(clock.instant())) texts.of(profile.mute, profile.playerName) else null
+        val profile = permissions.rank(player)?.profile
+        return when {
+            profile == null -> if (permissions.isAwaiting(player)) texts.notKnownYet() else null
+            profile.hasMute() && profile.mute.runsAt(clock.instant()) -> texts.of(profile.mute, profile.playerName)
+            else -> null
+        }
     }
 
     /** The same for a command, with or without its slash; only those for talking are refused. */

@@ -51,7 +51,7 @@ abstract class NodeRuntime(
 ) : AutoCloseable {
     protected val log: System.Logger = System.getLogger(javaClass.name)
     val network = NetworkState()
-    val permissions = PermissionCache(queries)
+    val permissions = PermissionCache(queries, clock)
     protected val punishments = PunishmentTexts(messages, texts, network, clock)
 
     /** What muted players may not write here (D-0364). */
@@ -69,7 +69,7 @@ abstract class NodeRuntime(
     fun start() {
         session.start()
         every(HEARTBEAT, "heartbeat", task = ::heartbeat)
-        every(RANK_RETRY, "rank retry") { permissions.reloadPending().whenComplete(::reloaded) }
+        every(RANK_RETRY, "rank retry") { permissions.reloadPending().whenComplete(::retried) }
         every(RANK_REFRESH, "rank refresh") { permissions.reloadAll().whenComplete(::reloaded) }
         startTasks()
     }
@@ -142,6 +142,14 @@ abstract class NodeRuntime(
     /** Deliveries only some node types get: transfers, link codes and moderators' answers go to proxies (D-0116). */
     protected open fun deliverOther(delivery: Delivery): CompletableFuture<DeliveryOutcome> =
         CompletableFuture.completedFuture(DeliveryOutcome(false, "not for ${identity.groupType}"))
+
+    /** Whatever failed before a retry was logged then. */
+    private fun retried(
+        players: Set<UUID>?,
+        error: Throwable?,
+    ) {
+        if (error == null) reloaded(players, null) else log.log(System.Logger.Level.DEBUG, "Ranks still missing", error)
+    }
 
     private fun reloaded(
         players: Set<UUID>?,
@@ -245,7 +253,9 @@ abstract class NodeRuntime(
 
     private companion object {
         val HEARTBEAT: Duration = Duration.ofSeconds(5)
-        val RANK_RETRY: Duration = Duration.ofSeconds(30)
+
+        /** Often, since a mute counts only once it is known (D-0364). */
+        val RANK_RETRY: Duration = Duration.ofSeconds(5)
         val RANK_REFRESH: Duration = Duration.ofMinutes(5)
     }
 }

@@ -47,6 +47,9 @@ class PunishmentTexts(
         )
     }
 
+    /** For whoever writes before their server knows whether they are muted. */
+    fun notKnownYet(): RichText = messages.text(Message.PUNISHMENT_NOT_KNOWN_YET)
+
     /** How long it was given for; the network's word for what never ends. */
     fun length(punishment: Punishment): RichText =
         end(punishment) { messages.timeSpan(until(punishment.issuedAt.toInstant(), it)) }
