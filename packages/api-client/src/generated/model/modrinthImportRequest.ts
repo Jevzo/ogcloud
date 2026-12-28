@@ -6,5 +6,6 @@
  */
 
 export interface ModrinthImportRequest {
+  /** The id Modrinth gives to one version of a modpack, not that version's number */
   versionId: string;
 }

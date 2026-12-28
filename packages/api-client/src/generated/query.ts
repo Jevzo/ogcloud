@@ -568,6 +568,9 @@ export const getUserGetUrl = (id: string,) => {
   return `/api/v1/users/${id}`
 }
 
+/**
+ * @summary Get a user
+ */
 export const useUserGetHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<userGetResponse> => {
 
       const customFetcher = useApiRequest();
@@ -618,6 +621,7 @@ export type UserGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeo
 export type UserGetQueryError = unknown
 
 
+/** @summary Get a user */
 export function useUserGet<TData = Awaited<ReturnType<ReturnType<typeof useUserGetHook>>>, TError = unknown>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useUserGetHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -628,6 +632,7 @@ export function useUserGet<TData = Awaited<ReturnType<ReturnType<typeof useUserG
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useUserGetHook>>>, TError> }
+/** @summary Get a user */
 export function useUserGet<TData = Awaited<ReturnType<ReturnType<typeof useUserGetHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useUserGetHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -638,10 +643,12 @@ export function useUserGet<TData = Awaited<ReturnType<ReturnType<typeof useUserG
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useUserGetHook>>>, TError> }
+/** @summary Get a user */
 export function useUserGet<TData = Awaited<ReturnType<ReturnType<typeof useUserGetHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useUserGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useUserGetHook>>>, TError> }
+/** @summary Get a user */
 export function useUserGet<TData = Awaited<ReturnType<ReturnType<typeof useUserGetHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useUserGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -680,6 +687,10 @@ export const getUserUpdateUrl = (id: string,) => {
   return `/api/v1/users/${id}`
 }
 
+/**
+ * Only owners change a role. Only owners can do this to an owner.
+ * @summary Change a user
+ */
 export const useUserUpdateHook = (): (id: string,
     updateUserRequest: UpdateUserRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<userUpdateResponse> => {
 
@@ -736,7 +747,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UserUpdateMutationError = unknown
     export type UserUpdateMutationVariables = {id: string;data: UpdateUserRequest}
 
-    export const useUserUpdate = <TError = unknown,
+    /**
+ * Only owners change a role. Only owners can do this to an owner.
+ * @summary Change a user
+ */
+export const useUserUpdate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useUserUpdateHook>>>, TError,UserUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useUserUpdateHook>>>,
@@ -767,6 +782,10 @@ export const getUserDeleteUrl = (id: string,) => {
   return `/api/v1/users/${id}`
 }
 
+/**
+ * Only owners can do this to an owner.
+ * @summary Delete a user
+ */
 export const useUserDeleteHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<userDeleteResponse> => {
 
       const customFetcher = useApiRequest();
@@ -821,7 +840,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UserDeleteMutationError = unknown
     export type UserDeleteMutationVariables = {id: string}
 
-    export const useUserDelete = <TError = unknown,
+    /**
+ * Only owners can do this to an owner.
+ * @summary Delete a user
+ */
+export const useUserDelete = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useUserDeleteHook>>>, TError,UserDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useUserDeleteHook>>>,
@@ -852,6 +875,10 @@ export const getUserResetPasswordUrl = (id: string,) => {
   return `/api/v1/users/${id}/password`
 }
 
+/**
+ * Refused for a user who may do more than the token. Only owners can do this to an owner.
+ * @summary Set a user's password
+ */
 export const useUserResetPasswordHook = (): (id: string,
     passwordRequest: PasswordRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<userResetPasswordResponse> => {
 
@@ -908,7 +935,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UserResetPasswordMutationError = unknown
     export type UserResetPasswordMutationVariables = {id: string;data: PasswordRequest}
 
-    export const useUserResetPassword = <TError = unknown,
+    /**
+ * Refused for a user who may do more than the token. Only owners can do this to an owner.
+ * @summary Set a user's password
+ */
+export const useUserResetPassword = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useUserResetPasswordHook>>>, TError,UserResetPasswordMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useUserResetPasswordHook>>>,
@@ -939,6 +970,9 @@ export const getSignInRuleGetUrl = () => {
   return `/api/v1/users/sign-in-rules`
 }
 
+/**
+ * @summary Get the sign-in rules
+ */
 export const useSignInRuleGetHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<signInRuleGetResponse> => {
 
       const customFetcher = useApiRequest();
@@ -989,6 +1023,7 @@ export type SignInRuleGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType
 export type SignInRuleGetQueryError = unknown
 
 
+/** @summary Get the sign-in rules */
 export function useSignInRuleGet<TData = Awaited<ReturnType<ReturnType<typeof useSignInRuleGetHook>>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSignInRuleGetHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -999,6 +1034,7 @@ export function useSignInRuleGet<TData = Awaited<ReturnType<ReturnType<typeof us
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSignInRuleGetHook>>>, TError> }
+/** @summary Get the sign-in rules */
 export function useSignInRuleGet<TData = Awaited<ReturnType<ReturnType<typeof useSignInRuleGetHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSignInRuleGetHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1009,10 +1045,12 @@ export function useSignInRuleGet<TData = Awaited<ReturnType<ReturnType<typeof us
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSignInRuleGetHook>>>, TError> }
+/** @summary Get the sign-in rules */
 export function useSignInRuleGet<TData = Awaited<ReturnType<ReturnType<typeof useSignInRuleGetHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSignInRuleGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSignInRuleGetHook>>>, TError> }
+/** @summary Get the sign-in rules */
 export function useSignInRuleGet<TData = Awaited<ReturnType<ReturnType<typeof useSignInRuleGetHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSignInRuleGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -1051,6 +1089,10 @@ export const getSignInRuleUpdateUrl = () => {
   return `/api/v1/users/sign-in-rules`
 }
 
+/**
+ * Only owners can.
+ * @summary Change the sign-in rules
+ */
 export const useSignInRuleUpdateHook = (): (signInRulesView: SignInRulesView, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<signInRuleUpdateResponse> => {
 
       const customFetcher = useApiRequest();
@@ -1105,7 +1147,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SignInRuleUpdateMutationError = unknown
     export type SignInRuleUpdateMutationVariables = {data: SignInRulesView}
 
-    export const useSignInRuleUpdate = <TError = unknown,
+    /**
+ * Only owners can.
+ * @summary Change the sign-in rules
+ */
+export const useSignInRuleUpdate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useSignInRuleUpdateHook>>>, TError,SignInRuleUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useSignInRuleUpdateHook>>>,
@@ -1136,6 +1182,10 @@ export const getRoleUpdateUrl = (id: string,) => {
   return `/api/v1/roles/${id}`
 }
 
+/**
+ * Only owners can.
+ * @summary Change a role
+ */
 export const useRoleUpdateHook = (): (id: string,
     updateRoleRequest: UpdateRoleRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<roleUpdateResponse> => {
 
@@ -1192,7 +1242,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RoleUpdateMutationError = unknown
     export type RoleUpdateMutationVariables = {id: string;data: UpdateRoleRequest}
 
-    export const useRoleUpdate = <TError = unknown,
+    /**
+ * Only owners can.
+ * @summary Change a role
+ */
+export const useRoleUpdate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useRoleUpdateHook>>>, TError,RoleUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useRoleUpdateHook>>>,
@@ -1223,6 +1277,10 @@ export const getRoleDeleteUrl = (id: string,) => {
   return `/api/v1/roles/${id}`
 }
 
+/**
+ * Only owners can.
+ * @summary Delete a role
+ */
 export const useRoleDeleteHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<roleDeleteResponse> => {
 
       const customFetcher = useApiRequest();
@@ -1277,7 +1335,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RoleDeleteMutationError = unknown
     export type RoleDeleteMutationVariables = {id: string}
 
-    export const useRoleDelete = <TError = unknown,
+    /**
+ * Only owners can.
+ * @summary Delete a role
+ */
+export const useRoleDelete = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useRoleDeleteHook>>>, TError,RoleDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useRoleDeleteHook>>>,
@@ -1308,6 +1370,9 @@ export const getRankSetUrl = (uuid: string,) => {
   return `/api/v1/players/${uuid}/rank`
 }
 
+/**
+ * @summary Give a player a rank
+ */
 export const useRankSetHook = (): (uuid: string,
     setRankRequest: SetRankRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<rankSetResponse> => {
 
@@ -1364,7 +1429,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RankSetMutationError = unknown
     export type RankSetMutationVariables = {uuid: string;data: SetRankRequest}
 
-    export const useRankSet = <TError = unknown,
+    /** @summary Give a player a rank */
+export const useRankSet = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useRankSetHook>>>, TError,RankSetMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useRankSetHook>>>,
@@ -1395,6 +1461,9 @@ export const getPermissionGroupGetUrl = (id: string,) => {
   return `/api/v1/permission-groups/${id}`
 }
 
+/**
+ * @summary Get a permission group
+ */
 export const usePermissionGroupGetHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<permissionGroupGetResponse> => {
 
       const customFetcher = useApiRequest();
@@ -1445,6 +1514,7 @@ export type PermissionGroupGetQueryResult = NonNullable<Awaited<ReturnType<Retur
 export type PermissionGroupGetQueryError = unknown
 
 
+/** @summary Get a permission group */
 export function usePermissionGroupGet<TData = Awaited<ReturnType<ReturnType<typeof usePermissionGroupGetHook>>>, TError = unknown>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePermissionGroupGetHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1455,6 +1525,7 @@ export function usePermissionGroupGet<TData = Awaited<ReturnType<ReturnType<type
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePermissionGroupGetHook>>>, TError> }
+/** @summary Get a permission group */
 export function usePermissionGroupGet<TData = Awaited<ReturnType<ReturnType<typeof usePermissionGroupGetHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePermissionGroupGetHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1465,10 +1536,12 @@ export function usePermissionGroupGet<TData = Awaited<ReturnType<ReturnType<type
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePermissionGroupGetHook>>>, TError> }
+/** @summary Get a permission group */
 export function usePermissionGroupGet<TData = Awaited<ReturnType<ReturnType<typeof usePermissionGroupGetHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePermissionGroupGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePermissionGroupGetHook>>>, TError> }
+/** @summary Get a permission group */
 export function usePermissionGroupGet<TData = Awaited<ReturnType<ReturnType<typeof usePermissionGroupGetHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePermissionGroupGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -1507,6 +1580,9 @@ export const getPermissionGroupUpdateUrl = (id: string,) => {
   return `/api/v1/permission-groups/${id}`
 }
 
+/**
+ * @summary Change a permission group
+ */
 export const usePermissionGroupUpdateHook = (): (id: string,
     updatePermissionGroupRequest: UpdatePermissionGroupRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<permissionGroupUpdateResponse> => {
 
@@ -1563,7 +1639,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PermissionGroupUpdateMutationError = unknown
     export type PermissionGroupUpdateMutationVariables = {id: string;data: UpdatePermissionGroupRequest}
 
-    export const usePermissionGroupUpdate = <TError = unknown,
+    /** @summary Change a permission group */
+export const usePermissionGroupUpdate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePermissionGroupUpdateHook>>>, TError,PermissionGroupUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof usePermissionGroupUpdateHook>>>,
@@ -1594,6 +1671,10 @@ export const getPermissionGroupDeleteUrl = (id: string,) => {
   return `/api/v1/permission-groups/${id}`
 }
 
+/**
+ * Its players get the default group.
+ * @summary Delete a permission group
+ */
 export const usePermissionGroupDeleteHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<permissionGroupDeleteResponse> => {
 
       const customFetcher = useApiRequest();
@@ -1648,7 +1729,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PermissionGroupDeleteMutationError = unknown
     export type PermissionGroupDeleteMutationVariables = {id: string}
 
-    export const usePermissionGroupDelete = <TError = unknown,
+    /**
+ * Its players get the default group.
+ * @summary Delete a permission group
+ */
+export const usePermissionGroupDelete = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePermissionGroupDeleteHook>>>, TError,PermissionGroupDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof usePermissionGroupDeleteHook>>>,
@@ -1679,6 +1764,10 @@ export const getOauthClientUpdateUrl = (clientId: string,) => {
   return `/api/v1/oauth-clients/${clientId}`
 }
 
+/**
+ * Only owners can.
+ * @summary Change an OAuth client
+ */
 export const useOauthClientUpdateHook = (): (clientId: string,
     updateOAuthClientRequest: UpdateOAuthClientRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<oauthClientUpdateResponse> => {
 
@@ -1735,7 +1824,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type OauthClientUpdateMutationError = unknown
     export type OauthClientUpdateMutationVariables = {clientId: string;data: UpdateOAuthClientRequest}
 
-    export const useOauthClientUpdate = <TError = unknown,
+    /**
+ * Only owners can.
+ * @summary Change an OAuth client
+ */
+export const useOauthClientUpdate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useOauthClientUpdateHook>>>, TError,OauthClientUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useOauthClientUpdateHook>>>,
@@ -1766,6 +1859,10 @@ export const getOauthClientDeleteUrl = (clientId: string,) => {
   return `/api/v1/oauth-clients/${clientId}`
 }
 
+/**
+ * Only owners can.
+ * @summary Delete an OAuth client
+ */
 export const useOauthClientDeleteHook = (): (clientId: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<oauthClientDeleteResponse> => {
 
       const customFetcher = useApiRequest();
@@ -1820,7 +1917,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type OauthClientDeleteMutationError = unknown
     export type OauthClientDeleteMutationVariables = {clientId: string}
 
-    export const useOauthClientDelete = <TError = unknown,
+    /**
+ * Only owners can.
+ * @summary Delete an OAuth client
+ */
+export const useOauthClientDelete = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useOauthClientDeleteHook>>>, TError,OauthClientDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useOauthClientDeleteHook>>>,
@@ -1851,6 +1952,9 @@ export const getNpcGetUrl = (id: string,) => {
   return `/api/v1/npcs/${id}`
 }
 
+/**
+ * @summary Get an NPC
+ */
 export const useNpcGetHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<npcGetResponse> => {
 
       const customFetcher = useApiRequest();
@@ -1901,6 +2005,7 @@ export type NpcGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof
 export type NpcGetQueryError = unknown
 
 
+/** @summary Get an NPC */
 export function useNpcGet<TData = Awaited<ReturnType<ReturnType<typeof useNpcGetHook>>>, TError = unknown>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNpcGetHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1911,6 +2016,7 @@ export function useNpcGet<TData = Awaited<ReturnType<ReturnType<typeof useNpcGet
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNpcGetHook>>>, TError> }
+/** @summary Get an NPC */
 export function useNpcGet<TData = Awaited<ReturnType<ReturnType<typeof useNpcGetHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNpcGetHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1921,10 +2027,12 @@ export function useNpcGet<TData = Awaited<ReturnType<ReturnType<typeof useNpcGet
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNpcGetHook>>>, TError> }
+/** @summary Get an NPC */
 export function useNpcGet<TData = Awaited<ReturnType<ReturnType<typeof useNpcGetHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNpcGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNpcGetHook>>>, TError> }
+/** @summary Get an NPC */
 export function useNpcGet<TData = Awaited<ReturnType<ReturnType<typeof useNpcGetHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNpcGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -1963,6 +2071,10 @@ export const getNpcUpdateUrl = (id: string,) => {
   return `/api/v1/npcs/${id}`
 }
 
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change an NPC
+ */
 export const useNpcUpdateHook = (): (id: string,
     updateNpcRequest: UpdateNpcRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<npcUpdateResponse> => {
 
@@ -2019,7 +2131,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type NpcUpdateMutationError = unknown
     export type NpcUpdateMutationVariables = {id: string;data: UpdateNpcRequest}
 
-    export const useNpcUpdate = <TError = unknown,
+    /**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change an NPC
+ */
+export const useNpcUpdate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNpcUpdateHook>>>, TError,NpcUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useNpcUpdateHook>>>,
@@ -2050,6 +2166,9 @@ export const getNpcDeleteUrl = (id: string,) => {
   return `/api/v1/npcs/${id}`
 }
 
+/**
+ * @summary Delete an NPC
+ */
 export const useNpcDeleteHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<npcDeleteResponse> => {
 
       const customFetcher = useApiRequest();
@@ -2104,7 +2223,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type NpcDeleteMutationError = unknown
     export type NpcDeleteMutationVariables = {id: string}
 
-    export const useNpcDelete = <TError = unknown,
+    /** @summary Delete an NPC */
+export const useNpcDelete = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNpcDeleteHook>>>, TError,NpcDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useNpcDeleteHook>>>,
@@ -2135,6 +2255,9 @@ export const getNetworkGetUrl = () => {
   return `/api/v1/network`
 }
 
+/**
+ * @summary Get the network settings
+ */
 export const useNetworkGetHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<networkGetResponse> => {
 
       const customFetcher = useApiRequest();
@@ -2185,6 +2308,7 @@ export type NetworkGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<ty
 export type NetworkGetQueryError = unknown
 
 
+/** @summary Get the network settings */
 export function useNetworkGet<TData = Awaited<ReturnType<ReturnType<typeof useNetworkGetHook>>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNetworkGetHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -2195,6 +2319,7 @@ export function useNetworkGet<TData = Awaited<ReturnType<ReturnType<typeof useNe
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNetworkGetHook>>>, TError> }
+/** @summary Get the network settings */
 export function useNetworkGet<TData = Awaited<ReturnType<ReturnType<typeof useNetworkGetHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNetworkGetHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -2205,10 +2330,12 @@ export function useNetworkGet<TData = Awaited<ReturnType<ReturnType<typeof useNe
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNetworkGetHook>>>, TError> }
+/** @summary Get the network settings */
 export function useNetworkGet<TData = Awaited<ReturnType<ReturnType<typeof useNetworkGetHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNetworkGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNetworkGetHook>>>, TError> }
+/** @summary Get the network settings */
 export function useNetworkGet<TData = Awaited<ReturnType<ReturnType<typeof useNetworkGetHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNetworkGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -2247,6 +2374,10 @@ export const getNetworkUpdateUrl = () => {
   return `/api/v1/network`
 }
 
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change the network settings
+ */
 export const useNetworkUpdateHook = (): (updateNetworkSettingsRequest: UpdateNetworkSettingsRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<networkUpdateResponse> => {
 
       const customFetcher = useApiRequest();
@@ -2301,7 +2432,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type NetworkUpdateMutationError = unknown
     export type NetworkUpdateMutationVariables = {data: UpdateNetworkSettingsRequest}
 
-    export const useNetworkUpdate = <TError = unknown,
+    /**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change the network settings
+ */
+export const useNetworkUpdate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNetworkUpdateHook>>>, TError,NetworkUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useNetworkUpdateHook>>>,
@@ -2332,6 +2467,9 @@ export const getNetworkSetMaintenanceUrl = () => {
   return `/api/v1/network/maintenance`
 }
 
+/**
+ * @summary Start or end the network's maintenance
+ */
 export const useNetworkSetMaintenanceHook = (): (maintenanceRequest: MaintenanceRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<networkSetMaintenanceResponse> => {
 
       const customFetcher = useApiRequest();
@@ -2386,7 +2524,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type NetworkSetMaintenanceMutationError = unknown
     export type NetworkSetMaintenanceMutationVariables = {data: MaintenanceRequest}
 
-    export const useNetworkSetMaintenance = <TError = unknown,
+    /** @summary Start or end the network's maintenance */
+export const useNetworkSetMaintenance = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNetworkSetMaintenanceHook>>>, TError,NetworkSetMaintenanceMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useNetworkSetMaintenanceHook>>>,
@@ -2417,6 +2556,9 @@ export const getMeChangePasswordUrl = () => {
   return `/api/v1/me/password`
 }
 
+/**
+ * @summary Change your password
+ */
 export const useMeChangePasswordHook = (): (changePasswordRequest: ChangePasswordRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<meChangePasswordResponse> => {
 
       const customFetcher = useApiRequest();
@@ -2471,7 +2613,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type MeChangePasswordMutationError = unknown
     export type MeChangePasswordMutationVariables = {data: ChangePasswordRequest}
 
-    export const useMeChangePassword = <TError = unknown,
+    /** @summary Change your password */
+export const useMeChangePassword = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useMeChangePasswordHook>>>, TError,MeChangePasswordMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useMeChangePasswordHook>>>,
@@ -2502,6 +2645,9 @@ export const getMeRenamePasskeyUrl = (id: string,) => {
   return `/api/v1/me/passkeys/${id}`
 }
 
+/**
+ * @summary Rename a passkey
+ */
 export const useMeRenamePasskeyHook = (): (id: string,
     passkeyRename: PasskeyRename, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<meRenamePasskeyResponse> => {
 
@@ -2558,7 +2704,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type MeRenamePasskeyMutationError = unknown
     export type MeRenamePasskeyMutationVariables = {id: string;data: PasskeyRename}
 
-    export const useMeRenamePasskey = <TError = unknown,
+    /** @summary Rename a passkey */
+export const useMeRenamePasskey = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useMeRenamePasskeyHook>>>, TError,MeRenamePasskeyMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useMeRenamePasskeyHook>>>,
@@ -2589,6 +2736,10 @@ export const getMeRemovePasskeyUrl = (id: string,) => {
   return `/api/v1/me/passkeys/${id}`
 }
 
+/**
+ * Needs your current password.
+ * @summary Remove a passkey
+ */
 export const useMeRemovePasskeyHook = (): (id: string,
     currentPasswordRequest: CurrentPasswordRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<meRemovePasskeyResponse> => {
 
@@ -2645,7 +2796,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type MeRemovePasskeyMutationError = unknown
     export type MeRemovePasskeyMutationVariables = {id: string;data: CurrentPasswordRequest}
 
-    export const useMeRemovePasskey = <TError = unknown,
+    /**
+ * Needs your current password.
+ * @summary Remove a passkey
+ */
+export const useMeRemovePasskey = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useMeRemovePasskeyHook>>>, TError,MeRemovePasskeyMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useMeRemovePasskeyHook>>>,
@@ -2676,6 +2831,9 @@ export const getGroupGetUrl = (id: string,) => {
   return `/api/v1/groups/${id}`
 }
 
+/**
+ * @summary Get a group
+ */
 export const useGroupGetHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<groupGetResponse> => {
 
       const customFetcher = useApiRequest();
@@ -2726,6 +2884,7 @@ export type GroupGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<type
 export type GroupGetQueryError = unknown
 
 
+/** @summary Get a group */
 export function useGroupGet<TData = Awaited<ReturnType<ReturnType<typeof useGroupGetHook>>>, TError = unknown>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useGroupGetHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -2736,6 +2895,7 @@ export function useGroupGet<TData = Awaited<ReturnType<ReturnType<typeof useGrou
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useGroupGetHook>>>, TError> }
+/** @summary Get a group */
 export function useGroupGet<TData = Awaited<ReturnType<ReturnType<typeof useGroupGetHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useGroupGetHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -2746,10 +2906,12 @@ export function useGroupGet<TData = Awaited<ReturnType<ReturnType<typeof useGrou
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useGroupGetHook>>>, TError> }
+/** @summary Get a group */
 export function useGroupGet<TData = Awaited<ReturnType<ReturnType<typeof useGroupGetHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useGroupGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useGroupGetHook>>>, TError> }
+/** @summary Get a group */
 export function useGroupGet<TData = Awaited<ReturnType<ReturnType<typeof useGroupGetHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useGroupGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -2788,6 +2950,10 @@ export const getGroupUpdateUrl = (id: string,) => {
   return `/api/v1/groups/${id}`
 }
 
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a group's settings
+ */
 export const useGroupUpdateHook = (): (id: string,
     updateGroupRequest: UpdateGroupRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<groupUpdateResponse> => {
 
@@ -2844,7 +3010,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type GroupUpdateMutationError = unknown
     export type GroupUpdateMutationVariables = {id: string;data: UpdateGroupRequest}
 
-    export const useGroupUpdate = <TError = unknown,
+    /**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a group's settings
+ */
+export const useGroupUpdate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useGroupUpdateHook>>>, TError,GroupUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useGroupUpdateHook>>>,
@@ -2875,6 +3045,10 @@ export const getGroupDeleteUrl = (id: string,) => {
   return `/api/v1/groups/${id}`
 }
 
+/**
+ * It can be restored for 7 days.
+ * @summary Delete a group
+ */
 export const useGroupDeleteHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<groupDeleteResponse> => {
 
       const customFetcher = useApiRequest();
@@ -2929,7 +3103,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type GroupDeleteMutationError = unknown
     export type GroupDeleteMutationVariables = {id: string}
 
-    export const useGroupDelete = <TError = unknown,
+    /**
+ * It can be restored for 7 days.
+ * @summary Delete a group
+ */
+export const useGroupDelete = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useGroupDeleteHook>>>, TError,GroupDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useGroupDeleteHook>>>,
@@ -2960,6 +3138,9 @@ export const getGroupSetMaintenanceUrl = (id: string,) => {
   return `/api/v1/groups/${id}/maintenance`
 }
 
+/**
+ * @summary Start or end a group's maintenance
+ */
 export const useGroupSetMaintenanceHook = (): (id: string,
     maintenanceRequest: MaintenanceRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<groupSetMaintenanceResponse> => {
 
@@ -3016,7 +3197,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type GroupSetMaintenanceMutationError = unknown
     export type GroupSetMaintenanceMutationVariables = {id: string;data: MaintenanceRequest}
 
-    export const useGroupSetMaintenance = <TError = unknown,
+    /** @summary Start or end a group's maintenance */
+export const useGroupSetMaintenance = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useGroupSetMaintenanceHook>>>, TError,GroupSetMaintenanceMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useGroupSetMaintenanceHook>>>,
@@ -3047,6 +3229,9 @@ export const getTemplatePromoteUrl = (groupId: string,) => {
   return `/api/v1/groups/${groupId}/templates/active`
 }
 
+/**
+ * @summary Make a template version the active one
+ */
 export const useTemplatePromoteHook = (): (groupId: string,
     promoteRequest: PromoteRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<templatePromoteResponse> => {
 
@@ -3103,7 +3288,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type TemplatePromoteMutationError = unknown
     export type TemplatePromoteMutationVariables = {groupId: string;data: PromoteRequest}
 
-    export const useTemplatePromote = <TError = unknown,
+    /** @summary Make a template version the active one */
+export const useTemplatePromote = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useTemplatePromoteHook>>>, TError,TemplatePromoteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useTemplatePromoteHook>>>,
@@ -3141,6 +3327,9 @@ export const getUserListUrl = (params?: UserListParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/users?${stringifiedParams}` : `/api/v1/users`
 }
 
+/**
+ * @summary List the dashboard users
+ */
 export const useUserListHook = (): (params?: UserListParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<userListResponse> => {
 
       const customFetcher = useApiRequest();
@@ -3191,6 +3380,7 @@ export type UserListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<type
 export type UserListQueryError = unknown
 
 
+/** @summary List the dashboard users */
 export function useUserList<TData = Awaited<ReturnType<ReturnType<typeof useUserListHook>>>, TError = unknown>(
  params: undefined |  UserListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useUserListHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -3201,6 +3391,7 @@ export function useUserList<TData = Awaited<ReturnType<ReturnType<typeof useUser
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useUserListHook>>>, TError> }
+/** @summary List the dashboard users */
 export function useUserList<TData = Awaited<ReturnType<ReturnType<typeof useUserListHook>>>, TError = unknown>(
  params?: UserListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useUserListHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -3211,10 +3402,12 @@ export function useUserList<TData = Awaited<ReturnType<ReturnType<typeof useUser
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useUserListHook>>>, TError> }
+/** @summary List the dashboard users */
 export function useUserList<TData = Awaited<ReturnType<ReturnType<typeof useUserListHook>>>, TError = unknown>(
  params?: UserListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useUserListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useUserListHook>>>, TError> }
+/** @summary List the dashboard users */
 export function useUserList<TData = Awaited<ReturnType<ReturnType<typeof useUserListHook>>>, TError = unknown>(
  params?: UserListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useUserListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -3253,6 +3446,10 @@ export const getUserCreateUrl = () => {
   return `/api/v1/users`
 }
 
+/**
+ * Only owners can.
+ * @summary Add a user
+ */
 export const useUserCreateHook = (): (createUserRequest: CreateUserRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<userCreateResponse> => {
 
       const customFetcher = useApiRequest();
@@ -3307,7 +3504,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UserCreateMutationError = unknown
     export type UserCreateMutationVariables = {data: CreateUserRequest}
 
-    export const useUserCreate = <TError = unknown,
+    /**
+ * Only owners can.
+ * @summary Add a user
+ */
+export const useUserCreate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useUserCreateHook>>>, TError,UserCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useUserCreateHook>>>,
@@ -3338,6 +3539,9 @@ export const getTextPreviewUrl = () => {
   return `/api/v1/text/preview`
 }
 
+/**
+ * @summary Check and render an in-game text
+ */
 export const useTextPreviewHook = (): (textPreviewRequest: TextPreviewRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<textPreviewResponse> => {
 
       const customFetcher = useApiRequest();
@@ -3392,7 +3596,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type TextPreviewMutationError = unknown
     export type TextPreviewMutationVariables = {data: TextPreviewRequest}
 
-    export const useTextPreview = <TError = unknown,
+    /** @summary Check and render an in-game text */
+export const useTextPreview = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useTextPreviewHook>>>, TError,TextPreviewMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useTextPreviewHook>>>,
@@ -3423,6 +3628,9 @@ export const getSetupStatusUrl = () => {
   return `/api/v1/setup`
 }
 
+/**
+ * @summary Ask whether the first owner is still missing
+ */
 export const useSetupStatusHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<setupStatusResponse> => {
 
       const customFetcher = useApiRequest();
@@ -3473,6 +3681,7 @@ export type SetupStatusQueryResult = NonNullable<Awaited<ReturnType<ReturnType<t
 export type SetupStatusQueryError = unknown
 
 
+/** @summary Ask whether the first owner is still missing */
 export function useSetupStatus<TData = Awaited<ReturnType<ReturnType<typeof useSetupStatusHook>>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSetupStatusHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -3483,6 +3692,7 @@ export function useSetupStatus<TData = Awaited<ReturnType<ReturnType<typeof useS
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSetupStatusHook>>>, TError> }
+/** @summary Ask whether the first owner is still missing */
 export function useSetupStatus<TData = Awaited<ReturnType<ReturnType<typeof useSetupStatusHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSetupStatusHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -3493,10 +3703,12 @@ export function useSetupStatus<TData = Awaited<ReturnType<ReturnType<typeof useS
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSetupStatusHook>>>, TError> }
+/** @summary Ask whether the first owner is still missing */
 export function useSetupStatus<TData = Awaited<ReturnType<ReturnType<typeof useSetupStatusHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSetupStatusHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSetupStatusHook>>>, TError> }
+/** @summary Ask whether the first owner is still missing */
 export function useSetupStatus<TData = Awaited<ReturnType<ReturnType<typeof useSetupStatusHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSetupStatusHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -3535,6 +3747,9 @@ export const getSetupCompleteUrl = () => {
   return `/api/v1/setup`
 }
 
+/**
+ * @summary Create the first owner with the setup token
+ */
 export const useSetupCompleteHook = (): (setupRequest: SetupRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<setupCompleteResponse> => {
 
       const customFetcher = useApiRequest();
@@ -3589,7 +3804,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SetupCompleteMutationError = unknown
     export type SetupCompleteMutationVariables = {data: SetupRequest}
 
-    export const useSetupComplete = <TError = unknown,
+    /** @summary Create the first owner with the setup token */
+export const useSetupComplete = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useSetupCompleteHook>>>, TError,SetupCompleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useSetupCompleteHook>>>,
@@ -3627,6 +3843,10 @@ export const getServerListUrl = (params?: ServerListParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/servers?${stringifiedParams}` : `/api/v1/servers`
 }
 
+/**
+ * Every one there is, proxies and those that still start or already stop included.
+ * @summary List the servers
+ */
 export const useServerListHook = (): (params?: ServerListParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<serverListResponse> => {
 
       const customFetcher = useApiRequest();
@@ -3677,6 +3897,10 @@ export type ServerListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<ty
 export type ServerListQueryError = unknown
 
 
+/**
+ * Every one there is, proxies and those that still start or already stop included.
+ * @summary List the servers
+ */
 export function useServerList<TData = Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError = unknown>(
  params: undefined |  ServerListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -3687,6 +3911,10 @@ export function useServerList<TData = Awaited<ReturnType<ReturnType<typeof useSe
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError> }
+/**
+ * Every one there is, proxies and those that still start or already stop included.
+ * @summary List the servers
+ */
 export function useServerList<TData = Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError = unknown>(
  params?: ServerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -3697,10 +3925,18 @@ export function useServerList<TData = Awaited<ReturnType<ReturnType<typeof useSe
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError> }
+/**
+ * Every one there is, proxies and those that still start or already stop included.
+ * @summary List the servers
+ */
 export function useServerList<TData = Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError = unknown>(
  params?: ServerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError> }
+/**
+ * Every one there is, proxies and those that still start or already stop included.
+ * @summary List the servers
+ */
 export function useServerList<TData = Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError = unknown>(
  params?: ServerListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useServerListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -3739,6 +3975,9 @@ export const getServerRequestUrl = () => {
   return `/api/v1/servers`
 }
 
+/**
+ * @summary Start another server of a group
+ */
 export const useServerRequestHook = (): (requestServerRequest: RequestServerRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<serverRequestResponse> => {
 
       const customFetcher = useApiRequest();
@@ -3793,7 +4032,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ServerRequestMutationError = unknown
     export type ServerRequestMutationVariables = {data: RequestServerRequest}
 
-    export const useServerRequest = <TError = unknown,
+    /** @summary Start another server of a group */
+export const useServerRequest = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useServerRequestHook>>>, TError,ServerRequestMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useServerRequestHook>>>,
@@ -3824,6 +4064,9 @@ export const getServerTransferAllUrl = (id: string,) => {
   return `/api/v1/servers/${id}/transfer-all`
 }
 
+/**
+ * @summary Move or kick everybody on a server
+ */
 export const useServerTransferAllHook = (): (id: string,
     transferRequest: TransferRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<serverTransferAllResponse> => {
 
@@ -3880,7 +4123,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ServerTransferAllMutationError = unknown
     export type ServerTransferAllMutationVariables = {id: string;data: TransferRequest}
 
-    export const useServerTransferAll = <TError = unknown,
+    /** @summary Move or kick everybody on a server */
+export const useServerTransferAll = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useServerTransferAllHook>>>, TError,ServerTransferAllMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useServerTransferAllHook>>>,
@@ -3911,6 +4155,10 @@ export const getServerPushTemplateUrl = (id: string,) => {
   return `/api/v1/servers/${id}/template-push`
 }
 
+/**
+ * A static group activates it at once.
+ * @summary Save a server's files as a new template version
+ */
 export const useServerPushTemplateHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<serverPushTemplateResponse> => {
 
       const customFetcher = useApiRequest();
@@ -3965,7 +4213,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ServerPushTemplateMutationError = unknown
     export type ServerPushTemplateMutationVariables = {id: string}
 
-    export const useServerPushTemplate = <TError = unknown,
+    /**
+ * A static group activates it at once.
+ * @summary Save a server's files as a new template version
+ */
+export const useServerPushTemplate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useServerPushTemplateHook>>>, TError,ServerPushTemplateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useServerPushTemplateHook>>>,
@@ -3996,6 +4248,10 @@ export const getServerStopUrl = (id: string,) => {
   return `/api/v1/servers/${id}/stop`
 }
 
+/**
+ * They have the group's drain timeout to leave.
+ * @summary Stop a server once its players are gone
+ */
 export const useServerStopHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<serverStopResponse> => {
 
       const customFetcher = useApiRequest();
@@ -4050,7 +4306,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ServerStopMutationError = unknown
     export type ServerStopMutationVariables = {id: string}
 
-    export const useServerStop = <TError = unknown,
+    /**
+ * They have the group's drain timeout to leave.
+ * @summary Stop a server once its players are gone
+ */
+export const useServerStop = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useServerStopHook>>>, TError,ServerStopMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useServerStopHook>>>,
@@ -4081,6 +4341,9 @@ export const getServerKillUrl = (id: string,) => {
   return `/api/v1/servers/${id}/kill`
 }
 
+/**
+ * @summary End a server at once
+ */
 export const useServerKillHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<serverKillResponse> => {
 
       const customFetcher = useApiRequest();
@@ -4135,7 +4398,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ServerKillMutationError = unknown
     export type ServerKillMutationVariables = {id: string}
 
-    export const useServerKill = <TError = unknown,
+    /** @summary End a server at once */
+export const useServerKill = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useServerKillHook>>>, TError,ServerKillMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useServerKillHook>>>,
@@ -4166,6 +4430,9 @@ export const getRuntimeRolloutUrl = (profileId: string,) => {
   return `/api/v1/runtime/${profileId}/rollout`
 }
 
+/**
+ * @summary Replace the servers of one runtime
+ */
 export const useRuntimeRolloutHook = (): (profileId: string,
     restartRequest: RestartRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<runtimeRolloutResponse> => {
 
@@ -4222,7 +4489,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RuntimeRolloutMutationError = unknown
     export type RuntimeRolloutMutationVariables = {profileId: string;data: RestartRequest}
 
-    export const useRuntimeRollout = <TError = unknown,
+    /** @summary Replace the servers of one runtime */
+export const useRuntimeRollout = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useRuntimeRolloutHook>>>, TError,RuntimeRolloutMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useRuntimeRolloutHook>>>,
@@ -4253,6 +4521,9 @@ export const getRoleListUrl = () => {
   return `/api/v1/roles`
 }
 
+/**
+ * @summary List the roles
+ */
 export const useRoleListHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<roleListResponse> => {
 
       const customFetcher = useApiRequest();
@@ -4303,6 +4574,7 @@ export type RoleListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<type
 export type RoleListQueryError = unknown
 
 
+/** @summary List the roles */
 export function useRoleList<TData = Awaited<ReturnType<ReturnType<typeof useRoleListHook>>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useRoleListHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -4313,6 +4585,7 @@ export function useRoleList<TData = Awaited<ReturnType<ReturnType<typeof useRole
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useRoleListHook>>>, TError> }
+/** @summary List the roles */
 export function useRoleList<TData = Awaited<ReturnType<ReturnType<typeof useRoleListHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useRoleListHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -4323,10 +4596,12 @@ export function useRoleList<TData = Awaited<ReturnType<ReturnType<typeof useRole
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useRoleListHook>>>, TError> }
+/** @summary List the roles */
 export function useRoleList<TData = Awaited<ReturnType<ReturnType<typeof useRoleListHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useRoleListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useRoleListHook>>>, TError> }
+/** @summary List the roles */
 export function useRoleList<TData = Awaited<ReturnType<ReturnType<typeof useRoleListHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useRoleListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -4365,6 +4640,10 @@ export const getRoleCreateUrl = () => {
   return `/api/v1/roles`
 }
 
+/**
+ * Only owners can.
+ * @summary Create a role
+ */
 export const useRoleCreateHook = (): (createRoleRequest: CreateRoleRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<roleCreateResponse> => {
 
       const customFetcher = useApiRequest();
@@ -4419,7 +4698,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RoleCreateMutationError = unknown
     export type RoleCreateMutationVariables = {data: CreateRoleRequest}
 
-    export const useRoleCreate = <TError = unknown,
+    /**
+ * Only owners can.
+ * @summary Create a role
+ */
+export const useRoleCreate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useRoleCreateHook>>>, TError,RoleCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useRoleCreateHook>>>,
@@ -4450,6 +4733,10 @@ export const getPrivacyEraseUserUrl = (id: string,) => {
   return `/api/v1/privacy/users/${id}/erasure`
 }
 
+/**
+ * Only owners can do this to an owner.
+ * @summary Erase a user
+ */
 export const usePrivacyEraseUserHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<privacyEraseUserResponse> => {
 
       const customFetcher = useApiRequest();
@@ -4504,7 +4791,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PrivacyEraseUserMutationError = unknown
     export type PrivacyEraseUserMutationVariables = {id: string}
 
-    export const usePrivacyEraseUser = <TError = unknown,
+    /**
+ * Only owners can do this to an owner.
+ * @summary Erase a user
+ */
+export const usePrivacyEraseUser = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePrivacyEraseUserHook>>>, TError,PrivacyEraseUserMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof usePrivacyEraseUserHook>>>,
@@ -4535,6 +4826,10 @@ export const getPrivacyErasePlayerUrl = (uuid: string,) => {
   return `/api/v1/privacy/players/${uuid}/erasure`
 }
 
+/**
+ * Refused while they are online.
+ * @summary Erase a player
+ */
 export const usePrivacyErasePlayerHook = (): (uuid: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<privacyErasePlayerResponse> => {
 
       const customFetcher = useApiRequest();
@@ -4589,7 +4884,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PrivacyErasePlayerMutationError = unknown
     export type PrivacyErasePlayerMutationVariables = {uuid: string}
 
-    export const usePrivacyErasePlayer = <TError = unknown,
+    /**
+ * Refused while they are online.
+ * @summary Erase a player
+ */
+export const usePrivacyErasePlayer = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePrivacyErasePlayerHook>>>, TError,PrivacyErasePlayerMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof usePrivacyErasePlayerHook>>>,
@@ -4620,6 +4919,9 @@ export const getPlayerTransferUrl = (uuid: string,) => {
   return `/api/v1/players/${uuid}/transfer`
 }
 
+/**
+ * @summary Move or kick a player
+ */
 export const usePlayerTransferHook = (): (uuid: string,
     transferRequest: TransferRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<playerTransferResponse> => {
 
@@ -4676,7 +4978,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PlayerTransferMutationError = unknown
     export type PlayerTransferMutationVariables = {uuid: string;data: TransferRequest}
 
-    export const usePlayerTransfer = <TError = unknown,
+    /** @summary Move or kick a player */
+export const usePlayerTransfer = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePlayerTransferHook>>>, TError,PlayerTransferMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof usePlayerTransferHook>>>,
@@ -4707,6 +5010,9 @@ export const getPermissionGroupListUrl = () => {
   return `/api/v1/permission-groups`
 }
 
+/**
+ * @summary List the permission groups
+ */
 export const usePermissionGroupListHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<permissionGroupListResponse> => {
 
       const customFetcher = useApiRequest();
@@ -4757,6 +5063,7 @@ export type PermissionGroupListQueryResult = NonNullable<Awaited<ReturnType<Retu
 export type PermissionGroupListQueryError = unknown
 
 
+/** @summary List the permission groups */
 export function usePermissionGroupList<TData = Awaited<ReturnType<ReturnType<typeof usePermissionGroupListHook>>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePermissionGroupListHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -4767,6 +5074,7 @@ export function usePermissionGroupList<TData = Awaited<ReturnType<ReturnType<typ
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePermissionGroupListHook>>>, TError> }
+/** @summary List the permission groups */
 export function usePermissionGroupList<TData = Awaited<ReturnType<ReturnType<typeof usePermissionGroupListHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePermissionGroupListHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -4777,10 +5085,12 @@ export function usePermissionGroupList<TData = Awaited<ReturnType<ReturnType<typ
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePermissionGroupListHook>>>, TError> }
+/** @summary List the permission groups */
 export function usePermissionGroupList<TData = Awaited<ReturnType<ReturnType<typeof usePermissionGroupListHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePermissionGroupListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePermissionGroupListHook>>>, TError> }
+/** @summary List the permission groups */
 export function usePermissionGroupList<TData = Awaited<ReturnType<ReturnType<typeof usePermissionGroupListHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePermissionGroupListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -4819,6 +5129,9 @@ export const getPermissionGroupCreateUrl = () => {
   return `/api/v1/permission-groups`
 }
 
+/**
+ * @summary Create a permission group
+ */
 export const usePermissionGroupCreateHook = (): (createPermissionGroupRequest: CreatePermissionGroupRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<permissionGroupCreateResponse> => {
 
       const customFetcher = useApiRequest();
@@ -4873,7 +5186,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PermissionGroupCreateMutationError = unknown
     export type PermissionGroupCreateMutationVariables = {data: CreatePermissionGroupRequest}
 
-    export const usePermissionGroupCreate = <TError = unknown,
+    /** @summary Create a permission group */
+export const usePermissionGroupCreate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePermissionGroupCreateHook>>>, TError,PermissionGroupCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof usePermissionGroupCreateHook>>>,
@@ -4904,6 +5218,9 @@ export const getOauthClientListUrl = () => {
   return `/api/v1/oauth-clients`
 }
 
+/**
+ * @summary List the OAuth clients
+ */
 export const useOauthClientListHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<oauthClientListResponse> => {
 
       const customFetcher = useApiRequest();
@@ -4954,6 +5271,7 @@ export type OauthClientListQueryResult = NonNullable<Awaited<ReturnType<ReturnTy
 export type OauthClientListQueryError = unknown
 
 
+/** @summary List the OAuth clients */
 export function useOauthClientList<TData = Awaited<ReturnType<ReturnType<typeof useOauthClientListHook>>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useOauthClientListHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -4964,6 +5282,7 @@ export function useOauthClientList<TData = Awaited<ReturnType<ReturnType<typeof 
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useOauthClientListHook>>>, TError> }
+/** @summary List the OAuth clients */
 export function useOauthClientList<TData = Awaited<ReturnType<ReturnType<typeof useOauthClientListHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useOauthClientListHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -4974,10 +5293,12 @@ export function useOauthClientList<TData = Awaited<ReturnType<ReturnType<typeof 
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useOauthClientListHook>>>, TError> }
+/** @summary List the OAuth clients */
 export function useOauthClientList<TData = Awaited<ReturnType<ReturnType<typeof useOauthClientListHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useOauthClientListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useOauthClientListHook>>>, TError> }
+/** @summary List the OAuth clients */
 export function useOauthClientList<TData = Awaited<ReturnType<ReturnType<typeof useOauthClientListHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useOauthClientListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -5016,6 +5337,10 @@ export const getOauthClientCreateUrl = () => {
   return `/api/v1/oauth-clients`
 }
 
+/**
+ * Only owners can. The secret is shown only here.
+ * @summary Create an OAuth client
+ */
 export const useOauthClientCreateHook = (): (createOAuthClientRequest: CreateOAuthClientRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<oauthClientCreateResponse> => {
 
       const customFetcher = useApiRequest();
@@ -5070,7 +5395,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type OauthClientCreateMutationError = unknown
     export type OauthClientCreateMutationVariables = {data: CreateOAuthClientRequest}
 
-    export const useOauthClientCreate = <TError = unknown,
+    /**
+ * Only owners can. The secret is shown only here.
+ * @summary Create an OAuth client
+ */
+export const useOauthClientCreate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useOauthClientCreateHook>>>, TError,OauthClientCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useOauthClientCreateHook>>>,
@@ -5101,6 +5430,10 @@ export const getOauthClientRotateSecretUrl = (clientId: string,) => {
   return `/api/v1/oauth-clients/${clientId}/secret`
 }
 
+/**
+ * Only owners can. The secret is shown only here.
+ * @summary Replace a client's secret
+ */
 export const useOauthClientRotateSecretHook = (): (clientId: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<oauthClientRotateSecretResponse> => {
 
       const customFetcher = useApiRequest();
@@ -5155,7 +5488,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type OauthClientRotateSecretMutationError = unknown
     export type OauthClientRotateSecretMutationVariables = {clientId: string}
 
-    export const useOauthClientRotateSecret = <TError = unknown,
+    /**
+ * Only owners can. The secret is shown only here.
+ * @summary Replace a client's secret
+ */
+export const useOauthClientRotateSecret = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useOauthClientRotateSecretHook>>>, TError,OauthClientRotateSecretMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useOauthClientRotateSecretHook>>>,
@@ -5193,6 +5530,9 @@ export const getNpcListUrl = (params?: NpcListParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/npcs?${stringifiedParams}` : `/api/v1/npcs`
 }
 
+/**
+ * @summary List the NPCs
+ */
 export const useNpcListHook = (): (params?: NpcListParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<npcListResponse> => {
 
       const customFetcher = useApiRequest();
@@ -5243,6 +5583,7 @@ export type NpcListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeo
 export type NpcListQueryError = unknown
 
 
+/** @summary List the NPCs */
 export function useNpcList<TData = Awaited<ReturnType<ReturnType<typeof useNpcListHook>>>, TError = unknown>(
  params: undefined |  NpcListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNpcListHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -5253,6 +5594,7 @@ export function useNpcList<TData = Awaited<ReturnType<ReturnType<typeof useNpcLi
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNpcListHook>>>, TError> }
+/** @summary List the NPCs */
 export function useNpcList<TData = Awaited<ReturnType<ReturnType<typeof useNpcListHook>>>, TError = unknown>(
  params?: NpcListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNpcListHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -5263,10 +5605,12 @@ export function useNpcList<TData = Awaited<ReturnType<ReturnType<typeof useNpcLi
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNpcListHook>>>, TError> }
+/** @summary List the NPCs */
 export function useNpcList<TData = Awaited<ReturnType<ReturnType<typeof useNpcListHook>>>, TError = unknown>(
  params?: NpcListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNpcListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNpcListHook>>>, TError> }
+/** @summary List the NPCs */
 export function useNpcList<TData = Awaited<ReturnType<ReturnType<typeof useNpcListHook>>>, TError = unknown>(
  params?: NpcListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNpcListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -5305,6 +5649,9 @@ export const getNpcCreateUrl = () => {
   return `/api/v1/npcs`
 }
 
+/**
+ * @summary Create an NPC
+ */
 export const useNpcCreateHook = (): (npcSettings: NpcSettings, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<npcCreateResponse> => {
 
       const customFetcher = useApiRequest();
@@ -5359,7 +5706,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type NpcCreateMutationError = unknown
     export type NpcCreateMutationVariables = {data: NpcSettings}
 
-    export const useNpcCreate = <TError = unknown,
+    /** @summary Create an NPC */
+export const useNpcCreate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNpcCreateHook>>>, TError,NpcCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useNpcCreateHook>>>,
@@ -5390,6 +5738,10 @@ export const getNetworkRestartUrl = () => {
   return `/api/v1/network/restart`
 }
 
+/**
+ * The network has to be in maintenance.
+ * @summary Replace every server
+ */
 export const useNetworkRestartHook = (): (restartRequest: RestartRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<networkRestartResponse> => {
 
       const customFetcher = useApiRequest();
@@ -5444,7 +5796,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type NetworkRestartMutationError = unknown
     export type NetworkRestartMutationVariables = {data: RestartRequest}
 
-    export const useNetworkRestart = <TError = unknown,
+    /**
+ * The network has to be in maintenance.
+ * @summary Replace every server
+ */
+export const useNetworkRestart = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNetworkRestartHook>>>, TError,NetworkRestartMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useNetworkRestartHook>>>,
@@ -5475,6 +5831,9 @@ export const getNetworkRotateForwardingTokenUrl = () => {
   return `/api/v1/network/forwarding/rotate`
 }
 
+/**
+ * @summary Replace the secret between proxies and servers
+ */
 export const useNetworkRotateForwardingTokenHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<networkRotateForwardingTokenResponse> => {
 
       const customFetcher = useApiRequest();
@@ -5529,7 +5888,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type NetworkRotateForwardingTokenMutationError = unknown
 
 
-    export const useNetworkRotateForwardingToken = <TError = unknown,
+    /** @summary Replace the secret between proxies and servers */
+export const useNetworkRotateForwardingToken = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNetworkRotateForwardingTokenHook>>>, TError,void, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useNetworkRotateForwardingTokenHook>>>,
@@ -5560,6 +5920,10 @@ export const getNetworkAcceptEulaUrl = () => {
   return `/api/v1/network/eula`
 }
 
+/**
+ * Only owners can.
+ * @summary Accept the Minecraft EULA
+ */
 export const useNetworkAcceptEulaHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<networkAcceptEulaResponse> => {
 
       const customFetcher = useApiRequest();
@@ -5614,7 +5978,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type NetworkAcceptEulaMutationError = unknown
 
 
-    export const useNetworkAcceptEula = <TError = unknown,
+    /**
+ * Only owners can.
+ * @summary Accept the Minecraft EULA
+ */
+export const useNetworkAcceptEula = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNetworkAcceptEulaHook>>>, TError,void, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useNetworkAcceptEulaHook>>>,
@@ -5645,6 +6013,9 @@ export const getMeStartTotpUrl = () => {
   return `/api/v1/me/totp`
 }
 
+/**
+ * @summary Start adding an authenticator
+ */
 export const useMeStartTotpHook = (): (currentPasswordRequest: CurrentPasswordRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<meStartTotpResponse> => {
 
       const customFetcher = useApiRequest();
@@ -5699,7 +6070,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type MeStartTotpMutationError = unknown
     export type MeStartTotpMutationVariables = {data: CurrentPasswordRequest}
 
-    export const useMeStartTotp = <TError = unknown,
+    /** @summary Start adding an authenticator */
+export const useMeStartTotp = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useMeStartTotpHook>>>, TError,MeStartTotpMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useMeStartTotpHook>>>,
@@ -5730,6 +6102,10 @@ export const getMeRemoveTotpUrl = () => {
   return `/api/v1/me/totp`
 }
 
+/**
+ * Needs a current code from it.
+ * @summary Remove the authenticator
+ */
 export const useMeRemoveTotpHook = (): (totpCodeRequest: TotpCodeRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<meRemoveTotpResponse> => {
 
       const customFetcher = useApiRequest();
@@ -5784,7 +6160,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type MeRemoveTotpMutationError = unknown
     export type MeRemoveTotpMutationVariables = {data: TotpCodeRequest}
 
-    export const useMeRemoveTotp = <TError = unknown,
+    /**
+ * Needs a current code from it.
+ * @summary Remove the authenticator
+ */
+export const useMeRemoveTotp = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useMeRemoveTotpHook>>>, TError,MeRemoveTotpMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useMeRemoveTotpHook>>>,
@@ -5815,6 +6195,9 @@ export const getMeConfirmTotpUrl = () => {
   return `/api/v1/me/totp/confirm`
 }
 
+/**
+ * @summary Confirm the authenticator with its first code
+ */
 export const useMeConfirmTotpHook = (): (totpCodeRequest: TotpCodeRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<meConfirmTotpResponse> => {
 
       const customFetcher = useApiRequest();
@@ -5869,7 +6252,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type MeConfirmTotpMutationError = unknown
     export type MeConfirmTotpMutationVariables = {data: TotpCodeRequest}
 
-    export const useMeConfirmTotp = <TError = unknown,
+    /** @summary Confirm the authenticator with its first code */
+export const useMeConfirmTotp = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useMeConfirmTotpHook>>>, TError,MeConfirmTotpMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useMeConfirmTotpHook>>>,
@@ -5900,6 +6284,10 @@ export const getMeRequestMinecraftLinkUrl = () => {
   return `/api/v1/me/minecraft-link`
 }
 
+/**
+ * You have to be online.
+ * @summary Send a link code into the game
+ */
 export const useMeRequestMinecraftLinkHook = (): (minecraftLinkRequest: MinecraftLinkRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<meRequestMinecraftLinkResponse> => {
 
       const customFetcher = useApiRequest();
@@ -5954,7 +6342,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type MeRequestMinecraftLinkMutationError = unknown
     export type MeRequestMinecraftLinkMutationVariables = {data: MinecraftLinkRequest}
 
-    export const useMeRequestMinecraftLink = <TError = unknown,
+    /**
+ * You have to be online.
+ * @summary Send a link code into the game
+ */
+export const useMeRequestMinecraftLink = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useMeRequestMinecraftLinkHook>>>, TError,MeRequestMinecraftLinkMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useMeRequestMinecraftLinkHook>>>,
@@ -5985,6 +6377,9 @@ export const getMeUnlinkMinecraftUrl = () => {
   return `/api/v1/me/minecraft-link`
 }
 
+/**
+ * @summary Remove your Minecraft link
+ */
 export const useMeUnlinkMinecraftHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<meUnlinkMinecraftResponse> => {
 
       const customFetcher = useApiRequest();
@@ -6039,7 +6434,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type MeUnlinkMinecraftMutationError = unknown
 
 
-    export const useMeUnlinkMinecraft = <TError = unknown,
+    /** @summary Remove your Minecraft link */
+export const useMeUnlinkMinecraft = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useMeUnlinkMinecraftHook>>>, TError,void, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useMeUnlinkMinecraftHook>>>,
@@ -6070,6 +6466,10 @@ export const getMeConfirmMinecraftLinkUrl = () => {
   return `/api/v1/me/minecraft-link/confirm`
 }
 
+/**
+ * A code allows one try.
+ * @summary Link your Minecraft account with the code
+ */
 export const useMeConfirmMinecraftLinkHook = (): (minecraftLinkConfirmation: MinecraftLinkConfirmation, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<meConfirmMinecraftLinkResponse> => {
 
       const customFetcher = useApiRequest();
@@ -6124,7 +6524,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type MeConfirmMinecraftLinkMutationError = unknown
     export type MeConfirmMinecraftLinkMutationVariables = {data: MinecraftLinkConfirmation}
 
-    export const useMeConfirmMinecraftLink = <TError = unknown,
+    /**
+ * A code allows one try.
+ * @summary Link your Minecraft account with the code
+ */
+export const useMeConfirmMinecraftLink = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useMeConfirmMinecraftLinkHook>>>, TError,MeConfirmMinecraftLinkMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useMeConfirmMinecraftLinkHook>>>,
@@ -6155,6 +6559,9 @@ export const getGroupListUrl = () => {
   return `/api/v1/groups`
 }
 
+/**
+ * @summary List the groups
+ */
 export const useGroupListHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<groupListResponse> => {
 
       const customFetcher = useApiRequest();
@@ -6205,6 +6612,7 @@ export type GroupListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typ
 export type GroupListQueryError = unknown
 
 
+/** @summary List the groups */
 export function useGroupList<TData = Awaited<ReturnType<ReturnType<typeof useGroupListHook>>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useGroupListHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -6215,6 +6623,7 @@ export function useGroupList<TData = Awaited<ReturnType<ReturnType<typeof useGro
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useGroupListHook>>>, TError> }
+/** @summary List the groups */
 export function useGroupList<TData = Awaited<ReturnType<ReturnType<typeof useGroupListHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useGroupListHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -6225,10 +6634,12 @@ export function useGroupList<TData = Awaited<ReturnType<ReturnType<typeof useGro
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useGroupListHook>>>, TError> }
+/** @summary List the groups */
 export function useGroupList<TData = Awaited<ReturnType<ReturnType<typeof useGroupListHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useGroupListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useGroupListHook>>>, TError> }
+/** @summary List the groups */
 export function useGroupList<TData = Awaited<ReturnType<ReturnType<typeof useGroupListHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useGroupListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -6267,6 +6678,9 @@ export const getGroupCreateUrl = () => {
   return `/api/v1/groups`
 }
 
+/**
+ * @summary Create a group
+ */
 export const useGroupCreateHook = (): (createGroupRequest: CreateGroupRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<groupCreateResponse> => {
 
       const customFetcher = useApiRequest();
@@ -6321,7 +6735,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type GroupCreateMutationError = unknown
     export type GroupCreateMutationVariables = {data: CreateGroupRequest}
 
-    export const useGroupCreate = <TError = unknown,
+    /** @summary Create a group */
+export const useGroupCreate = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useGroupCreateHook>>>, TError,GroupCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useGroupCreateHook>>>,
@@ -6352,6 +6767,9 @@ export const getGroupRestoreUrl = (id: string,) => {
   return `/api/v1/groups/${id}/restore`
 }
 
+/**
+ * @summary Restore a deleted group
+ */
 export const useGroupRestoreHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<groupRestoreResponse> => {
 
       const customFetcher = useApiRequest();
@@ -6406,7 +6824,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type GroupRestoreMutationError = unknown
     export type GroupRestoreMutationVariables = {id: string}
 
-    export const useGroupRestore = <TError = unknown,
+    /** @summary Restore a deleted group */
+export const useGroupRestore = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useGroupRestoreHook>>>, TError,GroupRestoreMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useGroupRestoreHook>>>,
@@ -6437,6 +6856,10 @@ export const getGroupRestartUrl = (id: string,) => {
   return `/api/v1/groups/${id}/restart`
 }
 
+/**
+ * The group has to be in maintenance.
+ * @summary Replace all of a group's servers
+ */
 export const useGroupRestartHook = (): (id: string,
     restartRequest: RestartRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<groupRestartResponse> => {
 
@@ -6493,7 +6916,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type GroupRestartMutationError = unknown
     export type GroupRestartMutationVariables = {id: string;data: RestartRequest}
 
-    export const useGroupRestart = <TError = unknown,
+    /**
+ * The group has to be in maintenance.
+ * @summary Replace all of a group's servers
+ */
+export const useGroupRestart = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useGroupRestartHook>>>, TError,GroupRestartMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useGroupRestartHook>>>,
@@ -6524,6 +6951,9 @@ export const getCrashLoopResumeUrl = (id: string,) => {
   return `/api/v1/groups/${id}/crash-loop/resume`
 }
 
+/**
+ * @summary Let a paused group start servers again
+ */
 export const useCrashLoopResumeHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<crashLoopResumeResponse> => {
 
       const customFetcher = useApiRequest();
@@ -6578,7 +7008,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CrashLoopResumeMutationError = unknown
     export type CrashLoopResumeMutationVariables = {id: string}
 
-    export const useCrashLoopResume = <TError = unknown,
+    /** @summary Let a paused group start servers again */
+export const useCrashLoopResume = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCrashLoopResumeHook>>>, TError,CrashLoopResumeMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useCrashLoopResumeHook>>>,
@@ -6609,6 +7040,9 @@ export const getTemplateListUrl = (groupId: string,) => {
   return `/api/v1/groups/${groupId}/templates`
 }
 
+/**
+ * @summary List a group's template versions
+ */
 export const useTemplateListHook = (): (groupId: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<templateListResponse> => {
 
       const customFetcher = useApiRequest();
@@ -6659,6 +7093,7 @@ export type TemplateListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<
 export type TemplateListQueryError = unknown
 
 
+/** @summary List a group's template versions */
 export function useTemplateList<TData = Awaited<ReturnType<ReturnType<typeof useTemplateListHook>>>, TError = unknown>(
  groupId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateListHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -6669,6 +7104,7 @@ export function useTemplateList<TData = Awaited<ReturnType<ReturnType<typeof use
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useTemplateListHook>>>, TError> }
+/** @summary List a group's template versions */
 export function useTemplateList<TData = Awaited<ReturnType<ReturnType<typeof useTemplateListHook>>>, TError = unknown>(
  groupId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateListHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -6679,10 +7115,12 @@ export function useTemplateList<TData = Awaited<ReturnType<ReturnType<typeof use
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useTemplateListHook>>>, TError> }
+/** @summary List a group's template versions */
 export function useTemplateList<TData = Awaited<ReturnType<ReturnType<typeof useTemplateListHook>>>, TError = unknown>(
  groupId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useTemplateListHook>>>, TError> }
+/** @summary List a group's template versions */
 export function useTemplateList<TData = Awaited<ReturnType<ReturnType<typeof useTemplateListHook>>>, TError = unknown>(
  groupId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -6721,6 +7159,10 @@ export const getTemplateUploadUrl = (groupId: string,) => {
   return `/api/v1/groups/${groupId}/templates`
 }
 
+/**
+ * The body is the `.tar.gz` itself. A static group activates it at once, but the next save of a running server replaces it.
+ * @summary Upload a template
+ */
 export const useTemplateUploadHook = (): (groupId: string,
     templateUploadBody?: Blob, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<templateUploadResponse> => {
 
@@ -6777,7 +7219,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type TemplateUploadMutationError = unknown
     export type TemplateUploadMutationVariables = {groupId: string;data?: Blob}
 
-    export const useTemplateUpload = <TError = unknown,
+    /**
+ * The body is the `.tar.gz` itself. A static group activates it at once, but the next save of a running server replaces it.
+ * @summary Upload a template
+ */
+export const useTemplateUpload = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useTemplateUploadHook>>>, TError,TemplateUploadMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useTemplateUploadHook>>>,
@@ -6809,6 +7255,10 @@ export const getTemplateDownloadTicketUrl = (groupId: string,
   return `/api/v1/groups/${groupId}/templates/${versionId}/download-ticket`
 }
 
+/**
+ * It works once and within 30 seconds, at `/api/v1/template-downloads`.
+ * @summary Get a ticket for a download without a token
+ */
 export const useTemplateDownloadTicketHook = (): (groupId: string,
     versionId: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<templateDownloadTicketResponse> => {
 
@@ -6865,7 +7315,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type TemplateDownloadTicketMutationError = unknown
     export type TemplateDownloadTicketMutationVariables = {groupId: string;versionId: string}
 
-    export const useTemplateDownloadTicket = <TError = unknown,
+    /**
+ * It works once and within 30 seconds, at `/api/v1/template-downloads`.
+ * @summary Get a ticket for a download without a token
+ */
+export const useTemplateDownloadTicket = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadTicketHook>>>, TError,TemplateDownloadTicketMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useTemplateDownloadTicketHook>>>,
@@ -6896,6 +7350,10 @@ export const getImportUploadUrl = (groupId: string,) => {
   return `/api/v1/groups/${groupId}/templates/imports`
 }
 
+/**
+ * The body is the `.mrpack` itself. The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
+ * @summary Import a Modrinth pack from a file
+ */
 export const useImportUploadHook = (): (groupId: string,
     importUploadBody?: Blob, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<importUploadResponse> => {
 
@@ -6952,7 +7410,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ImportUploadMutationError = unknown
     export type ImportUploadMutationVariables = {groupId: string;data?: Blob}
 
-    export const useImportUpload = <TError = unknown,
+    /**
+ * The body is the `.mrpack` itself. The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
+ * @summary Import a Modrinth pack from a file
+ */
+export const useImportUpload = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useImportUploadHook>>>, TError,ImportUploadMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useImportUploadHook>>>,
@@ -6983,6 +7445,10 @@ export const getImportServerPackUrl = (groupId: string,) => {
   return `/api/v1/groups/${groupId}/templates/imports/server-pack`
 }
 
+/**
+ * The body is the `.zip` itself. The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
+ * @summary Import a CurseForge server pack
+ */
 export const useImportServerPackHook = (): (groupId: string,
     importServerPackBody?: Blob, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<importServerPackResponse> => {
 
@@ -7039,7 +7505,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ImportServerPackMutationError = unknown
     export type ImportServerPackMutationVariables = {groupId: string;data?: Blob}
 
-    export const useImportServerPack = <TError = unknown,
+    /**
+ * The body is the `.zip` itself. The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
+ * @summary Import a CurseForge server pack
+ */
+export const useImportServerPack = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useImportServerPackHook>>>, TError,ImportServerPackMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useImportServerPackHook>>>,
@@ -7070,6 +7540,10 @@ export const getImportModrinthUrl = (groupId: string,) => {
   return `/api/v1/groups/${groupId}/templates/imports/modrinth`
 }
 
+/**
+ * The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
+ * @summary Import a pack from Modrinth
+ */
 export const useImportModrinthHook = (): (groupId: string,
     modrinthImportRequest: ModrinthImportRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<importModrinthResponse> => {
 
@@ -7126,7 +7600,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ImportModrinthMutationError = unknown
     export type ImportModrinthMutationVariables = {groupId: string;data: ModrinthImportRequest}
 
-    export const useImportModrinth = <TError = unknown,
+    /**
+ * The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
+ * @summary Import a pack from Modrinth
+ */
+export const useImportModrinth = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useImportModrinthHook>>>, TError,ImportModrinthMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useImportModrinthHook>>>,
@@ -7157,6 +7635,10 @@ export const getEventTicketUrl = () => {
   return `/api/v1/events/tickets`
 }
 
+/**
+ * It works once and within 30 seconds.
+ * @summary Get a ticket for the event stream
+ */
 export const useEventTicketHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<eventTicketResponse> => {
 
       const customFetcher = useApiRequest();
@@ -7211,7 +7693,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type EventTicketMutationError = unknown
 
 
-    export const useEventTicket = <TError = unknown,
+    /**
+ * It works once and within 30 seconds.
+ * @summary Get a ticket for the event stream
+ */
+export const useEventTicket = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useEventTicketHook>>>, TError,void, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useEventTicketHook>>>,
@@ -7242,6 +7728,10 @@ export const getCommandRunUrl = () => {
   return `/api/v1/commands`
 }
 
+/**
+ * The answer stands in the server's log.
+ * @summary Run a console command
+ */
 export const useCommandRunHook = (): (consoleCommandRequest: ConsoleCommandRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<commandRunResponse> => {
 
       const customFetcher = useApiRequest();
@@ -7296,7 +7786,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CommandRunMutationError = unknown
     export type CommandRunMutationVariables = {data: ConsoleCommandRequest}
 
-    export const useCommandRun = <TError = unknown,
+    /**
+ * The answer stands in the server's log.
+ * @summary Run a console command
+ */
+export const useCommandRun = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCommandRunHook>>>, TError,CommandRunMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useCommandRunHook>>>,
@@ -7327,6 +7821,9 @@ export const getLoginStateUrl = () => {
   return `/login/state`
 }
 
+/**
+ * @summary Get what the sign-in pages show
+ */
 export const useLoginStateHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<loginStateResponse> => {
 
       const customFetcher = useApiRequest();
@@ -7377,6 +7874,7 @@ export type LoginStateQueryResult = NonNullable<Awaited<ReturnType<ReturnType<ty
 export type LoginStateQueryError = unknown
 
 
+/** @summary Get what the sign-in pages show */
 export function useLoginState<TData = Awaited<ReturnType<ReturnType<typeof useLoginStateHook>>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useLoginStateHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -7387,6 +7885,7 @@ export function useLoginState<TData = Awaited<ReturnType<ReturnType<typeof useLo
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useLoginStateHook>>>, TError> }
+/** @summary Get what the sign-in pages show */
 export function useLoginState<TData = Awaited<ReturnType<ReturnType<typeof useLoginStateHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useLoginStateHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -7397,10 +7896,12 @@ export function useLoginState<TData = Awaited<ReturnType<ReturnType<typeof useLo
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useLoginStateHook>>>, TError> }
+/** @summary Get what the sign-in pages show */
 export function useLoginState<TData = Awaited<ReturnType<ReturnType<typeof useLoginStateHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useLoginStateHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useLoginStateHook>>>, TError> }
+/** @summary Get what the sign-in pages show */
 export function useLoginState<TData = Awaited<ReturnType<ReturnType<typeof useLoginStateHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useLoginStateHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -7439,6 +7940,9 @@ export const getMfaSetupUrl = () => {
   return `/login/mfa/totp-setup`
 }
 
+/**
+ * @summary Get an owner's pending authenticator
+ */
 export const useMfaSetupHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<mfaSetupResponse> => {
 
       const customFetcher = useApiRequest();
@@ -7489,6 +7993,7 @@ export type MfaSetupQueryResult = NonNullable<Awaited<ReturnType<ReturnType<type
 export type MfaSetupQueryError = unknown
 
 
+/** @summary Get an owner's pending authenticator */
 export function useMfaSetup<TData = Awaited<ReturnType<ReturnType<typeof useMfaSetupHook>>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useMfaSetupHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -7499,6 +8004,7 @@ export function useMfaSetup<TData = Awaited<ReturnType<ReturnType<typeof useMfaS
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useMfaSetupHook>>>, TError> }
+/** @summary Get an owner's pending authenticator */
 export function useMfaSetup<TData = Awaited<ReturnType<ReturnType<typeof useMfaSetupHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useMfaSetupHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -7509,10 +8015,12 @@ export function useMfaSetup<TData = Awaited<ReturnType<ReturnType<typeof useMfaS
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useMfaSetupHook>>>, TError> }
+/** @summary Get an owner's pending authenticator */
 export function useMfaSetup<TData = Awaited<ReturnType<ReturnType<typeof useMfaSetupHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useMfaSetupHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useMfaSetupHook>>>, TError> }
+/** @summary Get an owner's pending authenticator */
 export function useMfaSetup<TData = Awaited<ReturnType<ReturnType<typeof useMfaSetupHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useMfaSetupHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -7532,7 +8040,7 @@ export function useMfaSetup<TData = Awaited<ReturnType<ReturnType<typeof useMfaS
 
 
 export type templateDownloadGetResponse200 = {
-  data: void
+  data: Blob
   status: 200
 }
 
@@ -7558,6 +8066,10 @@ export const getTemplateDownloadGetUrl = (params: TemplateDownloadGetParams,) =>
   return stringifiedParams.length > 0 ? `/api/v1/template-downloads?${stringifiedParams}` : `/api/v1/template-downloads`
 }
 
+/**
+ * The answer is the `.tar.gz` itself. Another call gives the ticket.
+ * @summary Download a template version with a ticket
+ */
 export const useTemplateDownloadGetHook = (): (params: TemplateDownloadGetParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<templateDownloadGetResponse> => {
 
       const customFetcher = useApiRequest();
@@ -7608,6 +8120,10 @@ export type TemplateDownloadGetQueryResult = NonNullable<Awaited<ReturnType<Retu
 export type TemplateDownloadGetQueryError = unknown
 
 
+/**
+ * The answer is the `.tar.gz` itself. Another call gives the ticket.
+ * @summary Download a template version with a ticket
+ */
 export function useTemplateDownloadGet<TData = Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError = unknown>(
  params: TemplateDownloadGetParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -7618,6 +8134,10 @@ export function useTemplateDownloadGet<TData = Awaited<ReturnType<ReturnType<typ
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError> }
+/**
+ * The answer is the `.tar.gz` itself. Another call gives the ticket.
+ * @summary Download a template version with a ticket
+ */
 export function useTemplateDownloadGet<TData = Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError = unknown>(
  params: TemplateDownloadGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -7628,10 +8148,18 @@ export function useTemplateDownloadGet<TData = Awaited<ReturnType<ReturnType<typ
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError> }
+/**
+ * The answer is the `.tar.gz` itself. Another call gives the ticket.
+ * @summary Download a template version with a ticket
+ */
 export function useTemplateDownloadGet<TData = Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError = unknown>(
  params: TemplateDownloadGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError> }
+/**
+ * The answer is the `.tar.gz` itself. Another call gives the ticket.
+ * @summary Download a template version with a ticket
+ */
 export function useTemplateDownloadGet<TData = Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError = unknown>(
  params: TemplateDownloadGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -7670,6 +8198,9 @@ export const getServerGetUrl = (id: string,) => {
   return `/api/v1/servers/${id}`
 }
 
+/**
+ * @summary Get a server
+ */
 export const useServerGetHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<serverGetResponse> => {
 
       const customFetcher = useApiRequest();
@@ -7720,6 +8251,7 @@ export type ServerGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typ
 export type ServerGetQueryError = unknown
 
 
+/** @summary Get a server */
 export function useServerGet<TData = Awaited<ReturnType<ReturnType<typeof useServerGetHook>>>, TError = unknown>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useServerGetHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -7730,6 +8262,7 @@ export function useServerGet<TData = Awaited<ReturnType<ReturnType<typeof useSer
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useServerGetHook>>>, TError> }
+/** @summary Get a server */
 export function useServerGet<TData = Awaited<ReturnType<ReturnType<typeof useServerGetHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useServerGetHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -7740,10 +8273,12 @@ export function useServerGet<TData = Awaited<ReturnType<ReturnType<typeof useSer
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useServerGetHook>>>, TError> }
+/** @summary Get a server */
 export function useServerGet<TData = Awaited<ReturnType<ReturnType<typeof useServerGetHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useServerGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useServerGetHook>>>, TError> }
+/** @summary Get a server */
 export function useServerGet<TData = Awaited<ReturnType<ReturnType<typeof useServerGetHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useServerGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -7789,6 +8324,10 @@ export const getSearchFindUrl = (params: SearchFindParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/search?${stringifiedParams}` : `/api/v1/search`
 }
 
+/**
+ * What the token may not read is `null`. It takes at least 2 characters.
+ * @summary Search servers, groups and players
+ */
 export const useSearchFindHook = (): (params: SearchFindParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<searchFindResponse> => {
 
       const customFetcher = useApiRequest();
@@ -7839,6 +8378,10 @@ export type SearchFindQueryResult = NonNullable<Awaited<ReturnType<ReturnType<ty
 export type SearchFindQueryError = unknown
 
 
+/**
+ * What the token may not read is `null`. It takes at least 2 characters.
+ * @summary Search servers, groups and players
+ */
 export function useSearchFind<TData = Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError = unknown>(
  params: SearchFindParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -7849,6 +8392,10 @@ export function useSearchFind<TData = Awaited<ReturnType<ReturnType<typeof useSe
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError> }
+/**
+ * What the token may not read is `null`. It takes at least 2 characters.
+ * @summary Search servers, groups and players
+ */
 export function useSearchFind<TData = Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError = unknown>(
  params: SearchFindParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -7859,10 +8406,18 @@ export function useSearchFind<TData = Awaited<ReturnType<ReturnType<typeof useSe
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError> }
+/**
+ * What the token may not read is `null`. It takes at least 2 characters.
+ * @summary Search servers, groups and players
+ */
 export function useSearchFind<TData = Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError = unknown>(
  params: SearchFindParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError> }
+/**
+ * What the token may not read is `null`. It takes at least 2 characters.
+ * @summary Search servers, groups and players
+ */
 export function useSearchFind<TData = Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError = unknown>(
  params: SearchFindParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSearchFindHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -7901,6 +8456,9 @@ export const getRuntimeListUrl = () => {
   return `/api/v1/runtime`
 }
 
+/**
+ * @summary List the server software groups can run
+ */
 export const useRuntimeListHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<runtimeListResponse> => {
 
       const customFetcher = useApiRequest();
@@ -7951,6 +8509,7 @@ export type RuntimeListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<t
 export type RuntimeListQueryError = unknown
 
 
+/** @summary List the server software groups can run */
 export function useRuntimeList<TData = Awaited<ReturnType<ReturnType<typeof useRuntimeListHook>>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useRuntimeListHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -7961,6 +8520,7 @@ export function useRuntimeList<TData = Awaited<ReturnType<ReturnType<typeof useR
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useRuntimeListHook>>>, TError> }
+/** @summary List the server software groups can run */
 export function useRuntimeList<TData = Awaited<ReturnType<ReturnType<typeof useRuntimeListHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useRuntimeListHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -7971,10 +8531,12 @@ export function useRuntimeList<TData = Awaited<ReturnType<ReturnType<typeof useR
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useRuntimeListHook>>>, TError> }
+/** @summary List the server software groups can run */
 export function useRuntimeList<TData = Awaited<ReturnType<ReturnType<typeof useRuntimeListHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useRuntimeListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useRuntimeListHook>>>, TError> }
+/** @summary List the server software groups can run */
 export function useRuntimeList<TData = Awaited<ReturnType<ReturnType<typeof useRuntimeListHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useRuntimeListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -8013,6 +8575,9 @@ export const getRolePermissionsUrl = () => {
   return `/api/v1/roles/permissions`
 }
 
+/**
+ * @summary List every permission a role can have
+ */
 export const useRolePermissionsHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<rolePermissionsResponse> => {
 
       const customFetcher = useApiRequest();
@@ -8063,6 +8628,7 @@ export type RolePermissionsQueryResult = NonNullable<Awaited<ReturnType<ReturnTy
 export type RolePermissionsQueryError = unknown
 
 
+/** @summary List every permission a role can have */
 export function useRolePermissions<TData = Awaited<ReturnType<ReturnType<typeof useRolePermissionsHook>>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useRolePermissionsHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -8073,6 +8639,7 @@ export function useRolePermissions<TData = Awaited<ReturnType<ReturnType<typeof 
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useRolePermissionsHook>>>, TError> }
+/** @summary List every permission a role can have */
 export function useRolePermissions<TData = Awaited<ReturnType<ReturnType<typeof useRolePermissionsHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useRolePermissionsHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -8083,10 +8650,12 @@ export function useRolePermissions<TData = Awaited<ReturnType<ReturnType<typeof 
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useRolePermissionsHook>>>, TError> }
+/** @summary List every permission a role can have */
 export function useRolePermissions<TData = Awaited<ReturnType<ReturnType<typeof useRolePermissionsHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useRolePermissionsHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useRolePermissionsHook>>>, TError> }
+/** @summary List every permission a role can have */
 export function useRolePermissions<TData = Awaited<ReturnType<ReturnType<typeof useRolePermissionsHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useRolePermissionsHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -8125,6 +8694,9 @@ export const getPrivacyExportUserUrl = (id: string,) => {
   return `/api/v1/privacy/users/${id}`
 }
 
+/**
+ * @summary Export what is stored about a user
+ */
 export const usePrivacyExportUserHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<privacyExportUserResponse> => {
 
       const customFetcher = useApiRequest();
@@ -8175,6 +8747,7 @@ export type PrivacyExportUserQueryResult = NonNullable<Awaited<ReturnType<Return
 export type PrivacyExportUserQueryError = unknown
 
 
+/** @summary Export what is stored about a user */
 export function usePrivacyExportUser<TData = Awaited<ReturnType<ReturnType<typeof usePrivacyExportUserHook>>>, TError = unknown>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePrivacyExportUserHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -8185,6 +8758,7 @@ export function usePrivacyExportUser<TData = Awaited<ReturnType<ReturnType<typeo
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePrivacyExportUserHook>>>, TError> }
+/** @summary Export what is stored about a user */
 export function usePrivacyExportUser<TData = Awaited<ReturnType<ReturnType<typeof usePrivacyExportUserHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePrivacyExportUserHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -8195,10 +8769,12 @@ export function usePrivacyExportUser<TData = Awaited<ReturnType<ReturnType<typeo
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePrivacyExportUserHook>>>, TError> }
+/** @summary Export what is stored about a user */
 export function usePrivacyExportUser<TData = Awaited<ReturnType<ReturnType<typeof usePrivacyExportUserHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePrivacyExportUserHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePrivacyExportUserHook>>>, TError> }
+/** @summary Export what is stored about a user */
 export function usePrivacyExportUser<TData = Awaited<ReturnType<ReturnType<typeof usePrivacyExportUserHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePrivacyExportUserHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -8237,6 +8813,9 @@ export const getPrivacyExportPlayerUrl = (uuid: string,) => {
   return `/api/v1/privacy/players/${uuid}`
 }
 
+/**
+ * @summary Export what is stored about a player
+ */
 export const usePrivacyExportPlayerHook = (): (uuid: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<privacyExportPlayerResponse> => {
 
       const customFetcher = useApiRequest();
@@ -8287,6 +8866,7 @@ export type PrivacyExportPlayerQueryResult = NonNullable<Awaited<ReturnType<Retu
 export type PrivacyExportPlayerQueryError = unknown
 
 
+/** @summary Export what is stored about a player */
 export function usePrivacyExportPlayer<TData = Awaited<ReturnType<ReturnType<typeof usePrivacyExportPlayerHook>>>, TError = unknown>(
  uuid: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePrivacyExportPlayerHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -8297,6 +8877,7 @@ export function usePrivacyExportPlayer<TData = Awaited<ReturnType<ReturnType<typ
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePrivacyExportPlayerHook>>>, TError> }
+/** @summary Export what is stored about a player */
 export function usePrivacyExportPlayer<TData = Awaited<ReturnType<ReturnType<typeof usePrivacyExportPlayerHook>>>, TError = unknown>(
  uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePrivacyExportPlayerHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -8307,10 +8888,12 @@ export function usePrivacyExportPlayer<TData = Awaited<ReturnType<ReturnType<typ
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePrivacyExportPlayerHook>>>, TError> }
+/** @summary Export what is stored about a player */
 export function usePrivacyExportPlayer<TData = Awaited<ReturnType<ReturnType<typeof usePrivacyExportPlayerHook>>>, TError = unknown>(
  uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePrivacyExportPlayerHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePrivacyExportPlayerHook>>>, TError> }
+/** @summary Export what is stored about a player */
 export function usePrivacyExportPlayer<TData = Awaited<ReturnType<ReturnType<typeof usePrivacyExportPlayerHook>>>, TError = unknown>(
  uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePrivacyExportPlayerHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -8356,6 +8939,9 @@ export const getPlayerOnlineUrl = (params?: PlayerOnlineParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/players?${stringifiedParams}` : `/api/v1/players`
 }
 
+/**
+ * @summary List the players online
+ */
 export const usePlayerOnlineHook = (): (params?: PlayerOnlineParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<playerOnlineResponse> => {
 
       const customFetcher = useApiRequest();
@@ -8406,6 +8992,7 @@ export type PlayerOnlineQueryResult = NonNullable<Awaited<ReturnType<ReturnType<
 export type PlayerOnlineQueryError = unknown
 
 
+/** @summary List the players online */
 export function usePlayerOnline<TData = Awaited<ReturnType<ReturnType<typeof usePlayerOnlineHook>>>, TError = unknown>(
  params: undefined |  PlayerOnlineParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePlayerOnlineHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -8416,6 +9003,7 @@ export function usePlayerOnline<TData = Awaited<ReturnType<ReturnType<typeof use
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePlayerOnlineHook>>>, TError> }
+/** @summary List the players online */
 export function usePlayerOnline<TData = Awaited<ReturnType<ReturnType<typeof usePlayerOnlineHook>>>, TError = unknown>(
  params?: PlayerOnlineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePlayerOnlineHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -8426,10 +9014,12 @@ export function usePlayerOnline<TData = Awaited<ReturnType<ReturnType<typeof use
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePlayerOnlineHook>>>, TError> }
+/** @summary List the players online */
 export function usePlayerOnline<TData = Awaited<ReturnType<ReturnType<typeof usePlayerOnlineHook>>>, TError = unknown>(
  params?: PlayerOnlineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePlayerOnlineHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePlayerOnlineHook>>>, TError> }
+/** @summary List the players online */
 export function usePlayerOnline<TData = Awaited<ReturnType<ReturnType<typeof usePlayerOnlineHook>>>, TError = unknown>(
  params?: PlayerOnlineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePlayerOnlineHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -8468,6 +9058,9 @@ export const getPlayerGetUrl = (uuid: string,) => {
   return `/api/v1/players/${uuid}`
 }
 
+/**
+ * @summary Get a player
+ */
 export const usePlayerGetHook = (): (uuid: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<playerGetResponse> => {
 
       const customFetcher = useApiRequest();
@@ -8518,6 +9111,7 @@ export type PlayerGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typ
 export type PlayerGetQueryError = unknown
 
 
+/** @summary Get a player */
 export function usePlayerGet<TData = Awaited<ReturnType<ReturnType<typeof usePlayerGetHook>>>, TError = unknown>(
  uuid: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePlayerGetHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -8528,6 +9122,7 @@ export function usePlayerGet<TData = Awaited<ReturnType<ReturnType<typeof usePla
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePlayerGetHook>>>, TError> }
+/** @summary Get a player */
 export function usePlayerGet<TData = Awaited<ReturnType<ReturnType<typeof usePlayerGetHook>>>, TError = unknown>(
  uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePlayerGetHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -8538,10 +9133,12 @@ export function usePlayerGet<TData = Awaited<ReturnType<ReturnType<typeof usePla
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePlayerGetHook>>>, TError> }
+/** @summary Get a player */
 export function usePlayerGet<TData = Awaited<ReturnType<ReturnType<typeof usePlayerGetHook>>>, TError = unknown>(
  uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePlayerGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePlayerGetHook>>>, TError> }
+/** @summary Get a player */
 export function usePlayerGet<TData = Awaited<ReturnType<ReturnType<typeof usePlayerGetHook>>>, TError = unknown>(
  uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePlayerGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -8587,6 +9184,9 @@ export const getPlayerKnownUrl = (params?: PlayerKnownParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/players/known?${stringifiedParams}` : `/api/v1/players/known`
 }
 
+/**
+ * @summary List everybody who ever joined
+ */
 export const usePlayerKnownHook = (): (params?: PlayerKnownParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<playerKnownResponse> => {
 
       const customFetcher = useApiRequest();
@@ -8637,6 +9237,7 @@ export type PlayerKnownQueryResult = NonNullable<Awaited<ReturnType<ReturnType<t
 export type PlayerKnownQueryError = unknown
 
 
+/** @summary List everybody who ever joined */
 export function usePlayerKnown<TData = Awaited<ReturnType<ReturnType<typeof usePlayerKnownHook>>>, TError = unknown>(
  params: undefined |  PlayerKnownParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePlayerKnownHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -8647,6 +9248,7 @@ export function usePlayerKnown<TData = Awaited<ReturnType<ReturnType<typeof useP
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePlayerKnownHook>>>, TError> }
+/** @summary List everybody who ever joined */
 export function usePlayerKnown<TData = Awaited<ReturnType<ReturnType<typeof usePlayerKnownHook>>>, TError = unknown>(
  params?: PlayerKnownParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePlayerKnownHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -8657,10 +9259,12 @@ export function usePlayerKnown<TData = Awaited<ReturnType<ReturnType<typeof useP
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePlayerKnownHook>>>, TError> }
+/** @summary List everybody who ever joined */
 export function usePlayerKnown<TData = Awaited<ReturnType<ReturnType<typeof usePlayerKnownHook>>>, TError = unknown>(
  params?: PlayerKnownParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePlayerKnownHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePlayerKnownHook>>>, TError> }
+/** @summary List everybody who ever joined */
 export function usePlayerKnown<TData = Awaited<ReturnType<ReturnType<typeof usePlayerKnownHook>>>, TError = unknown>(
  params?: PlayerKnownParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePlayerKnownHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -8699,6 +9303,9 @@ export const getOverviewGetUrl = () => {
   return `/api/v1/overview`
 }
 
+/**
+ * @summary Get players, servers, groups and problems at a glance
+ */
 export const useOverviewGetHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<overviewGetResponse> => {
 
       const customFetcher = useApiRequest();
@@ -8749,6 +9356,7 @@ export type OverviewGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<t
 export type OverviewGetQueryError = unknown
 
 
+/** @summary Get players, servers, groups and problems at a glance */
 export function useOverviewGet<TData = Awaited<ReturnType<ReturnType<typeof useOverviewGetHook>>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useOverviewGetHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -8759,6 +9367,7 @@ export function useOverviewGet<TData = Awaited<ReturnType<ReturnType<typeof useO
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useOverviewGetHook>>>, TError> }
+/** @summary Get players, servers, groups and problems at a glance */
 export function useOverviewGet<TData = Awaited<ReturnType<ReturnType<typeof useOverviewGetHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useOverviewGetHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -8769,10 +9378,12 @@ export function useOverviewGet<TData = Awaited<ReturnType<ReturnType<typeof useO
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useOverviewGetHook>>>, TError> }
+/** @summary Get players, servers, groups and problems at a glance */
 export function useOverviewGet<TData = Awaited<ReturnType<ReturnType<typeof useOverviewGetHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useOverviewGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useOverviewGetHook>>>, TError> }
+/** @summary Get players, servers, groups and problems at a glance */
 export function useOverviewGet<TData = Awaited<ReturnType<ReturnType<typeof useOverviewGetHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useOverviewGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -8818,6 +9429,10 @@ export const getOverviewHistoryUrl = (params?: OverviewHistoryParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/overview/history?${stringifiedParams}` : `/api/v1/overview/history`
 }
 
+/**
+ * One sample a minute.
+ * @summary Get players and servers of the last 24 hours
+ */
 export const useOverviewHistoryHook = (): (params?: OverviewHistoryParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<overviewHistoryResponse> => {
 
       const customFetcher = useApiRequest();
@@ -8868,6 +9483,10 @@ export type OverviewHistoryQueryResult = NonNullable<Awaited<ReturnType<ReturnTy
 export type OverviewHistoryQueryError = unknown
 
 
+/**
+ * One sample a minute.
+ * @summary Get players and servers of the last 24 hours
+ */
 export function useOverviewHistory<TData = Awaited<ReturnType<ReturnType<typeof useOverviewHistoryHook>>>, TError = unknown>(
  params: undefined |  OverviewHistoryParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useOverviewHistoryHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -8878,6 +9497,10 @@ export function useOverviewHistory<TData = Awaited<ReturnType<ReturnType<typeof 
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useOverviewHistoryHook>>>, TError> }
+/**
+ * One sample a minute.
+ * @summary Get players and servers of the last 24 hours
+ */
 export function useOverviewHistory<TData = Awaited<ReturnType<ReturnType<typeof useOverviewHistoryHook>>>, TError = unknown>(
  params?: OverviewHistoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useOverviewHistoryHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -8888,10 +9511,18 @@ export function useOverviewHistory<TData = Awaited<ReturnType<ReturnType<typeof 
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useOverviewHistoryHook>>>, TError> }
+/**
+ * One sample a minute.
+ * @summary Get players and servers of the last 24 hours
+ */
 export function useOverviewHistory<TData = Awaited<ReturnType<ReturnType<typeof useOverviewHistoryHook>>>, TError = unknown>(
  params?: OverviewHistoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useOverviewHistoryHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useOverviewHistoryHook>>>, TError> }
+/**
+ * One sample a minute.
+ * @summary Get players and servers of the last 24 hours
+ */
 export function useOverviewHistory<TData = Awaited<ReturnType<ReturnType<typeof useOverviewHistoryHook>>>, TError = unknown>(
  params?: OverviewHistoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useOverviewHistoryHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -8930,6 +9561,9 @@ export const getMeGetUrl = () => {
   return `/api/v1/me`
 }
 
+/**
+ * @summary Get your own profile
+ */
 export const useMeGetHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<meGetResponse> => {
 
       const customFetcher = useApiRequest();
@@ -8980,6 +9614,7 @@ export type MeGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof 
 export type MeGetQueryError = unknown
 
 
+/** @summary Get your own profile */
 export function useMeGet<TData = Awaited<ReturnType<ReturnType<typeof useMeGetHook>>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useMeGetHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -8990,6 +9625,7 @@ export function useMeGet<TData = Awaited<ReturnType<ReturnType<typeof useMeGetHo
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useMeGetHook>>>, TError> }
+/** @summary Get your own profile */
 export function useMeGet<TData = Awaited<ReturnType<ReturnType<typeof useMeGetHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useMeGetHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -9000,10 +9636,12 @@ export function useMeGet<TData = Awaited<ReturnType<ReturnType<typeof useMeGetHo
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useMeGetHook>>>, TError> }
+/** @summary Get your own profile */
 export function useMeGet<TData = Awaited<ReturnType<ReturnType<typeof useMeGetHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useMeGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useMeGetHook>>>, TError> }
+/** @summary Get your own profile */
 export function useMeGet<TData = Awaited<ReturnType<ReturnType<typeof useMeGetHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useMeGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -9042,6 +9680,9 @@ export const getMeListPasskeysUrl = () => {
   return `/api/v1/me/passkeys`
 }
 
+/**
+ * @summary List your passkeys
+ */
 export const useMeListPasskeysHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<meListPasskeysResponse> => {
 
       const customFetcher = useApiRequest();
@@ -9092,6 +9733,7 @@ export type MeListPasskeysQueryResult = NonNullable<Awaited<ReturnType<ReturnTyp
 export type MeListPasskeysQueryError = unknown
 
 
+/** @summary List your passkeys */
 export function useMeListPasskeys<TData = Awaited<ReturnType<ReturnType<typeof useMeListPasskeysHook>>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useMeListPasskeysHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -9102,6 +9744,7 @@ export function useMeListPasskeys<TData = Awaited<ReturnType<ReturnType<typeof u
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useMeListPasskeysHook>>>, TError> }
+/** @summary List your passkeys */
 export function useMeListPasskeys<TData = Awaited<ReturnType<ReturnType<typeof useMeListPasskeysHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useMeListPasskeysHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -9112,10 +9755,12 @@ export function useMeListPasskeys<TData = Awaited<ReturnType<ReturnType<typeof u
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useMeListPasskeysHook>>>, TError> }
+/** @summary List your passkeys */
 export function useMeListPasskeys<TData = Awaited<ReturnType<ReturnType<typeof useMeListPasskeysHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useMeListPasskeysHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useMeListPasskeysHook>>>, TError> }
+/** @summary List your passkeys */
 export function useMeListPasskeys<TData = Awaited<ReturnType<ReturnType<typeof useMeListPasskeysHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useMeListPasskeysHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -9154,6 +9799,9 @@ export const getMeListLoginsUrl = () => {
   return `/api/v1/me/logins`
 }
 
+/**
+ * @summary List the devices you are signed in on
+ */
 export const useMeListLoginsHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<meListLoginsResponse> => {
 
       const customFetcher = useApiRequest();
@@ -9204,6 +9852,7 @@ export type MeListLoginsQueryResult = NonNullable<Awaited<ReturnType<ReturnType<
 export type MeListLoginsQueryError = unknown
 
 
+/** @summary List the devices you are signed in on */
 export function useMeListLogins<TData = Awaited<ReturnType<ReturnType<typeof useMeListLoginsHook>>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useMeListLoginsHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -9214,6 +9863,7 @@ export function useMeListLogins<TData = Awaited<ReturnType<ReturnType<typeof use
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useMeListLoginsHook>>>, TError> }
+/** @summary List the devices you are signed in on */
 export function useMeListLogins<TData = Awaited<ReturnType<ReturnType<typeof useMeListLoginsHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useMeListLoginsHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -9224,10 +9874,12 @@ export function useMeListLogins<TData = Awaited<ReturnType<ReturnType<typeof use
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useMeListLoginsHook>>>, TError> }
+/** @summary List the devices you are signed in on */
 export function useMeListLogins<TData = Awaited<ReturnType<ReturnType<typeof useMeListLoginsHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useMeListLoginsHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useMeListLoginsHook>>>, TError> }
+/** @summary List the devices you are signed in on */
 export function useMeListLogins<TData = Awaited<ReturnType<ReturnType<typeof useMeListLoginsHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useMeListLoginsHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -9273,6 +9925,9 @@ export const getLogScalingUrl = (params?: LogScalingParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/logs/scaling?${stringifiedParams}` : `/api/v1/logs/scaling`
 }
 
+/**
+ * @summary List what the autoscaler did
+ */
 export const useLogScalingHook = (): (params?: LogScalingParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<logScalingResponse> => {
 
       const customFetcher = useApiRequest();
@@ -9323,6 +9978,7 @@ export type LogScalingQueryResult = NonNullable<Awaited<ReturnType<ReturnType<ty
 export type LogScalingQueryError = unknown
 
 
+/** @summary List what the autoscaler did */
 export function useLogScaling<TData = Awaited<ReturnType<ReturnType<typeof useLogScalingHook>>>, TError = unknown>(
  params: undefined |  LogScalingParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useLogScalingHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -9333,6 +9989,7 @@ export function useLogScaling<TData = Awaited<ReturnType<ReturnType<typeof useLo
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useLogScalingHook>>>, TError> }
+/** @summary List what the autoscaler did */
 export function useLogScaling<TData = Awaited<ReturnType<ReturnType<typeof useLogScalingHook>>>, TError = unknown>(
  params?: LogScalingParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useLogScalingHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -9343,10 +10000,12 @@ export function useLogScaling<TData = Awaited<ReturnType<ReturnType<typeof useLo
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useLogScalingHook>>>, TError> }
+/** @summary List what the autoscaler did */
 export function useLogScaling<TData = Awaited<ReturnType<ReturnType<typeof useLogScalingHook>>>, TError = unknown>(
  params?: LogScalingParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useLogScalingHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useLogScalingHook>>>, TError> }
+/** @summary List what the autoscaler did */
 export function useLogScaling<TData = Awaited<ReturnType<ReturnType<typeof useLogScalingHook>>>, TError = unknown>(
  params?: LogScalingParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useLogScalingHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -9392,6 +10051,9 @@ export const getLogAuditUrl = (params?: LogAuditParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/logs/audit?${stringifiedParams}` : `/api/v1/logs/audit`
 }
 
+/**
+ * @summary List who changed what
+ */
 export const useLogAuditHook = (): (params?: LogAuditParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<logAuditResponse> => {
 
       const customFetcher = useApiRequest();
@@ -9442,6 +10104,7 @@ export type LogAuditQueryResult = NonNullable<Awaited<ReturnType<ReturnType<type
 export type LogAuditQueryError = unknown
 
 
+/** @summary List who changed what */
 export function useLogAudit<TData = Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError = unknown>(
  params: undefined |  LogAuditParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -9452,6 +10115,7 @@ export function useLogAudit<TData = Awaited<ReturnType<ReturnType<typeof useLogA
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError> }
+/** @summary List who changed what */
 export function useLogAudit<TData = Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError = unknown>(
  params?: LogAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -9462,10 +10126,12 @@ export function useLogAudit<TData = Awaited<ReturnType<ReturnType<typeof useLogA
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError> }
+/** @summary List who changed what */
 export function useLogAudit<TData = Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError = unknown>(
  params?: LogAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError> }
+/** @summary List who changed what */
 export function useLogAudit<TData = Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError = unknown>(
  params?: LogAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -9511,6 +10177,10 @@ export const getJobListUrl = (params?: JobListParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/jobs?${stringifiedParams}` : `/api/v1/jobs`
 }
 
+/**
+ * Those of the areas the caller may read.
+ * @summary List the jobs
+ */
 export const useJobListHook = (): (params?: JobListParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<jobListResponse> => {
 
       const customFetcher = useApiRequest();
@@ -9561,6 +10231,10 @@ export type JobListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeo
 export type JobListQueryError = unknown
 
 
+/**
+ * Those of the areas the caller may read.
+ * @summary List the jobs
+ */
 export function useJobList<TData = Awaited<ReturnType<ReturnType<typeof useJobListHook>>>, TError = unknown>(
  params: undefined |  JobListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useJobListHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -9571,6 +10245,10 @@ export function useJobList<TData = Awaited<ReturnType<ReturnType<typeof useJobLi
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useJobListHook>>>, TError> }
+/**
+ * Those of the areas the caller may read.
+ * @summary List the jobs
+ */
 export function useJobList<TData = Awaited<ReturnType<ReturnType<typeof useJobListHook>>>, TError = unknown>(
  params?: JobListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useJobListHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -9581,10 +10259,18 @@ export function useJobList<TData = Awaited<ReturnType<ReturnType<typeof useJobLi
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useJobListHook>>>, TError> }
+/**
+ * Those of the areas the caller may read.
+ * @summary List the jobs
+ */
 export function useJobList<TData = Awaited<ReturnType<ReturnType<typeof useJobListHook>>>, TError = unknown>(
  params?: JobListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useJobListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useJobListHook>>>, TError> }
+/**
+ * Those of the areas the caller may read.
+ * @summary List the jobs
+ */
 export function useJobList<TData = Awaited<ReturnType<ReturnType<typeof useJobListHook>>>, TError = unknown>(
  params?: JobListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useJobListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -9604,7 +10290,7 @@ export function useJobList<TData = Awaited<ReturnType<ReturnType<typeof useJobLi
 
 
 export type templateDownloadResponse200 = {
-  data: void
+  data: Blob
   status: 200
 }
 
@@ -9624,6 +10310,10 @@ export const getTemplateDownloadUrl = (groupId: string,
   return `/api/v1/groups/${groupId}/templates/${versionId}/content`
 }
 
+/**
+ * The answer is the `.tar.gz` itself.
+ * @summary Download a template version
+ */
 export const useTemplateDownloadHook = (): (groupId: string,
     versionId: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<templateDownloadResponse> => {
 
@@ -9678,6 +10368,10 @@ export type TemplateDownloadQueryResult = NonNullable<Awaited<ReturnType<ReturnT
 export type TemplateDownloadQueryError = unknown
 
 
+/**
+ * The answer is the `.tar.gz` itself.
+ * @summary Download a template version
+ */
 export function useTemplateDownload<TData = Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError = unknown>(
  groupId: string,
     versionId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError, TData>> & Pick<
@@ -9689,6 +10383,10 @@ export function useTemplateDownload<TData = Awaited<ReturnType<ReturnType<typeof
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError> }
+/**
+ * The answer is the `.tar.gz` itself.
+ * @summary Download a template version
+ */
 export function useTemplateDownload<TData = Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError = unknown>(
  groupId: string,
     versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError, TData>> & Pick<
@@ -9700,11 +10398,19 @@ export function useTemplateDownload<TData = Awaited<ReturnType<ReturnType<typeof
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError> }
+/**
+ * The answer is the `.tar.gz` itself.
+ * @summary Download a template version
+ */
 export function useTemplateDownload<TData = Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError = unknown>(
  groupId: string,
     versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError> }
+/**
+ * The answer is the `.tar.gz` itself.
+ * @summary Download a template version
+ */
 export function useTemplateDownload<TData = Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError = unknown>(
  groupId: string,
     versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDownloadHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
@@ -9744,6 +10450,9 @@ export const getGroupDeletedUrl = () => {
   return `/api/v1/groups/deleted`
 }
 
+/**
+ * @summary List deleted groups that can still be restored
+ */
 export const useGroupDeletedHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<groupDeletedResponse> => {
 
       const customFetcher = useApiRequest();
@@ -9794,6 +10503,7 @@ export type GroupDeletedQueryResult = NonNullable<Awaited<ReturnType<ReturnType<
 export type GroupDeletedQueryError = unknown
 
 
+/** @summary List deleted groups that can still be restored */
 export function useGroupDeleted<TData = Awaited<ReturnType<ReturnType<typeof useGroupDeletedHook>>>, TError = unknown>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useGroupDeletedHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -9804,6 +10514,7 @@ export function useGroupDeleted<TData = Awaited<ReturnType<ReturnType<typeof use
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useGroupDeletedHook>>>, TError> }
+/** @summary List deleted groups that can still be restored */
 export function useGroupDeleted<TData = Awaited<ReturnType<ReturnType<typeof useGroupDeletedHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useGroupDeletedHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -9814,10 +10525,12 @@ export function useGroupDeleted<TData = Awaited<ReturnType<ReturnType<typeof use
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useGroupDeletedHook>>>, TError> }
+/** @summary List deleted groups that can still be restored */
 export function useGroupDeleted<TData = Awaited<ReturnType<ReturnType<typeof useGroupDeletedHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useGroupDeletedHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useGroupDeletedHook>>>, TError> }
+/** @summary List deleted groups that can still be restored */
 export function useGroupDeleted<TData = Awaited<ReturnType<ReturnType<typeof useGroupDeletedHook>>>, TError = unknown>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useGroupDeletedHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -9863,6 +10576,10 @@ export const getEventStreamUrl = (params: EventStreamParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/events?${stringifiedParams}` : `/api/v1/events`
 }
 
+/**
+ * Server-Sent Events. `/api/v1/events/tickets` gives the ticket. An event's name, `server`, `job`, `scaling` or `alert`, tells which of these its data is. Each kind needs its permission, and the stream ends with the access token.
+ * @summary Listen to what happens
+ */
 export const useEventStreamHook = (): (params: EventStreamParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1] & { retryDelay?: number; maxRetryDelay?: number; reconnect?: boolean }) => Promise<eventStreamResponse> => {
 
       const customFetcher = useApiRequest();
@@ -9937,6 +10654,10 @@ export const getUserUnlinkMinecraftUrl = (id: string,) => {
   return `/api/v1/users/${id}/minecraft-link`
 }
 
+/**
+ * Only owners can do this to an owner.
+ * @summary Remove a user's Minecraft link
+ */
 export const useUserUnlinkMinecraftHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<userUnlinkMinecraftResponse> => {
 
       const customFetcher = useApiRequest();
@@ -9991,7 +10712,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UserUnlinkMinecraftMutationError = unknown
     export type UserUnlinkMinecraftMutationVariables = {id: string}
 
-    export const useUserUnlinkMinecraft = <TError = unknown,
+    /**
+ * Only owners can do this to an owner.
+ * @summary Remove a user's Minecraft link
+ */
+export const useUserUnlinkMinecraft = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useUserUnlinkMinecraftHook>>>, TError,UserUnlinkMinecraftMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useUserUnlinkMinecraftHook>>>,
@@ -10022,6 +10747,10 @@ export const getUserRevokeLoginsUrl = (id: string,) => {
   return `/api/v1/users/${id}/logins`
 }
 
+/**
+ * Only owners can do this to an owner.
+ * @summary Sign a user out everywhere
+ */
 export const useUserRevokeLoginsHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<userRevokeLoginsResponse> => {
 
       const customFetcher = useApiRequest();
@@ -10076,7 +10805,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UserRevokeLoginsMutationError = unknown
     export type UserRevokeLoginsMutationVariables = {id: string}
 
-    export const useUserRevokeLogins = <TError = unknown,
+    /**
+ * Only owners can do this to an owner.
+ * @summary Sign a user out everywhere
+ */
+export const useUserRevokeLogins = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useUserRevokeLoginsHook>>>, TError,UserRevokeLoginsMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useUserRevokeLoginsHook>>>,
@@ -10107,6 +10840,9 @@ export const getMeRevokeLoginUrl = (id: string,) => {
   return `/api/v1/me/logins/${id}`
 }
 
+/**
+ * @summary Sign a device out
+ */
 export const useMeRevokeLoginHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<meRevokeLoginResponse> => {
 
       const customFetcher = useApiRequest();
@@ -10161,7 +10897,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type MeRevokeLoginMutationError = unknown
     export type MeRevokeLoginMutationVariables = {id: string}
 
-    export const useMeRevokeLogin = <TError = unknown,
+    /** @summary Sign a device out */
+export const useMeRevokeLogin = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useMeRevokeLoginHook>>>, TError,MeRevokeLoginMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useMeRevokeLoginHook>>>,
@@ -10193,6 +10930,10 @@ export const getTemplateDeleteUrl = (groupId: string,
   return `/api/v1/groups/${groupId}/templates/${versionId}`
 }
 
+/**
+ * The active one cannot be deleted.
+ * @summary Delete a template version
+ */
 export const useTemplateDeleteHook = (): (groupId: string,
     versionId: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<templateDeleteResponse> => {
 
@@ -10249,7 +10990,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type TemplateDeleteMutationError = unknown
     export type TemplateDeleteMutationVariables = {groupId: string;versionId: string}
 
-    export const useTemplateDelete = <TError = unknown,
+    /**
+ * The active one cannot be deleted.
+ * @summary Delete a template version
+ */
+export const useTemplateDelete = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useTemplateDeleteHook>>>, TError,TemplateDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<ReturnType<typeof useTemplateDeleteHook>>>,

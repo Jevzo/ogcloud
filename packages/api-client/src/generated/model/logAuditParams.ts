@@ -6,6 +6,7 @@
  */
 
 export type LogAuditParams = {
+  /** Who did it, as the entries show it: such as `user:<id>` or `client:<id>`. */
   actor?: string;
   action?: string;
   targetType?: string;

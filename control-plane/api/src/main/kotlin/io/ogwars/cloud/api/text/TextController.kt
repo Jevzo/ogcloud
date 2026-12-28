@@ -2,6 +2,7 @@ package io.ogwars.cloud.api.text
 
 import io.ogwars.cloud.api.audit.NotAudited
 import io.ogwars.cloud.api.web.AnyCaller
+import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.TextErrorView
 import io.ogwars.cloud.text.Decoration
 import io.ogwars.cloud.text.ParseResult
@@ -9,6 +10,8 @@ import io.ogwars.cloud.text.Span
 import io.ogwars.cloud.text.TextField
 import io.ogwars.cloud.text.legacySpans
 import io.ogwars.cloud.text.spans
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -56,6 +59,7 @@ data class TextPreview(
 }
 
 /** Previews in-game texts for the dashboard, which parses no tags itself (D-0202). */
+@Tag(name = ApiArea.TEXTS)
 @RestController
 @RequestMapping("/api/v1/text")
 class TextController {
@@ -63,6 +67,7 @@ class TextController {
      * How a text looks once saved, its placeholders filled with the given values or samples. It reads and changes
      * nothing, so any caller may ask and it is not audited.
      */
+    @Operation(summary = "Check and render an in-game text")
     @AnyCaller
     @NotAudited
     @PostMapping("/preview")

@@ -6,6 +6,7 @@ import io.ogwars.cloud.api.groups.batchPayload
 import io.ogwars.cloud.api.jobs.JobManagement
 import io.ogwars.cloud.api.jobs.JobView
 import io.ogwars.cloud.api.jobs.toView
+import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.domain.job.JobKinds
 import io.ogwars.cloud.domain.runtime.Platform
@@ -14,6 +15,8 @@ import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.runtime.RuntimeProfiles
 import io.ogwars.cloud.domain.store.RuntimeArtifactStore
 import io.ogwars.cloud.domain.user.ApiPermission
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -47,6 +50,7 @@ data class RuntimeProfileView(
 )
 
 /** Runtime profiles and their bundles; a rollout replaces a profile's servers, like v1's runtime refresh (D-0104). */
+@Tag(name = ApiArea.NETWORK)
 @RestController
 @RequestMapping("/api/v1/runtime")
 class RuntimeController(
@@ -54,6 +58,7 @@ class RuntimeController(
     private val jobs: JobManagement,
     private val actors: CurrentActor,
 ) {
+    @Operation(summary = "List the server software groups can run")
     @Requires(ApiPermission.NETWORK_READ)
     @GetMapping
     fun list(): List<RuntimeProfileView> =
@@ -72,6 +77,7 @@ class RuntimeController(
             )
         }
 
+    @Operation(summary = "Replace the servers of one runtime")
     @Requires(ApiPermission.NETWORK_WRITE)
     @PostMapping("/{profileId}/rollout")
     @ResponseStatus(HttpStatus.ACCEPTED)

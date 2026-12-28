@@ -1,5 +1,6 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { areas } from "../src/api/contract.ts";
 import { siteUrl as docsUrl, sourceUrl } from "../src/site.ts";
 
 /** The folder of a built site, whose pages are checked. */
@@ -30,9 +31,10 @@ function problem(link: string, from: string): string | undefined {
       ? undefined
       : "no such file in the repository";
   if (link.startsWith(docsUrl)) {
-    const page = join(docs, new URL(link).pathname);
+    const page = join(docs, new URL(link).pathname).replace(/\/$/, "");
     return existsSync(join(page, "index.mdx")) ||
-      existsSync(`${page.replace(/\/$/, "")}.mdx`)
+      existsSync(`${page}.mdx`) ||
+      areas.some(({ file }) => page === join(docs, "api", file))
       ? undefined
       : "no such page in the docs";
   }

@@ -2,6 +2,7 @@ package io.ogwars.cloud.api.permissions
 
 import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
+import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.contracts.RankDurations
 import io.ogwars.cloud.domain.permission.PermissionGroup
@@ -9,7 +10,9 @@ import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.permission.RankDisplay
 import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.domain.user.ApiPermission
+import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -72,7 +75,10 @@ data class UpdatePermissionGroupRequest(
 
 data class SetRankRequest(
     val permissionGroupId: String,
-    /** Like v1: "1Y 2M 3w 4d 5h 6m 7s", or "-1" for a permanent rank. */
+    @field:Schema(
+        description = "How long from now, such as `1Y 2M 3w 4d 5h 6m 7s` or a part of it; `-1` for good",
+        examples = ["30d"],
+    )
     val duration: String,
 )
 
@@ -101,6 +107,7 @@ private fun PlayerRank.toView() = RankView(groupId, expiresAt)
 
 fun PlayerRank.auditDetails() = mapOf("permissionGroupId" to groupId, "expiresAt" to (expiresAt?.toString() ?: "never"))
 
+@Tag(name = ApiArea.PERMISSION_GROUPS)
 @RestController
 @RequestMapping("/api/v1/permission-groups")
 class PermissionGroupController(
@@ -108,16 +115,19 @@ class PermissionGroupController(
     private val actors: CurrentActor,
     private val notes: AuditNotes,
 ) {
+    @Operation(summary = "List the permission groups")
     @Requires(ApiPermission.PERMISSIONS_READ)
     @GetMapping
     fun list(): List<PermissionGroupView> = groups.list().map { it.toView() }
 
+    @Operation(summary = "Get a permission group")
     @Requires(ApiPermission.PERMISSIONS_READ)
     @GetMapping("/{id}")
     fun get(
         @PathVariable id: String,
     ): PermissionGroupView = groups.get(id).toView()
 
+    @Operation(summary = "Create a permission group")
     @Requires(ApiPermission.PERMISSIONS_WRITE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -128,6 +138,7 @@ class PermissionGroupController(
         return groups.create(actors.current(), request.settings.toDomain(request.id)).toView()
     }
 
+    @Operation(summary = "Change a permission group")
     @Requires(ApiPermission.PERMISSIONS_WRITE)
     @PutMapping("/{id}")
     fun update(
@@ -141,6 +152,7 @@ class PermissionGroupController(
     }
 
     /** Holders move to the default group (D-0102). */
+    @Operation(summary = "Delete a permission group", description = "Its players get the default group.")
     @Requires(ApiPermission.PERMISSIONS_WRITE)
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -151,6 +163,7 @@ class PermissionGroupController(
 
 const val RANK_PATH = "/api/v1/players/{uuid}/rank"
 
+@Tag(name = ApiArea.PLAYERS)
 @RestController
 @RequestMapping(RANK_PATH)
 class RankController(
@@ -158,6 +171,7 @@ class RankController(
     private val actors: CurrentActor,
     private val notes: AuditNotes,
 ) {
+    @Operation(summary = "Give a player a rank")
     @Requires(ApiPermission.PERMISSIONS_WRITE)
     @PutMapping
     fun set(

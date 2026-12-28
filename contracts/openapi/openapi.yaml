@@ -8,7 +8,8 @@ paths:
   /api/v1/users/{id}:
     get:
       tags:
-      - user-controller
+      - Users
+      summary: Get a user
       operationId: userGet
       parameters:
       - name: id
@@ -24,9 +25,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/UserView"
+      security:
+      - accessToken:
+        - users:read
     put:
       tags:
-      - user-controller
+      - Users
+      summary: Change a user
+      description: Only owners change a role. Only owners can do this to an owner.
       operationId: userUpdate
       parameters:
       - name: id
@@ -48,9 +54,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/UserView"
+      security:
+      - accessToken:
+        - users:write
     delete:
       tags:
-      - user-controller
+      - Users
+      summary: Delete a user
+      description: Only owners can do this to an owner.
       operationId: userDelete
       parameters:
       - name: id
@@ -62,10 +73,16 @@ paths:
       responses:
         "204":
           description: No Content
+      security:
+      - accessToken:
+        - users:write
   /api/v1/users/{id}/password:
     put:
       tags:
-      - user-controller
+      - Users
+      summary: Set a user's password
+      description: Refused for a user who may do more than the token. Only owners
+        can do this to an owner.
       operationId: userResetPassword
       parameters:
       - name: id
@@ -83,10 +100,14 @@ paths:
       responses:
         "204":
           description: No Content
+      security:
+      - accessToken:
+        - users:write
   /api/v1/users/sign-in-rules:
     get:
       tags:
-      - sign-in-rules-controller
+      - Users
+      summary: Get the sign-in rules
       operationId: signInRuleGet
       responses:
         "200":
@@ -95,9 +116,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/SignInRulesView"
+      security:
+      - accessToken:
+        - users:read
     put:
       tags:
-      - sign-in-rules-controller
+      - Users
+      summary: Change the sign-in rules
+      description: Only owners can.
       operationId: signInRuleUpdate
       requestBody:
         content:
@@ -112,10 +138,16 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/SignInRulesView"
+      security:
+      - accessToken:
+        - users:write
+      x-owners-only: true
   /api/v1/roles/{id}:
     put:
       tags:
-      - role-controller
+      - Roles
+      summary: Change a role
+      description: Only owners can.
       operationId: roleUpdate
       parameters:
       - name: id
@@ -136,9 +168,15 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/RoleView"
+      security:
+      - accessToken:
+        - roles:write
+      x-owners-only: true
     delete:
       tags:
-      - role-controller
+      - Roles
+      summary: Delete a role
+      description: Only owners can.
       operationId: roleDelete
       parameters:
       - name: id
@@ -149,10 +187,15 @@ paths:
       responses:
         "204":
           description: No Content
+      security:
+      - accessToken:
+        - roles:write
+      x-owners-only: true
   /api/v1/players/{uuid}/rank:
     put:
       tags:
-      - rank-controller
+      - Players
+      summary: Give a player a rank
       operationId: rankSet
       parameters:
       - name: uuid
@@ -174,10 +217,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/RankView"
+      security:
+      - accessToken:
+        - permissions:write
   /api/v1/permission-groups/{id}:
     get:
       tags:
-      - permission-group-controller
+      - Permission groups
+      summary: Get a permission group
       operationId: permissionGroupGet
       parameters:
       - name: id
@@ -192,9 +239,13 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PermissionGroupView"
+      security:
+      - accessToken:
+        - permissions:read
     put:
       tags:
-      - permission-group-controller
+      - Permission groups
+      summary: Change a permission group
       operationId: permissionGroupUpdate
       parameters:
       - name: id
@@ -215,9 +266,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PermissionGroupView"
+      security:
+      - accessToken:
+        - permissions:write
     delete:
       tags:
-      - permission-group-controller
+      - Permission groups
+      summary: Delete a permission group
+      description: Its players get the default group.
       operationId: permissionGroupDelete
       parameters:
       - name: id
@@ -228,10 +284,15 @@ paths:
       responses:
         "204":
           description: No Content
+      security:
+      - accessToken:
+        - permissions:write
   /api/v1/oauth-clients/{clientId}:
     put:
       tags:
-      - o-auth-client-controller
+      - OAuth clients
+      summary: Change an OAuth client
+      description: Only owners can.
       operationId: oauthClientUpdate
       parameters:
       - name: clientId
@@ -252,9 +313,15 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/OAuthClientView"
+      security:
+      - accessToken:
+        - oauth-clients:write
+      x-owners-only: true
     delete:
       tags:
-      - o-auth-client-controller
+      - OAuth clients
+      summary: Delete an OAuth client
+      description: Only owners can.
       operationId: oauthClientDelete
       parameters:
       - name: clientId
@@ -265,10 +332,15 @@ paths:
       responses:
         "204":
           description: No Content
+      security:
+      - accessToken:
+        - oauth-clients:write
+      x-owners-only: true
   /api/v1/npcs/{id}:
     get:
       tags:
-      - npc-controller
+      - NPCs
+      summary: Get an NPC
       operationId: npcGet
       parameters:
       - name: id
@@ -284,9 +356,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/NpcView"
+      security:
+      - accessToken:
+        - npcs:read
     put:
       tags:
-      - npc-controller
+      - NPCs
+      summary: Change an NPC
+      description: "It replaces all settings: one that is left out counts as `null`."
       operationId: npcUpdate
       parameters:
       - name: id
@@ -308,9 +385,13 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/NpcView"
+      security:
+      - accessToken:
+        - npcs:write
     delete:
       tags:
-      - npc-controller
+      - NPCs
+      summary: Delete an NPC
       operationId: npcDelete
       parameters:
       - name: id
@@ -322,10 +403,14 @@ paths:
       responses:
         "204":
           description: No Content
+      security:
+      - accessToken:
+        - npcs:write
   /api/v1/network:
     get:
       tags:
-      - network-controller
+      - Network
+      summary: Get the network settings
       operationId: networkGet
       responses:
         "200":
@@ -334,9 +419,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/NetworkSettingsView"
+      security:
+      - accessToken:
+        - network:read
     put:
       tags:
-      - network-controller
+      - Network
+      summary: Change the network settings
+      description: "It replaces all settings: one that is left out counts as `null`."
       operationId: networkUpdate
       requestBody:
         content:
@@ -351,10 +441,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/NetworkSettingsView"
+      security:
+      - accessToken:
+        - network:write
   /api/v1/network/maintenance:
     put:
       tags:
-      - network-controller
+      - Network
+      summary: Start or end the network's maintenance
       operationId: networkSetMaintenance
       requestBody:
         content:
@@ -369,10 +463,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/NetworkSettingsView"
+      security:
+      - accessToken:
+        - network:write
   /api/v1/me/password:
     put:
       tags:
-      - me-controller
+      - Own account
+      summary: Change your password
       operationId: meChangePassword
       requestBody:
         content:
@@ -383,10 +481,13 @@ paths:
       responses:
         "204":
           description: No Content
+      security:
+      - accessToken: []
   /api/v1/me/passkeys/{id}:
     put:
       tags:
-      - me-controller
+      - Own account
+      summary: Rename a passkey
       operationId: meRenamePasskey
       parameters:
       - name: id
@@ -407,9 +508,13 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PasskeyView"
+      security:
+      - accessToken: []
     delete:
       tags:
-      - me-controller
+      - Own account
+      summary: Remove a passkey
+      description: Needs your current password.
       operationId: meRemovePasskey
       parameters:
       - name: id
@@ -426,10 +531,13 @@ paths:
       responses:
         "204":
           description: No Content
+      security:
+      - accessToken: []
   /api/v1/groups/{id}:
     get:
       tags:
-      - group-controller
+      - Groups
+      summary: Get a group
       operationId: groupGet
       parameters:
       - name: id
@@ -444,9 +552,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/GroupView"
+      security:
+      - accessToken:
+        - groups:read
     put:
       tags:
-      - group-controller
+      - Groups
+      summary: Change a group's settings
+      description: "It replaces all settings: one that is left out counts as `null`."
       operationId: groupUpdate
       parameters:
       - name: id
@@ -467,9 +580,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/GroupView"
+      security:
+      - accessToken:
+        - groups:write
     delete:
       tags:
-      - group-controller
+      - Groups
+      summary: Delete a group
+      description: It can be restored for 7 days.
       operationId: groupDelete
       parameters:
       - name: id
@@ -484,10 +602,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/JobView"
+      security:
+      - accessToken:
+        - groups:write
   /api/v1/groups/{id}/maintenance:
     put:
       tags:
-      - group-controller
+      - Groups
+      summary: Start or end a group's maintenance
       operationId: groupSetMaintenance
       parameters:
       - name: id
@@ -508,10 +630,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/GroupView"
+      security:
+      - accessToken:
+        - groups:write
   /api/v1/groups/{groupId}/templates/active:
     put:
       tags:
-      - template-controller
+      - Templates
+      summary: Make a template version the active one
       operationId: templatePromote
       parameters:
       - name: groupId
@@ -532,10 +658,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/TemplateVersionView"
+      security:
+      - accessToken:
+        - templates:write
   /api/v1/users:
     get:
       tags:
-      - user-controller
+      - Users
+      summary: List the dashboard users
       operationId: userList
       parameters:
       - name: cursor
@@ -556,9 +686,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PageUserView"
+      security:
+      - accessToken:
+        - users:read
     post:
       tags:
-      - user-controller
+      - Users
+      summary: Add a user
+      description: Only owners can.
       operationId: userCreate
       requestBody:
         content:
@@ -573,10 +708,15 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/UserView"
+      security:
+      - accessToken:
+        - users:write
+      x-owners-only: true
   /api/v1/text/preview:
     post:
       tags:
-      - text-controller
+      - Texts
+      summary: Check and render an in-game text
       operationId: textPreview
       requestBody:
         content:
@@ -591,10 +731,13 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/TextPreview"
+      security:
+      - accessToken: []
   /api/v1/setup:
     get:
       tags:
-      - setup-controller
+      - Sign-in pages
+      summary: Ask whether the first owner is still missing
       operationId: setupStatus
       responses:
         "200":
@@ -605,7 +748,8 @@ paths:
                 $ref: "#/components/schemas/SetupStatus"
     post:
       tags:
-      - setup-controller
+      - Sign-in pages
+      summary: Create the first owner with the setup token
       operationId: setupComplete
       requestBody:
         content:
@@ -623,7 +767,10 @@ paths:
   /api/v1/servers:
     get:
       tags:
-      - server-controller
+      - Servers
+      summary: List the servers
+      description: "Every one there is, proxies and those that still start or already\
+        \ stop included."
       operationId: serverList
       parameters:
       - name: groupId
@@ -653,9 +800,13 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ServerView"
+      security:
+      - accessToken:
+        - servers:read
     post:
       tags:
-      - server-controller
+      - Servers
+      summary: Start another server of a group
       operationId: serverRequest
       requestBody:
         content:
@@ -670,10 +821,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/RequestedServer"
+      security:
+      - accessToken:
+        - servers:command
   /api/v1/servers/{id}/transfer-all:
     post:
       tags:
-      - server-controller
+      - Servers
+      summary: Move or kick everybody on a server
       operationId: serverTransferAll
       parameters:
       - name: id
@@ -691,10 +846,15 @@ paths:
       responses:
         "202":
           description: Accepted
+      security:
+      - accessToken:
+        - players:write
   /api/v1/servers/{id}/template-push:
     post:
       tags:
-      - server-controller
+      - Servers
+      summary: Save a server's files as a new template version
+      description: A static group activates it at once.
       operationId: serverPushTemplate
       parameters:
       - name: id
@@ -706,10 +866,15 @@ paths:
       responses:
         "202":
           description: Accepted
+      security:
+      - accessToken:
+        - templates:write
   /api/v1/servers/{id}/stop:
     post:
       tags:
-      - server-controller
+      - Servers
+      summary: Stop a server once its players are gone
+      description: They have the group's drain timeout to leave.
       operationId: serverStop
       parameters:
       - name: id
@@ -721,10 +886,14 @@ paths:
       responses:
         "202":
           description: Accepted
+      security:
+      - accessToken:
+        - servers:command
   /api/v1/servers/{id}/kill:
     post:
       tags:
-      - server-controller
+      - Servers
+      summary: End a server at once
       operationId: serverKill
       parameters:
       - name: id
@@ -736,10 +905,14 @@ paths:
       responses:
         "202":
           description: Accepted
+      security:
+      - accessToken:
+        - servers:command
   /api/v1/runtime/{profileId}/rollout:
     post:
       tags:
-      - runtime-controller
+      - Network
+      summary: Replace the servers of one runtime
       operationId: runtimeRollout
       parameters:
       - name: profileId
@@ -760,10 +933,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/JobView"
+      security:
+      - accessToken:
+        - network:write
   /api/v1/roles:
     get:
       tags:
-      - role-controller
+      - Roles
+      summary: List the roles
       operationId: roleList
       responses:
         "200":
@@ -774,9 +951,14 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/RoleView"
+      security:
+      - accessToken:
+        - roles:read
     post:
       tags:
-      - role-controller
+      - Roles
+      summary: Create a role
+      description: Only owners can.
       operationId: roleCreate
       requestBody:
         content:
@@ -791,10 +973,16 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/RoleView"
+      security:
+      - accessToken:
+        - roles:write
+      x-owners-only: true
   /api/v1/privacy/users/{id}/erasure:
     post:
       tags:
-      - privacy-controller
+      - Privacy
+      summary: Erase a user
+      description: Only owners can do this to an owner.
       operationId: privacyEraseUser
       parameters:
       - name: id
@@ -806,10 +994,15 @@ paths:
       responses:
         "204":
           description: No Content
+      security:
+      - accessToken:
+        - privacy:erase
   /api/v1/privacy/players/{uuid}/erasure:
     post:
       tags:
-      - privacy-controller
+      - Privacy
+      summary: Erase a player
+      description: Refused while they are online.
       operationId: privacyErasePlayer
       parameters:
       - name: uuid
@@ -821,10 +1014,14 @@ paths:
       responses:
         "204":
           description: No Content
+      security:
+      - accessToken:
+        - privacy:erase
   /api/v1/players/{uuid}/transfer:
     post:
       tags:
-      - player-controller
+      - Players
+      summary: Move or kick a player
       operationId: playerTransfer
       parameters:
       - name: uuid
@@ -842,10 +1039,14 @@ paths:
       responses:
         "202":
           description: Accepted
+      security:
+      - accessToken:
+        - players:write
   /api/v1/permission-groups:
     get:
       tags:
-      - permission-group-controller
+      - Permission groups
+      summary: List the permission groups
       operationId: permissionGroupList
       responses:
         "200":
@@ -856,9 +1057,13 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/PermissionGroupView"
+      security:
+      - accessToken:
+        - permissions:read
     post:
       tags:
-      - permission-group-controller
+      - Permission groups
+      summary: Create a permission group
       operationId: permissionGroupCreate
       requestBody:
         content:
@@ -873,10 +1078,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PermissionGroupView"
+      security:
+      - accessToken:
+        - permissions:write
   /api/v1/oauth-clients:
     get:
       tags:
-      - o-auth-client-controller
+      - OAuth clients
+      summary: List the OAuth clients
       operationId: oauthClientList
       responses:
         "200":
@@ -887,9 +1096,14 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/OAuthClientView"
+      security:
+      - accessToken:
+        - oauth-clients:read
     post:
       tags:
-      - o-auth-client-controller
+      - OAuth clients
+      summary: Create an OAuth client
+      description: Only owners can. The secret is shown only here.
       operationId: oauthClientCreate
       requestBody:
         content:
@@ -904,10 +1118,16 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/OAuthClientCredentials"
+      security:
+      - accessToken:
+        - oauth-clients:write
+      x-owners-only: true
   /api/v1/oauth-clients/{clientId}/secret:
     post:
       tags:
-      - o-auth-client-controller
+      - OAuth clients
+      summary: Replace a client's secret
+      description: Only owners can. The secret is shown only here.
       operationId: oauthClientRotateSecret
       parameters:
       - name: clientId
@@ -922,10 +1142,15 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/OAuthClientCredentials"
+      security:
+      - accessToken:
+        - oauth-clients:write
+      x-owners-only: true
   /api/v1/npcs:
     get:
       tags:
-      - npc-controller
+      - NPCs
+      summary: List the NPCs
       operationId: npcList
       parameters:
       - name: groupId
@@ -942,9 +1167,13 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/NpcView"
+      security:
+      - accessToken:
+        - npcs:read
     post:
       tags:
-      - npc-controller
+      - NPCs
+      summary: Create an NPC
       operationId: npcCreate
       requestBody:
         content:
@@ -959,10 +1188,15 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/NpcView"
+      security:
+      - accessToken:
+        - npcs:write
   /api/v1/network/restart:
     post:
       tags:
-      - network-controller
+      - Network
+      summary: Replace every server
+      description: The network has to be in maintenance.
       operationId: networkRestart
       requestBody:
         content:
@@ -977,10 +1211,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/JobView"
+      security:
+      - accessToken:
+        - network:write
   /api/v1/network/forwarding/rotate:
     post:
       tags:
-      - network-controller
+      - Network
+      summary: Replace the secret between proxies and servers
       operationId: networkRotateForwardingToken
       responses:
         "202":
@@ -989,10 +1227,15 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/JobView"
+      security:
+      - accessToken:
+        - network:write
   /api/v1/network/eula:
     post:
       tags:
-      - network-controller
+      - Network
+      summary: Accept the Minecraft EULA
+      description: Only owners can.
       operationId: networkAcceptEula
       responses:
         "200":
@@ -1001,10 +1244,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/NetworkSettingsView"
+      security:
+      - accessToken: []
+      x-owners-only: true
   /api/v1/me/totp:
     post:
       tags:
-      - me-controller
+      - Own account
+      summary: Start adding an authenticator
       operationId: meStartTotp
       requestBody:
         content:
@@ -1019,9 +1266,13 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/TotpEnrollment"
+      security:
+      - accessToken: []
     delete:
       tags:
-      - me-controller
+      - Own account
+      summary: Remove the authenticator
+      description: Needs a current code from it.
       operationId: meRemoveTotp
       requestBody:
         content:
@@ -1032,10 +1283,13 @@ paths:
       responses:
         "204":
           description: No Content
+      security:
+      - accessToken: []
   /api/v1/me/totp/confirm:
     post:
       tags:
-      - me-controller
+      - Own account
+      summary: Confirm the authenticator with its first code
       operationId: meConfirmTotp
       requestBody:
         content:
@@ -1046,10 +1300,14 @@ paths:
       responses:
         "204":
           description: No Content
+      security:
+      - accessToken: []
   /api/v1/me/minecraft-link:
     post:
       tags:
-      - me-controller
+      - Own account
+      summary: Send a link code into the game
+      description: You have to be online.
       operationId: meRequestMinecraftLink
       requestBody:
         content:
@@ -1060,17 +1318,24 @@ paths:
       responses:
         "202":
           description: Accepted
+      security:
+      - accessToken: []
     delete:
       tags:
-      - me-controller
+      - Own account
+      summary: Remove your Minecraft link
       operationId: meUnlinkMinecraft
       responses:
         "204":
           description: No Content
+      security:
+      - accessToken: []
   /api/v1/me/minecraft-link/confirm:
     post:
       tags:
-      - me-controller
+      - Own account
+      summary: Link your Minecraft account with the code
+      description: A code allows one try.
       operationId: meConfirmMinecraftLink
       requestBody:
         content:
@@ -1085,10 +1350,13 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/MeView"
+      security:
+      - accessToken: []
   /api/v1/groups:
     get:
       tags:
-      - group-controller
+      - Groups
+      summary: List the groups
       operationId: groupList
       responses:
         "200":
@@ -1099,9 +1367,13 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/GroupView"
+      security:
+      - accessToken:
+        - groups:read
     post:
       tags:
-      - group-controller
+      - Groups
+      summary: Create a group
       operationId: groupCreate
       requestBody:
         content:
@@ -1116,10 +1388,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/GroupView"
+      security:
+      - accessToken:
+        - groups:write
   /api/v1/groups/{id}/restore:
     post:
       tags:
-      - group-controller
+      - Groups
+      summary: Restore a deleted group
       operationId: groupRestore
       parameters:
       - name: id
@@ -1134,10 +1410,15 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/GroupView"
+      security:
+      - accessToken:
+        - groups:write
   /api/v1/groups/{id}/restart:
     post:
       tags:
-      - group-controller
+      - Groups
+      summary: Replace all of a group's servers
+      description: The group has to be in maintenance.
       operationId: groupRestart
       parameters:
       - name: id
@@ -1158,10 +1439,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/JobView"
+      security:
+      - accessToken:
+        - groups:write
   /api/v1/groups/{id}/crash-loop/resume:
     post:
       tags:
-      - crash-loop-controller
+      - Groups
+      summary: Let a paused group start servers again
       operationId: crashLoopResume
       parameters:
       - name: id
@@ -1172,10 +1457,14 @@ paths:
       responses:
         "204":
           description: No Content
+      security:
+      - accessToken:
+        - groups:write
   /api/v1/groups/{groupId}/templates:
     get:
       tags:
-      - template-controller
+      - Templates
+      summary: List a group's template versions
       operationId: templateList
       parameters:
       - name: groupId
@@ -1192,9 +1481,15 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/TemplateVersionView"
+      security:
+      - accessToken:
+        - templates:read
     post:
       tags:
-      - template-controller
+      - Templates
+      summary: Upload a template
+      description: "The body is the `.tar.gz` itself. A static group activates it\
+        \ at once, but the next save of a running server replaces it."
       operationId: templateUpload
       parameters:
       - name: groupId
@@ -1215,10 +1510,15 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/TemplateVersionView"
+      security:
+      - accessToken:
+        - templates:write
   /api/v1/groups/{groupId}/templates/{versionId}/download-ticket:
     post:
       tags:
-      - template-controller
+      - Templates
+      summary: Get a ticket for a download without a token
+      description: "It works once and within 30 seconds, at `/api/v1/template-downloads`."
       operationId: templateDownloadTicket
       parameters:
       - name: groupId
@@ -1239,10 +1539,17 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/Ticket"
+      security:
+      - accessToken:
+        - templates:read
   /api/v1/groups/{groupId}/templates/imports:
     post:
       tags:
-      - pack-import-controller
+      - Templates
+      summary: Import a Modrinth pack from a file
+      description: "The body is the `.mrpack` itself. The new version gets the id\
+        \ of the job. A static group activates it at once, but the next save of a\
+        \ running server replaces it."
       operationId: importUpload
       parameters:
       - name: groupId
@@ -1263,10 +1570,17 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/JobView"
+      security:
+      - accessToken:
+        - templates:write
   /api/v1/groups/{groupId}/templates/imports/server-pack:
     post:
       tags:
-      - pack-import-controller
+      - Templates
+      summary: Import a CurseForge server pack
+      description: "The body is the `.zip` itself. The new version gets the id of\
+        \ the job. A static group activates it at once, but the next save of a running\
+        \ server replaces it."
       operationId: importServerPack
       parameters:
       - name: groupId
@@ -1287,10 +1601,16 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/JobView"
+      security:
+      - accessToken:
+        - templates:write
   /api/v1/groups/{groupId}/templates/imports/modrinth:
     post:
       tags:
-      - pack-import-controller
+      - Templates
+      summary: Import a pack from Modrinth
+      description: "The new version gets the id of the job. A static group activates\
+        \ it at once, but the next save of a running server replaces it."
       operationId: importModrinth
       parameters:
       - name: groupId
@@ -1311,10 +1631,15 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/JobView"
+      security:
+      - accessToken:
+        - templates:write
   /api/v1/events/tickets:
     post:
       tags:
-      - event-controller
+      - Events
+      summary: Get a ticket for the event stream
+      description: It works once and within 30 seconds.
       operationId: eventTicket
       responses:
         "200":
@@ -1323,10 +1648,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/Ticket"
+      security:
+      - accessToken: []
   /api/v1/commands:
     post:
       tags:
-      - command-controller
+      - Servers
+      summary: Run a console command
+      description: The answer stands in the server's log.
       operationId: commandRun
       requestBody:
         content:
@@ -1337,10 +1666,14 @@ paths:
       responses:
         "202":
           description: Accepted
+      security:
+      - accessToken:
+        - servers:command
   /login/state:
     get:
       tags:
-      - login-state-controller
+      - Sign-in pages
+      summary: Get what the sign-in pages show
       operationId: loginState
       responses:
         "200":
@@ -1352,7 +1685,8 @@ paths:
   /login/mfa/totp-setup:
     get:
       tags:
-      - mfa-endpoints
+      - Sign-in pages
+      summary: Get an owner's pending authenticator
       operationId: mfaSetup
       responses:
         "200":
@@ -1364,7 +1698,9 @@ paths:
   /api/v1/template-downloads:
     get:
       tags:
-      - template-download-controller
+      - Templates
+      summary: Download a template version with a ticket
+      description: The answer is the `.tar.gz` itself. Another call gives the ticket.
       operationId: templateDownloadGet
       parameters:
       - name: ticket
@@ -1374,11 +1710,17 @@ paths:
           type: string
       responses:
         "200":
-          description: OK
+          description: The archive
+          content:
+            application/gzip:
+              schema:
+                type: string
+                format: binary
   /api/v1/servers/{id}:
     get:
       tags:
-      - server-controller
+      - Servers
+      summary: Get a server
       operationId: serverGet
       parameters:
       - name: id
@@ -1394,10 +1736,15 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ServerView"
+      security:
+      - accessToken:
+        - servers:read
   /api/v1/search:
     get:
       tags:
-      - search-controller
+      - Overview
+      summary: "Search servers, groups and players"
+      description: What the token may not read is `null`. It takes at least 2 characters.
       operationId: searchFind
       parameters:
       - name: q
@@ -1412,10 +1759,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/SearchResult"
+      security:
+      - accessToken:
+        - overview:read
   /api/v1/runtime:
     get:
       tags:
-      - runtime-controller
+      - Network
+      summary: List the server software groups can run
       operationId: runtimeList
       responses:
         "200":
@@ -1426,10 +1777,14 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/RuntimeProfileView"
+      security:
+      - accessToken:
+        - network:read
   /api/v1/roles/permissions:
     get:
       tags:
-      - role-controller
+      - Roles
+      summary: List every permission a role can have
       operationId: rolePermissions
       responses:
         "200":
@@ -1440,10 +1795,14 @@ paths:
                 type: array
                 items:
                   type: string
+      security:
+      - accessToken:
+        - roles:read
   /api/v1/privacy/users/{id}:
     get:
       tags:
-      - privacy-controller
+      - Privacy
+      summary: Export what is stored about a user
       operationId: privacyExportUser
       parameters:
       - name: id
@@ -1459,10 +1818,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/UserExport"
+      security:
+      - accessToken:
+        - privacy:export
   /api/v1/privacy/players/{uuid}:
     get:
       tags:
-      - privacy-controller
+      - Privacy
+      summary: Export what is stored about a player
       operationId: privacyExportPlayer
       parameters:
       - name: uuid
@@ -1478,10 +1841,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PlayerExport"
+      security:
+      - accessToken:
+        - privacy:export
   /api/v1/players:
     get:
       tags:
-      - player-controller
+      - Players
+      summary: List the players online
       operationId: playerOnline
       parameters:
       - name: name
@@ -1516,10 +1883,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PageOnlinePlayerView"
+      security:
+      - accessToken:
+        - players:read
   /api/v1/players/{uuid}:
     get:
       tags:
-      - player-controller
+      - Players
+      summary: Get a player
       operationId: playerGet
       parameters:
       - name: uuid
@@ -1535,10 +1906,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PlayerView"
+      security:
+      - accessToken:
+        - players:read
   /api/v1/players/known:
     get:
       tags:
-      - player-controller
+      - Players
+      summary: List everybody who ever joined
       operationId: playerKnown
       parameters:
       - name: name
@@ -1564,10 +1939,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PagePlayerView"
+      security:
+      - accessToken:
+        - players:read
   /api/v1/overview:
     get:
       tags:
-      - overview-controller
+      - Overview
+      summary: "Get players, servers, groups and problems at a glance"
       operationId: overviewGet
       responses:
         "200":
@@ -1576,10 +1955,15 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/OverviewView"
+      security:
+      - accessToken:
+        - overview:read
   /api/v1/overview/history:
     get:
       tags:
-      - overview-controller
+      - Overview
+      summary: Get players and servers of the last 24 hours
+      description: One sample a minute.
       operationId: overviewHistory
       parameters:
       - name: groupId
@@ -1594,10 +1978,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/LoadHistoryView"
+      security:
+      - accessToken:
+        - overview:read
   /api/v1/me:
     get:
       tags:
-      - me-controller
+      - Own account
+      summary: Get your own profile
       operationId: meGet
       responses:
         "200":
@@ -1606,10 +1994,13 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/MeView"
+      security:
+      - accessToken: []
   /api/v1/me/passkeys:
     get:
       tags:
-      - me-controller
+      - Own account
+      summary: List your passkeys
       operationId: meListPasskeys
       responses:
         "200":
@@ -1620,10 +2011,13 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/PasskeyView"
+      security:
+      - accessToken: []
   /api/v1/me/logins:
     get:
       tags:
-      - me-controller
+      - Own account
+      summary: List the devices you are signed in on
       operationId: meListLogins
       responses:
         "200":
@@ -1634,10 +2028,13 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/LoginView"
+      security:
+      - accessToken: []
   /api/v1/logs/scaling:
     get:
       tags:
-      - log-controller
+      - Activity
+      summary: List what the autoscaler did
       operationId: logScaling
       parameters:
       - name: groupId
@@ -1663,14 +2060,19 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PageScalingLogView"
+      security:
+      - accessToken:
+        - logs:read
   /api/v1/logs/audit:
     get:
       tags:
-      - log-controller
+      - Activity
+      summary: List who changed what
       operationId: logAudit
       parameters:
       - name: actor
         in: query
+        description: "Who did it, as the entries show it: such as `user:<id>` or `client:<id>`."
         required: false
         schema:
           type: string
@@ -1719,10 +2121,15 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PageAuditEntryView"
+      security:
+      - accessToken:
+        - logs:read
   /api/v1/jobs:
     get:
       tags:
-      - job-controller
+      - Activity
+      summary: List the jobs
+      description: Those of the areas the caller may read.
       operationId: jobList
       parameters:
       - name: cursor
@@ -1743,10 +2150,14 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PageJobView"
+      security:
+      - accessToken: []
   /api/v1/groups/{groupId}/templates/{versionId}/content:
     get:
       tags:
-      - template-controller
+      - Templates
+      summary: Download a template version
+      description: The answer is the `.tar.gz` itself.
       operationId: templateDownload
       parameters:
       - name: groupId
@@ -1762,11 +2173,20 @@ paths:
           format: uuid
       responses:
         "200":
-          description: OK
+          description: The archive
+          content:
+            application/gzip:
+              schema:
+                type: string
+                format: binary
+      security:
+      - accessToken:
+        - templates:read
   /api/v1/groups/deleted:
     get:
       tags:
-      - group-controller
+      - Groups
+      summary: List deleted groups that can still be restored
       operationId: groupDeleted
       responses:
         "200":
@@ -1777,10 +2197,18 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/DeletedGroupView"
+      security:
+      - accessToken:
+        - groups:read
   /api/v1/events:
     get:
       tags:
-      - event-controller
+      - Events
+      summary: Listen to what happens
+      description: "Server-Sent Events. `/api/v1/events/tickets` gives the ticket.\
+        \ An event's name, `server`, `job`, `scaling` or `alert`, tells which of these\
+        \ its data is. Each kind needs its permission, and the stream ends with the\
+        \ access token."
       operationId: eventStream
       parameters:
       - name: ticket
@@ -1802,7 +2230,9 @@ paths:
   /api/v1/users/{id}/minecraft-link:
     delete:
       tags:
-      - user-controller
+      - Users
+      summary: Remove a user's Minecraft link
+      description: Only owners can do this to an owner.
       operationId: userUnlinkMinecraft
       parameters:
       - name: id
@@ -1814,10 +2244,15 @@ paths:
       responses:
         "204":
           description: No Content
+      security:
+      - accessToken:
+        - users:write
   /api/v1/users/{id}/logins:
     delete:
       tags:
-      - user-controller
+      - Users
+      summary: Sign a user out everywhere
+      description: Only owners can do this to an owner.
       operationId: userRevokeLogins
       parameters:
       - name: id
@@ -1829,10 +2264,14 @@ paths:
       responses:
         "204":
           description: No Content
+      security:
+      - accessToken:
+        - users:write
   /api/v1/me/logins/{id}:
     delete:
       tags:
-      - me-controller
+      - Own account
+      summary: Sign a device out
       operationId: meRevokeLogin
       parameters:
       - name: id
@@ -1843,10 +2282,14 @@ paths:
       responses:
         "204":
           description: No Content
+      security:
+      - accessToken: []
   /api/v1/groups/{groupId}/templates/{versionId}:
     delete:
       tags:
-      - template-controller
+      - Templates
+      summary: Delete a template version
+      description: The active one cannot be deleted.
       operationId: templateDelete
       parameters:
       - name: groupId
@@ -1863,6 +2306,9 @@ paths:
       responses:
         "204":
           description: No Content
+      security:
+      - accessToken:
+        - templates:write
 components:
   schemas:
     UpdateUserRequest:
@@ -1993,6 +2439,10 @@ components:
           type: string
         duration:
           type: string
+          description: "How long from now, such as `1Y 2M 3w 4d 5h 6m 7s` or a part\
+            \ of it; `-1` for good"
+          examples:
+          - 30d
       required:
       - duration
       - permissionGroupId
@@ -2714,6 +3164,9 @@ components:
       - serverId
     TransferRequest:
       type: object
+      description: "Exactly one of `serverId`, `groupId` and `kickMessage`."
+      examples:
+      - groupId: lobby
       properties:
         serverId:
           type:
@@ -2728,6 +3181,8 @@ components:
           type:
           - string
           - "null"
+          description: How a server of the group is picked; the network's own way
+            when it is left out
           enum:
           - LEAST_FILLED
           - MOST_FILLED
@@ -2737,6 +3192,7 @@ components:
           type:
           - string
           - "null"
+          description: Disconnects them with this in-game text instead of moving them
     RestartRequest:
       type: object
       properties:
@@ -2968,6 +3424,10 @@ components:
       properties:
         versionId:
           type: string
+          description: "The id Modrinth gives to one version of a modpack, not that\
+            \ version's number"
+          examples:
+          - uim1dISX
       required:
       - versionId
     ConsoleCommandRequest:
@@ -2983,6 +3443,7 @@ components:
           type:
           - string
           - "null"
+          description: The server's or the group's id; left out for `ALL`
         command:
           type: string
       required:
@@ -3774,3 +4235,34 @@ components:
       - kind
       - severity
       - subjectId
+  securitySchemes:
+    accessToken:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: /oauth2/token
+          scopes:
+            overview:read: ""
+            servers:read: ""
+            servers:command: ""
+            groups:read: ""
+            groups:write: ""
+            players:read: ""
+            players:write: ""
+            network:read: ""
+            network:write: ""
+            permissions:read: ""
+            permissions:write: ""
+            templates:read: ""
+            templates:write: ""
+            npcs:read: ""
+            npcs:write: ""
+            logs:read: ""
+            users:read: ""
+            users:write: ""
+            roles:read: ""
+            roles:write: ""
+            oauth-clients:read: ""
+            oauth-clients:write: ""
+            privacy:export: ""
+            privacy:erase: ""

@@ -29,7 +29,7 @@ Keep the token and get a new one when it has run out, not for every call: one ad
 
 | Permission | It allows |
 | --- | --- |
-| `overview:read` | The overview, its history, and the search |
+| `overview:read` | The overview, its history, and the search, which finds what the token may read |
 | `servers:read`, `servers:command` | See servers. Start and stop them, and run console commands |
 | `groups:read`, `groups:write` | See groups. Make, change, restart and delete them |
 | `templates:read`, `templates:write` | See and download templates. Upload, import and activate them |
@@ -57,7 +57,7 @@ Every change stands in the dashboard under Activity, with the client's id.
 
 ## Long lists
 
-Players, logs and jobs come in pages of 50, or as many as `limit` says, up to 200. While `nextCursor` is not `null`, there is more:
+Players, users, logs and jobs come in pages of 50, or as many as `limit` says, up to 200. While `nextCursor` is not `null`, there is more:
 ask again with `cursor=` and its value.
 
 ## When it says no
@@ -101,5 +101,6 @@ what you may have missed.
 
 ## Every call
 
-The API is described in [one file](https://github.com/Jevzo/ogcloud/blob/v2/contracts/openapi/openapi.yaml) (OpenAPI 3.1), from which
-tools for most languages can make a client.
+The pages after this one list every call a script can make, by what it is about: the address, the permission it needs, what to send
+and what comes back. Calls that only owners can make are not among them. The pages are made from the API's own [description](https://github.com/Jevzo/ogcloud/blob/v2/contracts/openapi/openapi.yaml)
+(OpenAPI 3.1), from which tools for most languages can make a client.

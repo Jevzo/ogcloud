@@ -534,6 +534,9 @@ export const getUserGetUrl = (id: string,) => {
   return `/api/v1/users/${id}`
 }
 
+/**
+ * @summary Get a user
+ */
 export const userGet = async (id: string, options?: Parameters<typeof request>[1]): Promise<userGetResponse> => {
 
   return request<userGetResponse>(getUserGetUrl(id),
@@ -567,6 +570,10 @@ export const getUserUpdateUrl = (id: string,) => {
   return `/api/v1/users/${id}`
 }
 
+/**
+ * Only owners change a role. Only owners can do this to an owner.
+ * @summary Change a user
+ */
 export const userUpdate = async (id: string,
     updateUserRequest: UpdateUserRequest, options?: Parameters<typeof request>[1]): Promise<userUpdateResponse> => {
 
@@ -599,6 +606,10 @@ export const getUserDeleteUrl = (id: string,) => {
   return `/api/v1/users/${id}`
 }
 
+/**
+ * Only owners can do this to an owner.
+ * @summary Delete a user
+ */
 export const userDelete = async (id: string, options?: Parameters<typeof request>[1]): Promise<userDeleteResponse> => {
 
   return request<userDeleteResponse>(getUserDeleteUrl(id),
@@ -632,6 +643,10 @@ export const getUserResetPasswordUrl = (id: string,) => {
   return `/api/v1/users/${id}/password`
 }
 
+/**
+ * Refused for a user who may do more than the token. Only owners can do this to an owner.
+ * @summary Set a user's password
+ */
 export const userResetPassword = async (id: string,
     passwordRequest: PasswordRequest, options?: Parameters<typeof request>[1]): Promise<userResetPasswordResponse> => {
 
@@ -664,6 +679,9 @@ export const getSignInRuleGetUrl = () => {
   return `/api/v1/users/sign-in-rules`
 }
 
+/**
+ * @summary Get the sign-in rules
+ */
 export const signInRuleGet = async ( options?: Parameters<typeof request>[1]): Promise<signInRuleGetResponse> => {
 
   return request<signInRuleGetResponse>(getSignInRuleGetUrl(),
@@ -697,6 +715,10 @@ export const getSignInRuleUpdateUrl = () => {
   return `/api/v1/users/sign-in-rules`
 }
 
+/**
+ * Only owners can.
+ * @summary Change the sign-in rules
+ */
 export const signInRuleUpdate = async (signInRulesView: SignInRulesView, options?: Parameters<typeof request>[1]): Promise<signInRuleUpdateResponse> => {
 
   return request<signInRuleUpdateResponse>(getSignInRuleUpdateUrl(),
@@ -728,6 +750,10 @@ export const getRoleUpdateUrl = (id: string,) => {
   return `/api/v1/roles/${id}`
 }
 
+/**
+ * Only owners can.
+ * @summary Change a role
+ */
 export const roleUpdate = async (id: string,
     updateRoleRequest: UpdateRoleRequest, options?: Parameters<typeof request>[1]): Promise<roleUpdateResponse> => {
 
@@ -760,6 +786,10 @@ export const getRoleDeleteUrl = (id: string,) => {
   return `/api/v1/roles/${id}`
 }
 
+/**
+ * Only owners can.
+ * @summary Delete a role
+ */
 export const roleDelete = async (id: string, options?: Parameters<typeof request>[1]): Promise<roleDeleteResponse> => {
 
   return request<roleDeleteResponse>(getRoleDeleteUrl(id),
@@ -793,6 +823,9 @@ export const getRankSetUrl = (uuid: string,) => {
   return `/api/v1/players/${uuid}/rank`
 }
 
+/**
+ * @summary Give a player a rank
+ */
 export const rankSet = async (uuid: string,
     setRankRequest: SetRankRequest, options?: Parameters<typeof request>[1]): Promise<rankSetResponse> => {
 
@@ -825,6 +858,9 @@ export const getPermissionGroupGetUrl = (id: string,) => {
   return `/api/v1/permission-groups/${id}`
 }
 
+/**
+ * @summary Get a permission group
+ */
 export const permissionGroupGet = async (id: string, options?: Parameters<typeof request>[1]): Promise<permissionGroupGetResponse> => {
 
   return request<permissionGroupGetResponse>(getPermissionGroupGetUrl(id),
@@ -858,6 +894,9 @@ export const getPermissionGroupUpdateUrl = (id: string,) => {
   return `/api/v1/permission-groups/${id}`
 }
 
+/**
+ * @summary Change a permission group
+ */
 export const permissionGroupUpdate = async (id: string,
     updatePermissionGroupRequest: UpdatePermissionGroupRequest, options?: Parameters<typeof request>[1]): Promise<permissionGroupUpdateResponse> => {
 
@@ -890,6 +929,10 @@ export const getPermissionGroupDeleteUrl = (id: string,) => {
   return `/api/v1/permission-groups/${id}`
 }
 
+/**
+ * Its players get the default group.
+ * @summary Delete a permission group
+ */
 export const permissionGroupDelete = async (id: string, options?: Parameters<typeof request>[1]): Promise<permissionGroupDeleteResponse> => {
 
   return request<permissionGroupDeleteResponse>(getPermissionGroupDeleteUrl(id),
@@ -923,6 +966,10 @@ export const getOauthClientUpdateUrl = (clientId: string,) => {
   return `/api/v1/oauth-clients/${clientId}`
 }
 
+/**
+ * Only owners can.
+ * @summary Change an OAuth client
+ */
 export const oauthClientUpdate = async (clientId: string,
     updateOAuthClientRequest: UpdateOAuthClientRequest, options?: Parameters<typeof request>[1]): Promise<oauthClientUpdateResponse> => {
 
@@ -955,6 +1002,10 @@ export const getOauthClientDeleteUrl = (clientId: string,) => {
   return `/api/v1/oauth-clients/${clientId}`
 }
 
+/**
+ * Only owners can.
+ * @summary Delete an OAuth client
+ */
 export const oauthClientDelete = async (clientId: string, options?: Parameters<typeof request>[1]): Promise<oauthClientDeleteResponse> => {
 
   return request<oauthClientDeleteResponse>(getOauthClientDeleteUrl(clientId),
@@ -988,6 +1039,9 @@ export const getNpcGetUrl = (id: string,) => {
   return `/api/v1/npcs/${id}`
 }
 
+/**
+ * @summary Get an NPC
+ */
 export const npcGet = async (id: string, options?: Parameters<typeof request>[1]): Promise<npcGetResponse> => {
 
   return request<npcGetResponse>(getNpcGetUrl(id),
@@ -1021,6 +1075,10 @@ export const getNpcUpdateUrl = (id: string,) => {
   return `/api/v1/npcs/${id}`
 }
 
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change an NPC
+ */
 export const npcUpdate = async (id: string,
     updateNpcRequest: UpdateNpcRequest, options?: Parameters<typeof request>[1]): Promise<npcUpdateResponse> => {
 
@@ -1053,6 +1111,9 @@ export const getNpcDeleteUrl = (id: string,) => {
   return `/api/v1/npcs/${id}`
 }
 
+/**
+ * @summary Delete an NPC
+ */
 export const npcDelete = async (id: string, options?: Parameters<typeof request>[1]): Promise<npcDeleteResponse> => {
 
   return request<npcDeleteResponse>(getNpcDeleteUrl(id),
@@ -1086,6 +1147,9 @@ export const getNetworkGetUrl = () => {
   return `/api/v1/network`
 }
 
+/**
+ * @summary Get the network settings
+ */
 export const networkGet = async ( options?: Parameters<typeof request>[1]): Promise<networkGetResponse> => {
 
   return request<networkGetResponse>(getNetworkGetUrl(),
@@ -1119,6 +1183,10 @@ export const getNetworkUpdateUrl = () => {
   return `/api/v1/network`
 }
 
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change the network settings
+ */
 export const networkUpdate = async (updateNetworkSettingsRequest: UpdateNetworkSettingsRequest, options?: Parameters<typeof request>[1]): Promise<networkUpdateResponse> => {
 
   return request<networkUpdateResponse>(getNetworkUpdateUrl(),
@@ -1150,6 +1218,9 @@ export const getNetworkSetMaintenanceUrl = () => {
   return `/api/v1/network/maintenance`
 }
 
+/**
+ * @summary Start or end the network's maintenance
+ */
 export const networkSetMaintenance = async (maintenanceRequest: MaintenanceRequest, options?: Parameters<typeof request>[1]): Promise<networkSetMaintenanceResponse> => {
 
   return request<networkSetMaintenanceResponse>(getNetworkSetMaintenanceUrl(),
@@ -1181,6 +1252,9 @@ export const getMeChangePasswordUrl = () => {
   return `/api/v1/me/password`
 }
 
+/**
+ * @summary Change your password
+ */
 export const meChangePassword = async (changePasswordRequest: ChangePasswordRequest, options?: Parameters<typeof request>[1]): Promise<meChangePasswordResponse> => {
 
   return request<meChangePasswordResponse>(getMeChangePasswordUrl(),
@@ -1212,6 +1286,9 @@ export const getMeRenamePasskeyUrl = (id: string,) => {
   return `/api/v1/me/passkeys/${id}`
 }
 
+/**
+ * @summary Rename a passkey
+ */
 export const meRenamePasskey = async (id: string,
     passkeyRename: PasskeyRename, options?: Parameters<typeof request>[1]): Promise<meRenamePasskeyResponse> => {
 
@@ -1244,6 +1321,10 @@ export const getMeRemovePasskeyUrl = (id: string,) => {
   return `/api/v1/me/passkeys/${id}`
 }
 
+/**
+ * Needs your current password.
+ * @summary Remove a passkey
+ */
 export const meRemovePasskey = async (id: string,
     currentPasswordRequest: CurrentPasswordRequest, options?: Parameters<typeof request>[1]): Promise<meRemovePasskeyResponse> => {
 
@@ -1276,6 +1357,9 @@ export const getGroupGetUrl = (id: string,) => {
   return `/api/v1/groups/${id}`
 }
 
+/**
+ * @summary Get a group
+ */
 export const groupGet = async (id: string, options?: Parameters<typeof request>[1]): Promise<groupGetResponse> => {
 
   return request<groupGetResponse>(getGroupGetUrl(id),
@@ -1309,6 +1393,10 @@ export const getGroupUpdateUrl = (id: string,) => {
   return `/api/v1/groups/${id}`
 }
 
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a group's settings
+ */
 export const groupUpdate = async (id: string,
     updateGroupRequest: UpdateGroupRequest, options?: Parameters<typeof request>[1]): Promise<groupUpdateResponse> => {
 
@@ -1341,6 +1429,10 @@ export const getGroupDeleteUrl = (id: string,) => {
   return `/api/v1/groups/${id}`
 }
 
+/**
+ * It can be restored for 7 days.
+ * @summary Delete a group
+ */
 export const groupDelete = async (id: string, options?: Parameters<typeof request>[1]): Promise<groupDeleteResponse> => {
 
   return request<groupDeleteResponse>(getGroupDeleteUrl(id),
@@ -1374,6 +1466,9 @@ export const getGroupSetMaintenanceUrl = (id: string,) => {
   return `/api/v1/groups/${id}/maintenance`
 }
 
+/**
+ * @summary Start or end a group's maintenance
+ */
 export const groupSetMaintenance = async (id: string,
     maintenanceRequest: MaintenanceRequest, options?: Parameters<typeof request>[1]): Promise<groupSetMaintenanceResponse> => {
 
@@ -1406,6 +1501,9 @@ export const getTemplatePromoteUrl = (groupId: string,) => {
   return `/api/v1/groups/${groupId}/templates/active`
 }
 
+/**
+ * @summary Make a template version the active one
+ */
 export const templatePromote = async (groupId: string,
     promoteRequest: PromoteRequest, options?: Parameters<typeof request>[1]): Promise<templatePromoteResponse> => {
 
@@ -1445,6 +1543,9 @@ export const getUserListUrl = (params?: UserListParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/users?${stringifiedParams}` : `/api/v1/users`
 }
 
+/**
+ * @summary List the dashboard users
+ */
 export const userList = async (params?: UserListParams, options?: Parameters<typeof request>[1]): Promise<userListResponse> => {
 
   return request<userListResponse>(getUserListUrl(params),
@@ -1478,6 +1579,10 @@ export const getUserCreateUrl = () => {
   return `/api/v1/users`
 }
 
+/**
+ * Only owners can.
+ * @summary Add a user
+ */
 export const userCreate = async (createUserRequest: CreateUserRequest, options?: Parameters<typeof request>[1]): Promise<userCreateResponse> => {
 
   return request<userCreateResponse>(getUserCreateUrl(),
@@ -1509,6 +1614,9 @@ export const getTextPreviewUrl = () => {
   return `/api/v1/text/preview`
 }
 
+/**
+ * @summary Check and render an in-game text
+ */
 export const textPreview = async (textPreviewRequest: TextPreviewRequest, options?: Parameters<typeof request>[1]): Promise<textPreviewResponse> => {
 
   return request<textPreviewResponse>(getTextPreviewUrl(),
@@ -1540,6 +1648,9 @@ export const getSetupStatusUrl = () => {
   return `/api/v1/setup`
 }
 
+/**
+ * @summary Ask whether the first owner is still missing
+ */
 export const setupStatus = async ( options?: Parameters<typeof request>[1]): Promise<setupStatusResponse> => {
 
   return request<setupStatusResponse>(getSetupStatusUrl(),
@@ -1573,6 +1684,9 @@ export const getSetupCompleteUrl = () => {
   return `/api/v1/setup`
 }
 
+/**
+ * @summary Create the first owner with the setup token
+ */
 export const setupComplete = async (setupRequest: SetupRequest, options?: Parameters<typeof request>[1]): Promise<setupCompleteResponse> => {
 
   return request<setupCompleteResponse>(getSetupCompleteUrl(),
@@ -1611,6 +1725,10 @@ export const getServerListUrl = (params?: ServerListParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/servers?${stringifiedParams}` : `/api/v1/servers`
 }
 
+/**
+ * Every one there is, proxies and those that still start or already stop included.
+ * @summary List the servers
+ */
 export const serverList = async (params?: ServerListParams, options?: Parameters<typeof request>[1]): Promise<serverListResponse> => {
 
   return request<serverListResponse>(getServerListUrl(params),
@@ -1644,6 +1762,9 @@ export const getServerRequestUrl = () => {
   return `/api/v1/servers`
 }
 
+/**
+ * @summary Start another server of a group
+ */
 export const serverRequest = async (requestServerRequest: RequestServerRequest, options?: Parameters<typeof request>[1]): Promise<serverRequestResponse> => {
 
   return request<serverRequestResponse>(getServerRequestUrl(),
@@ -1675,6 +1796,9 @@ export const getServerTransferAllUrl = (id: string,) => {
   return `/api/v1/servers/${id}/transfer-all`
 }
 
+/**
+ * @summary Move or kick everybody on a server
+ */
 export const serverTransferAll = async (id: string,
     transferRequest: TransferRequest, options?: Parameters<typeof request>[1]): Promise<serverTransferAllResponse> => {
 
@@ -1707,6 +1831,10 @@ export const getServerPushTemplateUrl = (id: string,) => {
   return `/api/v1/servers/${id}/template-push`
 }
 
+/**
+ * A static group activates it at once.
+ * @summary Save a server's files as a new template version
+ */
 export const serverPushTemplate = async (id: string, options?: Parameters<typeof request>[1]): Promise<serverPushTemplateResponse> => {
 
   return request<serverPushTemplateResponse>(getServerPushTemplateUrl(id),
@@ -1740,6 +1868,10 @@ export const getServerStopUrl = (id: string,) => {
   return `/api/v1/servers/${id}/stop`
 }
 
+/**
+ * They have the group's drain timeout to leave.
+ * @summary Stop a server once its players are gone
+ */
 export const serverStop = async (id: string, options?: Parameters<typeof request>[1]): Promise<serverStopResponse> => {
 
   return request<serverStopResponse>(getServerStopUrl(id),
@@ -1773,6 +1905,9 @@ export const getServerKillUrl = (id: string,) => {
   return `/api/v1/servers/${id}/kill`
 }
 
+/**
+ * @summary End a server at once
+ */
 export const serverKill = async (id: string, options?: Parameters<typeof request>[1]): Promise<serverKillResponse> => {
 
   return request<serverKillResponse>(getServerKillUrl(id),
@@ -1806,6 +1941,9 @@ export const getRuntimeRolloutUrl = (profileId: string,) => {
   return `/api/v1/runtime/${profileId}/rollout`
 }
 
+/**
+ * @summary Replace the servers of one runtime
+ */
 export const runtimeRollout = async (profileId: string,
     restartRequest: RestartRequest, options?: Parameters<typeof request>[1]): Promise<runtimeRolloutResponse> => {
 
@@ -1838,6 +1976,9 @@ export const getRoleListUrl = () => {
   return `/api/v1/roles`
 }
 
+/**
+ * @summary List the roles
+ */
 export const roleList = async ( options?: Parameters<typeof request>[1]): Promise<roleListResponse> => {
 
   return request<roleListResponse>(getRoleListUrl(),
@@ -1871,6 +2012,10 @@ export const getRoleCreateUrl = () => {
   return `/api/v1/roles`
 }
 
+/**
+ * Only owners can.
+ * @summary Create a role
+ */
 export const roleCreate = async (createRoleRequest: CreateRoleRequest, options?: Parameters<typeof request>[1]): Promise<roleCreateResponse> => {
 
   return request<roleCreateResponse>(getRoleCreateUrl(),
@@ -1902,6 +2047,10 @@ export const getPrivacyEraseUserUrl = (id: string,) => {
   return `/api/v1/privacy/users/${id}/erasure`
 }
 
+/**
+ * Only owners can do this to an owner.
+ * @summary Erase a user
+ */
 export const privacyEraseUser = async (id: string, options?: Parameters<typeof request>[1]): Promise<privacyEraseUserResponse> => {
 
   return request<privacyEraseUserResponse>(getPrivacyEraseUserUrl(id),
@@ -1935,6 +2084,10 @@ export const getPrivacyErasePlayerUrl = (uuid: string,) => {
   return `/api/v1/privacy/players/${uuid}/erasure`
 }
 
+/**
+ * Refused while they are online.
+ * @summary Erase a player
+ */
 export const privacyErasePlayer = async (uuid: string, options?: Parameters<typeof request>[1]): Promise<privacyErasePlayerResponse> => {
 
   return request<privacyErasePlayerResponse>(getPrivacyErasePlayerUrl(uuid),
@@ -1968,6 +2121,9 @@ export const getPlayerTransferUrl = (uuid: string,) => {
   return `/api/v1/players/${uuid}/transfer`
 }
 
+/**
+ * @summary Move or kick a player
+ */
 export const playerTransfer = async (uuid: string,
     transferRequest: TransferRequest, options?: Parameters<typeof request>[1]): Promise<playerTransferResponse> => {
 
@@ -2000,6 +2156,9 @@ export const getPermissionGroupListUrl = () => {
   return `/api/v1/permission-groups`
 }
 
+/**
+ * @summary List the permission groups
+ */
 export const permissionGroupList = async ( options?: Parameters<typeof request>[1]): Promise<permissionGroupListResponse> => {
 
   return request<permissionGroupListResponse>(getPermissionGroupListUrl(),
@@ -2033,6 +2192,9 @@ export const getPermissionGroupCreateUrl = () => {
   return `/api/v1/permission-groups`
 }
 
+/**
+ * @summary Create a permission group
+ */
 export const permissionGroupCreate = async (createPermissionGroupRequest: CreatePermissionGroupRequest, options?: Parameters<typeof request>[1]): Promise<permissionGroupCreateResponse> => {
 
   return request<permissionGroupCreateResponse>(getPermissionGroupCreateUrl(),
@@ -2064,6 +2226,9 @@ export const getOauthClientListUrl = () => {
   return `/api/v1/oauth-clients`
 }
 
+/**
+ * @summary List the OAuth clients
+ */
 export const oauthClientList = async ( options?: Parameters<typeof request>[1]): Promise<oauthClientListResponse> => {
 
   return request<oauthClientListResponse>(getOauthClientListUrl(),
@@ -2097,6 +2262,10 @@ export const getOauthClientCreateUrl = () => {
   return `/api/v1/oauth-clients`
 }
 
+/**
+ * Only owners can. The secret is shown only here.
+ * @summary Create an OAuth client
+ */
 export const oauthClientCreate = async (createOAuthClientRequest: CreateOAuthClientRequest, options?: Parameters<typeof request>[1]): Promise<oauthClientCreateResponse> => {
 
   return request<oauthClientCreateResponse>(getOauthClientCreateUrl(),
@@ -2128,6 +2297,10 @@ export const getOauthClientRotateSecretUrl = (clientId: string,) => {
   return `/api/v1/oauth-clients/${clientId}/secret`
 }
 
+/**
+ * Only owners can. The secret is shown only here.
+ * @summary Replace a client's secret
+ */
 export const oauthClientRotateSecret = async (clientId: string, options?: Parameters<typeof request>[1]): Promise<oauthClientRotateSecretResponse> => {
 
   return request<oauthClientRotateSecretResponse>(getOauthClientRotateSecretUrl(clientId),
@@ -2168,6 +2341,9 @@ export const getNpcListUrl = (params?: NpcListParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/npcs?${stringifiedParams}` : `/api/v1/npcs`
 }
 
+/**
+ * @summary List the NPCs
+ */
 export const npcList = async (params?: NpcListParams, options?: Parameters<typeof request>[1]): Promise<npcListResponse> => {
 
   return request<npcListResponse>(getNpcListUrl(params),
@@ -2201,6 +2377,9 @@ export const getNpcCreateUrl = () => {
   return `/api/v1/npcs`
 }
 
+/**
+ * @summary Create an NPC
+ */
 export const npcCreate = async (npcSettings: NpcSettings, options?: Parameters<typeof request>[1]): Promise<npcCreateResponse> => {
 
   return request<npcCreateResponse>(getNpcCreateUrl(),
@@ -2232,6 +2411,10 @@ export const getNetworkRestartUrl = () => {
   return `/api/v1/network/restart`
 }
 
+/**
+ * The network has to be in maintenance.
+ * @summary Replace every server
+ */
 export const networkRestart = async (restartRequest: RestartRequest, options?: Parameters<typeof request>[1]): Promise<networkRestartResponse> => {
 
   return request<networkRestartResponse>(getNetworkRestartUrl(),
@@ -2263,6 +2446,9 @@ export const getNetworkRotateForwardingTokenUrl = () => {
   return `/api/v1/network/forwarding/rotate`
 }
 
+/**
+ * @summary Replace the secret between proxies and servers
+ */
 export const networkRotateForwardingToken = async ( options?: Parameters<typeof request>[1]): Promise<networkRotateForwardingTokenResponse> => {
 
   return request<networkRotateForwardingTokenResponse>(getNetworkRotateForwardingTokenUrl(),
@@ -2296,6 +2482,10 @@ export const getNetworkAcceptEulaUrl = () => {
   return `/api/v1/network/eula`
 }
 
+/**
+ * Only owners can.
+ * @summary Accept the Minecraft EULA
+ */
 export const networkAcceptEula = async ( options?: Parameters<typeof request>[1]): Promise<networkAcceptEulaResponse> => {
 
   return request<networkAcceptEulaResponse>(getNetworkAcceptEulaUrl(),
@@ -2329,6 +2519,9 @@ export const getMeStartTotpUrl = () => {
   return `/api/v1/me/totp`
 }
 
+/**
+ * @summary Start adding an authenticator
+ */
 export const meStartTotp = async (currentPasswordRequest: CurrentPasswordRequest, options?: Parameters<typeof request>[1]): Promise<meStartTotpResponse> => {
 
   return request<meStartTotpResponse>(getMeStartTotpUrl(),
@@ -2360,6 +2553,10 @@ export const getMeRemoveTotpUrl = () => {
   return `/api/v1/me/totp`
 }
 
+/**
+ * Needs a current code from it.
+ * @summary Remove the authenticator
+ */
 export const meRemoveTotp = async (totpCodeRequest: TotpCodeRequest, options?: Parameters<typeof request>[1]): Promise<meRemoveTotpResponse> => {
 
   return request<meRemoveTotpResponse>(getMeRemoveTotpUrl(),
@@ -2391,6 +2588,9 @@ export const getMeConfirmTotpUrl = () => {
   return `/api/v1/me/totp/confirm`
 }
 
+/**
+ * @summary Confirm the authenticator with its first code
+ */
 export const meConfirmTotp = async (totpCodeRequest: TotpCodeRequest, options?: Parameters<typeof request>[1]): Promise<meConfirmTotpResponse> => {
 
   return request<meConfirmTotpResponse>(getMeConfirmTotpUrl(),
@@ -2422,6 +2622,10 @@ export const getMeRequestMinecraftLinkUrl = () => {
   return `/api/v1/me/minecraft-link`
 }
 
+/**
+ * You have to be online.
+ * @summary Send a link code into the game
+ */
 export const meRequestMinecraftLink = async (minecraftLinkRequest: MinecraftLinkRequest, options?: Parameters<typeof request>[1]): Promise<meRequestMinecraftLinkResponse> => {
 
   return request<meRequestMinecraftLinkResponse>(getMeRequestMinecraftLinkUrl(),
@@ -2453,6 +2657,9 @@ export const getMeUnlinkMinecraftUrl = () => {
   return `/api/v1/me/minecraft-link`
 }
 
+/**
+ * @summary Remove your Minecraft link
+ */
 export const meUnlinkMinecraft = async ( options?: Parameters<typeof request>[1]): Promise<meUnlinkMinecraftResponse> => {
 
   return request<meUnlinkMinecraftResponse>(getMeUnlinkMinecraftUrl(),
@@ -2486,6 +2693,10 @@ export const getMeConfirmMinecraftLinkUrl = () => {
   return `/api/v1/me/minecraft-link/confirm`
 }
 
+/**
+ * A code allows one try.
+ * @summary Link your Minecraft account with the code
+ */
 export const meConfirmMinecraftLink = async (minecraftLinkConfirmation: MinecraftLinkConfirmation, options?: Parameters<typeof request>[1]): Promise<meConfirmMinecraftLinkResponse> => {
 
   return request<meConfirmMinecraftLinkResponse>(getMeConfirmMinecraftLinkUrl(),
@@ -2517,6 +2728,9 @@ export const getGroupListUrl = () => {
   return `/api/v1/groups`
 }
 
+/**
+ * @summary List the groups
+ */
 export const groupList = async ( options?: Parameters<typeof request>[1]): Promise<groupListResponse> => {
 
   return request<groupListResponse>(getGroupListUrl(),
@@ -2550,6 +2764,9 @@ export const getGroupCreateUrl = () => {
   return `/api/v1/groups`
 }
 
+/**
+ * @summary Create a group
+ */
 export const groupCreate = async (createGroupRequest: CreateGroupRequest, options?: Parameters<typeof request>[1]): Promise<groupCreateResponse> => {
 
   return request<groupCreateResponse>(getGroupCreateUrl(),
@@ -2581,6 +2798,9 @@ export const getGroupRestoreUrl = (id: string,) => {
   return `/api/v1/groups/${id}/restore`
 }
 
+/**
+ * @summary Restore a deleted group
+ */
 export const groupRestore = async (id: string, options?: Parameters<typeof request>[1]): Promise<groupRestoreResponse> => {
 
   return request<groupRestoreResponse>(getGroupRestoreUrl(id),
@@ -2614,6 +2834,10 @@ export const getGroupRestartUrl = (id: string,) => {
   return `/api/v1/groups/${id}/restart`
 }
 
+/**
+ * The group has to be in maintenance.
+ * @summary Replace all of a group's servers
+ */
 export const groupRestart = async (id: string,
     restartRequest: RestartRequest, options?: Parameters<typeof request>[1]): Promise<groupRestartResponse> => {
 
@@ -2646,6 +2870,9 @@ export const getCrashLoopResumeUrl = (id: string,) => {
   return `/api/v1/groups/${id}/crash-loop/resume`
 }
 
+/**
+ * @summary Let a paused group start servers again
+ */
 export const crashLoopResume = async (id: string, options?: Parameters<typeof request>[1]): Promise<crashLoopResumeResponse> => {
 
   return request<crashLoopResumeResponse>(getCrashLoopResumeUrl(id),
@@ -2679,6 +2906,9 @@ export const getTemplateListUrl = (groupId: string,) => {
   return `/api/v1/groups/${groupId}/templates`
 }
 
+/**
+ * @summary List a group's template versions
+ */
 export const templateList = async (groupId: string, options?: Parameters<typeof request>[1]): Promise<templateListResponse> => {
 
   return request<templateListResponse>(getTemplateListUrl(groupId),
@@ -2712,6 +2942,10 @@ export const getTemplateUploadUrl = (groupId: string,) => {
   return `/api/v1/groups/${groupId}/templates`
 }
 
+/**
+ * The body is the `.tar.gz` itself. A static group activates it at once, but the next save of a running server replaces it.
+ * @summary Upload a template
+ */
 export const templateUpload = async (groupId: string,
     templateUploadBody?: Blob, options?: Parameters<typeof request>[1]): Promise<templateUploadResponse> => {
 
@@ -2747,6 +2981,10 @@ export const getTemplateDownloadTicketUrl = (groupId: string,
   return `/api/v1/groups/${groupId}/templates/${versionId}/download-ticket`
 }
 
+/**
+ * It works once and within 30 seconds, at `/api/v1/template-downloads`.
+ * @summary Get a ticket for a download without a token
+ */
 export const templateDownloadTicket = async (groupId: string,
     versionId: string, options?: Parameters<typeof request>[1]): Promise<templateDownloadTicketResponse> => {
 
@@ -2781,6 +3019,10 @@ export const getImportUploadUrl = (groupId: string,) => {
   return `/api/v1/groups/${groupId}/templates/imports`
 }
 
+/**
+ * The body is the `.mrpack` itself. The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
+ * @summary Import a Modrinth pack from a file
+ */
 export const importUpload = async (groupId: string,
     importUploadBody?: Blob, options?: Parameters<typeof request>[1]): Promise<importUploadResponse> => {
 
@@ -2815,6 +3057,10 @@ export const getImportServerPackUrl = (groupId: string,) => {
   return `/api/v1/groups/${groupId}/templates/imports/server-pack`
 }
 
+/**
+ * The body is the `.zip` itself. The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
+ * @summary Import a CurseForge server pack
+ */
 export const importServerPack = async (groupId: string,
     importServerPackBody?: Blob, options?: Parameters<typeof request>[1]): Promise<importServerPackResponse> => {
 
@@ -2849,6 +3095,10 @@ export const getImportModrinthUrl = (groupId: string,) => {
   return `/api/v1/groups/${groupId}/templates/imports/modrinth`
 }
 
+/**
+ * The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
+ * @summary Import a pack from Modrinth
+ */
 export const importModrinth = async (groupId: string,
     modrinthImportRequest: ModrinthImportRequest, options?: Parameters<typeof request>[1]): Promise<importModrinthResponse> => {
 
@@ -2881,6 +3131,10 @@ export const getEventTicketUrl = () => {
   return `/api/v1/events/tickets`
 }
 
+/**
+ * It works once and within 30 seconds.
+ * @summary Get a ticket for the event stream
+ */
 export const eventTicket = async ( options?: Parameters<typeof request>[1]): Promise<eventTicketResponse> => {
 
   return request<eventTicketResponse>(getEventTicketUrl(),
@@ -2914,6 +3168,10 @@ export const getCommandRunUrl = () => {
   return `/api/v1/commands`
 }
 
+/**
+ * The answer stands in the server's log.
+ * @summary Run a console command
+ */
 export const commandRun = async (consoleCommandRequest: ConsoleCommandRequest, options?: Parameters<typeof request>[1]): Promise<commandRunResponse> => {
 
   return request<commandRunResponse>(getCommandRunUrl(),
@@ -2945,6 +3203,9 @@ export const getLoginStateUrl = () => {
   return `/login/state`
 }
 
+/**
+ * @summary Get what the sign-in pages show
+ */
 export const loginState = async ( options?: Parameters<typeof request>[1]): Promise<loginStateResponse> => {
 
   return request<loginStateResponse>(getLoginStateUrl(),
@@ -2978,6 +3239,9 @@ export const getMfaSetupUrl = () => {
   return `/login/mfa/totp-setup`
 }
 
+/**
+ * @summary Get an owner's pending authenticator
+ */
 export const mfaSetup = async ( options?: Parameters<typeof request>[1]): Promise<mfaSetupResponse> => {
 
   return request<mfaSetupResponse>(getMfaSetupUrl(),
@@ -2992,7 +3256,7 @@ export const mfaSetup = async ( options?: Parameters<typeof request>[1]): Promis
 
 
 export type templateDownloadGetResponse200 = {
-  data: void
+  data: Blob
   status: 200
 }
 
@@ -3018,6 +3282,10 @@ export const getTemplateDownloadGetUrl = (params: TemplateDownloadGetParams,) =>
   return stringifiedParams.length > 0 ? `/api/v1/template-downloads?${stringifiedParams}` : `/api/v1/template-downloads`
 }
 
+/**
+ * The answer is the `.tar.gz` itself. Another call gives the ticket.
+ * @summary Download a template version with a ticket
+ */
 export const templateDownloadGet = async (params: TemplateDownloadGetParams, options?: Parameters<typeof request>[1]): Promise<templateDownloadGetResponse> => {
 
   return request<templateDownloadGetResponse>(getTemplateDownloadGetUrl(params),
@@ -3051,6 +3319,9 @@ export const getServerGetUrl = (id: string,) => {
   return `/api/v1/servers/${id}`
 }
 
+/**
+ * @summary Get a server
+ */
 export const serverGet = async (id: string, options?: Parameters<typeof request>[1]): Promise<serverGetResponse> => {
 
   return request<serverGetResponse>(getServerGetUrl(id),
@@ -3091,6 +3362,10 @@ export const getSearchFindUrl = (params: SearchFindParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/search?${stringifiedParams}` : `/api/v1/search`
 }
 
+/**
+ * What the token may not read is `null`. It takes at least 2 characters.
+ * @summary Search servers, groups and players
+ */
 export const searchFind = async (params: SearchFindParams, options?: Parameters<typeof request>[1]): Promise<searchFindResponse> => {
 
   return request<searchFindResponse>(getSearchFindUrl(params),
@@ -3124,6 +3399,9 @@ export const getRuntimeListUrl = () => {
   return `/api/v1/runtime`
 }
 
+/**
+ * @summary List the server software groups can run
+ */
 export const runtimeList = async ( options?: Parameters<typeof request>[1]): Promise<runtimeListResponse> => {
 
   return request<runtimeListResponse>(getRuntimeListUrl(),
@@ -3157,6 +3435,9 @@ export const getRolePermissionsUrl = () => {
   return `/api/v1/roles/permissions`
 }
 
+/**
+ * @summary List every permission a role can have
+ */
 export const rolePermissions = async ( options?: Parameters<typeof request>[1]): Promise<rolePermissionsResponse> => {
 
   return request<rolePermissionsResponse>(getRolePermissionsUrl(),
@@ -3190,6 +3471,9 @@ export const getPrivacyExportUserUrl = (id: string,) => {
   return `/api/v1/privacy/users/${id}`
 }
 
+/**
+ * @summary Export what is stored about a user
+ */
 export const privacyExportUser = async (id: string, options?: Parameters<typeof request>[1]): Promise<privacyExportUserResponse> => {
 
   return request<privacyExportUserResponse>(getPrivacyExportUserUrl(id),
@@ -3223,6 +3507,9 @@ export const getPrivacyExportPlayerUrl = (uuid: string,) => {
   return `/api/v1/privacy/players/${uuid}`
 }
 
+/**
+ * @summary Export what is stored about a player
+ */
 export const privacyExportPlayer = async (uuid: string, options?: Parameters<typeof request>[1]): Promise<privacyExportPlayerResponse> => {
 
   return request<privacyExportPlayerResponse>(getPrivacyExportPlayerUrl(uuid),
@@ -3263,6 +3550,9 @@ export const getPlayerOnlineUrl = (params?: PlayerOnlineParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/players?${stringifiedParams}` : `/api/v1/players`
 }
 
+/**
+ * @summary List the players online
+ */
 export const playerOnline = async (params?: PlayerOnlineParams, options?: Parameters<typeof request>[1]): Promise<playerOnlineResponse> => {
 
   return request<playerOnlineResponse>(getPlayerOnlineUrl(params),
@@ -3296,6 +3586,9 @@ export const getPlayerGetUrl = (uuid: string,) => {
   return `/api/v1/players/${uuid}`
 }
 
+/**
+ * @summary Get a player
+ */
 export const playerGet = async (uuid: string, options?: Parameters<typeof request>[1]): Promise<playerGetResponse> => {
 
   return request<playerGetResponse>(getPlayerGetUrl(uuid),
@@ -3336,6 +3629,9 @@ export const getPlayerKnownUrl = (params?: PlayerKnownParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/players/known?${stringifiedParams}` : `/api/v1/players/known`
 }
 
+/**
+ * @summary List everybody who ever joined
+ */
 export const playerKnown = async (params?: PlayerKnownParams, options?: Parameters<typeof request>[1]): Promise<playerKnownResponse> => {
 
   return request<playerKnownResponse>(getPlayerKnownUrl(params),
@@ -3369,6 +3665,9 @@ export const getOverviewGetUrl = () => {
   return `/api/v1/overview`
 }
 
+/**
+ * @summary Get players, servers, groups and problems at a glance
+ */
 export const overviewGet = async ( options?: Parameters<typeof request>[1]): Promise<overviewGetResponse> => {
 
   return request<overviewGetResponse>(getOverviewGetUrl(),
@@ -3409,6 +3708,10 @@ export const getOverviewHistoryUrl = (params?: OverviewHistoryParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/overview/history?${stringifiedParams}` : `/api/v1/overview/history`
 }
 
+/**
+ * One sample a minute.
+ * @summary Get players and servers of the last 24 hours
+ */
 export const overviewHistory = async (params?: OverviewHistoryParams, options?: Parameters<typeof request>[1]): Promise<overviewHistoryResponse> => {
 
   return request<overviewHistoryResponse>(getOverviewHistoryUrl(params),
@@ -3442,6 +3745,9 @@ export const getMeGetUrl = () => {
   return `/api/v1/me`
 }
 
+/**
+ * @summary Get your own profile
+ */
 export const meGet = async ( options?: Parameters<typeof request>[1]): Promise<meGetResponse> => {
 
   return request<meGetResponse>(getMeGetUrl(),
@@ -3475,6 +3781,9 @@ export const getMeListPasskeysUrl = () => {
   return `/api/v1/me/passkeys`
 }
 
+/**
+ * @summary List your passkeys
+ */
 export const meListPasskeys = async ( options?: Parameters<typeof request>[1]): Promise<meListPasskeysResponse> => {
 
   return request<meListPasskeysResponse>(getMeListPasskeysUrl(),
@@ -3508,6 +3817,9 @@ export const getMeListLoginsUrl = () => {
   return `/api/v1/me/logins`
 }
 
+/**
+ * @summary List the devices you are signed in on
+ */
 export const meListLogins = async ( options?: Parameters<typeof request>[1]): Promise<meListLoginsResponse> => {
 
   return request<meListLoginsResponse>(getMeListLoginsUrl(),
@@ -3548,6 +3860,9 @@ export const getLogScalingUrl = (params?: LogScalingParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/logs/scaling?${stringifiedParams}` : `/api/v1/logs/scaling`
 }
 
+/**
+ * @summary List what the autoscaler did
+ */
 export const logScaling = async (params?: LogScalingParams, options?: Parameters<typeof request>[1]): Promise<logScalingResponse> => {
 
   return request<logScalingResponse>(getLogScalingUrl(params),
@@ -3588,6 +3903,9 @@ export const getLogAuditUrl = (params?: LogAuditParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/logs/audit?${stringifiedParams}` : `/api/v1/logs/audit`
 }
 
+/**
+ * @summary List who changed what
+ */
 export const logAudit = async (params?: LogAuditParams, options?: Parameters<typeof request>[1]): Promise<logAuditResponse> => {
 
   return request<logAuditResponse>(getLogAuditUrl(params),
@@ -3628,6 +3946,10 @@ export const getJobListUrl = (params?: JobListParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/jobs?${stringifiedParams}` : `/api/v1/jobs`
 }
 
+/**
+ * Those of the areas the caller may read.
+ * @summary List the jobs
+ */
 export const jobList = async (params?: JobListParams, options?: Parameters<typeof request>[1]): Promise<jobListResponse> => {
 
   return request<jobListResponse>(getJobListUrl(params),
@@ -3642,7 +3964,7 @@ export const jobList = async (params?: JobListParams, options?: Parameters<typeo
 
 
 export type templateDownloadResponse200 = {
-  data: void
+  data: Blob
   status: 200
 }
 
@@ -3662,6 +3984,10 @@ export const getTemplateDownloadUrl = (groupId: string,
   return `/api/v1/groups/${groupId}/templates/${versionId}/content`
 }
 
+/**
+ * The answer is the `.tar.gz` itself.
+ * @summary Download a template version
+ */
 export const templateDownload = async (groupId: string,
     versionId: string, options?: Parameters<typeof request>[1]): Promise<templateDownloadResponse> => {
 
@@ -3696,6 +4022,9 @@ export const getGroupDeletedUrl = () => {
   return `/api/v1/groups/deleted`
 }
 
+/**
+ * @summary List deleted groups that can still be restored
+ */
 export const groupDeleted = async ( options?: Parameters<typeof request>[1]): Promise<groupDeletedResponse> => {
 
   return request<groupDeletedResponse>(getGroupDeletedUrl(),
@@ -3736,6 +4065,10 @@ export const getEventStreamUrl = (params: EventStreamParams,) => {
   return stringifiedParams.length > 0 ? `/api/v1/events?${stringifiedParams}` : `/api/v1/events`
 }
 
+/**
+ * Server-Sent Events. `/api/v1/events/tickets` gives the ticket. An event's name, `server`, `job`, `scaling` or `alert`, tells which of these its data is. Each kind needs its permission, and the stream ends with the access token.
+ * @summary Listen to what happens
+ */
 export const eventStream = async (params: EventStreamParams, options?: Parameters<typeof request>[1] & { retryDelay?: number; maxRetryDelay?: number; reconnect?: boolean }): Promise<eventStreamResponse> => {
 
   const { retryDelay: _sseRetryDelay, maxRetryDelay: _sseMaxRetryDelay, reconnect: _sseReconnect, ..._sseFetchOptions } = options ?? {};
@@ -3805,6 +4138,10 @@ export const getUserUnlinkMinecraftUrl = (id: string,) => {
   return `/api/v1/users/${id}/minecraft-link`
 }
 
+/**
+ * Only owners can do this to an owner.
+ * @summary Remove a user's Minecraft link
+ */
 export const userUnlinkMinecraft = async (id: string, options?: Parameters<typeof request>[1]): Promise<userUnlinkMinecraftResponse> => {
 
   return request<userUnlinkMinecraftResponse>(getUserUnlinkMinecraftUrl(id),
@@ -3838,6 +4175,10 @@ export const getUserRevokeLoginsUrl = (id: string,) => {
   return `/api/v1/users/${id}/logins`
 }
 
+/**
+ * Only owners can do this to an owner.
+ * @summary Sign a user out everywhere
+ */
 export const userRevokeLogins = async (id: string, options?: Parameters<typeof request>[1]): Promise<userRevokeLoginsResponse> => {
 
   return request<userRevokeLoginsResponse>(getUserRevokeLoginsUrl(id),
@@ -3871,6 +4212,9 @@ export const getMeRevokeLoginUrl = (id: string,) => {
   return `/api/v1/me/logins/${id}`
 }
 
+/**
+ * @summary Sign a device out
+ */
 export const meRevokeLogin = async (id: string, options?: Parameters<typeof request>[1]): Promise<meRevokeLoginResponse> => {
 
   return request<meRevokeLoginResponse>(getMeRevokeLoginUrl(id),
@@ -3905,6 +4249,10 @@ export const getTemplateDeleteUrl = (groupId: string,
   return `/api/v1/groups/${groupId}/templates/${versionId}`
 }
 
+/**
+ * The active one cannot be deleted.
+ * @summary Delete a template version
+ */
 export const templateDelete = async (groupId: string,
     versionId: string, options?: Parameters<typeof request>[1]): Promise<templateDeleteResponse> => {
 

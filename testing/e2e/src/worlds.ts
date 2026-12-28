@@ -2,12 +2,12 @@ import { execFileSync } from "node:child_process";
 import {
   type Call,
   commandRun,
-  getTemplateDownloadUrl,
   groupCreate,
   serverList,
   serverRequest,
   serverStop,
   type TemplateVersionView,
+  templateDownload,
   templateList,
 } from "@ogcloud/api-client";
 import { expectStatus } from "./api.ts";
@@ -191,21 +191,15 @@ export async function awaitRegularSave(
   );
 }
 
-/** A version as its download. The generated client reads bodies as text, so it goes through the call's own fetch. */
 export async function downloadTemplate(
   api: Call,
   groupId: string,
   versionId: string,
 ): Promise<Uint8Array> {
-  const send = api.fetch ?? fetch;
-  const response = await send(
-    `${api.origin}${getTemplateDownloadUrl(groupId, versionId)}`,
-    {},
+  const archive = expectStatus(
+    await templateDownload(groupId, versionId, api),
+    200,
+    `downloading ${groupId}'s template ${versionId}`,
   );
-  if (response.status !== 200) {
-    throw new Error(
-      `Downloading ${groupId}'s template ${versionId}: the API answered ${response.status}`,
-    );
-  }
-  return new Uint8Array(await response.arrayBuffer());
+  return new Uint8Array(await archive.arrayBuffer());
 }

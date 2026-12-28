@@ -6,6 +6,9 @@
  */
 import * as zod from 'zod';
 
+/**
+ * @summary Get a user
+ */
 export const UserGetParams = zod.object({
   "id": zod.uuid()
 })
@@ -13,6 +16,10 @@ export const UserGetParams = zod.object({
 export const UserGetResponse = zod.unknown()
 
 
+/**
+ * Only owners change a role. Only owners can do this to an owner.
+ * @summary Change a user
+ */
 export const UserUpdateParams = zod.object({
   "id": zod.uuid()
 })
@@ -36,6 +43,10 @@ export const UserUpdateBody = zod.object({
 export const UserUpdateResponse = zod.unknown()
 
 
+/**
+ * Only owners can do this to an owner.
+ * @summary Delete a user
+ */
 export const UserDeleteParams = zod.object({
   "id": zod.uuid()
 })
@@ -43,6 +54,10 @@ export const UserDeleteParams = zod.object({
 export const UserDeleteResponse = zod.void()
 
 
+/**
+ * Refused for a user who may do more than the token. Only owners can do this to an owner.
+ * @summary Set a user's password
+ */
 export const UserResetPasswordParams = zod.object({
   "id": zod.uuid()
 })
@@ -58,9 +73,16 @@ export const UserResetPasswordBody = zod.object({
 export const UserResetPasswordResponse = zod.void()
 
 
+/**
+ * @summary Get the sign-in rules
+ */
 export const SignInRuleGetResponse = zod.unknown()
 
 
+/**
+ * Only owners can.
+ * @summary Change the sign-in rules
+ */
 export const SignInRuleUpdateBody = zod.object({
   "requireMinecraftLink": zod.boolean()
 })
@@ -68,6 +90,10 @@ export const SignInRuleUpdateBody = zod.object({
 export const SignInRuleUpdateResponse = zod.unknown()
 
 
+/**
+ * Only owners can.
+ * @summary Change a role
+ */
 export const RoleUpdateParams = zod.object({
   "id": zod.string()
 })
@@ -86,6 +112,10 @@ export const RoleUpdateBody = zod.object({
 export const RoleUpdateResponse = zod.unknown()
 
 
+/**
+ * Only owners can.
+ * @summary Delete a role
+ */
 export const RoleDeleteParams = zod.object({
   "id": zod.string()
 })
@@ -93,18 +123,24 @@ export const RoleDeleteParams = zod.object({
 export const RoleDeleteResponse = zod.void()
 
 
+/**
+ * @summary Give a player a rank
+ */
 export const RankSetParams = zod.object({
   "uuid": zod.uuid()
 })
 
 export const RankSetBody = zod.object({
   "permissionGroupId": zod.string(),
-  "duration": zod.string()
+  "duration": zod.string().describe('How long from now, such as `1Y 2M 3w 4d 5h 6m 7s` or a part of it; `-1` for good')
 })
 
 export const RankSetResponse = zod.unknown()
 
 
+/**
+ * @summary Get a permission group
+ */
 export const PermissionGroupGetParams = zod.object({
   "id": zod.string()
 })
@@ -112,6 +148,9 @@ export const PermissionGroupGetParams = zod.object({
 export const PermissionGroupGetResponse = zod.unknown()
 
 
+/**
+ * @summary Change a permission group
+ */
 export const PermissionGroupUpdateParams = zod.object({
   "id": zod.string()
 })
@@ -135,6 +174,10 @@ export const PermissionGroupUpdateBody = zod.object({
 export const PermissionGroupUpdateResponse = zod.unknown()
 
 
+/**
+ * Its players get the default group.
+ * @summary Delete a permission group
+ */
 export const PermissionGroupDeleteParams = zod.object({
   "id": zod.string()
 })
@@ -142,6 +185,10 @@ export const PermissionGroupDeleteParams = zod.object({
 export const PermissionGroupDeleteResponse = zod.void()
 
 
+/**
+ * Only owners can.
+ * @summary Change an OAuth client
+ */
 export const OauthClientUpdateParams = zod.object({
   "clientId": zod.string()
 })
@@ -160,6 +207,10 @@ export const OauthClientUpdateBody = zod.object({
 export const OauthClientUpdateResponse = zod.unknown()
 
 
+/**
+ * Only owners can.
+ * @summary Delete an OAuth client
+ */
 export const OauthClientDeleteParams = zod.object({
   "clientId": zod.string()
 })
@@ -167,6 +218,9 @@ export const OauthClientDeleteParams = zod.object({
 export const OauthClientDeleteResponse = zod.void()
 
 
+/**
+ * @summary Get an NPC
+ */
 export const NpcGetParams = zod.object({
   "id": zod.uuid()
 })
@@ -174,6 +228,10 @@ export const NpcGetParams = zod.object({
 export const NpcGetResponse = zod.unknown()
 
 
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change an NPC
+ */
 export const NpcUpdateParams = zod.object({
   "id": zod.uuid()
 })
@@ -211,6 +269,9 @@ export const NpcUpdateBody = zod.object({
 export const NpcUpdateResponse = zod.unknown()
 
 
+/**
+ * @summary Delete an NPC
+ */
 export const NpcDeleteParams = zod.object({
   "id": zod.uuid()
 })
@@ -218,9 +279,16 @@ export const NpcDeleteParams = zod.object({
 export const NpcDeleteResponse = zod.void()
 
 
+/**
+ * @summary Get the network settings
+ */
 export const NetworkGetResponse = zod.unknown()
 
 
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change the network settings
+ */
 export const networkUpdateBodySettingsMaxPlayersMin = 1;
 
 
@@ -247,6 +315,9 @@ export const NetworkUpdateBody = zod.object({
 export const NetworkUpdateResponse = zod.unknown()
 
 
+/**
+ * @summary Start or end the network's maintenance
+ */
 export const NetworkSetMaintenanceBody = zod.object({
   "enabled": zod.boolean()
 })
@@ -254,6 +325,9 @@ export const NetworkSetMaintenanceBody = zod.object({
 export const NetworkSetMaintenanceResponse = zod.unknown()
 
 
+/**
+ * @summary Change your password
+ */
 export const meChangePasswordBodyNewPasswordMin = 12;
 
 
@@ -266,6 +340,9 @@ export const MeChangePasswordBody = zod.object({
 export const MeChangePasswordResponse = zod.void()
 
 
+/**
+ * @summary Rename a passkey
+ */
 export const MeRenamePasskeyParams = zod.object({
   "id": zod.string()
 })
@@ -282,6 +359,10 @@ export const MeRenamePasskeyBody = zod.object({
 export const MeRenamePasskeyResponse = zod.unknown()
 
 
+/**
+ * Needs your current password.
+ * @summary Remove a passkey
+ */
 export const MeRemovePasskeyParams = zod.object({
   "id": zod.string()
 })
@@ -293,6 +374,9 @@ export const MeRemovePasskeyBody = zod.object({
 export const MeRemovePasskeyResponse = zod.void()
 
 
+/**
+ * @summary Get a group
+ */
 export const GroupGetParams = zod.object({
   "id": zod.string()
 })
@@ -300,6 +384,10 @@ export const GroupGetParams = zod.object({
 export const GroupGetResponse = zod.unknown()
 
 
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a group's settings
+ */
 export const GroupUpdateParams = zod.object({
   "id": zod.string()
 })
@@ -363,6 +451,10 @@ export const GroupUpdateBody = zod.object({
 export const GroupUpdateResponse = zod.unknown()
 
 
+/**
+ * It can be restored for 7 days.
+ * @summary Delete a group
+ */
 export const GroupDeleteParams = zod.object({
   "id": zod.string()
 })
@@ -370,6 +462,9 @@ export const GroupDeleteParams = zod.object({
 export const GroupDeleteResponse = zod.void()
 
 
+/**
+ * @summary Start or end a group's maintenance
+ */
 export const GroupSetMaintenanceParams = zod.object({
   "id": zod.string()
 })
@@ -381,6 +476,9 @@ export const GroupSetMaintenanceBody = zod.object({
 export const GroupSetMaintenanceResponse = zod.unknown()
 
 
+/**
+ * @summary Make a template version the active one
+ */
 export const TemplatePromoteParams = zod.object({
   "groupId": zod.string()
 })
@@ -392,6 +490,9 @@ export const TemplatePromoteBody = zod.object({
 export const TemplatePromoteResponse = zod.unknown()
 
 
+/**
+ * @summary List the dashboard users
+ */
 export const UserListQueryParams = zod.object({
   "cursor": zod.string().optional(),
   "limit": zod.int().optional()
@@ -400,6 +501,10 @@ export const UserListQueryParams = zod.object({
 export const UserListResponse = zod.unknown()
 
 
+/**
+ * Only owners can.
+ * @summary Add a user
+ */
 export const userCreateBodyUsernameMin = 3;
 export const userCreateBodyUsernameMax = 32;
 
@@ -420,6 +525,9 @@ export const UserCreateBody = zod.object({
 export const UserCreateResponse = zod.void()
 
 
+/**
+ * @summary Check and render an in-game text
+ */
 export const TextPreviewBody = zod.object({
   "text": zod.string(),
   "field": zod.enum(['CHAT_PREFIX', 'CHAT_SUFFIX', 'TAB_PREFIX', 'NAME_FORMAT', 'MOTD', 'MAINTENANCE_MOTD', 'MAINTENANCE_VERSION_NAME', 'TABLIST_HEADER', 'TABLIST_FOOTER', 'MAINTENANCE_KICK_MESSAGE', 'KICK_MESSAGE', 'NPC_TITLE', 'NPC_SUBTITLE']),
@@ -429,9 +537,15 @@ export const TextPreviewBody = zod.object({
 export const TextPreviewResponse = zod.unknown()
 
 
+/**
+ * @summary Ask whether the first owner is still missing
+ */
 export const SetupStatusResponse = zod.unknown()
 
 
+/**
+ * @summary Create the first owner with the setup token
+ */
 export const setupCompleteBodyEmailMin = 1;
 export const setupCompleteBodyEmailMax = 254;
 
@@ -452,6 +566,10 @@ export const SetupCompleteBody = zod.object({
 export const SetupCompleteResponse = zod.void()
 
 
+/**
+ * Every one there is, proxies and those that still start or already stop included.
+ * @summary List the servers
+ */
 export const ServerListQueryParams = zod.object({
   "groupId": zod.string().optional(),
   "state": zod.enum(['REQUESTED', 'PREPARING', 'STARTING', 'RUNNING', 'DRAINING', 'STOPPING', 'STOPPED']).optional()
@@ -460,6 +578,9 @@ export const ServerListQueryParams = zod.object({
 export const ServerListResponse = zod.unknown()
 
 
+/**
+ * @summary Start another server of a group
+ */
 export const ServerRequestBody = zod.object({
   "groupId": zod.string()
 })
@@ -467,6 +588,9 @@ export const ServerRequestBody = zod.object({
 export const ServerRequestResponse = zod.void()
 
 
+/**
+ * @summary Move or kick everybody on a server
+ */
 export const ServerTransferAllParams = zod.object({
   "id": zod.uuid()
 })
@@ -474,13 +598,17 @@ export const ServerTransferAllParams = zod.object({
 export const ServerTransferAllBody = zod.object({
   "serverId": zod.uuid().nullish(),
   "groupId": zod.string().nullish(),
-  "routingStrategy": zod.union([zod.literal('LEAST_FILLED'),zod.literal('MOST_FILLED'),zod.literal('BALANCED'),zod.literal('ROUND_ROBIN'),zod.literal(null)]).nullish(),
-  "kickMessage": zod.string().nullish()
-})
+  "routingStrategy": zod.union([zod.literal('LEAST_FILLED'),zod.literal('MOST_FILLED'),zod.literal('BALANCED'),zod.literal('ROUND_ROBIN'),zod.literal(null)]).nullish().describe('How a server of the group is picked; the network\'s own way when it is left out'),
+  "kickMessage": zod.string().nullish().describe('Disconnects them with this in-game text instead of moving them')
+}).describe('Exactly one of `serverId`, `groupId` and `kickMessage`.')
 
 export const ServerTransferAllResponse = zod.void()
 
 
+/**
+ * A static group activates it at once.
+ * @summary Save a server's files as a new template version
+ */
 export const ServerPushTemplateParams = zod.object({
   "id": zod.uuid()
 })
@@ -488,6 +616,10 @@ export const ServerPushTemplateParams = zod.object({
 export const ServerPushTemplateResponse = zod.void()
 
 
+/**
+ * They have the group's drain timeout to leave.
+ * @summary Stop a server once its players are gone
+ */
 export const ServerStopParams = zod.object({
   "id": zod.uuid()
 })
@@ -495,6 +627,9 @@ export const ServerStopParams = zod.object({
 export const ServerStopResponse = zod.void()
 
 
+/**
+ * @summary End a server at once
+ */
 export const ServerKillParams = zod.object({
   "id": zod.uuid()
 })
@@ -502,6 +637,9 @@ export const ServerKillParams = zod.object({
 export const ServerKillResponse = zod.void()
 
 
+/**
+ * @summary Replace the servers of one runtime
+ */
 export const RuntimeRolloutParams = zod.object({
   "profileId": zod.string()
 })
@@ -517,9 +655,16 @@ export const RuntimeRolloutBody = zod.object({
 export const RuntimeRolloutResponse = zod.void()
 
 
+/**
+ * @summary List the roles
+ */
 export const RoleListResponse = zod.unknown()
 
 
+/**
+ * Only owners can.
+ * @summary Create a role
+ */
 export const roleCreateBodyIdRegExp = new RegExp('^[a-z][a-z0-9-]{0,30}$');
 export const roleCreateBodyNameMin = 1;
 export const roleCreateBodyNameMax = 64;
@@ -535,6 +680,10 @@ export const RoleCreateBody = zod.object({
 export const RoleCreateResponse = zod.void()
 
 
+/**
+ * Only owners can do this to an owner.
+ * @summary Erase a user
+ */
 export const PrivacyEraseUserParams = zod.object({
   "id": zod.uuid()
 })
@@ -542,6 +691,10 @@ export const PrivacyEraseUserParams = zod.object({
 export const PrivacyEraseUserResponse = zod.void()
 
 
+/**
+ * Refused while they are online.
+ * @summary Erase a player
+ */
 export const PrivacyErasePlayerParams = zod.object({
   "uuid": zod.uuid()
 })
@@ -549,6 +702,9 @@ export const PrivacyErasePlayerParams = zod.object({
 export const PrivacyErasePlayerResponse = zod.void()
 
 
+/**
+ * @summary Move or kick a player
+ */
 export const PlayerTransferParams = zod.object({
   "uuid": zod.uuid()
 })
@@ -556,16 +712,22 @@ export const PlayerTransferParams = zod.object({
 export const PlayerTransferBody = zod.object({
   "serverId": zod.uuid().nullish(),
   "groupId": zod.string().nullish(),
-  "routingStrategy": zod.union([zod.literal('LEAST_FILLED'),zod.literal('MOST_FILLED'),zod.literal('BALANCED'),zod.literal('ROUND_ROBIN'),zod.literal(null)]).nullish(),
-  "kickMessage": zod.string().nullish()
-})
+  "routingStrategy": zod.union([zod.literal('LEAST_FILLED'),zod.literal('MOST_FILLED'),zod.literal('BALANCED'),zod.literal('ROUND_ROBIN'),zod.literal(null)]).nullish().describe('How a server of the group is picked; the network\'s own way when it is left out'),
+  "kickMessage": zod.string().nullish().describe('Disconnects them with this in-game text instead of moving them')
+}).describe('Exactly one of `serverId`, `groupId` and `kickMessage`.')
 
 export const PlayerTransferResponse = zod.void()
 
 
+/**
+ * @summary List the permission groups
+ */
 export const PermissionGroupListResponse = zod.unknown()
 
 
+/**
+ * @summary Create a permission group
+ */
 export const permissionGroupCreateBodyIdRegExp = new RegExp('^[a-z][a-z0-9_-]{0,31}$');
 
 
@@ -588,9 +750,16 @@ export const PermissionGroupCreateBody = zod.object({
 export const PermissionGroupCreateResponse = zod.void()
 
 
+/**
+ * @summary List the OAuth clients
+ */
 export const OauthClientListResponse = zod.unknown()
 
 
+/**
+ * Only owners can. The secret is shown only here.
+ * @summary Create an OAuth client
+ */
 export const oauthClientCreateBodyNameMin = 1;
 export const oauthClientCreateBodyNameMax = 64;
 
@@ -604,6 +773,10 @@ export const OauthClientCreateBody = zod.object({
 export const OauthClientCreateResponse = zod.void()
 
 
+/**
+ * Only owners can. The secret is shown only here.
+ * @summary Replace a client's secret
+ */
 export const OauthClientRotateSecretParams = zod.object({
   "clientId": zod.string()
 })
@@ -611,6 +784,9 @@ export const OauthClientRotateSecretParams = zod.object({
 export const OauthClientRotateSecretResponse = zod.unknown()
 
 
+/**
+ * @summary List the NPCs
+ */
 export const NpcListQueryParams = zod.object({
   "groupId": zod.string().optional()
 })
@@ -618,6 +794,9 @@ export const NpcListQueryParams = zod.object({
 export const NpcListResponse = zod.unknown()
 
 
+/**
+ * @summary Create an NPC
+ */
 export const NpcCreateBody = zod.object({
   "groupId": zod.string(),
   "location": zod.object({
@@ -648,6 +827,10 @@ export const NpcCreateBody = zod.object({
 export const NpcCreateResponse = zod.void()
 
 
+/**
+ * The network has to be in maintenance.
+ * @summary Replace every server
+ */
 export const networkRestartBodyBatchSizeMin = 1;
 
 
@@ -659,12 +842,22 @@ export const NetworkRestartBody = zod.object({
 export const NetworkRestartResponse = zod.void()
 
 
+/**
+ * @summary Replace the secret between proxies and servers
+ */
 export const NetworkRotateForwardingTokenResponse = zod.void()
 
 
+/**
+ * Only owners can.
+ * @summary Accept the Minecraft EULA
+ */
 export const NetworkAcceptEulaResponse = zod.unknown()
 
 
+/**
+ * @summary Start adding an authenticator
+ */
 export const MeStartTotpBody = zod.object({
   "password": zod.string()
 })
@@ -672,6 +865,10 @@ export const MeStartTotpBody = zod.object({
 export const MeStartTotpResponse = zod.unknown()
 
 
+/**
+ * Needs a current code from it.
+ * @summary Remove the authenticator
+ */
 export const MeRemoveTotpBody = zod.object({
   "code": zod.string()
 })
@@ -679,6 +876,9 @@ export const MeRemoveTotpBody = zod.object({
 export const MeRemoveTotpResponse = zod.void()
 
 
+/**
+ * @summary Confirm the authenticator with its first code
+ */
 export const MeConfirmTotpBody = zod.object({
   "code": zod.string()
 })
@@ -686,6 +886,10 @@ export const MeConfirmTotpBody = zod.object({
 export const MeConfirmTotpResponse = zod.void()
 
 
+/**
+ * You have to be online.
+ * @summary Send a link code into the game
+ */
 export const MeRequestMinecraftLinkBody = zod.object({
   "playerName": zod.string()
 })
@@ -693,9 +897,16 @@ export const MeRequestMinecraftLinkBody = zod.object({
 export const MeRequestMinecraftLinkResponse = zod.void()
 
 
+/**
+ * @summary Remove your Minecraft link
+ */
 export const MeUnlinkMinecraftResponse = zod.void()
 
 
+/**
+ * A code allows one try.
+ * @summary Link your Minecraft account with the code
+ */
 export const MeConfirmMinecraftLinkBody = zod.object({
   "code": zod.string()
 })
@@ -703,9 +914,15 @@ export const MeConfirmMinecraftLinkBody = zod.object({
 export const MeConfirmMinecraftLinkResponse = zod.unknown()
 
 
+/**
+ * @summary List the groups
+ */
 export const GroupListResponse = zod.unknown()
 
 
+/**
+ * @summary Create a group
+ */
 export const groupCreateBodyIdRegExp = new RegExp('^[a-z]([a-z0-9-]{0,28}[a-z0-9])?$');
 export const groupCreateBodySettingsScalingMinOnlineMin = 0;
 export const groupCreateBodySettingsScalingMinOnlineMax = 1000;
@@ -767,6 +984,9 @@ export const GroupCreateBody = zod.object({
 export const GroupCreateResponse = zod.void()
 
 
+/**
+ * @summary Restore a deleted group
+ */
 export const GroupRestoreParams = zod.object({
   "id": zod.string()
 })
@@ -774,6 +994,10 @@ export const GroupRestoreParams = zod.object({
 export const GroupRestoreResponse = zod.unknown()
 
 
+/**
+ * The group has to be in maintenance.
+ * @summary Replace all of a group's servers
+ */
 export const GroupRestartParams = zod.object({
   "id": zod.string()
 })
@@ -789,6 +1013,9 @@ export const GroupRestartBody = zod.object({
 export const GroupRestartResponse = zod.void()
 
 
+/**
+ * @summary Let a paused group start servers again
+ */
 export const CrashLoopResumeParams = zod.object({
   "id": zod.string()
 })
@@ -796,6 +1023,9 @@ export const CrashLoopResumeParams = zod.object({
 export const CrashLoopResumeResponse = zod.void()
 
 
+/**
+ * @summary List a group's template versions
+ */
 export const TemplateListParams = zod.object({
   "groupId": zod.string()
 })
@@ -803,6 +1033,10 @@ export const TemplateListParams = zod.object({
 export const TemplateListResponse = zod.unknown()
 
 
+/**
+ * The body is the `.tar.gz` itself. A static group activates it at once, but the next save of a running server replaces it.
+ * @summary Upload a template
+ */
 export const TemplateUploadParams = zod.object({
   "groupId": zod.string()
 })
@@ -810,6 +1044,10 @@ export const TemplateUploadParams = zod.object({
 export const TemplateUploadResponse = zod.void()
 
 
+/**
+ * It works once and within 30 seconds, at `/api/v1/template-downloads`.
+ * @summary Get a ticket for a download without a token
+ */
 export const TemplateDownloadTicketParams = zod.object({
   "groupId": zod.string(),
   "versionId": zod.uuid()
@@ -818,6 +1056,10 @@ export const TemplateDownloadTicketParams = zod.object({
 export const TemplateDownloadTicketResponse = zod.unknown()
 
 
+/**
+ * The body is the `.mrpack` itself. The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
+ * @summary Import a Modrinth pack from a file
+ */
 export const ImportUploadParams = zod.object({
   "groupId": zod.string()
 })
@@ -825,6 +1067,10 @@ export const ImportUploadParams = zod.object({
 export const ImportUploadResponse = zod.void()
 
 
+/**
+ * The body is the `.zip` itself. The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
+ * @summary Import a CurseForge server pack
+ */
 export const ImportServerPackParams = zod.object({
   "groupId": zod.string()
 })
@@ -832,29 +1078,44 @@ export const ImportServerPackParams = zod.object({
 export const ImportServerPackResponse = zod.void()
 
 
+/**
+ * The new version gets the id of the job. A static group activates it at once, but the next save of a running server replaces it.
+ * @summary Import a pack from Modrinth
+ */
 export const ImportModrinthParams = zod.object({
   "groupId": zod.string()
 })
 
 export const ImportModrinthBody = zod.object({
-  "versionId": zod.string()
+  "versionId": zod.string().describe('The id Modrinth gives to one version of a modpack, not that version\'s number')
 })
 
 export const ImportModrinthResponse = zod.void()
 
 
+/**
+ * It works once and within 30 seconds.
+ * @summary Get a ticket for the event stream
+ */
 export const EventTicketResponse = zod.unknown()
 
 
+/**
+ * The answer stands in the server's log.
+ * @summary Run a console command
+ */
 export const CommandRunBody = zod.object({
   "target": zod.enum(['ALL', 'SERVER', 'GROUP']),
-  "id": zod.string().nullish(),
+  "id": zod.string().nullish().describe('The server\'s or the group\'s id; left out for `ALL`'),
   "command": zod.string()
 })
 
 export const CommandRunResponse = zod.void()
 
 
+/**
+ * @summary Get what the sign-in pages show
+ */
 export const LoginStateResponse = zod.object({
   "step": zod.enum(['CREDENTIALS', 'TOTP', 'PASSKEY', 'ENROLMENT', 'DONE']),
   "csrf": zod.object({
@@ -865,12 +1126,19 @@ export const LoginStateResponse = zod.object({
 })
 
 
+/**
+ * @summary Get an owner's pending authenticator
+ */
 export const MfaSetupResponse = zod.object({
   "secret": zod.string(),
   "uri": zod.string()
 })
 
 
+/**
+ * The answer is the `.tar.gz` itself. Another call gives the ticket.
+ * @summary Download a template version with a ticket
+ */
 export const TemplateDownloadGetQueryParams = zod.object({
   "ticket": zod.string()
 })
@@ -878,6 +1146,9 @@ export const TemplateDownloadGetQueryParams = zod.object({
 export const TemplateDownloadGetResponse = zod.unknown()
 
 
+/**
+ * @summary Get a server
+ */
 export const ServerGetParams = zod.object({
   "id": zod.uuid()
 })
@@ -885,6 +1156,10 @@ export const ServerGetParams = zod.object({
 export const ServerGetResponse = zod.unknown()
 
 
+/**
+ * What the token may not read is `null`. It takes at least 2 characters.
+ * @summary Search servers, groups and players
+ */
 export const SearchFindQueryParams = zod.object({
   "q": zod.string()
 })
@@ -892,12 +1167,21 @@ export const SearchFindQueryParams = zod.object({
 export const SearchFindResponse = zod.unknown()
 
 
+/**
+ * @summary List the server software groups can run
+ */
 export const RuntimeListResponse = zod.unknown()
 
 
+/**
+ * @summary List every permission a role can have
+ */
 export const RolePermissionsResponse = zod.unknown()
 
 
+/**
+ * @summary Export what is stored about a user
+ */
 export const PrivacyExportUserParams = zod.object({
   "id": zod.uuid()
 })
@@ -905,6 +1189,9 @@ export const PrivacyExportUserParams = zod.object({
 export const PrivacyExportUserResponse = zod.unknown()
 
 
+/**
+ * @summary Export what is stored about a player
+ */
 export const PrivacyExportPlayerParams = zod.object({
   "uuid": zod.uuid()
 })
@@ -912,6 +1199,9 @@ export const PrivacyExportPlayerParams = zod.object({
 export const PrivacyExportPlayerResponse = zod.unknown()
 
 
+/**
+ * @summary List the players online
+ */
 export const PlayerOnlineQueryParams = zod.object({
   "name": zod.string().optional().describe('Only players whose name starts with this, ignoring case.'),
   "serverId": zod.uuid().optional().describe('Only one server\'s players: a backend\'s id keeps the players on it, a proxy\'s id the players connected through it.'),
@@ -922,6 +1212,9 @@ export const PlayerOnlineQueryParams = zod.object({
 export const PlayerOnlineResponse = zod.unknown()
 
 
+/**
+ * @summary Get a player
+ */
 export const PlayerGetParams = zod.object({
   "uuid": zod.uuid()
 })
@@ -929,6 +1222,9 @@ export const PlayerGetParams = zod.object({
 export const PlayerGetResponse = zod.unknown()
 
 
+/**
+ * @summary List everybody who ever joined
+ */
 export const PlayerKnownQueryParams = zod.object({
   "name": zod.string().optional(),
   "cursor": zod.string().optional(),
@@ -938,9 +1234,16 @@ export const PlayerKnownQueryParams = zod.object({
 export const PlayerKnownResponse = zod.unknown()
 
 
+/**
+ * @summary Get players, servers, groups and problems at a glance
+ */
 export const OverviewGetResponse = zod.unknown()
 
 
+/**
+ * One sample a minute.
+ * @summary Get players and servers of the last 24 hours
+ */
 export const OverviewHistoryQueryParams = zod.object({
   "groupId": zod.string().optional()
 })
@@ -948,15 +1251,27 @@ export const OverviewHistoryQueryParams = zod.object({
 export const OverviewHistoryResponse = zod.unknown()
 
 
+/**
+ * @summary Get your own profile
+ */
 export const MeGetResponse = zod.unknown()
 
 
+/**
+ * @summary List your passkeys
+ */
 export const MeListPasskeysResponse = zod.unknown()
 
 
+/**
+ * @summary List the devices you are signed in on
+ */
 export const MeListLoginsResponse = zod.unknown()
 
 
+/**
+ * @summary List what the autoscaler did
+ */
 export const LogScalingQueryParams = zod.object({
   "groupId": zod.string().optional(),
   "cursor": zod.string().optional(),
@@ -966,8 +1281,11 @@ export const LogScalingQueryParams = zod.object({
 export const LogScalingResponse = zod.unknown()
 
 
+/**
+ * @summary List who changed what
+ */
 export const LogAuditQueryParams = zod.object({
-  "actor": zod.string().optional(),
+  "actor": zod.string().optional().describe('Who did it, as the entries show it: such as `user:<id>` or `client:<id>`.'),
   "action": zod.string().optional(),
   "targetType": zod.string().optional(),
   "targetId": zod.string().optional(),
@@ -980,6 +1298,10 @@ export const LogAuditQueryParams = zod.object({
 export const LogAuditResponse = zod.unknown()
 
 
+/**
+ * Those of the areas the caller may read.
+ * @summary List the jobs
+ */
 export const JobListQueryParams = zod.object({
   "cursor": zod.string().optional(),
   "limit": zod.int().optional()
@@ -988,6 +1310,10 @@ export const JobListQueryParams = zod.object({
 export const JobListResponse = zod.unknown()
 
 
+/**
+ * The answer is the `.tar.gz` itself.
+ * @summary Download a template version
+ */
 export const TemplateDownloadParams = zod.object({
   "groupId": zod.string(),
   "versionId": zod.uuid()
@@ -996,9 +1322,16 @@ export const TemplateDownloadParams = zod.object({
 export const TemplateDownloadResponse = zod.unknown()
 
 
+/**
+ * @summary List deleted groups that can still be restored
+ */
 export const GroupDeletedResponse = zod.unknown()
 
 
+/**
+ * Server-Sent Events. `/api/v1/events/tickets` gives the ticket. An event's name, `server`, `job`, `scaling` or `alert`, tells which of these its data is. Each kind needs its permission, and the stream ends with the access token.
+ * @summary Listen to what happens
+ */
 export const EventStreamQueryParams = zod.object({
   "ticket": zod.string()
 })
@@ -1006,6 +1339,10 @@ export const EventStreamQueryParams = zod.object({
 export const EventStreamResponse = zod.unknown()
 
 
+/**
+ * Only owners can do this to an owner.
+ * @summary Remove a user's Minecraft link
+ */
 export const UserUnlinkMinecraftParams = zod.object({
   "id": zod.uuid()
 })
@@ -1013,6 +1350,10 @@ export const UserUnlinkMinecraftParams = zod.object({
 export const UserUnlinkMinecraftResponse = zod.void()
 
 
+/**
+ * Only owners can do this to an owner.
+ * @summary Sign a user out everywhere
+ */
 export const UserRevokeLoginsParams = zod.object({
   "id": zod.uuid()
 })
@@ -1020,6 +1361,9 @@ export const UserRevokeLoginsParams = zod.object({
 export const UserRevokeLoginsResponse = zod.void()
 
 
+/**
+ * @summary Sign a device out
+ */
 export const MeRevokeLoginParams = zod.object({
   "id": zod.string()
 })
@@ -1027,6 +1371,10 @@ export const MeRevokeLoginParams = zod.object({
 export const MeRevokeLoginResponse = zod.void()
 
 
+/**
+ * The active one cannot be deleted.
+ * @summary Delete a template version
+ */
 export const TemplateDeleteParams = zod.object({
   "groupId": zod.string(),
   "versionId": zod.uuid()

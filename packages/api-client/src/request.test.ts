@@ -23,6 +23,16 @@ test("a 2xx answer comes back as orval's shape", async () => {
   assert.deepEqual(response.data, { id: "lobby" });
 });
 
+test("a file comes back as its bytes", async () => {
+  const bytes = new Uint8Array([0x1f, 0x8b, 0xff, 0x00]);
+  const { data } = await request<{ data: Blob }>("/api/v1/template-downloads", {
+    fetch: async () =>
+      new Response(bytes, { headers: { "content-type": "application/gzip" } }),
+  });
+
+  assert.deepEqual(new Uint8Array(await data.arrayBuffer()), bytes);
+});
+
 // The generated types name only success bodies, so an error must never come back as one (D-0189).
 test("any other answer throws an ApiError with the ProblemDetail", async () => {
   await assert.rejects(

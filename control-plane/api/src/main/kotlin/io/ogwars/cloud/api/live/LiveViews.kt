@@ -9,6 +9,7 @@ import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.server.ServerVitals
 import io.ogwars.cloud.domain.session.PlayerSession
+import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
 import java.util.UUID
 
@@ -103,11 +104,16 @@ fun Player.toView(session: PlayerSession?) =
     PlayerView(uuid, name, rank.groupId, rank.expiresAt, firstSeenAt, lastSeenAt, session?.toView()?.session)
 
 /** Exactly one destination: a server, a group (optionally with a routing strategy), or a kick message. */
+@Schema(
+    description = "Exactly one of `serverId`, `groupId` and `kickMessage`.",
+    examples = ["""{"groupId": "lobby"}"""],
+)
 data class TransferRequest(
     val serverId: UUID?,
     val groupId: String?,
+    @field:Schema(description = "How a server of the group is picked; the network's own way when it is left out")
     val routingStrategy: RoutingStrategy?,
-    /** Disconnects the players with this tag text (D-0206) instead of moving them. */
+    @field:Schema(description = "Disconnects them with this in-game text instead of moving them")
     val kickMessage: String?,
 ) {
     fun auditDetails() = moveDetails(serverId?.toString(), groupId, routingStrategy, kickMessage)
@@ -135,7 +141,7 @@ enum class CommandTarget {
 
 data class ConsoleCommandRequest(
     val target: CommandTarget,
-    /** The server or group id; absent for [CommandTarget.ALL]. */
+    @field:Schema(description = "The server's or the group's id; left out for `ALL`")
     val id: String?,
     val command: String,
 )

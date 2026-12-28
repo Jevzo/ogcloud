@@ -2,6 +2,8 @@ package io.ogwars.cloud.api.live
 
 import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
+import io.ogwars.cloud.api.templates.STATIC_ACTIVATES
+import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.Cursors
 import io.ogwars.cloud.api.web.Page
 import io.ogwars.cloud.api.web.Requires
@@ -12,7 +14,9 @@ import io.ogwars.cloud.domain.session.OnlineFilter
 import io.ogwars.cloud.domain.store.CrashFailureStore
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.user.ApiPermission
+import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -29,6 +33,7 @@ const val SERVERS_PATH = "/api/v1/servers"
 const val COMMANDS_PATH = "/api/v1/commands"
 const val PLAYERS_PATH = "/api/v1/players"
 
+@Tag(name = ApiArea.SERVERS)
 @RestController
 @RequestMapping(SERVERS_PATH)
 class ServerController(
@@ -38,6 +43,10 @@ class ServerController(
     private val notes: AuditNotes,
     private val clock: Clock,
 ) {
+    @Operation(
+        summary = "List the servers",
+        description = "Every one there is, proxies and those that still start or already stop included.",
+    )
     @Requires(ApiPermission.SERVERS_READ)
     @GetMapping
     fun list(
@@ -45,12 +54,14 @@ class ServerController(
         @RequestParam state: ServerState?,
     ): List<ServerView> = servers.list(groupId.orLeftOut()?.let(::GroupId), state).map { it.toView(clock.instant()) }
 
+    @Operation(summary = "Get a server")
     @Requires(ApiPermission.SERVERS_READ)
     @GetMapping("/{id}")
     fun get(
         @PathVariable id: UUID,
     ): ServerView = servers.get(id).toView(clock.instant())
 
+    @Operation(summary = "Start another server of a group")
     @Requires(ApiPermission.SERVERS_COMMAND)
     @PostMapping
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -64,6 +75,10 @@ class ServerController(
     }
 
     /** Graceful: a running server drains first. */
+    @Operation(
+        summary = "Stop a server once its players are gone",
+        description = "They have the group's drain timeout to leave.",
+    )
     @Requires(ApiPermission.SERVERS_COMMAND)
     @PostMapping("/{id}/stop")
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -71,6 +86,7 @@ class ServerController(
         @PathVariable id: UUID,
     ) = servers.stop(actors.current(), id)
 
+    @Operation(summary = "End a server at once")
     @Requires(ApiPermission.SERVERS_COMMAND)
     @PostMapping("/{id}/kill")
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -78,7 +94,7 @@ class ServerController(
         @PathVariable id: UUID,
     ) = servers.kill(actors.current(), id)
 
-    /** Saves the server's files as a new template version (D-0042). */
+    @Operation(summary = "Save a server's files as a new template version", description = STATIC_ACTIVATES)
     @Requires(ApiPermission.TEMPLATES_WRITE)
     @PostMapping("/{id}/template-push")
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -86,6 +102,7 @@ class ServerController(
         @PathVariable id: UUID,
     ) = servers.pushTemplate(actors.current(), id)
 
+    @Operation(summary = "Move or kick everybody on a server")
     @Requires(ApiPermission.PLAYERS_WRITE)
     @PostMapping("/{id}/transfer-all")
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -98,6 +115,7 @@ class ServerController(
     }
 }
 
+@Tag(name = ApiArea.SERVERS)
 @RestController
 @RequestMapping(COMMANDS_PATH)
 class CommandController(
@@ -105,6 +123,7 @@ class CommandController(
     private val actors: CurrentActor,
     private val notes: AuditNotes,
 ) {
+    @Operation(summary = "Run a console command", description = "The answer stands in the server's log.")
     @Requires(ApiPermission.SERVERS_COMMAND)
     @PostMapping
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -121,6 +140,7 @@ class CommandController(
     }
 }
 
+@Tag(name = ApiArea.PLAYERS)
 @RestController
 @RequestMapping(PLAYERS_PATH)
 class PlayerController(
@@ -133,6 +153,7 @@ class PlayerController(
      * Online players, ordered by uuid so the cursor stays valid while people come and go; [name] narrows by prefix,
      * [serverId] to one server's players, or a proxy's (D-0232).
      */
+    @Operation(summary = "List the players online")
     @Requires(ApiPermission.PLAYERS_READ)
     @GetMapping
     fun online(
@@ -153,6 +174,7 @@ class PlayerController(
     }
 
     /** Everyone ever seen; [name] narrows by prefix. */
+    @Operation(summary = "List everybody who ever joined")
     @Requires(ApiPermission.PLAYERS_READ)
     @GetMapping("/known")
     fun known(
@@ -164,12 +186,14 @@ class PlayerController(
         return Page(page.items.map { (player, session) -> player.toView(session) }, page.nextCursor)
     }
 
+    @Operation(summary = "Get a player")
     @Requires(ApiPermission.PLAYERS_READ)
     @GetMapping("/{uuid}")
     fun get(
         @PathVariable uuid: UUID,
     ): PlayerView = players.get(uuid).let { (player, session) -> player.toView(session) }
 
+    @Operation(summary = "Move or kick a player")
     @Requires(ApiPermission.PLAYERS_WRITE)
     @PostMapping("/{uuid}/transfer")
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -182,11 +206,16 @@ class PlayerController(
     }
 }
 
+@Tag(name = ApiArea.OVERVIEW)
 @RestController
 @RequestMapping("/api/v1/search")
 class SearchController(
     private val search: Search,
 ) {
+    @Operation(
+        summary = "Search servers, groups and players",
+        description = "What the token may not read is `null`. It takes at least 2 characters.",
+    )
     @Requires(ApiPermission.OVERVIEW_READ)
     @GetMapping
     fun find(
@@ -195,6 +224,7 @@ class SearchController(
 }
 
 /** A group's crash-loop breaker, whose pause the overview shows. */
+@Tag(name = ApiArea.GROUPS)
 @RestController
 @RequestMapping("/api/v1/groups/{id}/crash-loop")
 class CrashLoopController(
@@ -202,6 +232,7 @@ class CrashLoopController(
     private val groups: GroupStore,
 ) {
     /** Clears the pause and the failures that led to it (D-0069). */
+    @Operation(summary = "Let a paused group start servers again")
     @Requires(ApiPermission.GROUPS_WRITE)
     @PostMapping("/resume")
     @ResponseStatus(HttpStatus.NO_CONTENT)

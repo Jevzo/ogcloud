@@ -3,9 +3,12 @@ package io.ogwars.cloud.api.auth.login
 import io.ogwars.cloud.api.auth.AuthProperties
 import io.ogwars.cloud.api.auth.mfa.MfaEndpoints
 import io.ogwars.cloud.api.auth.mfa.MfaRequirements
+import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.domain.common.REDACTED
 import io.ogwars.cloud.domain.user.MfaRequirement
 import io.ogwars.cloud.service.SecretGenerator
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.CacheControl
@@ -124,11 +127,13 @@ class LoginPages(
 }
 
 /** What the login pages need to render (D-0212); part of the OpenAPI contract, so the pages' types are generated. */
+@Tag(name = ApiArea.SIGN_IN)
 @RestController
 @RequestMapping("/login")
 class LoginStateController(
     private val requirements: MfaRequirements,
 ) {
+    @Operation(summary = "Get what the sign-in pages show")
     @GetMapping("/state", produces = [MediaType.APPLICATION_JSON_VALUE])
     fun state(request: HttpServletRequest): ResponseEntity<LoginState> {
         val csrf =

@@ -6,13 +6,22 @@
  */
 import type { TransferRequestRoutingStrategy } from './transferRequestRoutingStrategy.ts';
 
+/**
+ * Exactly one of `serverId`, `groupId` and `kickMessage`.
+ */
 export interface TransferRequest {
   /** @nullable */
   serverId?: string | null;
   /** @nullable */
   groupId?: string | null;
-  /** @nullable */
+  /**
+     * How a server of the group is picked; the network's own way when it is left out
+     * @nullable
+     */
   routingStrategy?: TransferRequestRoutingStrategy;
-  /** @nullable */
+  /**
+     * Disconnects them with this in-game text instead of moving them
+     * @nullable
+     */
   kickMessage?: string | null;
 }

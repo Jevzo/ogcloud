@@ -2,6 +2,7 @@ package io.ogwars.cloud.api.overview
 
 import io.ogwars.cloud.api.logs.ScalingLogView
 import io.ogwars.cloud.api.logs.toView
+import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.api.web.orLeftOut
 import io.ogwars.cloud.domain.group.GroupId
@@ -21,6 +22,8 @@ import io.ogwars.cloud.domain.store.ServerStateStore
 import io.ogwars.cloud.domain.store.SessionStore
 import io.ogwars.cloud.domain.store.UnsavedWorldStore
 import io.ogwars.cloud.domain.user.ApiPermission
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -79,6 +82,7 @@ data class LoadHistoryView(
 )
 
 /** The dashboard's first page (D-0104). */
+@Tag(name = ApiArea.OVERVIEW)
 @RestController
 @RequestMapping("/api/v1/overview")
 class OverviewController(
@@ -93,6 +97,7 @@ class OverviewController(
     private val problems: ProblemStore,
     private val clock: Clock,
 ) {
+    @Operation(summary = "Get players, servers, groups and problems at a glance")
     @Requires(ApiPermission.OVERVIEW_READ)
     @GetMapping
     fun get(): OverviewView {
@@ -139,6 +144,7 @@ class OverviewController(
     }
 
     /** The last 24 hours a minute apart (D-0213): the network's online players, or one group's, with running servers. */
+    @Operation(summary = "Get players and servers of the last 24 hours", description = "One sample a minute.")
     @Requires(ApiPermission.OVERVIEW_READ)
     @GetMapping("/history")
     fun history(

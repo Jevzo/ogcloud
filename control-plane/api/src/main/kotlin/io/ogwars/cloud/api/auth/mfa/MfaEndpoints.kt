@@ -3,12 +3,15 @@ package io.ogwars.cloud.api.auth.mfa
 import io.ogwars.cloud.api.auth.AccountEvents
 import io.ogwars.cloud.api.auth.HeldBackException
 import io.ogwars.cloud.api.auth.login.LoginPages
+import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.domain.common.REDACTED
 import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.MfaRequirement
 import io.swagger.v3.oas.annotations.Hidden
+import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import jakarta.servlet.http.HttpSession
@@ -35,6 +38,7 @@ import java.util.UUID
  * The second step of a password login (D-0097): a TOTP code, or for an owner without a factor, setting one up. The
  * login pages (D-0212) render it; these endpoints take its forms and resume the app's authorization request.
  */
+@Tag(name = ApiArea.SIGN_IN)
 @Controller
 @RequestMapping(MfaEndpoints.PATH)
 class MfaEndpoints(
@@ -65,6 +69,7 @@ class MfaEndpoints(
     }
 
     /** An owner's pending authenticator secret; EnrollmentGate lets only logins that may enrol reach it. */
+    @Operation(summary = "Get an owner's pending authenticator")
     @GetMapping("/totp-setup", produces = [MediaType.APPLICATION_JSON_VALUE])
     @ResponseBody
     fun setup(

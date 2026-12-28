@@ -265,6 +265,8 @@ export const getLoginStateResponseMock = (overrideResponse: Partial<Extract<Logi
 
 export const getMfaSetupResponseMock = (overrideResponse: Partial<Extract<TotpSetup, object>> = {}): TotpSetup => ({secret: faker.string.alpha({length: {min: 10, max: 20}}), uri: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
+export const getTemplateDownloadGetResponseMock = (): Blob => (new Blob([new Uint8Array(faker.number.int({ min: 1, max: 64 }))]))
+
 export const getServerGetResponseServerVitalsViewMock = (overrideResponse: Partial<ServerVitalsView> = {}): ServerVitalsView => ({...{tps: faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), mspt: faker.helpers.arrayElement([faker.number.float({fractionDigits: 2}), null]), memoryUsedBytes: faker.number.int(), memoryMaxBytes: faker.number.int()}, ...overrideResponse});
 
 export const getServerGetResponseMock = (overrideResponse: Partial<Extract<ServerView, object>> = {}): ServerView => ({id: faker.string.uuid(), displayName: faker.string.alpha({length: {min: 10, max: 20}}), groupId: faker.string.alpha({length: {min: 10, max: 20}}), groupType: faker.helpers.arrayElement(['DYNAMIC','STATIC','PROXY'] as const), profileId: faker.string.alpha({length: {min: 10, max: 20}}), runtime: faker.string.alpha({length: {min: 10, max: 20}}), state: faker.helpers.arrayElement(['REQUESTED','PREPARING','STARTING','RUNNING','DRAINING','STOPPING','STOPPED'] as const), stateSince: faker.date.past().toISOString().slice(0, 19) + 'Z', players: faker.number.int(), maxPlayers: faker.number.int(), gameState: faker.helpers.arrayElement([faker.helpers.arrayElement(['LOBBY','INGAME','ENDING'] as const), null]), startedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), lastHeartbeatAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), vitals: faker.helpers.arrayElement([{...getServerGetResponseServerVitalsViewMock()},null,]), ...overrideResponse})
@@ -318,6 +320,8 @@ export const getLogAuditResponseMock = (overrideResponse: Partial<Extract<PageAu
 export const getJobListResponseMock = (overrideResponse: Partial<Extract<PageJobView, object>> = {}): PageJobView => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), kind: faker.string.alpha({length: {min: 10, max: 20}}), state: faker.helpers.arrayElement(['QUEUED','RUNNING','SUCCEEDED','FAILED'] as const), payload: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }, completedSteps: faker.number.int(), totalSteps: faker.number.int(), message: faker.string.alpha({length: {min: 10, max: 20}}), createdBy: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', startedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), finishedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null])})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ...overrideResponse})
+
+export const getTemplateDownloadResponseMock = (): Blob => (new Blob([new Uint8Array(faker.number.int({ min: 1, max: 64 }))]))
 
 export const getGroupDeletedResponseImageViewMock = (overrideResponse: Partial<ImageView> = {}): ImageView => ({...{image: faker.string.alpha({length: {min: 10, max: 20}}), pullSecretRef: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
 
@@ -1206,12 +1210,15 @@ export const getMfaSetupMockHandler = (overrideResponse?: TotpSetup | ((info: Pa
   }, options)
 }
 
-export const getTemplateDownloadGetMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+export const getTemplateDownloadGetMockHandler = (overrideResponse?: Blob | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Blob> | Blob), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/template-downloads', async (info: Parameters<HttpResponseResolver>[0]) => {
-  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
-    return new HttpResponse(null,
-      { status: 200
+  const binaryBody = overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getTemplateDownloadGetResponseMock();
+    return new HttpResponse(binaryBody,
+      { status: 200,
+        headers: { 'Content-Type': 'application/octet-stream' }
       })
   }, options)
 }
@@ -1420,12 +1427,15 @@ export const getJobListMockHandler = (overrideResponse?: PageJobView | ((info: P
   }, options)
 }
 
-export const getTemplateDownloadMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ groupId: string; versionId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+export const getTemplateDownloadMockHandler = (overrideResponse?: Blob | ((info: Parameters<HttpResponseResolver<{ groupId: string; versionId: string }>>[0]) => Promise<Blob> | Blob), options?: RequestHandlerOptions) => {
   return http.get<{ groupId: string; versionId: string }>('*/api/v1/groups/:groupId/templates/:versionId/content', async (info: Parameters<HttpResponseResolver<{ groupId: string; versionId: string }>>[0]) => {
-  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
-    return new HttpResponse(null,
-      { status: 200
+  const binaryBody = overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getTemplateDownloadResponseMock();
+    return new HttpResponse(binaryBody,
+      { status: 200,
+        headers: { 'Content-Type': 'application/octet-stream' }
       })
   }, options)
 }
