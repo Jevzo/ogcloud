@@ -26,6 +26,7 @@ import {
   DataTable,
   DateTimePicker,
   Dialog,
+  DisconnectPreview,
   EmptyState,
   Field,
   type GameSpan,
@@ -44,6 +45,7 @@ import {
   Switch,
   TablistPreview,
   TagTextField,
+  Textarea,
   TimeSeriesChart,
   type Tone,
   useToast,
@@ -436,6 +438,14 @@ function Fields() {
               />
             )}
           </Field>
+          <Field label="New note" hint="Only your team sees it.">
+            {(control) => (
+              <Textarea
+                {...control}
+                defaultValue={"Says a friend wrote it.\nThe hour stays."}
+              />
+            )}
+          </Field>
           <div className="flex flex-col gap-1.5">
             <span className="font-label">Server id</span>
             <CopyField
@@ -784,6 +794,19 @@ function Game() {
                   { text: " kiwibear" },
                   { text: ": gg", color: minecraftColours.gray },
                 ],
+              ]}
+            />
+          </PreviewFrame>
+          <PreviewFrame label="Without a connection">
+            <DisconnectPreview
+              spans={[
+                {
+                  text: "You are banned from this network\n\n",
+                  color: minecraftColours.red,
+                  bold: true,
+                },
+                { text: "Reason: ", color: minecraftColours.gray },
+                { text: "Cheating" },
               ]}
             />
           </PreviewFrame>

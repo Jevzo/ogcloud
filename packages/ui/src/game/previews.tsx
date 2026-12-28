@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "../lib/cn.ts";
 import { type GameSpan, GameText } from "./game-text.tsx";
 import { gameLook, splitToWidth } from "./minecraft.ts";
@@ -162,6 +163,41 @@ export function ChatPreview({
           <GameText spans={spans} defaultColour={gameLook.text} />
         </div>
       ))}
+    </div>
+  );
+}
+
+/** The screen a player is left with once they are disconnected, or cannot join, and what it tells them. */
+export function DisconnectPreview({ spans }: { spans: readonly GameSpan[] }) {
+  const { t } = useTranslation("ui");
+  return (
+    <div
+      data-skeleton=""
+      className={cn(
+        "flex flex-col items-center gap-3 rounded-game border-2 px-2.5 py-4 text-center",
+        gameFont,
+      )}
+      style={{ backgroundColor: gameLook.panel, borderColor: gameLook.edge }}
+    >
+      <GameText
+        spans={[{ text: t("game.connectionLost") }]}
+        defaultColour={gameLook.disconnect.title}
+      />
+      <div className="max-w-full whitespace-pre-wrap wrap-anywhere">
+        <GameText spans={spans} defaultColour={gameLook.text} />
+      </div>
+      <span
+        className="w-full max-w-56 border-2 py-0.5"
+        style={{
+          backgroundColor: gameLook.disconnect.button,
+          borderColor: gameLook.edge,
+        }}
+      >
+        <GameText
+          spans={[{ text: t("game.backToServers") }]}
+          defaultColour={gameLook.text}
+        />
+      </span>
     </div>
   );
 }
