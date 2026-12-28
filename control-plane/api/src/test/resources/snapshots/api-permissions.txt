@@ -1,3 +1,5 @@
+DELETE /api/v1/cases/{id} moderation:configure
+DELETE /api/v1/cases/{id}/comments/{comment} moderation:write
 DELETE /api/v1/groups/{groupId}/templates/{versionId} templates:write
 DELETE /api/v1/groups/{id} groups:write
 DELETE /api/v1/me/logins/{id} any-caller
@@ -14,6 +16,10 @@ DELETE /api/v1/roles/{id} roles:write
 DELETE /api/v1/users/{id} users:write
 DELETE /api/v1/users/{id}/logins users:write
 DELETE /api/v1/users/{id}/minecraft-link users:write
+GET /api/v1/cases moderation:read
+GET /api/v1/cases/counts moderation:read
+GET /api/v1/cases/{id} moderation:read
+GET /api/v1/cases/{id}/assignees moderation:write
 GET /api/v1/events anonymous
 GET /api/v1/groups groups:read
 GET /api/v1/groups/deleted groups:read
@@ -59,6 +65,11 @@ GET /api/v1/template-downloads anonymous
 GET /api/v1/users users:read
 GET /api/v1/users/sign-in-rules users:read
 GET /api/v1/users/{id} users:read
+POST /api/v1/cases/{id}/assign moderation:write
+POST /api/v1/cases/{id}/close moderation:write
+POST /api/v1/cases/{id}/comments moderation:write
+POST /api/v1/cases/{id}/release moderation:write
+POST /api/v1/cases/{id}/take moderation:write
 POST /api/v1/commands servers:command
 POST /api/v1/events/tickets any-caller
 POST /api/v1/groups groups:write

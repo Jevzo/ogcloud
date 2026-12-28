@@ -10,6 +10,7 @@ import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.moderation.PlayerNote
+import io.ogwars.cloud.domain.moderation.TeamText
 import io.ogwars.cloud.domain.store.PlayerNoteStore
 import io.ogwars.cloud.domain.user.ApiPermission
 import io.swagger.v3.oas.annotations.Operation
@@ -39,7 +40,7 @@ data class PlayerNoteView(
 fun PlayerNote.toView() = PlayerNoteView(id, playerUuid, text, writtenBy.toView(), writtenAt)
 
 data class CreatePlayerNoteRequest(
-    @field:Schema(minLength = 1, maxLength = PlayerNote.MAX_LENGTH)
+    @field:Schema(minLength = 1, maxLength = TeamText.MAX_LENGTH)
     val text: String,
 )
 
@@ -73,9 +74,8 @@ class PlayerNoteController(
         @RequestBody request: CreatePlayerNoteRequest,
     ): PlayerNoteView {
         val author = moderators.caller(actors.current()).who
-        val text = request.text.replace("\r\n", "\n").trim()
+        val text = TeamText.of(request.text).also(TeamText::requireValid)
         val note = PlayerNote(ids.next(), uuid, text, author, clock.instant())
-        note.requireValid()
         audit.details(mapOf("id" to note.id.toString()))
         return notes.add(note).toView()
     }

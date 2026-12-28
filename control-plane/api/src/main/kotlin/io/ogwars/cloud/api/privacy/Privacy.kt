@@ -9,6 +9,11 @@ import io.ogwars.cloud.api.auth.mfa.Passkeys
 import io.ogwars.cloud.api.auth.mfa.TotpService
 import io.ogwars.cloud.api.auth.users.UserView
 import io.ogwars.cloud.api.auth.users.toView
+import io.ogwars.cloud.api.cases.CaseChatLineView
+import io.ogwars.cloud.api.cases.CaseCommentView
+import io.ogwars.cloud.api.cases.CaseReportView
+import io.ogwars.cloud.api.cases.CaseView
+import io.ogwars.cloud.api.cases.toView
 import io.ogwars.cloud.api.link.MinecraftLinks
 import io.ogwars.cloud.api.live.PlayerView
 import io.ogwars.cloud.api.live.toView
@@ -20,9 +25,11 @@ import io.ogwars.cloud.api.punishments.PunishmentView
 import io.ogwars.cloud.api.punishments.toView
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.audit.ActorType
+import io.ogwars.cloud.domain.moderation.CaseFilter
 import io.ogwars.cloud.domain.privacy.Pseudonymizer
 import io.ogwars.cloud.domain.punishment.PunishmentFilter
 import io.ogwars.cloud.domain.store.AuditLogStore
+import io.ogwars.cloud.domain.store.CaseStore
 import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.PlayerNoteStore
 import io.ogwars.cloud.domain.store.PlayerStore
@@ -50,6 +57,13 @@ data class PlayerExport(
     val notes: List<PlayerNoteView>,
     /** What they wrote about others. */
     val notesWritten: List<PlayerNoteView>,
+    /** Those about them, without who reported them. */
+    val cases: List<CaseView>,
+    /** Those they sent. */
+    val reports: List<CaseReportView>,
+    /** What cases hold of what they wrote, or read in private. */
+    val chat: List<CaseChatLineView>,
+    val caseCommentsWritten: List<CaseCommentView>,
     val auditEntries: List<AuditEntryView>,
 )
 
@@ -62,6 +76,7 @@ data class UserExport(
     val punishmentsGiven: List<PunishmentView>,
     /** What they wrote about players. */
     val notesWritten: List<PlayerNoteView>,
+    val caseCommentsWritten: List<CaseCommentView>,
     val auditEntries: List<AuditEntryView>,
 )
 
@@ -75,6 +90,7 @@ class Privacy(
     private val sessions: SessionStore,
     private val punishments: PunishmentStore,
     private val notes: PlayerNoteStore,
+    private val cases: CaseStore,
     private val users: WebUserStore,
     private val audit: AuditLogStore,
     private val pseudonyms: PseudonymStore,
@@ -106,6 +122,12 @@ class Privacy(
                 givenBy(ActorType.PLAYER, uuid),
                 notes.list(uuid).map { it.toView() },
                 writtenBy(ActorType.PLAYER, uuid),
+                cases
+                    .list(CaseFilter(playerUuid = uuid), before = null, limit = Int.MAX_VALUE)
+                    .map { it.toView(viewer = null) },
+                cases.reportsBy(uuid).map { it.toView() },
+                cases.chatOf(uuid).map { it.toView() },
+                commentsBy(ActorType.PLAYER, uuid),
                 audit.about(uuid.toString(), setOfNotNull(player?.name)).map { it.toView() },
             )
         trail.record(actor, "GET $PRIVACY$PLAYER", TARGET_TYPE, uuid.toString())
@@ -121,6 +143,11 @@ class Privacy(
         type: ActorType,
         id: UUID,
     ) = notes.writtenBy(Actor(type, id.toString())).map { it.toView() }
+
+    private fun commentsBy(
+        type: ActorType,
+        id: UUID,
+    ) = cases.commentsBy(Actor(type, id.toString())).map { it.toView() }
 
     private fun punishments(filter: PunishmentFilter): List<PunishmentView> {
         val now = clock.instant()
@@ -166,6 +193,7 @@ class Privacy(
                 logins.stored(id),
                 givenBy(ActorType.USER, id),
                 writtenBy(ActorType.USER, id),
+                commentsBy(ActorType.USER, id),
                 audit.about(id.toString(), user.value.names()).map { it.toView() },
             )
         trail.record(actor, "GET $PRIVACY$USER", TARGET_TYPE, id.toString())

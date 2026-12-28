@@ -176,8 +176,9 @@ class LiveEvents {
         name: String,
         data: Any,
         permission: String,
+        except: Actor? = null,
     ) = subscribers
-        .filter { permission in it.grant.permissions }
+        .filter { permission in it.grant.permissions && it.grant.caller != except }
         .forEach { enqueue(it, Outgoing(name, SseEmitter.event().name(name).data(data, MediaType.APPLICATION_JSON))) }
 
     // Open streams would hold the graceful shutdown until the pod is killed, its database connections still open;

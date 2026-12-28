@@ -13,6 +13,7 @@ export type PunishmentListParams = {
   kind?: PunishmentListKind;
   /** `true` for those that still run, `false` for those that are over */
   running?: boolean;
+  caseId?: string;
   cursor?: string;
   limit?: number;
 };

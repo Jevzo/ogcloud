@@ -3,9 +3,9 @@ package io.ogwars.cloud.api.punishments
 import io.ogwars.cloud.api.events.Announcements
 import io.ogwars.cloud.api.events.Commands
 import io.ogwars.cloud.api.events.TransferDestination
-import io.ogwars.cloud.api.web.ApiException
 import io.ogwars.cloud.api.web.Cursors
 import io.ogwars.cloud.api.web.Page
+import io.ogwars.cloud.api.web.RefusedException
 import io.ogwars.cloud.contracts.NodeErrors
 import io.ogwars.cloud.contracts.TypedDurations
 import io.ogwars.cloud.domain.common.IdGenerator
@@ -16,6 +16,7 @@ import io.ogwars.cloud.domain.punishment.PunishmentFilter
 import io.ogwars.cloud.domain.punishment.PunishmentKind
 import io.ogwars.cloud.domain.punishment.PunishmentTemplate
 import io.ogwars.cloud.domain.punishment.Sentence
+import io.ogwars.cloud.domain.store.CaseStore
 import io.ogwars.cloud.domain.store.PunishmentStore
 import io.ogwars.cloud.domain.store.SessionStore
 import org.springframework.http.HttpStatus
@@ -36,13 +37,6 @@ sealed interface Order {
     ) : Order
 }
 
-/** Nobody was punished, or nothing lifted; [reason] is one of the node errors, for a moderator in game. */
-class PunishmentRefused(
-    status: HttpStatus,
-    val reason: String,
-    message: String,
-) : ApiException(status, message)
-
 /**
  * Mutes, kicks and bans (D-0364). What the dashboard orders and what comes from the game is decided here alike: whether
  * the moderator may, whether the player is protected, and which step of a template it is.
@@ -50,6 +44,7 @@ class PunishmentRefused(
 @Service
 class Punishments(
     private val punishments: PunishmentStore,
+    private val cases: CaseStore,
     private val sessions: SessionStore,
     private val moderators: ActingModerators,
     private val announcements: Announcements,
@@ -120,9 +115,10 @@ class Punishments(
         id: UUID,
     ): Punishment {
         val now = clock.instant()
+        val case = cases.openAbout(player.uuid)?.takeIf { it.isHeldBy(moderator.holder) }?.id
         return when (order) {
             is Order.ByTemplate -> {
-                punishments.add(id, player.uuid, moderator.who, now, order.template.id) { earlier ->
+                punishments.add(id, player.uuid, moderator.who, now, order.template.id, case) { earlier ->
                     val next = order.template.next(earlier, now)
                     // Two moderators saw the same offence, which must not cost the player the next step.
                     if (next.running) {
@@ -134,7 +130,7 @@ class Punishments(
             }
 
             is Order.Custom -> {
-                punishments.add(id, player.uuid, moderator.who, now, null) { order.sentence }
+                punishments.add(id, player.uuid, moderator.who, now, null, case) { order.sentence }
             }
         }
     }
@@ -207,5 +203,5 @@ class Punishments(
         status: HttpStatus,
         reason: String,
         message: String,
-    ) = PunishmentRefused(status, reason, message)
+    ) = RefusedException(status, reason, message)
 }

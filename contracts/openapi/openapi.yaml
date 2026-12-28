@@ -2034,6 +2034,150 @@ paths:
       security:
       - accessToken:
         - servers:command
+  /api/v1/cases/{id}/take:
+    post:
+      tags:
+      - Moderation
+      summary: Take a case
+      description: One moderator at a time works on a case. Holders of `moderation:configure`
+        can do this to the cases of others.
+      operationId: caseTake
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CaseView"
+      security:
+      - accessToken:
+        - moderation:write
+  /api/v1/cases/{id}/release:
+    post:
+      tags:
+      - Moderation
+      summary: Give a case back
+      description: Somebody else can take it then. One moderator at a time works on
+        a case. Holders of `moderation:configure` can do this to the cases of others.
+      operationId: caseRelease
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CaseView"
+      security:
+      - accessToken:
+        - moderation:write
+  /api/v1/cases/{id}/comments:
+    post:
+      tags:
+      - Moderation
+      summary: Write a comment on a case
+      description: Only the team reads it.
+      operationId: caseComment
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCaseCommentRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CaseCommentView"
+      security:
+      - accessToken:
+        - moderation:write
+  /api/v1/cases/{id}/close:
+    post:
+      tags:
+      - Moderation
+      summary: Close a case
+      description: "Whoever reported the player hears that it was dealt with, or that\
+        \ nothing was found. A later report opens a new case. One moderator at a time\
+        \ works on a case. Holders of `moderation:configure` can do this to the cases\
+        \ of others."
+      operationId: caseClose
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CloseCaseRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CaseView"
+      security:
+      - accessToken:
+        - moderation:write
+  /api/v1/cases/{id}/assign:
+    post:
+      tags:
+      - Moderation
+      summary: Hand a case to somebody else
+      description: One moderator at a time works on a case. Holders of `moderation:configure`
+        can do this to the cases of others.
+      operationId: caseAssign
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignCaseRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CaseView"
+      security:
+      - accessToken:
+        - moderation:write
   /login/state:
     get:
       tags:
@@ -2199,6 +2343,12 @@ paths:
         required: false
         schema:
           type: boolean
+      - name: caseId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
       - name: cursor
         in: query
         required: false
@@ -2706,9 +2856,9 @@ paths:
       - Events
       summary: Listen to what happens
       description: "Server-Sent Events. `/api/v1/events/tickets` gives the ticket.\
-        \ An event's name, `server`, `job`, `scaling` or `alert`, tells which of these\
-        \ its data is. Each kind needs its permission, and the stream ends with the\
-        \ access token."
+        \ An event's name, `server`, `job`, `scaling`, `alert` or `case`, tells which\
+        \ of these its data is. Each kind needs its permission, and the stream ends\
+        \ with the access token."
       operationId: eventStream
       parameters:
       - name: ticket
@@ -2727,6 +2877,154 @@ paths:
                 - $ref: "#/components/schemas/JobEvent"
                 - $ref: "#/components/schemas/ScalingEvent"
                 - $ref: "#/components/schemas/AlertEvent"
+                - $ref: "#/components/schemas/CaseEvent"
+  /api/v1/cases:
+    get:
+      tags:
+      - Moderation
+      summary: List the cases
+      description: "What players reported, the newest first. One about the caller's\
+        \ own player is left out."
+      operationId: caseList
+      parameters:
+      - name: state
+        in: query
+        description: Every state when left out
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - OPEN
+            - TAKEN
+            - CLOSED
+          uniqueItems: true
+      - name: playerUuid
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: name
+        in: query
+        description: How the reported player's name begins
+        required: false
+        schema:
+          type: string
+      - name: mine
+        in: query
+        description: '`true` for those the caller works on'
+        required: false
+        schema:
+          type: boolean
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageCaseView"
+      security:
+      - accessToken:
+        - moderation:read
+  /api/v1/cases/{id}:
+    get:
+      tags:
+      - Moderation
+      summary: "Get a case with its reports, chat and comments"
+      operationId: caseGet
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CaseDetailsView"
+      security:
+      - accessToken:
+        - moderation:read
+    delete:
+      tags:
+      - Moderation
+      summary: Delete a case
+      description: "Its reports, chat and comments go with it; what the player got\
+        \ for it stays."
+      operationId: caseDelete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      security:
+      - accessToken:
+        - moderation:configure
+  /api/v1/cases/{id}/assignees:
+    get:
+      tags:
+      - Moderation
+      summary: List who can be given a case
+      description: "Dashboard users with `moderation:write`, and players online with\
+        \ `ogcloud.mod.reports`."
+      operationId: caseAssignees
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AssigneeView"
+      security:
+      - accessToken:
+        - moderation:write
+  /api/v1/cases/counts:
+    get:
+      tags:
+      - Moderation
+      summary: Count the cases that wait
+      operationId: caseCounts
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CaseCounts"
+      security:
+      - accessToken:
+        - moderation:read
   /api/v1/users/{id}/minecraft-link:
     delete:
       tags:
@@ -2834,6 +3132,31 @@ paths:
       security:
       - accessToken:
         - templates:write
+  /api/v1/cases/{id}/comments/{comment}:
+    delete:
+      tags:
+      - Moderation
+      summary: Delete a comment on a case
+      operationId: caseDeleteComment
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: comment
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      security:
+      - accessToken:
+        - moderation:write
 components:
   schemas:
     UpdateUserRequest:
@@ -3031,6 +3354,11 @@ components:
           - type: "null"
         running:
           type: boolean
+        caseId:
+          type:
+          - string
+          - "null"
+          format: uuid
       required:
       - id
       - issuedAt
@@ -3554,12 +3882,22 @@ components:
           items:
             type: string
             pattern: "^[a-z0-9_.:-]{1,64}$"
+        reportReasons:
+          type: array
+          description: "For what players can report each other, in the order they\
+            \ read them. Without any there is no `/report`"
+          items:
+            type: string
+            maxLength: 200
+            minLength: 1
+          maxItems: 30
       required:
       - banMessage
       - kickMessage
       - muteMessage
       - mutedCommands
       - permanentText
+      - reportReasons
     UpdateModerationSettingsRequest:
       type: object
       properties:
@@ -4393,6 +4731,123 @@ components:
       required:
       - command
       - target
+    CaseView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+        playerUuid:
+          type: string
+          format: uuid
+        playerName:
+          type: string
+        state:
+          type: string
+          enum:
+          - OPEN
+          - TAKEN
+          - CLOSED
+        reports:
+          type: integer
+          format: int32
+        reasons:
+          type: array
+          items:
+            type: string
+        openedAt:
+          type: string
+          format: date-time
+        holder:
+          oneOf:
+          - $ref: "#/components/schemas/ModeratorView"
+          - type: "null"
+        mine:
+          type: boolean
+          description: "Whether the caller works on it, also when they took it in\
+            \ game"
+        takenAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        closedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        closedBy:
+          oneOf:
+          - $ref: "#/components/schemas/ModeratorView"
+          - type: "null"
+        outcome:
+          type:
+          - string
+          - "null"
+          enum:
+          - PUNISHED
+          - HANDLED
+          - NOTHING_FOUND
+      required:
+      - id
+      - mine
+      - number
+      - openedAt
+      - playerName
+      - playerUuid
+      - reasons
+      - reports
+      - state
+    CreateCaseCommentRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          maxLength: 2000
+          minLength: 1
+      required:
+      - text
+    CaseCommentView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        text:
+          type: string
+        writtenBy:
+          $ref: "#/components/schemas/ModeratorView"
+        writtenAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - text
+      - writtenAt
+      - writtenBy
+    CloseCaseRequest:
+      type: object
+      properties:
+        outcome:
+          type: string
+          enum:
+          - PUNISHED
+          - HANDLED
+          - NOTHING_FOUND
+      required:
+      - outcome
+    AssignCaseRequest:
+      type: object
+      properties:
+        assignee:
+          type: string
+          description: "One of `assignees`, as the audit log names people, e.g. `user:0192…\
+            `"
+      required:
+      - assignee
     LoginCsrf:
       type: object
       properties:
@@ -4739,18 +5194,78 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PlayerNoteView"
+        caseCommentsWritten:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseCommentView"
         auditEntries:
           type: array
           items:
             $ref: "#/components/schemas/AuditEntryView"
       required:
       - auditEntries
+      - caseCommentsWritten
       - logins
       - notesWritten
       - passkeys
       - punishmentsGiven
       - totpEnabled
       - user
+    CaseChatLineView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        serverName:
+          type: string
+        playerUuid:
+          type: string
+          format: uuid
+        playerName:
+          type: string
+        recipientName:
+          type:
+          - string
+          - "null"
+          description: "Whom a private message went to, empty once they were erased;\
+            \ `null` for public chat"
+        text:
+          type: string
+        saidAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - playerName
+      - playerUuid
+      - saidAt
+      - serverName
+      - text
+    CaseReportView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reporterUuid:
+          type:
+          - string
+          - "null"
+          format: uuid
+        reporterName:
+          type:
+          - string
+          - "null"
+        reason:
+          type: string
+        reportedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - reason
+      - reportedAt
     PlayerExport:
       type: object
       properties:
@@ -4779,16 +5294,36 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PlayerNoteView"
+        cases:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseView"
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseReportView"
+        chat:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseChatLineView"
+        caseCommentsWritten:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseCommentView"
         auditEntries:
           type: array
           items:
             $ref: "#/components/schemas/AuditEntryView"
       required:
       - auditEntries
+      - caseCommentsWritten
+      - cases
+      - chat
       - notes
       - notesWritten
       - punishments
       - punishmentsGiven
+      - reports
     PlayerView:
       type: object
       properties:
@@ -5254,6 +5789,79 @@ components:
       - kind
       - severity
       - subjectId
+    CaseEvent:
+      type: object
+      properties:
+        caseId:
+          type: string
+          format: uuid
+      required:
+      - caseId
+    PageCaseView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseView"
+        nextCursor:
+          type:
+          - string
+          - "null"
+      required:
+      - items
+    CaseDetailsView:
+      type: object
+      properties:
+        case:
+          $ref: "#/components/schemas/CaseView"
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseReportView"
+        chat:
+          type: array
+          description: "What was written up to 15 minutes before each report: on the\
+            \ servers the reported player wrote on or was on, and in private between\
+            \ them and the reporter"
+          items:
+            $ref: "#/components/schemas/CaseChatLineView"
+        chatPending:
+          type: boolean
+          description: "The chat of the newest report is still being collected, which\
+            \ takes some seconds"
+        comments:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseCommentView"
+      required:
+      - case
+      - chat
+      - chatPending
+      - comments
+      - reports
+    AssigneeView:
+      type: object
+      properties:
+        who:
+          $ref: "#/components/schemas/ModeratorView"
+        around:
+          type: boolean
+      required:
+      - around
+      - who
+    CaseCounts:
+      type: object
+      properties:
+        open:
+          type: integer
+          format: int32
+        mine:
+          type: integer
+          format: int32
+      required:
+      - mine
+      - open
   securitySchemes:
     accessToken:
       type: oauth2

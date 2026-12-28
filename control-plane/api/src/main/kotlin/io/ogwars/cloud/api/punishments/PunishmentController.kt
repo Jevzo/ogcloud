@@ -64,6 +64,8 @@ data class PunishmentView(
     val liftedAt: Instant?,
     val liftedBy: ModeratorView?,
     val running: Boolean,
+    /** Set when whoever gave it worked on a case about the player. */
+    val caseId: UUID?,
 )
 
 fun Moderator.toView() = ModeratorView(actor.toString(), name)
@@ -84,6 +86,7 @@ fun Punishment.toView(now: Instant) =
         lift?.at,
         lift?.by?.toView(),
         isRunning(now),
+        caseId,
     )
 
 data class CustomPunishment(
@@ -264,10 +267,18 @@ class PunishmentController(
         @RequestParam kind: PunishmentKind?,
         @Parameter(description = "`true` for those that still run, `false` for those that are over")
         @RequestParam running: Boolean?,
+        @RequestParam caseId: UUID?,
         @RequestParam cursor: String?,
         @RequestParam limit: Int?,
     ): Page<PunishmentView> {
-        val filter = PunishmentFilter(playerUuid, kind, running, namePrefix = name?.takeIf(String::isNotBlank))
+        val filter =
+            PunishmentFilter(
+                playerUuid,
+                kind,
+                running,
+                namePrefix = name?.takeIf(String::isNotBlank),
+                caseId = caseId,
+            )
         val page = punishments.list(filter, cursor?.let(Cursors::decode), Cursors.limit(limit))
         val now = clock.instant()
         return Page(page.items.map { it.toView(now) }, page.nextCursor)

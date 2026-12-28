@@ -1,5 +1,8 @@
 package io.ogwars.cloud.api.web
 
+import io.ogwars.cloud.api.audit.CurrentActor
+import io.ogwars.cloud.domain.audit.ActorType
+import io.ogwars.cloud.domain.store.UserPresence
 import io.ogwars.cloud.domain.user.ApiPermission
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -11,6 +14,7 @@ import org.springframework.web.method.HandlerMethod
 import org.springframework.web.servlet.HandlerInterceptor
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
+import java.util.UUID
 
 /** The permission an API handler needs (D-0092), one of them when it names several. */
 @Target(AnnotationTarget.FUNCTION)
@@ -70,11 +74,32 @@ class PermissionInterceptor : HandlerInterceptor {
     }
 }
 
+/** Notes that somebody who works on cases is at the dashboard, so the ones they hold stay theirs (D-0363). */
+@Component
+class PresenceInterceptor(
+    private val presence: UserPresence,
+    private val actors: CurrentActor,
+) : HandlerInterceptor {
+    override fun preHandle(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+        handler: Any,
+    ): Boolean {
+        if (ApiPermission.MODERATION_WRITE.scope in callerPermissions()) {
+            val actor = actors.current()
+            if (actor.type == ActorType.USER) presence.seen(UUID.fromString(actor.id))
+        }
+        return true
+    }
+}
+
 @Configuration(proxyBeanMethods = false)
 class AccessConfiguration(
     private val permissions: PermissionInterceptor,
+    private val presence: PresenceInterceptor,
 ) : WebMvcConfigurer {
     override fun addInterceptors(registry: InterceptorRegistry) {
         registry.addInterceptor(permissions).addPathPatterns("/api/v1/**")
+        registry.addInterceptor(presence).addPathPatterns("/api/v1/**")
     }
 }

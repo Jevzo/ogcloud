@@ -448,6 +448,11 @@ export const ModerationSettingGetResponse = zod.unknown()
  * @summary Change the moderation settings
  */
 export const moderationSettingUpdateBodySettingsMutedCommandsItemRegExp = new RegExp('^[a-z0-9_.:-]{1,64}$');
+export const moderationSettingUpdateBodySettingsReportReasonsItemMin = 1;
+export const moderationSettingUpdateBodySettingsReportReasonsItemMax = 200;
+
+export const moderationSettingUpdateBodySettingsReportReasonsMax = 30;
+
 
 
 export const ModerationSettingUpdateBody = zod.object({
@@ -456,7 +461,8 @@ export const ModerationSettingUpdateBody = zod.object({
   "kickMessage": zod.string(),
   "banMessage": zod.string().describe('What a banned player reads when they join'),
   "permanentText": zod.string().describe('Stands for the end of a punishment that never ends'),
-  "mutedCommands": zod.array(zod.string().regex(moderationSettingUpdateBodySettingsMutedCommandsItemRegExp)).describe('Commands a muted player cannot use, without their slash, beside those every server has for talking')
+  "mutedCommands": zod.array(zod.string().regex(moderationSettingUpdateBodySettingsMutedCommandsItemRegExp)).describe('Commands a muted player cannot use, without their slash, beside those every server has for talking'),
+  "reportReasons": zod.array(zod.string().min(moderationSettingUpdateBodySettingsReportReasonsItemMin).max(moderationSettingUpdateBodySettingsReportReasonsItemMax)).max(moderationSettingUpdateBodySettingsReportReasonsMax).describe('For what players can report each other, in the order they read them. Without any there is no `/report`')
 }),
   "version": zod.int()
 })
@@ -1355,6 +1361,78 @@ export const CommandRunResponse = zod.void()
 
 
 /**
+ * One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Take a case
+ */
+export const CaseTakeParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CaseTakeResponse = zod.unknown()
+
+
+/**
+ * Somebody else can take it then. One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Give a case back
+ */
+export const CaseReleaseParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CaseReleaseResponse = zod.unknown()
+
+
+/**
+ * Only the team reads it.
+ * @summary Write a comment on a case
+ */
+export const CaseCommentParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const caseCommentBodyTextMin = 1;
+export const caseCommentBodyTextMax = 2000;
+
+
+
+export const CaseCommentBody = zod.object({
+  "text": zod.string().min(caseCommentBodyTextMin).max(caseCommentBodyTextMax)
+})
+
+export const CaseCommentResponse = zod.void()
+
+
+/**
+ * Whoever reported the player hears that it was dealt with, or that nothing was found. A later report opens a new case. One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Close a case
+ */
+export const CaseCloseParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CaseCloseBody = zod.object({
+  "outcome": zod.enum(['PUNISHED', 'HANDLED', 'NOTHING_FOUND'])
+})
+
+export const CaseCloseResponse = zod.unknown()
+
+
+/**
+ * One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Hand a case to somebody else
+ */
+export const CaseAssignParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CaseAssignBody = zod.object({
+  "assignee": zod.string().describe('One of `assignees`, as the audit log names people, e.g. `user:0192…`')
+})
+
+export const CaseAssignResponse = zod.unknown()
+
+
+/**
  * @summary Get what the sign-in pages show
  */
 export const LoginStateResponse = zod.object({
@@ -1429,6 +1507,7 @@ export const PunishmentListQueryParams = zod.object({
   "name": zod.string().optional().describe('How the player\'s name begins'),
   "kind": zod.enum(['MUTE', 'KICK', 'BAN']).optional(),
   "running": zod.boolean().optional().describe('`true` for those that still run, `false` for those that are over'),
+  "caseId": zod.uuid().optional(),
   "cursor": zod.string().optional(),
   "limit": zod.int().optional()
 })
@@ -1617,7 +1696,7 @@ export const GroupDeletedResponse = zod.unknown()
 
 
 /**
- * Server-Sent Events. `/api/v1/events/tickets` gives the ticket. An event's name, `server`, `job`, `scaling` or `alert`, tells which of these its data is. Each kind needs its permission, and the stream ends with the access token.
+ * Server-Sent Events. `/api/v1/events/tickets` gives the ticket. An event's name, `server`, `job`, `scaling`, `alert` or `case`, tells which of these its data is. Each kind needs its permission, and the stream ends with the access token.
  * @summary Listen to what happens
  */
 export const EventStreamQueryParams = zod.object({
@@ -1625,6 +1704,60 @@ export const EventStreamQueryParams = zod.object({
 })
 
 export const EventStreamResponse = zod.unknown()
+
+
+/**
+ * What players reported, the newest first. One about the caller's own player is left out.
+ * @summary List the cases
+ */
+export const CaseListQueryParams = zod.object({
+  "state": zod.array(zod.enum(['OPEN', 'TAKEN', 'CLOSED'])).optional().describe('Every state when left out'),
+  "playerUuid": zod.uuid().optional(),
+  "name": zod.string().optional().describe('How the reported player\'s name begins'),
+  "mine": zod.boolean().optional().describe('`true` for those the caller works on'),
+  "cursor": zod.string().optional(),
+  "limit": zod.int().optional()
+})
+
+export const CaseListResponse = zod.unknown()
+
+
+/**
+ * @summary Get a case with its reports, chat and comments
+ */
+export const CaseGetParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CaseGetResponse = zod.unknown()
+
+
+/**
+ * Its reports, chat and comments go with it; what the player got for it stays.
+ * @summary Delete a case
+ */
+export const CaseDeleteParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CaseDeleteResponse = zod.void()
+
+
+/**
+ * Dashboard users with `moderation:write`, and players online with `ogcloud.mod.reports`.
+ * @summary List who can be given a case
+ */
+export const CaseAssigneesParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CaseAssigneesResponse = zod.unknown()
+
+
+/**
+ * @summary Count the cases that wait
+ */
+export const CaseCountsResponse = zod.unknown()
 
 
 /**
@@ -1680,3 +1813,14 @@ export const TemplateDeleteParams = zod.object({
 })
 
 export const TemplateDeleteResponse = zod.void()
+
+
+/**
+ * @summary Delete a comment on a case
+ */
+export const CaseDeleteCommentParams = zod.object({
+  "id": zod.uuid(),
+  "comment": zod.uuid()
+})
+
+export const CaseDeleteCommentResponse = zod.void()

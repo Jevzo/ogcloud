@@ -49,13 +49,13 @@ class EventController(
             checkNotNull(token.expiresAt) { "An access token without an end was accepted" },
         )
 
-    /** Events `server`, `job`, `scaling` and `alert`, each only with the permission it needs; at-most-once. */
+    /** Events `server`, `job`, `scaling`, `alert` and `case`, each only with the permission it needs; at-most-once. */
     @Operation(
         summary = "Listen to what happens",
         description =
             "Server-Sent Events. `/api/v1/events/tickets` gives the ticket. An event's name, `server`, `job`, " +
-                "`scaling` or `alert`, tells which of these its data is. Each kind needs its permission, and the " +
-                "stream ends with the access token.",
+                "`scaling`, `alert` or `case`, tells which of these its data is. Each kind needs its permission, and " +
+                "the stream ends with the access token.",
     )
     @Anonymous
     @GetMapping(produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
@@ -65,7 +65,13 @@ class EventController(
         content = [
             Content(
                 mediaType = MediaType.TEXT_EVENT_STREAM_VALUE,
-                schema = Schema(oneOf = [ServerEvent::class, JobEvent::class, ScalingEvent::class, AlertEvent::class]),
+                schema =
+                    Schema(
+                        oneOf = [
+                            ServerEvent::class, JobEvent::class, ScalingEvent::class, AlertEvent::class,
+                            CaseEvent::class,
+                        ],
+                    ),
             ),
         ],
     )

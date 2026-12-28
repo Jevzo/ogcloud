@@ -27,4 +27,6 @@ export interface PunishmentView {
   liftedAt?: string | null;
   liftedBy?: ModeratorView | null;
   running: boolean;
+  /** @nullable */
+  caseId?: string | null;
 }

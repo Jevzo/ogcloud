@@ -7,6 +7,7 @@ import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.REPLACES_ALL
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.domain.network.NetworkSettings
+import io.ogwars.cloud.domain.punishment.MAX_REASON
 import io.ogwars.cloud.domain.punishment.ModerationSettings
 import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.domain.user.ApiPermission
@@ -20,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
-/** How punished players are told; texts are in OgCloud's tag format (D-0200). */
+/** What players can report, and how punished ones are told; texts are in OgCloud's tag format (D-0200). */
 data class ModerationSettingsFields(
     @field:Schema(description = "What a muted player reads whenever they try to write")
     val muteMessage: String,
@@ -38,8 +39,20 @@ data class ModerationSettingsFields(
         schema = Schema(pattern = ModerationSettings.COMMAND_PATTERN),
     )
     val mutedCommands: List<String>,
+    @field:ArraySchema(
+        arraySchema =
+            Schema(
+                description =
+                    "For what players can report each other, in the order they read them. Without any there is no " +
+                        "`/report`",
+            ),
+        schema = Schema(minLength = 1, maxLength = MAX_REASON),
+        maxItems = ModerationSettings.MAX_REPORT_REASONS,
+    )
+    val reportReasons: List<String>,
 ) {
-    fun toDomain() = ModerationSettings(muteMessage, kickMessage, banMessage, permanentText, mutedCommands)
+    fun toDomain() =
+        ModerationSettings(muteMessage, kickMessage, banMessage, permanentText, mutedCommands, reportReasons)
 }
 
 data class ModerationSettingsView(
@@ -56,7 +69,14 @@ data class UpdateModerationSettingsRequest(
 private fun Revisioned<NetworkSettings>.toView() =
     with(value.moderation) {
         ModerationSettingsView(
-            ModerationSettingsFields(muteMessage, kickMessage, banMessage, permanentText, mutedCommands),
+            ModerationSettingsFields(
+                muteMessage,
+                kickMessage,
+                banMessage,
+                permanentText,
+                mutedCommands,
+                reportReasons,
+            ),
             revision,
         )
     }

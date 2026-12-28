@@ -5,6 +5,7 @@ import io.ogwars.cloud.api.web.callerPermissions
 import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.audit.ActorType
+import io.ogwars.cloud.domain.moderation.CaseHolder
 import io.ogwars.cloud.domain.permission.PermissionGroup
 import io.ogwars.cloud.domain.player.Player
 import io.ogwars.cloud.domain.punishment.Moderator
@@ -46,7 +47,12 @@ val PunishmentKind.right: PunishmentRight
 data class ActingModerator(
     val who: Moderator,
     val rights: Set<PunishmentRight>,
-)
+    /** The account they play with, if one is linked. */
+    val player: UUID? = null,
+) {
+    /** As cases know them (D-0363). */
+    val holder: CaseHolder get() = CaseHolder(who, player)
+}
 
 /** Who punishes, under the name others know them by, and what they may. */
 @Component
@@ -61,7 +67,8 @@ class ActingModerators(
     fun caller(actor: Actor): ActingModerator {
         val granted = callerPermissions()
         val rights = PunishmentRight.entries.filter { it.permission.scope in granted }
-        return ActingModerator(Moderator(actor, nameOf(actor)), rights.toSet())
+        val (name, player) = accountOf(actor)
+        return ActingModerator(Moderator(actor, name), rights.toSet(), player)
     }
 
     /** A player with the rights of their rank. */
@@ -69,8 +76,11 @@ class ActingModerators(
         val player = players.find(UUID.fromString(actor.id))
         val rank = player?.let(::rankOf)
         val rights = PunishmentRight.entries.filter { rank?.grants(it.node) == true }
-        return ActingModerator(Moderator(actor, player?.name), rights.toSet())
+        return ActingModerator(Moderator(actor, player?.name), rights.toSet(), player?.uuid)
     }
+
+    /** Whether the player may work on cases in game. */
+    fun handlesReports(player: Player): Boolean = rankOf(player).grants(PermissionNodes.MOD_REPORTS)
 
     /** Whom only holders of [PunishmentRight.OVERRIDE] may punish. */
     fun isProtected(player: Player): Boolean = rankOf(player).grants(PermissionNodes.MOD_PROTECTED)
@@ -81,20 +91,22 @@ class ActingModerators(
         return (held ?: groups.findDefault()).value
     }
 
-    private fun nameOf(actor: Actor): String? =
+    /** What others call them, and whom they play with. */
+    private fun accountOf(actor: Actor): Pair<String?, UUID?> =
         when (actor.type) {
             // An erased user's token stays good for minutes, but nothing may name them again (D-0049).
             ActorType.USER -> {
-                users.find(UUID.fromString(actor.id))?.value?.username
+                val user = users.find(UUID.fromString(actor.id))?.value
+                user?.let { it.username to it.linkedPlayerUuid }
                     ?: throw AccessDeniedException("This account no longer exists")
             }
 
             ActorType.CLIENT -> {
-                clients.get(actor.id).name
+                clients.get(actor.id).name to null
             }
 
             ActorType.PLAYER, ActorType.SYSTEM -> {
-                null
+                null to null
             }
         }
 }

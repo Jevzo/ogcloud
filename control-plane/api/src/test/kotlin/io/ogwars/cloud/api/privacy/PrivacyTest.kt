@@ -12,6 +12,10 @@ import io.ogwars.cloud.domain.audit.ActorType
 import io.ogwars.cloud.domain.audit.AuditEntry
 import io.ogwars.cloud.domain.job.Job
 import io.ogwars.cloud.domain.job.JobState
+import io.ogwars.cloud.domain.moderation.CaseComment
+import io.ogwars.cloud.domain.moderation.CaseHolder
+import io.ogwars.cloud.domain.moderation.CaseState
+import io.ogwars.cloud.domain.moderation.ChatLine
 import io.ogwars.cloud.domain.moderation.PlayerNote
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.privacy.Pseudonymizer
@@ -22,7 +26,9 @@ import io.ogwars.cloud.domain.punishment.Sentence
 import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.AuditLogStore
+import io.ogwars.cloud.domain.store.CaseStore
 import io.ogwars.cloud.domain.store.JobStore
+import io.ogwars.cloud.domain.store.NewReport
 import io.ogwars.cloud.domain.store.PlayerNoteStore
 import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.PunishmentStore
@@ -38,6 +44,7 @@ import io.ogwars.cloud.domain.user.WebUser
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -61,6 +68,7 @@ class PrivacyTest(
     @Autowired private val sessions: SessionStore,
     @Autowired private val punishments: PunishmentStore,
     @Autowired private val notes: PlayerNoteStore,
+    @Autowired private val cases: CaseStore,
     @Autowired private val readModels: ReadModelStore,
     @Autowired private val audit: AuditLogStore,
     @Autowired private val jobs: JobStore,
@@ -157,6 +165,46 @@ class PrivacyTest(
     }
 
     @Test
+    fun `a case holds what was said and reported only as long as whoever it was may be known`() {
+        val (reported, reporter, moderator) =
+            List(3) { UUID.randomUUID() }.onEach {
+                players.recordSeen(it, "p${it.toString().take(SUFFIX)}", T0, PlayerRank(it, DEFAULT_GROUP, null))
+            }
+        val by = Moderator(Actor(ActorType.PLAYER, moderator.toString()), "p${moderator.toString().take(SUFFIX)}")
+        val report = NewReport(UUID.randomUUID(), reporter, "Insults", T0)
+        val case = cases.report(UUID.randomUUID(), reported, report)
+        cases.hold(case.id, case.version, CaseHolder(by, moderator), T0)
+        cases.addComment(CaseComment(UUID.randomUUID(), case.id, "Asked them", by, T0))
+        val whisper =
+            ChatLine(UUID.randomUUID(), "lobby-1", reporter, "", "p${reported.toString().take(SUFFIX)}", "Hi", T0)
+        cases.addChat(cases.reportsWithoutChat(Instant.now()).single { it.caseId == case.id }, listOf(whisper), T0)
+
+        val (ofReported, ofReporter, ofModerator) =
+            listOf(reported, reporter, moderator).map { oauth.json(oauth.call("GET", "$PLAYERS/$it", owner)) }
+
+        ofReported.ids("cases") shouldBe listOf(case.id.toString())
+        ofReported.ids("reports").shouldBeEmpty()
+        ofReported.ids("chat") shouldBe listOf(whisper.id.toString())
+        ofReporter.ids("reports") shouldBe listOf(report.id.toString())
+        ofReporter.ids("cases").shouldBeEmpty()
+        (ofModerator["caseCommentsWritten"] as List<*>).map { (it as Map<*, *>)["text"] } shouldBe listOf("Asked them")
+
+        for (uuid in listOf(moderator, reporter)) {
+            oauth.call("POST", "$PLAYERS/$uuid/erasure", owner).statusCode() shouldBe NO_CONTENT
+            traces(uuid) shouldBe 0
+        }
+        val left = cases.find(case.id).shouldNotBeNull()
+        left.state shouldBe CaseState.OPEN
+        cases.reports(case.id).map { it.reporterUuid to it.reason } shouldBe listOf(null to "Insults")
+        cases.chat(case.id).shouldBeEmpty()
+        cases.comments(case.id).map { it.writtenBy.name } shouldBe listOf(null)
+
+        oauth.call("POST", "$PLAYERS/$reported/erasure", owner).statusCode() shouldBe NO_CONTENT
+        cases.find(case.id) shouldBe null
+        traces(reported) shouldBe 0
+    }
+
+    @Test
     fun `online players are not erased`() {
         val uuid = UUID.randomUUID()
         players.recordSeen(uuid, "online", T0, PlayerRank(uuid, DEFAULT_GROUP, null))
@@ -222,6 +270,8 @@ class PrivacyTest(
         val pseudonym = pseudonymizer.pseudonym(first.id.toString())
         audit.about(pseudonym).single().actor shouldBe Actor(ActorType.USER, pseudonym)
     }
+
+    private fun Map<*, *>.ids(what: String) = (this[what] as List<*>).map { (it as Map<*, *>)["id"] }
 
     private fun signIn(user: WebUser): OAuthHttp.Tokens {
         val verifier = "verifier-${UUID.randomUUID()}-${UUID.randomUUID()}"
@@ -290,6 +340,10 @@ class PrivacyTest(
                 "template_versions",
                 "punishments",
                 "player_notes",
+                "cases",
+                "case_reports",
+                "case_comments",
+                "case_chat",
             )
     }
 }
