@@ -3,6 +3,9 @@ package io.ogwars.cloud.node.core.command
 import io.ogwars.cloud.contracts.NodeErrors
 import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.contracts.events.v1.AdminOutcome
+import io.ogwars.cloud.contracts.events.v1.CaseInfo
+import io.ogwars.cloud.contracts.events.v1.CaseOutcome
+import io.ogwars.cloud.contracts.events.v1.CaseState
 import io.ogwars.cloud.contracts.events.v1.PunishmentKind
 import io.ogwars.cloud.contracts.events.v1.PunishmentKind.PUNISHMENT_KIND_BAN
 import io.ogwars.cloud.contracts.events.v1.PunishmentKind.PUNISHMENT_KIND_KICK
@@ -49,6 +52,7 @@ class ModerationCommandsTest {
             messages,
             PunishmentTexts(messages, StoredTexts(), network, clock),
             queries,
+            CaseCommands(messages, queries, session, { emptyList() }, { _, _ -> false }),
             session,
             { listOf(OnlinePlayer(UUID.randomUUID(), "Steve", null)) },
             clock,
@@ -205,8 +209,25 @@ class ModerationCommandsTest {
                 .addNotes(note.setModerator("Rita"))
                 .build()
 
+        val case = CaseInfo.newBuilder().addAllReasons(listOf("Spam", "Insults")).setReports(3)
+        case.setOpenedAt(now.toTimestamp())
+        queries.punishments["Rita"] =
+            GetPunishmentsResponse
+                .newBuilder()
+                .setPlayerName("Rita")
+                .addCases(case.setNumber(13).setState(CaseState.CASE_STATE_OPEN))
+                .addCases(case.setNumber(12).setState(CaseState.CASE_STATE_TAKEN).setModerator("Alex"))
+                .addCases(
+                    case
+                        .setNumber(11)
+                        .setState(CaseState.CASE_STATE_CLOSED)
+                        .setOutcome(CaseOutcome.CASE_OUTCOME_NOTHING_FOUND)
+                        .setReports(1),
+                ).build()
+
         run("history Steve")
         run("history Alex")
+        run("history Rita")
         run("history Nobody")
 
         moderator.replies shouldContainExactly
@@ -219,6 +240,11 @@ class ModerationCommandsTest {
                 "Alex was never punished.",
                 "Notes:",
                 "- 28.12.2026 18:00 Says it was the brother by Rita",
+                "Rita was never punished.",
+                "Cases:",
+                "- #13 28.12.2026 18:00 Spam, Insults (3 reports) (nobody works on it)",
+                "- #12 28.12.2026 18:00 Spam, Insults (3 reports) (Alex works on it)",
+                "- #11 28.12.2026 18:00 Spam, Insults (nothing found)",
                 "Nobody called 'Nobody' was ever here.",
             )
     }

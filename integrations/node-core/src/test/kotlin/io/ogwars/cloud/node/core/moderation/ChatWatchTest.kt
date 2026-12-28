@@ -29,7 +29,9 @@ class ChatWatchTest {
     private val network = NetworkState().apply { update(settings(1, "Insults")) }
     private val texts = PunishmentTexts(Messages.load(), StoredTexts(), network, clock)
     private val sent = mutableListOf<ChatLines>()
-    private val watch = ChatWatch(MuteGuard(permissions, network, texts, clock), network, clock) { sent += it }
+    private var connected = true
+    private val watch =
+        ChatWatch(MuteGuard(permissions, network, texts, clock), network, clock) { connected && sent.add(it) }
     private val steve = OnlinePlayer(UUID.randomUUID(), "Steve", "l-1")
     private val muted = OnlinePlayer(UUID.randomUUID(), "Alex", "l-1")
 
@@ -105,6 +107,31 @@ class ChatWatchTest {
         watch.flush()
 
         sent shouldBe emptyList()
+    }
+
+    @Test
+    fun `what nobody took waits a minute, the newest lines of a crowd`() {
+        connected = false
+        watch.said(steve, "Too long ago")
+        clock.advance(Duration.ofSeconds(50))
+        repeat(600) { watch.said(steve, "Line $it") }
+        watch.flush()
+        clock.advance(Duration.ofSeconds(20))
+        connected = true
+        watch.said(steve, "Back again")
+
+        written().map { it.text }.first() shouldBe "Line 101"
+        written().map { it.text }.last() shouldBe "Back again"
+        clock.advance(Duration.ofSeconds(1))
+        watch.flush()
+        sent.size shouldBe 1
+
+        connected = false
+        watch.said(steve, "Never told")
+        clock.advance(Duration.ofSeconds(61))
+        connected = true
+        watch.flush()
+        sent.size shouldBe 1
     }
 
     @Test

@@ -260,6 +260,11 @@ class ProxyRuntimeTest {
         platform.messages.map { it.first } shouldContainExactly listOf(admin)
         platform.actions.map { it.command } shouldContainExactly listOf("/ogcloud reports take 12")
 
+        // They did it themselves, so they have their own answer.
+        change.metadataBuilder.actorBuilder.playerUuid = admin.toString()
+        session.listener.caseChanged(change.build())
+        platform.messages.map { it.first } shouldContainExactly listOf(admin)
+
         // Who gets a case is told, however they set the messages.
         val assigned = CaseAssigned.newBuilder().setPlayerUuid(quiet.toString())
         session.listener.caseChanged(change.setAssigned(assigned).build())

@@ -81,8 +81,10 @@ class FakeQueries : NodeQueries {
 
     override fun punishmentTemplates(): CompletableFuture<List<PunishmentTemplate>> = lookup(templates.toList())
 
-    override fun punishments(playerName: String): CompletableFuture<GetPunishmentsResponse?> =
-        lookup(punishments[playerName])
+    override fun punishments(
+        playerName: String,
+        asking: UUID?,
+    ): CompletableFuture<GetPunishmentsResponse?> = lookup(punishments[playerName])
 
     override fun cases(moderator: UUID): CompletableFuture<ListCasesResponse> = lookup(cases)
 

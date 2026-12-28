@@ -4,10 +4,12 @@ import io.ogwars.cloud.contracts.PlayerNames
 import io.ogwars.cloud.contracts.events.v1.SaidLine
 import io.ogwars.cloud.contracts.node.v1.ChatLine
 import io.ogwars.cloud.contracts.node.v1.ChatLines
+import io.ogwars.cloud.contracts.toInstant
 import io.ogwars.cloud.contracts.toTimestamp
 import io.ogwars.cloud.node.core.runtime.OnlinePlayer
 import io.ogwars.cloud.node.core.state.NetworkState
 import java.time.Clock
+import java.time.Duration
 
 /**
  * What this proxy's players write, passed on once a second for the reports of the next minutes (D-0365). It is read on
@@ -18,9 +20,10 @@ class ChatWatch(
     private val mutes: MuteGuard,
     private val network: NetworkState,
     private val clock: Clock,
-    private val send: (ChatLines) -> Unit,
+    /** False when nobody takes it right now, as without a session. */
+    private val send: (ChatLines) -> Boolean,
 ) {
-    private val waiting = mutableListOf<ChatLine>()
+    private val waiting = ArrayDeque<ChatLine>()
 
     fun said(
         player: OnlinePlayer,
@@ -78,15 +81,20 @@ class ChatWatch(
         synchronized(waiting) {
             waiting += line
             if (waiting.size >= MOST_WAITING) flush()
+            if (waiting.size >= MOST_WAITING) waiting.removeFirst()
         }
     }
 
-    /** Passes on what was written since the last time; a report asks for it first, so the last line is in it. */
+    /**
+     * Passes on what was written since the last time; a report asks for it first, so the last line is in it. What nobody
+     * takes waits for the next time, but not for long: the platform holds a time that far back for a wrong clock.
+     */
     fun flush() {
         synchronized(waiting) {
+            val oldest = clock.instant().minus(LONGEST_WAIT)
+            waiting.removeAll { it.said.saidAt.toInstant() < oldest }
             if (waiting.isEmpty()) return
-            send(ChatLines.newBuilder().addAllLines(waiting).build())
-            waiting.clear()
+            if (send(ChatLines.newBuilder().addAllLines(waiting).build())) waiting.clear()
         }
     }
 
@@ -103,5 +111,6 @@ class ChatWatch(
 
         /** Stays well below the size of one message, however long the lines are. */
         const val MOST_WAITING = 500
+        val LONGEST_WAIT: Duration = Duration.ofMinutes(1)
     }
 }

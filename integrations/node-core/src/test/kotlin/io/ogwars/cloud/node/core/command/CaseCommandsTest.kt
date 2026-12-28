@@ -24,14 +24,22 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
 import org.junit.jupiter.api.Test
+import java.util.UUID
 
 class CaseCommandsTest {
     private val messages = Messages.load()
     private val queries = FakeQueries()
     private val session = FakeSession(mockk<SessionListener>())
-    private val rita = RecordingSender(PermissionNodes.MOD_REPORTS)
+    private val rita = RecordingSender(PermissionNodes.MOD_REPORTS, player = RITA)
+    private var mayPunish = true
     private val commands =
-        CaseCommands(messages, queries, session) { listOf(OnlinePlayer(checkNotNull(rita.player), "Rita", null)) }
+        CaseCommands(
+            messages,
+            queries,
+            session,
+            { listOf(OnlinePlayer(RITA, "Rita", null)) },
+            { player, node -> mayPunish && player == RITA && node == PermissionNodes.MOD_KICK },
+        )
     private val tree = CommandTree(messages, commands.subcommands, Message.INFO)
 
     private fun run(line: String) = tree.execute(rita, line.split(" "))
@@ -48,14 +56,20 @@ class CaseCommandsTest {
         .setPlayerName("Steve")
         .setState(state)
         .setModerator(moderator)
+        .setModeratorUuid(if (moderator == "Rita") RITA.toString() else "")
         .setOutcome(outcome)
         .addAllReasons(listOf("Cheating", "Insults").take(reports))
         .setReports(reports)
         .build()
 
     private fun outcome(change: AdminOutcome.Builder.() -> Unit): Pair<String?, List<Pair<String, String>>?> {
-        val outcome = AdminOutcome.newBuilder().setSubjectName("Steve").apply(change)
-        return commands.answer(outcome.build(), "rita").read()
+        val outcome =
+            AdminOutcome
+                .newBuilder()
+                .setPlayerUuid(RITA.toString())
+                .setSubjectName("Steve")
+                .apply(change)
+        return commands.answer(outcome.build()).read()
     }
 
     private fun news(change: CaseChanged.Builder.() -> Unit) =
@@ -193,12 +207,21 @@ class CaseCommandsTest {
             ("Alex reported Steve: Insults #12 (3 reports) (Rita works on it)" to emptyList())
         news { setFreed(CaseFreed.getDefaultInstance()) } shouldBe
             ("Nobody works on case #12 about Steve any more." to take)
-        news { setAssigned(CaseAssigned.getDefaultInstance()) } shouldBe
+        news { setAssigned(CaseAssigned.newBuilder().setPlayerUuid(RITA.toString())) } shouldBe
             ("Case #12 about Steve is yours now." to THEIRS)
         news {} shouldBe (null to null)
     }
 
+    @Test
+    fun `only who may punish is offered to`() {
+        mayPunish = false
+
+        outcome { setCase(case(12, moderator = "Rita")) }.second shouldBe THEIRS.drop(1)
+    }
+
     private companion object {
+        val RITA: UUID = UUID.randomUUID()
+
         /** What the moderator of case 12 can click. */
         val THEIRS =
             listOf(

@@ -16,6 +16,7 @@ import io.ogwars.cloud.node.core.text.ChatAction
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.text.RichText
+import java.util.UUID
 
 /** A line for one player, with what they can click in it. */
 data class ChatNote(
@@ -29,6 +30,7 @@ internal class CaseCommands(
     private val queries: NodeQueries,
     session: NodeSession,
     private val onlinePlayers: () -> List<OnlinePlayer>,
+    private val hasPermission: (UUID, String) -> Boolean,
 ) : GatewayCommands(messages, session) {
     private val number = Argument("case")
 
@@ -67,10 +69,7 @@ internal class CaseCommands(
                 return@answer
             }
             reply(call, Message.CASES_HEADER, "count" to found.casesCount + found.more)
-            val reader = nameOf(call)
-            found.casesList.forEach { case ->
-                call.sender.reply(line(case), actions(case, reader))
-            }
+            found.casesList.forEach { call.sender.reply(line(it), actions(it, call.player)) }
             if (found.more > 0) reply(call, Message.CASES_MORE, "count" to found.more)
         }
 
@@ -85,13 +84,31 @@ internal class CaseCommands(
         return said + counted(case.reports) + heldBy(case.moderator)
     }
 
+    /** Why somebody was reported and what became of it, for their history. */
+    fun history(
+        case: CaseInfo,
+        date: String,
+    ): RichText {
+        val state =
+            when (case.state) {
+                CaseState.CASE_STATE_CLOSED -> messages.text(Message.CASE_ENDED, "outcome" to outcome(case))
+                CaseState.CASE_STATE_TAKEN -> heldBy(case.moderator)
+                else -> messages.text(Message.CASE_WAITS)
+            }
+        val reasons = case.reasonsList.joinToString(", ")
+        val said =
+            messages.prefixed(Message.HISTORY_CASE, "id" to case.number, "date" to date, "reasons" to reasons)
+        return said + counted(case.reports) + state
+    }
+
+    private fun outcome(case: CaseInfo): RichText? =
+        Outcome.entries.firstOrNull { it.proto == case.outcome }?.let { messages.text(it.text) }
+
     private fun counted(reports: Int) =
         if (reports > 1) messages.text(Message.CASE_REPORTS, "count" to reports) else RichText.plain("")
 
     private fun heldBy(moderator: String) =
         if (moderator.isEmpty()) RichText.plain("") else messages.text(Message.CASE_HELD, "moderator" to moderator)
-
-    private fun nameOf(call: Invocation) = onlinePlayers().firstOrNull { it.uuid == call.player }?.name
 
     private fun change(
         call: Invocation,
@@ -126,10 +143,7 @@ internal class CaseCommands(
     }
 
     /** What became of a report, or of what a moderator did with a case; null when the outcome is about something else. */
-    fun answer(
-        outcome: AdminOutcome,
-        reader: String?,
-    ): ChatNote? {
+    fun answer(outcome: AdminOutcome): ChatNote? {
         val about = "player" to outcome.subjectName
         return when (outcome.outcomeCase) {
             AdminOutcome.OutcomeCase.REPORTED -> {
@@ -144,7 +158,7 @@ internal class CaseCommands(
             }
 
             AdminOutcome.OutcomeCase.CASE -> {
-                ChatNote(changed(outcome.case), actions(outcome.case, reader))
+                ChatNote(changed(outcome.case), actions(outcome.case, UUID.fromString(outcome.playerUuid)))
             }
 
             AdminOutcome.OutcomeCase.REPORT_NOTICES -> {
@@ -166,8 +180,7 @@ internal class CaseCommands(
             }
 
             CaseState.CASE_STATE_CLOSED -> {
-                val outcome = Outcome.entries.firstOrNull { it.proto == case.outcome }?.let { messages.text(it.text) }
-                messages.prefixed(Message.CASE_CLOSED, *(said + ("outcome" to outcome)).toTypedArray())
+                messages.prefixed(Message.CASE_CLOSED, *(said + ("outcome" to outcome(case))).toTypedArray())
             }
 
             else -> {
@@ -197,7 +210,9 @@ internal class CaseCommands(
             }
 
             CaseChanged.NewsCase.ASSIGNED -> {
-                ChatNote(messages.prefixed(Message.CASE_ASSIGNED, *said), theirs(change.number, change.playerName))
+                val reader = UUID.fromString(change.assigned.playerUuid)
+                val theirs = theirs(change.number, change.playerName, reader)
+                ChatNote(messages.prefixed(Message.CASE_ASSIGNED, *said), theirs)
             }
 
             CaseChanged.NewsCase.NEWS_NOT_SET, null -> {
@@ -208,12 +223,12 @@ internal class CaseCommands(
 
     private fun actions(
         case: CaseInfo,
-        reader: String?,
+        reader: UUID?,
     ): List<ChatAction> =
         when {
             case.state == CaseState.CASE_STATE_OPEN -> listOf(take(case.number))
             case.state != CaseState.CASE_STATE_TAKEN -> emptyList()
-            case.moderator.equals(reader, ignoreCase = true) -> theirs(case.number, case.playerName)
+            reader != null && case.moderatorUuid == reader.toString() -> theirs(case.number, case.playerName, reader)
             else -> emptyList()
         }
 
@@ -223,11 +238,14 @@ internal class CaseCommands(
     private fun theirs(
         number: Long,
         player: String,
-    ) = listOf(
-        action(Message.CASE_ACTION_PUNISH, "${ModerationCommands.PUNISH} $player "),
+        reader: UUID,
+    ) = listOfNotNull(
+        action(Message.CASE_ACTION_PUNISH, "${ModerationCommands.PUNISH} $player ").takeIf { mayPunish(reader) },
         action(Message.CASE_ACTION_CLOSE, "$REPORTS $CLOSE $number "),
         action(Message.CASE_ACTION_RELEASE, "$REPORTS release $number"),
     )
+
+    private fun mayPunish(reader: UUID) = ModerationCommands.PUNISHING.any { hasPermission(reader, it) }
 
     /** One that ends in a space still needs something typed. */
     private fun action(

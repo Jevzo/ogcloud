@@ -133,10 +133,10 @@ class ProxyRuntime(
         val last: Instant,
     )
 
-    private val moderation =
-        ModerationCommands(messages, punishments, queries, session, platform::onlinePlayers, clock)
+    private val cases = CaseCommands(messages, queries, session, platform::onlinePlayers, platform::hasPermission)
 
-    private val cases = CaseCommands(messages, queries, session, platform::onlinePlayers)
+    private val moderation =
+        ModerationCommands(messages, punishments, queries, cases, session, platform::onlinePlayers, clock)
 
     /** What players write, for the adapter to tell (D-0365). */
     val chat =
@@ -544,12 +544,14 @@ class ProxyRuntime(
 
     private fun adminOutcome(outcome: AdminOutcome): CompletableFuture<DeliveryOutcome> {
         val player = UUID.fromString(outcome.playerUuid)
-        val name = platform.onlinePlayers().firstOrNull { it.uuid == player }?.name
-        val note = cases.answer(outcome, name) ?: ChatNote(moderation.answer(outcome))
+        val note = cases.answer(outcome) ?: ChatNote(moderation.answer(outcome))
         return tell(player, note.text, note.actions)
     }
 
-    /** The team reads of reports, but never whom they are about, nor who switched that off (D-0363). */
+    /**
+     * The team reads of reports, but never whom they are about, nor who switched that off (D-0363). Whoever caused it has
+     * their own answer.
+     */
     override fun caseChanged(change: CaseChanged) {
         val note = cases.news(change) ?: return
         val assigned = if (change.hasAssigned()) change.assigned.playerUuid else null
@@ -558,7 +560,7 @@ class ProxyRuntime(
             .filter { player ->
                 val uuid = player.uuid.toString()
                 val meant = if (assigned != null) uuid == assigned else showsReports(player.uuid)
-                meant && uuid != change.playerUuid
+                meant && uuid != change.playerUuid && uuid != change.metadata.actor.playerUuid
             }.forEach { platform.message(it.uuid, note.text, note.actions) }
     }
 

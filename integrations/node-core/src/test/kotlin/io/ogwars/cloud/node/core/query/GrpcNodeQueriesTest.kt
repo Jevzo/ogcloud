@@ -49,8 +49,9 @@ class GrpcNodeQueriesTest {
         queries.server("gone").join() shouldBe null
         queries.findPlayer(UUID.randomUUID()).join() shouldBe null
         queries.findPlayer("Jevzo").join()?.serverId shouldBe "s-1"
-        queries.punishments("Jevzo").join()?.playerName shouldBe "Jevzo"
-        queries.punishments("Nobody").join() shouldBe null
+        val asking = UUID.randomUUID()
+        queries.punishments("Jevzo", asking).join()?.playerName shouldBe "Jevzo asked by $asking"
+        queries.punishments("Nobody", asking = null).join() shouldBe null
     }
 
     @Test
@@ -94,7 +95,8 @@ class GrpcNodeQueriesTest {
                 responseObserver.onError(Status.NOT_FOUND.asRuntimeException())
                 return
             }
-            responseObserver.onNext(GetPunishmentsResponse.newBuilder().setPlayerName(request.playerName).build())
+            val asked = "${request.playerName} asked by ${request.actingPlayerUuid}"
+            responseObserver.onNext(GetPunishmentsResponse.newBuilder().setPlayerName(asked).build())
             responseObserver.onCompleted()
         }
 
