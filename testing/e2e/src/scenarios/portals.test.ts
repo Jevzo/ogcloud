@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
 import { groupCreate, groupDelete } from "@ogcloud/api-client";
 import { expectStatus } from "../api.ts";
 import {
@@ -15,6 +15,8 @@ import {
   roundPortal,
   showsNoPortal,
   showsPortal,
+  takeOver,
+  withEndPortal,
   withPainted,
 } from "../portals.ts";
 import { GROUPS, singleServer } from "../seed.ts";
@@ -68,16 +70,50 @@ function walkOn(player: Player, strip: Strip) {
   };
 }
 
+const CLOSED = /That server is in maintenance, so you stay here/;
+
+/** An admin on the group [from] who may make portals, until [t] ends. */
+async function painter(t: TestContext, from: string): Promise<Player> {
+  const { api, target } = context;
+  const version = from === GROUPS.legacy ? LEGACY_VERSION : STEADY_VERSION;
+  const admin = await join(target, playerName("gate"), version);
+  playersOf(t).push(admin);
+  await giveRank(t, api, admin.name, {
+    id: playerName("e2e"),
+    permissions: ADMIN,
+  });
+  await moveTo(api, admin.name, from);
+  return admin;
+}
+
+/** A group in maintenance, which takes nobody and runs no server, until [t] ends. */
+async function closedGroup(t: TestContext): Promise<string> {
+  const { api } = context;
+  const group = singleServer(
+    `closed-${playerName("")}`,
+    "paper-26.3",
+    "1536Mi",
+  );
+  const settings = { ...group.settings, maintenance: true };
+  expectStatus(
+    await groupCreate({ ...group, settings }, api),
+    201,
+    `Creating group ${group.id}`,
+  );
+  t.after(async () =>
+    expectStatus(
+      await groupDelete(group.id, api),
+      202,
+      `Deleting group ${group.id}`,
+    ),
+  );
+  return group.id;
+}
+
 for (const { name, from, to } of SERVERS) {
   test(`an admin on ${name} paints a round nether portal and a round end portal, which take them to another server`, async (t) => {
-    const { api, target } = context;
-    const version = from === GROUPS.legacy ? LEGACY_VERSION : STEADY_VERSION;
-    const admin = await join(target, playerName("gate"), version);
-    playersOf(t).push(admin);
-    await giveRank(t, api, admin.name, {
-      id: playerName("e2e"),
-      permissions: ADMIN,
-    });
+    const { api } = context;
+    const admin = await painter(t, from);
     for (const kind of ["nether", "end"] as const) {
       await moveTo(api, admin.name, from);
       const strip = await standOnStrip(api, admin, STRIP_LENGTH);
@@ -101,41 +137,38 @@ for (const { name, from, to } of SERVERS) {
       });
     }
   });
+
+  test(`one click on ${name} takes an end portal that stands in the world, which then leads nobody to the End`, async (t) => {
+    const { api } = context;
+    const closed = await closedGroup(t);
+    const admin = await painter(t, from);
+    const strip = await standOnStrip(api, admin, STRIP_LENGTH);
+    await withEndPortal(api, admin, strip, async (place) => {
+      await takeOver(admin, place);
+      const portal = { name: playerName("taken"), from, to: closed };
+      await withPainted(api, admin, portal, async (saved) => {
+        assert.deepEqual(saved.place, place);
+        const walk = walkOn(admin, strip);
+        const refusals = () =>
+          admin.messages.filter((text) => CLOSED.test(text)).length;
+        await eventually(`${admin.name} to be refused twice`, () =>
+          refusals() > 1 ? true : undefined,
+        );
+        assert.ok(await walk.end(), `${admin.name} got past the closed portal`);
+        assert.doesNotMatch(admin.bot.game.dimension, /end/);
+        assert.equal(await groupOf(api, admin.name), from);
+      });
+    });
+  });
 }
 
 test("a portal shows to everybody, and puts back in front of it whom the other group takes nobody of", async (t) => {
   const { api, target } = context;
   const from = GROUPS.fabric;
-  const closed = singleServer(
-    `closed-${playerName("")}`,
-    "paper-26.3",
-    "1536Mi",
-  );
-  expectStatus(
-    await groupCreate(
-      { ...closed, settings: { ...closed.settings, maintenance: true } },
-      api,
-    ),
-    201,
-    `Creating group ${closed.id}`,
-  );
-  t.after(async () =>
-    expectStatus(
-      await groupDelete(closed.id, api),
-      202,
-      `Deleting group ${closed.id}`,
-    ),
-  );
-  const players = playersOf(t);
-  const admin = await join(target, playerName("gate"));
-  players.push(admin);
-  await giveRank(t, api, admin.name, {
-    id: playerName("e2e"),
-    permissions: ADMIN,
-  });
-  await moveTo(api, admin.name, from);
+  const closed = await closedGroup(t);
+  const admin = await painter(t, from);
   const visitor = await join(target, playerName("visit"));
-  players.push(visitor);
+  playersOf(t).push(visitor);
   await moveTo(api, visitor.name, from);
   visitor.bot.chat("/ogcloud portal wand nether");
   await message(visitor, /You may not do that/);
@@ -158,7 +191,7 @@ test("a portal shows to everybody, and puts back in front of it whom the other g
     showsNoPortal(visitor, place),
     "a drawing shows to nobody but its painter",
   );
-  const portal = { name: playerName("closed"), from, to: closed.id };
+  const portal = { name: playerName("closed"), from, to: closed };
   await withPainted(api, admin, portal, async () => {
     await eventually(`${visitor.name} to see the portal`, () =>
       showsPortal(visitor, place) ? true : undefined,
@@ -168,7 +201,7 @@ test("a portal shows to everybody, and puts back in front of it whom the other g
       putBack ??= visitor.bot.entity.position.x;
     });
     const walk = walkOn(visitor, strip);
-    await message(visitor, /That server is in maintenance, so you stay here/);
+    await message(visitor, CLOSED);
     assert.ok(await walk.end(), `${visitor.name} got past the closed portal`);
     assert.ok(
       putBack !== undefined &&

@@ -7,8 +7,9 @@ import {
   portalList,
 } from "@ogcloud/api-client";
 import { expectStatus } from "./api.ts";
-import type { Player } from "./bots.ts";
+import { message, type Player } from "./bots.ts";
 import { OVERWORLD, type Strip } from "./npcs.ts";
+import { runBeside } from "./suite.ts";
 import { eventually } from "./wait.ts";
 
 /** The two kinds as `/ogcloud portal wand` takes them. */
@@ -37,6 +38,39 @@ export function roundPortal(kind: Kind, strip: Strip): PortalPlaceView {
     z: Math.floor(strip.z) - ON_THE_WAY,
     rows: ROUND,
   };
+}
+
+// Wide enough that nobody on the strip's middle walks past it.
+const ROW = ["#", "#", "#", "#", "#"];
+
+/** Runs [body] while a row of Minecraft's own end portal lies across [strip], in [player]'s view. */
+export async function withEndPortal(
+  api: Call,
+  player: Player,
+  strip: Strip,
+  body: (place: PortalPlaceView) => Promise<void>,
+): Promise<void> {
+  const [x, y, z] = [
+    Math.floor(strip.x) + AHEAD,
+    strip.y,
+    Math.floor(strip.z) - ON_THE_WAY,
+  ];
+  const place = { kind: "END", world: OVERWORLD, x, y, z, rows: ROW } as const;
+  const fill = (block: string) =>
+    runBeside(
+      api,
+      player.name,
+      `fill ${x} ${y} ${z} ${x} ${y} ${z + ROW.length - 1} ${block}`,
+    );
+  await fill("end_portal");
+  try {
+    await eventually(`${player.name} to see an end portal`, () =>
+      showsPortal(player, place) ? true : undefined,
+    );
+    await body(place);
+  } finally {
+    await fill("air");
+  }
 }
 
 function blocksOf({ kind, x, y, z, rows }: PortalPlaceView): Block[] {
@@ -103,23 +137,41 @@ async function click(
   await sleep(RELEASE_MS);
 }
 
+async function takeWand({ bot, name }: Player, kind: Kind): Promise<void> {
+  bot.chat(`/ogcloud portal wand ${kind}`);
+  await eventually(
+    `${name} to hold the wand`,
+    () => (bot.heldItem?.name === WAND ? true : undefined),
+    WAND_MS,
+  );
+}
+
+/** Takes the end portal at [place], which stands in the world, onto the wand with one click. */
+export async function takeOver(
+  player: Player,
+  place: PortalPlaceView,
+): Promise<void> {
+  // The rank that allows it reaches the server a moment later; until then it refuses.
+  await eventually(`${player.name} to start a portal`, async () => {
+    await takeWand(player, "end");
+    await message(player, /Paint with the blaze rod/, WAND_MS);
+    return true;
+  });
+  await click(player, { ...place, z: place.z + ON_THE_WAY });
+}
+
 /** Paints the portal of [place] block by block, with one too many that a left click takes out again. */
 export async function paint(
   player: Player,
   kind: Kind,
   place: PortalPlaceView,
 ): Promise<void> {
-  const { bot, name } = player;
+  const { name } = player;
   // The first click fixes the plane, so it has to meet the ground.
   const first = { x: place.x, y: place.y, z: place.z + ON_THE_WAY };
   // The rank that allows it reaches the server a moment later; until then it refuses.
   await eventually(`${name} to paint the first block of a portal`, async () => {
-    bot.chat(`/ogcloud portal wand ${kind}`);
-    await eventually(
-      `${name} to hold the wand`,
-      () => (bot.heldItem?.name === WAND ? true : undefined),
-      WAND_MS,
-    );
+    await takeWand(player, kind);
     await click(player, first, { height: 0 });
     return showsAt(player, first) ? true : undefined;
   });
