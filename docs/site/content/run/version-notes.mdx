@@ -8,6 +8,9 @@ Read from your release upwards. What is new in each release is in the
 
 ## From 2.0.0-alpha.14 or older
 
+Upgrade to 2.0.0-alpha.15 first, and to a later release from there. Later ones take away a database column that 2.0.0-alpha.14
+still reads at every login until its last pod is gone.
+
 - The network's version name is gone from the dashboard and the API, since Minecraft showed it nowhere. Scripts can leave
   `versionName` out. The one for maintenance stays.
 - What admins do in game stands under Activity from the upgrade on; whom they move, once their proxy is replaced.
