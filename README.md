@@ -154,6 +154,8 @@ server.getLiveChannels().subscribe("party", message -> handle(message.payload())
 - [ ] Bedrock with a real device and Xbox sign-in
 
 **Coming next**
+- [ ] Nether and end portals that take players to another group, and `/hub`
+- [ ] Moderation: reports, mutes, kicks and bans, and a chat filter
 - [ ] **2.0**, which replaces 1.x on `main` and brings the SDK to Maven Central
 
 **Later**
@@ -191,5 +193,8 @@ mise run gen             # regenerate code from contracts/
 OgCloud is licensed under the [OgCloud License v1.1](LICENSE): run your own servers and network with it and earn from
 your players, but do not sell OgCloud or offer it as a hosting service. The SDK, the public APIs and the generated clients
 are under [MIT](LICENSE-MIT).
+
+Whatever OgCloud hands out names the software of others in it, with the licences: every image in `/licenses`, the desktop app
+in its `licenses` folder, the websites and the dashboard at `/third-party.txt`.
 
 OgCloud is not affiliated with Mojang or Microsoft.
