@@ -7,6 +7,7 @@ import io.ogwars.cloud.api.jobs.JobView
 import io.ogwars.cloud.api.jobs.toView
 import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.Requires
+import io.ogwars.cloud.api.web.Uploads
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.group.GroupId
@@ -45,6 +46,7 @@ data class ModrinthImportRequest(
 class PackImports(
     private val groups: GroupStore,
     private val uploads: Uploads,
+    private val properties: TemplateProperties,
     private val jobs: JobManagement,
     private val ids: IdGenerator,
 ) {
@@ -73,7 +75,7 @@ class PackImports(
     ): Job {
         requireLoader(groupId)
         val id = ids.next()
-        uploads.store(PackKeys.of(id), type, body, declaredLength)
+        uploads.store(PackKeys.of(id), type, body, declaredLength, properties)
         val job = jobs.create(actor, JobKinds.TEMPLATE_IMPORT, payload(groupId, format), id)
         return jobs.announce(actor, job)
     }

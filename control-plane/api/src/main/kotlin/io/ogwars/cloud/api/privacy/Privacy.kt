@@ -11,6 +11,7 @@ import io.ogwars.cloud.api.auth.users.UserView
 import io.ogwars.cloud.api.auth.users.toView
 import io.ogwars.cloud.api.cases.CaseChatLineView
 import io.ogwars.cloud.api.cases.CaseCommentView
+import io.ogwars.cloud.api.cases.CaseFiles
 import io.ogwars.cloud.api.cases.CaseReportView
 import io.ogwars.cloud.api.cases.CaseView
 import io.ogwars.cloud.api.cases.toView
@@ -25,6 +26,7 @@ import io.ogwars.cloud.api.punishments.PunishmentView
 import io.ogwars.cloud.api.punishments.toView
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.audit.ActorType
+import io.ogwars.cloud.domain.moderation.CaseFile
 import io.ogwars.cloud.domain.moderation.CaseFilter
 import io.ogwars.cloud.domain.privacy.Pseudonymizer
 import io.ogwars.cloud.domain.punishment.PunishmentFilter
@@ -91,6 +93,7 @@ class Privacy(
     private val punishments: PunishmentStore,
     private val notes: PlayerNoteStore,
     private val cases: CaseStore,
+    private val files: CaseFiles,
     private val users: WebUserStore,
     private val audit: AuditLogStore,
     private val pseudonyms: PseudonymStore,
@@ -165,6 +168,7 @@ class Privacy(
         if (sessions.get(uuid) != null) throw ConflictException("Player $uuid is online; erase them once they leave")
         val pseudonym = pseudonymizer.pseudonym(uuid.toString())
         val names = setOfNotNull(players.find(uuid)?.name)
+        val pictures = files.about(uuid).map(CaseFile::objectKey)
         val stored =
             transactions.execute {
                 // First, since it waits for whoever punishes them right now, which has to be found next.
@@ -175,6 +179,7 @@ class Privacy(
                     if (it) recordErasure(actor, "POST $PRIVACY$PLAYER$ERASURE", uuid.toString(), pseudonym)
                 }
             }
+        if (stored == true) files.discard(pictures)
         // Last, since the controller writes it from the database; also when an attempt before got no further.
         readModels.delete(ReadModelKind.PLAYER_PROFILE, uuid.toString())
         if (stored != true) throw NoSuchElementException("Nothing is stored about player $uuid")

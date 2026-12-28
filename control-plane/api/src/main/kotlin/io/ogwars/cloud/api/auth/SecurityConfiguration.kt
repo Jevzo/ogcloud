@@ -169,6 +169,7 @@ class SecurityConfiguration {
                 it.requestMatchers(HttpMethod.GET, "$API_PATHS/v1/events").permitAll()
                 // Neither does a browser that downloads by itself (D-0331).
                 it.requestMatchers(HttpMethod.GET, "$API_PATHS/v1/template-downloads").permitAll()
+                it.requestMatchers(HttpMethod.GET, "$API_PATHS/v1/case-files/*").permitAll()
                 it.anyRequest().authenticated()
             }.oauth2ResourceServer { it.jwt { jwt -> jwt.jwtAuthenticationConverter(tokens) } }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }

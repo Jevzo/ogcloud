@@ -436,6 +436,7 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
 
         valkey.sync().pttl(ValkeyKeys.oneTime(OneTimeKind.SSE_TICKET, "hash-1")) shouldBeInRange
             1L..Duration.ofSeconds(30).toMillis()
+        repeat(2) { store.read(OneTimeKind.SSE_TICKET, "hash-1") shouldBe "user:1" }
         store.take(OneTimeKind.SSE_TICKET, "hash-1") shouldBe "user:1"
         store.take(OneTimeKind.SSE_TICKET, "hash-1") shouldBe null
     }

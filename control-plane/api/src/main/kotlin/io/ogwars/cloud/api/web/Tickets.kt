@@ -15,8 +15,8 @@ data class Ticket(
 )
 
 /**
- * Single-use tickets for what a browser opens by itself, without an API call's headers: the event stream (D-0105) and
- * downloads (D-0331). Valkey keeps only their hashes.
+ * Tickets for what a browser opens by itself, without an API call's headers: the event stream (D-0105) and downloads
+ * (D-0331), which work once, and a case's files (D-0363). Valkey keeps only their hashes.
  */
 @Component
 class Tickets(
@@ -27,10 +27,11 @@ class Tickets(
     fun issue(
         kind: OneTimeKind,
         value: String,
+        lifetime: Duration = LIFETIME,
     ): Ticket {
         val ticket = secrets.next()
-        store.put(kind, sha256Hex(ticket), value, LIFETIME)
-        return Ticket(ticket, clock.instant().plus(LIFETIME))
+        store.put(kind, sha256Hex(ticket), value, lifetime)
+        return Ticket(ticket, clock.instant().plus(lifetime))
     }
 
     /** What the ticket was issued with, or null once used or expired. */
@@ -38,6 +39,12 @@ class Tickets(
         kind: OneTimeKind,
         ticket: String,
     ): String? = store.take(kind, sha256Hex(ticket))
+
+    /** As [redeem], for a ticket that goes on working until it expires. */
+    fun read(
+        kind: OneTimeKind,
+        ticket: String,
+    ): String? = store.read(kind, sha256Hex(ticket))
 
     private companion object {
         val LIFETIME: Duration = Duration.ofSeconds(30)

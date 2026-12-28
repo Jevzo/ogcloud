@@ -313,7 +313,7 @@ interface RateLimiter {
     )
 }
 
-/** Values that can be redeemed once before they expire; ids never hold the secrets themselves. */
+/** Values that expire and can mostly be redeemed once; ids never hold the secrets themselves. */
 interface OneTimeStore {
     fun put(
         kind: OneTimeKind,
@@ -324,6 +324,12 @@ interface OneTimeStore {
 
     /** Returns and deletes the value, atomically; null if it was taken or expired. */
     fun take(
+        kind: OneTimeKind,
+        id: String,
+    ): String?
+
+    /** Returns the value and leaves it, for what is asked for in pieces. */
+    fun read(
         kind: OneTimeKind,
         id: String,
     ): String?

@@ -54,6 +54,19 @@ class S3ObjectStoreTest {
     }
 
     @Test
+    fun `a part of an object can be read, up to its last byte`() {
+        store.upload("case-files/1/2", "0123456789".byteInputStream())
+
+        listOf(
+            0L..0L,
+            2L..5L,
+            9L..9L,
+            0L..9L,
+        ).map { download("case-files/1/2", it).toByteArray().decodeToString() } shouldBe
+            listOf("0", "2345", "9", "0123456789")
+    }
+
+    @Test
     fun `folders are named once, and many objects go at once`() {
         val parts = (1..40).map { "template-parts/smp/$it" }
         (parts + "template-parts/lobby/1" + "template-parts/smp-2/deeper/1").forEach {
@@ -174,10 +187,13 @@ class S3ObjectStoreTest {
         partSizeBytes = S3Settings.MIN_PART_SIZE,
     )
 
-    private fun download(key: String): List<Byte> =
+    private fun download(
+        key: String,
+        range: LongRange? = null,
+    ): List<Byte> =
         ByteArrayOutputStream()
             .also {
-                store.download(key, it)
+                store.download(key, it, range)
             }.toByteArray()
             .toList()
 

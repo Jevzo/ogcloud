@@ -22,6 +22,7 @@ private enum class Writing(
     PUNISHMENTS("punishments", "reason", own = "step is null"),
     NOTES("player_notes", "text"),
     COMMENTS("case_comments", "text"),
+    FILE_NAMES("case_files", "name"),
     CHAT("case_chat", "text"),
 }
 
@@ -66,6 +67,7 @@ class JdbcPseudonymStore(
                 moderator("punishments", "lifted_by", actor, replacement) +
                 moderator("player_notes", "written_by", actor, replacement) +
                 moderator("case_comments", "written_by", actor, replacement) +
+                moderator("case_files", "added_by", actor, replacement) +
                 freeCases(actor, identifier) +
                 moderator("cases", "closed_by", actor, replacement)
         }

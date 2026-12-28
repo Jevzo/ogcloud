@@ -8,10 +8,13 @@ import type {
   AlertEvent,
   AssignCaseRequest,
   AssigneeView,
+  CaseAddFileParams,
   CaseCommentView,
   CaseCounts,
   CaseDetailsView,
   CaseEvent,
+  CaseFileGetParams,
+  CaseFileView,
   CaseListParams,
   CaseView,
   ChangePasswordRequest,
@@ -3860,6 +3863,90 @@ export const caseJoin = async (id: string, options?: Parameters<typeof request>[
 
 
 
+export type caseAddFileResponse201 = {
+  data: CaseFileView
+  status: 201
+}
+
+export type caseAddFileResponseSuccess = (caseAddFileResponse201) & {
+  headers: Headers;
+};
+;
+
+export type caseAddFileResponse = (caseAddFileResponseSuccess)
+
+export const getCaseAddFileUrl = (id: string,
+    params: CaseAddFileParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/cases/${id}/files?${stringifiedParams}` : `/api/v1/cases/${id}/files`
+}
+
+/**
+ * The body is the file itself: PNG, JPEG, WebP, MP4 or WebM, whatever its name says.
+ * @summary Add a picture or a video to a case
+ */
+export const caseAddFile = async (id: string,
+    params: CaseAddFileParams,
+    caseAddFileBody?: Blob, options?: Parameters<typeof request>[1]): Promise<caseAddFileResponse> => {
+
+  return request<caseAddFileResponse>(getCaseAddFileUrl(id,params),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/octet-stream' }, options?.headers),
+    body: caseAddFileBody
+  }
+);}
+
+
+
+export type caseFileTicketResponse200 = {
+  data: Ticket
+  status: 200
+}
+
+export type caseFileTicketResponseSuccess = (caseFileTicketResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseFileTicketResponse = (caseFileTicketResponseSuccess)
+
+export const getCaseFileTicketUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/files/view-ticket`
+}
+
+/**
+ * It opens each of them at `/api/v1/case-files/{id}`, for an hour.
+ * @summary Get a ticket for a case's files
+ */
+export const caseFileTicket = async (id: string, options?: Parameters<typeof request>[1]): Promise<caseFileTicketResponse> => {
+
+  return request<caseFileTicketResponse>(getCaseFileTicketUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
 export type caseCommentResponse201 = {
   data: CaseCommentView
   status: 201
@@ -5136,7 +5223,7 @@ export const getCaseGetUrl = (id: string,) => {
 }
 
 /**
- * @summary Get a case with its reports, chat and comments
+ * @summary Get a case with its reports, chat, comments and files
  */
 export const caseGet = async (id: string, options?: Parameters<typeof request>[1]): Promise<caseGetResponse> => {
 
@@ -5172,7 +5259,7 @@ export const getCaseDeleteUrl = (id: string,) => {
 }
 
 /**
- * Its reports, chat and comments go with it; what the player got for it stays.
+ * Its reports, chat, comments and files go with it; what the player got for it stays.
  * @summary Delete a case
  */
 export const caseDelete = async (id: string, options?: Parameters<typeof request>[1]): Promise<caseDeleteResponse> => {
@@ -5251,6 +5338,52 @@ export const getCaseCountsUrl = () => {
 export const caseCounts = async ( options?: Parameters<typeof request>[1]): Promise<caseCountsResponse> => {
 
   return request<caseCountsResponse>(getCaseCountsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type caseFileGetResponse200 = {
+  data: Blob
+  status: 200
+}
+
+export type caseFileGetResponseSuccess = (caseFileGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseFileGetResponse = (caseFileGetResponseSuccess)
+
+export const getCaseFileGetUrl = (id: string,
+    params: CaseFileGetParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/case-files/${id}?${stringifiedParams}` : `/api/v1/case-files/${id}`
+}
+
+/**
+ * The answer is the picture or the video itself, or the part a `Range` header asks for.
+ * @summary Look at a file of a case with a ticket
+ */
+export const caseFileGet = async (id: string,
+    params: CaseFileGetParams, options?: Parameters<typeof request>[1]): Promise<caseFileGetResponse> => {
+
+  return request<caseFileGetResponse>(getCaseFileGetUrl(id,params),
   {
     ...options,
     method: 'GET'
@@ -5438,6 +5571,44 @@ export const templateDelete = async (groupId: string,
     versionId: string, options?: Parameters<typeof request>[1]): Promise<templateDeleteResponse> => {
 
   return request<templateDeleteResponse>(getTemplateDeleteUrl(groupId,versionId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type caseDeleteFileResponse204 = {
+  data: void
+  status: 204
+}
+
+export type caseDeleteFileResponseSuccess = (caseDeleteFileResponse204) & {
+  headers: Headers;
+};
+;
+
+export type caseDeleteFileResponse = (caseDeleteFileResponseSuccess)
+
+export const getCaseDeleteFileUrl = (id: string,
+    file: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/files/${file}`
+}
+
+/**
+ * @summary Delete a file of a case
+ */
+export const caseDeleteFile = async (id: string,
+    file: string, options?: Parameters<typeof request>[1]): Promise<caseDeleteFileResponse> => {
+
+  return request<caseDeleteFileResponse>(getCaseDeleteFileUrl(id,file),
   {
     ...options,
     method: 'DELETE'
