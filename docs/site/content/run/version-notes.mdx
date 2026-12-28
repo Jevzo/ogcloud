@@ -6,6 +6,13 @@ description: What a release changes that you have to know or do something about.
 Read from your release upwards. What is new in each release is in the
 [changelog](https://github.com/Jevzo/ogcloud/blob/v2/CHANGELOG.md).
 
+## From 2.0.0-alpha.16 or older
+
+- Every player has `/hub` now, with `/leave` and `/l` as other names. The proxy answers them, so a plugin's own commands of these names
+  on a game server no longer run. Give those another name.
+- [Portals](/dashboard/portals/) can take players to another group. Portals in your worlds stay as they are. Roles of your own and
+  OAuth clients see and change them only once you give them the two permissions.
+
 ## From 2.0.0-alpha.14 or older
 
 Upgrade to 2.0.0-alpha.15 first, and to a later release from there. Later ones take away a database column that 2.0.0-alpha.14

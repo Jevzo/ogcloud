@@ -83,6 +83,26 @@ Need `ogcloud.admin.npc`, and act on the group of the server you are on. `<npc>`
 
 The strategies are `balanced`, `least_filled`, `most_filled` and `round_robin`.
 
+## Portals
+
+Need `ogcloud.admin.portal`, and act on the group of the server you are on. [How to paint one](/dashboard/portals/)
+
+| Command | What it does |
+| --- | --- |
+| `/ogcloud portal wand <nether\|end>` | Gives you the wand and starts a new portal |
+| `/ogcloud portal create <name> <group> [strategy]` | Saves what you painted, as a portal to this group |
+| `/ogcloud portal edit [portal]` | Takes its blocks back onto the wand |
+| `/ogcloud portal save` | Saves the blocks you changed |
+| `/ogcloud portal cancel` | Throws away what you painted since |
+| `/ogcloud portal list` | All portals of this group |
+| `/ogcloud portal info [portal]` | One of them |
+| `/ogcloud portal target <portal> <group> [strategy]` | Changes where it leads |
+| `/ogcloud portal rename <portal> <name>` | Changes its name |
+| `/ogcloud portal teleport <portal>` | Moves you in front of it |
+| `/ogcloud portal delete [portal]` | Removes it |
+
+Where the portal may be left out, the one you look at is meant.
+
 ## Permissions
 
 Beside those above:

@@ -47,6 +47,8 @@ Questions, ideas or trouble with an install? Come to the [Discord](https://disco
   one.
 - Ranks with prefixes, gradients, permissions and an end date, shown in chat, tablist and nametags.
 - NPCs that send players to a group, with live player counts, set up in the dashboard or in game.
+- Nether and end portals of any shape that take players to a group, painted in game block by block. `/hub` brings
+  everybody back.
 - Maintenance for the whole network or a single group.
 
 **Running it**
