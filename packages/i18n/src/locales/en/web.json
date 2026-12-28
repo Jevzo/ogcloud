@@ -413,6 +413,10 @@
       "PUNISHED": "punished by {{name}}",
       "TAKEN": "{{name}} works on it"
     },
+    "join": {
+      "action": "Join player",
+      "done": "You are on your way to {{name}}, and players do not see you. /ogcloud vanish shows you again."
+    },
     "never": "Never reported.",
     "noMatch": "No case matches",
     "noMatchDescription": "Names match from their start; try fewer letters or another state.",

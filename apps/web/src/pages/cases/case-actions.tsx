@@ -5,6 +5,7 @@ import {
   useCaseAssignees,
   useCaseClose,
   useCaseDelete,
+  useCaseJoin,
   useCaseRelease,
   useCaseTake,
 } from "@ogcloud/api-client/react";
@@ -18,7 +19,13 @@ import {
   useToast,
 } from "@ogcloud/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, Hand, Undo2, UserRoundPen } from "lucide-react";
+import {
+  CircleCheck,
+  Hand,
+  Undo2,
+  UserRoundPen,
+  UserRoundSearch,
+} from "lucide-react";
 import { type ReactNode, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeleteRecord } from "../../delete-action.tsx";
@@ -46,11 +53,14 @@ interface CaseActions {
   take: (view: CaseView) => CaseAction | undefined;
   /** Closing one's own case. */
   close: (view: CaseView) => CaseAction | undefined;
+  /** Bringing one's own Minecraft account to the player, unseen. */
+  join: (view: CaseView) => CaseAction | undefined;
   /** What is done less often: giving it back or on, taking it from somebody, deleting it. */
   others: (view: CaseView) => MenuItem[][];
   /** Asks what came of the case, with an answer to begin with. */
   askToClose: (view: CaseView, outcome?: CaseOutcome) => void;
   taking: boolean;
+  joining: boolean;
   dialogs: ReactNode;
 }
 
@@ -63,9 +73,11 @@ export function useCaseActions(onDeleted?: () => void): CaseActions {
   const toast = useToast();
   const failed = useFailureToast();
   const reread = useRereadCases();
+  const me = useMe();
   const canWrite = useCan("moderation:write");
   const overrules = useCan("moderation:configure");
   const take = useCaseTake({ mutation: { onSettled: reread } });
+  const join = useCaseJoin();
   const release = useCaseRelease({ mutation: { onSettled: reread } });
   const remove = useCaseDelete();
   const pending = usePendingAction<
@@ -91,6 +103,14 @@ export function useCaseActions(onDeleted?: () => void): CaseActions {
       {
         onSuccess: () =>
           toast({ message: t("cases.take.done", { name: caseName(view) }) }),
+        onError: failed,
+      },
+    );
+  const joinThem = ({ id, playerName: name }: CaseView) =>
+    join.mutate(
+      { id },
+      {
+        onSuccess: () => toast({ message: t("cases.join.done", { name }) }),
         onError: failed,
       },
     );
@@ -159,9 +179,18 @@ export function useCaseActions(onDeleted?: () => void): CaseActions {
             onSelect: () => askToClose(view),
           }
         : undefined,
+    join: (view) =>
+      canWrite && view.state !== "CLOSED" && me.linkedPlayerUuid != null
+        ? {
+            label: t("cases.join.action"),
+            icon: UserRoundSearch,
+            onSelect: () => joinThem(view),
+          }
+        : undefined,
     others,
     askToClose,
     taking: take.isPending,
+    joining: join.isPending,
     dialogs: (
       <>
         {target === undefined ? null : (
