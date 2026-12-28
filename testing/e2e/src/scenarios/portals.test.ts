@@ -46,7 +46,9 @@ const SERVERS = [
   { name: "Fabric", from: GROUPS.fabric, to: GROUPS.neoforge },
   { name: "NeoForge", from: GROUPS.neoforge, to: GROUPS.folia },
 ] as const;
-// How far in front of a portal somebody may be put back: a step or two, more when their packets came late.
+// A portal's surface is in the middle of its block, so whoever stands this far into the block does not touch it yet.
+const BEFORE_IT = 0.075;
+// How far in front of it somebody may be put back: a step or two, more when their packets came late.
 const BACK_WITHIN = 4;
 
 /** Has [player] walk towards the far end of [strip], through whatever stands on it, until the walk is ended. */
@@ -205,7 +207,7 @@ test("a portal shows to everybody, and puts back in front of it whom the other g
     assert.ok(await walk.end(), `${visitor.name} got past the closed portal`);
     assert.ok(
       putBack !== undefined &&
-        putBack < place.x &&
+        putBack < place.x + BEFORE_IT &&
         putBack > place.x - BACK_WITHIN,
       `${visitor.name} was put back to ${putBack}, the portal is at ${place.x}`,
     );
