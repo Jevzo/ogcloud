@@ -6,10 +6,12 @@
  */
 import type { AuditEntryView } from './auditEntryView.ts';
 import type { PlayerView } from './playerView.ts';
+import type { PunishmentView } from './punishmentView.ts';
 
 export interface PlayerExport {
   player: PlayerView;
   /** @nullable */
   linkedUserId?: string | null;
+  punishments: PunishmentView[];
   auditEntries: AuditEntryView[];
 }

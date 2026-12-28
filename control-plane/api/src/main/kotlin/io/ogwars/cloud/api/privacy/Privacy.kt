@@ -14,12 +14,16 @@ import io.ogwars.cloud.api.live.PlayerView
 import io.ogwars.cloud.api.live.toView
 import io.ogwars.cloud.api.logs.AuditEntryView
 import io.ogwars.cloud.api.logs.toView
+import io.ogwars.cloud.api.punishments.PunishmentView
+import io.ogwars.cloud.api.punishments.toView
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.privacy.Pseudonymizer
+import io.ogwars.cloud.domain.punishment.PunishmentFilter
 import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.PseudonymStore
+import io.ogwars.cloud.domain.store.PunishmentStore
 import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.store.ReadModelStore
 import io.ogwars.cloud.domain.store.SessionStore
@@ -27,12 +31,14 @@ import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.WebUser
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
-import java.time.Instant
+import java.time.Clock
 import java.util.UUID
 
 data class PlayerExport(
     val player: PlayerView,
     val linkedUserId: UUID?,
+    /** Every mute, kick and ban they got, the newest first. */
+    val punishments: List<PunishmentView>,
     val auditEntries: List<AuditEntryView>,
 )
 
@@ -52,6 +58,7 @@ data class UserExport(
 class Privacy(
     private val players: PlayerStore,
     private val sessions: SessionStore,
+    private val punishments: PunishmentStore,
     private val users: WebUserStore,
     private val audit: AuditLogStore,
     private val pseudonyms: PseudonymStore,
@@ -64,6 +71,7 @@ class Privacy(
     private val pseudonymizer: Pseudonymizer,
     private val trail: AuditTrail,
     private val transactions: TransactionTemplate,
+    private val clock: Clock,
 ) {
     fun exportPlayer(
         actor: Actor,
@@ -74,13 +82,24 @@ class Privacy(
             PlayerExport(
                 player.toView(sessions.get(uuid)?.value),
                 users.findByLinkedPlayer(uuid)?.value?.id,
+                punishmentsOf(uuid),
                 audit.about(uuid.toString(), setOf(player.name)).map { it.toView() },
             )
         trail.record(actor, "GET $PRIVACY$PLAYER", TARGET_TYPE, uuid.toString())
         return export
     }
 
-    /** Refused while the player is online, since the next heartbeat would store them again. */
+    private fun punishmentsOf(uuid: UUID): List<PunishmentView> {
+        val now = clock.instant()
+        return punishments
+            .list(PunishmentFilter(playerUuid = uuid), now, before = null, limit = Int.MAX_VALUE)
+            .map { it.toView(now) }
+    }
+
+    /**
+     * Refused while the player is online, since the next heartbeat would store them again. A mute or ban that still runs
+     * outlives this, without their name, until it ends (D-0365).
+     */
     fun erasePlayer(
         actor: Actor,
         uuid: UUID,
@@ -90,7 +109,8 @@ class Privacy(
         val names = setOfNotNull(players.find(uuid)?.name)
         val stored =
             transactions.execute {
-                val deleted = players.delete(uuid)
+                val punished = punishments.erase(uuid, clock.instant())
+                val deleted = players.delete(uuid) || punished > 0
                 val pseudonymised = pseudonyms.pseudonymise(uuid.toString(), pseudonym, names)
                 (deleted || pseudonymised > 0).also {
                     if (it) recordErasure(actor, "POST $PRIVACY$PLAYER$ERASURE", uuid.toString(), pseudonym)

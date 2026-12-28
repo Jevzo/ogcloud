@@ -30,6 +30,7 @@ import type {
   CreateGroupRequest,
   CreateOAuthClientRequest,
   CreatePermissionGroupRequest,
+  CreatePunishmentTemplateRequest,
   CreateRoleRequest,
   CreateUserRequest,
   CurrentPasswordRequest,
@@ -39,6 +40,7 @@ import type {
   JobEvent,
   JobListParams,
   JobView,
+  LiftRequest,
   LoadHistoryView,
   LogAuditParams,
   LogScalingParams,
@@ -48,6 +50,7 @@ import type {
   MeView,
   MinecraftLinkConfirmation,
   MinecraftLinkRequest,
+  ModerationSettingsView,
   ModrinthImportRequest,
   NetworkSettingsView,
   NpcListParams,
@@ -61,6 +64,7 @@ import type {
   PageJobView,
   PageOnlinePlayerView,
   PagePlayerView,
+  PagePunishmentView,
   PageScalingLogView,
   PageUserView,
   PasskeyRename,
@@ -74,6 +78,10 @@ import type {
   PortalListParams,
   PortalView,
   PromoteRequest,
+  PunishRequest,
+  PunishmentListParams,
+  PunishmentTemplateView,
+  PunishmentView,
   RankView,
   RequestServerRequest,
   RequestedServer,
@@ -89,6 +97,7 @@ import type {
   SetRankRequest,
   SetupRequest,
   SetupStatus,
+  ShortenRequest,
   SignInRulesView,
   TemplateDownloadGetParams,
   TemplateVersionView,
@@ -98,13 +107,16 @@ import type {
   TotpCodeRequest,
   TotpEnrollment,
   TotpSetup,
+  TransferAllRequest,
   TransferRequest,
   UpdateGroupRequest,
+  UpdateModerationSettingsRequest,
   UpdateNetworkSettingsRequest,
   UpdateNpcRequest,
   UpdateOAuthClientRequest,
   UpdatePermissionGroupRequest,
   UpdatePortalRequest,
+  UpdatePunishmentTemplateRequest,
   UpdateRoleRequest,
   UpdateUserRequest,
   UserExport,
@@ -1351,6 +1363,408 @@ export const useRoleDelete = <TError = unknown,
         TContext
       > => {
       return useMutation(useRoleDeleteMutationOptions(options), queryClient);
+    }
+
+export type punishmentShortenResponse200 = {
+  data: PunishmentView
+  status: 200
+}
+
+export type punishmentShortenResponseSuccess = (punishmentShortenResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentShortenResponse = (punishmentShortenResponseSuccess)
+
+export const getPunishmentShortenUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/punishments/${id}/end`
+}
+
+/**
+ * To end it at once, lift it.
+ * @summary Shorten a punishment
+ */
+export const usePunishmentShortenHook = (): (id: string,
+    shortenRequest: ShortenRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentShortenResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string,
+    shortenRequest: ShortenRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentShortenUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(shortenRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentShortenMutationKey = () => ['punishmentShorten'] as const;
+
+export const usePunishmentShortenMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentShortenHook>>>, TError,PunishmentShortenMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentShortenHook>>>, TError,PunishmentShortenMutationVariables, TContext> => {
+
+const mutationKey = getPunishmentShortenMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const punishmentShorten =  usePunishmentShortenHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentShortenHook>>>, PunishmentShortenMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  punishmentShorten(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PunishmentShortenMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentShortenHook>>>>
+    export type PunishmentShortenMutationBody = ShortenRequest
+    export type PunishmentShortenMutationError = unknown
+    export type PunishmentShortenMutationVariables = {id: string;data: ShortenRequest}
+
+    /**
+ * To end it at once, lift it.
+ * @summary Shorten a punishment
+ */
+export const usePunishmentShorten = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentShortenHook>>>, TError,PunishmentShortenMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof usePunishmentShortenHook>>>,
+        TError,
+        PunishmentShortenMutationVariables,
+        TContext
+      > => {
+      return useMutation(usePunishmentShortenMutationOptions(options), queryClient);
+    }
+
+export type punishmentTemplateGetResponse200 = {
+  data: PunishmentTemplateView
+  status: 200
+}
+
+export type punishmentTemplateGetResponseSuccess = (punishmentTemplateGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentTemplateGetResponse = (punishmentTemplateGetResponseSuccess)
+
+export const getPunishmentTemplateGetUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/punishment-templates/${id}`
+}
+
+/**
+ * @summary Get a punishment template
+ */
+export const usePunishmentTemplateGetHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentTemplateGetResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentTemplateGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentTemplateGetQueryKey = (id: string,) => {
+    const queryKey = [
+    `/api/v1/punishment-templates/${id}`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, unknown>;
+    }
+
+
+export const usePunishmentTemplateGetQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPunishmentTemplateGetQueryKey(id);
+
+  const punishmentTemplateGet =  usePunishmentTemplateGetHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>> = ({ signal }) => punishmentTemplateGet(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError> }
+}
+
+export type PunishmentTemplateGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>>
+export type PunishmentTemplateGetQueryError = unknown
+
+
+/** @summary Get a punishment template */
+export function usePunishmentTemplateGet<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError = unknown>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError> }
+/** @summary Get a punishment template */
+export function usePunishmentTemplateGet<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError> }
+/** @summary Get a punishment template */
+export function usePunishmentTemplateGet<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError> }
+/** @summary Get a punishment template */
+export function usePunishmentTemplateGet<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError> } {
+
+  const queryOptions = usePunishmentTemplateGetQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateGetHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type punishmentTemplateUpdateResponse200 = {
+  data: PunishmentTemplateView
+  status: 200
+}
+
+export type punishmentTemplateUpdateResponseSuccess = (punishmentTemplateUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentTemplateUpdateResponse = (punishmentTemplateUpdateResponseSuccess)
+
+export const getPunishmentTemplateUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/punishment-templates/${id}`
+}
+
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a punishment template
+ */
+export const usePunishmentTemplateUpdateHook = (): (id: string,
+    updatePunishmentTemplateRequest: UpdatePunishmentTemplateRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentTemplateUpdateResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string,
+    updatePunishmentTemplateRequest: UpdatePunishmentTemplateRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentTemplateUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updatePunishmentTemplateRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentTemplateUpdateMutationKey = () => ['punishmentTemplateUpdate'] as const;
+
+export const usePunishmentTemplateUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateUpdateHook>>>, TError,PunishmentTemplateUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateUpdateHook>>>, TError,PunishmentTemplateUpdateMutationVariables, TContext> => {
+
+const mutationKey = getPunishmentTemplateUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const punishmentTemplateUpdate =  usePunishmentTemplateUpdateHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateUpdateHook>>>, PunishmentTemplateUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  punishmentTemplateUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PunishmentTemplateUpdateMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateUpdateHook>>>>
+    export type PunishmentTemplateUpdateMutationBody = UpdatePunishmentTemplateRequest
+    export type PunishmentTemplateUpdateMutationError = unknown
+    export type PunishmentTemplateUpdateMutationVariables = {id: string;data: UpdatePunishmentTemplateRequest}
+
+    /**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a punishment template
+ */
+export const usePunishmentTemplateUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateUpdateHook>>>, TError,PunishmentTemplateUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateUpdateHook>>>,
+        TError,
+        PunishmentTemplateUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(usePunishmentTemplateUpdateMutationOptions(options), queryClient);
+    }
+
+export type punishmentTemplateDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type punishmentTemplateDeleteResponseSuccess = (punishmentTemplateDeleteResponse204) & {
+  headers: Headers;
+};
+;
+
+export type punishmentTemplateDeleteResponse = (punishmentTemplateDeleteResponseSuccess)
+
+export const getPunishmentTemplateDeleteUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/punishment-templates/${id}`
+}
+
+/**
+ * What it was used for stays, with the text of its kind.
+ * @summary Delete a punishment template
+ */
+export const usePunishmentTemplateDeleteHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentTemplateDeleteResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentTemplateDeleteUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentTemplateDeleteMutationKey = () => ['punishmentTemplateDelete'] as const;
+
+export const usePunishmentTemplateDeleteMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateDeleteHook>>>, TError,PunishmentTemplateDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateDeleteHook>>>, TError,PunishmentTemplateDeleteMutationVariables, TContext> => {
+
+const mutationKey = getPunishmentTemplateDeleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const punishmentTemplateDelete =  usePunishmentTemplateDeleteHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateDeleteHook>>>, PunishmentTemplateDeleteMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  punishmentTemplateDelete(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PunishmentTemplateDeleteMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateDeleteHook>>>>
+
+    export type PunishmentTemplateDeleteMutationError = unknown
+    export type PunishmentTemplateDeleteMutationVariables = {id: string}
+
+    /**
+ * What it was used for stays, with the text of its kind.
+ * @summary Delete a punishment template
+ */
+export const usePunishmentTemplateDelete = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateDeleteHook>>>, TError,PunishmentTemplateDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateDeleteHook>>>,
+        TError,
+        PunishmentTemplateDeleteMutationVariables,
+        TContext
+      > => {
+      return useMutation(usePunishmentTemplateDeleteMutationOptions(options), queryClient);
     }
 
 export type portalGetResponse200 = {
@@ -2840,6 +3254,218 @@ export const useNetworkSetMaintenance = <TError = unknown,
         TContext
       > => {
       return useMutation(useNetworkSetMaintenanceMutationOptions(options), queryClient);
+    }
+
+export type moderationSettingGetResponse200 = {
+  data: ModerationSettingsView
+  status: 200
+}
+
+export type moderationSettingGetResponseSuccess = (moderationSettingGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type moderationSettingGetResponse = (moderationSettingGetResponseSuccess)
+
+export const getModerationSettingGetUrl = () => {
+
+
+
+
+  return `/api/v1/moderation-settings`
+}
+
+/**
+ * @summary Get the moderation settings
+ */
+export const useModerationSettingGetHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<moderationSettingGetResponse> => {
+
+      const customFetcher = useApiRequest();
+      return ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getModerationSettingGetUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getModerationSettingGetQueryKey = () => {
+    const queryKey = [
+    `/api/v1/moderation-settings`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, unknown>;
+    }
+
+
+export const useModerationSettingGetQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getModerationSettingGetQueryKey();
+
+  const moderationSettingGet =  useModerationSettingGetHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>> = ({ signal }) => moderationSettingGet({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError> }
+}
+
+export type ModerationSettingGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>>
+export type ModerationSettingGetQueryError = unknown
+
+
+/** @summary Get the moderation settings */
+export function useModerationSettingGet<TData = Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError> }
+/** @summary Get the moderation settings */
+export function useModerationSettingGet<TData = Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError> }
+/** @summary Get the moderation settings */
+export function useModerationSettingGet<TData = Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError> }
+/** @summary Get the moderation settings */
+export function useModerationSettingGet<TData = Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError> } {
+
+  const queryOptions = useModerationSettingGetQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useModerationSettingGetHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type moderationSettingUpdateResponse200 = {
+  data: ModerationSettingsView
+  status: 200
+}
+
+export type moderationSettingUpdateResponseSuccess = (moderationSettingUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type moderationSettingUpdateResponse = (moderationSettingUpdateResponseSuccess)
+
+export const getModerationSettingUpdateUrl = () => {
+
+
+
+
+  return `/api/v1/moderation-settings`
+}
+
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change the moderation settings
+ */
+export const useModerationSettingUpdateHook = (): (updateModerationSettingsRequest: UpdateModerationSettingsRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<moderationSettingUpdateResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (updateModerationSettingsRequest: UpdateModerationSettingsRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getModerationSettingUpdateUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateModerationSettingsRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getModerationSettingUpdateMutationKey = () => ['moderationSettingUpdate'] as const;
+
+export const useModerationSettingUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useModerationSettingUpdateHook>>>, TError,ModerationSettingUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useModerationSettingUpdateHook>>>, TError,ModerationSettingUpdateMutationVariables, TContext> => {
+
+const mutationKey = getModerationSettingUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const moderationSettingUpdate =  useModerationSettingUpdateHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useModerationSettingUpdateHook>>>, ModerationSettingUpdateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  moderationSettingUpdate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ModerationSettingUpdateMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useModerationSettingUpdateHook>>>>
+    export type ModerationSettingUpdateMutationBody = UpdateModerationSettingsRequest
+    export type ModerationSettingUpdateMutationError = unknown
+    export type ModerationSettingUpdateMutationVariables = {data: UpdateModerationSettingsRequest}
+
+    /**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change the moderation settings
+ */
+export const useModerationSettingUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useModerationSettingUpdateHook>>>, TError,ModerationSettingUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useModerationSettingUpdateHook>>>,
+        TError,
+        ModerationSettingUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(useModerationSettingUpdateMutationOptions(options), queryClient);
     }
 
 export type meChangePasswordResponse204 = {
@@ -4374,18 +5000,18 @@ export const getServerTransferAllUrl = (id: string,) => {
  * @summary Move or kick everybody on a server
  */
 export const useServerTransferAllHook = (): (id: string,
-    transferRequest: TransferRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<serverTransferAllResponse> => {
+    transferAllRequest: TransferAllRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<serverTransferAllResponse> => {
 
       const customFetcher = useApiRequest();
       return (id: string,
-    transferRequest: TransferRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+    transferAllRequest: TransferAllRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
 
         return customFetcher(getServerTransferAllUrl(id),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(transferRequest)
+    body: JSON.stringify(transferAllRequest)
   }
 );
       }
@@ -4425,9 +5051,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type ServerTransferAllMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useServerTransferAllHook>>>>
-    export type ServerTransferAllMutationBody = TransferRequest
+    export type ServerTransferAllMutationBody = TransferAllRequest
     export type ServerTransferAllMutationError = unknown
-    export type ServerTransferAllMutationVariables = {id: string;data: TransferRequest}
+    export type ServerTransferAllMutationVariables = {id: string;data: TransferAllRequest}
 
     /** @summary Move or kick everybody on a server */
 export const useServerTransferAll = <TError = unknown,
@@ -5019,6 +5645,214 @@ export const useRoleCreate = <TError = unknown,
       return useMutation(useRoleCreateMutationOptions(options), queryClient);
     }
 
+export type punishmentTemplateListResponse200 = {
+  data: PunishmentTemplateView[]
+  status: 200
+}
+
+export type punishmentTemplateListResponseSuccess = (punishmentTemplateListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentTemplateListResponse = (punishmentTemplateListResponseSuccess)
+
+export const getPunishmentTemplateListUrl = () => {
+
+
+
+
+  return `/api/v1/punishment-templates`
+}
+
+/**
+ * @summary List the punishment templates
+ */
+export const usePunishmentTemplateListHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentTemplateListResponse> => {
+
+      const customFetcher = useApiRequest();
+      return ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentTemplateListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentTemplateListQueryKey = () => {
+    const queryKey = [
+    `/api/v1/punishment-templates`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, unknown>;
+    }
+
+
+export const usePunishmentTemplateListQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPunishmentTemplateListQueryKey();
+
+  const punishmentTemplateList =  usePunishmentTemplateListHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>> = ({ signal }) => punishmentTemplateList({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError> }
+}
+
+export type PunishmentTemplateListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>>
+export type PunishmentTemplateListQueryError = unknown
+
+
+/** @summary List the punishment templates */
+export function usePunishmentTemplateList<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError> }
+/** @summary List the punishment templates */
+export function usePunishmentTemplateList<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError> }
+/** @summary List the punishment templates */
+export function usePunishmentTemplateList<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError> }
+/** @summary List the punishment templates */
+export function usePunishmentTemplateList<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError> } {
+
+  const queryOptions = usePunishmentTemplateListQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateListHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type punishmentTemplateCreateResponse201 = {
+  data: PunishmentTemplateView
+  status: 201
+}
+
+export type punishmentTemplateCreateResponseSuccess = (punishmentTemplateCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type punishmentTemplateCreateResponse = (punishmentTemplateCreateResponseSuccess)
+
+export const getPunishmentTemplateCreateUrl = () => {
+
+
+
+
+  return `/api/v1/punishment-templates`
+}
+
+/**
+ * @summary Create a punishment template
+ */
+export const usePunishmentTemplateCreateHook = (): (createPunishmentTemplateRequest: CreatePunishmentTemplateRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentTemplateCreateResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (createPunishmentTemplateRequest: CreatePunishmentTemplateRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentTemplateCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createPunishmentTemplateRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentTemplateCreateMutationKey = () => ['punishmentTemplateCreate'] as const;
+
+export const usePunishmentTemplateCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateCreateHook>>>, TError,PunishmentTemplateCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateCreateHook>>>, TError,PunishmentTemplateCreateMutationVariables, TContext> => {
+
+const mutationKey = getPunishmentTemplateCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const punishmentTemplateCreate =  usePunishmentTemplateCreateHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateCreateHook>>>, PunishmentTemplateCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  punishmentTemplateCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PunishmentTemplateCreateMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateCreateHook>>>>
+    export type PunishmentTemplateCreateMutationBody = CreatePunishmentTemplateRequest
+    export type PunishmentTemplateCreateMutationError = unknown
+    export type PunishmentTemplateCreateMutationVariables = {data: CreatePunishmentTemplateRequest}
+
+    /** @summary Create a punishment template */
+export const usePunishmentTemplateCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateCreateHook>>>, TError,PunishmentTemplateCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof usePunishmentTemplateCreateHook>>>,
+        TError,
+        PunishmentTemplateCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(usePunishmentTemplateCreateMutationOptions(options), queryClient);
+    }
+
 export type privacyEraseUserResponse204 = {
   data: void
   status: 204
@@ -5226,7 +6060,7 @@ export const getPlayerTransferUrl = (uuid: string,) => {
 }
 
 /**
- * @summary Move or kick a player
+ * @summary Move a player
  */
 export const usePlayerTransferHook = (): (uuid: string,
     transferRequest: TransferRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<playerTransferResponse> => {
@@ -5284,7 +6118,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PlayerTransferMutationError = unknown
     export type PlayerTransferMutationVariables = {uuid: string;data: TransferRequest}
 
-    /** @summary Move or kick a player */
+    /** @summary Move a player */
 export const usePlayerTransfer = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePlayerTransferHook>>>, TError,PlayerTransferMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -5294,6 +6128,192 @@ export const usePlayerTransfer = <TError = unknown,
         TContext
       > => {
       return useMutation(usePlayerTransferMutationOptions(options), queryClient);
+    }
+
+export type punishmentCreateResponse201 = {
+  data: PunishmentView
+  status: 201
+}
+
+export type punishmentCreateResponseSuccess = (punishmentCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type punishmentCreateResponse = (punishmentCreateResponseSuccess)
+
+export const getPunishmentCreateUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/punishments`
+}
+
+/**
+ * It needs the permission for its kind. A reason of your own needs `punishments:custom` too, and a player whose rank protects them `punishments:override`. Only somebody online can be kicked.
+ * @summary Mute, kick or ban a player
+ */
+export const usePunishmentCreateHook = (): (uuid: string,
+    punishRequest: PunishRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentCreateResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (uuid: string,
+    punishRequest: PunishRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentCreateUrl(uuid),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(punishRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentCreateMutationKey = () => ['punishmentCreate'] as const;
+
+export const usePunishmentCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentCreateHook>>>, TError,PunishmentCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentCreateHook>>>, TError,PunishmentCreateMutationVariables, TContext> => {
+
+const mutationKey = getPunishmentCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const punishmentCreate =  usePunishmentCreateHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentCreateHook>>>, PunishmentCreateMutationVariables> = (props) => {
+          const {uuid,data} = props ?? {};
+
+          return  punishmentCreate(uuid,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PunishmentCreateMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentCreateHook>>>>
+    export type PunishmentCreateMutationBody = PunishRequest
+    export type PunishmentCreateMutationError = unknown
+    export type PunishmentCreateMutationVariables = {uuid: string;data: PunishRequest}
+
+    /**
+ * It needs the permission for its kind. A reason of your own needs `punishments:custom` too, and a player whose rank protects them `punishments:override`. Only somebody online can be kicked.
+ * @summary Mute, kick or ban a player
+ */
+export const usePunishmentCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentCreateHook>>>, TError,PunishmentCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof usePunishmentCreateHook>>>,
+        TError,
+        PunishmentCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(usePunishmentCreateMutationOptions(options), queryClient);
+    }
+
+export type punishmentLiftResponse204 = {
+  data: void
+  status: 204
+}
+
+export type punishmentLiftResponseSuccess = (punishmentLiftResponse204) & {
+  headers: Headers;
+};
+;
+
+export type punishmentLiftResponse = (punishmentLiftResponseSuccess)
+
+export const getPunishmentLiftUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/punishments/lift`
+}
+
+/**
+ * @summary End a player's mutes or bans
+ */
+export const usePunishmentLiftHook = (): (uuid: string,
+    liftRequest: LiftRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentLiftResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (uuid: string,
+    liftRequest: LiftRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentLiftUrl(uuid),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(liftRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentLiftMutationKey = () => ['punishmentLift'] as const;
+
+export const usePunishmentLiftMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentLiftHook>>>, TError,PunishmentLiftMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentLiftHook>>>, TError,PunishmentLiftMutationVariables, TContext> => {
+
+const mutationKey = getPunishmentLiftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const punishmentLift =  usePunishmentLiftHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentLiftHook>>>, PunishmentLiftMutationVariables> = (props) => {
+          const {uuid,data} = props ?? {};
+
+          return  punishmentLift(uuid,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PunishmentLiftMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentLiftHook>>>>
+    export type PunishmentLiftMutationBody = LiftRequest
+    export type PunishmentLiftMutationError = unknown
+    export type PunishmentLiftMutationVariables = {uuid: string;data: LiftRequest}
+
+    /** @summary End a player's mutes or bans */
+export const usePunishmentLift = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentLiftHook>>>, TError,PunishmentLiftMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof usePunishmentLiftHook>>>,
+        TError,
+        PunishmentLiftMutationVariables,
+        TContext
+      > => {
+      return useMutation(usePunishmentLiftMutationOptions(options), queryClient);
     }
 
 export type permissionGroupListResponse200 = {
@@ -8970,6 +9990,264 @@ export function useRolePermissions<TData = Awaited<ReturnType<ReturnType<typeof 
   const queryOptions = useRolePermissionsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useRolePermissionsHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type punishmentListResponse200 = {
+  data: PagePunishmentView
+  status: 200
+}
+
+export type punishmentListResponseSuccess = (punishmentListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentListResponse = (punishmentListResponseSuccess)
+
+export const getPunishmentListUrl = (params?: PunishmentListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/punishments?${stringifiedParams}` : `/api/v1/punishments`
+}
+
+/**
+ * The newest first.
+ * @summary List the punishments
+ */
+export const usePunishmentListHook = (): (params?: PunishmentListParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentListResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (params?: PunishmentListParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentListQueryKey = (params?: PunishmentListParams,) => {
+    const queryKey = [
+    `/api/v1/punishments`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, unknown>;
+    }
+
+
+export const usePunishmentListQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError = unknown>(params?: PunishmentListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPunishmentListQueryKey(params);
+
+  const punishmentList =  usePunishmentListHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>> = ({ signal }) => punishmentList(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError> }
+}
+
+export type PunishmentListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>>
+export type PunishmentListQueryError = unknown
+
+
+/**
+ * The newest first.
+ * @summary List the punishments
+ */
+export function usePunishmentList<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError = unknown>(
+ params: undefined |  PunishmentListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError> }
+/**
+ * The newest first.
+ * @summary List the punishments
+ */
+export function usePunishmentList<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError = unknown>(
+ params?: PunishmentListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError> }
+/**
+ * The newest first.
+ * @summary List the punishments
+ */
+export function usePunishmentList<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError = unknown>(
+ params?: PunishmentListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError> }
+/**
+ * The newest first.
+ * @summary List the punishments
+ */
+export function usePunishmentList<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError = unknown>(
+ params?: PunishmentListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError> } {
+
+  const queryOptions = usePunishmentListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentListHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type punishmentGetResponse200 = {
+  data: PunishmentView
+  status: 200
+}
+
+export type punishmentGetResponseSuccess = (punishmentGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentGetResponse = (punishmentGetResponseSuccess)
+
+export const getPunishmentGetUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/punishments/${id}`
+}
+
+/**
+ * @summary Get a punishment
+ */
+export const usePunishmentGetHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentGetResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentGetQueryKey = (id: string,) => {
+    const queryKey = [
+    `/api/v1/punishments/${id}`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, unknown>;
+    }
+
+
+export const usePunishmentGetQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPunishmentGetQueryKey(id);
+
+  const punishmentGet =  usePunishmentGetHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>> = ({ signal }) => punishmentGet(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError> }
+}
+
+export type PunishmentGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>>
+export type PunishmentGetQueryError = unknown
+
+
+/** @summary Get a punishment */
+export function usePunishmentGet<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError = unknown>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError> }
+/** @summary Get a punishment */
+export function usePunishmentGet<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError> }
+/** @summary Get a punishment */
+export function usePunishmentGet<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError> }
+/** @summary Get a punishment */
+export function usePunishmentGet<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError> } {
+
+  const queryOptions = usePunishmentGetQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentGetHook>>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

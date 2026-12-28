@@ -4,7 +4,7 @@ import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.Requires
-import io.ogwars.cloud.contracts.RankDurations
+import io.ogwars.cloud.contracts.TypedDurations
 import io.ogwars.cloud.domain.permission.PermissionGroup
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.permission.RankDisplay
@@ -178,7 +178,7 @@ class RankController(
         @PathVariable uuid: UUID,
         @RequestBody request: SetRankRequest,
     ): RankView {
-        val duration = RankDurations.parse(request.duration)
+        val duration = TypedDurations.parse(request.duration)
         val rank = groups.setRank(actors.current(), uuid, request.permissionGroupId, duration)
         notes.details(rank.auditDetails())
         return rank.toView()

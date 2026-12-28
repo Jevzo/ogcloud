@@ -1,5 +1,6 @@
 package io.ogwars.cloud.api.events
 
+import io.ogwars.cloud.contracts.events.v1.AdminOutcome
 import io.ogwars.cloud.contracts.events.v1.KillServer
 import io.ogwars.cloud.contracts.events.v1.LinkCodeIssued
 import io.ogwars.cloud.contracts.events.v1.NodeCommand
@@ -11,6 +12,7 @@ import io.ogwars.cloud.contracts.events.v1.TransferRequested
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.network.RoutingStrategy
+import io.ogwars.cloud.domain.punishment.Punishment
 import io.ogwars.cloud.livestate.toProto
 import io.ogwars.cloud.messaging.EventMetadataFactory
 import io.ogwars.cloud.messaging.EventPublisher
@@ -31,6 +33,11 @@ sealed interface TransferDestination {
 
     data class Kick(
         val message: String,
+    ) : TransferDestination
+
+    /** Out of the network too, for a kick that stands in the player's history (D-0364). */
+    data class Punished(
+        val punishment: Punishment,
     ) : TransferDestination
 }
 
@@ -95,6 +102,23 @@ class Commands(
             .build(),
     )
 
+    /** Tells an in-game admin what became of their request (D-0364). */
+    fun adminOutcome(
+        admin: UUID,
+        subjectName: String,
+        outcome: AdminOutcome.Builder.() -> Unit,
+    ) = publisher.publishAndWait(
+        KafkaTopics.ADMIN_OUTCOME,
+        admin.toString(),
+        AdminOutcome
+            .newBuilder()
+            .setMetadata(metadata.create(OUTCOMES))
+            .setPlayerUuid(admin.toString())
+            .setSubjectName(subjectName)
+            .apply(outcome)
+            .build(),
+    )
+
     /** Shows a web-account link code to the player in game (D-0106). */
     fun linkCode(
         actor: Actor,
@@ -155,5 +179,13 @@ class Commands(
             is TransferDestination.Kick -> {
                 setKickMessage(destination.message)
             }
+
+            is TransferDestination.Punished -> {
+                setPunishment(destination.punishment.toProto())
+            }
         }
+
+    private companion object {
+        val OUTCOMES = Actor.system("api")
+    }
 }

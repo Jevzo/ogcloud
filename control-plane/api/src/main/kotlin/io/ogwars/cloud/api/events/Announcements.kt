@@ -7,7 +7,6 @@ import io.ogwars.cloud.contracts.events.v1.JobRequested
 import io.ogwars.cloud.contracts.events.v1.PlayerRankChanged
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.GroupId
-import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.messaging.EventMetadataFactory
 import io.ogwars.cloud.messaging.EventPublisher
 import io.ogwars.cloud.messaging.KafkaTopics
@@ -53,16 +52,21 @@ class Announcements(
         deleted: Boolean = false,
     ) = configChanged(actor, id) { setPermissionGroup(entity(id, deleted)) }
 
-    fun playerRanks(
+    /** Their rank, mute or ban changed, which nodes hold in one profile. */
+    fun playerProfiles(
         actor: Actor,
-        ranks: List<PlayerRank>,
+        players: Collection<UUID>,
     ) = publish(
-        ranks.map { rank ->
-            configChange(actor, rank.playerUuid.toString()) {
-                setPlayerRank(PlayerRankChanged.newBuilder().setPlayerUuid(rank.playerUuid.toString()))
-            }
+        players.map(UUID::toString).map { uuid ->
+            configChange(actor, uuid) { setPlayerRank(PlayerRankChanged.newBuilder().setPlayerUuid(uuid)) }
         },
     )
+
+    fun punishmentTemplate(
+        actor: Actor,
+        id: UUID,
+        deleted: Boolean = false,
+    ) = configChanged(actor, id.toString()) { setPunishmentTemplate(entity(id.toString(), deleted)) }
 
     /** NPC and portal changes are keyed by group, so each group's servers see them in order. */
     fun npc(

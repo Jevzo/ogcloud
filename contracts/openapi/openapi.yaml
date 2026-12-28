@@ -191,6 +191,107 @@ paths:
       - accessToken:
         - roles:write
       x-owners-only: true
+  /api/v1/punishments/{id}/end:
+    put:
+      tags:
+      - Moderation
+      summary: Shorten a punishment
+      description: "To end it at once, lift it."
+      operationId: punishmentShorten
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShortenRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PunishmentView"
+      security:
+      - accessToken:
+        - punishments:lift
+  /api/v1/punishment-templates/{id}:
+    get:
+      tags:
+      - Moderation
+      summary: Get a punishment template
+      operationId: punishmentTemplateGet
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PunishmentTemplateView"
+      security:
+      - accessToken:
+        - moderation:read
+    put:
+      tags:
+      - Moderation
+      summary: Change a punishment template
+      description: "It replaces all settings: one that is left out counts as `null`."
+      operationId: punishmentTemplateUpdate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePunishmentTemplateRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PunishmentTemplateView"
+      security:
+      - accessToken:
+        - moderation:configure
+    delete:
+      tags:
+      - Moderation
+      summary: Delete a punishment template
+      description: "What it was used for stays, with the text of its kind."
+      operationId: punishmentTemplateDelete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      security:
+      - accessToken:
+        - moderation:configure
   /api/v1/portals/{id}:
     get:
       tags:
@@ -537,6 +638,44 @@ paths:
       security:
       - accessToken:
         - network:write
+  /api/v1/moderation-settings:
+    get:
+      tags:
+      - Moderation
+      summary: Get the moderation settings
+      operationId: moderationSettingGet
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ModerationSettingsView"
+      security:
+      - accessToken:
+        - moderation:read
+    put:
+      tags:
+      - Moderation
+      summary: Change the moderation settings
+      description: "It replaces all settings: one that is left out counts as `null`."
+      operationId: moderationSettingUpdate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateModerationSettingsRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ModerationSettingsView"
+      security:
+      - accessToken:
+        - moderation:configure
   /api/v1/me/password:
     put:
       tags:
@@ -912,7 +1051,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TransferRequest"
+              $ref: "#/components/schemas/TransferAllRequest"
         required: true
       responses:
         "202":
@@ -1048,6 +1187,45 @@ paths:
       - accessToken:
         - roles:write
       x-owners-only: true
+  /api/v1/punishment-templates:
+    get:
+      tags:
+      - Moderation
+      summary: List the punishment templates
+      operationId: punishmentTemplateList
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PunishmentTemplateView"
+      security:
+      - accessToken:
+        - moderation:read
+    post:
+      tags:
+      - Moderation
+      summary: Create a punishment template
+      operationId: punishmentTemplateCreate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePunishmentTemplateRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PunishmentTemplateView"
+      security:
+      - accessToken:
+        - moderation:configure
   /api/v1/privacy/users/{id}/erasure:
     post:
       tags:
@@ -1092,7 +1270,7 @@ paths:
     post:
       tags:
       - Players
-      summary: Move or kick a player
+      summary: Move a player
       operationId: playerTransfer
       parameters:
       - name: uuid
@@ -1113,6 +1291,67 @@ paths:
       security:
       - accessToken:
         - players:write
+  /api/v1/players/{uuid}/punishments:
+    post:
+      tags:
+      - Moderation
+      summary: "Mute, kick or ban a player"
+      description: "It needs the permission for its kind. A reason of your own needs\
+        \ `punishments:custom` too, and a player whose rank protects them `punishments:override`.\
+        \ Only somebody online can be kicked."
+      operationId: punishmentCreate
+      parameters:
+      - name: uuid
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PunishRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PunishmentView"
+      security:
+      - accessToken:
+        - punishments:mute
+      - accessToken:
+        - punishments:kick
+      - accessToken:
+        - punishments:ban
+  /api/v1/players/{uuid}/punishments/lift:
+    post:
+      tags:
+      - Moderation
+      summary: End a player's mutes or bans
+      operationId: punishmentLift
+      parameters:
+      - name: uuid
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiftRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+      security:
+      - accessToken:
+        - punishments:lift
   /api/v1/permission-groups:
     get:
       tags:
@@ -1869,6 +2108,80 @@ paths:
       security:
       - accessToken:
         - roles:read
+  /api/v1/punishments:
+    get:
+      tags:
+      - Moderation
+      summary: List the punishments
+      description: The newest first.
+      operationId: punishmentList
+      parameters:
+      - name: playerUuid
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - MUTE
+          - KICK
+          - BAN
+      - name: running
+        in: query
+        description: "`true` for those that still run, `false` for those that are\
+          \ over"
+        required: false
+        schema:
+          type: boolean
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PagePunishmentView"
+      security:
+      - accessToken:
+        - moderation:read
+  /api/v1/punishments/{id}:
+    get:
+      tags:
+      - Moderation
+      summary: Get a punishment
+      operationId: punishmentGet
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PunishmentView"
+      security:
+      - accessToken:
+        - moderation:read
   /api/v1/privacy/users/{id}:
     get:
       tags:
@@ -2527,6 +2840,153 @@ components:
       - name
       - permissions
       - version
+    ShortenRequest:
+      type: object
+      properties:
+        endsAt:
+          type: string
+          format: date-time
+      required:
+      - endsAt
+    ModeratorView:
+      type: object
+      properties:
+        actor:
+          type: string
+        name:
+          type:
+          - string
+          - "null"
+      required:
+      - actor
+    PunishmentView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+        playerUuid:
+          type: string
+          format: uuid
+        playerName:
+          type:
+          - string
+          - "null"
+        kind:
+          type: string
+          enum:
+          - MUTE
+          - KICK
+          - BAN
+        reason:
+          type: string
+        templateId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        step:
+          type:
+          - integer
+          - "null"
+          format: int32
+        issuedAt:
+          type: string
+          format: date-time
+        issuedBy:
+          $ref: "#/components/schemas/ModeratorView"
+        endsAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        liftedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        liftedBy:
+          oneOf:
+          - $ref: "#/components/schemas/ModeratorView"
+          - type: "null"
+        running:
+          type: boolean
+      required:
+      - id
+      - issuedAt
+      - issuedBy
+      - kind
+      - number
+      - playerUuid
+      - reason
+      - running
+    PunishmentStep:
+      type: object
+      properties:
+        durationSeconds:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: '`null` for one that never ends'
+          minimum: 1
+    PunishmentTemplateSettings:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+        kind:
+          type: string
+          enum:
+          - MUTE
+          - KICK
+          - BAN
+        message:
+          type:
+          - string
+          - "null"
+          description: An in-game text of its own; `null` shows the one of its kind
+        steps:
+          type: array
+          description: "How long it lasts the first time, the second and so on; the\
+            \ last one repeats. Empty for a kick"
+          items:
+            $ref: "#/components/schemas/PunishmentStep"
+      required:
+      - kind
+      - name
+      - steps
+    UpdatePunishmentTemplateRequest:
+      type: object
+      properties:
+        settings:
+          $ref: "#/components/schemas/PunishmentTemplateSettings"
+        version:
+          type: integer
+          format: int64
+      required:
+      - settings
+      - version
+    PunishmentTemplateView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        settings:
+          $ref: "#/components/schemas/PunishmentTemplateSettings"
+        version:
+          type: integer
+          format: int64
+      required:
+      - id
+      - settings
+      - version
     PortalSettings:
       type: object
       properties:
@@ -2893,7 +3353,21 @@ components:
           - "null"
           description: "A 64 x 64 PNG in base64, at most 17 KiB; null shows Minecraft's\
             \ default icon"
+        timeZone:
+          type: string
+          description: "The zone of dates that players read, by its IANA name"
+          examples:
+          - Europe/Vienna
+        dateFormat:
+          type: string
+          description: How dates look that players read
+          enum:
+          - YEAR_MONTH_DAY
+          - DAY_MONTH_YEAR_DOTS
+          - DAY_MONTH_YEAR_SLASHES
+          - MONTH_DAY_YEAR
       required:
+      - dateFormat
       - defaultGroupId
       - maintenance
       - maintenanceKickMessage
@@ -2906,6 +3380,7 @@ components:
       - tablistEnabled
       - tablistFooter
       - tablistHeader
+      - timeZone
     UpdateNetworkSettingsRequest:
       type: object
       properties:
@@ -2940,6 +3415,55 @@ components:
           type: boolean
       required:
       - enabled
+    ModerationSettingsFields:
+      type: object
+      properties:
+        muteMessage:
+          type: string
+          description: What a muted player reads whenever they try to write
+        kickMessage:
+          type: string
+        banMessage:
+          type: string
+          description: What a banned player reads when they join
+        permanentText:
+          type: string
+          description: Stands for the end of a punishment that never ends
+        mutedCommands:
+          type: array
+          description: "Commands a muted player cannot use, without their slash, beside\
+            \ those every server has for talking"
+          items:
+            type: string
+            pattern: "^[a-z0-9_.:-]{1,64}$"
+      required:
+      - banMessage
+      - kickMessage
+      - muteMessage
+      - mutedCommands
+      - permanentText
+    UpdateModerationSettingsRequest:
+      type: object
+      properties:
+        settings:
+          $ref: "#/components/schemas/ModerationSettingsFields"
+        version:
+          type: integer
+          format: int64
+      required:
+      - settings
+      - version
+    ModerationSettingsView:
+      type: object
+      properties:
+        settings:
+          $ref: "#/components/schemas/ModerationSettingsFields"
+        version:
+          type: integer
+          format: int64
+      required:
+      - settings
+      - version
     ChangePasswordRequest:
       type: object
       properties:
@@ -3204,6 +3728,10 @@ components:
           - TABLIST_FOOTER
           - MAINTENANCE_KICK_MESSAGE
           - KICK_MESSAGE
+          - MUTE_MESSAGE
+          - PUNISHMENT_KICK_MESSAGE
+          - BAN_MESSAGE
+          - PERMANENT_TEXT
           - NPC_TITLE
           - NPC_SUBTITLE
         values:
@@ -3340,7 +3868,7 @@ components:
           format: uuid
       required:
       - serverId
-    TransferRequest:
+    TransferAllRequest:
       type: object
       description: "Exactly one of `serverId`, `groupId` and `kickMessage`."
       examples:
@@ -3450,6 +3978,94 @@ components:
       - id
       - name
       - permissions
+    CreatePunishmentTemplateRequest:
+      type: object
+      properties:
+        settings:
+          $ref: "#/components/schemas/PunishmentTemplateSettings"
+      required:
+      - settings
+    TransferRequest:
+      type: object
+      description: Exactly one of `serverId` and `groupId`.
+      examples:
+      - groupId: lobby
+      properties:
+        serverId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        groupId:
+          type:
+          - string
+          - "null"
+        routingStrategy:
+          type:
+          - string
+          - "null"
+          description: How a server of the group is picked; the network's own way
+            when it is left out
+          enum:
+          - LEAST_FILLED
+          - MOST_FILLED
+          - BALANCED
+          - ROUND_ROBIN
+    CustomPunishment:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - MUTE
+          - KICK
+          - BAN
+        reason:
+          type: string
+          description: What the player reads
+          maxLength: 200
+          minLength: 1
+        durationSeconds:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: "`null` or left out for one that never ends, and for a kick"
+          minimum: 1
+      required:
+      - kind
+      - reason
+    PunishRequest:
+      type: object
+      description: Exactly one of `templateId` and `custom`.
+      examples:
+      - custom:
+          kind: BAN
+          reason: Cheating
+          durationSeconds: 604800
+      properties:
+        templateId:
+          type:
+          - string
+          - "null"
+          format: uuid
+          description: "It knows the reason, and the length from how often the player\
+            \ had it before"
+        custom:
+          oneOf:
+          - $ref: "#/components/schemas/CustomPunishment"
+          - type: "null"
+    LiftRequest:
+      type: object
+      properties:
+        kind:
+          type: string
+          description: Every running one of this kind ends
+          enum:
+          - MUTE
+          - BAN
+      required:
+      - kind
     CreatePermissionGroupRequest:
       type: object
       properties:
@@ -3876,6 +4492,19 @@ components:
       - platform
       - role
       - version
+    PagePunishmentView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PunishmentView"
+        nextCursor:
+          type:
+          - string
+          - "null"
+      required:
+      - items
     ActiveLogin:
       type: object
       properties:
@@ -3972,6 +4601,10 @@ components:
           - string
           - "null"
           format: uuid
+        punishments:
+          type: array
+          items:
+            $ref: "#/components/schemas/PunishmentView"
         auditEntries:
           type: array
           items:
@@ -3979,6 +4612,7 @@ components:
       required:
       - auditEntries
       - player
+      - punishments
     PlayerView:
       type: object
       properties:
@@ -4427,6 +5061,14 @@ components:
             groups:write: ""
             players:read: ""
             players:write: ""
+            moderation:read: ""
+            moderation:configure: ""
+            punishments:mute: ""
+            punishments:kick: ""
+            punishments:ban: ""
+            punishments:custom: ""
+            punishments:lift: ""
+            punishments:override: ""
             network:read: ""
             network:write: ""
             permissions:read: ""
