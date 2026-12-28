@@ -1,14 +1,12 @@
 package io.ogwars.cloud.bukkit
 
-import io.ogwars.cloud.node.core.command.prefixed
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.portal.BlockLook
 import io.ogwars.cloud.portal.PortalBlocks
 import io.ogwars.cloud.portal.PortalHub
 import io.ogwars.cloud.portal.PortalWands
-import io.ogwars.cloud.portal.Stroke
-import io.ogwars.cloud.text.PortalShape
+import io.ogwars.cloud.portal.reply
 import io.ogwars.cloud.text.toLegacy
 import org.bukkit.Material
 import org.bukkit.Server
@@ -71,17 +69,9 @@ class PortalClicks(
             val eye = player.eyeLocation.toPosition()
             wands
                 .clicked(player.uniqueId, player, eye, rightClick, blocks.look(player.world))
-                ?.let(::why)
+                ?.reply(messages)
                 ?.let { line.send(player, it) }
         }
         hub.clicked(player.uniqueId)
     }
-
-    private fun why(stroke: Stroke) =
-        when (stroke) {
-            Stroke.Blocked -> messages.prefixed(Message.PORTAL_DRAWING_BLOCKED)
-            Stroke.OutOfReach -> messages.prefixed(Message.PORTAL_DRAWING_OUT_OF_REACH)
-            Stroke.TooLarge -> messages.prefixed(Message.PORTAL_DRAWING_TOO_LARGE, "blocks" to PortalShape.MAX_SIDE)
-            is Stroke.Changed -> null
-        }
 }

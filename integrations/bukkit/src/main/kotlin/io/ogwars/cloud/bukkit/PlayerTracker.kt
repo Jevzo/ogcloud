@@ -32,6 +32,12 @@ interface PlayerFollower {
         at: Position,
     )
 
+    /** Back to life [at] a place they did not walk to. */
+    fun respawned(
+        player: Player,
+        at: Position,
+    ) = moved(player, at)
+
     fun left(player: UUID)
 }
 
@@ -61,7 +67,17 @@ class PortalFollower(
     override fun moved(
         player: Player,
         at: Position,
-    ) = hub.moved(PortalViewer(player.uniqueId, at, stands(player), player))
+    ) = hub.moved(viewer(player, at))
+
+    override fun respawned(
+        player: Player,
+        at: Position,
+    ) = hub.respawned(viewer(player, at))
+
+    private fun viewer(
+        player: Player,
+        at: Position,
+    ) = PortalViewer(player.uniqueId, at, stands(player), player)
 
     // As the client says it, which only decides where the player is put back to.
     private fun stands(body: Entity) = body.isOnGround
@@ -100,7 +116,8 @@ class PlayerTracker(
     fun onWorldChange(event: PlayerChangedWorldEvent) = show(event.player, event.player.location)
 
     @EventHandler(priority = EventPriority.MONITOR)
-    fun onRespawn(event: PlayerRespawnEvent) = show(event.player, event.respawnLocation)
+    fun onRespawn(event: PlayerRespawnEvent) =
+        tell(event.player, event.respawnLocation) { player, at -> respawned(player, at) }
 
     @EventHandler(priority = EventPriority.MONITOR)
     fun onQuit(event: PlayerQuitEvent) {
@@ -111,10 +128,16 @@ class PlayerTracker(
     private fun show(
         player: Player,
         at: Location,
+    ) = tell(player, at) { who, where -> moved(who, where) }
+
+    private fun tell(
+        player: Player,
+        at: Location,
+        what: PlayerFollower.(Player, Position) -> Unit,
     ) {
         val position = at.toPosition()
         seen[player.uniqueId] = position
-        followers.forEach { it.moved(player, position) }
+        followers.forEach { it.what(player, position) }
     }
 }
 

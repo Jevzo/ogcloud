@@ -1,8 +1,11 @@
 package io.ogwars.cloud.vanilla
 
 import io.ogwars.cloud.vanilla.forwarding.HandshakeGate
+import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.InteractionHand
+import net.minecraft.world.level.Level
 
 /** What the mixins call into: everything OgCloud does on Minecraft's own classes, whichever loader runs them. */
 interface VanillaHooks {
@@ -28,6 +31,24 @@ interface VanillaHooks {
         entityId: Int,
         rightClick: Boolean,
     )
+
+    /** A right click with what is in [hand]; true when it painted a portal, so nothing else may come of it (D-0361). */
+    fun used(
+        player: ServerPlayer,
+        hand: InteractionHand,
+    ): Boolean
+
+    /** A left click on a block; true when it took a portal's block out. */
+    fun struck(player: ServerPlayer): Boolean
+
+    /** A swing of the arm, which alone tells of a left click in the air. */
+    fun swung(player: ServerPlayer)
+
+    /** Whether the portal block [at] belongs to one of OgCloud's portals, so it does nothing by itself. */
+    fun movesPlayers(
+        level: Level,
+        at: BlockPos,
+    ): Boolean
 
     /** Shows a player's chat line in their rank's format; false leaves it to vanilla. */
     fun chat(

@@ -225,6 +225,27 @@ class PortalHubTest {
     }
 
     @Test
+    fun `whoever comes back to life past a portal did not walk there, and sees everything anew`() {
+        val painted = gate(z = 20, kind = PortalKind.END).surface()
+        steps(at(7.0))
+        hub.drafts(
+            steve,
+            object : PortalDraft {
+                override val replaces = null
+                override val surface = painted
+            },
+        )
+        blocks.sent.clear()
+
+        hub.respawned(PortalViewer(steve, at(14.0), true, "steve"))
+
+        transfers.shouldBeEmpty()
+        blocks.sent.distinct().shouldContainExactly("steve sees NETHER_X 9", "steve sees END 9")
+        steps(at(10.5))
+        transfers.shouldBeEmpty()
+    }
+
+    @Test
     fun `whoever falls into one in the ground stands at its edge again, not above it`() {
         portals[0] = gate(kind = PortalKind.END)
         hub.reload().join()

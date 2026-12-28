@@ -1,7 +1,6 @@
 package io.ogwars.cloud.bukkit
 
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
-import io.ogwars.cloud.contracts.events.v1.NpcUpdated
 import io.ogwars.cloud.node.core.format.TeamTablist
 import io.ogwars.cloud.node.core.runtime.HeartbeatSample
 import io.ogwars.cloud.node.core.runtime.OnlinePlayer
@@ -76,14 +75,9 @@ class BukkitPlatform(
 
     override fun writeWorlds() = line.writeWorlds(server)
 
-    override fun npcChanged(update: NpcUpdated) = npcs.refresh()
+    override fun npcsChanged() = npcs.refresh()
 
     override fun portalsChanged() = portals.refresh()
-
-    override fun welcomed() {
-        npcs.refresh()
-        portals.refresh()
-    }
 
     override fun settingsChanged(settings: NetworkSettingsUpdated) =
         line.global {

@@ -12,6 +12,7 @@
     "EntityAccessor",
     "MinecraftServerMixin",
     "PlayerListMixin",
+    "PortalBlockMixin",
     "ServerGamePacketListenerImplMixin",
     "ServerHandshakePacketListenerImplMixin",
     "ServerLoginPacketListenerImplMixin"

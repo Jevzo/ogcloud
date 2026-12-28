@@ -1,7 +1,12 @@
 package io.ogwars.cloud.portal
 
 import io.ogwars.cloud.contracts.node.v1.PortalPlace
+import io.ogwars.cloud.node.core.command.prefixed
+import io.ogwars.cloud.node.core.text.Message
+import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.world.Position
+import io.ogwars.cloud.text.PortalShape
+import io.ogwars.cloud.text.RichText
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -12,6 +17,15 @@ import java.util.concurrent.TimeUnit
 
 /** What stands in a block of the world a player is in; called on the thread of their click only. */
 typealias BlockLook = (BlockPosition) -> BlockKind
+
+/** What to tell whoever clicked; null when they see it themselves. */
+fun Stroke.reply(messages: Messages): RichText? =
+    when (this) {
+        Stroke.Blocked -> messages.prefixed(Message.PORTAL_DRAWING_BLOCKED)
+        Stroke.OutOfReach -> messages.prefixed(Message.PORTAL_DRAWING_OUT_OF_REACH)
+        Stroke.TooLarge -> messages.prefixed(Message.PORTAL_DRAWING_TOO_LARGE, "blocks" to PortalShape.MAX_SIDE)
+        is Stroke.Changed -> null
+    }
 
 /** The portals admins are painting right now, one each (D-0361). */
 class PortalWands<C>(
@@ -32,8 +46,13 @@ class PortalWands<C>(
         override val replaces: String? get() = portal?.record?.portalId
 
         @Volatile override var surface: PortalSurface? = drawing.surface
-        var paintedAt: Instant? = null
+        var clicked: Click? = null
     }
+
+    private class Click(
+        val right: Boolean,
+        val at: Instant,
+    )
 
     /** The blocks as the click at hand finds them. */
     private class LatestLook {
@@ -69,7 +88,7 @@ class PortalWands<C>(
 
     /**
      * A click with the wand of a player at [eye]: a right click paints, a left click takes out. Null when there is nothing
-     * to tell them, as while they hold the button and pass over something solid.
+     * to tell them, as while they hold the button and pass over something solid. Servers report some clicks twice.
      */
     fun clicked(
         player: UUID,
@@ -81,8 +100,8 @@ class PortalWands<C>(
         val draft = drawings[player]?.takeIf { it.drawing.world == eye.world } ?: return null
         draft.look.at = look
         val now = clock.instant()
-        val goesOn = rightClick && draft.paintedAt?.let { Duration.between(it, now) < HELD } ?: false
-        draft.paintedAt = now.takeIf { rightClick }
+        val goesOn = draft.clicked?.let { it.right == rightClick && Duration.between(it.at, now) < HELD } ?: false
+        draft.clicked = Click(rightClick, now)
         val stroke = if (rightClick) draft.drawing.paint(eye, goesOn) else draft.drawing.erase(eye)
         draft.surface = draft.drawing.surface
         if (stroke is Stroke.Changed) show(connection, draft, stroke)

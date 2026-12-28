@@ -132,6 +132,13 @@ class PortalHub<C>(
         transfers.transfer(entry.player, target.groupId, target.routingStrategy)
     }
 
+    /** A player came back to life: they did not walk there, and their client dropped what it was shown. */
+    fun respawned(viewer: PortalViewer<C>) {
+        val draft = synchronized(lock) { viewers.remove(viewer.uuid)?.draft }
+        moved(viewer)
+        draft?.let { drafts(viewer.uuid, it) }
+    }
+
     fun left(player: UUID) {
         synchronized(lock) { viewers.remove(player) }
     }

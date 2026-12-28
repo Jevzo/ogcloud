@@ -1,6 +1,5 @@
 package io.ogwars.cloud.node.core.runtime
 
-import io.ogwars.cloud.contracts.events.v1.NpcUpdated
 import io.ogwars.cloud.contracts.node.v1.NpcChangeRequest
 import io.ogwars.cloud.contracts.node.v1.PortalChangeRequest
 import io.ogwars.cloud.contracts.node.v1.SessionRequest
@@ -73,9 +72,13 @@ class ServerRuntime(
     fun requestPortalChange(change: PortalChangeRequest.Builder): Boolean =
         session.send(SessionRequest.newBuilder().setPortalChange(change).build())
 
-    override fun welcomed(welcome: Welcome) = platform.welcomed()
+    // The gateway does not replay what changed before a session opened.
+    override fun welcomed(welcome: Welcome) {
+        npcsChanged()
+        portalsChanged()
+    }
 
-    override fun npcChanged(update: NpcUpdated) = platform.npcChanged(update)
+    override fun npcsChanged() = platform.npcsChanged()
 
     override fun portalsChanged() = platform.portalsChanged()
 

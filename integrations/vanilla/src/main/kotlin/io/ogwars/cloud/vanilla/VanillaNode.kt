@@ -13,16 +13,23 @@ import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.npc.HubRuntimeNpcs
 import io.ogwars.cloud.npc.NpcCommands
 import io.ogwars.cloud.npc.npcHub
+import io.ogwars.cloud.portal.BlockPosition
+import io.ogwars.cloud.portal.PortalCommands
+import io.ogwars.cloud.portal.PortalWands
+import io.ogwars.cloud.portal.portalHub
 import io.ogwars.cloud.sdk.OgCloud
 import io.ogwars.cloud.sdk.OgCloudInternalApi
 import io.ogwars.cloud.text.RichText
 import io.ogwars.cloud.text.endColor
 import io.ogwars.cloud.vanilla.forwarding.HandshakeGate
 import net.minecraft.commands.CommandSourceStack
+import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.player.ChatVisiblity
+import net.minecraft.world.level.Level
 import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.util.UUID
@@ -59,11 +66,16 @@ class VanillaNode(
     private var tickCount = 0L
     private val tablist = TeamTablist(players, vanillaTeams(server), pod.texts) { runtime.permissions.rank(it) }
     private val npcs = pod.npcHub(VanillaNpcPackets()) { runtime }
-    private val npcTracker = VanillaNpcTracker(server, players, npcs)
+    private val places = VanillaPlaces(server, players)
+    private val portalBlocks = VanillaPortalBlocks(server)
+    private val portals = pod.portalHub(portalBlocks, places) { runtime }
+    private val wands = PortalWands(portals, portalBlocks, pod.scheduler, Clock.systemUTC())
+    private val portalClicks = VanillaPortalClicks(portals, wands, portalBlocks, pod.messages)
+    private val tracker = VanillaTracker(players, npcs, portals, wands)
     val runtime: ServerRuntime =
         ServerRuntime(
             identity,
-            VanillaPlatform(server, identity.serverId, players, tablist, npcs, ticks, ::permitted),
+            VanillaPlatform(server, identity.serverId, players, tablist, npcs, portals, ticks, ::permitted),
             pod.connection.queries,
             pod.messages,
             pod.texts,
@@ -74,19 +86,21 @@ class VanillaNode(
             sessionOf = pod.connection::session,
         )
     private val chatFormat = ChatFormat(pod.messages, pod.texts)
-    private val commands =
-        CommandTree(
+    private val npcCommands =
+        NpcCommands(npcs, pod.messages, pod.texts, identity.groupId, places, runtime::requestNpcChange)
+    private val portalCommands =
+        PortalCommands(
+            portals,
+            wands,
             pod.messages,
-            NpcCommands(
-                npcs,
-                pod.messages,
-                pod.texts,
-                identity.groupId,
-                npcTracker,
-                runtime::requestNpcChange,
-            ).subcommands,
-            Message.INFO,
+            identity.groupId,
+            places,
+            pod.connection.queries,
+            ::giveWand,
+            runtime::requestPortalChange,
         )
+    private val commands =
+        CommandTree(pod.messages, npcCommands.subcommands + portalCommands.subcommands, Message.INFO)
 
     override val gate: HandshakeGate =
         HandshakeGate(pod.forwardingTokens(), pod.messages.text(Message.KICK_LOGIN_FAILED).toMinecraft()) {
@@ -102,6 +116,7 @@ class VanillaNode(
         OgCloud.install(runtime.api)
         runtime.start()
         npcs.start()
+        portals.start()
     }
 
     /** Runs `/ogcloud` for [source]. */
@@ -121,7 +136,7 @@ class VanillaNode(
 
     override fun tickEnded() {
         ticks.record((nanoTime() - tickStart) / NANOS_PER_MILLI)
-        guard.run("the NPC tracker", npcTracker::tick)
+        guard.run("the player tracker", tracker::tick)
         if (++tickCount % SETTLE_TICKS == 0L) guard.run("the rank tablist", tablist::settle)
     }
 
@@ -130,20 +145,20 @@ class VanillaNode(
             players.joined(player)
             runtime.joined(player.uuid)
             tablist.show(player)
-            npcTracker.joined(player)
+            tracker.joined(player)
         }
 
     override fun respawned(player: ServerPlayer) =
         guard.run("a respawn") {
             players.joined(player)
-            npcTracker.respawned(player)
+            tracker.respawned(player)
         }
 
     override fun left(player: ServerPlayer) =
         guard.run("a quit") {
             runtime.left(player.uuid)
             tablist.remove(player)
-            npcTracker.left(player)
+            tracker.left(player)
             players.left(player)
         }
 
@@ -152,6 +167,23 @@ class VanillaNode(
         entityId: Int,
         rightClick: Boolean,
     ) = guard.run("a click") { npcs.clicked(player.uuid, entityId, rightClick) }
+
+    override fun used(
+        player: ServerPlayer,
+        hand: InteractionHand,
+    ): Boolean = guard.ask("a click", false) { portalClicks.used(player, hand) }
+
+    override fun struck(player: ServerPlayer): Boolean = guard.ask("a click", false) { portalClicks.struck(player) }
+
+    override fun swung(player: ServerPlayer) = guard.run("a click") { portalClicks.swung(player) }
+
+    override fun movesPlayers(
+        level: Level,
+        at: BlockPos,
+    ): Boolean =
+        guard.ask("a portal block", false) { portals.fills(WorldNames.of(level), BlockPosition(at.x, at.y, at.z)) }
+
+    private fun giveWand(player: UUID) = server.onItsThread { players[player]?.let(portalClicks::give) }
 
     /** The rank's head, then the message as typed in the head's end colour, as on Paper. */
     override fun chat(

@@ -14,6 +14,7 @@ import org.bukkit.Location
 import org.bukkit.entity.Player
 import org.bukkit.event.player.PlayerMoveEvent
 import org.bukkit.event.player.PlayerQuitEvent
+import org.bukkit.event.player.PlayerRespawnEvent
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
@@ -58,6 +59,17 @@ class PlayerTrackerTest {
             wands.left(steve.uniqueId)
             portals.left(steve.uniqueId)
         }
+    }
+
+    @Test
+    fun `a respawn is no walk to the portals`() {
+        val at = Location(world, 1.0, 64.0, 2.0)
+
+        tracker.onRespawn(PlayerRespawnEvent(steve, at, false, false, false, PlayerRespawnEvent.RespawnReason.DEATH))
+
+        verify { portals.respawned(match { it.uuid == steve.uniqueId && it.location == at.toPosition() }) }
+        verify(exactly = 0) { portals.moved(any()) }
+        verify { hub.moved(match { it.location == at.toPosition() }) }
     }
 
     @Test

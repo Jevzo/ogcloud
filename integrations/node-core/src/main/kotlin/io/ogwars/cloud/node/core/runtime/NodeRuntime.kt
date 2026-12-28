@@ -3,7 +3,6 @@ package io.ogwars.cloud.node.core.runtime
 import io.ogwars.cloud.contracts.events.v1.GameState
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
-import io.ogwars.cloud.contracts.events.v1.NpcUpdated
 import io.ogwars.cloud.contracts.events.v1.PermissionGroupUpdated
 import io.ogwars.cloud.contracts.events.v1.ServerLifecycleChanged
 import io.ogwars.cloud.contracts.node.v1.Delivery
@@ -125,7 +124,7 @@ abstract class NodeRuntime(
 
     protected open fun permissionGroupChanged(update: PermissionGroupUpdated) = Unit
 
-    protected open fun npcChanged(update: NpcUpdated) = Unit
+    protected open fun npcsChanged() = Unit
 
     protected open fun portalsChanged() = Unit
 
@@ -184,7 +183,7 @@ abstract class NodeRuntime(
             }
 
             NodeBroadcast.UpdateCase.NPC -> {
-                npcChanged(event.npc)
+                npcsChanged()
             }
 
             NodeBroadcast.UpdateCase.PORTALS -> {

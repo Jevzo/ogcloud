@@ -326,4 +326,15 @@ class PortalCommandsTest {
         click(yaw = 180f) shouldBe Stroke.OutOfReach
         wands.place(player)?.rowsList?.single() shouldBe "####"
     }
+
+    @Test
+    fun `a left click that comes twice is answered once`() {
+        run("portal wand nether")
+        click()
+
+        later.now += Duration.ofSeconds(1)
+        click(yaw = 180f, rightClick = false) shouldBe Stroke.OutOfReach
+        click(yaw = 180f, rightClick = false).shouldBeNull()
+        wands.place(player)?.rowsList?.single() shouldBe "#"
+    }
 }
