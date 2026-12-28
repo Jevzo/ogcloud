@@ -36,6 +36,8 @@ object KafkaTopics {
     const val ADMIN_CHANGE = "ogcloud.admin.change"
     /** Carries ogcloud.internal.v1.AdminChangeRequested. */
     const val ADMIN_CHANGE_DLT = "ogcloud.admin.change.dlt"
+    /** Carries ogcloud.events.v1.AdminOutcome. */
+    const val ADMIN_OUTCOME = "ogcloud.admin.outcome"
     /** Carries ogcloud.events.v1.TransferRequested. */
     const val PLAYER_TRANSFER = "ogcloud.player.transfer"
     /** Carries ogcloud.events.v1.LinkCodeIssued. */

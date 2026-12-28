@@ -3,6 +3,7 @@ syntax = "proto3";
 package ogcloud.events.v1;
 
 import "ogcloud/events/v1/common.proto";
+import "ogcloud/events/v1/punishment.proto";
 
 option java_multiple_files = true;
 option java_package = "io.ogwars.cloud.contracts.events.v1";
@@ -53,6 +54,8 @@ message TransferRequested {
     string group_id = 5;
     // Disconnect with this tag text (D-0206) instead of moving; empty shows the catalog's shutdown message.
     string kick_message = 6;
+    // Disconnect one player for this kick (D-0364).
+    Punishment punishment = 10;
   }
   // Unset uses the network's routing strategy.
   RoutingStrategy routing_strategy = 7;

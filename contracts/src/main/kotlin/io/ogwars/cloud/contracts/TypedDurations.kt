@@ -3,10 +3,10 @@ package io.ogwars.cloud.contracts
 import java.time.Duration
 
 /**
- * Rank durations as admins type them, in the dashboard and in game, as in v1: "1Y 2M 3w 4d 5h 6m 7s", or "-1" for
- * a permanent rank, which is null.
+ * How long a rank or a punishment lasts as admins type it, in the dashboard and in game: "1Y 2M 3w 4d 5h 6m 7s", also
+ * without the spaces, or "-1" for one that never ends, which is null.
  */
-object RankDurations {
+object TypedDurations {
     const val PERMANENT = "-1"
     private const val MAX_YEARS = 100L
 
@@ -23,15 +23,18 @@ object RankDurations {
         )
     private val unitByChar = UNITS.toMap()
     private val MAX = unitByChar.getValue('Y').multipliedBy(MAX_YEARS)
-    private const val TOO_LONG = "A timed rank lasts $MAX_YEARS years at most; use $PERMANENT for a permanent rank"
+    private const val TOO_LONG = "At most $MAX_YEARS years; use $PERMANENT for what never ends"
 
-    /** Null for a permanent rank; throws [IllegalArgumentException] for malformed text and beyond [requireSensible]. */
+    /** Between two parts, which need no space. */
+    private val BETWEEN = Regex("\\s+|(?<=[A-Za-z])(?=\\d)")
+
+    /** Null for what never ends; throws [IllegalArgumentException] for malformed text and beyond [requireSensible]. */
     @JvmStatic
     fun parse(text: String): Duration? {
         val trimmed = text.trim()
         if (trimmed == PERMANENT) return null
-        val parts = trimmed.split(Regex("\\s+")).filter(String::isNotEmpty)
-        require(parts.isNotEmpty()) { "Rank duration is empty" }
+        val parts = trimmed.split(BETWEEN).filter(String::isNotEmpty)
+        require(parts.isNotEmpty()) { "The duration is empty" }
         return try {
             parts.fold(Duration.ZERO) { sum, part -> sum + part(part) }.also(::requireSensible)
         } catch (e: ArithmeticException) {
@@ -39,7 +42,7 @@ object RankDurations {
         }
     }
 
-    /** Refuses a rank for longer than a lifetime: whoever means for ever says so, and no date lies past the year 9999. */
+    /** Refuses more than a lifetime: whoever means for ever says so, and no date lies past the year 9999. */
     @JvmStatic
     fun requireSensible(duration: Duration) = require(duration <= MAX) { TOO_LONG }
 

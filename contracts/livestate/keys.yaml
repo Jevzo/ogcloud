@@ -43,7 +43,7 @@ readModelKinds:
     key: permission-group
   - name: playerProfile
     key: player-profile
-    doc: The rank of a player; the one kind that expires, since anybody may join.
+    doc: A player's rank, mute and ban; the one kind that expires, since anybody may join.
   - name: npcsByGroup
     key: npcs-by-group
   - name: portalsByGroup
@@ -54,6 +54,9 @@ readModelKinds:
   - name: permissionGroupList
     key: permission-group-list
     doc: Every permission group, for the gateway's ListPermissionGroups (D-0132).
+  - name: punishmentTemplateList
+    key: punishment-template-list
+    doc: Every punishment template, for the gateway's checks and ListPunishmentTemplates (D-0364).
   - name: runtimeBundle
     key: runtime-bundle
     doc: A profile's bundle manifest for the gateway's GetPodAssets (D-0080).

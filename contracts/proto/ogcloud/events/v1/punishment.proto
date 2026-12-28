@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package ogcloud.events.v1;
+
+import "google/protobuf/timestamp.proto";
+import "ogcloud/events/v1/common.proto";
+
+option java_multiple_files = true;
+option java_package = "io.ogwars.cloud.contracts.events.v1";
+
+enum PunishmentKind {
+  PUNISHMENT_KIND_UNSPECIFIED = 0;
+  // The player cannot write.
+  PUNISHMENT_KIND_MUTE = 1;
+  PUNISHMENT_KIND_KICK = 2;
+  // The player cannot join.
+  PUNISHMENT_KIND_BAN = 3;
+}
+
+// A punishment as nodes show it (D-0364).
+message Punishment {
+  // What people call it, e.g. 1042.
+  uint64 number = 1;
+  PunishmentKind kind = 2;
+  string reason = 3;
+  // Its template's own tag text; empty for the network's of this kind.
+  string message = 4;
+  google.protobuf.Timestamp issued_at = 5;
+  // Unset when it never ends, and for kicks.
+  google.protobuf.Timestamp ends_at = 6;
+  // Who decided it, by name; empty once that person was erased.
+  string moderator = 7;
+  // Which time it was with its template, from 1; 0 without one.
+  uint32 step = 8;
+  google.protobuf.Timestamp lifted_at = 9;
+}
+
+// Topic ogcloud.admin.outcome, key player_uuid. What became of an in-game admin's request that the API decided.
+message AdminOutcome {
+  EventMetadata metadata = 1;
+  // The admin, who is told.
+  string player_uuid = 2;
+  // The player the request was about.
+  string subject_name = 3;
+  oneof outcome {
+    Punishment punished = 4;
+    PunishmentKind lifted = 5;
+    // One of contracts/node-errors.yaml.
+    string refused = 6;
+  }
+}

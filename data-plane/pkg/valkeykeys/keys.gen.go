@@ -42,7 +42,7 @@ const (
 	ReadModelServerIcon      ReadModelKind = "server-icon"
 	ReadModelGroup           ReadModelKind = "group"
 	ReadModelPermissionGroup ReadModelKind = "permission-group"
-	// The rank of a player; the one kind that expires, since anybody may join.
+	// A player's rank, mute and ban; the one kind that expires, since anybody may join.
 	ReadModelPlayerProfile  ReadModelKind = "player-profile"
 	ReadModelNpcsByGroup    ReadModelKind = "npcs-by-group"
 	ReadModelPortalsByGroup ReadModelKind = "portals-by-group"
@@ -50,6 +50,8 @@ const (
 	ReadModelGroupList ReadModelKind = "group-list"
 	// Every permission group, for the gateway's ListPermissionGroups (D-0132).
 	ReadModelPermissionGroupList ReadModelKind = "permission-group-list"
+	// Every punishment template, for the gateway's checks and ListPunishmentTemplates (D-0364).
+	ReadModelPunishmentTemplateList ReadModelKind = "punishment-template-list"
 	// A profile's bundle manifest for the gateway's GetPodAssets (D-0080).
 	ReadModelRuntimeBundle ReadModelKind = "runtime-bundle"
 	// A group's active template for the gateway's GetPodAssets (D-0081).

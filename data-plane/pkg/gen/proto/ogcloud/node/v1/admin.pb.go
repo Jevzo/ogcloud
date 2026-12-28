@@ -7,6 +7,7 @@
 package nodev1
 
 import (
+	v1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/events/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	durationpb "google.golang.org/protobuf/types/known/durationpb"
@@ -182,11 +183,220 @@ func (x *RankChange) GetDuration() *durationpb.Duration {
 	return nil
 }
 
+// Needs ogcloud.mod.mute, .kick or .ban (D-0364). The API picks the length of a template's punishment, refuses protected
+// players and tells the admin with an AdminOutcome.
+type PunishmentOrder struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Also one who is offline.
+	PlayerName string `protobuf:"bytes,1,opt,name=player_name,json=playerName,proto3" json:"player_name,omitempty"`
+	// Types that are valid to be assigned to Sentence:
+	//
+	//	*PunishmentOrder_TemplateName
+	//	*PunishmentOrder_Custom
+	Sentence      isPunishmentOrder_Sentence `protobuf_oneof:"sentence"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PunishmentOrder) Reset() {
+	*x = PunishmentOrder{}
+	mi := &file_ogcloud_node_v1_admin_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PunishmentOrder) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PunishmentOrder) ProtoMessage() {}
+
+func (x *PunishmentOrder) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_admin_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PunishmentOrder.ProtoReflect.Descriptor instead.
+func (*PunishmentOrder) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_admin_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *PunishmentOrder) GetPlayerName() string {
+	if x != nil {
+		return x.PlayerName
+	}
+	return ""
+}
+
+func (x *PunishmentOrder) GetSentence() isPunishmentOrder_Sentence {
+	if x != nil {
+		return x.Sentence
+	}
+	return nil
+}
+
+func (x *PunishmentOrder) GetTemplateName() string {
+	if x != nil {
+		if x, ok := x.Sentence.(*PunishmentOrder_TemplateName); ok {
+			return x.TemplateName
+		}
+	}
+	return ""
+}
+
+func (x *PunishmentOrder) GetCustom() *CustomPunishment {
+	if x != nil {
+		if x, ok := x.Sentence.(*PunishmentOrder_Custom); ok {
+			return x.Custom
+		}
+	}
+	return nil
+}
+
+type isPunishmentOrder_Sentence interface {
+	isPunishmentOrder_Sentence()
+}
+
+type PunishmentOrder_TemplateName struct {
+	// A template by its name.
+	TemplateName string `protobuf:"bytes,2,opt,name=template_name,json=templateName,proto3,oneof"`
+}
+
+type PunishmentOrder_Custom struct {
+	Custom *CustomPunishment `protobuf:"bytes,3,opt,name=custom,proto3,oneof"`
+}
+
+func (*PunishmentOrder_TemplateName) isPunishmentOrder_Sentence() {}
+
+func (*PunishmentOrder_Custom) isPunishmentOrder_Sentence() {}
+
+// Needs ogcloud.mod.custom too.
+type CustomPunishment struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Kind   v1.PunishmentKind      `protobuf:"varint,1,opt,name=kind,proto3,enum=ogcloud.events.v1.PunishmentKind" json:"kind,omitempty"`
+	Reason string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	// Unset for one that never ends, and for kicks.
+	Duration      *durationpb.Duration `protobuf:"bytes,3,opt,name=duration,proto3" json:"duration,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CustomPunishment) Reset() {
+	*x = CustomPunishment{}
+	mi := &file_ogcloud_node_v1_admin_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CustomPunishment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CustomPunishment) ProtoMessage() {}
+
+func (x *CustomPunishment) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_admin_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CustomPunishment.ProtoReflect.Descriptor instead.
+func (*CustomPunishment) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_admin_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *CustomPunishment) GetKind() v1.PunishmentKind {
+	if x != nil {
+		return x.Kind
+	}
+	return v1.PunishmentKind(0)
+}
+
+func (x *CustomPunishment) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *CustomPunishment) GetDuration() *durationpb.Duration {
+	if x != nil {
+		return x.Duration
+	}
+	return nil
+}
+
+// Ends every mute or ban of the player that still runs; needs ogcloud.mod.lift.
+type PunishmentLift struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PlayerName    string                 `protobuf:"bytes,1,opt,name=player_name,json=playerName,proto3" json:"player_name,omitempty"`
+	Kind          v1.PunishmentKind      `protobuf:"varint,2,opt,name=kind,proto3,enum=ogcloud.events.v1.PunishmentKind" json:"kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PunishmentLift) Reset() {
+	*x = PunishmentLift{}
+	mi := &file_ogcloud_node_v1_admin_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PunishmentLift) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PunishmentLift) ProtoMessage() {}
+
+func (x *PunishmentLift) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_admin_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PunishmentLift.ProtoReflect.Descriptor instead.
+func (*PunishmentLift) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_admin_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *PunishmentLift) GetPlayerName() string {
+	if x != nil {
+		return x.PlayerName
+	}
+	return ""
+}
+
+func (x *PunishmentLift) GetKind() v1.PunishmentKind {
+	if x != nil {
+		return x.Kind
+	}
+	return v1.PunishmentKind(0)
+}
+
 var File_ogcloud_node_v1_admin_proto protoreflect.FileDescriptor
 
 const file_ogcloud_node_v1_admin_proto_rawDesc = "" +
 	"\n" +
-	"\x1bogcloud/node/v1/admin.proto\x12\x0fogcloud.node.v1\x1a\x1egoogle/protobuf/duration.proto\"M\n" +
+	"\x1bogcloud/node/v1/admin.proto\x12\x0fogcloud.node.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\"ogcloud/events/v1/punishment.proto\"M\n" +
 	"\x16GroupMaintenanceChange\x12\x19\n" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\"4\n" +
@@ -197,7 +407,22 @@ const file_ogcloud_node_v1_admin_proto_rawDesc = "" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
 	"playerUuid\x12.\n" +
 	"\x13permission_group_id\x18\x02 \x01(\tR\x11permissionGroupId\x125\n" +
-	"\bduration\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\bdurationB\xc9\x01\n" +
+	"\bduration\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\bduration\"\xa2\x01\n" +
+	"\x0fPunishmentOrder\x12\x1f\n" +
+	"\vplayer_name\x18\x01 \x01(\tR\n" +
+	"playerName\x12%\n" +
+	"\rtemplate_name\x18\x02 \x01(\tH\x00R\ftemplateName\x12;\n" +
+	"\x06custom\x18\x03 \x01(\v2!.ogcloud.node.v1.CustomPunishmentH\x00R\x06customB\n" +
+	"\n" +
+	"\bsentence\"\x98\x01\n" +
+	"\x10CustomPunishment\x125\n" +
+	"\x04kind\x18\x01 \x01(\x0e2!.ogcloud.events.v1.PunishmentKindR\x04kind\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x125\n" +
+	"\bduration\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\bduration\"h\n" +
+	"\x0ePunishmentLift\x12\x1f\n" +
+	"\vplayer_name\x18\x01 \x01(\tR\n" +
+	"playerName\x125\n" +
+	"\x04kind\x18\x02 \x01(\x0e2!.ogcloud.events.v1.PunishmentKindR\x04kindB\xc9\x01\n" +
 	"\x13com.ogcloud.node.v1B\n" +
 	"AdminProtoP\x01ZHgithub.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1;nodev1\xa2\x02\x03ONX\xaa\x02\x0fOgcloud.Node.V1\xca\x02\x0fOgcloud\\Node\\V1\xe2\x02\x1bOgcloud\\Node\\V1\\GPBMetadata\xea\x02\x11Ogcloud::Node::V1b\x06proto3"
 
@@ -213,20 +438,28 @@ func file_ogcloud_node_v1_admin_proto_rawDescGZIP() []byte {
 	return file_ogcloud_node_v1_admin_proto_rawDescData
 }
 
-var file_ogcloud_node_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_ogcloud_node_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_ogcloud_node_v1_admin_proto_goTypes = []any{
 	(*GroupMaintenanceChange)(nil),   // 0: ogcloud.node.v1.GroupMaintenanceChange
 	(*NetworkMaintenanceChange)(nil), // 1: ogcloud.node.v1.NetworkMaintenanceChange
 	(*RankChange)(nil),               // 2: ogcloud.node.v1.RankChange
-	(*durationpb.Duration)(nil),      // 3: google.protobuf.Duration
+	(*PunishmentOrder)(nil),          // 3: ogcloud.node.v1.PunishmentOrder
+	(*CustomPunishment)(nil),         // 4: ogcloud.node.v1.CustomPunishment
+	(*PunishmentLift)(nil),           // 5: ogcloud.node.v1.PunishmentLift
+	(*durationpb.Duration)(nil),      // 6: google.protobuf.Duration
+	(v1.PunishmentKind)(0),           // 7: ogcloud.events.v1.PunishmentKind
 }
 var file_ogcloud_node_v1_admin_proto_depIdxs = []int32{
-	3, // 0: ogcloud.node.v1.RankChange.duration:type_name -> google.protobuf.Duration
-	1, // [1:1] is the sub-list for method output_type
-	1, // [1:1] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	6, // 0: ogcloud.node.v1.RankChange.duration:type_name -> google.protobuf.Duration
+	4, // 1: ogcloud.node.v1.PunishmentOrder.custom:type_name -> ogcloud.node.v1.CustomPunishment
+	7, // 2: ogcloud.node.v1.CustomPunishment.kind:type_name -> ogcloud.events.v1.PunishmentKind
+	6, // 3: ogcloud.node.v1.CustomPunishment.duration:type_name -> google.protobuf.Duration
+	7, // 4: ogcloud.node.v1.PunishmentLift.kind:type_name -> ogcloud.events.v1.PunishmentKind
+	5, // [5:5] is the sub-list for method output_type
+	5, // [5:5] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_node_v1_admin_proto_init() }
@@ -234,13 +467,17 @@ func file_ogcloud_node_v1_admin_proto_init() {
 	if File_ogcloud_node_v1_admin_proto != nil {
 		return
 	}
+	file_ogcloud_node_v1_admin_proto_msgTypes[3].OneofWrappers = []any{
+		(*PunishmentOrder_TemplateName)(nil),
+		(*PunishmentOrder_Custom)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ogcloud_node_v1_admin_proto_rawDesc), len(file_ogcloud_node_v1_admin_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -37,6 +37,8 @@ const (
 	AdminChange = "ogcloud.admin.change"
 	// AdminChangeDLT carries ogcloud.internal.v1.AdminChangeRequested.
 	AdminChangeDLT = "ogcloud.admin.change.dlt"
+	// AdminOutcome carries ogcloud.events.v1.AdminOutcome.
+	AdminOutcome = "ogcloud.admin.outcome"
 	// PlayerTransfer carries ogcloud.events.v1.TransferRequested.
 	PlayerTransfer = "ogcloud.player.transfer"
 	// AccountLink carries ogcloud.events.v1.LinkCodeIssued.

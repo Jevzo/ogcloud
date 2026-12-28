@@ -2,8 +2,10 @@ syntax = "proto3";
 
 package ogcloud.node.v1;
 
+import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "ogcloud/events/v1/common.proto";
+import "ogcloud/events/v1/punishment.proto";
 
 option java_multiple_files = true;
 option java_package = "io.ogwars.cloud.contracts.node.v1";
@@ -70,7 +72,7 @@ message GetPlayerProfileResponse {
   PlayerProfile profile = 1;
 }
 
-// What a node needs to apply a player's rank: permissions, chat and tablist display.
+// What a node needs to apply a player's rank (permissions, chat and tablist display) and what they may not do.
 message PlayerProfile {
   string player_uuid = 1;
   string player_name = 2;
@@ -79,6 +81,9 @@ message PlayerProfile {
   google.protobuf.Timestamp rank_expires_at = 4;
   // Read-model version; nodes ignore older updates.
   uint64 version = 5;
+  // The mute and the ban that end last, if any runs (D-0364). They run out by themselves.
+  ogcloud.events.v1.Punishment mute = 6;
+  ogcloud.events.v1.Punishment ban = 7;
 }
 
 message GetPermissionGroupRequest {
@@ -250,4 +255,36 @@ message ListPlayersRequest {
 
 message ListPlayersResponse {
   repeated PlayerLocation players = 1;
+}
+
+message ListPunishmentTemplatesRequest {}
+
+// Also the punishment-template-list read model, which the controller keeps current (D-0364).
+message ListPunishmentTemplatesResponse {
+  repeated PunishmentTemplate templates = 1;
+}
+
+message PunishmentTemplate {
+  string template_id = 1;
+  // Also the reason players read.
+  string name = 2;
+  ogcloud.events.v1.PunishmentKind kind = 3;
+  // How long it lasts each time, the last one also every time after; none for kicks.
+  repeated PunishmentStep steps = 4;
+}
+
+message PunishmentStep {
+  // Unset when it never ends.
+  google.protobuf.Duration duration = 1;
+}
+
+message GetPunishmentsRequest {
+  // Also one who is offline.
+  string player_name = 1;
+}
+
+message GetPunishmentsResponse {
+  // As the player writes it.
+  string player_name = 1;
+  repeated ogcloud.events.v1.Punishment punishments = 2;
 }
