@@ -37,13 +37,15 @@ export function PlayerNotes({
   const create = useNoteCreate({ mutation: { onSettled: reread } });
   const remove = useNoteDelete({ mutation: { onSettled: reread } });
   const texts = notes.data?.data;
-  if (!canRead || (readOnly && (texts ?? []).length === 0)) return null;
+  const failure = loadFailure(notes, t);
+  const shown = texts === undefined ? failure !== undefined : texts.length > 0;
+  if (!canRead || (readOnly && !shown)) return null;
   return (
     <TeamTexts
       area="notes"
       texts={texts ?? placeholderRows(placeholderNote, 2)}
-      loading={notes.isPending}
-      failure={loadFailure(notes, t)}
+      loading={texts === undefined}
+      failure={failure}
       edit={
         canWrite && !readOnly
           ? {

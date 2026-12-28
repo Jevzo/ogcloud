@@ -25,7 +25,7 @@ import { useDeleteRecord } from "../../delete-action.tsx";
 import { loadFailure, useFailureToast } from "../../errors.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { usePendingAction } from "../../pending-action.ts";
-import { useCan } from "../../permissions.ts";
+import { useCan, useMe } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
 import { useModeratorName } from "../moderation/punishment-look.tsx";
 import { CASE_OUTCOMES, type CaseOutcome, caseName } from "./case-look.tsx";
@@ -247,7 +247,7 @@ function CloseDialog({
       <p aria-live="polite" className="text-text-2">
         {outcome === undefined
           ? t("cases.close.hint")
-          : t(`cases.close.heard.${outcome}`, { count: view.reports })}
+          : t(`cases.close.heard.${outcome}`)}
       </p>
     </ActionDialog>
   );
@@ -259,14 +259,17 @@ function AssignDialog({ open, onOpenChange, view }: DialogProps) {
   const toast = useToast();
   const failed = useFailureToast();
   const moderatorName = useModeratorName();
+  const me = useMe();
   const assignees = useCaseAssignees(view.id, {
     query: { enabled: open, staleTime: 0 },
   });
   const assign = useCaseAssign({ mutation: { onSettled: useRereadCases() } });
   const [chosen, setChosen] = useState<string>();
   useOnOpen(open, () => setChosen(undefined));
+  // Neither whoever has it already nor oneself, who takes it.
+  const others = [view.holder?.actor, `user:${me.id}`];
   const people = (assignees.data?.data ?? [])
-    .filter(({ who }) => who.actor !== view.holder?.actor)
+    .filter(({ who }) => !others.includes(who.actor))
     .toSorted((a, b) => Number(b.around) - Number(a.around));
   const failure = loadFailure(assignees, t);
   const nobody = assignees.data !== undefined && people.length === 0;

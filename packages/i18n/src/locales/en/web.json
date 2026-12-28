@@ -367,12 +367,9 @@
       "action": "Close case",
       "done": "Case {{name}} closed",
       "heard": {
-        "HANDLED_one": "The reporter hears that it was dealt with, without details.",
-        "HANDLED_other": "The {{count}} reporters hear that it was dealt with, without details.",
-        "NOTHING_FOUND_one": "The reporter hears that nothing was found.",
-        "NOTHING_FOUND_other": "The {{count}} reporters hear that nothing was found.",
-        "PUNISHED_one": "The reporter hears that it was dealt with, without details.",
-        "PUNISHED_other": "The {{count}} reporters hear that it was dealt with, without details."
+        "HANDLED": "Whoever reported them hears that it was dealt with, without details.",
+        "NOTHING_FOUND": "Whoever reported them hears that nothing was found.",
+        "PUNISHED": "Whoever reported them hears that it was dealt with, without details."
       },
       "hint": "Whoever reported them hears whether something was done, without details.",
       "outcome": "What came of it",
@@ -768,6 +765,7 @@
       "goneDescription": "It may have been deleted. What was given by it stays in the players' histories."
     },
     "reports": {
+      "code": "§ codes are not allowed in a reason.",
       "long": "“{{reason}}” is longer than {{limit}} characters",
       "many": "At most {{limit}} reasons",
       "reasons": "Reasons",

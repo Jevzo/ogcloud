@@ -50,11 +50,14 @@ const read = async (id: string) =>
 
 test("reports become one case with the chat before them, which a moderator works on in game", async (t) => {
   const moderator = await playerOn(t, context, "mod");
-  await giveRank(t, context.api, moderator.name, {
-    id: playerName("e2e"),
-    permissions: { "ogcloud.mod.reports": "Work on reports" },
-  });
   const loud = await playerOn(t, context, "loud");
+  // Whom the reports are about is of the team as well, and must not hear of them all the same.
+  for (const { name } of [moderator, loud]) {
+    await giveRank(t, context.api, name, {
+      id: playerName("e2e"),
+      permissions: { "ogcloud.mod.reports": "Work on reports" },
+    });
+  }
   const reporter = await playerOn(t, context, "rep");
   const witness = await playerOn(t, context, "wit");
   for (const other of [moderator, reporter, witness]) {
@@ -71,12 +74,13 @@ test("reports become one case with the chat before them, which a moderator works
   await message(reporter, new RegExp(whispered));
   await message(moderator, new RegExp(aside));
   // The rank reaches the proxy a moment later, and only then does it tell of reports.
-  await eventually(`${moderator.name} to be shown the cases`, () => {
-    moderator.bot.chat("/ogcloud reports");
-    return moderator.messages.find((text) =>
-      /No case waits|Cases \(/.test(text),
-    );
-  });
+  for (const { name, bot, messages } of [moderator, loud]) {
+    await eventually(`${name} to be shown the cases`, () => {
+      bot.chat("/ogcloud reports");
+      return messages.find((text) => /No case waits|Cases \(/.test(text));
+    });
+  }
+  const before = loud.messages.length;
 
   reporter.bot.chat(`/report ${loud.name}`);
   await message(reporter, /- Spam/);
@@ -121,7 +125,7 @@ test("reports become one case with the chat before them, which a moderator works
   playersOf(t).push(back);
   await message(back, ended);
   assert.deepEqual(
-    loud.messages.filter((text) => /report|case #/i.test(text)),
+    loud.messages.slice(before).filter((text) => /report|case #/i.test(text)),
     [],
     "Nobody hears of reports about themselves",
   );

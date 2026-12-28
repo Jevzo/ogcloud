@@ -95,6 +95,7 @@ export function PlayerHistory({
         onClose={() => setOpened(null)}
         actions={actions}
         onPlayerPage
+        onCasePage={ownCase}
       />
     </>
   );

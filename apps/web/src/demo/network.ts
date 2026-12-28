@@ -364,6 +364,11 @@ export class DemoNetwork {
     return punishment;
   }
 
+  deleteCase(id: string): void {
+    this.cases.delete(id);
+    this.moderation.forgetCase(id);
+  }
+
   setRank(
     uuid: string,
     { permissionGroupId, duration }: SetRankRequest,

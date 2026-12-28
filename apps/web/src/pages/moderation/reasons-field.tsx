@@ -10,18 +10,22 @@ import { ListField } from "./list-field.tsx";
 const reasonsIn = (text: string): string[] => {
   const reasons = new Map<string, string>();
   for (const line of text.split("\n")) {
-    const reason = line.trim();
+    const reason = line.trim().replaceAll(/\s+/g, " ");
     const key = reason.toLowerCase();
     if (reason !== "" && !reasons.has(key)) reasons.set(key, reason);
   }
   return [...reasons.values()];
 };
 
+const LEGACY_CODE = "§";
+
 /** Why the API would refuse these reasons. */
 export function reasonsProblem(
   reasons: readonly string[],
   t: TFunction<"web">,
 ): string | undefined {
+  if (reasons.some((reason) => reason.includes(LEGACY_CODE)))
+    return t("moderation.reports.code");
   const long = reasons.find((reason) => reason.length > LONGEST);
   if (long !== undefined)
     return t("moderation.reports.long", {

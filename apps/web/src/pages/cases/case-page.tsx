@@ -63,6 +63,8 @@ export function CasePage() {
     },
   });
   const online = known.data?.data.session != null;
+  // Not everybody may read who is online, and then the API decides whether there is somebody to kick.
+  const maybeOnline = known.data === undefined || online;
   const standing = useStanding(view.playerUuid, !loading);
 
   if (isUnavailable(query))
@@ -72,7 +74,10 @@ export function CasePage() {
   const close = actions.close(view);
   const others = actions.others(view);
   // Whoever punishes from here does so for this case, which only the one who has it can.
-  const canPunish = close !== undefined && kindsFor({ online }).length > 0;
+  const canPunish =
+    close !== undefined && kindsFor({ online: maybeOnline }).length > 0;
+  // One button for both, so whoever took the case by keyboard stands on the next step.
+  const next = close ?? take;
   return (
     <Loading when={loading}>
       <EditorPage>
@@ -93,23 +98,14 @@ export function CasePage() {
                     {t("players.actions.punish")}
                   </Button>
                 ) : null}
-                {close === undefined ? null : (
+                {next === undefined ? null : (
                   <Button
                     kind="primary"
-                    icon={close.icon}
-                    onClick={close.onSelect}
-                  >
-                    {close.label}
-                  </Button>
-                )}
-                {take === undefined ? null : (
-                  <Button
-                    kind="primary"
-                    icon={take.icon}
-                    onClick={take.onSelect}
+                    icon={next.icon}
+                    onClick={next.onSelect}
                     loading={actions.taking}
                   >
-                    {take.label}
+                    {next.label}
                   </Button>
                 )}
               </>
@@ -158,7 +154,11 @@ export function CasePage() {
         <PunishDialog
           open={punishing}
           onOpenChange={setPunishing}
-          player={{ uuid: view.playerUuid, name: view.playerName, online }}
+          player={{
+            uuid: view.playerUuid,
+            name: view.playerName,
+            online: maybeOnline,
+          }}
           onPunished={() => actions.askToClose(view, "PUNISHED")}
         />
         {actions.dialogs}

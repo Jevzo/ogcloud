@@ -128,7 +128,8 @@ function NewText({
     () => {
       setSending(true);
       add(text.trim())
-        .then(() => setText(""), failed)
+        // What was typed meanwhile is the next one.
+        .then(() => setText((now) => (now === text ? "" : now)), failed)
         .finally(() => setSending(false));
     },
   );

@@ -203,9 +203,10 @@ function moderationHandlers(
 
 /** What players reported each other for, and the work on it (D-0363). */
 function caseHandlers(
-  { cases }: DemoNetwork,
+  network: DemoNetwork,
   change: ReturnType<typeof changes>,
 ) {
+  const { cases } = network;
   return [
     reads(api.getCaseListUrl(), ({ query }) => page(cases.list(query), query)),
     // Before one case, whose address would take "counts" for an id.
@@ -236,7 +237,9 @@ function caseHandlers(
       api.getCaseDeleteCommentUrl(":id", ":note"),
       ({ id, note }) => cases.deleteComment(id, note),
     ),
-    change("delete", api.getCaseDeleteUrl(":id"), ({ id }) => cases.delete(id)),
+    change("delete", api.getCaseDeleteUrl(":id"), ({ id }) =>
+      network.deleteCase(id),
+    ),
   ];
 }
 

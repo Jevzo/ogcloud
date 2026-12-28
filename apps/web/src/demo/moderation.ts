@@ -109,6 +109,13 @@ export class Moderation {
     return punishment;
   }
 
+  /** Once a case is deleted, nothing was given for it. */
+  forgetCase(id: string): void {
+    this.#punishments = this.#punishments.map((punishment) =>
+      punishment.caseId === id ? { ...punishment, caseId: null } : punishment,
+    );
+  }
+
   lift(uuid: string, kind: Lasting): void {
     const running = this.punishments().filter(
       (one) => one.playerUuid === uuid && one.kind === kind && one.running,

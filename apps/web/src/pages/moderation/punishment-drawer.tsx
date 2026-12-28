@@ -24,12 +24,15 @@ export function PunishmentDrawer({
   onClose,
   actions,
   onPlayerPage = false,
+  onCasePage,
 }: {
   punishment: PunishmentView | null;
   onClose: () => void;
   actions: ReturnType<typeof usePunishmentActions>;
   /** Leaves out who it was and the way to them, which the page itself says. */
   onPlayerPage?: boolean;
+  /** The case whose page this is on, to which there is no way to lead. */
+  onCasePage?: string | undefined;
 }) {
   const { t } = useTranslation("web");
   const navigate = useNavigate();
@@ -125,7 +128,7 @@ export function PunishmentDrawer({
             </DetailRow>
           </>
         )}
-        {caseId == null ? null : (
+        {caseId == null || caseId === onCasePage ? null : (
           <DetailRow label={t("punishments.columns.case")}>
             <Link
               to="/cases/$caseId"

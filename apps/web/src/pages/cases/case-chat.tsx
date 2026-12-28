@@ -1,7 +1,13 @@
 import type { CaseDetailsView } from "@ogcloud/api-client";
 import { Card, cn, Segmented } from "@ogcloud/ui";
 import { Flag, Lock } from "lucide-react";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useFormat } from "../../format.ts";
 
@@ -16,6 +22,7 @@ type Shown = (typeof SHOWN)[number];
  */
 export function CaseChat({ details }: { details: CaseDetailsView }) {
   const { t } = useTranslation("web");
+  const format = useFormat();
   const { case: view, chat, reports, chatPending } = details;
   const [shown, setShown] = useState<Shown>("everybody");
   const isTheirs = (line: Line) => line.playerUuid === view.playerUuid;
@@ -37,7 +44,9 @@ export function CaseChat({ details }: { details: CaseDetailsView }) {
       key: `report:${id}`,
       row: <ReportMark reason={reason} />,
     })),
-  ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  ]
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .map((moment) => ({ ...moment, day: format.date(new Date(moment.at)) }));
   const note = chatPending
     ? t("cases.chat.pending")
     : chat.length === 0
@@ -64,14 +73,14 @@ export function CaseChat({ details }: { details: CaseDetailsView }) {
       <div className="flex flex-col gap-3">
         {chat.length === 0 ? null : (
           <Transcript label={t("cases.chat.title")} length={moments.length}>
-            {moments.map(({ key, at, row }) => (
-              <li
-                key={key}
-                className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-baseline gap-x-3"
-              >
-                <Clock at={at} />
-                {row}
-              </li>
+            {moments.map(({ key, at, day, row }, index) => (
+              <Fragment key={key}>
+                {day === moments[index - 1]?.day ? null : <DayMark day={day} />}
+                <li className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-baseline gap-x-3">
+                  <Clock at={at} />
+                  {row}
+                </li>
+              </Fragment>
             ))}
           </Transcript>
         )}
@@ -85,7 +94,13 @@ export function CaseChat({ details }: { details: CaseDetailsView }) {
   );
 }
 
-/** A long conversation scrolls in its card and begins at its end, where the last report came in. */
+/** So close to the end counts as being there, since a browser rounds what it scrolled. */
+const END_PX = 8;
+
+/**
+ * A long conversation scrolls in its card and begins at its end, where the last report came in. It stays there while
+ * more comes in, unless somebody reads further up.
+ */
 function Transcript({
   label,
   length,
@@ -96,8 +111,9 @@ function Transcript({
   children: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const atEnd = useRef(true);
   useLayoutEffect(() => {
-    box.current?.scrollTo({ top: box.current.scrollHeight });
+    if (atEnd.current) box.current?.scrollTo({ top: box.current.scrollHeight });
   }, [length]);
   return (
     <section
@@ -105,10 +121,24 @@ function Transcript({
       aria-label={label}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard scrolls it
       tabIndex={0}
+      onScroll={({
+        currentTarget: { scrollHeight, scrollTop, clientHeight },
+      }) => {
+        atEnd.current = scrollHeight - scrollTop - clientHeight <= END_PX;
+      }}
       className="-mx-2 max-h-120 overflow-y-auto rounded-control"
     >
       <ol className="flex flex-col">{children}</ol>
     </section>
+  );
+}
+
+/** The times below it say no date. */
+function DayMark({ day }: { day: string }) {
+  return (
+    <li className="py-1 pl-2 font-label text-meta text-text-3">
+      <span data-skeleton="">{day}</span>
+    </li>
   );
 }
 
