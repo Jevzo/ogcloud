@@ -69,15 +69,19 @@ test("reports become one case with the chat before them, which a moderator works
   const aside = playerName("aside");
   loud.bot.chat(said);
   loud.bot.chat(`/msg ${reporter.name} ${whispered}`);
-  loud.bot.chat(`/msg ${moderator.name} ${aside}`);
   await message(reporter, new RegExp(said));
   await message(reporter, new RegExp(whispered));
+  // The proxy looks at no command that follows another within 50 ms.
+  loud.bot.chat(`/msg ${moderator.name} ${aside}`);
   await message(moderator, new RegExp(aside));
   // The rank reaches the proxy a moment later, and only then does it tell of reports.
   for (const { name, bot, messages } of [moderator, loud]) {
     await eventually(`${name} to be shown the cases`, () => {
-      bot.chat("/ogcloud reports");
-      return messages.find((text) => /No case waits|Cases \(/.test(text));
+      const shown = messages.find((text) =>
+        /No case waits|Cases \(/.test(text),
+      );
+      if (shown === undefined) bot.chat("/ogcloud reports");
+      return shown;
     });
   }
   const before = loud.messages.length;
