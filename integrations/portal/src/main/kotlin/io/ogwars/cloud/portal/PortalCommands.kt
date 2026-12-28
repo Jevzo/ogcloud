@@ -139,7 +139,7 @@ class PortalCommands(
                 withTarget(call) { target ->
                     val portal = Portal.newBuilder().setGroupId(groupId).setName(name)
                     val change = PortalChangeRequest.newBuilder().setCreate(portal.setPlace(place).setTarget(target))
-                    if (send(call, change)) wands.sent(call.player)
+                    if (send(call, change)) sent(call) { hub.find(name)?.record?.place == place }
                 }
             }
         }
@@ -147,15 +147,25 @@ class PortalCommands(
 
     private fun save(call: Invocation) {
         val portal = wands.edited(call.player) ?: return call.sender.say(messages, Message.PORTAL_DRAWING_NONE)
-        withDrawing(call) { place -> if (update(call, portal) { setPlace(place) }) wands.sent(call.player) }
+        val id = portal.record.portalId
+        withDrawing(call) { place ->
+            if (update(call, portal) { setPlace(place) }) {
+                sent(call) { hub.managed().any { it.record.portalId == id && it.record.place == place } }
+            }
+        }
     }
+
+    private fun sent(
+        call: Invocation,
+        arrived: () -> Boolean,
+    ) = wands.sent(call.player, arrived) { call.sender.say(messages, Message.PORTAL_DRAWING_KEPT) }
 
     /** In front of it, or beside one in the ground, facing it. */
     private fun teleport(
         call: Invocation,
         portal: ManagedPortal,
     ) {
-        if (places.teleport(call.player, portal.surface.before())) {
+        if (places.teleport(call.player, portal.surface.before(places.position(call.player)))) {
             call.sender.say(messages, Message.PORTAL_TELEPORTED, PORTAL to portal.record.name)
         } else {
             call.sender.say(messages, Message.WORLD_MISSING, "world" to portal.surface.world)

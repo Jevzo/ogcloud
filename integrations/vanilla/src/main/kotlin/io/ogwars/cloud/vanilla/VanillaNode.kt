@@ -154,6 +154,8 @@ class VanillaNode(
             tracker.respawned(player)
         }
 
+    override fun teleported(player: ServerPlayer) = guard.run("a teleport") { tracker.teleported(player) }
+
     override fun left(player: ServerPlayer) =
         guard.run("a quit") {
             runtime.left(player.uuid)

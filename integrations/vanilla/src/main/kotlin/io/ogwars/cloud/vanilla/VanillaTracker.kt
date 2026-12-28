@@ -24,6 +24,7 @@ class VanillaTracker(
     private val wands: PortalWands<ServerPlayer>,
 ) {
     private val seen = HashMap<UUID, Position>()
+    private val put = HashSet<UUID>()
 
     fun joined(player: ServerPlayer) = show(player)
 
@@ -35,21 +36,34 @@ class VanillaTracker(
         portals.respawned(PortalViewer(player.uuid, at, player.onGround(), player))
     }
 
+    fun teleported(player: ServerPlayer) {
+        put += player.uuid
+    }
+
     fun left(player: ServerPlayer) {
         seen.remove(player.uuid)
+        put.remove(player.uuid)
         npcs.left(player.uuid)
         wands.left(player.uuid)
         portals.left(player.uuid)
     }
 
     /** Once a tick: everyone who moved or turned since the last one. */
-    fun tick() = players.online().forEach { if (seen[it.uuid] != it.standing()) show(it) }
+    fun tick() =
+        players.online().forEach {
+            val walked = !put.remove(it.uuid)
+            if (seen[it.uuid] != it.standing()) show(it, walked)
+        }
 
-    private fun show(player: ServerPlayer) {
+    private fun show(
+        player: ServerPlayer,
+        walked: Boolean = true,
+    ) {
         val at = player.standing()
         seen[player.uuid] = at
         npcs.moved(NpcViewer(player.uuid, at, player))
-        portals.moved(PortalViewer(player.uuid, at, player.onGround(), player))
+        val viewer = PortalViewer(player.uuid, at, player.onGround(), player)
+        if (walked) portals.moved(viewer) else portals.teleported(viewer)
     }
 }
 

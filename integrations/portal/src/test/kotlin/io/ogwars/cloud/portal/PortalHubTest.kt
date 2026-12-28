@@ -127,7 +127,7 @@ class PortalHubTest {
                 to: Position,
             ): Boolean {
                 backs += to
-                steps(to)
+                put(to)
                 return true
             }
         }
@@ -152,6 +152,9 @@ class PortalHubTest {
         onGround: Boolean = true,
     ): Unit = hub.moved(PortalViewer(steve, to, onGround, "steve"))
 
+    /** Whatever put them there reports it before their next step. */
+    private fun put(to: Position): Unit = hub.teleported(PortalViewer(steve, to, onGround = false, "steve"))
+
     private fun at(
         z: Double,
         x: Double = 1.5,
@@ -175,12 +178,14 @@ class PortalHubTest {
 
     @Test
     fun `whoever walks in goes to its group, once, and stands before it again`() {
-        steps(at(8.0))
-        steps(at(9.0))
+        steps(at(9.4))
+        steps(at(9.5))
+        steps(at(9.6))
         steps(at(10.1))
 
         transfers.shouldContainExactly(steve to "bedwars")
-        backs.shouldContainExactly(at(9.0))
+        // The last place that is sure to have carried them.
+        backs.shouldContainExactly(at(9.4))
     }
 
     @Test
@@ -192,11 +197,12 @@ class PortalHubTest {
     }
 
     @Test
-    fun `whoever is still on the way is not asked for again until a while has passed`() {
+    fun `whoever still walks is put back each time, but asked for again only after a while`() {
         steps(at(9.0))
         steps(at(10.1))
 
         steps(at(10.2))
+        backs.shouldContainExactly(at(9.0), at(9.0))
         transfers.size shouldBe 1
 
         later.now += Duration.ofSeconds(3)
@@ -225,6 +231,16 @@ class PortalHubTest {
     }
 
     @Test
+    fun `a teleport past a portal is no walk, however short`() {
+        steps(at(8.0))
+        put(at(12.0))
+        transfers.shouldBeEmpty()
+
+        steps(at(10.5))
+        transfers.size shouldBe 1
+    }
+
+    @Test
     fun `whoever comes back to life past a portal did not walk there, and sees everything anew`() {
         val painted = gate(z = 20, kind = PortalKind.END).surface()
         steps(at(7.0))
@@ -250,11 +266,52 @@ class PortalHubTest {
         portals[0] = gate(kind = PortalKind.END)
         hub.reload().join()
 
-        steps(at(9.0))
-        steps(at(10.5), onGround = false)
-        steps(at(11.0, y = 63.2), onGround = false)
+        walksOn(ticks = 60) { it }
 
-        backs.shouldContainExactly(at(9.0))
+        transfers.size shouldBe 1
+    }
+
+    @Test
+    fun `so does whoever plays on a server that hears of the ground one step late, as Bukkit's`() {
+        portals[0] = gate(kind = PortalKind.END)
+        hub.reload().join()
+
+        var heard = true
+        walksOn(ticks = 60) { stands -> heard.also { heard = stands } }
+
+        transfers.size shouldBe 1
+    }
+
+    /**
+     * Somebody walks towards the portal in the ground and never lets go of the key. As in the game, each tick looks for the
+     * floor first and steps ahead then, so they are said to stand on it one step past the edge.
+     */
+    private fun walksOn(
+        ticks: Int,
+        said: (Boolean) -> Boolean,
+    ) {
+        var (z, y, falls) = Triple(8.9, FLOOR, 0.0)
+        steps(at(z))
+        repeat(ticks) {
+            val stands = z - HALF_BODY < EDGE && y == FLOOR
+            falls = if (stands) 0.0 else (falls + GRAVITY) * DRAG
+            y -= falls
+            z += STRIDE
+            val puts = backs.size
+            steps(at(z, y = y), said(stands))
+            if (backs.size > puts) {
+                with(backs.last()) {
+                    (this.z - HALF_BODY < EDGE) shouldBe true
+                    this.y shouldBe FLOOR
+                    z = this.z
+                    y = this.y
+                }
+                falls = 0.0
+            }
+            // They never get below what is drawn.
+            (y > FLOOR - 1) shouldBe true
+        }
+        (backs.size > 1) shouldBe true
     }
 
     @Test
@@ -311,6 +368,25 @@ class PortalHubTest {
     }
 
     @Test
+    fun `a click far from every portal sends nothing, since the server answers with what lies in reach`() {
+        steps(at(-20.0))
+        blocks.sent.clear()
+
+        hub.clicked(steve)
+        later.runOnce()
+
+        blocks.sent.shouldBeEmpty()
+    }
+
+    @Test
+    fun `the game finds a body in the whole block of a portal, not only in its thin surface`() {
+        hub.reaches(at(10.95)) shouldBe true
+        hub.reaches(at(10.5, y = 62.5)) shouldBe true
+        hub.reaches(at(14.0)) shouldBe false
+        hub.reaches(at(10.5).copy(world = "world_nether")) shouldBe false
+    }
+
+    @Test
     fun `coming back from another world draws the portals anew`() {
         steps(at(0.0))
         steps(at(0.0).copy(world = "world_nether"))
@@ -327,9 +403,19 @@ class PortalHubTest {
         hub.fills(WORLD, BlockPosition(0, 64, 10)) shouldBe true
         hub.fills(WORLD, BlockPosition(3, 64, 10)) shouldBe false
         hub.fills("world_nether", BlockPosition(0, 64, 10)) shouldBe false
-        hub.touchedAt(at(10.5)) shouldBe true
         hub.lookedAt(at(0.0).eyes())?.record?.name shouldBe "gate"
         hub.lookedAt(at(15.0).eyes())?.record?.name shouldBe "behind"
         hub.lookedAt(at(0.0).copy(yaw = 180f)) shouldBe null
+    }
+
+    private companion object {
+        const val FLOOR = 64.0
+
+        /** Where the floor ends and the portal in the ground begins. */
+        const val EDGE = 10.0
+        const val HALF_BODY = 0.3
+        const val STRIDE = 0.28
+        const val GRAVITY = 0.08
+        const val DRAG = 0.98
     }
 }

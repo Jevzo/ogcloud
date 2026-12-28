@@ -39,15 +39,16 @@ class PortalClicksTest {
 
     private fun click(
         action: Action,
-        item: Material,
+        item: Material?,
+        hand: EquipmentSlot = EquipmentSlot.HAND,
     ): PlayerInteractEvent =
         PlayerInteractEvent(
             steve,
             action,
-            ItemStack(item),
+            item?.let(::ItemStack),
             null,
             BlockFace.SELF,
-            EquipmentSlot.HAND,
+            hand,
         ).also(clicks::onClick)
 
     private fun strokes(
@@ -80,6 +81,28 @@ class PortalClicksTest {
 
         verify(exactly = 0) { wands.clicked(any(), any(), any(), any(), any()) }
         verify(exactly = 2) { hub.clicked(steve.uniqueId) }
+    }
+
+    @Test
+    fun `what the other hand holds does nothing while the rod paints, but pressure plates do`() {
+        every { wands.draws(steve.uniqueId) } returns true
+        steve.inventory.setItemInMainHand(ItemStack(Material.BLAZE_ROD))
+
+        click(Action.RIGHT_CLICK_BLOCK, Material.TORCH, EquipmentSlot.OFF_HAND).useItemInHand() shouldBe
+            org.bukkit.event.Event.Result.DENY
+        click(Action.PHYSICAL, null).useItemInHand() shouldBe org.bukkit.event.Event.Result.DEFAULT
+
+        verify(exactly = 0) { wands.clicked(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `an admin without room for the rod is told so`() {
+        steve.inventory.contents =
+            Array(steve.inventory.size) { ItemStack(Material.STONE, Material.STONE.maxStackSize) }
+
+        wand.give(steve.uniqueId)
+
+        steve.nextMessage() shouldBe messages.prefixed(Message.PORTAL_WAND_NO_ROOM).toLegacy()
     }
 
     @Test

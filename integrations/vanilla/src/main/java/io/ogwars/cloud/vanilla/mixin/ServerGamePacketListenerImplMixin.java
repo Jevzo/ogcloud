@@ -2,6 +2,7 @@ package io.ogwars.cloud.vanilla.mixin;
 
 import io.ogwars.cloud.vanilla.OgCloudServer;
 import io.ogwars.cloud.vanilla.VanillaHooks;
+import java.util.Set;
 import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
@@ -11,6 +12,8 @@ import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.PositionMoveRotation;
+import net.minecraft.world.entity.Relative;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -18,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Clicks on NPCs, which are no entities of the world, so vanilla drops them, and clicks with the portal wand. */
+/** Clicks on NPCs, which are no entities of the world, so vanilla drops them, clicks with the portal wand, and teleports. */
 @Mixin(ServerGamePacketListenerImpl.class)
 abstract class ServerGamePacketListenerImplMixin {
     @Shadow
@@ -64,6 +67,12 @@ abstract class ServerGamePacketListenerImplMixin {
     private void ogcloud$swing(ServerboundPunchPacket packet, CallbackInfo punch) {
         VanillaHooks hooks = hooks();
         if (hooks != null) hooks.swung(player);
+    }
+
+    @Inject(method = "teleport(Lnet/minecraft/world/entity/PositionMoveRotation;Ljava/util/Set;)V", at = @At("TAIL"))
+    private void ogcloud$teleported(PositionMoveRotation destination, Set<Relative> relatives, CallbackInfo teleport) {
+        VanillaHooks hooks = hooks();
+        if (hooks != null) hooks.teleported(player);
     }
 
     private void npcClicked(int entityId, boolean rightClick) {

@@ -114,6 +114,6 @@ internal class LegacyPortalEffects(
         event: Cancellable,
         from: Location,
     ) {
-        if (portals.touchedAt(from.toPosition())) event.isCancelled = true
+        if (portals.reaches(from.toPosition())) event.isCancelled = true
     }
 }

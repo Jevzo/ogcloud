@@ -154,15 +154,46 @@ class PortalCommandsTest {
     }
 
     @Test
-    fun `one the API refused is gone again after that time`() {
+    fun `what the API did not save comes back onto the wand, and the admin is told`() {
         run("portal wand nether")
         click()
         run("portal create arena bedwars")
-        blocks.sent.clear()
+        repeat(4) { later.runOnce() }
+        wands.draws(player) shouldBe false
 
         later.runOnce()
 
-        blocks.sent.shouldContainExactly("admin sees world again at 1")
+        admin.replies.last() shouldBe prefixed(Message.PORTAL_DRAWING_KEPT)
+        run("portal create arena2 bedwars")
+        sent.map { it.create.place }.distinct().size shouldBe 1
+    }
+
+    @Test
+    fun `an edit that was not saved comes back too, and one that was does not`() {
+        keep(gate())
+        run("portal edit gate")
+        click(rightClick = false)
+        run("portal save")
+        val changed = sent.single().update.place
+        repeat(5) { later.runOnce() }
+        admin.replies.last() shouldBe prefixed(Message.PORTAL_DRAWING_KEPT)
+
+        run("portal save")
+        keep(gate().toBuilder().setPlace(changed).build())
+        repeat(5) { later.runOnce() }
+        admin.replies.last() shouldBe prefixed(Message.PORTAL_CHANGE_SENT)
+        wands.draws(player) shouldBe false
+    }
+
+    @Test
+    fun `whoever paints something new or left meanwhile gets nothing back`() {
+        run("portal wand nether")
+        click()
+        run("portal create arena bedwars")
+        run("portal wand end")
+        repeat(5) { later.runOnce() }
+        admin.replies.last() shouldBe prefixed(Message.PORTAL_DRAWING_STARTED)
+        wands.place(player).shouldBeNull()
     }
 
     @Test
@@ -307,9 +338,15 @@ class PortalCommandsTest {
         )
 
         run("portal teleport gate")
-        run("portal teleport far")
+        here = here.copy(z = 20.0)
+        run("portal teleport gate")
 
-        teleports.shouldContainExactly(Position(WORLD, 1.5, 64.0, 12.5, 180f, 0f))
+        // On the side they are on, so they pass through nothing.
+        teleports.shouldContainExactly(
+            Position(WORLD, 1.5, 64.0, 8.5, 0f, 0f),
+            Position(WORLD, 1.5, 64.0, 12.5, 180f, 0f),
+        )
+        run("portal teleport far")
         admin.replies.last() shouldBe prefixed(Message.WORLD_MISSING, "world" to "void")
     }
 

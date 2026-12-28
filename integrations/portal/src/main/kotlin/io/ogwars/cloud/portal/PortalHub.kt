@@ -5,6 +5,7 @@ import io.ogwars.cloud.node.core.query.KeptList
 import io.ogwars.cloud.node.core.query.NodeQueries
 import io.ogwars.cloud.node.core.runtime.NodePod
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
+import io.ogwars.cloud.node.core.runtime.later
 import io.ogwars.cloud.node.core.sdk.GroupTransfer
 import io.ogwars.cloud.node.core.world.PlayerPlaces
 import io.ogwars.cloud.node.core.world.Position
@@ -61,19 +62,24 @@ class PortalHub<C>(
         /** Portals they stand in without having walked in, or that took them already. */
         val inside = HashSet<String>()
 
-        /** Where they last touched no portal, and where they last stood there. */
+        /** Where they last touched no portal, and the last place there that is sure to carry them. */
         var free: Position? = null
         var ground: Position? = null
+
+        /** Where the last step but one began, and whether they were said to stand at its end. */
+        var before: Position? = null
+        var stood = false
         var enteredAt: Instant? = null
         var draft: PortalDraft? = null
         var redraws = false
     }
 
-    /** Somebody walked into a portal. */
+    /** Somebody walked into a portal, which [asks] for their move unless it did so a moment ago. */
     private class Entry(
         val player: UUID,
         val portal: ManagedPortal,
         val back: Position?,
+        val asks: Boolean,
     )
 
     /** The group's portals, as the commands list them. */
@@ -95,8 +101,18 @@ class PortalHub<C>(
         block: BlockPosition,
     ): Boolean = filled[world]?.contains(block) == true
 
-    /** The same for somebody who stands at [at]. */
-    fun touchedAt(at: Position): Boolean = portals.values.any { it.surface.touchedAt(at) }
+    /**
+     * The same for whatever is at [at], as large as a horse. The game asks for the whole block, not for the thin surface
+     * that takes players.
+     */
+    fun reaches(at: Position): Boolean {
+        val there = filled[at.world] ?: return false
+        return blocksOf(at.x - BODY_REACH..at.x + BODY_REACH).any { x ->
+            blocksOf(at.y..at.y + BODY_HEIGHT).any { y ->
+                blocksOf(at.z - BODY_REACH..at.z + BODY_REACH).any { z -> BlockPosition(x, y, z) in there }
+            }
+        }
+    }
 
     fun reload(): CompletableFuture<Unit> = kept.reload()
 
@@ -111,23 +127,27 @@ class PortalHub<C>(
     }
 
     /** A player joined, moved or changed world. */
-    fun moved(viewer: PortalViewer<C>) {
+    fun moved(viewer: PortalViewer<C>) = look(viewer, walked = true)
+
+    /** The same for a player whom something else put there, so they went through nothing on the way. */
+    fun teleported(viewer: PortalViewer<C>) = look(viewer, walked = false)
+
+    private fun look(
+        viewer: PortalViewer<C>,
+        walked: Boolean,
+    ) {
         val entry =
             synchronized(lock) {
-                val viewing = viewers[viewer.uuid]
-                if (viewing == null) {
-                    val first = Viewing(viewer).also { viewers[viewer.uuid] = it }
-                    show(first, again = false)
-                    walk(first, null)
-                } else {
-                    val from = viewing.viewer.location
-                    viewing.viewer = viewer
-                    if (from.world != viewer.location.world) viewing.shown.clear()
-                    show(viewing, again = false)
-                    walk(viewing, from)
-                }
+                val known = viewers[viewer.uuid]
+                val viewing = known ?: Viewing(viewer).also { viewers[viewer.uuid] = it }
+                val from = viewing.viewer.location
+                viewing.viewer = viewer
+                if (from.world != viewer.location.world) viewing.shown.clear()
+                show(viewing, again = false)
+                walk(viewing, from.takeIf { known != null && walked })
             } ?: return
         entry.back?.let { places.teleport(entry.player, it) }
+        if (!entry.asks) return
         val target = entry.portal.record.target
         transfers.transfer(entry.player, target.groupId, target.routingStrategy)
     }
@@ -152,18 +172,14 @@ class PortalHub<C>(
                 viewing.redraws
             }
         if (!again) return
-        scheduler.schedule(
-            {
-                synchronized(lock) {
-                    viewers[player]?.let {
-                        it.redraws = false
-                        show(it, again = true)
-                    }
+        scheduler.later(AFTER_CLICK, "drawing after a click", log) {
+            synchronized(lock) {
+                viewers[player]?.let {
+                    it.redraws = false
+                    show(it, again = true, within = CLICK_REACH)
                 }
-            },
-            AFTER_CLICK.toMillis(),
-            TimeUnit.MILLISECONDS,
-        )
+            }
+        }
     }
 
     /** From now on [player] sees [draft] too, and no portal takes them. */
@@ -177,6 +193,12 @@ class PortalHub<C>(
             viewing.draft = draft
             show(viewing, again = true)
         }
+
+    /** Whether [player] still sees [draft], which another one or their leaving ends. */
+    fun shows(
+        player: UUID,
+        draft: PortalDraft,
+    ): Boolean = synchronized(lock) { viewers[player]?.draft === draft }
 
     /** What stood in the place of [draft] shows again, if [player] did not start another one meanwhile. */
     fun ended(
@@ -208,18 +230,23 @@ class PortalHub<C>(
         if (open.isNotEmpty()) blocks.restore(viewing.viewer.connection, gone.world, open)
     }
 
-    private fun redraw() = synchronized(lock) { viewers.values.forEach { show(it, again = true) } }
+    // One player at a time, so that nobody's step waits for the packets of all.
+    private fun redraw() =
+        synchronized(lock) { viewers.keys.toList() }.forEach { player ->
+            synchronized(lock) { viewers[player]?.let { show(it, again = true) } }
+        }
 
-    /** Draws the portals near a player that they do not see yet, or all of them [again]. */
+    /** Draws the portals [within] some blocks of a player that they do not see yet, or all of them [again]. */
     private fun show(
         viewing: Viewing<C>,
         again: Boolean,
+        within: Double = VIEW,
     ) {
         val at = viewing.viewer.location
         val connection = viewing.viewer.connection
         portals.forEach { (id, portal) ->
-            val near = portal.surface.world == at.world && portal.surface.center.distanceSquared(at) <= VIEW * VIEW
-            if (near && id != viewing.draft?.replaces && (again || id !in viewing.shown)) {
+            val open = id != viewing.draft?.replaces && (again || id !in viewing.shown)
+            if (open && portal.surface.isWithin(within, at)) {
                 viewing.shown[id] = portal.surface
                 blocks.draw(connection, portal.surface)
             }
@@ -227,7 +254,7 @@ class PortalHub<C>(
         if (again) {
             viewing.draft
                 ?.surface
-                ?.takeIf { it.world == at.world }
+                ?.takeIf { it.isWithin(within, at) }
                 ?.let { blocks.draw(connection, it) }
         }
     }
@@ -240,23 +267,51 @@ class PortalHub<C>(
         val at = viewing.viewer.location
         // Whoever came by a teleport or a respawn did not walk in.
         if (from == null || from.world != at.world || from.distanceSquared(at) > STRIDE * STRIDE) {
-            viewing.inside.clear()
-            viewing.inside += touching(at)
-            viewing.free = at.takeIf { viewing.inside.isEmpty() }
-            viewing.ground = viewing.free?.takeIf { viewing.viewer.onGround }
+            appear(viewing, at)
             return null
         }
         val touched = portals.filterValues { it.surface.touchedBetween(from, at) }
         val entered = touched.entries.firstOrNull { it.key !in viewing.inside }
         viewing.inside.retainAll(touching(at))
-        if (touched.isEmpty()) {
-            viewing.free = at
-            if (viewing.viewer.onGround) viewing.ground = at
-        }
-        if (entered == null || viewing.draft != null || !rested(viewing)) return null
-        viewing.enteredAt = clock.instant()
-        viewing.inside += entered.key
-        return Entry(viewing.viewer.uuid, entered.value, back(viewing, at))
+        if (touched.isEmpty()) step(viewing, from, at)
+        if (entered == null || viewing.draft != null) return null
+        val back = back(viewing, at)
+        val asks = rested(viewing)
+        if (asks) viewing.enteredAt = clock.instant()
+        // Whom nothing can put back is asked for later, while they still stand in it.
+        if (asks || back != null) viewing.inside += entered.key
+        return Entry(viewing.viewer.uuid, entered.value, back, asks)
+    }
+
+    /** They are somewhere without having walked there. */
+    private fun appear(
+        viewing: Viewing<C>,
+        at: Position,
+    ) {
+        viewing.inside.clear()
+        viewing.inside += touching(at)
+        viewing.free = at.takeIf { viewing.inside.isEmpty() }
+        // Where a portal put them back to carries them, whatever their client said on the way.
+        val known = viewing.ground?.takeIf { it.world == at.world && it.distanceSquared(at) < SAME_PLACE }
+        viewing.ground = known ?: viewing.free?.takeIf { viewing.viewer.onGround }
+        viewing.before = null
+        viewing.stood = false
+    }
+
+    /**
+     * A step that touched no portal. The game looks for the floor where a step begins, so past an edge they still "stand",
+     * and Bukkit hears of it one step late: said twice in a row, it is true for where the step before began.
+     */
+    private fun step(
+        viewing: Viewing<C>,
+        from: Position,
+        at: Position,
+    ) {
+        val stands = viewing.viewer.onGround
+        viewing.free = at
+        if (stands && viewing.stood) viewing.ground = viewing.before
+        viewing.before = from
+        viewing.stood = stands
     }
 
     /**
@@ -296,9 +351,16 @@ class PortalHub<C>(
         }
 
     private companion object {
-        /** From the portal's middle, whose edge may be 45 blocks from it. */
         const val VIEW = 96.0
         const val LOOK_REACH = 32.0
+
+        /** Further than any click reaches, so further than the server answers one. */
+        const val CLICK_REACH = 8.0
+
+        /** To each side of the middle, and up. */
+        const val BODY_REACH = 0.8
+        const val BODY_HEIGHT = 2.0
+        const val SAME_PLACE = 1.0
 
         /** Further than anybody moves between two looks; what is more is a teleport. */
         const val STRIDE = 10.0

@@ -83,12 +83,15 @@ class PlayerTrackerTest {
     }
 
     @Test
-    fun `a teleport tells the hub at once, as Bukkit reports none as a move`() {
+    fun `a teleport tells the hubs at once, as Bukkit reports none as a move, and is no walk`() {
         server.pluginManager.registerEvents(tracker, MockBukkit.createMockPlugin())
 
         steve.teleport(Location(world, 200.0, 80.0, -7.0, 0f, 0f))
 
-        verify { hub.moved(match { it.location == Position(world.name, 200.0, 80.0, -7.0, 0f, 0f) }) }
+        val there = Position(world.name, 200.0, 80.0, -7.0, 0f, 0f)
+        verify { hub.moved(match { it.location == there }) }
+        verify { portals.teleported(match { it.location == there }) }
+        verify(exactly = 0) { portals.moved(any()) }
     }
 
     @Test

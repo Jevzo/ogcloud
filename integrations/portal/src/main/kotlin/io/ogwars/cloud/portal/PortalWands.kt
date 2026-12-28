@@ -2,6 +2,7 @@ package io.ogwars.cloud.portal
 
 import io.ogwars.cloud.contracts.node.v1.PortalPlace
 import io.ogwars.cloud.node.core.command.prefixed
+import io.ogwars.cloud.node.core.runtime.later
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.world.Position
@@ -13,7 +14,6 @@ import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ScheduledExecutorService
-import java.util.concurrent.TimeUnit
 
 /** What stands in a block of the world a player is in; called on the thread of their click only. */
 typealias BlockLook = (BlockPosition) -> BlockKind
@@ -34,6 +34,7 @@ class PortalWands<C>(
     private val scheduler: ScheduledExecutorService,
     private val clock: Clock,
 ) {
+    private val log = System.getLogger(javaClass.name)
     private val drawings = ConcurrentHashMap<UUID, Draft>()
 
     /** One admin's drawing; only their own thread paints, others read what is there. */
@@ -108,11 +109,41 @@ class PortalWands<C>(
         return stroke.takeUnless { goesOn || it is Stroke.Changed }
     }
 
-    /** Ends a drawing whose change is on its way; its blocks stay in view until the portal is there or [ARRIVES] passed. */
-    fun sent(player: UUID) {
-        val draft = drawings.remove(player) ?: return
-        scheduler.schedule({ hub.ended(player, draft) }, ARRIVES.toMillis(), TimeUnit.MILLISECONDS)
+    /**
+     * Ends a drawing whose change is on its way: its blocks stay in view until the portal [arrived]. When it does not, as
+     * the API refused it, the drawing goes back onto the wand, and [lost] says so.
+     */
+    fun sent(
+        player: UUID,
+        arrived: () -> Boolean,
+        lost: () -> Unit,
+    ) {
+        drawings.remove(player)?.let { await(player, it, LOOKS, arrived, lost) }
     }
+
+    private fun await(
+        player: UUID,
+        draft: Draft,
+        looks: Int,
+        arrived: () -> Boolean,
+        lost: () -> Unit,
+    ): Unit =
+        scheduler.later(LOOK_EVERY, "end of a drawing", log) {
+            when {
+                arrived() || !hub.shows(player, draft) -> {
+                    hub.ended(player, draft)
+                }
+
+                looks > 1 -> {
+                    await(player, draft, looks - 1, arrived, lost)
+                }
+
+                else -> {
+                    drawings.putIfAbsent(player, draft)
+                    lost()
+                }
+            }
+        }
 
     /** Throws a drawing away; false when there is none. */
     fun cancel(player: UUID): Boolean {
@@ -149,6 +180,9 @@ class PortalWands<C>(
     private companion object {
         /** A held button clicks every 4 ticks; a hand is slower. */
         val HELD: Duration = Duration.ofMillis(300)
-        val ARRIVES: Duration = Duration.ofSeconds(3)
+
+        /** How often and how many times to look for a portal that was sent. */
+        val LOOK_EVERY: Duration = Duration.ofSeconds(1)
+        const val LOOKS = 5
     }
 }

@@ -1,5 +1,6 @@
 package io.ogwars.cloud.vanilla
 
+import io.ogwars.cloud.node.core.command.prefixed
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.world.Position
@@ -124,6 +125,9 @@ class VanillaPortalClicks(
         val wand = ItemStack(Items.BLAZE_ROD)
         wand.set(DataComponents.ITEM_NAME, messages.text(Message.PORTAL_WAND).toMinecraft())
         player.inventory.add(wand)
+        // What finds no room is gone for whoever plays in creative mode, without a word.
+        if (player.inventory.contains { it.isWand() }) return
+        player.sendSystemMessage(messages.prefixed(Message.PORTAL_WAND_NO_ROOM).toMinecraft())
     }
 
     /** A right click; true when it painted, so nothing else may come of it. */
@@ -145,8 +149,8 @@ class VanillaPortalClicks(
         hand: InteractionHand,
         rightClick: Boolean,
     ): Boolean {
-        val paints = wands.draws(player.uuid) && player.getItemInHand(hand).isWand()
-        if (paints) {
+        val draws = wands.draws(player.uuid)
+        if (draws && player.getItemInHand(hand).isWand()) {
             wands
                 .clicked(player.uuid, player, player.eye(), rightClick, blocks.look(player.level()))
                 ?.reply(messages)
@@ -154,7 +158,8 @@ class VanillaPortalClicks(
         }
         // The server answers a click with what it has there, which wipes drawn blocks.
         hub.clicked(player.uuid)
-        return paints
+        // A right click comes once for each hand, and what the other one holds shall not act while the rod paints.
+        return draws && (player.getItemInHand(hand).isWand() || player.mainHandItem.isWand())
     }
 
     private fun ItemStack.isWand() = `is`(Items.BLAZE_ROD)

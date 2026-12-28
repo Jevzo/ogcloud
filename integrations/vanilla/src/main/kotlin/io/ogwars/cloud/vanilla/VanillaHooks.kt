@@ -23,6 +23,9 @@ interface VanillaHooks {
     /** The player respawned as a new player object, with a client that dropped every entity. */
     fun respawned(player: ServerPlayer)
 
+    /** Something put the player elsewhere, so they did not walk there. */
+    fun teleported(player: ServerPlayer)
+
     fun left(player: ServerPlayer)
 
     /** A click on an entity, which may be an NPC the world does not know (D-0267). */

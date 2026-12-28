@@ -1,5 +1,6 @@
 package io.ogwars.cloud.bukkit
 
+import io.ogwars.cloud.node.core.command.prefixed
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.portal.BlockLook
@@ -34,10 +35,18 @@ class PortalWand(
 ) {
     fun give(player: UUID) {
         val online = server.getPlayer(player) ?: return
-        line.player(online) { if (!online.inventory.contains(WAND)) online.inventory.addItem(wand()) }
+        line.player(online) {
+            if (online.inventory.contains(WAND)) return@player
+            online.inventory.addItem(wand())
+            if (!online.inventory.contains(WAND)) line.send(online, messages.prefixed(Message.PORTAL_WAND_NO_ROOM))
+        }
     }
 
     fun isIn(event: PlayerInteractEvent) = event.item?.type == WAND
+
+    /** Whether the main hand holds it, which the 1.8 API knows as the only one. */
+    @Suppress("DEPRECATION")
+    fun isHeldBy(player: Player) = player.itemInHand?.type == WAND
 
     private fun wand() =
         ItemStack(WAND).apply {
@@ -63,15 +72,25 @@ class PortalClicks(
     @EventHandler(priority = EventPriority.LOWEST)
     fun onClick(event: PlayerInteractEvent) {
         val player = event.player
-        if (wands.draws(player.uniqueId) && wand.isIn(event)) {
-            event.isCancelled = true
-            val rightClick = event.action == Action.RIGHT_CLICK_AIR || event.action == Action.RIGHT_CLICK_BLOCK
-            val eye = player.eyeLocation.toPosition()
-            wands
-                .clicked(player.uniqueId, player, eye, rightClick, blocks.look(player.world))
-                ?.reply(messages)
-                ?.let { line.send(player, it) }
+        if (event.action != Action.PHYSICAL && wands.draws(player.uniqueId)) {
+            // A right click comes once for each hand, and what the other one holds shall not act while the rod paints.
+            if (wand.isIn(event)) {
+                paint(event)
+            } else if (wand.isHeldBy(player)) {
+                event.isCancelled = true
+            }
         }
         hub.clicked(player.uniqueId)
+    }
+
+    private fun paint(event: PlayerInteractEvent) {
+        val player = event.player
+        event.isCancelled = true
+        val rightClick = event.action == Action.RIGHT_CLICK_AIR || event.action == Action.RIGHT_CLICK_BLOCK
+        val eye = player.eyeLocation.toPosition()
+        wands
+            .clicked(player.uniqueId, player, eye, rightClick, blocks.look(player.world))
+            ?.reply(messages)
+            ?.let { line.send(player, it) }
     }
 }

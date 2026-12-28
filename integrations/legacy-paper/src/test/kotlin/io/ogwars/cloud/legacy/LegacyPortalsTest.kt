@@ -82,7 +82,7 @@ class LegacyPortalsTest {
     fun `the way to the nether is closed only in OgCloud's portals`() {
         val hub =
             mockk<PortalHub<Player>> {
-                every { touchedAt(any()) } answers
+                every { reaches(any()) } answers
                     { firstArg<Position>().x < 5 }
             }
 

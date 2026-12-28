@@ -158,7 +158,9 @@ enum class Message(
     PORTAL_DRAWING_BLOCKED("portal.drawing.blocked"),
     PORTAL_DRAWING_OUT_OF_REACH("portal.drawing.out-of-reach"),
     PORTAL_DRAWING_TOO_LARGE("portal.drawing.too-large", "blocks"),
+    PORTAL_DRAWING_KEPT("portal.drawing.kept"),
     PORTAL_WAND("portal.wand"),
+    PORTAL_WAND_NO_ROOM("portal.wand.no-room"),
     PORTAL_CHANGE_SENT("portal.change.sent"),
     PORTAL_TELEPORTED("portal.teleported", "portal"),
     ;

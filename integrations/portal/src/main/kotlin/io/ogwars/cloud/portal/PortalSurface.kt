@@ -14,6 +14,10 @@ data class BlockPosition(
     val z: Int,
 )
 
+/** The blocks that [range] reaches into along one axis. */
+internal fun blocksOf(range: ClosedFloatingPointRange<Double>): IntRange =
+    floor(range.start).toInt()..<ceil(range.endInclusive).toInt()
+
 /** The coordinate that counts along a row of the shape. */
 internal fun PortalKind.across(block: BlockPosition): Int = if (this == PortalKind.NETHER_Z) block.z else block.x
 
@@ -66,24 +70,52 @@ class PortalSurface(
             },
         )
 
+    private val far: BlockPosition = kind.block(across.last, along.last, depth)
+
     val center: Position
-        get() {
-            val far = kind.block(across.last, along.last, depth)
-            return Position(
+        get() =
+            Position(
                 world,
                 (corner.x + far.x + 1) / 2.0,
                 (corner.y + far.y + 1) / 2.0,
                 (corner.z + far.z + 1) / 2.0,
             )
-        }
 
-    /** Two blocks before its middle, or beside one that lies in the ground, facing it. */
-    fun before(): Position =
-        when (kind) {
-            PortalKind.NETHER_X -> center.copy(y = corner.y.toDouble(), z = center.z + AWAY, yaw = NORTH)
-            PortalKind.NETHER_Z -> center.copy(x = center.x + AWAY, y = corner.y.toDouble(), yaw = WEST)
-            PortalKind.END -> center.copy(y = corner.y + 1.0, z = along.last + AWAY, yaw = NORTH)
+    /** Whether its nearest edge is at most [blocks] from [at]. */
+    fun isWithin(
+        blocks: Double,
+        at: Position,
+    ): Boolean {
+        fun gap(
+            from: Int,
+            to: Int,
+            value: Double,
+        ) = max(max(from - value, value - (to + 1)), 0.0)
+        val gaps = Position(world, gap(corner.x, far.x, at.x), gap(corner.y, far.y, at.y), gap(corner.z, far.z, at.z))
+        return at.world == world && gaps.distanceSquared(Position(world, 0.0, 0.0, 0.0)) <= blocks * blocks
+    }
+
+    /** Before its middle, or beside one that lies in the ground, facing it from the side that is nearer to [from]. */
+    fun before(from: Position?): Position {
+        val near = from?.takeIf { it.world == world } ?: Position(world, far.x + AWAY, 0.0, far.z + AWAY)
+        val (south, east) = (near.z >= center.z) to (near.x >= center.x)
+        return when (kind) {
+            PortalKind.NETHER_X -> {
+                val z = if (south) center.z + AWAY else center.z - AWAY
+                center.copy(y = corner.y.toDouble(), z = z, yaw = if (south) NORTH else SOUTH)
+            }
+
+            PortalKind.NETHER_Z -> {
+                val x = if (east) center.x + AWAY else center.x - AWAY
+                center.copy(x = x, y = corner.y.toDouble(), yaw = if (east) WEST else EAST)
+            }
+
+            PortalKind.END -> {
+                val z = if (south) along.last + AWAY else along.first + 1 - AWAY
+                center.copy(y = corner.y + 1.0, z = z, yaw = if (south) NORTH else SOUTH)
+            }
         }
+    }
 
     /** How far away a player at [eye] looks at it, up to [reach] blocks; null when they look past it. */
     fun lookedAt(
@@ -152,7 +184,9 @@ class PortalSurface(
     private companion object {
         const val AWAY = 2.0
         const val NORTH = 180f
+        const val SOUTH = 0f
         const val WEST = 90f
+        const val EAST = -90f
         const val HALF_WIDTH = 0.3
         const val HEIGHT = 1.8
 
@@ -160,9 +194,6 @@ class PortalSurface(
         const val STEP = 0.4
         val UPRIGHT = 0.375..0.625
         val FLAT = 0.375..0.75
-
-        fun blocksOf(range: ClosedFloatingPointRange<Double>): IntRange =
-            floor(range.start).toInt()..<ceil(range.endInclusive).toInt()
 
         fun overlap(
             body: ClosedFloatingPointRange<Double>,

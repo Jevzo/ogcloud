@@ -289,7 +289,9 @@ class ProxyRuntime(
         if (here.serverId?.let { directory[it] }?.groupId == group) {
             platform.message(player, messages.text(Message.HUB_THERE))
         } else {
-            move(listOf(here), Destination.Group(group))
+            move(listOf(here), Destination.Group(group)).whenComplete { _, error ->
+                error?.let { log.log(System.Logger.Level.WARNING, "Bringing $player to the default group failed", it) }
+            }
         }
     }
 

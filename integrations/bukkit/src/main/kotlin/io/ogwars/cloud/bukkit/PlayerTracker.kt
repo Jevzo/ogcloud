@@ -32,6 +32,12 @@ interface PlayerFollower {
         at: Position,
     )
 
+    /** Something else put them [at] a place, so they did not walk there. */
+    fun teleported(
+        player: Player,
+        at: Position,
+    ) = moved(player, at)
+
     /** Back to life [at] a place they did not walk to. */
     fun respawned(
         player: Player,
@@ -68,6 +74,11 @@ class PortalFollower(
         player: Player,
         at: Position,
     ) = hub.moved(viewer(player, at))
+
+    override fun teleported(
+        player: Player,
+        at: Position,
+    ) = hub.teleported(viewer(player, at))
 
     override fun respawned(
         player: Player,
@@ -110,7 +121,7 @@ class PlayerTracker(
 
     // A move event by its class, but Bukkit hands it only to listeners of its own.
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    fun onTeleport(event: PlayerTeleportEvent) = show(event.player, event.to)
+    fun onTeleport(event: PlayerTeleportEvent) = tell(event.player, event.to) { player, at -> teleported(player, at) }
 
     @EventHandler(priority = EventPriority.MONITOR)
     fun onWorldChange(event: PlayerChangedWorldEvent) = show(event.player, event.player.location)
