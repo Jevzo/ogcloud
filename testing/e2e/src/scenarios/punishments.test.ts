@@ -4,7 +4,6 @@ import {
   type CustomPunishment,
   type PunishmentStep,
   type PunishmentView,
-  playerTransfer,
   punishmentCreate,
   punishmentLift,
   punishmentList,
@@ -13,20 +12,13 @@ import {
   punishmentTemplateDelete,
 } from "@ogcloud/api-client";
 import { expectStatus } from "../api.ts";
-import {
-  expectRefusal,
-  join,
-  LEGACY_VERSION,
-  message,
-  type Player,
-  STEADY_VERSION,
-} from "../bots.ts";
+import { expectRefusal, join, message } from "../bots.ts";
 import { GROUPS } from "../seed.ts";
 import {
   giveRank,
-  moveTo,
-  onlinePlayer,
+  meet,
   playerName,
+  playerOn,
   playersOf,
   runBeside,
   scenario,
@@ -52,44 +44,6 @@ const SERVERS = [
   { name: "Fabric", group: GROUPS.fabric },
   { name: "NeoForge", group: GROUPS.neoforge },
 ] as const;
-
-interface Someone extends Player {
-  readonly uuid: string;
-}
-
-/** A bot on [group], until [t] ends, and its uuid. */
-async function playerOn(
-  t: TestContext,
-  prefix: string,
-  group: string = GROUPS.lobby,
-): Promise<Someone> {
-  const version = group === GROUPS.legacy ? LEGACY_VERSION : STEADY_VERSION;
-  const player = await join(context.target, playerName(prefix), version);
-  playersOf(t).push(player);
-  if (group !== GROUPS.lobby) await moveTo(context.api, player.name, group);
-  const { uuid } = await eventually(`${player.name} to be online`, () =>
-    onlinePlayer(context.api, player.name),
-  );
-  return { ...player, uuid };
-}
-
-/** Brings [player] to the server [other] is on, as their group may have several. */
-async function meet(player: Someone, other: Player): Promise<void> {
-  const serverOf = async ({ name }: Player) =>
-    (await onlinePlayer(context.api, name))?.session.serverId ?? undefined;
-  const serverId = await eventually(`${other.name} to be on a server`, () =>
-    serverOf(other),
-  );
-  if ((await serverOf(player)) === serverId) return;
-  expectStatus(
-    await playerTransfer(player.uuid, { serverId }, context.api),
-    202,
-    `Moving ${player.name} to ${other.name}`,
-  );
-  await eventually(`${player.name} to be beside ${other.name}`, async () =>
-    (await serverOf(player)) === serverId ? true : undefined,
-  );
-}
 
 async function punish(
   uuid: string,
@@ -119,9 +73,9 @@ const historyOf = async (uuid: string): Promise<PunishmentView[]> =>
 
 for (const { name, group } of SERVERS) {
   test(`a muted player writes nowhere on ${name} and stays there`, async (t) => {
-    const reader = await playerOn(t, "read", group);
-    const writer = await playerOn(t, "mute", group);
-    await meet(writer, reader);
+    const reader = await playerOn(t, context, "read", group);
+    const writer = await playerOn(t, context, "mute", group);
+    await meet(context.api, writer, reader);
     const console = (command: string) =>
       runBeside(context.api, writer.name, command);
     const reason = playerName("quiet");
@@ -187,7 +141,7 @@ for (const { name, group } of SERVERS) {
 }
 
 test("a banned player leaves at once, reads why at the door, and is back once it is lifted", async (t) => {
-  const player = await playerOn(t, "ban");
+  const player = await playerOn(t, context, "ban");
   const reason = playerName("cheat");
   const { number } = await punish(player.uuid, {
     kind: "BAN",
@@ -244,7 +198,7 @@ test("a moderator punishes by a template in game, once at a time and longer the 
     { durationSeconds: HOUR },
     { durationSeconds: DAY },
   ]);
-  const moderator = await playerOn(t, "mod");
+  const moderator = await playerOn(t, context, "mod");
   await giveRank(t, context.api, moderator.name, {
     id: playerName("e2e"),
     permissions: {
@@ -253,7 +207,7 @@ test("a moderator punishes by a template in game, once at a time and longer the 
       "ogcloud.mod.history": "See what was",
     },
   });
-  const player = await playerOn(t, "loud");
+  const player = await playerOn(t, context, "loud");
   const { name } = player;
   const reads = (text: string) =>
     message(moderator, new RegExp(text.replace(/[()]/g, "\\$&")));
@@ -300,7 +254,7 @@ test("a moderator punishes by a template in game, once at a time and longer the 
 });
 
 test("a protected player is punished by nobody without the right for it", async (t) => {
-  const moderator = await playerOn(t, "mod");
+  const moderator = await playerOn(t, context, "mod");
   await giveRank(t, context.api, moderator.name, {
     id: playerName("e2e"),
     permissions: {
@@ -308,7 +262,7 @@ test("a protected player is punished by nobody without the right for it", async 
       "ogcloud.mod.custom": "With a reason of their own",
     },
   });
-  const boss = await playerOn(t, "boss");
+  const boss = await playerOn(t, context, "boss");
   await giveRank(t, context.api, boss.name, {
     id: playerName("e2e"),
     permissions: { "ogcloud.mod.protected": "Not to be punished" },

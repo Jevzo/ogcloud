@@ -20,8 +20,15 @@ import {
   serverList,
 } from "@ogcloud/api-client";
 import { asClient, expectStatus } from "./api.ts";
-import { leave, type Player } from "./bots.ts";
+import {
+  join,
+  LEGACY_VERSION,
+  leave,
+  type Player,
+  STEADY_VERSION,
+} from "./bots.ts";
 import { trustInternalCa } from "./cluster.ts";
+import { GROUPS } from "./seed.ts";
 import { loadState, type SeedState } from "./state.ts";
 import { type Target, targetFromEnv } from "./target.ts";
 import { eventually } from "./wait.ts";
@@ -314,4 +321,47 @@ export async function withNetworkSettings<T>(
   }
   await undo();
   return result;
+}
+
+export interface Someone extends Player {
+  readonly uuid: string;
+}
+
+/** A bot on [group], until [t] ends, and its uuid. */
+export async function playerOn(
+  t: TestContext,
+  { target, api }: Suite,
+  prefix: string,
+  group: string = GROUPS.lobby,
+): Promise<Someone> {
+  const version = group === GROUPS.legacy ? LEGACY_VERSION : STEADY_VERSION;
+  const player = await join(target, playerName(prefix), version);
+  playersOf(t).push(player);
+  if (group !== GROUPS.lobby) await moveTo(api, player.name, group);
+  const { uuid } = await eventually(`${player.name} to be online`, () =>
+    onlinePlayer(api, player.name),
+  );
+  return { ...player, uuid };
+}
+
+/** Brings [player] to the server [other] is on, as their group may have several. */
+export async function meet(
+  api: Call,
+  player: Someone,
+  other: Player,
+): Promise<void> {
+  const serverOf = async ({ name }: Player) =>
+    (await onlinePlayer(api, name))?.session.serverId ?? undefined;
+  const serverId = await eventually(`${other.name} to be on a server`, () =>
+    serverOf(other),
+  );
+  if ((await serverOf(player)) === serverId) return;
+  expectStatus(
+    await playerTransfer(player.uuid, { serverId }, api),
+    202,
+    `Moving ${player.name} to ${other.name}`,
+  );
+  await eventually(`${player.name} to be beside ${other.name}`, async () =>
+    (await serverOf(player)) === serverId ? true : undefined,
+  );
 }
