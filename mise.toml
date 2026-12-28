@@ -329,6 +329,9 @@ run = """
 set -euo pipefail
 OGCLOUD_TEST_IMAGES_HASH=$(git hash-object testing/images.properties)
 export OGCLOUD_TEST_IMAGES_HASH
+# All packages share Testcontainers' reaper, which ends 10 s after the last one that used it; a package that starts in
+# that very moment finds it "removing" and fails.
+export RYUK_RECONNECTION_TIMEOUT=5m
 for module in $(go list -m -f '{% raw %}{{.Dir}}{% endraw %}'); do
   echo "== $module"
   cd "$module"
