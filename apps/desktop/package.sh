@@ -74,6 +74,14 @@ tools_there() {
   find "$tools" -type f -not -path '*/gstreamer-1.0/*' | sort
 }
 
+# What the app holds of others, with its licences (D-0360): its Rust code here, its pages in a list of their own.
+licences=src-tauri/target/third-party
+mkdir -p "$licences"
+cargo metadata --format-version 1 --locked --manifest-path src-tauri/Cargo.toml >"$licences/crates.json"
+rust=$(rustc -vV | sed -n 's/^release: //p')
+(cd ../.. && go run ./data-plane/pkg/cmd/notices -cargo "apps/desktop/$licences/crates.json" \
+  -other "Rust|$rust|MIT OR Apache-2.0|https://github.com/rust-lang/rust|" "apps/desktop/$licences/THIRD-PARTY.txt")
+
 # Otherwise a Mac arranges the disk image's window through Finder, which first asks whoever sits there.
 export CI=true
 # Where the app looks for newer versions (D-0347). Installed apps keep asking there, so it can never move.
@@ -84,6 +92,13 @@ config=$(mktemp -d)/version.json
 cat >"$config" <<EOF
 {
   "version": "$version",
+  "bundle": {
+    "resources": {
+      "../../../LICENSE": "licenses/LICENSE",
+      "target/third-party/THIRD-PARTY.txt": "licenses/THIRD-PARTY.txt",
+      "../dist/third-party.txt": "licenses/THIRD-PARTY-PAGES.txt"
+    }
+  },
   "plugins": {
     "updater": { "endpoints": ["https://raw.githubusercontent.com/Jevzo/ogcloud/desktop-updates/$channel.json"] }
   }
