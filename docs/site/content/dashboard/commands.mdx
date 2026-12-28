@@ -3,7 +3,7 @@ title: Commands in game
 description: Everything /ogcloud can do, and the permission each command needs.
 ---
 
-`/ogcloud`, or `/oc` for short, works for players whose [rank](/dashboard/players/#ranks) has the permission. Tab completes groups,
+`/ogcloud`, or `/oc` for short, works for players whose [rank](/dashboard/players/#ranks) has the [permission](#permissions). Tab completes groups,
 servers and players. What you change, start, stop, move or run this way stands under
 [Activity](/dashboard/users/#who-did-what), with your player as who did it.
 
@@ -81,11 +81,18 @@ The strategies are `balanced`, `least_filled`, `most_filled` and `round_robin`.
 
 ## Permissions
 
-Beside those above:
+All of OgCloud's own, to give to a [rank](/dashboard/players/#ranks):
 
 | Permission | What it allows |
 | --- | --- |
+| `ogcloud.admin.server` | [`/ogcloud server`](#servers): list, start, stop and kill servers, and save their files as a template |
+| `ogcloud.admin.group` | [`/ogcloud group`](#groups-and-network): list groups, close and open them |
+| `ogcloud.admin.network` | [`/ogcloud network`](#groups-and-network): see the network's settings, close and open it |
+| `ogcloud.admin.player` | [`/ogcloud player`](#players-and-ranks): find and move players |
+| `ogcloud.admin.permission` | [`/ogcloud perm`](#players-and-ranks): see and give ranks. Whoever has it can give themselves any rank |
+| `ogcloud.admin.command` | [`/ogcloud command`](#console): run anything on the console of any server |
+| `ogcloud.admin.npc` | [`/ogcloud npc`](#npcs): make, change and remove NPCs |
 | `ogcloud.maintenance.bypass` | Joining and staying while a group or the network is in maintenance |
 | `ogcloud.notify` | Reading in the chat when servers start and stop, and when maintenance begins or ends |
 
-`ogcloud.admin.*` grants all commands, and `ogcloud.*` everything on this page.
+`ogcloud.admin.*` grants all commands, and `ogcloud.*` everything in this list. Capitals do not matter.
