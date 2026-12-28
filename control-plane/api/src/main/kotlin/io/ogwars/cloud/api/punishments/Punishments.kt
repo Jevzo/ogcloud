@@ -35,6 +35,13 @@ sealed interface Order {
     ) : Order
 }
 
+/** What [template] would give a player now; refused while an earlier one by it is [running]. */
+data class Choice(
+    val template: PunishmentTemplate,
+    val sentence: Sentence,
+    val running: Boolean,
+)
+
 /** Nobody was punished, or nothing lifted; [reason] is one of the node errors, for a moderator in game. */
 class PunishmentRefused(
     status: HttpStatus,
@@ -65,6 +72,22 @@ class Punishments(
 
     fun get(id: UUID): Punishment =
         punishments.find(id) ?: throw NoSuchElementException("Punishment $id does not exist")
+
+    fun choices(
+        playerUuid: UUID,
+        among: List<PunishmentTemplate>,
+    ): List<Choice> {
+        val now = clock.instant()
+        val earlier =
+            punishments
+                .list(PunishmentFilter(playerUuid), now, before = null, limit = Int.MAX_VALUE)
+                .filter { it.lift == null }
+                .groupBy { it.template?.templateId }
+        return among.map { template ->
+            val had = earlier[template.id].orEmpty()
+            Choice(template, template.sentence(had.size), had.any { it.isRunning(now) })
+        }
+    }
 
     /** An order of the same [id] that comes again punishes nobody twice. */
     fun punish(

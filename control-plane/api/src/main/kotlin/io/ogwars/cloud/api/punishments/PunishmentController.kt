@@ -66,7 +66,7 @@ data class PunishmentView(
     val running: Boolean,
 )
 
-private fun Moderator.toView() = ModeratorView(actor.toString(), name)
+fun Moderator.toView() = ModeratorView(actor.toString(), name)
 
 fun Punishment.toView(now: Instant) =
     PunishmentView(
@@ -104,6 +104,20 @@ data class PunishRequest(
     @field:Schema(description = "It knows the reason, and the length from how often the player had it before")
     val templateId: UUID?,
     val custom: CustomPunishment?,
+)
+
+/** What a template would give a player right now. */
+data class PunishmentChoiceView(
+    val templateId: UUID,
+    /** Also the reason the player reads. */
+    val name: String,
+    val kind: PunishmentKind,
+    /** Which time it would be, from 1. */
+    val step: Int,
+    /** Null for one that never ends, and for a kick. */
+    val durationSeconds: Long?,
+    @field:Schema(description = "The last one still runs, so it is refused for now")
+    val running: Boolean,
 )
 
 data class LiftRequest(
@@ -180,6 +194,26 @@ class PlayerPunishmentController(
         return request.custom?.let { Order.Custom(it.toDomain()) }
             ?: Order.ByTemplate(templates.get(requireNotNull(request.templateId)).value)
     }
+
+    @Operation(
+        summary = "List what each template would give a player now",
+        description = "How often they had it already decides the length. Punishments somebody lifted do not count.",
+    )
+    @Requires(ApiPermission.PUNISHMENTS_MUTE, ApiPermission.PUNISHMENTS_KICK, ApiPermission.PUNISHMENTS_BAN)
+    @GetMapping("/choices")
+    fun choices(
+        @PathVariable uuid: UUID,
+    ): List<PunishmentChoiceView> =
+        punishments.choices(uuid, templates.list().map { it.value }).map { (template, sentence, running) ->
+            PunishmentChoiceView(
+                template.id,
+                template.name,
+                template.kind,
+                requireNotNull(sentence.template).step,
+                sentence.duration?.toSeconds(),
+                running,
+            )
+        }
 
     @Operation(summary = "End a player's mutes or bans")
     @Requires(ApiPermission.PUNISHMENTS_LIFT)

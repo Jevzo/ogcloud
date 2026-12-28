@@ -928,6 +928,36 @@ export const PunishmentLiftResponse = zod.void()
 
 
 /**
+ * What moderators wrote for each other, the newest first. The player never sees them.
+ * @summary List the notes about a player
+ */
+export const NoteListParams = zod.object({
+  "uuid": zod.uuid()
+})
+
+export const NoteListResponse = zod.unknown()
+
+
+/**
+ * @summary Write a note about a player
+ */
+export const NoteCreateParams = zod.object({
+  "uuid": zod.uuid()
+})
+
+export const noteCreateBodyTextMin = 1;
+export const noteCreateBodyTextMax = 2000;
+
+
+
+export const NoteCreateBody = zod.object({
+  "text": zod.string().min(noteCreateBodyTextMin).max(noteCreateBodyTextMax)
+})
+
+export const NoteCreateResponse = zod.void()
+
+
+/**
  * @summary List the permission groups
  */
 export const PermissionGroupListResponse = zod.unknown()
@@ -1466,6 +1496,17 @@ export const PlayerGetResponse = zod.unknown()
 
 
 /**
+ * How often they had it already decides the length. Punishments somebody lifted do not count.
+ * @summary List what each template would give a player now
+ */
+export const PunishmentChoicesParams = zod.object({
+  "uuid": zod.uuid()
+})
+
+export const PunishmentChoicesResponse = zod.unknown()
+
+
+/**
  * @summary List everybody who ever joined
  */
 export const PlayerKnownQueryParams = zod.object({
@@ -1602,6 +1643,17 @@ export const UserRevokeLoginsParams = zod.object({
 })
 
 export const UserRevokeLoginsResponse = zod.void()
+
+
+/**
+ * @summary Delete a note about a player
+ */
+export const NoteDeleteParams = zod.object({
+  "uuid": zod.uuid(),
+  "id": zod.uuid()
+})
+
+export const NoteDeleteResponse = zod.void()
 
 
 /**

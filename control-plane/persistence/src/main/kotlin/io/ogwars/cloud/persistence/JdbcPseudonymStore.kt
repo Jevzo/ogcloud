@@ -11,10 +11,21 @@ internal const val HOLDS_A_TERM =
     "exists (select 1 from jsonb_each_text(metadata) held, unnest(array[:terms]::text[]) term " +
         "where position(lower(term) in lower(held.value)) > 0)"
 
-private const val REASON_HOLDS_A_TERM =
-    "exists (select 1 from unnest(array[:terms]::text[]) term where position(lower(term) in lower(reason)) > 0)"
+/** Where moderators write in their own words, which may name anybody. */
+private enum class Writing(
+    val table: String,
+    val column: String,
+    /** Which rows hold words of their own. */
+    val own: String = "true",
+) {
+    // The others carry a template's name, which is nobody's.
+    PUNISHMENTS("punishments", "reason", own = "step is null"),
+    NOTES("player_notes", "text"),
+}
 
-/** Audit entries, job and template authors and whoever punished somebody are the records that name people (D-0049). */
+/**
+ * Audit entries, job and template authors, and what moderators gave and wrote are the records that name people (D-0049).
+ */
 @Repository
 class JdbcPseudonymStore(
     private val jdbc: JdbcClient,
@@ -39,7 +50,7 @@ class JdbcPseudonymStore(
             ) +
                 update("update audit_log set target_id = :pseudonym where target_id = :id", identifier, pseudonym) +
                 replaceMentions(person, pseudonym) +
-                replaceInReasons(person, pseudonym)
+                Writing.entries.sumOf { replaceIn(it, person, pseudonym) }
         actors.forEach { (actor, replacement) ->
             changed += update("update jobs set created_by = :pseudonym where created_by = :id", actor, replacement)
             changed +=
@@ -48,18 +59,22 @@ class JdbcPseudonymStore(
                     actor,
                     replacement,
                 )
-            changed += punisher("issued_by", actor, replacement) + punisher("lifted_by", actor, replacement)
+            changed +=
+                moderator("punishments", "issued_by", actor, replacement) +
+                moderator("punishments", "lifted_by", actor, replacement) +
+                moderator("player_notes", "written_by", actor, replacement)
         }
         return changed
     }
 
-    /** Beside whom a punishment names in [column] stands what they were called. */
-    private fun punisher(
+    /** Beside whom a [table] names in [column] stands what they were called. */
+    private fun moderator(
+        table: String,
         column: String,
         actor: String,
         replacement: String,
     ) = update(
-        "update punishments set $column = :pseudonym, ${column}_name = null where $column = :id",
+        "update $table set $column = :pseudonym, ${column}_name = null where $column = :id",
         actor,
         replacement,
     )
@@ -82,22 +97,28 @@ class JdbcPseudonymStore(
                     .update()
             }
 
-    /** Words of their own that moderators gave other players (no template, so no step) must not name this one. */
-    private fun replaceInReasons(
+    /** What moderators wrote themselves stays with other players, so it must not name this one. */
+    private fun replaceIn(
+        writing: Writing,
         person: Mentions,
         pseudonym: String,
     ): Int =
         jdbc
-            .sql("select id, reason from punishments where step is null and $REASON_HOLDS_A_TERM")
-            .param("terms", person.terms)
-            .query { rs, _ -> rs.uuid("id") to mapOf(REASON to rs.getString("reason")) }
+            .sql(
+                """
+                select id, ${writing.column} as written from ${writing.table}
+                where ${writing.own} and exists (select 1 from unnest(array[:terms]::text[]) term
+                    where position(lower(term) in lower(${writing.column})) > 0)
+                """.trimIndent(),
+            ).param("terms", person.terms)
+            .query { rs, _ -> rs.uuid("id") to mapOf(REASON to rs.getString("written")) }
             .list()
             .filter { (_, held) -> person.areIn(held) }
             .sumOf { (id, held) ->
                 jdbc
-                    .sql("update punishments set reason = :reason where id = :id")
+                    .sql("update ${writing.table} set ${writing.column} = :written where id = :id")
                     .param("id", id)
-                    .param("reason", person.replaceIn(held, pseudonym).getValue(REASON))
+                    .param("written", person.replaceIn(held, pseudonym).getValue(REASON))
                     .update()
             }
 

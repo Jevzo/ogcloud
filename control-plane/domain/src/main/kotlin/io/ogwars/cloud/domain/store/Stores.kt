@@ -1,10 +1,12 @@
 package io.ogwars.cloud.domain.store
 
+import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.audit.AuditEntry
 import io.ogwars.cloud.domain.audit.AuditFilter
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.job.Job
+import io.ogwars.cloud.domain.moderation.PlayerNote
 import io.ogwars.cloud.domain.network.NetworkSettings
 import io.ogwars.cloud.domain.npc.Npc
 import io.ogwars.cloud.domain.permission.PermissionGroup
@@ -337,6 +339,27 @@ interface PunishmentStore {
         playerUuid: UUID,
         now: Instant,
     ): Int
+}
+
+/** They go with the player's record when that is erased. */
+interface PlayerNoteStore {
+    /** Throws [NoSuchElementException] for a player who was never seen. */
+    fun add(note: PlayerNote)
+
+    /** Newest first. */
+    fun list(
+        playerUuid: UUID,
+        limit: Int = Int.MAX_VALUE,
+    ): List<PlayerNote>
+
+    /** Those about others that somebody wrote, newest first. */
+    fun writtenBy(author: Actor): List<PlayerNote>
+
+    /** False when the player has no such note. */
+    fun delete(
+        playerUuid: UUID,
+        id: UUID,
+    ): Boolean
 }
 
 interface JobStore {

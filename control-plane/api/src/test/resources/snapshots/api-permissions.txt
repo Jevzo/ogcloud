@@ -7,6 +7,7 @@ DELETE /api/v1/me/totp any-caller
 DELETE /api/v1/npcs/{id} npcs:write
 DELETE /api/v1/oauth-clients/{clientId} oauth-clients:write
 DELETE /api/v1/permission-groups/{id} permissions:write
+DELETE /api/v1/players/{uuid}/notes/{id} moderation:write
 DELETE /api/v1/portals/{id} portals:write
 DELETE /api/v1/punishment-templates/{id} moderation:configure
 DELETE /api/v1/roles/{id} roles:write
@@ -37,6 +38,8 @@ GET /api/v1/permission-groups/{id} permissions:read
 GET /api/v1/players players:read
 GET /api/v1/players/known players:read
 GET /api/v1/players/{uuid} players:read
+GET /api/v1/players/{uuid}/notes moderation:read
+GET /api/v1/players/{uuid}/punishments/choices punishments:mute or punishments:kick or punishments:ban
 GET /api/v1/portals portals:read
 GET /api/v1/portals/{id} portals:read
 GET /api/v1/privacy/players/{uuid} privacy:export
@@ -78,6 +81,7 @@ POST /api/v1/npcs npcs:write
 POST /api/v1/oauth-clients oauth-clients:write
 POST /api/v1/oauth-clients/{clientId}/secret oauth-clients:write
 POST /api/v1/permission-groups permissions:write
+POST /api/v1/players/{uuid}/notes moderation:write
 POST /api/v1/players/{uuid}/punishments punishments:mute or punishments:kick or punishments:ban
 POST /api/v1/players/{uuid}/punishments/lift punishments:lift
 POST /api/v1/players/{uuid}/transfer players:write

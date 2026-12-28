@@ -122,6 +122,22 @@ class PunishmentsTest(
     }
 
     @Test
+    fun `whoever chooses a template sees what it gives this player now`() {
+        val spam = template(steps = listOf(Duration.ofHours(1), Duration.ofDays(1)))
+        val choice = {
+            val all = oauth.jsonList(oauth.call("GET", "/api/v1/players/${player.uuid}/punishments/choices", moderator))
+            all.map { it as Map<*, *> }.single { it["templateId"] == spam.id.toString() } - "templateId"
+        }
+        val expected = mapOf("name" to spam.name, "kind" to "MUTE")
+
+        choice() shouldBe expected + mapOf("step" to 1, "durationSeconds" to 3_600, "running" to false)
+        punished(mapOf("templateId" to spam.id))
+        choice() shouldBe expected + mapOf("step" to 2, "durationSeconds" to 86_400, "running" to true)
+        oauth.call("POST", "/api/v1/players/${player.uuid}/punishments/lift", moderator, mapOf("kind" to "MUTE"))
+        choice() shouldBe expected + mapOf("step" to 1, "durationSeconds" to 3_600, "running" to false)
+    }
+
+    @Test
     fun `only somebody online is kicked, and only what reached the proxies stands in the history`() {
         punish(player, custom("KICK", "Bye")).statusCode() shouldBe CONFLICT
         punishments.of(player).shouldBeEmpty()

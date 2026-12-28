@@ -30,6 +30,7 @@ import type {
   CreateGroupRequest,
   CreateOAuthClientRequest,
   CreatePermissionGroupRequest,
+  CreatePlayerNoteRequest,
   CreatePunishmentTemplateRequest,
   CreateRoleRequest,
   CreateUserRequest,
@@ -73,12 +74,14 @@ import type {
   PermissionGroupView,
   PlayerExport,
   PlayerKnownParams,
+  PlayerNoteView,
   PlayerOnlineParams,
   PlayerView,
   PortalListParams,
   PortalView,
   PromoteRequest,
   PunishRequest,
+  PunishmentChoiceView,
   PunishmentListParams,
   PunishmentTemplateView,
   PunishmentView,
@@ -6316,6 +6319,229 @@ export const usePunishmentLift = <TError = unknown,
       return useMutation(usePunishmentLiftMutationOptions(options), queryClient);
     }
 
+export type noteListResponse200 = {
+  data: PlayerNoteView[]
+  status: 200
+}
+
+export type noteListResponseSuccess = (noteListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type noteListResponse = (noteListResponseSuccess)
+
+export const getNoteListUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/notes`
+}
+
+/**
+ * What moderators wrote for each other, the newest first. The player never sees them.
+ * @summary List the notes about a player
+ */
+export const useNoteListHook = (): (uuid: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<noteListResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (uuid: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getNoteListUrl(uuid),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getNoteListQueryKey = (uuid: string,) => {
+    const queryKey = [
+    `/api/v1/players/${uuid}/notes`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, unknown>;
+    }
+
+
+export const useNoteListQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError = unknown>(uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNoteListQueryKey(uuid);
+
+  const noteList =  useNoteListHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>> = ({ signal }) => noteList(uuid, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: uuid !== null && uuid !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError> }
+}
+
+export type NoteListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>>
+export type NoteListQueryError = unknown
+
+
+/**
+ * What moderators wrote for each other, the newest first. The player never sees them.
+ * @summary List the notes about a player
+ */
+export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError = unknown>(
+ uuid: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError> }
+/**
+ * What moderators wrote for each other, the newest first. The player never sees them.
+ * @summary List the notes about a player
+ */
+export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError = unknown>(
+ uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError> }
+/**
+ * What moderators wrote for each other, the newest first. The player never sees them.
+ * @summary List the notes about a player
+ */
+export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError = unknown>(
+ uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError> }
+/**
+ * What moderators wrote for each other, the newest first. The player never sees them.
+ * @summary List the notes about a player
+ */
+export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError = unknown>(
+ uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError> } {
+
+  const queryOptions = useNoteListQueryOptions(uuid,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type noteCreateResponse201 = {
+  data: PlayerNoteView
+  status: 201
+}
+
+export type noteCreateResponseSuccess = (noteCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type noteCreateResponse = (noteCreateResponseSuccess)
+
+export const getNoteCreateUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/notes`
+}
+
+/**
+ * @summary Write a note about a player
+ */
+export const useNoteCreateHook = (): (uuid: string,
+    createPlayerNoteRequest: CreatePlayerNoteRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<noteCreateResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (uuid: string,
+    createPlayerNoteRequest: CreatePlayerNoteRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getNoteCreateUrl(uuid),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createPlayerNoteRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getNoteCreateMutationKey = () => ['noteCreate'] as const;
+
+export const useNoteCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNoteCreateHook>>>, TError,NoteCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNoteCreateHook>>>, TError,NoteCreateMutationVariables, TContext> => {
+
+const mutationKey = getNoteCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const noteCreate =  useNoteCreateHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useNoteCreateHook>>>, NoteCreateMutationVariables> = (props) => {
+          const {uuid,data} = props ?? {};
+
+          return  noteCreate(uuid,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NoteCreateMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useNoteCreateHook>>>>
+    export type NoteCreateMutationBody = CreatePlayerNoteRequest
+    export type NoteCreateMutationError = unknown
+    export type NoteCreateMutationVariables = {uuid: string;data: CreatePlayerNoteRequest}
+
+    /** @summary Write a note about a player */
+export const useNoteCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNoteCreateHook>>>, TError,NoteCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useNoteCreateHook>>>,
+        TError,
+        NoteCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(useNoteCreateMutationOptions(options), queryClient);
+    }
+
 export type permissionGroupListResponse200 = {
   data: PermissionGroupView[]
   status: 200
@@ -10867,6 +11093,138 @@ export function usePlayerGet<TData = Awaited<ReturnType<ReturnType<typeof usePla
 
 
 
+export type punishmentChoicesResponse200 = {
+  data: PunishmentChoiceView[]
+  status: 200
+}
+
+export type punishmentChoicesResponseSuccess = (punishmentChoicesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentChoicesResponse = (punishmentChoicesResponseSuccess)
+
+export const getPunishmentChoicesUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/punishments/choices`
+}
+
+/**
+ * How often they had it already decides the length. Punishments somebody lifted do not count.
+ * @summary List what each template would give a player now
+ */
+export const usePunishmentChoicesHook = (): (uuid: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentChoicesResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (uuid: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getPunishmentChoicesUrl(uuid),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getPunishmentChoicesQueryKey = (uuid: string,) => {
+    const queryKey = [
+    `/api/v1/players/${uuid}/punishments/choices`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, unknown>;
+    }
+
+
+export const usePunishmentChoicesQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError = unknown>(uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPunishmentChoicesQueryKey(uuid);
+
+  const punishmentChoices =  usePunishmentChoicesHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>> = ({ signal }) => punishmentChoices(uuid, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: uuid !== null && uuid !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError> }
+}
+
+export type PunishmentChoicesQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>>
+export type PunishmentChoicesQueryError = unknown
+
+
+/**
+ * How often they had it already decides the length. Punishments somebody lifted do not count.
+ * @summary List what each template would give a player now
+ */
+export function usePunishmentChoices<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError = unknown>(
+ uuid: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError> }
+/**
+ * How often they had it already decides the length. Punishments somebody lifted do not count.
+ * @summary List what each template would give a player now
+ */
+export function usePunishmentChoices<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError = unknown>(
+ uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError> }
+/**
+ * How often they had it already decides the length. Punishments somebody lifted do not count.
+ * @summary List what each template would give a player now
+ */
+export function usePunishmentChoices<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError = unknown>(
+ uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError> }
+/**
+ * How often they had it already decides the length. Punishments somebody lifted do not count.
+ * @summary List what each template would give a player now
+ */
+export function usePunishmentChoices<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError = unknown>(
+ uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError> } {
+
+  const queryOptions = usePunishmentChoicesQueryOptions(uuid,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export type playerKnownResponse200 = {
   data: PagePlayerView
   status: 200
@@ -12528,6 +12886,98 @@ export const useUserRevokeLogins = <TError = unknown,
         TContext
       > => {
       return useMutation(useUserRevokeLoginsMutationOptions(options), queryClient);
+    }
+
+export type noteDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type noteDeleteResponseSuccess = (noteDeleteResponse204) & {
+  headers: Headers;
+};
+;
+
+export type noteDeleteResponse = (noteDeleteResponseSuccess)
+
+export const getNoteDeleteUrl = (uuid: string,
+    id: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/notes/${id}`
+}
+
+/**
+ * @summary Delete a note about a player
+ */
+export const useNoteDeleteHook = (): (uuid: string,
+    id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<noteDeleteResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (uuid: string,
+    id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getNoteDeleteUrl(uuid,id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getNoteDeleteMutationKey = () => ['noteDelete'] as const;
+
+export const useNoteDeleteMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNoteDeleteHook>>>, TError,NoteDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNoteDeleteHook>>>, TError,NoteDeleteMutationVariables, TContext> => {
+
+const mutationKey = getNoteDeleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const noteDelete =  useNoteDeleteHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useNoteDeleteHook>>>, NoteDeleteMutationVariables> = (props) => {
+          const {uuid,id} = props ?? {};
+
+          return  noteDelete(uuid,id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NoteDeleteMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useNoteDeleteHook>>>>
+
+    export type NoteDeleteMutationError = unknown
+    export type NoteDeleteMutationVariables = {uuid: string;id: string}
+
+    /** @summary Delete a note about a player */
+export const useNoteDelete = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNoteDeleteHook>>>, TError,NoteDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useNoteDeleteHook>>>,
+        TError,
+        NoteDeleteMutationVariables,
+        TContext
+      > => {
+      return useMutation(useNoteDeleteMutationOptions(options), queryClient);
     }
 
 export type meRevokeLoginResponse204 = {

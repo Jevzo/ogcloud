@@ -1,5 +1,7 @@
 package io.ogwars.cloud.persistence
 
+import io.ogwars.cloud.domain.audit.Actor
+import io.ogwars.cloud.domain.punishment.Moderator
 import java.sql.ResultSet
 import java.sql.Timestamp
 import java.time.Instant
@@ -16,6 +18,10 @@ internal fun ResultSet.instant(column: String): Instant = getTimestamp(column).t
 internal fun ResultSet.instantOrNull(column: String): Instant? = getTimestamp(column)?.toInstant()
 
 internal fun Instant.toTimestamp(): Timestamp = Timestamp.from(this)
+
+/** Whom [column] names as audit entries do, with what they were called beside it. */
+internal fun ResultSet.moderator(column: String) =
+    Moderator(Actor.parse(getString(column)), getString("${column}_name"))
 
 /** Sorts before every UUID, so an ascending first page starts at the first row. */
 internal val MIN_ID = UUID(0, 0)

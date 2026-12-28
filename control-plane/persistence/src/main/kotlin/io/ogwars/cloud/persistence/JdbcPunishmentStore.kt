@@ -1,6 +1,5 @@
 package io.ogwars.cloud.persistence
 
-import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.punishment.Lift
 import io.ogwars.cloud.domain.punishment.Moderator
 import io.ogwars.cloud.domain.punishment.Punishment
@@ -14,7 +13,6 @@ import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
-import java.sql.ResultSet
 import java.time.Instant
 import java.util.UUID
 
@@ -247,7 +245,5 @@ class JdbcPunishmentStore(
                     lift = rs.instantOrNull("lifted_at")?.let { Lift(it, rs.moderator("lifted_by")) },
                 )
             }
-
-        fun ResultSet.moderator(column: String) = Moderator(Actor.parse(getString(column)), getString("${column}_name"))
     }
 }

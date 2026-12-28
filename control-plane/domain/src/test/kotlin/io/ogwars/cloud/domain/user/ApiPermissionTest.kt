@@ -63,6 +63,7 @@ class ApiPermissionTest {
                 ApiPermission.PLAYERS_READ,
                 ApiPermission.PLAYERS_WRITE,
                 ApiPermission.MODERATION_READ,
+                ApiPermission.MODERATION_WRITE,
                 ApiPermission.PUNISHMENTS_MUTE,
                 ApiPermission.PUNISHMENTS_KICK,
                 ApiPermission.PUNISHMENTS_BAN,
