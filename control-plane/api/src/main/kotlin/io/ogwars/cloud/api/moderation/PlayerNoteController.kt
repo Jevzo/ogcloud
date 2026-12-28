@@ -56,7 +56,7 @@ class PlayerNoteController(
 ) {
     @Operation(
         summary = "List the notes about a player",
-        description = "What moderators wrote for each other, the newest first. The player never sees them.",
+        description = "What moderators wrote for each other, the newest first. The player is not told of them.",
     )
     @Requires(ApiPermission.MODERATION_READ)
     @GetMapping
@@ -73,10 +73,11 @@ class PlayerNoteController(
         @RequestBody request: CreatePlayerNoteRequest,
     ): PlayerNoteView {
         val author = moderators.caller(actors.current()).who
-        val note = PlayerNote(ids.next(), uuid, request.text.trim(), author, clock.instant())
+        val text = request.text.replace("\r\n", "\n").trim()
+        val note = PlayerNote(ids.next(), uuid, text, author, clock.instant())
         note.requireValid()
-        notes.add(note)
-        return note.toView()
+        audit.details(mapOf("id" to note.id.toString()))
+        return notes.add(note).toView()
     }
 
     @Operation(summary = "Delete a note about a player")
@@ -88,6 +89,5 @@ class PlayerNoteController(
         @PathVariable id: UUID,
     ) {
         if (!notes.delete(uuid, id)) throw NoSuchElementException("Note $id does not exist")
-        audit.target(uuid, "players")
     }
 }

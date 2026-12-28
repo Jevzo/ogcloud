@@ -175,8 +175,12 @@ class PrivacyTest(
         val login = signIn(user)
         authenticators.enroll(user)
         val passkeyEntity = passkeys.register(user.id)
+        val noted = UUID.randomUUID()
+        players.recordSeen(noted, "noted", T0, PlayerRank(noted, DEFAULT_GROUP, null))
+        notes.write(noted, "Rude", actor)
 
         val export = oauth.json(oauth.call("GET", "$USERS/${user.id}", owner))
+        (export["notesWritten"] as List<*>).map { (it as Map<*, *>)["playerUuid"] } shouldBe listOf(noted.toString())
         (export["user"] as Map<*, *>)["email"] shouldBe user.email
         export["totpEnabled"] shouldBe true
         (export["passkeys"] as List<*>).size shouldBe 1

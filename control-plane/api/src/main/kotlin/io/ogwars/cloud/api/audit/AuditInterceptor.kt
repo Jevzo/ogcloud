@@ -112,8 +112,8 @@ class AuditInterceptor(
         @Suppress("UNCHECKED_CAST") // Spring stores the URI template variables as a String map.
         val variables =
             request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) as? Map<String, String> ?: emptyMap()
-        // What belongs to a group names the group, so filtering by it finds its templates too.
-        val named = if (GROUP_ID in variables) GROUP_ID else variables.keys.firstOrNull()
+        // The first in the path: what belongs to a group or player names that one, so filtering by it finds this too.
+        val named = variables.keys.minByOrNull { pattern.indexOf("{$it") }
         trail.record(
             actors.current(),
             "${request.method} $pattern",
@@ -127,6 +127,5 @@ class AuditInterceptor(
         val CHANGING_METHODS = setOf("POST", "PUT", "PATCH", "DELETE")
         const val FIRST_ERROR_STATUS = 400
         const val API_PREFIX = "/api/v1"
-        const val GROUP_ID = "groupId"
     }
 }

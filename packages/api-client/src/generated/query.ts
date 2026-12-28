@@ -6340,7 +6340,7 @@ export const getNoteListUrl = (uuid: string,) => {
 }
 
 /**
- * What moderators wrote for each other, the newest first. The player never sees them.
+ * What moderators wrote for each other, the newest first. The player is not told of them.
  * @summary List the notes about a player
  */
 export const useNoteListHook = (): (uuid: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<noteListResponse> => {
@@ -6394,7 +6394,7 @@ export type NoteListQueryError = unknown
 
 
 /**
- * What moderators wrote for each other, the newest first. The player never sees them.
+ * What moderators wrote for each other, the newest first. The player is not told of them.
  * @summary List the notes about a player
  */
 export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError = unknown>(
@@ -6408,7 +6408,7 @@ export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNote
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError> }
 /**
- * What moderators wrote for each other, the newest first. The player never sees them.
+ * What moderators wrote for each other, the newest first. The player is not told of them.
  * @summary List the notes about a player
  */
 export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError = unknown>(
@@ -6422,7 +6422,7 @@ export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNote
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError> }
 /**
- * What moderators wrote for each other, the newest first. The player never sees them.
+ * What moderators wrote for each other, the newest first. The player is not told of them.
  * @summary List the notes about a player
  */
 export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError = unknown>(
@@ -6430,7 +6430,7 @@ export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNote
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError> }
 /**
- * What moderators wrote for each other, the newest first. The player never sees them.
+ * What moderators wrote for each other, the newest first. The player is not told of them.
  * @summary List the notes about a player
  */
 export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError = unknown>(
@@ -11114,7 +11114,7 @@ export const getPunishmentChoicesUrl = (uuid: string,) => {
 }
 
 /**
- * How often they had it already decides the length. Punishments somebody lifted do not count.
+ * Only templates of the kinds you may give. How often the player had one already decides the length; punishments somebody lifted do not count.
  * @summary List what each template would give a player now
  */
 export const usePunishmentChoicesHook = (): (uuid: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentChoicesResponse> => {
@@ -11168,7 +11168,7 @@ export type PunishmentChoicesQueryError = unknown
 
 
 /**
- * How often they had it already decides the length. Punishments somebody lifted do not count.
+ * Only templates of the kinds you may give. How often the player had one already decides the length; punishments somebody lifted do not count.
  * @summary List what each template would give a player now
  */
 export function usePunishmentChoices<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError = unknown>(
@@ -11182,7 +11182,7 @@ export function usePunishmentChoices<TData = Awaited<ReturnType<ReturnType<typeo
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError> }
 /**
- * How often they had it already decides the length. Punishments somebody lifted do not count.
+ * Only templates of the kinds you may give. How often the player had one already decides the length; punishments somebody lifted do not count.
  * @summary List what each template would give a player now
  */
 export function usePunishmentChoices<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError = unknown>(
@@ -11196,7 +11196,7 @@ export function usePunishmentChoices<TData = Awaited<ReturnType<ReturnType<typeo
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError> }
 /**
- * How often they had it already decides the length. Punishments somebody lifted do not count.
+ * Only templates of the kinds you may give. How often the player had one already decides the length; punishments somebody lifted do not count.
  * @summary List what each template would give a player now
  */
 export function usePunishmentChoices<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError = unknown>(
@@ -11204,7 +11204,7 @@ export function usePunishmentChoices<TData = Awaited<ReturnType<ReturnType<typeo
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError> }
 /**
- * How often they had it already decides the length. Punishments somebody lifted do not count.
+ * Only templates of the kinds you may give. How often the player had one already decides the length; punishments somebody lifted do not count.
  * @summary List what each template would give a player now
  */
 export function usePunishmentChoices<TData = Awaited<ReturnType<ReturnType<typeof usePunishmentChoicesHook>>>, TError = unknown>(

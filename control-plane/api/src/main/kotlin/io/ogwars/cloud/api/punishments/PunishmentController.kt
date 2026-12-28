@@ -197,14 +197,23 @@ class PlayerPunishmentController(
 
     @Operation(
         summary = "List what each template would give a player now",
-        description = "How often they had it already decides the length. Punishments somebody lifted do not count.",
+        description =
+            "Only templates of the kinds you may give. How often the player had one already decides the length; " +
+                "punishments somebody lifted do not count.",
     )
     @Requires(ApiPermission.PUNISHMENTS_MUTE, ApiPermission.PUNISHMENTS_KICK, ApiPermission.PUNISHMENTS_BAN)
     @GetMapping("/choices")
     fun choices(
         @PathVariable uuid: UUID,
-    ): List<PunishmentChoiceView> =
-        punishments.choices(uuid, templates.list().map { it.value }).map { (template, sentence, running) ->
+    ): List<PunishmentChoiceView> {
+        val (player) = players.get(uuid)
+        val choices =
+            punishments.choices(
+                moderators.caller(actors.current()),
+                player,
+                templates.list().map { it.value },
+            )
+        return choices.map { (template, sentence, running) ->
             PunishmentChoiceView(
                 template.id,
                 template.name,
@@ -214,6 +223,7 @@ class PlayerPunishmentController(
                 running,
             )
         }
+    }
 
     @Operation(summary = "End a player's mutes or bans")
     @Requires(ApiPermission.PUNISHMENTS_LIFT)

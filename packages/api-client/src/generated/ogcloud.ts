@@ -2640,7 +2640,7 @@ export const getNoteListUrl = (uuid: string,) => {
 }
 
 /**
- * What moderators wrote for each other, the newest first. The player never sees them.
+ * What moderators wrote for each other, the newest first. The player is not told of them.
  * @summary List the notes about a player
  */
 export const noteList = async (uuid: string, options?: Parameters<typeof request>[1]): Promise<noteListResponse> => {
@@ -4301,7 +4301,7 @@ export const getPunishmentChoicesUrl = (uuid: string,) => {
 }
 
 /**
- * How often they had it already decides the length. Punishments somebody lifted do not count.
+ * Only templates of the kinds you may give. How often the player had one already decides the length; punishments somebody lifted do not count.
  * @summary List what each template would give a player now
  */
 export const punishmentChoices = async (uuid: string, options?: Parameters<typeof request>[1]): Promise<punishmentChoicesResponse> => {

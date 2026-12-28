@@ -42,7 +42,8 @@ class PunishmentGrpcServiceTest {
         }
 
         val note = PlayerNote(UUID.randomUUID(), rita, "Says sorry", Moderator(MODERATOR.actor, null), T0)
-        every { notes.list(rita, 5) } returns listOf(note)
+        val long = note.copy(text = "x".repeat(PlayerNote.MAX_LENGTH))
+        every { notes.list(rita, 5) } returns listOf(note, long)
 
         service.getPunishments(of("rITA"), response)
 
@@ -51,14 +52,15 @@ class PunishmentGrpcServiceTest {
         answer.captured.result.playerName shouldBe "Rita"
         answer.captured.result.punishmentsList
             .map { it.reason } shouldBe (25 downTo 6).map { "Rude $it" }
+        // The end of a long one is read in the dashboard.
         answer.captured.result.notesList shouldBe
-            listOf(
+            listOf("Says sorry", "x".repeat(200) + "\u2026").map {
                 NoteMessage
                     .newBuilder()
-                    .setText("Says sorry")
+                    .setText(it)
                     .setWrittenAt(T0.toTimestamp())
-                    .build(),
-            )
+                    .build()
+            }
     }
 
     @Test

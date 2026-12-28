@@ -284,7 +284,7 @@ interface PunishmentTemplateStore {
 /** Whoever is muted or banned gets a new rank version with every change, since their profile tells the nodes (D-0364). */
 interface PunishmentStore {
     /**
-     * Punishes a player for what [sentence] makes of their earlier punishments by [templateId] that nobody lifted, and
+     * Punishes a player for what [sentence] makes of their earlier punishments by [templateId], lifted ones included, and
      * returns it; what [sentence] throws refuses it. One whose [id] is there already stays as it is, as when an in-game
      * order is delivered again. Throws [NoSuchElementException] for a player who was never seen.
      */
@@ -343,8 +343,8 @@ interface PunishmentStore {
 
 /** They go with the player's record when that is erased. */
 interface PlayerNoteStore {
-    /** Throws [NoSuchElementException] for a player who was never seen. */
-    fun add(note: PlayerNote)
+    /** Returns it as it is stored; throws [NoSuchElementException] for a player who was never seen. */
+    fun add(note: PlayerNote): PlayerNote
 
     /** Newest first. */
     fun list(

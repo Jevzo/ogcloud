@@ -71,7 +71,7 @@ class JdbcPunishmentStore(
         templateId: UUID,
     ): List<Punishment> =
         jdbc
-            .sql("$SELECT where p.player_uuid = ? and p.template_id = ? and p.lifted_at is null")
+            .sql("$SELECT where p.player_uuid = ? and p.template_id = ?")
             .param(playerUuid)
             .param(templateId)
             .query(PUNISHMENT)

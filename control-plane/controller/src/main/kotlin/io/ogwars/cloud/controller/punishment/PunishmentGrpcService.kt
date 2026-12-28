@@ -50,7 +50,7 @@ class PunishmentGrpcService(
     private fun message(note: PlayerNote): NoteMessage =
         NoteMessage
             .newBuilder()
-            .setText(note.text)
+            .setText(if (note.text.length > SHOWN_TEXT) note.text.take(SHOWN_TEXT) + "\u2026" else note.text)
             .setWrittenAt(note.writtenAt.toTimestamp())
             .setModerator(note.writtenBy.name.orEmpty())
             .build()
@@ -59,5 +59,6 @@ class PunishmentGrpcService(
         /** As many as one can read in the chat; the dashboard has them all. */
         const val SHOWN = 20
         const val SHOWN_NOTES = 5
+        const val SHOWN_TEXT = 200
     }
 }

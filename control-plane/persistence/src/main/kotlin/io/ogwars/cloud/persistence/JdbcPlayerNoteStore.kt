@@ -12,26 +12,26 @@ import java.util.UUID
 class JdbcPlayerNoteStore(
     private val jdbc: JdbcClient,
 ) : PlayerNoteStore {
-    override fun add(note: PlayerNote) {
-        val stored =
-            jdbc
-                .sql(
-                    """
-                    insert into player_notes (id, player_uuid, text, written_at, written_by, written_by_name)
-                    select :id, uuid, :text, :at, :by, :byName from players where uuid = :player
-                    """.trimIndent(),
-                ).params(
-                    mapOf(
-                        "id" to note.id,
-                        "player" to note.playerUuid,
-                        "text" to note.text,
-                        "at" to note.writtenAt.toTimestamp(),
-                        "by" to note.writtenBy.actor.toString(),
-                        "byName" to note.writtenBy.name,
-                    ),
-                ).update()
-        if (stored == 0) throw NoSuchElementException("Player ${note.playerUuid} was never seen")
-    }
+    override fun add(note: PlayerNote): PlayerNote =
+        jdbc
+            .sql(
+                """
+                insert into player_notes (id, player_uuid, text, written_at, written_by, written_by_name)
+                select :id, uuid, :text, :at, :by, :byName from players where uuid = :player
+                returning *
+                """.trimIndent(),
+            ).params(
+                mapOf(
+                    "id" to note.id,
+                    "player" to note.playerUuid,
+                    "text" to note.text,
+                    "at" to note.writtenAt.toTimestamp(),
+                    "by" to note.writtenBy.actor.toString(),
+                    "byName" to note.writtenBy.name,
+                ),
+            ).query(NOTE)
+            .optional()
+            .orElseThrow { NoSuchElementException("Player ${note.playerUuid} was never seen") }
 
     override fun list(
         playerUuid: UUID,

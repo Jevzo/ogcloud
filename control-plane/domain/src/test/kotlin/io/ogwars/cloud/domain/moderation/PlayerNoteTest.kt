@@ -14,7 +14,7 @@ class PlayerNoteTest {
 
     @Test
     fun `a note may have several lines and signs of any language`() {
-        shouldNotThrowAny { note("Sagt, es war der Bruder.\n§ 2: 信じられない").requireValid() }
+        shouldNotThrowAny { note("Sagt, es war der Bruder.\n§ 2:\t信じられない").requireValid() }
         shouldNotThrowAny { note("x".repeat(PlayerNote.MAX_LENGTH)).requireValid() }
     }
 

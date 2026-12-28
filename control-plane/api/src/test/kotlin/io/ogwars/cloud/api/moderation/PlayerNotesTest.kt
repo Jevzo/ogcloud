@@ -22,7 +22,7 @@ import java.util.UUID
 @ApiTest
 class PlayerNotesTest(
     @LocalServerPort port: Int,
-    @Autowired users: WebUserStore,
+    @Autowired private val users: WebUserStore,
     @Autowired passwords: PasswordEncoder,
     @Autowired players: PlayerStore,
     @Autowired private val audit: AuditLogStore,
@@ -49,13 +49,25 @@ class PlayerNotesTest(
         val entries = audit.about(player.toString())
         entries.map { it.action } shouldContainExactly
             listOf("DELETE /api/v1/players/{uuid}/notes/{id}", "POST /api/v1/players/{uuid}/notes")
-        entries.flatMap { it.metadata.values }.none { "brother" in it } shouldBe true
+        entries.map { it.metadata } shouldContainExactly List(2) { mapOf("id" to note["id"]) }
     }
 
     @Test
     fun `a note says something about somebody who was here`() {
         write(" ").statusCode() shouldBe BAD_REQUEST
         write("Who?", UUID.randomUUID()).statusCode() shouldBe NOT_FOUND
+    }
+
+    @Test
+    fun `lines end the same, whatever wrote them`() {
+        oauth.json(write("Asked twice\r\nSaid no"))["text"] shouldBe "Asked twice\nSaid no"
+    }
+
+    @Test
+    fun `whoever was erased is not named again while their token still works`() {
+        users.delete(user.id)
+
+        write("Rude").statusCode() shouldBe FORBIDDEN
     }
 
     @Test

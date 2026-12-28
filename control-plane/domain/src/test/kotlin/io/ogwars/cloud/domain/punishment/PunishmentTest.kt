@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.time.Duration
+import java.util.UUID
 
 class PunishmentTest {
     private val now = T0
@@ -22,6 +23,17 @@ class PunishmentTest {
         lengths.map { it.duration } shouldBe listOf(Duration.ofHours(1), Duration.ofDays(1), null, null, null)
         lengths.map { it.template?.step } shouldBe listOf(1, 2, 3, 4, 5)
         lengths.first().reason shouldBe "Chat spam"
+    }
+
+    @Test
+    fun `what somebody lifted, or another template gave, is not a step`() {
+        val byIt = punishment(endsAt = now).copy(template = TemplateStep(spam.id, step = 1))
+        val lifted = punishment(endsAt = null).copy(template = byIt.template, lift = Lift(now, MODERATOR))
+        val byAnother = punishment(endsAt = null).copy(template = TemplateStep(UUID.randomUUID(), step = 1))
+
+        spam.next(listOf(lifted, byAnother), now) shouldBe Choice(spam, spam.sentence(earlier = 0), running = false)
+        spam.next(listOf(lifted, byIt), now) shouldBe Choice(spam, spam.sentence(earlier = 1), running = false)
+        spam.next(listOf(byIt.copy(endsAt = null)), now).running shouldBe true
     }
 
     @Test

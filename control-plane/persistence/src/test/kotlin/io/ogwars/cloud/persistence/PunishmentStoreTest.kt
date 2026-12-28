@@ -253,7 +253,7 @@ class PunishmentStoreTest(
 
     private fun due(at: Instant): Int = retention.deleteOlderThan(RetentionKind.ERASED_PUNISHMENT, at, limit = 10)
 
-    private fun byTemplate() = punishments.add(nextId(), rita, alex, NOW, flood.id) { flood.sentence(it.size) }
+    private fun byTemplate() = punishments.add(nextId(), rita, alex, NOW, flood.id) { flood.next(it, NOW).sentence }
 
     private fun ban(duration: Duration?) = Sentence(PunishmentKind.BAN, "Cheating", duration)
 

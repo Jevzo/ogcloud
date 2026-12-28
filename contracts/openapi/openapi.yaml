@@ -1358,7 +1358,7 @@ paths:
       - Moderation
       summary: List the notes about a player
       description: "What moderators wrote for each other, the newest first. The player\
-        \ never sees them."
+        \ is not told of them."
       operationId: noteList
       parameters:
       - name: uuid
@@ -2383,8 +2383,8 @@ paths:
       tags:
       - Moderation
       summary: List what each template would give a player now
-      description: How often they had it already decides the length. Punishments somebody
-        lifted do not count.
+      description: Only templates of the kinds you may give. How often the player
+        had one already decides the length; punishments somebody lifted do not count.
       operationId: punishmentChoices
       parameters:
       - name: uuid
