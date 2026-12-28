@@ -6,18 +6,21 @@ import {
   usePortalUpdate,
 } from "@ogcloud/api-client/react";
 import { PortalUpdateBody } from "@ogcloud/api-client/zod";
-import { Card, CopyField, PageHeader, Value } from "@ogcloud/ui";
+import { Card, CopyField } from "@ogcloud/ui";
 import { useParams } from "@tanstack/react-router";
 import { DoorOpen } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
 import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
 import { DetailRow, Details } from "../../details.tsx";
-import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
-import { contractSchema, useViewSettingsForm } from "../../form.tsx";
+import {
+  EditorForm,
+  EditorPage,
+  RecordHeader,
+  useDetailSave,
+} from "../../editing.tsx";
+import { settingsSchema, useViewSettingsForm } from "../../form.tsx";
 import { IdentityCard } from "../../identity-card.tsx";
-import { MoreMenu } from "../../more-menu.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderPortal } from "../../placeholders.ts";
 import { useBackendGroupIds } from "../groups/group-ids.ts";
@@ -26,9 +29,7 @@ import { StrategySelect } from "../network/strategy-select.tsx";
 import { useDeletePortal } from "./portal-delete.tsx";
 import { blocksOf, PortalPreview, placeOf } from "./portal-look.tsx";
 
-const SettingsForm = contractSchema<{ settings: PortalSettings }>(
-  z.object({ settings: PortalUpdateBody.shape.settings }),
-);
+const SettingsForm = settingsSchema<PortalSettings>(PortalUpdateBody);
 
 /** One portal's page: its name and where it leads, edited in place; its shape is drawn in game (D-0361). */
 export function PortalPage() {
@@ -68,11 +69,9 @@ function PortalEditor({ view }: { view: PortalView }) {
 
   return (
     <EditorPage>
-      <PageHeader
-        title={<Value>{name}</Value>}
-        actions={
-          canWrite ? <MoreMenu groups={[[remove.itemFor(view)]]} /> : undefined
-        }
+      <RecordHeader
+        title={name}
+        remove={canWrite ? remove.itemFor(view) : undefined}
       />
       <EditorForm
         {...edits}

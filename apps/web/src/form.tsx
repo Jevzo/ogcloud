@@ -333,6 +333,13 @@ export function contractSchema<T>(
   return schema as StandardSchemaV1<T>;
 }
 
+/** The same for a page that edits its subject's `settings` in place, out of the update's body. */
+export function settingsSchema<S>(
+  body: z.ZodObject<{ settings: z.ZodType }>,
+): StandardSchemaV1<{ settings: S }> {
+  return contractSchema(body.pick({ settings: true }));
+}
+
 export const { useAppForm, withFieldGroup } = createFormHook({
   fieldContext,
   formContext,

@@ -6,18 +6,21 @@ import {
   useNpcUpdate,
 } from "@ogcloud/api-client/react";
 import { NpcUpdateBody } from "@ogcloud/api-client/zod";
-import { Card, PageHeader, Value } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
 import { useParams } from "@tanstack/react-router";
 import { Bot } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
 import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
-import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
-import { contractSchema, useViewSettingsForm } from "../../form.tsx";
+import {
+  EditorForm,
+  EditorPage,
+  RecordHeader,
+  useDetailSave,
+} from "../../editing.tsx";
+import { settingsSchema, useViewSettingsForm } from "../../form.tsx";
 import { IdentityCard } from "../../identity-card.tsx";
-import { MoreMenu } from "../../more-menu.tsx";
+import { LookCard } from "../../look-card.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderNpc } from "../../placeholders.ts";
 import { useBackendGroupIds } from "../groups/group-ids.ts";
@@ -25,9 +28,7 @@ import { useDeleteNpc } from "./npc-delete.tsx";
 import { NpcFields } from "./npc-fields.tsx";
 import { NpcLook } from "./npc-look.tsx";
 
-const SettingsForm = contractSchema<{ settings: NpcSettings }>(
-  z.object({ settings: NpcUpdateBody.shape.settings }),
-);
+const SettingsForm = settingsSchema<NpcSettings>(NpcUpdateBody);
 
 /** One NPC's page: its look, place and clicks edited in place, its nametag previewed beside them. */
 export function NpcPage() {
@@ -70,15 +71,9 @@ function NpcEditor({ view }: { view: NpcView }) {
 
   return (
     <EditorPage>
-      <PageHeader
-        title={
-          <Value>
-            {t("npcs.detail.title", { group: view.settings.groupId })}
-          </Value>
-        }
-        actions={
-          canWrite ? <MoreMenu groups={[[remove.itemFor(view)]]} /> : undefined
-        }
+      <RecordHeader
+        title={t("npcs.detail.title", { group: view.settings.groupId })}
+        remove={canWrite ? remove.itemFor(view) : undefined}
       />
       <EditorForm
         form={form}
@@ -87,9 +82,9 @@ function NpcEditor({ view }: { view: NpcView }) {
         saving={saving}
         aside={
           <>
-            <Card title={t("permissions.look.title")}>
+            <LookCard>
               <NpcLook title={look.title} subtitle={look.subtitle} />
-            </Card>
+            </LookCard>
             <IdentityCard label={t("npcs.detail.id")} id={view.id} />
           </>
         }

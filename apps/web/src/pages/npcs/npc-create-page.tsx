@@ -1,22 +1,16 @@
 import type { NpcSettings } from "@ogcloud/api-client";
 import { getNpcListQueryKey, useNpcCreate } from "@ogcloud/api-client/react";
 import { NpcCreateBody } from "@ogcloud/api-client/zod";
-import { Card, PageHeader, useToast } from "@ogcloud/ui";
+import { useToast } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
-import {
-  CreateActions,
-  CreateGuard,
-  EditorPage,
-  editorAside,
-  editorColumns,
-  submitOnce,
-} from "../../editing.tsx";
+import { CreatePage } from "../../editing.tsx";
 import { useFailureToast } from "../../errors.ts";
 import { contractSchema, countChanges, useAppForm } from "../../form.tsx";
+import { LookCard } from "../../look-card.tsx";
 import { invalidatePaths } from "../../queries.ts";
 import { useBackendGroupIds } from "../groups/group-ids.ts";
 import { NpcFields } from "./npc-fields.tsx";
@@ -76,35 +70,29 @@ export function NpcCreatePage() {
   const submitting = useStore(form.store, (state) => state.isSubmitting);
 
   return (
-    <EditorPage>
-      <PageHeader title={t("npcs.create.title")} />
-      <CreateGuard
-        filled={() => countChanges(NEW_NPC, form.state.values.settings) > 0}
-      />
-      <form className={editorColumns} noValidate onSubmit={submitOnce(form)}>
-        <div className="flex min-w-0 flex-col gap-6">
-          <NpcFields form={form} fields="settings" groupIds={groupIds} />
-          <CreateActions
-            onCancel={() => void navigate({ to: "/npcs" })}
-            submitLabel={t("npcs.create.submit")}
-            submitting={submitting}
-          />
-        </div>
-        <div className={editorAside}>
-          <Card title={t("permissions.look.title")}>
-            <form.Subscribe
-              selector={(state) => [
-                state.values.settings.title,
-                state.values.settings.subtitle,
-              ]}
-            >
-              {([title = "", subtitle = ""]) => (
-                <NpcLook title={title} subtitle={subtitle} />
-              )}
-            </form.Subscribe>
-          </Card>
-        </div>
-      </form>
-    </EditorPage>
+    <CreatePage
+      title={t("npcs.create.title")}
+      form={form}
+      filled={() => countChanges(NEW_NPC, form.state.values.settings) > 0}
+      submitting={submitting}
+      submitLabel={t("npcs.create.submit")}
+      onCancel={() => void navigate({ to: "/npcs" })}
+      aside={
+        <LookCard>
+          <form.Subscribe
+            selector={(state) => [
+              state.values.settings.title,
+              state.values.settings.subtitle,
+            ]}
+          >
+            {([title = "", subtitle = ""]) => (
+              <NpcLook title={title} subtitle={subtitle} />
+            )}
+          </form.Subscribe>
+        </LookCard>
+      }
+    >
+      <NpcFields form={form} fields="settings" groupIds={groupIds} />
+    </CreatePage>
   );
 }

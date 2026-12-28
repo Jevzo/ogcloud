@@ -31,7 +31,6 @@ import {
   RotateCw,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
 import { Ago } from "../../ago.tsx";
 import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
 import {
@@ -40,12 +39,13 @@ import {
   useFailureToast,
 } from "../../errors.ts";
 import {
-  contractSchema,
   keepingMaintenance,
+  settingsSchema,
   useViewSettingsForm,
 } from "../../form.tsx";
 import { MINECRAFT_EULA_URL } from "../../links.ts";
 import { LoadFailed } from "../../load-failed.tsx";
+import { LookCard } from "../../look-card.tsx";
 import { MoreMenu } from "../../more-menu.tsx";
 import { usePendingAction } from "../../pending-action.ts";
 import { useCan, useIsOwner } from "../../permissions.ts";
@@ -62,9 +62,7 @@ import { useSectionInView } from "./section-in-view.ts";
 import { ServerIconField } from "./server-icon-field.tsx";
 
 // The header owns maintenance: the form shows no field for it, and a save keeps the value the edits began from.
-const SettingsForm = contractSchema<{ settings: NetworkSettingsFields }>(
-  z.object({ settings: NetworkUpdateBody.shape.settings }),
-);
+const SettingsForm = settingsSchema<NetworkSettingsFields>(NetworkUpdateBody);
 
 /** The network's settings: what players see before and while joining, where they land, and its runtimes. */
 export function NetworkPage() {
@@ -225,13 +223,13 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
         saving={saving}
         aside={
           <>
-            <Card title={t("permissions.look.title")}>
+            <LookCard>
               <NetworkLook
                 settings={settings}
                 online={overview.data?.data.playersOnline}
                 focus={FOCUS[section ?? ""] ?? null}
               />
-            </Card>
+            </LookCard>
             {view.eulaAcceptedAt == null ? null : (
               <Card title={t("network.eula.title")}>
                 <div className="flex flex-col gap-2">
