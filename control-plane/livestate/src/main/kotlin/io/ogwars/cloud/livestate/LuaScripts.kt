@@ -91,6 +91,18 @@ internal object LuaScripts {
     """
 
     /**
+     * KEYS: a sorted set by time (chat). ARGV: now (ms), window ms, the most members, then score and member of each new
+     * one. Adds them, forgets what is older than the window or too much, and refreshes the ttl.
+     */
+    const val REMEMBER = """
+        for i = 4, #ARGV, 2 do redis.call('ZADD', KEYS[1], ARGV[i], ARGV[i + 1]) end
+        redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', tonumber(ARGV[1]) - tonumber(ARGV[2]))
+        redis.call('ZREMRANGEBYRANK', KEYS[1], 0, -1 - tonumber(ARGV[3]))
+        redis.call('PEXPIRE', KEYS[1], ARGV[2])
+        return 1
+    """
+
+    /**
      * KEYS: read model. ARGV: "1" if a copy is expected, the expected bytes, "1" to write (else delete), the new
      * bytes, ttl ms or "0". Returns 1 if the stored copy was the expected one and got replaced.
      */

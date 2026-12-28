@@ -1,6 +1,7 @@
 package io.ogwars.cloud.domain.store
 
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.moderation.ChatLine
 import io.ogwars.cloud.domain.overview.LoadSample
 import io.ogwars.cloud.domain.problem.PlatformProblem
 import io.ogwars.cloud.domain.problem.StandingProblem
@@ -182,6 +183,37 @@ interface LoadHistoryStore {
 
     /** Samples taken at or after [from], oldest first. */
     fun since(from: Instant): List<LoadSample>
+}
+
+/** What players wrote within the last 15 minutes, then forgotten but for what a report copied (D-0365). */
+interface ChatMemory {
+    /** [lines] written on one server; the same line twice counts once. */
+    fun remember(
+        serverId: UUID,
+        lines: Collection<ChatLine>,
+        now: Instant,
+    )
+
+    /** What everybody could read on [current] and on the servers the player wrote on, the oldest first. */
+    fun aroundPlayer(
+        playerUuid: UUID,
+        current: UUID?,
+        now: Instant,
+    ): List<ChatLine>
+
+    /** What two players wrote to each other in private, the oldest first. */
+    fun between(
+        first: String,
+        second: String,
+        now: Instant,
+    ): List<ChatLine>
+}
+
+/** Which dashboard users asked for something within the last 2 minutes, so the cases they hold stay theirs (D-0363). */
+interface UserPresence {
+    fun seen(userId: UUID)
+
+    fun isAround(userId: UUID): Boolean
 }
 
 /**

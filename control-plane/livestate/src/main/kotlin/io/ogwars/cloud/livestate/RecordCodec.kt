@@ -1,9 +1,12 @@
 package io.ogwars.cloud.livestate
 
+import io.ogwars.cloud.contracts.events.v1.SaidLine
+import io.ogwars.cloud.contracts.internal.v1.RememberedLine
 import io.ogwars.cloud.contracts.internal.v1.ServerRecord
 import io.ogwars.cloud.contracts.toInstant
 import io.ogwars.cloud.contracts.toTimestamp
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.moderation.ChatLine
 import io.ogwars.cloud.domain.overview.GroupLoad
 import io.ogwars.cloud.domain.overview.LoadSample
 import io.ogwars.cloud.domain.server.Server
@@ -149,6 +152,39 @@ internal object RecordCodec {
                         GroupId(it.groupId) to
                             GroupLoad(running = it.running, pending = it.pending, players = it.players)
                     },
+            )
+        }
+
+    fun encode(line: ChatLine): ByteArray =
+        RememberedLine
+            .newBuilder()
+            .setId(line.id.toString())
+            .setServerName(line.serverName)
+            .setSaid(
+                SaidLine
+                    .newBuilder()
+                    .setPlayerUuid(line.playerUuid.toString())
+                    .setPlayerName(line.playerName)
+                    .setRecipientName(line.recipientName.orEmpty())
+                    .setText(line.text)
+                    .setSaidAt(line.saidAt.toTimestamp()),
+            ).build()
+            .toByteArray()
+
+    fun decodeChatLine(
+        key: String,
+        bytes: ByteArray,
+    ): ChatLine =
+        decoding(key) {
+            val record = RememberedLine.parseFrom(bytes)
+            ChatLine(
+                id = record.id.storedUuid(),
+                serverName = record.serverName,
+                playerUuid = record.said.playerUuid.storedUuid(),
+                playerName = record.said.playerName,
+                recipientName = record.said.recipientName.ifEmpty { null },
+                text = record.said.text,
+                saidAt = record.said.saidAt.toInstant(),
             )
         }
 

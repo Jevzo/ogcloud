@@ -1,0 +1,253 @@
+package io.ogwars.cloud.persistence
+
+import io.ogwars.cloud.domain.audit.Actor
+import io.ogwars.cloud.domain.audit.ActorType
+import io.ogwars.cloud.domain.moderation.Case
+import io.ogwars.cloud.domain.moderation.CaseClosing
+import io.ogwars.cloud.domain.moderation.CaseComment
+import io.ogwars.cloud.domain.moderation.CaseFilter
+import io.ogwars.cloud.domain.moderation.CaseHolder
+import io.ogwars.cloud.domain.moderation.CaseOutcome
+import io.ogwars.cloud.domain.moderation.CaseState
+import io.ogwars.cloud.domain.moderation.ChatLine
+import io.ogwars.cloud.domain.permission.PlayerRank
+import io.ogwars.cloud.domain.punishment.Moderator
+import io.ogwars.cloud.domain.punishment.PunishmentFilter
+import io.ogwars.cloud.domain.punishment.PunishmentKind
+import io.ogwars.cloud.domain.punishment.Sentence
+import io.ogwars.cloud.domain.store.AlreadyReportedException
+import io.ogwars.cloud.domain.store.CaseStore
+import io.ogwars.cloud.domain.store.NewReport
+import io.ogwars.cloud.domain.store.PlayerStore
+import io.ogwars.cloud.domain.store.PseudonymStore
+import io.ogwars.cloud.domain.store.PunishmentStore
+import io.ogwars.cloud.domain.store.ReportOutcome
+import io.ogwars.cloud.domain.store.StaleUpdateException
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import java.util.UUID
+
+@PersistenceTest
+class CaseStoreTest(
+    @Autowired private val cases: CaseStore,
+    @Autowired private val players: PlayerStore,
+    @Autowired private val punishments: PunishmentStore,
+    @Autowired private val pseudonyms: PseudonymStore,
+) {
+    private val steve = UUID.randomUUID()
+    private val rita = UUID.randomUUID()
+    private val thorsten = UUID.randomUUID()
+    private val alexId = UUID.randomUUID()
+    private val alexPlays = UUID.randomUUID()
+    private val alex = CaseHolder(Moderator(Actor(ActorType.USER, alexId.toString()), "Alex"), alexPlays)
+    private var ids = 0L
+
+    @BeforeEach
+    fun players() {
+        mapOf(steve to "Steve", rita to "Rita", thorsten to "Thorsten").forEach { (uuid, name) ->
+            players.recordSeen(uuid, name, NOW, PlayerRank(uuid, "default", null))
+        }
+    }
+
+    @Test
+    fun `whoever reports the same player meanwhile joins the case, and later ones open another`() {
+        val first = report(steve, rita, "Cheating")
+        val joined = report(steve, thorsten, "Spam")
+        joined.id shouldBe first.id
+        joined.reports shouldBe 2
+        joined.reasons shouldContainExactly listOf("Cheating", "Spam")
+        joined.state shouldBe CaseState.OPEN
+        cases.reports(first.id).map { it.reporterName to it.reason } shouldContainExactly
+            listOf("Rita" to "Cheating", "Thorsten" to "Spam")
+
+        close(joined)
+        val next = report(steve, rita, "Cheating")
+
+        next.id shouldNotBe first.id
+        cases.openAbout(steve)?.id shouldBe next.id
+        cases.countReports(rita, NOW.minusSeconds(1)) shouldBe 2
+        cases.countReports(rita, NOW) shouldBe 0
+    }
+
+    @Test
+    fun `the same report counts once`() {
+        val report = NewReport(nextId(), rita, "Cheating", NOW)
+        val case = cases.report(nextId(), steve, report)
+
+        cases.report(nextId(), steve, report) shouldBe case
+        cases.findByReport(report.id) shouldBe case
+        shouldThrow<AlreadyReportedException> { report(steve, rita, "Cheating") }
+        shouldThrow<NoSuchElementException> { report(UUID.randomUUID(), rita, "Cheating") }
+    }
+
+    @Test
+    fun `only whoever saw it as it is changes a case`() {
+        val open = report(steve, rita, "Cheating")
+        val taken = cases.hold(open.id, open.version, alex, NOW)
+        taken.holder shouldBe alex
+        taken.state shouldBe CaseState.TAKEN
+        shouldThrow<StaleUpdateException> { cases.hold(open.id, open.version, alex, NOW) }
+        cases.held().map { it.case.id to it.seenAt } shouldContainExactly listOf(open.id to NOW)
+
+        cases.holdersSeen(listOf(open.id), NOW.plusSeconds(60))
+        cases.held().single().seenAt shouldBe NOW.plusSeconds(60)
+
+        val freed = cases.hold(open.id, taken.version, null, NOW)
+        freed.holder shouldBe null
+        freed.takenAt shouldBe null
+        val closed = close(freed)
+        closed.state shouldBe CaseState.CLOSED
+        closed.closing shouldBe CaseClosing(NOW, alex.who, CaseOutcome.HANDLED)
+        shouldThrow<StaleUpdateException> { cases.hold(open.id, closed.version, alex, NOW) }
+    }
+
+    @Test
+    fun `cases are listed newest first, by state, name and who has them`() {
+        val aboutSteve = report(steve, rita, "Cheating")
+        val aboutRita = report(rita, steve, "Spam")
+        val taken = cases.hold(aboutRita.id, aboutRita.version, alex, NOW)
+        val closed = close(report(thorsten, rita, "Spam"))
+
+        list(CaseFilter()) shouldContainExactly listOf(closed.id, taken.id, aboutSteve.id)
+        list(CaseFilter(states = setOf(CaseState.OPEN, CaseState.TAKEN))) shouldContainExactly
+            listOf(taken.id, aboutSteve.id)
+        list(CaseFilter(states = setOf(CaseState.CLOSED))) shouldContainExactly listOf(closed.id)
+        list(CaseFilter(states = emptySet())).shouldBeEmpty()
+        list(CaseFilter(namePrefix = "st")) shouldContainExactly listOf(aboutSteve.id)
+        list(CaseFilter(notAbout = steve)) shouldContainExactly listOf(closed.id, taken.id)
+        list(CaseFilter(playerUuid = steve)) shouldContainExactly listOf(aboutSteve.id)
+        // The same person, in game this time.
+        val inGame = CaseHolder(Moderator(Actor(ActorType.PLAYER, alexPlays.toString()), "Alex"), alexPlays)
+        list(CaseFilter(heldBy = inGame)) shouldContainExactly listOf(taken.id)
+        list(CaseFilter(heldBy = alex)) shouldContainExactly listOf(taken.id)
+        cases.findByNumber(taken.number)?.id shouldBe taken.id
+        cases.count(CaseFilter(states = setOf(CaseState.OPEN, CaseState.TAKEN), notAbout = rita)) shouldBe 1
+    }
+
+    @Test
+    fun `chat is added once, by whom it was written and to whom`() {
+        val case = report(steve, rita, "Spam")
+        report(steve, thorsten, "Spam")
+        val (first, second) = cases.reportsWithoutChat(NOW.plusSeconds(1))
+        first.reporterName shouldBe "Rita"
+        cases.reportsWithoutChat(NOW).shouldBeEmpty()
+        val shout = line(steve, "Steve", null, "Buy now")
+        val whisper = line(steve, "Steve", "rita", "You too")
+        val unknown = line(UUID.randomUUID(), "Nobody", null, "Hi")
+
+        cases.addChat(first, listOf(shout, whisper, unknown), NOW)
+        cases.reports(case.id).map { it.chatAdded } shouldContainExactly listOf(true, false)
+        cases.addChat(second, listOf(shout), NOW)
+
+        val stored = listOf(shout, whisper.copy(recipientName = "Rita"))
+        cases.chat(case.id) shouldContainExactly stored
+        cases.chatOf(steve) shouldContainExactly stored
+        cases.chatOf(rita) shouldContainExactly stored.drop(1)
+        cases.reportsBy(rita).map { it.caseId } shouldContainExactly listOf(case.id)
+        cases.reportsWithoutChat(NOW.plusSeconds(1)).shouldBeEmpty()
+    }
+
+    @Test
+    fun `comments stay in order and go one by one`() {
+        val case = report(steve, rita, "Spam")
+        val (first, second) = listOf("Looks real", "Asked them").map { comment(case, it) }
+
+        cases.comments(case.id) shouldContainExactly listOf(first, second)
+        cases.commentsBy(alex.who.actor) shouldContainExactly listOf(first, second)
+        cases.deleteComment(UUID.randomUUID(), first.id) shouldBe false
+        cases.deleteComment(case.id, first.id) shouldBe true
+        cases.comments(case.id) shouldContainExactly listOf(second)
+        shouldThrow<NoSuchElementException> { comment(case.copy(id = UUID.randomUUID()), "Hi") }
+    }
+
+    @Test
+    fun `reporters are told once, and only what is decided`() {
+        val case = report(steve, rita, "Spam")
+        cases.untold(rita).shouldBeEmpty()
+
+        close(case)
+
+        val outcome = cases.untold(rita).single()
+        outcome shouldBe ReportOutcome(outcome.reportId, "Steve", CaseOutcome.HANDLED)
+        cases.told(listOf(outcome.reportId), NOW)
+        cases.untold(rita).shouldBeEmpty()
+    }
+
+    @Test
+    fun `a punishment names its case, and outlives it`() {
+        val case = report(steve, rita, "Spam")
+        val given =
+            punishments.add(
+                nextId(),
+                steve,
+                alex.who,
+                NOW,
+                null,
+                case.id,
+            ) { Sentence(PunishmentKind.KICK, "Spam", null) }
+
+        given.caseId shouldBe case.id
+        punishments.list(PunishmentFilter(caseId = case.id), NOW, null, 10).map { it.id } shouldContainExactly
+            listOf(given.id)
+        cases.delete(case.id) shouldBe true
+        cases.delete(case.id) shouldBe false
+        punishments.find(given.id)?.caseId shouldBe null
+    }
+
+    @Test
+    fun `an erased player leaves nothing in cases, and an erased moderator no name`() {
+        val aboutSteve = report(steve, rita, "Spam")
+        val aboutRita = report(rita, steve, "Spam")
+        comment(aboutSteve, "Rita saw it")
+        val wanted = cases.reportsWithoutChat(NOW.plusSeconds(1)).first { it.caseId == aboutSteve.id }
+        cases.addChat(
+            wanted,
+            listOf(line(rita, "Rita", null, "Stop it"), line(steve, "Steve", "Rita", "Never, rita")),
+            NOW,
+        )
+        cases.hold(aboutSteve.id, aboutSteve.version, alex, NOW)
+
+        players.delete(rita)
+        pseudonyms.pseudonymise(rita.toString(), "erased-1", setOf("Rita"))
+        pseudonyms.pseudonymise(alexId.toString(), "erased-2", setOf("Alex"))
+
+        cases.find(aboutRita.id) shouldBe null
+        cases.reports(aboutSteve.id).single().let { it.reporterUuid to it.reporterName } shouldBe (null to null)
+        cases.chat(aboutSteve.id).map { it.text to it.recipientName } shouldContainExactly
+            listOf("Never, erased-1" to "")
+        val nobody = Moderator(Actor(ActorType.USER, "erased-2"), null)
+        cases.comments(aboutSteve.id).single().let { it.text to it.writtenBy } shouldBe ("erased-1 saw it" to nobody)
+        cases.find(aboutSteve.id)?.state shouldBe CaseState.OPEN
+    }
+
+    private fun list(filter: CaseFilter) = cases.list(filter, before = null, limit = 10).map(Case::id)
+
+    private fun report(
+        player: UUID,
+        by: UUID,
+        reason: String,
+    ) = cases.report(nextId(), player, NewReport(nextId(), by, reason, NOW))
+
+    private fun close(case: Case) = cases.close(case.id, case.version, CaseClosing(NOW, alex.who, CaseOutcome.HANDLED))
+
+    private fun comment(
+        case: Case,
+        text: String,
+    ) = cases.addComment(CaseComment(nextId(), case.id, text, alex.who, NOW))
+
+    private fun line(
+        player: UUID,
+        name: String,
+        to: String?,
+        text: String,
+    ) = ChatLine(nextId(), "lobby-1", player, name, to, text, NOW)
+
+    /** In order, as the UUIDv7 of real ones. */
+    private fun nextId() = UUID(0L, ++ids)
+}

@@ -67,6 +67,8 @@ data class Punishment(
     /** Null never ends; a kick is over at once. */
     val endsAt: Instant?,
     val lift: Lift?,
+    /** The case it was given in, if there was one (D-0363). */
+    val caseId: UUID? = null,
 ) {
     fun isRunning(now: Instant): Boolean =
         kind != PunishmentKind.KICK && lift == null && (endsAt == null || now < endsAt)
@@ -88,6 +90,8 @@ data class PunishmentFilter(
     val moderator: Actor? = null,
     /** How the names of the punished begin, whatever the case. */
     val namePrefix: String? = null,
+    /** Given in this case (D-0363). */
+    val caseId: UUID? = null,
 )
 
 internal fun requireReason(reason: String) {

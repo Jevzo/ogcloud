@@ -51,7 +51,8 @@ fun moderationSettings(
     banMessage: String = "<red>Banned: {reason}, until {until}, {left} left",
     permanentText: String = "for ever",
     mutedCommands: List<String> = listOf("r"),
-) = ModerationSettings(muteMessage, kickMessage, banMessage, permanentText, mutedCommands)
+    reportReasons: List<String> = listOf("Cheating", "Spam"),
+) = ModerationSettings(muteMessage, kickMessage, banMessage, permanentText, mutedCommands, reportReasons)
 
 /** A picture of random pixels, which no PNG compresses, as the settings store it. */
 fun serverIcon(

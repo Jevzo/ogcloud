@@ -100,5 +100,9 @@ class PunishmentTest {
         shouldThrow<InvalidTextException> { moderationSettings(kickMessage = "{left}").requireValid() }
         shouldThrow<IllegalArgumentException> { moderationSettings(mutedCommands = listOf("/r")).requireValid() }
         shouldThrow<IllegalArgumentException> { moderationSettings(mutedCommands = listOf("R")).requireValid() }
+        shouldNotThrowAny { moderationSettings(reportReasons = emptyList()).requireValid() }
+        listOf(listOf(" "), listOf("Spam "), listOf("Spam", "SPAM"), List(31) { "Reason $it" }).forEach {
+            shouldThrow<IllegalArgumentException> { moderationSettings(reportReasons = it).requireValid() }
+        }
     }
 }
