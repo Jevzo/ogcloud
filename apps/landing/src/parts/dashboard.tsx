@@ -3,6 +3,8 @@ import overviewDark from "../../../../docs/images/dashboard-overview-dark.png";
 import overviewLight from "../../../../docs/images/dashboard-overview-light.png";
 import rankDark from "../../../../docs/images/dashboard-rank-dark.png";
 import rankLight from "../../../../docs/images/dashboard-rank-light.png";
+import { demoUrl } from "../site.ts";
+import { ActionLink } from "./actions.tsx";
 import { Picture } from "./picture.tsx";
 
 export function Dashboard() {
@@ -10,7 +12,12 @@ export function Dashboard() {
   return (
     <section className="wide part">
       <h2 className="text-section">{t("dashboard.title")}</h2>
-      <p className="mt-3 max-w-prose text-text-2">{t("dashboard.lead")}</p>
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-x-14 gap-y-5">
+        <p className="max-w-prose text-text-2">{t("dashboard.lead")}</p>
+        <ActionLink href={demoUrl} kind="secondary">
+          {t("actions.demo")}
+        </ActionLink>
+      </div>
       <div className="mt-8">
         <Picture
           light={overviewLight}

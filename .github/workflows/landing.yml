@@ -19,6 +19,7 @@ on:
       - pnpm-workspace.yaml
       - mise.toml
       - .github/workflows/landing.yml
+      - .github/workflows/site.yml
   pull_request:
     paths: *page
   workflow_dispatch:
@@ -32,43 +33,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-      - run: pnpm install --frozen-lockfile
-      - run: mise run check:landing
-      - if: github.ref == 'refs/heads/v2'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: landing
-          path: apps/landing/dist/client
-          retention-days: 1
-          if-no-files-found: error
-
-  # Holds the token, so it installs no package: the script needs Node alone.
-  publish:
-    needs: build
-    if: github.ref == 'refs/heads/v2'
-    runs-on: ubuntu-latest
-    environment:
-      name: landing
+  site:
+    uses: ./.github/workflows/site.yml
+    with:
+      site: landing
       url: https://ogcloud.dev
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-        with:
-          install_args: node
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: landing
-          path: apps/landing/dist/client
-      - run: node apps/landing/scripts/publish.ts
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      built: apps/landing/dist/client
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

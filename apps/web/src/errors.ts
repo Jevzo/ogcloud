@@ -4,6 +4,7 @@ import { type TableFailure, useToast } from "@ogcloud/ui";
 import type { TFunction } from "i18next";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import { demoMode } from "./demo/mode.ts";
 import { HttpStatus, ModrinthUnavailable, statusOf } from "./http.ts";
 import { useSession, useSignIn } from "./session-context.ts";
 
@@ -89,7 +90,11 @@ export function useFailureToast(): (error: unknown) => void {
       console.error("An action failed", error);
       toast({
         message: refusalOf(error, t),
-        tone: "danger",
+        // The demo refuses whatever it does not play along with, which is nobody's fault.
+        tone:
+          demoMode && statusOf(error) === HttpStatus.FORBIDDEN
+            ? "info"
+            : "danger",
         ...(causeOf(error) === "signedOut" && session !== null
           ? {
               action: {

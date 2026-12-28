@@ -21,6 +21,8 @@ interface Site {
   assets: readonly Asset[];
   /** Cloudflare's `_headers` file. */
   headers: string;
+  /** What an unknown address gets: the site's 404 page, or the one page of an app that routes by itself. */
+  missing: "404-page" | "single-page-application";
   request?: typeof fetch;
 }
 
@@ -38,7 +40,7 @@ const hashOf = ({ type, content }: Asset) =>
  * takes those, and then puts all of them live at once, at the site's own address only.
  */
 export async function publish(site: Site): Promise<{ uploaded: number }> {
-  const { account, token, name, hostname, assets, headers } = site;
+  const { account, token, name, hostname, assets, headers, missing } = site;
   const { request = fetch } = site;
   const worker = `/accounts/${account}/workers/scripts/${name}`;
   const call = async (
@@ -104,7 +106,7 @@ export async function publish(site: Site): Promise<{ uploaded: number }> {
       jwt: complete,
       config: {
         html_handling: "auto-trailing-slash",
-        not_found_handling: "404-page",
+        not_found_handling: missing,
         _headers: headers,
       },
     },

@@ -351,6 +351,14 @@
       "title": "{{name}}'s secret"
     }
   },
+  "demo": {
+    "badge": "Demo",
+    "imprint": "Imprint",
+    "install": "Install OgCloud",
+    "note": "Everybody here is made up, and nothing you change is kept.",
+    "packs": "These packs are made up. On a network of your own, you search Modrinth here.",
+    "privacy": "Privacy policy"
+  },
   "editing": {
     "cancel": "Cancel",
     "createLeave": "Leave",

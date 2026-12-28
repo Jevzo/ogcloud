@@ -4,9 +4,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { signIn } from "./auth.ts";
+import { WEBSITE } from "./demo/links.ts";
+import { demoMode } from "./demo/mode.ts";
 import { forgetRecent } from "./shell/recent.ts";
 
-/** The dashboard's login, or none in mocks mode, where nothing signs in. */
+/** The dashboard's login, or none in mocks mode and in the demo, where nothing signs in. */
 export const SessionContext = createContext<Login | null>(null);
 
 export function useSession(): Login | null {
@@ -37,6 +39,7 @@ export function useSignOut(): () => Promise<void> {
   const session = useSession();
   const toast = useToast();
   return useCallback(async () => {
+    if (demoMode) window.location.assign(WEBSITE);
     if (session === null) return;
     try {
       const next = await session.signOut();

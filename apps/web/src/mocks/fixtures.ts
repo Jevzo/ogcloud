@@ -21,17 +21,22 @@ import type {
   ServerView,
   ServerVitalsView,
   TemplateVersionView,
-  TextPreview,
-  TextPreviewRequest,
   UserView,
 } from "@ogcloud/api-client";
 import { MIB } from "../quantity.ts";
+import { MINUTE_MS } from "../timing.ts";
 
-// Fixed answers for the screenshots, so pages look the same on every run; everything else comes from orval's mocks.
+// Fixed answers for the screenshots, so pages look the same on every run; everything else comes from orval's mocks. The
+// demo starts from them too, counted back from the moment somebody opens it.
 
-/** The moment the screenshots pretend it is (their browser clock is fixed to it); fixtures count back from it. */
-export const MOCK_NOW = Date.parse("2026-11-11T18:40:00Z");
-const MINUTE_MS = 60_000;
+/**
+ * The moment the screenshots pretend it is (their browser clock is fixed to it); fixtures count back from it. Their test
+ * runner reads this file too, where Vite puts in no MODE.
+ */
+export const MOCK_NOW =
+  import.meta.env?.MODE === "demo"
+    ? Date.now()
+    : Date.parse("2026-11-11T18:40:00Z");
 const minutesAgo = (minutes: number) =>
   new Date(MOCK_NOW - minutes * MINUTE_MS).toISOString();
 
@@ -66,7 +71,7 @@ export const ALL_PERMISSIONS = [
 export const me: MeView = {
   id: "0195b1d2-7c4e-7a10-9f3e-2b8d4c6a1e01",
   username: "mira",
-  email: "mira@ogwars.io",
+  email: "mira@ogwars.example",
   roleId: "owner",
   permissions: ALL_PERMISSIONS,
   minecraftLinkMissing: false,
@@ -197,15 +202,17 @@ function scaling(): ScalingLogView[] {
 }
 
 const DAY_MINUTES = 24 * 60;
-const EVENING_PEAK_HOUR = 20.5;
+// Counted from the moment the fixtures pretend it is, so that it is early evening whenever somebody looks.
+const MINUTES_TO_PEAK = 110;
 
 /** A day of players a minute apart: quiet mornings, a peak in the evening, a little jitter. */
 export function loadHistory(): LoadHistoryView {
   const points = Array.from({ length: DAY_MINUTES + 1 }, (_, index) => {
     const minutes = DAY_MINUTES - index;
     const at = new Date(MOCK_NOW - minutes * MINUTE_MS);
-    const hour = at.getUTCHours() + at.getUTCMinutes() / 60;
-    const evening = Math.cos(((hour - EVENING_PEAK_HOUR) / 24) * 2 * Math.PI);
+    const evening = Math.cos(
+      ((minutes + MINUTES_TO_PEAK) / DAY_MINUTES) * 2 * Math.PI,
+    );
     const jitter = Math.sin(index * 0.37) * 18 + Math.sin(index * 0.051) * 35;
     const players = Math.max(0, Math.round(760 + 640 * evening + jitter));
     return {
@@ -659,63 +666,6 @@ export const permissionGroups: PermissionGroupView[] = [
   },
 ];
 
-const TAG = /<[^>]*>/g;
-const HEX = /#[0-9a-fA-F]{6}/;
-const NAMED: Record<string, string> = {
-  gold: "#FFAA00",
-  green: "#55FF55",
-  gray: "#AAAAAA",
-  red: "#FF5555",
-  yellow: "#FFFF55",
-  aqua: "#55FFFF",
-};
-const PLACEHOLDERS: Partial<Record<TextPreviewRequest["field"], string[]>> = {
-  NAME_FORMAT: ["name"],
-  TABLIST_HEADER: [
-    "onlinePlayers",
-    "maxPlayers",
-    "server",
-    "group",
-    "proxy",
-    "ping",
-    "permissionGroup",
-  ],
-  TABLIST_FOOTER: [
-    "onlinePlayers",
-    "maxPlayers",
-    "server",
-    "group",
-    "proxy",
-    "ping",
-    "permissionGroup",
-  ],
-};
-
-/** The mocks draw a text in its first colour with its tags removed; the real API renders every tag (D-0202). */
-export function previewOf(request: TextPreviewRequest): TextPreview {
-  const named = /<([a-z_]+)>/.exec(request.text)?.[1];
-  const color =
-    HEX.exec(request.text)?.[0] ??
-    (named === undefined ? null : (NAMED[named] ?? null));
-  const span = {
-    text: request.text
-      .replace(TAG, "")
-      .replaceAll("{name}", request.values?.["name"] ?? "Steve")
-      .replaceAll("{onlinePlayers}", "1,284"),
-    color,
-    bold: false,
-    italic: false,
-    underlined: false,
-    strikethrough: false,
-    obfuscated: false,
-  };
-  return {
-    errors: [],
-    rendering: { modern: [span], legacy: [span] },
-    placeholders: PLACEHOLDERS[request.field] ?? [],
-  };
-}
-
 /** A permission group by id; unknown ids get the first one. */
 export function permissionGroupById(id: string): PermissionGroupView {
   const found =
@@ -746,6 +696,27 @@ export const networkSettings: NetworkSettingsView = {
   },
 };
 
+/** A template version as the API lists it, by whoever makes versions of that kind; `mark` tells its files' hash apart. */
+export const templateVersion = (
+  groupId: string,
+  mark: string,
+  sizeBytes: number,
+  source: TemplateVersionView["source"],
+): Omit<TemplateVersionView, "id" | "createdAt"> => ({
+  sha256:
+    `${groupId.length}${mark}c4e7a1b3d5f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c`.slice(
+      0,
+      64,
+    ),
+  sizeBytes,
+  source,
+  createdBy:
+    source === "PUSH" || source === "BACKGROUND"
+      ? "system:template-agent"
+      : "user:mira",
+  active: false,
+});
+
 /** Template versions of a group: the newest pushed by its server, an upload, and an older one. */
 export function templatesOf(groupId: string): TemplateVersionView[] {
   const version = (
@@ -754,18 +725,8 @@ export function templatesOf(groupId: string): TemplateVersionView[] {
     source: TemplateVersionView["source"],
     active: boolean,
   ) => ({
+    ...templateVersion(groupId, `${n}`, 182_000_000 + n * 7_300_000, source),
     id: `0195b1d2-7c4e-7a10-9f3e-00000000${n.toString().padStart(4, "0")}`,
-    sha256:
-      `${groupId.length}${n}c4e7a1b3d5f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c`.slice(
-        0,
-        64,
-      ),
-    sizeBytes: 182_000_000 + n * 7_300_000,
-    source,
-    createdBy:
-      source === "PUSH" || source === "BACKGROUND"
-        ? "system:template-agent"
-        : "user:mira",
     createdAt: minutesAgo(minutes),
     active,
   });
@@ -867,7 +828,7 @@ export const importedPack: JobView = {
   completedSteps: 148,
   totalSteps: 148,
   message:
-    "Vanilla Perfected: 148 files imported, make it active to use it. Note: the pack asks for fabric-loader 0.19.4, the server runs 0.20.1",
+    "Vanilla Polished: 148 files imported, make it active to use it. Note: the pack asks for fabric-loader 0.19.4, the server runs 0.20.1",
   createdBy: "user:mira",
   createdAt: minutesAgo(4),
   startedAt: minutesAgo(4),
@@ -989,6 +950,9 @@ export const roles: RoleView[] = [
   },
 ];
 
+/** How long ago mira signed in, on the account's page and in the list of users alike. */
+const SIGNED_IN_MINUTES = 2 * 24 * 60;
+
 const user = (
   index: number,
   username: string,
@@ -999,7 +963,7 @@ const user = (
 ): UserView => ({
   id: `0195b1d2-7c4e-7a10-9f3e-0000000d${index.toString().padStart(4, "0")}`,
   username,
-  email: `${username}@ogwars.io`,
+  email: `${username}@ogwars.example`,
   roleId,
   enabled,
   linkedPlayerUuid:
@@ -1016,6 +980,7 @@ export const users: UserView[] = [
   {
     ...user(0, "mira", "owner", "mira", 214),
     id: me.id,
+    lastLoginAt: minutesAgo(SIGNED_IN_MINUTES),
     linkedPlayerUuid: me.linkedPlayerUuid ?? null,
   },
   user(1, "jonas", "admin", "JonasBuilds", 180),
@@ -1093,7 +1058,7 @@ export const logins: LoginView[] = [
   {
     id: "auth-1",
     clientId: "ogcloud-web",
-    signedInAt: minutesAgo(2 * 24 * 60),
+    signedInAt: minutesAgo(SIGNED_IN_MINUTES),
     lastActiveAt: minutesAgo(1),
     expiresAt: minutesAgo(-30 * 24 * 60),
     current: true,

@@ -24,7 +24,9 @@ import { SessionContext } from "./session-context.ts";
 const MOCK_CONNECTION: ApiConnection = { accessToken: async () => "mocks" };
 
 // Vite replaces MODE at build time, so production builds drop the mocks and their chunk.
+// Both stand in this file, since the bundler leaves out an import only by a constant of the same file.
 const mocksMode = import.meta.env.MODE === "mocks";
+const demoMode = import.meta.env.MODE === "demo";
 
 /** The shell tells by the profile that the login has ended, so another read that finds out has the profile ask too. */
 function tellShell(queries: QueryClient) {
@@ -35,7 +37,7 @@ function tellShell(queries: QueryClient) {
 
 async function start() {
   applyPreferences(readPreferences());
-  const session = mocksMode ? null : createLogin();
+  const session = mocksMode || demoMode ? null : createLogin();
   // Every read that finds the login gone asks, but only one sign-in goes out: each would replace the pending PKCE
   // state. Whoever stays to keep unsaved edits is not asked again by that page's reads; the next page's ask anew.
   let asked = false;
@@ -59,6 +61,10 @@ async function start() {
   if (mocksMode) {
     const { startMocks } = await import("./mocks/browser.ts");
     await startMocks();
+  }
+  if (demoMode) {
+    const { startDemo } = await import("./demo/start.ts");
+    await startDemo(queryClient);
   }
   const i18n = createI18n();
   localizeValidation(i18n.getFixedT(null, "web"));

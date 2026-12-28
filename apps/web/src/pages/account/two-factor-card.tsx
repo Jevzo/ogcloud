@@ -33,6 +33,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
+import { demoMode } from "../../demo/mode.ts";
 import { loadFailure, useFailureToast } from "../../errors.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { usePendingAction } from "../../pending-action.ts";
@@ -51,13 +52,16 @@ export function TwoFactorCard() {
     <Card
       title={t("account.factors.title")}
       actions={
-        <Button
-          size="sm"
-          icon={Plus}
-          onClick={() => window.location.assign(ADD_PASSKEY)}
-        >
-          {t("account.passkeys.add")}
-        </Button>
+        // The demo has no sign-in pages.
+        demoMode ? null : (
+          <Button
+            size="sm"
+            icon={Plus}
+            onClick={() => window.location.assign(ADD_PASSKEY)}
+          >
+            {t("account.passkeys.add")}
+          </Button>
+        )
       }
     >
       <div className="flex flex-col">

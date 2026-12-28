@@ -363,6 +363,10 @@ run = ["pnpm --filter @ogcloud/docs run build", "pnpm --filter @ogcloud/docs run
 description = "Build the landing page into apps/landing/dist/client and check that every link leads somewhere"
 run = ["pnpm --filter @ogcloud/landing run build", "pnpm --filter @ogcloud/landing run check:links", "git diff --exit-code -- apps/landing/src/generated"]
 
+[tasks."check:demo"]
+description = "Build the public demo of the dashboard into apps/web/dist-demo"
+run = "pnpm --filter @ogcloud/web run build:demo"
+
 [tasks."fmt:ts"]
 description = "Format and fix TypeScript, JavaScript and JSON"
 run = "pnpm exec biome check --write"

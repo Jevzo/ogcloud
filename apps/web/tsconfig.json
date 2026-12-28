@@ -12,6 +12,7 @@
     "screenshots",
     "vite.config.ts",
     "vite.login.config.ts",
+    "vite.demo.config.ts",
     "playwright.config.ts"
   ]
 }

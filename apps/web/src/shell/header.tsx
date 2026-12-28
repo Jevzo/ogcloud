@@ -3,6 +3,8 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { ChevronLeft, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DemoNote } from "../demo/demo-note.tsx";
+import { demoMode } from "../demo/mode.ts";
 import type { LiveState } from "../live.ts";
 import { navItemOf } from "../navigation.ts";
 
@@ -52,6 +54,7 @@ export function Header({
           </Link>
         )}
       </nav>
+      {demoMode ? <DemoNote /> : null}
       {/* A button, not a field: it opens the palette, where the search field is (D-0235). */}
       <Button
         icon={Search}

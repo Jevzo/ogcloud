@@ -1,7 +1,7 @@
 import { siteUrl as docsUrl, sourceUrl } from "@ogcloud/docs/site";
 
 export { discordUrl, repositoryUrl } from "@ogcloud/docs/site";
-export { siteUrl } from "./address.ts";
+export { demoUrl, siteUrl } from "./address.ts";
 export { docsUrl };
 export const installUrl = `${docsUrl}/install/requirements/`;
 export const sdkUrl = `${docsUrl}/plugins/set-up/`;

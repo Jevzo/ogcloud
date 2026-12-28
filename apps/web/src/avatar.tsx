@@ -1,6 +1,8 @@
 import { cn } from "@ogcloud/ui";
 import { UserRound } from "lucide-react";
 import { useState } from "react";
+import { demoMode } from "./demo/mode.ts";
+import { drawnSkin } from "./demo/skins.ts";
 
 const INITIALS = 2;
 // Heads and bodies come from mc-heads.net, which the dashboard's CSP admits for images (D-0235, D-0238); twice the
@@ -11,7 +13,9 @@ const SKIN_SCALE = 2;
 const BODY_ASPECT = 2.4;
 
 const skin = (kind: "avatar" | "body", uuid: string, width: number) =>
-  `${SKIN_SERVICE}/${kind}/${uuid.replaceAll("-", "")}/${width * SKIN_SCALE}`;
+  demoMode
+    ? drawnSkin(kind, uuid)
+    : `${SKIN_SERVICE}/${kind}/${uuid.replaceAll("-", "")}/${width * SKIN_SCALE}`;
 
 /** A user as the first letters of their name on the accent tint. */
 export function Initials({
