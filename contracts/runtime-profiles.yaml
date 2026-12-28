@@ -120,10 +120,10 @@ profiles:
     protocol: 777
     java: 25
     server:
-      build: 277
-      url: https://fill-data.papermc.io/v1/objects/7b1ede07ecd07adea3b6fa1f6438a4e05c9ad7884306f9f91529e702be66c425/paper-26.3-277.jar
-      sha256: 7b1ede07ecd07adea3b6fa1f6438a4e05c9ad7884306f9f91529e702be66c425
-      source: https://github.com/PaperMC/Paper/commit/1f0289c0fb4ee09305f07053638e58b2a015975c
+      build: 278
+      url: https://fill-data.papermc.io/v1/objects/4f241ca112ac83c862ef6ccb06fa9b6f89a2e65a3ca20d0d3e0ab90815683a80/paper-26.3-278.jar
+      sha256: 4f241ca112ac83c862ef6ccb06fa9b6f89a2e65a3ca20d0d3e0ab90815683a80
+      source: https://github.com/PaperMC/Paper/commit/3ea487e49eb132f29170873cde9bf5816a4dfda3
   - id: pandaspigot-1.8.8
     platform: pandaspigot
     version: "1.8.8"
@@ -230,11 +230,11 @@ plugins:
 # one in the weekly pin PR (D-0284).
 bedrock:
   - id: geyser
-    version: "2.12.2"
-    build: 1351
-    url: https://download.geysermc.org/v2/projects/geyser/versions/2.12.2/builds/1351/downloads/standalone
-    sha256: b9dfa9f55362dcb86f72c185e3d41cfdda55ef2d8bbc3179dd9e41b7011cccab
-    source: https://github.com/GeyserMC/Geyser/commit/58c6313e8fab39991e7463d28e5182e7f98a64c4
+    version: "2.13.0"
+    build: 1354
+    url: https://download.geysermc.org/v2/projects/geyser/versions/2.13.0/builds/1354/downloads/standalone
+    sha256: 4bf5b58ff1b56508c1df0059f2954d31611305d7f7ca622cbb28bc578206c2be
+    source: https://github.com/GeyserMC/Geyser/commit/c1372cfba503766264a34f7a87c8576973e93f49
   - id: floodgate
     version: "2.2.5"
     build: 143

@@ -56,9 +56,9 @@
       "target": "geyser",
       "args": {
         "SERVER_LICENSE": "MIT",
-        "SERVER_SHA256": "b9dfa9f55362dcb86f72c185e3d41cfdda55ef2d8bbc3179dd9e41b7011cccab",
-        "SERVER_SOURCE": "https://github.com/GeyserMC/Geyser/commit/58c6313e8fab39991e7463d28e5182e7f98a64c4",
-        "SERVER_URL": "https://download.geysermc.org/v2/projects/geyser/versions/2.12.2/builds/1351/downloads/standalone"
+        "SERVER_SHA256": "4bf5b58ff1b56508c1df0059f2954d31611305d7f7ca622cbb28bc578206c2be",
+        "SERVER_SOURCE": "https://github.com/GeyserMC/Geyser/commit/c1372cfba503766264a34f7a87c8576973e93f49",
+        "SERVER_URL": "https://download.geysermc.org/v2/projects/geyser/versions/2.13.0/builds/1354/downloads/standalone"
       },
       "tags": [
         "${REGISTRY}/geyser:${VERSION}"
@@ -102,9 +102,9 @@
       "args": {
         "JVM_FLAGS": "-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1",
         "SERVER_LICENSE": "GPL-3.0",
-        "SERVER_SHA256": "7b1ede07ecd07adea3b6fa1f6438a4e05c9ad7884306f9f91529e702be66c425",
-        "SERVER_SOURCE": "https://github.com/PaperMC/Paper/commit/1f0289c0fb4ee09305f07053638e58b2a015975c",
-        "SERVER_URL": "https://fill-data.papermc.io/v1/objects/7b1ede07ecd07adea3b6fa1f6438a4e05c9ad7884306f9f91529e702be66c425/paper-26.3-277.jar"
+        "SERVER_SHA256": "4f241ca112ac83c862ef6ccb06fa9b6f89a2e65a3ca20d0d3e0ab90815683a80",
+        "SERVER_SOURCE": "https://github.com/PaperMC/Paper/commit/3ea487e49eb132f29170873cde9bf5816a4dfda3",
+        "SERVER_URL": "https://fill-data.papermc.io/v1/objects/4f241ca112ac83c862ef6ccb06fa9b6f89a2e65a3ca20d0d3e0ab90815683a80/paper-26.3-278.jar"
       },
       "tags": [
         "${REGISTRY}/paper:26.3-${VERSION}"
