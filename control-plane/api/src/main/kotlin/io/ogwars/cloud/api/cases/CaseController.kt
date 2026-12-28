@@ -169,6 +169,7 @@ class CaseController(
     private val cases: Cases,
     private val store: CaseStore,
     private val workers: CaseWorkers,
+    private val joins: CaseJoins,
     private val announcements: Announcements,
     private val actors: CurrentActor,
     private val notes: AuditNotes,
@@ -288,6 +289,22 @@ class CaseController(
     ): CaseView {
         notes.details(mapOf("outcome" to request.outcome.name))
         return caller().let { cases.close(it, id, request.outcome).toView(it.holder) }
+    }
+
+    @Operation(
+        summary = "Join the player a case is about",
+        description =
+            "Takes the caller's linked Minecraft account, which has to be on the network and needs the rank " +
+                "permission `ogcloud.mod.vanish`, to the player's server and beside them. Only the team sees it " +
+                "from then on, until it shows itself again with `/ogcloud vanish`.",
+    )
+    @Requires(ApiPermission.MODERATION_WRITE)
+    @PostMapping("/{id}/join")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    fun join(
+        @PathVariable id: UUID,
+    ) {
+        joins.join(caller(), id)
     }
 
     @Operation(summary = "Write a comment on a case", description = "Only the team reads it.")

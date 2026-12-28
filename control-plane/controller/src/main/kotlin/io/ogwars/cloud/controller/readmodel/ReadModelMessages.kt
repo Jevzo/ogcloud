@@ -165,6 +165,7 @@ object ReadModelMessages {
             .setPermissionGroupId(player.rank.groupId)
             .setVersion(player.rankVersion)
             .setReportNoticesOff(!player.reportNotices)
+            .setHidden(player.hidden)
             .apply {
                 player.rank.expiresAt?.let { setRankExpiresAt(it.toTimestamp()) }
                 punishments.inForce(PunishmentKind.MUTE, now)?.let { setMute(it.toProto()) }

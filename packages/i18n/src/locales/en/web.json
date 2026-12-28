@@ -208,6 +208,7 @@
       "POST /api/v1/cases/{id}/assign": "Case handed on",
       "POST /api/v1/cases/{id}/close": "Case closed",
       "POST /api/v1/cases/{id}/comments": "Comment on a case added",
+      "POST /api/v1/cases/{id}/join": "Reported player joined",
       "POST /api/v1/cases/{id}/release": "Case given back",
       "POST /api/v1/cases/{id}/take": "Case taken",
       "POST /api/v1/commands": "Console command run",

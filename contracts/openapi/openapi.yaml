@@ -2084,6 +2084,29 @@ paths:
       security:
       - accessToken:
         - moderation:write
+  /api/v1/cases/{id}/join:
+    post:
+      tags:
+      - Moderation
+      summary: Join the player a case is about
+      description: "Takes the caller's linked Minecraft account, which has to be on\
+        \ the network and needs the rank permission `ogcloud.mod.vanish`, to the player's\
+        \ server and beside them. Only the team sees it from then on, until it shows\
+        \ itself again with `/ogcloud vanish`."
+      operationId: caseJoin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "202":
+          description: Accepted
+      security:
+      - accessToken:
+        - moderation:write
   /api/v1/cases/{id}/comments:
     post:
       tags:

@@ -2,12 +2,14 @@ package io.ogwars.cloud.api.ingame
 
 import io.ogwars.cloud.api.audit.AuditTrail
 import io.ogwars.cloud.api.cases.CASES_PATH
+import io.ogwars.cloud.api.cases.CaseJoins
 import io.ogwars.cloud.api.cases.CaseWorkers
 import io.ogwars.cloud.api.cases.Cases
 import io.ogwars.cloud.api.events.Announcements
 import io.ogwars.cloud.contracts.events.v1.EventMetadata
 import io.ogwars.cloud.contracts.node.v1.CaseCommand
 import io.ogwars.cloud.contracts.node.v1.CaseCommand.CommandCase
+import io.ogwars.cloud.contracts.node.v1.HidingChange
 import io.ogwars.cloud.contracts.node.v1.PlayerReport
 import io.ogwars.cloud.contracts.node.v1.ReportNotices
 import io.ogwars.cloud.domain.store.PlayerStore
@@ -22,6 +24,7 @@ import java.util.UUID
 class InGameCases(
     private val cases: Cases,
     private val workers: CaseWorkers,
+    private val joins: CaseJoins,
     private val players: PlayerStore,
     private val announcements: Announcements,
     private val answers: InGameAnswers,
@@ -65,13 +68,19 @@ class InGameCases(
                     "close" to mapOf("outcome" to outcome.name)
                 }
 
+                CommandCase.JOIN -> {
+                    joins.join(worker, id)
+                    "join" to emptyMap()
+                }
+
                 CommandCase.COMMAND_NOT_SET, null -> {
                     throw IllegalArgumentException("The case command says nothing")
                 }
             }
         trail.record(event, "POST $CASES_PATH/{id}/$path", "cases", id.toString(), details)
         val case = cases.get(worker.holder, id)
-        ({ setSubjectName(case.playerName).setCase(case.toProto()) })
+        val joining = command.commandCase == CommandCase.JOIN
+        ({ setSubjectName(case.playerName).apply { if (joining) setJoining(true) else setCase(case.toProto()) } })
     }
 
     /** Their own setting, so nothing for the audit log. */
@@ -83,6 +92,15 @@ class InGameCases(
         players.setReportNotices(player, notices.shown)
         announcements.playerProfiles(event.actor(), listOf(player))
         ({ setReportNotices(notices.shown) })
+    }
+
+    /** Their own setting too. */
+    fun hide(
+        event: EventMetadata,
+        hiding: HidingChange,
+    ) = answers.answer(event, "") {
+        joins.setHidden(event.actor(), playerOf(event), hiding.hidden)
+        ({ setHidden(hiding.hidden) })
     }
 
     private fun playerOf(event: EventMetadata) = UUID.fromString(event.actor().id)

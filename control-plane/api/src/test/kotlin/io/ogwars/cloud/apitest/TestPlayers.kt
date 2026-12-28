@@ -36,9 +36,12 @@ class TestPlayers(
         return id
     }
 
-    fun goOnline(player: Player) {
+    fun goOnline(
+        player: Player,
+        server: UUID? = null,
+    ) {
         sessions.put(
-            PlayerSession(player.uuid, player.name, UUID.randomUUID(), null, player.rank.groupId, 0, T0),
+            PlayerSession(player.uuid, player.name, UUID.randomUUID(), server, player.rank.groupId, 0, T0),
         )
     }
 

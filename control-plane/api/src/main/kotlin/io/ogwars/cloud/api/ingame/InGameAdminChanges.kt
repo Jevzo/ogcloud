@@ -94,6 +94,10 @@ class InGameAdminChanges(
                     cases.notices(change.metadata, change.reportNotices)
                 }
 
+                ChangeCase.HIDING -> {
+                    cases.hide(change.metadata, change.hiding)
+                }
+
                 ChangeCase.CHANGE_NOT_SET, null -> {
                     throw NonRetryableEventException("Admin change ${change.metadata.eventId} carries no change")
                 }

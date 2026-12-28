@@ -96,6 +96,12 @@ class Cases(
         number: Long,
     ): Case = cases.findByNumber(number).visibleTo(viewer) ?: throw unknown("Case #$number does not exist")
 
+    /** Not one that is closed. */
+    fun unfinished(
+        viewer: CaseHolder,
+        id: UUID,
+    ): Case = get(viewer, id).also { if (it.state == CaseState.CLOSED) throw closed(it) }
+
     private fun Case?.visibleTo(viewer: CaseHolder) = this?.takeUnless { it.playerUuid == viewer.player }
 
     /** What a player tells the team about another one. */
@@ -156,7 +162,8 @@ class Cases(
             throw refused(HttpStatus.CONFLICT, NodeErrors.OWN_REPORT, "Nobody can report themselves")
         }
         val gone = player.lastSeenAt.isBefore(now.minus(properties.reportableFor))
-        if (gone && sessions.get(player.uuid) == null) {
+        // A hidden moderator is gone for everybody else.
+        if (gone && (player.hidden || sessions.get(player.uuid) == null)) {
             val message = "${player.name} was not online for a while"
             throw refused(HttpStatus.CONFLICT, NodeErrors.NOT_SEEN_LATELY, message)
         }
@@ -237,8 +244,7 @@ class Cases(
         var changed = false
         val result =
             retryOnStale(ATTEMPTS) {
-                val case = get(worker.holder, id)
-                if (case.state == CaseState.CLOSED && !closedToo) throw closed(case)
+                val case = if (closedToo) get(worker.holder, id) else unfinished(worker.holder, id)
                 act(case).also { changed = it != null } ?: case
             } ?: throw ConflictException("Case $id kept changing; try again")
         if (changed) announcements.case(worker.actor, result, news)

@@ -1,6 +1,7 @@
 package io.ogwars.cloud.api.events
 
 import io.ogwars.cloud.contracts.events.v1.AdminOutcome
+import io.ogwars.cloud.contracts.events.v1.HiddenArrival
 import io.ogwars.cloud.contracts.events.v1.KillServer
 import io.ogwars.cloud.contracts.events.v1.LinkCodeIssued
 import io.ogwars.cloud.contracts.events.v1.NodeCommand
@@ -24,6 +25,14 @@ import java.util.UUID
 sealed interface TransferDestination {
     data class Server(
         val id: UUID,
+    ) : TransferDestination
+
+    /** To a server and there beside somebody, hidden from everybody but the team (D-0363). */
+    data class Beside(
+        val server: UUID,
+        val player: UUID,
+        /** The version of the profile that hid whoever goes. */
+        val hiddenSince: Long,
     ) : TransferDestination
 
     data class Group(
@@ -168,6 +177,15 @@ class Commands(
         when (destination) {
             is TransferDestination.Server -> {
                 setServerId(destination.id.toString())
+            }
+
+            is TransferDestination.Beside -> {
+                setServerId(destination.server.toString()).setHiddenArrival(
+                    HiddenArrival
+                        .newBuilder()
+                        .setBesidePlayerUuid(destination.player.toString())
+                        .setProfileVersion(destination.hiddenSince),
+                )
             }
 
             is TransferDestination.Group -> {

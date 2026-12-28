@@ -126,6 +126,23 @@ class JdbcPlayerStore(
             .update()
     }
 
+    override fun setHidden(
+        uuid: UUID,
+        hidden: Boolean,
+    ): Long =
+        jdbc
+            .sql(
+                """
+                update players set hidden = :hidden, rank_version = rank_version + (hidden <> :hidden)::int
+                where uuid = :uuid
+                returning rank_version
+                """.trimIndent(),
+            ).param("uuid", uuid)
+            .param("hidden", hidden)
+            .query(Long::class.java)
+            .optional()
+            .orElseThrow { NoSuchElementException("Player $uuid does not exist") }
+
     override fun updateRank(rank: PlayerRank): Long =
         jdbc
             .sql(
@@ -184,6 +201,7 @@ class JdbcPlayerStore(
                     firstSeenAt = rs.instant("first_seen_at"),
                     lastSeenAt = rs.instant("last_seen_at"),
                     reportNotices = !rs.getBoolean("report_notices_off"),
+                    hidden = rs.getBoolean("hidden"),
                 )
             }
     }
