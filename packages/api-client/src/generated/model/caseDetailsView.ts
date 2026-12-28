@@ -12,7 +12,7 @@ import type { CaseView } from './caseView.ts';
 export interface CaseDetailsView {
   case: CaseView;
   reports: CaseReportView[];
-  /** What was written up to 15 minutes before each report: on the servers the reported player wrote on or was on, and in private between them and the reporter */
+  /** What was written up to 15 minutes before each report: on the server the reported player was on and those they wrote on, and in private between them and the reporter */
   chat: CaseChatLineView[];
   /** The chat of the newest report is still being collected, which takes some seconds */
   chatPending: boolean;

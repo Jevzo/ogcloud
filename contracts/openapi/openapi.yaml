@@ -5816,8 +5816,8 @@ components:
         chat:
           type: array
           description: "What was written up to 15 minutes before each report: on the\
-            \ servers the reported player wrote on or was on, and in private between\
-            \ them and the reporter"
+            \ server the reported player was on and those they wrote on, and in private\
+            \ between them and the reporter"
           items:
             $ref: "#/components/schemas/CaseChatLineView"
         chatPending:
