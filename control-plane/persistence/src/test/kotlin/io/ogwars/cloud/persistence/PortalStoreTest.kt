@@ -6,8 +6,8 @@ import io.ogwars.cloud.domain.network.RoutingStrategy
 import io.ogwars.cloud.domain.portal.Portal
 import io.ogwars.cloud.domain.portal.PortalPlace
 import io.ogwars.cloud.domain.portal.PortalTarget
-import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.GroupStore
+import io.ogwars.cloud.domain.store.NameTakenException
 import io.ogwars.cloud.domain.store.PortalStore
 import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.domain.store.StaleUpdateException
@@ -66,7 +66,7 @@ class PortalStoreTest(
     fun `a new portal cannot take another one's name, whatever its case`() {
         portals.create(gate)
 
-        shouldThrow<ConflictException> { portals.create(portal("GATE", gate.target)) }
+        shouldThrow<NameTakenException> { portals.create(portal("GATE", gate.target)) }
     }
 
     @Test
@@ -75,7 +75,7 @@ class PortalStoreTest(
         portals.create(gate)
         portals.create(well)
 
-        shouldThrow<ConflictException> { portals.update(expectedVersion = 0, well.copy(name = "gate")) }
+        shouldThrow<NameTakenException> { portals.update(expectedVersion = 0, well.copy(name = "gate")) }
     }
 
     private fun portal(

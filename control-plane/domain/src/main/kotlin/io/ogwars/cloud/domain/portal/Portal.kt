@@ -1,5 +1,6 @@
 package io.ogwars.cloud.domain.portal
 
+import io.ogwars.cloud.domain.common.requireWorldName
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.network.RoutingStrategy
 import io.ogwars.cloud.text.PortalKind
@@ -17,15 +18,17 @@ data class PortalPlace(
     val shape: PortalShape,
 ) {
     fun requireValid() {
-        require(world.isNotBlank() && world.none(Char::isISOControl)) { "The portal names no world" }
-        require(x in SIDEWAYS && z in SIDEWAYS && y in HEIGHT) { "The portal is outside of any world" }
+        requireWorldName(world)
         shape.requireValid()
+        // Only an upright one goes up from its lowest coordinate.
+        val top = if (kind == PortalKind.END) y else y + shape.rows.size - 1
+        require(x in SIDEWAYS && z in SIDEWAYS && y in HEIGHT && top in HEIGHT) { "The portal is outside of any world" }
     }
 
     private companion object {
-        // What a block's position can say in the game's protocol, less the room for the largest shape.
+        // Where a world can have blocks, and what a block's position can say in the game's protocol.
         val SIDEWAYS = -30_000_000..30_000_000
-        val HEIGHT = -2048..2047 - PortalShape.MAX_SIDE
+        val HEIGHT = -2048..2047
     }
 }
 

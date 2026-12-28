@@ -146,7 +146,7 @@ class NpcManagement(
         actor: Actor,
         item: Npc,
     ): Revisioned<Npc> {
-        npcs.create(validated(item))
+        npcs.create(validated(item, stored = null))
         announcements.npc(actor, item.groupId, item.id)
         return get(item.id)
     }
@@ -157,7 +157,7 @@ class NpcManagement(
         item: Npc,
     ): Revisioned<Npc> {
         val previous = get(item.id).value
-        npcs.update(expectedVersion, validated(item))
+        npcs.update(expectedVersion, validated(item, previous))
         // Moved to another group: the old group's servers drop it.
         if (previous.groupId != item.groupId) announcements.npc(actor, previous.groupId, item.id, deleted = true)
         announcements.npc(actor, item.groupId, item.id)
@@ -173,17 +173,24 @@ class NpcManagement(
         announcements.npc(actor, npc.groupId, id, deleted = true)
     }
 
-    private fun validated(npc: Npc): Npc {
+    /** Click targets count only when they are new ones: an NPC whose group is gone can still be changed. */
+    private fun validated(
+        npc: Npc,
+        stored: Npc?,
+    ): Npc {
         npc.requireValid()
-        val targets =
-            listOfNotNull(npc.leftClick, npc.rightClick).map { action ->
+        groups.requireBackend(npc.groupId)
+        (npc.targets() - stored?.targets().orEmpty()).forEach(groups::requireBackend)
+        return npc
+    }
+
+    private fun Npc.targets(): Set<GroupId> =
+        listOfNotNull(leftClick, rightClick)
+            .map { action ->
                 when (action) {
                     is NpcAction.Transfer -> action.groupId
                 }
-            }
-        (listOf(npc.groupId) + targets).forEach(groups::requireBackend)
-        return npc
-    }
+            }.toSet()
 }
 
 @Tag(name = ApiArea.NPCS)

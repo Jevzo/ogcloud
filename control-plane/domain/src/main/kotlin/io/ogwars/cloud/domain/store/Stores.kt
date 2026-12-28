@@ -369,9 +369,14 @@ inline fun <T : Any> retryOnStale(
 }
 
 /** The change conflicts with current state, e.g. it would leave the network without an owner. */
-class ConflictException(
+open class ConflictException(
     message: String,
 ) : RuntimeException(message)
+
+/** Something else has the name already. */
+class NameTakenException(
+    message: String,
+) : ConflictException(message)
 
 interface WebUserStore {
     fun find(id: UUID): Revisioned<WebUser>?

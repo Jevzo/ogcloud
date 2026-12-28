@@ -18,6 +18,8 @@ class PortalTest {
         shouldNotThrowAny {
             portal.requireValid()
             portal.copy(place = place.copy(x = -30_000_000, y = -2048, z = 30_000_000)).requireValid()
+            portal.copy(place = place.copy(y = 2_046)).requireValid()
+            portal.copy(place = place.copy(kind = PortalKind.END, y = 2_047)).requireValid()
         }
     }
 
@@ -30,7 +32,10 @@ class PortalTest {
             portal.copy(place = place.copy(world = " ")),
             portal.copy(place = place.copy(world = "wor\nld")),
             portal.copy(place = place.copy(x = 30_000_001)),
-            portal.copy(place = place.copy(y = 2_000)),
+            portal.copy(place = place.copy(world = "w".repeat(256))),
+            portal.copy(place = place.copy(y = -2_049)),
+            portal.copy(place = place.copy(y = 2_047)),
+            portal.copy(place = place.copy(kind = PortalKind.END, y = 2_048)),
             portal.copy(place = place.copy(shape = PortalShape(listOf("..")))),
         ).forEach { shouldThrow<IllegalArgumentException> { it.requireValid() } }
     }

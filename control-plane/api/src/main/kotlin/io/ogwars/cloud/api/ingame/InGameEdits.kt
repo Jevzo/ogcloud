@@ -29,6 +29,9 @@ interface InGameEditable<T : Any> {
     /** What the audit log compares before and after an edit. */
     fun audited(item: T): Any
 
+    /** The fields of [audited] of which the log only says that they changed. */
+    val unshown: Set<String> get() = emptySet()
+
     /** Saves [item] under its own id, so a redelivered in-game create cannot add a second one. */
     fun create(
         actor: Actor,
@@ -82,7 +85,7 @@ class InGameEdits(
                 val stored = items.get(id)
                 items.requireIn(group, id, stored.value)
                 val updated = items.update(event.actor(), stored.revision, patch(stored.value))
-                changes.between(items.audited(stored.value), items.audited(updated.value))
+                changes.between(items.audited(stored.value), items.audited(updated.value), items.unshown)
             } ?: throw ConflictException("${items.label} $id kept changing; try again")
         record(items, event, "PUT ${items.path}/{id}", id, details)
     }

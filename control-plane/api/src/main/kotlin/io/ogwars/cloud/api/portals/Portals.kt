@@ -81,13 +81,15 @@ private fun Portal.toSettings() = PortalSettings(name, target.groupId.value, tar
 
 private fun PortalPlace.toView() = PortalPlaceView(kind, world, x, y, z, shape.rows)
 
-/** A portal as the audit log compares it: a shape too long to show counts as one changed field. */
+/** A portal as the audit log compares it, its settings by the names the API has for them. */
 private data class AuditedPortal(
-    val settings: PortalSettings,
+    val name: String,
+    val targetGroupId: String,
+    val routingStrategy: RoutingStrategy?,
     val kind: PortalKind,
     val world: String,
     val corner: String,
-    val shape: String,
+    val shape: List<String>,
 )
 
 const val PORTALS_PATH = "/api/v1/portals"
@@ -105,7 +107,20 @@ class PortalManagement(
     override fun groupOf(item: Portal) = item.groupId
 
     override fun audited(item: Portal): Any =
-        with(item.place) { AuditedPortal(item.toSettings(), kind, world, "$x $y $z", shape.rows.joinToString("\n")) }
+        with(item.place) {
+            val target = item.target
+            AuditedPortal(
+                item.name,
+                target.groupId.value,
+                target.routingStrategy,
+                kind,
+                world,
+                "$x $y $z",
+                shape.rows,
+            )
+        }
+
+    override val unshown = setOf(AuditedPortal::shape.name)
 
     fun list(groupId: GroupId?): List<Revisioned<Portal>> = groupId?.let(portals::findByGroup) ?: portals.findAll()
 
@@ -115,7 +130,7 @@ class PortalManagement(
         actor: Actor,
         item: Portal,
     ): Revisioned<Portal> {
-        portals.create(validated(item))
+        portals.create(validated(item, stored = null))
         announcements.portal(actor, item.groupId, item.id)
         return get(item.id)
     }
@@ -125,7 +140,7 @@ class PortalManagement(
         expectedVersion: Long,
         item: Portal,
     ): Revisioned<Portal> {
-        portals.update(expectedVersion, validated(item))
+        portals.update(expectedVersion, validated(item, get(item.id).value))
         announcements.portal(actor, item.groupId, item.id)
         return get(item.id)
     }
@@ -139,9 +154,15 @@ class PortalManagement(
         announcements.portal(actor, portal.groupId, id, deleted = true)
     }
 
-    private fun validated(portal: Portal): Portal {
+    /** Its target counts only when it is a new one: a portal whose group is gone can still be renamed or drawn anew. */
+    private fun validated(
+        portal: Portal,
+        stored: Portal?,
+    ): Portal {
         portal.requireValid()
-        listOf(portal.groupId, portal.target.groupId).forEach(groups::requireBackend)
+        groups.requireBackend(portal.groupId)
+        val target = portal.target.groupId
+        if (target != stored?.target?.groupId) groups.requireBackend(target)
         return portal
     }
 }

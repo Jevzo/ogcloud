@@ -1,5 +1,6 @@
 package io.ogwars.cloud.api.portals
 
+import io.ogwars.cloud.api.ingame.InGamePortalEdits
 import io.ogwars.cloud.apitest.ApiTest
 import io.ogwars.cloud.apitest.KafkaProbe
 import io.ogwars.cloud.apitest.OAuthHttp
@@ -27,6 +28,7 @@ import io.ogwars.cloud.messaging.KafkaTopics
 import io.ogwars.cloud.text.PortalKind
 import io.ogwars.cloud.text.PortalShape
 import io.kotest.assertions.nondeterministic.eventually
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking
@@ -35,6 +37,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.security.crypto.password.PasswordEncoder
+import java.time.Instant
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 
@@ -49,6 +52,7 @@ class PortalsTest(
     @Autowired private val audit: AuditLogStore,
     @Autowired private val publisher: EventPublisher,
     @Autowired private val metadata: EventMetadataFactory,
+    @Autowired private val inGame: InGamePortalEdits,
     @Value("\${ogcloud.kafka.bootstrap-servers}") kafka: String,
 ) {
     private val oauth = OAuthHttp(port)
@@ -94,9 +98,38 @@ class PortalsTest(
     }
 
     @Test
+    fun `a portal whose target group is gone can still be renamed and drawn anew, but not lead there again`() {
+        val gone = newGroup()
+        val gate = portal(hub, "gate").copy(target = PortalTarget(GroupId(gone), null)).also(portals::create)
+        val other = portal(hub, "other").also(portals::create)
+        groups.softDelete(GroupId(gone), Instant.now())
+
+        put(gate, change("door", target = gone, version = 0)) shouldBe OK
+        put(other, change("other", target = gone, version = 0)) shouldBe BAD_REQUEST
+        val higher = place.copy(y = 70)
+        inGame.handle(requested(hub) { setUpdate(patch(gate.id).setPlace(gate.copy(place = higher).toProto().place)) })
+
+        portals.find(gate.id)?.value shouldBe gate.copy(name = "door", place = higher)
+    }
+
+    @Test
+    fun `of two admins who take a name in the same moment, the later one's portal is left out`() {
+        portals.create(portal(hub, "gate"))
+        val second = portal(hub, "GATE")
+        val third = portal(hub, "well").also(portals::create)
+
+        inGame.handle(requested(hub) { setCreate(second.toProto()) })
+        inGame.handle(requested(hub) { setUpdate(patch(third.id).setName("Gate")) })
+
+        portals.find(second.id) shouldBe null
+        portals.find(third.id)?.value shouldBe third
+        audit.about(player.toString()).shouldBeEmpty()
+    }
+
+    @Test
     fun `an in-game admin's edits land like the dashboard's, audited as the player`() {
         val gate = portal(hub, "gate")
-        val wider = place.copy(shape = PortalShape(listOf("#".repeat(60), "#".repeat(60))))
+        val wider = place.copy(shape = PortalShape(listOf("###", "###")))
 
         publish(hub, gate.id) { setCreate(gate.toProto()) }
         publish(hub, gate.id) { setUpdate(patch(gate.id).setName("well")) }
@@ -110,7 +143,7 @@ class PortalsTest(
             audit.about(player.toString()).map { it.action to it.metadata } shouldContainExactlyInAnyOrder
                 listOf(
                     "POST $PORTALS_PATH" to emptyMap(),
-                    "PUT $PORTALS_PATH/{id}" to mapOf("settings.name" to "gate → well"),
+                    "PUT $PORTALS_PATH/{id}" to mapOf("name" to "gate → well"),
                     "PUT $PORTALS_PATH/{id}" to mapOf("shape" to "changed"),
                     "DELETE $PORTALS_PATH/{id}" to emptyMap(),
                 )
@@ -129,6 +162,11 @@ class PortalsTest(
         soon { portals.find(gate.id)?.value?.name shouldBe "last" }
         portals.find(gate.id)?.revision shouldBe 1
     }
+
+    private fun put(
+        portal: Portal,
+        change: Any,
+    ) = oauth.call("PUT", "$PORTALS_PATH/${portal.id}", admin, change).statusCode()
 
     private fun soon(holds: suspend () -> Unit) = runBlocking { eventually(WAIT) { holds() } }
 
@@ -152,16 +190,17 @@ class PortalsTest(
         group: String,
         id: UUID,
         change: PortalChangeRequested.Builder.() -> Unit,
-    ) = publisher.publishAndWait(
-        KafkaTopics.PORTAL_CHANGE,
-        id.toString(),
-        PortalChangeRequested
-            .newBuilder()
-            .setMetadata(metadata.create(Actor(ActorType.PLAYER, player.toString())))
-            .setGroupId(group)
-            .apply(change)
-            .build(),
-    )
+    ) = publisher.publishAndWait(KafkaTopics.PORTAL_CHANGE, id.toString(), requested(group, change))
+
+    private fun requested(
+        group: String,
+        change: PortalChangeRequested.Builder.() -> Unit,
+    ) = PortalChangeRequested
+        .newBuilder()
+        .setMetadata(metadata.create(Actor(ActorType.PLAYER, player.toString())))
+        .setGroupId(group)
+        .apply(change)
+        .build()
 
     private fun newGroup(type: GroupType = GroupType.DYNAMIC): String {
         val id = "portal-${UUID.randomUUID().toString().take(SUFFIX)}"

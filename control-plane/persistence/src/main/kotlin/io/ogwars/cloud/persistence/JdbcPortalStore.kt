@@ -5,7 +5,7 @@ import io.ogwars.cloud.domain.network.RoutingStrategy
 import io.ogwars.cloud.domain.portal.Portal
 import io.ogwars.cloud.domain.portal.PortalPlace
 import io.ogwars.cloud.domain.portal.PortalTarget
-import io.ogwars.cloud.domain.store.ConflictException
+import io.ogwars.cloud.domain.store.NameTakenException
 import io.ogwars.cloud.domain.store.PortalStore
 import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.domain.store.StaleUpdateException
@@ -106,7 +106,7 @@ class JdbcPortalStore(
                 .update()
         } catch (e: DuplicateKeyException) {
             val message = "Group ${portal.groupId} already has a portal named ${portal.name}"
-            throw ConflictException(message).apply { initCause(e) }
+            throw NameTakenException(message).apply { initCause(e) }
         }
 
     private fun columnsOf(portal: Portal): Map<String, Any?> =

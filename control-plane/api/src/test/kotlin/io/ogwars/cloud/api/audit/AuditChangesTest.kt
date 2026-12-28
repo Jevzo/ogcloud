@@ -34,7 +34,7 @@ class AuditChangesTest {
         val before = mapOf("icon" to "x".repeat(200), "email" to "a@example.com")
         val after = mapOf("icon" to null, "email" to "b@example.com")
 
-        changes.between(before, after, personal = setOf("email")) shouldBe
+        changes.between(before, after, unshown = setOf("email")) shouldBe
             mapOf("icon" to "changed", "email" to "changed")
     }
 }
