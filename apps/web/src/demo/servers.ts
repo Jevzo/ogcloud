@@ -15,15 +15,18 @@ import { crowdOf, type Person } from "./crowd.ts";
 const START_MS = 6_000;
 const STOP_MS = 6_000;
 const FIRST_GAME_LEFT_MS = 45_000;
-const SWING_MS = 11_000;
+/** Pace of the slow up and down that keeps the numbers from standing still. */
+export const SWING_MS = 11_000;
 const HEARTBEAT_MS = 3_000;
 
 /** A server and who plays on it; a proxy's people are those whose `proxyId` names it. */
 export interface Machine {
   view: ServerView;
   people: Person[];
-  /** When it has started, or is gone. */
+  /** When it has started, or may be gone. */
   changesAt?: number | undefined;
+  /** For how many steps it has been waiting for its last players to go. */
+  waited?: number;
   /** When its running game is over. */
   gameEndsAt?: number | undefined;
 }
@@ -32,7 +35,12 @@ const iso = (at: number) => new Date(at).toISOString();
 
 export const isProxy = ({ view }: Machine) => view.groupType === "PROXY";
 export const isRunning = ({ view }: Machine) => view.state === "RUNNING";
+export const isRequested = ({ view }: Machine) => view.state === "REQUESTED";
 export const isStarting = ({ view }: Machine) => view.state === "STARTING";
+export const isStopping = ({ view }: Machine) => view.state === "DRAINING";
+/** What the overview counts as pending. */
+export const isComing = (machine: Machine) =>
+  isRequested(machine) || isStarting(machine);
 export const isInGame = ({ view }: Machine) =>
   view.gameState === "INGAME" || view.gameState === "ENDING";
 
@@ -74,12 +82,11 @@ export function firstMachines(spare: number): {
 
 let made = 0;
 
-export function startMachine(group: GroupView, now: number): Machine {
+export function requestMachine(group: GroupView, now: number): Machine {
   made += 1;
   const tail = (0xa40000 + made * 0x1b3d).toString(16).padStart(6, "0");
   return {
     people: [],
-    changesAt: now + START_MS,
     view: {
       id: `0195b1d2-7c4e-7a10-9f3e-2b8d4c${tail}`,
       displayName: `${group.id}-${tail}`,
@@ -87,7 +94,7 @@ export function startMachine(group: GroupView, now: number): Machine {
       groupType: group.type,
       profileId: group.settings.profileId,
       runtime: group.runtime,
-      state: "STARTING",
+      state: "REQUESTED",
       stateSince: iso(now),
       players: 0,
       maxPlayers: group.settings.scaling.playersPerServer,
@@ -97,6 +104,11 @@ export function startMachine(group: GroupView, now: number): Machine {
       vitals: null,
     },
   };
+}
+
+export function startMachine(machine: Machine, now: number): void {
+  machine.changesAt = now + START_MS;
+  machine.view = { ...machine.view, state: "STARTING", stateSince: iso(now) };
 }
 
 export function stopMachine(machine: Machine, now: number): void {
@@ -131,11 +143,12 @@ function vitalsAt(view: ServerView, now: number): ServerVitalsView {
 }
 
 export function viewAt(
-  { view }: Machine,
+  machine: Machine,
   players: number,
   now: number,
 ): ServerView {
-  if (view.state === "STARTING") return view;
+  const { view } = machine;
+  if (isComing(machine)) return view;
   return {
     ...view,
     players,

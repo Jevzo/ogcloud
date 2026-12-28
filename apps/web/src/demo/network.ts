@@ -30,15 +30,12 @@ import { HttpStatus } from "../http.ts";
 import * as first from "../mocks/fixtures.ts";
 import { settingsWithIcon } from "../mocks/icon.ts";
 import { packNameOf } from "../mocks/modrinth.ts";
+import { DAY_MS, MINUTE_MS } from "../timing.ts";
 import type { Person } from "./crowd.ts";
 import { Refusal } from "./refusal.ts";
-import { isRunning, isStarting, type Machine, viewAt } from "./servers.ts";
+import { isComing, isRunning, type Machine, viewAt } from "./servers.ts";
 import { World } from "./world.ts";
 
-const MINUTE_MS = 60_000;
-const DAY_MS = 24 * 60 * MINUTE_MS;
-/** One batch of a restart or rollout after the other. */
-const BATCH_MS = 3_000;
 const PACK_FILES = 94;
 const FILES_A_SECOND = 8;
 /** Versions a group keeps beside the active one (D-0043). */
@@ -412,15 +409,19 @@ export class DemoNetwork {
     for (const machine of servers) this.#world.stop(machine, now);
     without(this.#groups, id);
     this.#deleted.unshift({ group, deletedAt: iso(now) });
+    const untilGone = this.#untilGone(
+      servers,
+      `group ${id} has no servers left`,
+    );
     return this.#startJob(
       "group.delete",
       { groupId: id },
       servers.length,
       "Waiting for its servers to stop",
-      this.#untilGone(
-        servers,
-        "The group is deleted, it can be restored for 7 days",
-      ),
+      (at, job) =>
+        this.#groups.some((other) => other.id === id)
+          ? done(job, at, `group ${id} was restored`)
+          : untilGone(at, job),
     );
   }
 
@@ -531,7 +532,7 @@ export class DemoNetwork {
 
   /** The import of a made-up pack, which ends as a version of the group like a real one. */
   importPack(groupId: string, releaseId: string): JobView {
-    this.group(groupId);
+    const group = this.group(groupId);
     return this.#startJob(
       "template.import",
       { groupId, packFormat: "MODRINTH" },
@@ -546,11 +547,12 @@ export class DemoNetwork {
             completedSteps: files,
             message: `Adding file ${files + 1} of ${PACK_FILES}`,
           };
-        this.#addTemplate(groupId, job.id, "IMPORT", false);
+        const active = group.type === "STATIC";
+        this.#addTemplate(groupId, job.id, "IMPORT", active);
         return done(
           job,
           now,
-          `${packNameOf(releaseId)}: ${PACK_FILES} files imported, make it active to use it`,
+          `${packNameOf(releaseId)}: ${PACK_FILES} files imported, ${active ? "new servers start from it" : "make it active to use it"}`,
         );
       },
     );
@@ -592,17 +594,20 @@ export class DemoNetwork {
     const servers = this.#serversAt(now);
     const groups = this.#groups.map((group): GroupOverview => {
       const own = servers.filter(({ groupId }) => groupId === group.id);
-      const running = own.filter(({ state }) => state === "RUNNING");
+      const running = own.filter(({ state }) => state === "RUNNING").length;
+      const stopping = own.filter(({ state }) => state === "DRAINING").length;
       return {
         id: group.id,
         type: group.type,
         maintenance: group.settings.maintenance,
         crashLoopPaused: this.#paused.has(group.id),
         saveFailed: false,
-        running: running.length,
-        pending: own.filter(({ state }) => state === "STARTING").length,
+        running,
+        pending: own.length - running - stopping,
         players: own.reduce((sum, { players }) => sum + players, 0),
-        capacity: running.length * group.settings.scaling.playersPerServer,
+        // Whoever is still on a server that stops counts too, so its places do as well.
+        capacity:
+          (running + stopping) * group.settings.scaling.playersPerServer,
       };
     });
     const byState: Record<string, number> = {};
@@ -751,21 +756,23 @@ export class DemoNetwork {
     this.#settle();
     const old = this.#world.machines().filter(wanted);
     const untilGone = this.#untilGone(old, "Every server was replaced");
-    let nextAt = this.#now();
+    let batchNow: readonly Machine[] = [];
+    const isThere = (machine: Machine) =>
+      this.#world.machines().includes(machine);
     const job = this.#startJob(
       kind,
       payload,
       old.length,
       "phase 1: replacing servers",
       (now, current) => {
-        if (now >= nextAt) {
-          nextAt = now + BATCH_MS;
-          const waiting = old.filter(
-            (machine) =>
-              this.#world.machines().includes(machine) &&
-              (isRunning(machine) || isStarting(machine)),
-          );
-          for (const machine of waiting.slice(0, batch)) {
+        if (!batchNow.some(isThere)) {
+          batchNow = old
+            .filter(
+              (machine) =>
+                isThere(machine) && (isRunning(machine) || isComing(machine)),
+            )
+            .slice(0, batch);
+          for (const machine of batchNow) {
             const group = this.#groups.find(
               ({ id }) => id === machine.view.groupId,
             );

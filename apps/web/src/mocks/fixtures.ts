@@ -24,6 +24,7 @@ import type {
   UserView,
 } from "@ogcloud/api-client";
 import { MIB } from "../quantity.ts";
+import { MINUTE_MS } from "../timing.ts";
 
 // Fixed answers for the screenshots, so pages look the same on every run; everything else comes from orval's mocks. The
 // demo starts from them too, counted back from the moment somebody opens it.
@@ -36,7 +37,6 @@ export const MOCK_NOW =
   import.meta.env?.MODE === "demo"
     ? Date.now()
     : Date.parse("2026-11-11T18:40:00Z");
-const MINUTE_MS = 60_000;
 const minutesAgo = (minutes: number) =>
   new Date(MOCK_NOW - minutes * MINUTE_MS).toISOString();
 

@@ -2,27 +2,33 @@ import type { GroupView, ScalingLogView } from "@ogcloud/api-client";
 import type { Person } from "./crowd.ts";
 import {
   firstMachines,
+  isComing,
   isInGame,
   isProxy,
+  isRequested,
   isRunning,
   isStarting,
+  isStopping,
   type Machine,
   markRunning,
+  requestMachine,
+  SWING_MS,
   startMachine,
   stopMachine,
 } from "./servers.ts";
 
 const STEP_MS = 3_000;
+/** Steps a stopping server waits for a place for its players: a drain timeout of 60 s and 30 s to go. */
+const PATIENCE = 30;
 const GAME_MS = 8 * 60_000;
 /** How long somebody stays away who left by themselves, and who was kicked. */
 const BREAK_MS = 40_000;
 const KICKED_MS = 90_000;
-const SWING_MS = 11_000;
 /** People at most, each step: who log in, who go from the lobby to a group, who change to a quieter lobby. */
 const ARRIVALS = 150;
 const WANDERERS = 40;
 const DRAWN = 5;
-/** What the lobby keeps for itself, and how many a group draws that had nobody at the start. */
+/** What the lobby keeps for itself, a small one half of its places, and how many a group draws that was empty at first. */
 const KEPT_IN_LOBBY = 200;
 const NEWCOMERS = 24;
 const SPARE = 13;
@@ -61,11 +67,14 @@ export class World {
   readonly #machines: Machine[];
   readonly #away: Person[];
   readonly #liked: ReadonlyMap<string, number>;
+  /** The lobby has no games, also when another group becomes the default one. */
+  readonly #lobby: string;
   #steppedAt = 0;
   #left = 0;
 
   constructor(rules: Rules, now: number) {
     this.#rules = rules;
+    this.#lobby = rules.defaultGroupId();
     const { machines, away } = firstMachines(SPARE);
     this.#machines = machines;
     this.#away = away;
@@ -101,16 +110,14 @@ export class World {
 
   /** Lets time move on to now. */
   settle(now: number): void {
-    const due = this.#machines.filter(
-      ({ changesAt = Number.POSITIVE_INFINITY }) => changesAt <= now,
-    );
-    // Those that started first, so they take the players of those that stop.
-    for (const machine of due.filter(isStarting)) markRunning(machine, now);
-    for (const machine of due)
-      if (machine.view.state === "DRAINING") this.#remove(machine, now, true);
+    for (const machine of this.#machines)
+      if (isStarting(machine) && (machine.changesAt ?? 0) <= now)
+        markRunning(machine, now);
     if (now - this.#steppedAt < STEP_MS) return;
     this.#steppedAt = now;
     this.clear(now);
+    this.#empty(now);
+    this.#startRequested(now);
     this.#play(now);
     this.#wander();
     for (const group of this.#rules.groups()) this.#scale(group, now);
@@ -119,18 +126,19 @@ export class World {
   }
 
   start(group: GroupView, now: number): string {
-    const machine = startMachine(group, now);
+    const machine = requestMachine(group, now);
     this.#machines.push(machine);
+    this.#startRequested(now);
     return machine.view.id;
   }
 
   stop(machine: Machine, now: number): void {
     if (isRunning(machine)) stopMachine(machine, now);
-    else if (isStarting(machine)) drop(this.#machines, machine);
+    else if (isComing(machine)) drop(this.#machines, machine);
   }
 
   kill(machine: Machine, now: number): void {
-    this.#remove(machine, now, false);
+    this.#remove(machine, now);
   }
 
   /** Moves somebody to a server or group that takes them; otherwise they stay where they are (D-0325). */
@@ -206,10 +214,14 @@ export class World {
     this.#away.push(person);
   }
 
+  #seatAtHome(person: Person): Machine | undefined {
+    const home = this.#rules.defaultGroupId();
+    return this.#admits(home, person) ? this.#seat(home) : undefined;
+  }
+
   /** To the default group, or off the network until it has room again. */
   #sendOn(person: Person, now: number): void {
-    const home = this.#rules.defaultGroupId();
-    const seat = this.#admits(home, person) ? this.#seat(home) : undefined;
+    const seat = this.#seatAtHome(person);
     if (seat === undefined) this.#leave(person, now, now);
     else seat.people.push(person);
   }
@@ -244,14 +256,47 @@ export class World {
     return true;
   }
 
-  #remove(machine: Machine, now: number, inPeace: boolean): void {
+  /** A server that is gone at once: its players go on where there is room, a proxy's lose the connection. */
+  #remove(machine: Machine, now: number): void {
     const people = [...this.peopleOn(machine)];
     drop(this.#machines, machine);
-    if (isProxy(machine)) {
-      const proxies = inPeace ? this.#openProxies() : [];
-      for (const person of people)
-        if (!this.#connect(person, proxies)) this.#leave(person, now, now);
-    } else for (const person of people) this.#sendOn(person, now);
+    for (const person of people)
+      if (isProxy(machine)) this.#leave(person, now, now);
+      else this.#sendOn(person, now);
+  }
+
+  /** Requested servers start, but none of a paused group, and a STATIC group's only once the one before it is gone. */
+  #startRequested(now: number): void {
+    for (const machine of this.#machines.filter(isRequested)) {
+      const { groupId, groupType } = machine.view;
+      const waits =
+        groupType === "STATIC" &&
+        this.#machines.some(
+          (other) => other.view.groupId === groupId && !isRequested(other),
+        );
+      if (!waits && !this.#rules.paused(groupId)) startMachine(machine, now);
+    }
+  }
+
+  /** Servers that stop let their players go on as others have room, and are gone after the last one. */
+  #empty(now: number): void {
+    const stopping = this.#machines.filter(
+      (machine) => isStopping(machine) && (machine.changesAt ?? 0) <= now,
+    );
+    const proxies = this.#openProxies();
+    for (const machine of stopping) {
+      for (const person of [...this.peopleOn(machine)])
+        if (isProxy(machine)) {
+          if (this.#connect(person, proxies)) person.connectedAt = now;
+        } else if (this.#seatAtHome(person) !== undefined) {
+          drop(machine.people, person);
+          this.#sendOn(person, now);
+        }
+      machine.waited = (machine.waited ?? 0) + 1;
+      if (this.peopleOn(machine).length === 0) drop(this.#machines, machine);
+      else if (!isProxy(machine) && machine.waited > PATIENCE)
+        this.#remove(machine, now);
+    }
   }
 
   /** A full game server starts its game, and stops when that is over. */
@@ -260,19 +305,27 @@ export class World {
     for (const machine of this.#machines) {
       const { view, people, gameEndsAt } = machine;
       if (
-        !isRunning(machine) ||
-        view.groupType !== "DYNAMIC" ||
-        view.groupId === home
-      )
-        continue;
-      if (gameEndsAt === undefined && people.length >= view.maxPlayers) {
+        isRunning(machine) &&
+        view.groupType === "DYNAMIC" &&
+        view.groupId !== home &&
+        view.groupId !== this.#lobby &&
+        gameEndsAt === undefined &&
+        people.length >= view.maxPlayers
+      ) {
         machine.view = { ...view, gameState: "INGAME" };
         machine.gameEndsAt = now + GAME_MS;
-      } else if (gameEndsAt !== undefined && gameEndsAt <= now) {
-        machine.view = { ...view, gameState: "ENDING" };
-        stopMachine(machine, now);
       }
     }
+    // One game at a time, since all of them are over when a tab that slept wakes up.
+    const over = this.#machines.find(
+      (machine) =>
+        isRunning(machine) &&
+        machine.gameEndsAt !== undefined &&
+        machine.gameEndsAt <= now,
+    );
+    if (over === undefined) return;
+    over.view = { ...over.view, gameState: "ENDING" };
+    stopMachine(over, now);
   }
 
   /** People go from the lobby to what they like to play, and from a crowded lobby to a quiet one. */
@@ -283,9 +336,10 @@ export class World {
       .filter(isRunning);
     const quietFirst = () =>
       [...lobbies].sort((a, b) => a.people.length - b.people.length);
+    const places = lobbies.reduce((sum, { view }) => sum + view.maxPlayers, 0);
     let spare =
       lobbies.reduce((sum, { people }) => sum + people.length, 0) -
-      KEPT_IN_LOBBY;
+      Math.min(KEPT_IN_LOBBY, places / 2);
     for (const { id, type } of this.#rules.groups()) {
       if (type === "PROXY" || id === home) continue;
       const there = this.#machines
@@ -303,13 +357,14 @@ export class World {
       }
     }
     const [quiet, crowded] = [quietFirst()[0], quietFirst().at(-1)];
-    if (
-      quiet !== undefined &&
-      crowded !== undefined &&
-      quiet.people.length < crowded.people.length / 2 &&
-      spare > 0
-    )
-      quiet.people.push(...crowded.people.splice(-DRAWN));
+    if (quiet === undefined || crowded === undefined || spare <= 0) return;
+    const { people, view } = quiet;
+    for (let n = 0; n < DRAWN; n += 1)
+      if (
+        people.length < view.maxPlayers &&
+        people.length < crowded.people.length / 2
+      )
+        people.push(...crowded.people.splice(-1));
   }
 
   #scale(group: GroupView, now: number): void {
@@ -319,7 +374,7 @@ export class World {
     const own = this.#machines.filter(({ view }) => view.groupId === group.id);
     // Only lobbies count as room, so a running game is never stopped.
     const open = own.filter(isRunning).filter((server) => !isInGame(server));
-    const coming = own.filter(isStarting).length;
+    const coming = own.filter(isComing).length;
     const start = (reason: ScalingLogView["reason"]) =>
       this.#rules.scaled(
         {

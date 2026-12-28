@@ -9,9 +9,10 @@ import type {
 import { minecraftColours } from "@ogcloud/ui";
 
 // Stands in for the API's text preview in the screenshots and the demo. The one real parser is contracts/text (D-0202);
-// this one refuses what `Parser.kt` and `TextField.kt` there refuse, so nobody learns a text their network would not take.
+// this one refuses what `Parser.kt` and `TextField.kt` there refuse, but for too many colours in the server list, so
+// nobody learns a text their network would not take.
 
-const COLOURS: Readonly<Record<string, string>> = minecraftColours;
+const COLOURS = new Map<string, string>(Object.entries(minecraftColours));
 const STYLES = [
   "bold",
   "italic",
@@ -43,6 +44,9 @@ const PLACEHOLDERS: Partial<
 };
 
 const MAX_LENGTH = 2_048;
+/** What 1.8 leaves a rank's prefix: 16 characters, codes included, less the code of the name's colour (D-0204). */
+const OLD_PREFIX_LENGTH = 14;
+const CODE_LENGTH = 2;
 const HEX = /^#[0-9a-f]{6}$/i;
 const CONTROL = /[^\P{Cc}\n]/u;
 const TOKEN =
@@ -66,7 +70,7 @@ interface Letter {
 }
 
 const colourOf = (name: string): string | undefined =>
-  HEX.test(name) ? name.toUpperCase() : COLOURS[name.toLowerCase()];
+  HEX.test(name) ? name.toUpperCase() : COLOURS.get(name.toLowerCase());
 
 const channels = (colour: string) =>
   [1, 3, 5].map((start) => Number.parseInt(colour.slice(start, start + 2), 16));
@@ -80,7 +84,7 @@ function mix(from: string, to: string, share: number): string {
 }
 
 const RAINBOW = ["red", "yellow", "green", "aqua", "blue", "light_purple"].map(
-  (name) => COLOURS[name] ?? "#FFFFFF",
+  (name) => COLOURS.get(name) ?? "#FFFFFF",
 );
 
 function colourAt({ stops, letters }: Paint, at: number): string {
@@ -98,7 +102,7 @@ function nearest(colour: string): string {
       (sum, value, index) => sum + (value - (wanted[index] ?? 0)) ** 2,
       0,
     );
-  return Object.values(COLOURS).reduce((best, candidate) =>
+  return [...COLOURS.values()].reduce((best, candidate) =>
     distance(candidate) < distance(best) ? candidate : best,
   );
 }
@@ -156,6 +160,21 @@ function joined(spans: readonly TextSpanView[]): TextSpanView[] {
   return result;
 }
 
+/** A rank's prefix as 1.8 has room for it, the codes for colours and styles counted. */
+function cutPrefix(spans: readonly TextSpanView[]): TextSpanView[] {
+  const kept: TextSpanView[] = [];
+  let room = OLD_PREFIX_LENGTH;
+  for (const span of spans) {
+    const styles = STYLES.filter((style) => span[style]).length;
+    const plain = kept.length === 0 && span.color == null && styles === 0;
+    room -= plain ? 0 : (1 + styles) * CODE_LENGTH;
+    if (room <= 0) break;
+    kept.push({ ...span, text: span.text.slice(0, room) });
+    room -= span.text.length;
+  }
+  return kept;
+}
+
 export function previewOf({
   text,
   field,
@@ -189,7 +208,7 @@ export function previewOf({
     const [token, closing, tag, rest = "", placeholder] = match;
     if (tag !== undefined) {
       const name = tag.toLowerCase();
-      if (name === "reset") open = [];
+      if (`${closing}${name}${rest}` === "reset") open = [];
       else if (closing === "/") {
         const at = open.findLastIndex(
           (candidate) =>
@@ -221,22 +240,22 @@ export function previewOf({
     refuse("MISSING_PLACEHOLDER", text.length, 0);
   if (errors.length > 0) return { errors, rendering: null, placeholders };
 
-  const modern = joined(
-    letters.map(({ text: letter, paint, at, styles }) => ({
-      text: letter,
-      color: paint === undefined ? null : colourAt(paint, at),
-      bold: styles.has("bold"),
-      italic: styles.has("italic"),
-      underlined: styles.has("underlined"),
-      strikethrough: styles.has("strikethrough"),
-      obfuscated: styles.has("obfuscated"),
-    })),
-  );
-  const legacy = joined(
-    modern.map((span) => ({
-      ...span,
-      color: span.color == null ? null : nearest(span.color),
-    })),
-  );
+  const drawn = (colour: (paint: Paint, at: number) => string) =>
+    joined(
+      letters.map(({ text: letter, paint, at, styles }) => ({
+        text: letter,
+        color: paint === undefined ? null : colour(paint, at),
+        bold: styles.has("bold"),
+        italic: styles.has("italic"),
+        underlined: styles.has("underlined"),
+        strikethrough: styles.has("strikethrough"),
+        obfuscated: styles.has("obfuscated"),
+      })),
+    );
+  const modern = drawn(colourAt);
+  const legacy =
+    field === "TAB_PREFIX"
+      ? cutPrefix(drawn((paint) => nearest(colourAt(paint, 0))))
+      : drawn((paint, at) => nearest(colourAt(paint, at)));
   return { errors, rendering: { modern, legacy }, placeholders };
 }

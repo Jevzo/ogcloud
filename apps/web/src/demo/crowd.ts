@@ -1,4 +1,5 @@
 import { knownPlayers, MOCK_NOW } from "../mocks/fixtures.ts";
+import { DAY_MS, MINUTE_MS } from "../timing.ts";
 
 /** Somebody on the demo's network, whether they play right now or not. */
 export interface Person {
@@ -50,8 +51,6 @@ const PAIRS = FIRST.length * SECOND.length;
 // Coprime to the number of pairs, so neighbours in the list have nothing in common.
 const STRIDE = 29;
 const VIP_EVERY = 9;
-const MINUTE_MS = 60_000;
-const DAY_MS = 24 * 60 * MINUTE_MS;
 const UUID_START = "5f1c2a9e-3b7d-4e8f-a1c2-";
 const FIRST_NODE = 0x9d8e7f6b0000;
 
