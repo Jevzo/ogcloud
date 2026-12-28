@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.0.0-alpha.16](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.15...v2.0.0-alpha.16) (2026-12-28)
+
+
+### Features
+
+* a public demo of the dashboard ([#158](https://github.com/Jevzo/ogcloud/issues/158)) ([eca744b](https://github.com/Jevzo/ogcloud/commit/eca744b94b5060c570ceb6ff43e5a87236b85abb))
+
+
+### Bug Fixes
+
+* **desktop:** the update test waits for its own server ([80fa680](https://github.com/Jevzo/ogcloud/commit/80fa680c556739d0f6a5c40038c653c67784339e))
+* **testing:** k3s test containers no longer die in the kubelet's start ([0171f1d](https://github.com/Jevzo/ogcloud/commit/0171f1d42e1148b1682f4d5276bcaa98f1b63ef5))
+
 ## [2.0.0-alpha.15](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.14...v2.0.0-alpha.15) (2026-12-27)
 
 
