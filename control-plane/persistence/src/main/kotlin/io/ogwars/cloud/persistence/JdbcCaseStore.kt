@@ -301,9 +301,9 @@ class JdbcCaseStore(
             .query { rs, _ ->
                 ChatLine(
                     rs.uuid("id"),
-                    rs.getString("server_name"),
                     rs.uuid("player_uuid"),
                     rs.getString("player_name"),
+                    rs.getString("server_name"),
                     if (rs.getBoolean("private")) rs.getString("recipient_name").orEmpty() else null,
                     rs.getString("text"),
                     rs.instant("said_at"),
@@ -437,9 +437,9 @@ class JdbcCaseStore(
                 Case(
                     id = rs.uuid("id"),
                     number = rs.getLong("number"),
+                    openedAt = rs.instant("opened_at"),
                     playerUuid = rs.uuid("player_uuid"),
                     playerName = rs.getString("player_name"),
-                    openedAt = rs.instant("opened_at"),
                     holder =
                         rs.getString("taken_by")?.let {
                             CaseHolder(rs.moderator("taken_by"), rs.uuidOrNull("taken_by_player"))

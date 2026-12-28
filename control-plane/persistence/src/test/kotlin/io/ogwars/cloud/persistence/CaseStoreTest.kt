@@ -246,7 +246,7 @@ class CaseStoreTest(
         name: String,
         to: String?,
         text: String,
-    ) = ChatLine(nextId(), "lobby-1", player, name, to, text, NOW)
+    ) = ChatLine(nextId(), player, name, "lobby-1", to, text, NOW)
 
     /** In order, as the UUIDv7 of real ones. */
     private fun nextId() = UUID(0L, ++ids)

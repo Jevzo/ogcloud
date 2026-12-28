@@ -179,9 +179,9 @@ internal object RecordCodec {
             val record = RememberedLine.parseFrom(bytes)
             ChatLine(
                 id = record.id.storedUuid(),
-                serverName = record.serverName,
                 playerUuid = record.said.playerUuid.storedUuid(),
                 playerName = record.said.playerName,
+                serverName = record.serverName,
                 recipientName = record.said.recipientName.ifEmpty { null },
                 text = record.said.text,
                 saidAt = record.said.saidAt.toInstant(),

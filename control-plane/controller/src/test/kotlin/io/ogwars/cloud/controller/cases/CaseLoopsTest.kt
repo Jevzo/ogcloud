@@ -138,7 +138,7 @@ class CaseLoopsTest {
         text: String,
         at: Long,
         to: String? = null,
-    ) = ChatLine(UUID.randomUUID(), "lobby-1", player, name, to, text, T0.minusSeconds(800).plusSeconds(at))
+    ) = ChatLine(UUID.randomUUID(), player, name, "lobby-1", to, text, T0.minusSeconds(800).plusSeconds(at))
 
     private fun held(
         type: ActorType,
@@ -152,9 +152,9 @@ class CaseLoopsTest {
     ) = Case(
         UUID.randomUUID(),
         number,
+        T0,
         steve,
         "Steve",
-        T0,
         holder,
         holder?.let { T0 },
         closing = null,

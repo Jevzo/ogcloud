@@ -22,7 +22,6 @@ import java.util.UUID
 /** Somebody who can be given a case. */
 data class Assignee(
     val holder: CaseHolder,
-    /** On the network or at the dashboard right now. */
     val around: Boolean,
 )
 

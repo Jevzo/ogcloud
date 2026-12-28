@@ -55,9 +55,9 @@ class ChatSaidHandler(
     ) = ChatLine(
         // The same one when the event comes a second time.
         UUID.nameUUIDFromBytes(key.toByteArray()),
-        serverName,
         line.playerUuid.toUuid("player_uuid"),
         line.playerName,
+        serverName,
         line.recipientName.ifEmpty { null },
         line.text,
         // The proxy's own clock orders its lines, but may be wrong.

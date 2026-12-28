@@ -176,7 +176,7 @@ class PrivacyTest(
         cases.hold(case.id, case.version, CaseHolder(by, moderator), T0)
         cases.addComment(CaseComment(UUID.randomUUID(), case.id, "Asked them", by, T0))
         val whisper =
-            ChatLine(UUID.randomUUID(), "lobby-1", reporter, "", "p${reported.toString().take(SUFFIX)}", "Hi", T0)
+            ChatLine(UUID.randomUUID(), reporter, "", "lobby-1", "p${reported.toString().take(SUFFIX)}", "Hi", T0)
         cases.addChat(cases.reportsWithoutChat(Instant.now()).single { it.caseId == case.id }, listOf(whisper), T0)
 
         val (ofReported, ofReporter, ofModerator) =

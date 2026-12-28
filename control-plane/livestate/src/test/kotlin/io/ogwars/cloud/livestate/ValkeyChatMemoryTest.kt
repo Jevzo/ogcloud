@@ -114,5 +114,5 @@ class ValkeyChatMemoryTest : ValkeyTest() {
         text: String,
         at: Instant,
         to: String?,
-    ) = ChatLine(UUID.randomUUID(), "lobby-1", player, name, to, text, at)
+    ) = ChatLine(UUID.randomUUID(), player, name, "lobby-1", to, text, at)
 }

@@ -68,7 +68,7 @@ class ReportCommand(
         }
     }
 
-    /** Completions for the last, partly typed word. */
+    /** What may follow what is typed: whom to report, then why. */
     fun complete(words: List<String>): List<String> {
         val choices =
             if (words.size <= 1) {

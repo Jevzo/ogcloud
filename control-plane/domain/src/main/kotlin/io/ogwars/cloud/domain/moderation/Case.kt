@@ -39,10 +39,10 @@ data class Case(
     val id: UUID,
     /** What people call it. */
     val number: Long,
+    val openedAt: Instant,
     val playerUuid: UUID,
     /** Their name today. */
     val playerName: String,
-    val openedAt: Instant,
     val holder: CaseHolder?,
     val takenAt: Instant?,
     val closing: CaseClosing?,
