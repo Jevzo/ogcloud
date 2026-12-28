@@ -9,13 +9,17 @@ import java.time.Duration
 object TypedDurations {
     const val PERMANENT = "-1"
     private const val MAX_YEARS = 100L
+    private const val MINUTES_PER_YEAR = 525_960L
+
+    /** Nothing that ends lasts longer, see [requireSensible]. */
+    const val MAX_SECONDS = MAX_YEARS * MINUTES_PER_YEAR * 60
 
     /** Calendar averages, as in v1: a month is 30.4375 days and a year 365.25 days. */
     @JvmField
     val MONTH: Duration = Duration.ofMinutes(43_830)
 
     @JvmField
-    val YEAR: Duration = Duration.ofMinutes(525_960)
+    val YEAR: Duration = Duration.ofMinutes(MINUTES_PER_YEAR)
 
     private val UNITS: List<Pair<Char, Duration>> =
         listOf(
@@ -28,7 +32,7 @@ object TypedDurations {
             's' to Duration.ofSeconds(1),
         )
     private val unitByChar = UNITS.toMap()
-    private val MAX = YEAR.multipliedBy(MAX_YEARS)
+    private val MAX = Duration.ofSeconds(MAX_SECONDS)
     private const val TOO_LONG = "At most $MAX_YEARS years; use $PERMANENT for what never ends"
 
     /** Between two parts, which need no space. */

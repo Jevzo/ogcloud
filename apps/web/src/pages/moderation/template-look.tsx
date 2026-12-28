@@ -10,6 +10,7 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Client, ClientSwitch } from "../../client-switch.tsx";
+import { TYPING_PAUSE_MS, useDebounced } from "../../debounce.ts";
 import { useDeleteRecord } from "../../delete-action.tsx";
 import { useLengthText } from "./punishment-look.tsx";
 import { NETWORK_TEXT, PunishmentText } from "./punishment-text.tsx";
@@ -45,6 +46,7 @@ export function TemplateText({
   settings: PunishmentTemplateSettings;
 }) {
   const settings = useModerationSettingGet();
+  const reason = useDebounced(name.trim(), TYPING_PAUSE_MS);
   const [client, setClient] = useState<Client>("modern");
   const text =
     message ?? settings.data?.data.settings[NETWORK_TEXT[kind]] ?? "";
@@ -55,7 +57,7 @@ export function TemplateText({
         kind={kind}
         text={text}
         client={client}
-        {...(name.trim() === "" ? {} : { values: { reason: name } })}
+        {...(reason === "" ? {} : { values: { reason } })}
       />
     </div>
   );

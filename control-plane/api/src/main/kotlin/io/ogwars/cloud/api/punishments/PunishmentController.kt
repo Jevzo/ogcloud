@@ -90,7 +90,11 @@ data class CustomPunishment(
     val kind: PunishmentKind,
     @field:Schema(description = "What the player reads", minLength = 1, maxLength = MAX_REASON)
     val reason: String,
-    @field:Schema(description = "`null` or left out for one that never ends, and for a kick", minimum = "1")
+    @field:Schema(
+        description = "`null` or left out for one that never ends, and for a kick",
+        minimum = "1",
+        maximum = LONGEST_SECONDS,
+    )
     val durationSeconds: Long?,
 ) {
     fun toDomain() = Sentence(kind, reason, durationSeconds?.let(Duration::ofSeconds))

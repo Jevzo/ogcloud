@@ -20,6 +20,7 @@ import { useFormat } from "../../format.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { isLength, LengthInput } from "./length-input.tsx";
 import {
+  lengthOf,
   type PunishmentKind,
   sentenceKey,
   useLengthText,
@@ -68,13 +69,18 @@ export function PunishDialog({
   const punish = usePunishmentCreate({ mutation: { onSettled: reread } });
   const rights = usePunishmentRights();
   const kinds = rights.kindsFor(player);
+  // What a colleague gave since counts, so opening asks anew; what this one gives must not change its own words.
   const choices = usePunishmentChoices(player.uuid, {
-    query: { enabled: open },
+    query: {
+      enabled: open && !punish.isPending && !punish.isSuccess,
+      staleTime: 0,
+    },
   });
   const [picked, setMode] = useState<Mode>();
   const [templateId, setTemplate] = useState<string>();
   const [own, setOwn] = useState<Own>(NOTHING);
   useOnOpen(open, () => {
+    punish.reset();
     setMode(undefined);
     setTemplate(undefined);
     setOwn(NOTHING);
@@ -101,7 +107,11 @@ export function PunishDialog({
             name: player.name,
           })
         : undefined;
-  const inWords = (text: "done" | "confirm", { kind, length }: Sentence) =>
+  const inWords = (
+    text: "done" | "confirm",
+    kind: PunishmentKind,
+    length: number | null,
+  ) =>
     t(`punishments.${text}.${sentenceKey(kind, length)}`, {
       name: player.name,
       length: lengthText(length),
@@ -113,8 +123,8 @@ export function PunishDialog({
     punish.mutate(
       { uuid: player.uuid, data: sentence.request },
       {
-        onSuccess: () => {
-          toast({ message: inWords("done", sentence) });
+        onSuccess: ({ data: given }) => {
+          toast({ message: inWords("done", given.kind, lengthOf(given)) });
           onOpenChange(false);
         },
         onError: failed,
@@ -240,7 +250,7 @@ export function PunishDialog({
       )}
       {sentence === undefined || chosen?.running ? null : (
         <p aria-live="polite" className="text-text-2">
-          {inWords("confirm", sentence)}{" "}
+          {inWords("confirm", sentence.kind, sentence.length)}{" "}
           {mode === "template" && chosen !== undefined
             ? t("punishments.punish.before", { count: chosen.step - 1 })
             : null}

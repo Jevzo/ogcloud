@@ -4,6 +4,7 @@ import {
   type NetworkSettingsView,
 } from "@ogcloud/api-client";
 import {
+  getModerationSettingGetQueryKey,
   getNetworkGetQueryKey,
   useNetworkAcceptEula,
   useNetworkGet,
@@ -107,7 +108,10 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
   const eula = useNetworkAcceptEula();
   const pending = usePendingAction<NetworkAction, true>();
   const section = useSectionInView(SECTION_IDS);
-  const outcome = useDetailSave<NetworkSettingsView>(getNetworkGetQueryKey());
+  const outcome = useDetailSave<NetworkSettingsView>(
+    getNetworkGetQueryKey(),
+    getModerationSettingGetQueryKey()[0],
+  );
   const validators = {
     motd: useTextValidator("MOTD"),
     maintenanceMotd: useTextValidator("MAINTENANCE_MOTD"),

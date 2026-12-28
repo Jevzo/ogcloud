@@ -9,6 +9,7 @@ export interface PunishmentStep {
   /**
      * `null` for one that never ends
      * @minimum 1
+     * @maximum 3155760000
      * @nullable
      */
   durationSeconds?: number | null;

@@ -13,3 +13,6 @@ export const HISTORY_REFRESH_MS = 60_000;
 
 /** Events carry a running job's progress too; reading it covers those lost to at-most-once delivery (D-0105). */
 export const RUNNING_REFRESH_MS = 3_000;
+
+/** A player's session follows a change of it through Kafka, so what shows it is read once more after this. */
+export const SESSION_FOLLOWS_MS = 2_000;

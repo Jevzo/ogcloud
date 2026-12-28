@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { loadFailure } from "../../errors.ts";
 import { ALL_LINK, EventItem, EventsCard } from "../../event-item.tsx";
 import { useCan } from "../../permissions.ts";
+import { LIVE_REFRESH_MS } from "../../timing.ts";
 import type { usePunishmentActions } from "./punishment-actions.tsx";
 import { PunishmentDrawer } from "./punishment-drawer.tsx";
 import {
@@ -36,7 +37,9 @@ export function PlayerHistory({
   const canRead = useCan("moderation:read");
   const history = usePunishmentList(
     { playerUuid: uuid, limit: SHOWN },
-    { query: { enabled: enabled && canRead } },
+    {
+      query: { enabled: enabled && canRead, refetchInterval: LIVE_REFRESH_MS },
+    },
   );
   const [opened, setOpened] = useState<string | null>(null);
   if (!canRead) return null;

@@ -341,7 +341,12 @@ function RecentChanges({ uuid, enabled }: { uuid: string; enabled: boolean }) {
   return (
     <EventsCard
       title={t("players.detail.changes.title")}
-      empty={t("players.detail.changes.empty")}
+      empty={t(
+        // What has a card of its own on this page may have pushed the rest out of what was read.
+        audit.data?.data.items.length === 0
+          ? "players.detail.changes.empty"
+          : "players.detail.changes.emptyLately",
+      )}
       all={<ActivityLink section="audit" />}
       loading={audit.isPending}
       failure={loadFailure(audit, t)}

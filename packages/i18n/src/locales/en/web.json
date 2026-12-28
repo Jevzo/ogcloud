@@ -1060,6 +1060,7 @@
       "changes": {
         "by": "by {{actor}}",
         "empty": "Nothing was changed about this player yet.",
+        "emptyLately": "Nothing else was changed lately.",
         "title": "Recent changes"
       },
       "connectedFor": "Connected for",
@@ -1313,7 +1314,7 @@
     },
     "length": {
       "amount": "{{label}}: amount",
-      "missing": "Give a number above 0",
+      "missing": "Give a number above 0, and at most 100 years",
       "unit": "{{label}}: unit",
       "units": {
         "days": "days",
@@ -1346,9 +1347,9 @@
     "none": "Never punished.",
     "openPlayer": "Open player",
     "punish": {
-      "before_one": "They were punished by it once before.",
-      "before_other": "They were punished by it {{count}} times before.",
-      "before_zero": "It is their first time.",
+      "before_one": "One earlier punishment counts.",
+      "before_other": "{{count}} earlier punishments count.",
+      "before_zero": "Nothing earlier counts.",
       "by": "Punish by",
       "gives": {
         "BAN": "Ban, {{length}}",
@@ -1370,7 +1371,7 @@
       "action": "Shorten",
       "done": "It now ends {{at}}",
       "end": "New end",
-      "longer": "That is not sooner than now",
+      "longer": "It ends before that anyway",
       "never": "It never ends so far.",
       "now": "It ends {{at}} so far.",
       "title": {

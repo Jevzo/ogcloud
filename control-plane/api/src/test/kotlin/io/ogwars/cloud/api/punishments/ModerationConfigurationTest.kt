@@ -66,11 +66,14 @@ class ModerationConfigurationTest(
             settings(kind = "KICK"),
             settings(message = "<frog>"),
             settings(message = " "),
-            settings(name = " Spam"),
+            settings(name = " "),
+            settings(name = "Sp\nam"),
             settings(steps = listOf(mapOf("durationSeconds" to Long.MAX_VALUE))),
         ).forEach { oauth.call("POST", TEMPLATES, admin, mapOf("settings" to it)).statusCode() shouldBe BAD_REQUEST }
 
-        oauth.call("POST", TEMPLATES, admin, mapOf("settings" to settings())).statusCode() shouldBe CREATED
+        val created = oauth.call("POST", TEMPLATES, admin, mapOf("settings" to settings(name = " $name ")))
+        created.statusCode() shouldBe CREATED
+        (oauth.json(created)["settings"] as Map<*, *>)["name"] shouldBe name
         val shouted = settings(name = name.uppercase())
         oauth.call("POST", TEMPLATES, admin, mapOf("settings" to shouted)).statusCode() shouldBe CONFLICT
         oauth.call("POST", TEMPLATES, moderator, mapOf("settings" to settings())).statusCode() shouldBe FORBIDDEN

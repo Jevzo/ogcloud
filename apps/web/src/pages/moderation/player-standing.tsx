@@ -53,18 +53,21 @@ export function StandingNotes({
   const format = useFormat();
   return standing.map((punishment) => {
     const { kind, reason, endsAt } = punishment;
-    // The last one ends it at once; to shorten it is in the history below.
-    const lift = actions.itemsFor(punishment).at(-1);
+    const items = actions.itemsFor(punishment);
     return (
       <Note
         key={kind}
         tone={kind === "BAN" ? "danger" : "warning"}
         icon={KIND_LOOK[kind].icon}
         action={
-          lift === undefined ? undefined : (
-            <Button size="sm" icon={lift.icon} onClick={lift.onSelect}>
-              {lift.label}
-            </Button>
+          items.length === 0 ? undefined : (
+            <div className="flex gap-2">
+              {items.map(({ label, icon, onSelect }) => (
+                <Button key={label} size="sm" icon={icon} onClick={onSelect}>
+                  {label}
+                </Button>
+              ))}
+            </div>
           )
         }
       >

@@ -31,17 +31,24 @@ interface EditGuardProps {
 
 /** An in-place editor's save bar, and a question before leaving with unsaved changes (D-0210). */
 function EditGuard({ changes, saving, onDiscard }: EditGuardProps) {
-  const { t } = useTranslation("web");
   return (
     <>
       <SaveBar changes={changes} saving={saving} onDiscard={onDiscard} />
-      <LeaveGuard
-        when={() => changes > 0}
-        title={t("editing.leaveTitle")}
-        description={t("editing.leaveDescription", { count: changes })}
-        confirmLabel={t("editing.leave")}
-      />
+      <UnsavedGuard changes={changes} />
     </>
+  );
+}
+
+/** Asks before leaving with changes that nobody saved. */
+export function UnsavedGuard({ changes }: Pick<EditGuardProps, "changes">) {
+  const { t } = useTranslation("web");
+  return (
+    <LeaveGuard
+      when={() => changes > 0}
+      title={t("editing.leaveTitle")}
+      description={t("editing.leaveDescription", { count: changes })}
+      confirmLabel={t("editing.leave")}
+    />
   );
 }
 

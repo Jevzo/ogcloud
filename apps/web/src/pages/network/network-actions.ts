@@ -1,4 +1,5 @@
 import {
+  getModerationSettingGetQueryKey,
   getNetworkGetQueryKey,
   getOverviewGetQueryKey,
   useNetworkSetMaintenanceHook,
@@ -15,6 +16,8 @@ export function useNetworkMaintenance() {
     onSettled: () =>
       invalidatePaths(client, [
         getNetworkGetQueryKey()[0],
+        // One record with the network's settings, so one version.
+        getModerationSettingGetQueryKey()[0],
         getOverviewGetQueryKey()[0],
       ]),
   });

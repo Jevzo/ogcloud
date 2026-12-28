@@ -17,6 +17,7 @@ export interface CustomPunishment {
   /**
      * `null` or left out for one that never ends, and for a kick
      * @minimum 1
+     * @maximum 3155760000
      * @nullable
      */
   durationSeconds?: number | null;

@@ -160,6 +160,7 @@ export const punishmentTemplateUpdateBodySettingsNameMin = 1;
 export const punishmentTemplateUpdateBodySettingsNameMax = 200;
 
 export const punishmentTemplateUpdateBodySettingsStepsItemDurationSecondsMin = 1;
+export const punishmentTemplateUpdateBodySettingsStepsItemDurationSecondsMax = 3155760000;
 
 
 
@@ -169,7 +170,7 @@ export const PunishmentTemplateUpdateBody = zod.object({
   "kind": zod.enum(['MUTE', 'KICK', 'BAN']),
   "message": zod.string().nullish().describe('An in-game text of its own; `null` shows the one of its kind'),
   "steps": zod.array(zod.object({
-  "durationSeconds": zod.int().min(punishmentTemplateUpdateBodySettingsStepsItemDurationSecondsMin).nullish().describe('`null` for one that never ends')
+  "durationSeconds": zod.int().min(punishmentTemplateUpdateBodySettingsStepsItemDurationSecondsMin).max(punishmentTemplateUpdateBodySettingsStepsItemDurationSecondsMax).nullish().describe('`null` for one that never ends')
 })).describe('How long it lasts the first time, the second and so on; the last one repeats. Empty for a kick')
 }),
   "version": zod.int()
@@ -831,6 +832,7 @@ export const punishmentTemplateCreateBodySettingsNameMin = 1;
 export const punishmentTemplateCreateBodySettingsNameMax = 200;
 
 export const punishmentTemplateCreateBodySettingsStepsItemDurationSecondsMin = 1;
+export const punishmentTemplateCreateBodySettingsStepsItemDurationSecondsMax = 3155760000;
 
 
 
@@ -840,7 +842,7 @@ export const PunishmentTemplateCreateBody = zod.object({
   "kind": zod.enum(['MUTE', 'KICK', 'BAN']),
   "message": zod.string().nullish().describe('An in-game text of its own; `null` shows the one of its kind'),
   "steps": zod.array(zod.object({
-  "durationSeconds": zod.int().min(punishmentTemplateCreateBodySettingsStepsItemDurationSecondsMin).nullish().describe('`null` for one that never ends')
+  "durationSeconds": zod.int().min(punishmentTemplateCreateBodySettingsStepsItemDurationSecondsMin).max(punishmentTemplateCreateBodySettingsStepsItemDurationSecondsMax).nullish().describe('`null` for one that never ends')
 })).describe('How long it lasts the first time, the second and so on; the last one repeats. Empty for a kick')
 })
 })
@@ -898,6 +900,7 @@ export const punishmentCreateBodyCustomOneReasonMin = 1;
 export const punishmentCreateBodyCustomOneReasonMax = 200;
 
 export const punishmentCreateBodyCustomOneDurationSecondsMin = 1;
+export const punishmentCreateBodyCustomOneDurationSecondsMax = 3155760000;
 
 
 
@@ -906,7 +909,7 @@ export const PunishmentCreateBody = zod.object({
   "custom": zod.union([zod.object({
   "kind": zod.enum(['MUTE', 'KICK', 'BAN']),
   "reason": zod.string().min(punishmentCreateBodyCustomOneReasonMin).max(punishmentCreateBodyCustomOneReasonMax).describe('What the player reads'),
-  "durationSeconds": zod.int().min(punishmentCreateBodyCustomOneDurationSecondsMin).nullish().describe('`null` or left out for one that never ends, and for a kick')
+  "durationSeconds": zod.int().min(punishmentCreateBodyCustomOneDurationSecondsMin).max(punishmentCreateBodyCustomOneDurationSecondsMax).nullish().describe('`null` or left out for one that never ends, and for a kick')
 }),zod.null()]).optional()
 }).describe('Exactly one of `templateId` and `custom`.')
 

@@ -3049,6 +3049,7 @@ components:
           - "null"
           format: int64
           description: '`null` for one that never ends'
+          maximum: 3155760000
           minimum: 1
     PunishmentTemplateSettings:
       type: object
@@ -4148,6 +4149,7 @@ components:
           - "null"
           format: int64
           description: "`null` or left out for one that never ends, and for a kick"
+          maximum: 3155760000
           minimum: 1
       required:
       - kind

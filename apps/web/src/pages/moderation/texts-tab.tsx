@@ -4,6 +4,7 @@ import type {
 } from "@ogcloud/api-client";
 import {
   getModerationSettingGetQueryKey,
+  getNetworkGetQueryKey,
   useModerationSettingGet,
   useModerationSettingUpdate,
 } from "@ogcloud/api-client/react";
@@ -58,6 +59,7 @@ function TextsEditor({ view }: { view: ModerationSettingsView }) {
   const update = useModerationSettingUpdate();
   const outcome = useDetailSave<ModerationSettingsView>(
     getModerationSettingGetQueryKey(),
+    getNetworkGetQueryKey()[0],
   );
   const { form, ...edits } = useViewSettingsForm({
     view,

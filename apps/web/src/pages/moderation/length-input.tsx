@@ -1,3 +1,4 @@
+import { punishmentCreateBodyCustomOneDurationSecondsMax as LONGEST } from "@ogcloud/api-client/zod";
 import { Input, Select } from "@ogcloud/ui";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -32,7 +33,7 @@ function writtenAs(seconds: number | null): Written {
 
 /** Whether [seconds] is a length a punishment can have. */
 export function isLength(seconds: number | null): boolean {
-  return seconds === null || seconds > 0;
+  return seconds === null || (seconds > 0 && seconds <= LONGEST);
 }
 
 interface LengthInputProps {

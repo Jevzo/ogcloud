@@ -32,8 +32,11 @@ import org.springframework.web.bind.annotation.RestController
 import java.time.Duration
 import java.util.UUID
 
+/** As text, which the contract takes. */
+internal const val LONGEST_SECONDS = "${TypedDurations.MAX_SECONDS}"
+
 data class PunishmentStep(
-    @field:Schema(description = "`null` for one that never ends", minimum = "1")
+    @field:Schema(description = "`null` for one that never ends", minimum = "1", maximum = LONGEST_SECONDS)
     val durationSeconds: Long?,
 )
 
@@ -50,7 +53,7 @@ data class PunishmentTemplateSettings(
     val steps: List<PunishmentStep>,
 ) {
     fun toDomain(id: UUID) =
-        PunishmentTemplate(id, name, kind, message, steps.map { it.durationSeconds?.let(Duration::ofSeconds) })
+        PunishmentTemplate(id, name.trim(), kind, message, steps.map { it.durationSeconds?.let(Duration::ofSeconds) })
 }
 
 data class PunishmentTemplateView(

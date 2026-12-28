@@ -65,6 +65,10 @@ const columns = columnsFor<PunishmentView>();
 const sortedLength = (row: PunishmentView) =>
   row.kind === "KICK" ? 0 : (lengthOf(row) ?? Number.POSITIVE_INFINITY);
 
+/** What never ends comes after every date, and a kick, which has no end, before. */
+const sortedEnd = ({ kind, liftedAt, endsAt }: PunishmentView) =>
+  kind === "KICK" ? "" : (liftedAt ?? endsAt ?? "never");
+
 /** Every mute, kick and ban of the network, the newest first (D-0364). */
 export function PunishmentsPage() {
   const { t } = useTranslation("web");
@@ -150,7 +154,7 @@ export function PunishmentsPage() {
             <PunishmentStateBadge punishment={original} />
           ),
         }),
-        columns.accessor((row) => row.liftedAt ?? row.endsAt ?? "", {
+        columns.accessor(sortedEnd, {
           id: "end",
           header: () => t("punishments.columns.end"),
           cell: ({ row: { original } }) => <EndCell punishment={original} />,

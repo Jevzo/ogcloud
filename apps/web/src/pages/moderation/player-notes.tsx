@@ -22,6 +22,7 @@ import { X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
+import { UnsavedGuard } from "../../editing.tsx";
 import {
   loadFailure,
   useConfirmFailure,
@@ -135,6 +136,7 @@ function NewNote({
           />
         )}
       </CheckedField>
+      <UnsavedGuard changes={text.trim() === "" ? 0 : 1} />
       <Button type="submit" className="self-end" loading={create.isPending}>
         {t("notes.add")}
       </Button>
