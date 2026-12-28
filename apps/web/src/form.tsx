@@ -288,6 +288,7 @@ function TagTextFormField({
 }: TagTextFormFieldProps) {
   const { t } = useTranslation("web");
   const field = useFieldContext<string>();
+  const error = useFieldError();
   const preview = useTextPreview(textField, field.state.value);
   const problems = preview.data?.errors ?? [];
   const first = problems[0];
@@ -297,7 +298,7 @@ function TagTextFormField({
       hint={hint}
       error={
         first === undefined
-          ? undefined
+          ? error
           : problems.length > 1
             ? t("texts.moreProblems", {
                 problem: textProblem(t, first),

@@ -6,6 +6,7 @@ import {
   servers,
   users,
 } from "../src/mocks/fixtures.ts";
+import { punishmentTemplates } from "../src/mocks/moderation.ts";
 
 // The dashboard against orval's mocks (D-0211), at the smallest layout and a large monitor (D-0170, D-0231).
 const OUT = new URL("../../../build/screenshots/web/", import.meta.url)
@@ -34,6 +35,10 @@ const PAGES = [
   "/npcs/0195b1d2-7c4e-7a10-9f3e-0000000a0001",
   "/portals",
   "/portals/0195b1d2-7c4e-7a10-9f3e-0000000d0001",
+  "/punishments",
+  "/moderation",
+  "/moderation/templates/new",
+  `/moderation/templates/${punishmentTemplates[1]?.id}`,
   "/users",
   `/users/${users[2]?.id}`,
   "/roles",
@@ -75,13 +80,15 @@ const slug = (path: string) =>
             ? "npc"
             : path.startsWith("/portals/")
               ? "portal"
-              : path.startsWith("/users/")
-                ? "user"
-                : path.startsWith("/roles/")
-                  ? "role"
-                  : path.startsWith("/clients/")
-                    ? "client"
-                    : path.slice(1).replaceAll("/", "-");
+              : path.startsWith("/moderation/templates/0")
+                ? "punishment-template"
+                : path.startsWith("/users/")
+                  ? "user"
+                  : path.startsWith("/roles/")
+                    ? "role"
+                    : path.startsWith("/clients/")
+                      ? "client"
+                      : path.slice(1).replaceAll("/", "-");
 
 for (const theme of THEMES) {
   for (const viewport of VIEWPORTS) {
@@ -137,11 +144,45 @@ for (const theme of THEMES) {
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}rank-dialog-${theme}.png` });
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Kick" }).click();
-    await page.getByRole("dialog").waitFor();
-    await page.getByLabel("Reason").fill("Spamming in the lobby");
+    await page.getByRole("button", { name: "Punish" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("combobox", { name: "Reason" }).click();
+    await page.getByRole("option").first().waitFor();
     await page.waitForTimeout(400);
-    await page.screenshot({ path: `${OUT}kick-dialog-${theme}.png` });
+    await page.screenshot({ path: `${OUT}punish-templates-${theme}.png` });
+    await page.getByRole("option", { name: /Spam/ }).click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}punish-dialog-${theme}.png` });
+    await dialog.getByRole("radio", { name: "Own reason" }).click();
+    await dialog.getByRole("radio", { name: "Ban" }).click();
+    await dialog.getByLabel("Reason").fill("Sold accounts in private messages");
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}punish-own-${theme}.png` });
+  });
+
+  test(`punishments, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/punishments", theme);
+    await page.getByRole("cell", { name: "Insults" }).click();
+    const drawer = page.getByRole("dialog");
+    await drawer.waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}punishment-drawer-${theme}.png` });
+    await drawer.getByRole("button", { name: "Shorten" }).click();
+    await page.getByRole("dialog", { name: /Shorten/ }).waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}punishment-shorten-${theme}.png` });
+  });
+
+  test(`moderation texts, ${theme}`, async ({ page }) => {
+    await open(page, "/moderation?section=texts", theme);
+    for (const viewport of VIEWPORTS) {
+      await page.setViewportSize(viewport);
+      await page.waitForTimeout(800);
+      await page.screenshot({
+        path: `${OUT}moderation-texts-${theme}-${viewport.name}.png`,
+      });
+    }
   });
 
   test(`templates, ${theme}`, async ({ page }) => {

@@ -6,6 +6,7 @@ import type {
   LoadHistoryView,
   LoginView,
   MeView,
+  ModerationSettingsView,
   NetworkSettingsView,
   NpcView,
   OAuthClientView,
@@ -13,8 +14,11 @@ import type {
   OverviewView,
   PasskeyView,
   PermissionGroupView,
+  PlayerNoteView,
   PlayerView,
   PortalView,
+  PunishmentTemplateView,
+  PunishmentView,
   RoleView,
   RuntimeProfileView,
   ScalingLogView,
@@ -167,6 +171,55 @@ export const placeholderPortal: PortalView = {
     y: 64,
     z: 0,
     rows: ["###", "###", "###"],
+  },
+  version: 0,
+};
+
+const MODERATOR = { actor: USER, name: "admin" };
+
+export const placeholderPunishment: PunishmentView = {
+  id: ID,
+  number: 1000,
+  playerUuid: ID,
+  playerName: "PlayerName",
+  kind: "MUTE",
+  reason: "Spam",
+  templateId: ID,
+  step: 1,
+  issuedAt: AT,
+  issuedBy: MODERATOR,
+  endsAt: "2026-01-02T00:00:00Z",
+  liftedAt: null,
+  liftedBy: null,
+  running: true,
+};
+
+export const placeholderPunishmentTemplate: PunishmentTemplateView = {
+  id: ID,
+  settings: {
+    name: "Spam",
+    kind: "MUTE",
+    message: null,
+    steps: [{ durationSeconds: 3_600 }, { durationSeconds: 86_400 }],
+  },
+  version: 0,
+};
+
+export const placeholderNote: PlayerNoteView = {
+  id: ID,
+  playerUuid: ID,
+  text: "Was asked about this before",
+  writtenBy: MODERATOR,
+  writtenAt: AT,
+};
+
+export const placeholderModeration: ModerationSettingsView = {
+  settings: {
+    muteMessage: "<red>You cannot write",
+    kickMessage: "<red>You were kicked",
+    banMessage: "<red>You are banned",
+    permanentText: "permanent",
+    mutedCommands: ["reply"],
   },
   version: 0,
 };

@@ -2,6 +2,9 @@ export const MINUTE_MS = 60_000;
 export const HOUR_MS = 60 * MINUTE_MS;
 export const DAY_MS = 24 * HOUR_MS;
 
+/** A moment as the API writes it. */
+export const iso = (at: number) => new Date(at).toISOString();
+
 /** Players, loads and heartbeats change without an event (D-0105), so what shows them is read again this often. */
 export const LIVE_REFRESH_MS = 10_000;
 

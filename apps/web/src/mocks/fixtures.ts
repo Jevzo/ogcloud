@@ -53,6 +53,7 @@ export const ALL_PERMISSIONS = [
   "players:read",
   "players:write",
   "moderation:read",
+  "moderation:write",
   "moderation:configure",
   "punishments:mute",
   "punishments:kick",
@@ -579,8 +580,14 @@ export const onlinePlayers: OnlinePlayerView[] = NAMES.map((name, index) => ({
   },
 }));
 
-export const knownPlayers: PlayerView[] = onlinePlayers.map(
-  (player, index) => ({
+/** Who is not there: both are banned (`mocks/moderation.ts`). */
+const AWAY = [
+  { name: "Grimbart", firstSeenDays: 64, lastSeenMinutes: 1_310 },
+  { name: "xX_Sniper_Xx", firstSeenDays: 41, lastSeenMinutes: 2_880 },
+];
+
+export const knownPlayers: PlayerView[] = [
+  ...onlinePlayers.map((player, index) => ({
     uuid: player.uuid,
     name: player.name,
     permissionGroupId: player.session.permissionGroupId,
@@ -591,8 +598,17 @@ export const knownPlayers: PlayerView[] = onlinePlayers.map(
     firstSeenAt: minutesAgo(60 * 24 * (20 + index * 9)),
     lastSeenAt: minutesAgo(index * 7),
     session: null,
-  }),
-);
+  })),
+  ...AWAY.map(({ name, firstSeenDays, lastSeenMinutes }, index) => ({
+    uuid: `5f1c2a9e-3b7d-4e8f-a1c2-9d8e7f6a5c${index.toString(16).padStart(2, "0")}`,
+    name,
+    permissionGroupId: "default",
+    rankExpiresAt: null,
+    firstSeenAt: minutesAgo(60 * 24 * firstSeenDays),
+    lastSeenAt: minutesAgo(lastSeenMinutes),
+    session: null,
+  })),
+];
 
 /** A player by id, online with their session when they are. */
 export function playerById(uuid: string): PlayerView {
@@ -1011,6 +1027,7 @@ export const roles: RoleView[] = [
       "players:read",
       "players:write",
       "moderation:read",
+      "moderation:write",
       "punishments:mute",
       "punishments:kick",
       "punishments:ban",

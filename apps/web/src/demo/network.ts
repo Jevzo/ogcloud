@@ -19,6 +19,8 @@ import type {
   PlayerView,
   PortalSettings,
   PortalView,
+  PunishmentView,
+  PunishRequest,
   RankView,
   ScalingLogView,
   SearchResult,
@@ -33,9 +35,10 @@ import { HttpStatus } from "../http.ts";
 import * as first from "../mocks/fixtures.ts";
 import { settingsWithIcon } from "../mocks/icon.ts";
 import { packNameOf } from "../mocks/modrinth.ts";
-import { DAY_MS, MINUTE_MS } from "../timing.ts";
+import { DAY_MS, iso, MINUTE_MS } from "../timing.ts";
 import type { Person } from "./crowd.ts";
-import { Refusal } from "./refusal.ts";
+import { Moderation } from "./moderation.ts";
+import { gone, Refusal, taken } from "./refusal.ts";
 import { isComing, isRunning, type Machine, viewAt } from "./servers.ts";
 import { World } from "./world.ts";
 
@@ -58,8 +61,6 @@ const SECONDS: Readonly<Record<string, number>> = {
   s: 1,
 };
 
-const iso = (at: number) => new Date(at).toISOString();
-
 const activeOnly = (version: TemplateVersionView, activeId: string) => ({
   ...version,
   active: version.id === activeId,
@@ -73,14 +74,6 @@ function grants(node: string, wanted: string): boolean {
     own === wanted ||
     (own.endsWith(".*") && wanted.startsWith(own.slice(0, -1)))
   );
-}
-
-function gone(what: string): never {
-  throw new Refusal(HttpStatus.NOT_FOUND, `There is no such ${what}`);
-}
-
-function taken(what: string, id: string): never {
-  throw new Refusal(HttpStatus.CONFLICT, `${what} ${id} already exists`);
 }
 
 /** Puts the new one in the old one's place. */
@@ -122,6 +115,7 @@ export class DemoNetwork {
   readonly #running = new Map<string, Progress>();
   readonly #replacing = new Map<string, readonly string[]>();
   readonly #world: World;
+  readonly moderation: Moderation;
   readonly #start: OverviewView;
   readonly #samples: { at: number; overview: OverviewView }[] = [];
   #settings = settingsWithIcon;
@@ -129,12 +123,14 @@ export class DemoNetwork {
 
   constructor(now: () => number) {
     this.#now = now;
+    this.moderation = new Moderation(now, () => this.#id("f"));
     this.#world = new World(
       {
         groups: () => this.#groups,
         defaultGroupId: () => this.#settings.settings.defaultGroupId,
         closed: () => this.#settings.settings.maintenance,
         mayPass: ({ rankId }) => this.#mayPass(rankId),
+        banned: ({ uuid }) => this.moderation.isBanned(uuid),
         paused: (groupId) => this.#paused.has(groupId),
         rolling: (groupId) =>
           [...this.#replacing.values()].some((ids) => ids.includes(groupId)),
@@ -350,10 +346,15 @@ export class DemoNetwork {
     this.#move(this.#online(uuid), target);
   }
 
-  /** The demo plays along with kicks only, as it keeps no history of punishments yet. */
-  kick(uuid: string): void {
+  /** A kick or ban also ends their session; the world keeps whoever is banned away. */
+  punish(uuid: string, request: PunishRequest): PunishmentView {
     const now = this.#settle();
-    this.#world.kick(this.#online(uuid), now);
+    const { name, session } = this.player(uuid);
+    const online = session != null;
+    const punishment = this.moderation.punish({ uuid, name, online }, request);
+    if (online && punishment.kind !== "MUTE")
+      this.#world.kick(this.#online(uuid), now);
+    return punishment;
   }
 
   setRank(

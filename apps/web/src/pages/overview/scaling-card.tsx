@@ -7,7 +7,7 @@ import {
   Square,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { EventItem, EventsCard } from "../../event-item.tsx";
+import { ActivityLink, EventItem, EventsCard } from "../../event-item.tsx";
 
 const ACTION_LOOK: Record<
   ScalingLogView["action"],
@@ -31,7 +31,7 @@ export function ScalingCard({
     <EventsCard
       title={t("overview.scaling.title")}
       empty={t("overview.scaling.empty")}
-      section="scaling"
+      all={<ActivityLink section="scaling" />}
     >
       {entries.map((entry) => (
         <EventItem

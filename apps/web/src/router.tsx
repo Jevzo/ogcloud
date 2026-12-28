@@ -19,6 +19,16 @@ import { GROUP_ONLY } from "./pages/groups/group-filter.tsx";
 import { GroupPage, groupSearch } from "./pages/groups/group-page.tsx";
 import { GROUP_FILTERS, GroupsPage } from "./pages/groups/groups-page.tsx";
 import { Home } from "./pages/home.tsx";
+import {
+  ModerationPage,
+  moderationSearch,
+} from "./pages/moderation/moderation-page.tsx";
+import {
+  PUNISHMENT_FILTERS,
+  PunishmentsPage,
+} from "./pages/moderation/punishments-page.tsx";
+import { TemplateCreatePage } from "./pages/moderation/template-create-page.tsx";
+import { TemplatePage } from "./pages/moderation/template-page.tsx";
 import { NetworkPage } from "./pages/network/network-page.tsx";
 import { NotFound } from "./pages/not-found.tsx";
 import { NpcCreatePage } from "./pages/npcs/npc-create-page.tsx";
@@ -151,6 +161,28 @@ const activity = createRoute({
   validateSearch: activitySearch,
   component: ActivityPage,
 });
+const punishments = createRoute({
+  getParentRoute: () => app,
+  path: "/punishments",
+  validateSearch: (search) => filtersIn(PUNISHMENT_FILTERS, search),
+  component: PunishmentsPage,
+});
+const moderation = createRoute({
+  getParentRoute: () => app,
+  path: "/moderation",
+  validateSearch: moderationSearch,
+  component: ModerationPage,
+});
+const templateCreate = createRoute({
+  getParentRoute: () => app,
+  path: "/moderation/templates/new",
+  component: TemplateCreatePage,
+});
+const template = createRoute({
+  getParentRoute: () => app,
+  path: "/moderation/templates/$templateId",
+  component: TemplatePage,
+});
 const users = createRoute({
   getParentRoute: () => app,
   path: "/users",
@@ -225,6 +257,10 @@ const routeTree = root.addChildren([
     portals,
     portal,
     activity,
+    punishments,
+    moderation,
+    templateCreate,
+    template,
     users,
     user,
     roles,

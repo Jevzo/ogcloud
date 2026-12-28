@@ -14,6 +14,7 @@ type Area =
   | "permissions"
   | "npcs"
   | "portals"
+  | "moderation"
   | "users"
   | "roles"
   | "clients";

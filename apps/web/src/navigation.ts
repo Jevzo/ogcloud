@@ -2,6 +2,7 @@ import {
   Activity,
   Bot,
   DoorOpen,
+  Gavel,
   Globe,
   KeyRound,
   Layers,
@@ -9,6 +10,7 @@ import {
   Lock,
   type LucideIcon,
   Plug,
+  ScrollText,
   Server,
   Shield,
   UserCog,
@@ -25,6 +27,8 @@ export type NavLabel =
   | "npcs"
   | "portals"
   | "activity"
+  | "punishments"
+  | "moderation"
   | "users"
   | "roles"
   | "clients"
@@ -40,6 +44,8 @@ export type NavPath =
   | "/npcs"
   | "/portals"
   | "/activity"
+  | "/punishments"
+  | "/moderation"
   | "/users"
   | "/roles"
   | "/clients"
@@ -114,6 +120,21 @@ export const PRIMARY_NAV: readonly NavItem[] = [
   },
 ];
 
+export const MODERATION_NAV: readonly NavItem[] = [
+  {
+    path: "/punishments",
+    label: "punishments",
+    icon: Gavel,
+    permissions: ["moderation:read"],
+  },
+  {
+    path: "/moderation",
+    label: "moderation",
+    icon: ScrollText,
+    permissions: ["moderation:read"],
+  },
+];
+
 export const ADMIN_NAV: readonly NavItem[] = [
   {
     path: "/users",
@@ -141,7 +162,11 @@ export const ADMIN_NAV: readonly NavItem[] = [
   },
 ];
 
-export const ALL_NAV: readonly NavItem[] = [...PRIMARY_NAV, ...ADMIN_NAV];
+export const ALL_NAV: readonly NavItem[] = [
+  ...PRIMARY_NAV,
+  ...MODERATION_NAV,
+  ...ADMIN_NAV,
+];
 
 /** Opens every primary page, so the sidebar's skeleton shows their items while the profile loads. */
 export const PRIMARY_PERMISSIONS: readonly string[] = PRIMARY_NAV.flatMap(

@@ -24,9 +24,10 @@ import {
   CircleDashed,
   Crown,
   Download,
+  Gavel,
   History,
-  LogOut,
   type LucideIcon,
+  StickyNote,
   UserX,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -37,13 +38,21 @@ import { DetailFallback, isUnavailable } from "../../detail-page.tsx";
 import { DetailRow } from "../../details.tsx";
 import { editorColumns } from "../../editing.tsx";
 import { loadFailure } from "../../errors.ts";
-import { EventItem, EventsCard } from "../../event-item.tsx";
+import { ActivityLink, EventItem, EventsCard } from "../../event-item.tsx";
 import { useFormat } from "../../format.ts";
 import { IdentityCard } from "../../identity-card.tsx";
 import { MoreMenu } from "../../more-menu.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderPlayer } from "../../placeholders.ts";
 import { LIVE_REFRESH_MS } from "../../timing.ts";
+import { PlayerHistory } from "../moderation/player-history.tsx";
+import { PlayerNotes } from "../moderation/player-notes.tsx";
+import {
+  StandingBadges,
+  StandingNotes,
+  useStanding,
+} from "../moderation/player-standing.tsx";
+import { usePunishmentActions } from "../moderation/punishment-actions.tsx";
 import { TablistEntryChip } from "../permissions/rank-look.tsx";
 import { usePrivacyActions } from "../privacy/privacy-actions.tsx";
 import { useEveryUser } from "../users/every-user.ts";
@@ -53,6 +62,9 @@ import { useRankDisplay } from "./rank-cell.tsx";
 // About as tall as the tiles beside it with the box's padding.
 const BODY_WIDTH = 64;
 const RECENT_CHANGES = 6;
+// Punishments and notes have cards of their own, so enough is read to leave them out.
+const READ_CHANGES = 30;
+const HAS_ITS_CARD = /\/(punishments|notes)(\/|$)/;
 
 /** A player as the game shows them, where they are, their rank, and what was changed about them (D-0238). */
 export function PlayerPage() {
@@ -62,6 +74,8 @@ export function PlayerPage() {
     query: { refetchInterval: LIVE_REFRESH_MS },
   });
   const actions = usePlayerActions();
+  const punishments = usePunishmentActions();
+  const standing = useStanding(playerId, player.data !== undefined);
   const navigate = useNavigate();
   // An erased player is gone, so the page goes back to the list.
   const privacy = usePrivacyActions(() => void navigate({ to: "/players" }));
@@ -86,15 +100,18 @@ export function PlayerPage() {
         <PageHeader
           title={<Value>{view.name}</Value>}
           badges={
-            online ? (
-              <Badge tone="success" icon={CircleCheck}>
-                {t("players.detail.onlineNow")}
-              </Badge>
-            ) : (
-              <Badge tone="neutral" icon={CircleDashed}>
-                {t("players.detail.offline")}
-              </Badge>
-            )
+            <>
+              {online ? (
+                <Badge tone="success" icon={CircleCheck}>
+                  {t("players.detail.onlineNow")}
+                </Badge>
+              ) : (
+                <Badge tone="neutral" icon={CircleDashed}>
+                  {t("players.detail.offline")}
+                </Badge>
+              )}
+              <StandingBadges standing={standing} />
+            </>
           }
           actions={
             <>
@@ -107,9 +124,12 @@ export function PlayerPage() {
                   }),
                 ]}
               />
-              {actions.can.kick && online ? (
-                <Button icon={LogOut} onClick={() => actions.open("kick", ref)}>
-                  {t("players.actions.kick")}
+              {actions.can.punish(ref) ? (
+                <Button
+                  icon={Gavel}
+                  onClick={() => actions.open("punish", ref)}
+                >
+                  {t("players.actions.punish")}
                 </Button>
               ) : null}
               {actions.can.move && online ? (
@@ -132,6 +152,7 @@ export function PlayerPage() {
             </>
           }
         />
+        <StandingNotes standing={standing} actions={punishments} />
         {/* The player's skin stands across the page beside what matters about them now (D-0238). */}
         <section className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-6 rounded-card border border-border-subtle bg-surface-2 p-4">
           <figure className="m-0 grid place-items-center px-4">
@@ -143,10 +164,22 @@ export function PlayerPage() {
           <PlayerFacts view={view} />
         </section>
         <div className={editorColumns}>
-          <RecentChanges uuid={view.uuid} enabled={!loading} />
-          <PlayerIdentity view={view} />
+          <div className="flex min-w-0 flex-col gap-6">
+            <PlayerHistory
+              uuid={view.uuid}
+              name={view.name}
+              enabled={!loading}
+              actions={punishments}
+            />
+            <RecentChanges uuid={view.uuid} enabled={!loading} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-6">
+            <PlayerNotes uuid={view.uuid} enabled={!loading} />
+            <PlayerIdentity view={view} />
+          </div>
         </div>
         {actions.dialogs}
+        {punishments.dialogs}
         {privacy.dialogs}
       </div>
     </Loading>
@@ -276,6 +309,16 @@ const CHANGES: readonly {
     tint: "bg-info-soft text-info",
   },
   {
+    match: /\/punishments(\/|$)/,
+    icon: Gavel,
+    tint: "bg-warning-soft text-warning",
+  },
+  {
+    match: /\/notes(\/|$)/,
+    icon: StickyNote,
+    tint: "bg-surface-3 text-text-2",
+  },
+  {
     match: /^GET \/api\/v1\/privacy\//,
     icon: Download,
     tint: "bg-surface-3 text-text-2",
@@ -286,17 +329,20 @@ const CHANGES: readonly {
 function RecentChanges({ uuid, enabled }: { uuid: string; enabled: boolean }) {
   const { t } = useTranslation("web");
   const canRead = useCan("logs:read");
+  const seesModeration = useCan("moderation:read");
   const audit = useLogAudit(
-    { targetId: uuid, limit: RECENT_CHANGES },
+    { targetId: uuid, limit: READ_CHANGES },
     { query: { enabled: enabled && canRead } },
   );
   if (!canRead) return null;
-  const entries = audit.data?.data.items ?? [];
+  const entries = (audit.data?.data.items ?? [])
+    .filter(({ action }) => !seesModeration || !HAS_ITS_CARD.test(action))
+    .slice(0, RECENT_CHANGES);
   return (
     <EventsCard
       title={t("players.detail.changes.title")}
       empty={t("players.detail.changes.empty")}
-      section="audit"
+      all={<ActivityLink section="audit" />}
       loading={audit.isPending}
       failure={loadFailure(audit, t)}
     >
