@@ -1620,6 +1620,17 @@ export const PlayerGetResponse = zod.unknown()
 
 
 /**
+ * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself. Left out are addresses nobody joined from lately and those of more accounts than the network's limit, 30 days and 20 unless set otherwise; nobody is listed where second accounts are switched off.
+ * @summary List who joined from the same address as a player
+ */
+export const SecondAccountListParams = zod.object({
+  "uuid": zod.uuid()
+})
+
+export const SecondAccountListResponse = zod.unknown()
+
+
+/**
  * Only templates of the kinds you may give. How often the player had one already decides the length; punishments somebody lifted do not count.
  * @summary List what each template would give a player now
  */

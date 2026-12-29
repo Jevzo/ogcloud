@@ -1,5 +1,6 @@
 package io.ogwars.cloud.persistence
 
+import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.moderation.CaseFile
 import io.ogwars.cloud.domain.moderation.CaseFileType
 import io.ogwars.cloud.domain.store.CaseFileStore
@@ -60,13 +61,15 @@ class JdbcCaseFileStore(
     override fun about(playerUuid: UUID): List<CaseFile> =
         files("case_id in (select id from cases where player_uuid = ?)", playerUuid)
 
+    override fun addedBy(author: Actor): List<CaseFile> = files("added_by = ?", author.toString())
+
     private fun files(
         condition: String,
-        id: UUID,
+        value: Any,
     ): List<CaseFile> =
         jdbc
             .sql("select * from case_files where $condition order by id")
-            .param(id)
+            .param(value)
             .query(FILE)
             .list()
 

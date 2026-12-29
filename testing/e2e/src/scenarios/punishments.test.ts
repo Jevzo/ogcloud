@@ -10,6 +10,7 @@ import {
   punishmentShorten,
   punishmentTemplateCreate,
   punishmentTemplateDelete,
+  secondAccountList,
 } from "@ogcloud/api-client";
 import { expectStatus } from "../api.ts";
 import { expectRefusal, join, message } from "../bots.ts";
@@ -167,6 +168,28 @@ test("a banned player leaves at once, reads why at the door, and is back once it
   const [ban] = await historyOf(player.uuid);
   assert.equal(ban?.running, false);
   assert.notEqual(ban?.liftedAt, null);
+});
+
+test("whoever joins from a banned player's address is shown with them, until the ban is lifted", async (t) => {
+  const banned = await playerOn(t, context, "alt1");
+  const other = await playerOn(t, context, "alt2");
+  const reason = playerName("alt");
+  /** What is said of [name] beside the player [of]. */
+  const beside = async (of: string, name: string) =>
+    expectStatus(
+      await secondAccountList(of, context.api),
+      200,
+      "Listing second accounts",
+    ).find(({ playerName }) => playerName === name);
+
+  assert.equal(await beside(other.uuid, banned.name), undefined);
+  await punish(banned.uuid, { kind: "BAN", reason, durationSeconds: HOUR });
+
+  assert.equal((await beside(other.uuid, banned.name))?.ban?.reason, reason);
+  assert.equal((await beside(banned.uuid, other.name))?.ban, null);
+
+  await lift(banned.uuid, "BAN");
+  assert.equal(await beside(other.uuid, banned.name), undefined);
 });
 
 /** A template for mutes that lasts longer each time, until [t] ends; returns its name. */

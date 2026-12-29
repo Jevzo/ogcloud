@@ -48,6 +48,7 @@ GET /api/v1/players/known players:read
 GET /api/v1/players/{uuid} players:read
 GET /api/v1/players/{uuid}/notes moderation:read
 GET /api/v1/players/{uuid}/punishments/choices punishments:mute or punishments:kick or punishments:ban
+GET /api/v1/players/{uuid}/second-accounts moderation:read
 GET /api/v1/portals portals:read
 GET /api/v1/portals/{id} portals:read
 GET /api/v1/privacy/players/{uuid} privacy:export

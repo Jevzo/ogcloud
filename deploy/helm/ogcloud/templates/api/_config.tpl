@@ -37,6 +37,8 @@ ogcloud:
   case-files:
     max-size: {{ .Values.moderation.files.maxSize }}
     max-per-case: {{ int .Values.moderation.files.maxPerCase }}
+  second-accounts:
+    max-accounts: {{ int .Values.moderation.secondAccounts.maxAccounts }}
   {{- include "ogcloud.springDependencies" (dict "root" . "user" "api") | nindent 2 }}
 {{- include "ogcloud.springMonitoring" . }}
 {{- end -}}

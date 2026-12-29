@@ -2607,6 +2607,37 @@ paths:
       security:
       - accessToken:
         - players:read
+  /api/v1/players/{uuid}/second-accounts:
+    get:
+      tags:
+      - Moderation
+      summary: List who joined from the same address as a player
+      description: "Only where one of the two is banned: of a banned player everybody,\
+        \ of another one the banned ones. People in one household, school or mobile\
+        \ network share an address, so it proves nothing by itself. Left out are addresses\
+        \ nobody joined from lately and those of more accounts than the network's\
+        \ limit, 30 days and 20 unless set otherwise; nobody is listed where second\
+        \ accounts are switched off."
+      operationId: secondAccountList
+      parameters:
+      - name: uuid
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SecondAccountView"
+      security:
+      - accessToken:
+        - moderation:read
   /api/v1/players/{uuid}/punishments/choices:
     get:
       tags:
@@ -5343,11 +5374,75 @@ components:
       - occurredAt
       - targetId
       - targetType
+    FormerNameView:
+      type: object
+      properties:
+        name:
+          type: string
+        usedUntil:
+          type: string
+          format: date-time
+      required:
+      - name
+      - usedUntil
+    MentionView:
+      type: object
+      properties:
+        place:
+          type: string
+          enum:
+          - PUNISHMENT
+          - NOTE
+          - CASE_COMMENT
+          - CASE_FILE
+          - CASE_CHAT
+        text:
+          type: string
+        writtenAt:
+          type: string
+          format: date-time
+      required:
+      - place
+      - text
+      - writtenAt
+    ModerationExport:
+      type: object
+      properties:
+        punishmentsGiven:
+          type: array
+          items:
+            $ref: "#/components/schemas/PunishmentView"
+        notesWritten:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlayerNoteView"
+        cases:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseView"
+        caseCommentsWritten:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseCommentView"
+        caseFilesAdded:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseFileView"
+      required:
+      - caseCommentsWritten
+      - caseFilesAdded
+      - cases
+      - notesWritten
+      - punishmentsGiven
     UserExport:
       type: object
       properties:
         user:
           $ref: "#/components/schemas/UserView"
+        formerNames:
+          type: array
+          items:
+            $ref: "#/components/schemas/FormerNameView"
         totpEnabled:
           type: boolean
         passkeys:
@@ -5358,29 +5453,23 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActiveLogin"
-        punishmentsGiven:
+        moderation:
+          $ref: "#/components/schemas/ModerationExport"
+        mentions:
           type: array
           items:
-            $ref: "#/components/schemas/PunishmentView"
-        notesWritten:
-          type: array
-          items:
-            $ref: "#/components/schemas/PlayerNoteView"
-        caseCommentsWritten:
-          type: array
-          items:
-            $ref: "#/components/schemas/CaseCommentView"
+            $ref: "#/components/schemas/MentionView"
         auditEntries:
           type: array
           items:
             $ref: "#/components/schemas/AuditEntryView"
       required:
       - auditEntries
-      - caseCommentsWritten
+      - formerNames
       - logins
-      - notesWritten
+      - mentions
+      - moderation
       - passkeys
-      - punishmentsGiven
       - totpEnabled
       - user
     CaseChatLineView:
@@ -5438,6 +5527,17 @@ components:
       - id
       - reason
       - reportedAt
+    JoinedAddressView:
+      type: object
+      properties:
+        fingerprint:
+          type: string
+        joinedAt:
+          type: string
+          format: date-time
+      required:
+      - fingerprint
+      - joinedAt
     PlayerExport:
       type: object
       properties:
@@ -5445,16 +5545,27 @@ components:
           oneOf:
           - $ref: "#/components/schemas/PlayerView"
           - type: "null"
+        formerNames:
+          type: array
+          items:
+            $ref: "#/components/schemas/FormerNameView"
+        addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/JoinedAddressView"
         linkedUserId:
           type:
           - string
           - "null"
           format: uuid
+        reportNotices:
+          type: boolean
+        hiddenSince:
+          type:
+          - string
+          - "null"
+          format: date-time
         punishments:
-          type: array
-          items:
-            $ref: "#/components/schemas/PunishmentView"
-        punishmentsGiven:
           type: array
           items:
             $ref: "#/components/schemas/PunishmentView"
@@ -5462,14 +5573,18 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PlayerNoteView"
-        notesWritten:
-          type: array
-          items:
-            $ref: "#/components/schemas/PlayerNoteView"
         cases:
           type: array
           items:
             $ref: "#/components/schemas/CaseView"
+        caseFiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseFileView"
+        caseComments:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseCommentView"
         reports:
           type: array
           items:
@@ -5478,23 +5593,29 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CaseChatLineView"
-        caseCommentsWritten:
+        moderation:
+          $ref: "#/components/schemas/ModerationExport"
+        mentions:
           type: array
           items:
-            $ref: "#/components/schemas/CaseCommentView"
+            $ref: "#/components/schemas/MentionView"
         auditEntries:
           type: array
           items:
             $ref: "#/components/schemas/AuditEntryView"
       required:
+      - addresses
       - auditEntries
-      - caseCommentsWritten
+      - caseComments
+      - caseFiles
       - cases
       - chat
+      - formerNames
+      - mentions
+      - moderation
       - notes
-      - notesWritten
       - punishments
-      - punishmentsGiven
+      - reportNotices
       - reports
     PlayerView:
       type: object
@@ -5574,6 +5695,26 @@ components:
           - "null"
       required:
       - items
+    SecondAccountView:
+      type: object
+      properties:
+        playerUuid:
+          type: string
+          format: uuid
+        playerName:
+          type: string
+        joinedAt:
+          type: string
+          format: date-time
+          description: When they last joined from the shared address
+        ban:
+          oneOf:
+          - $ref: "#/components/schemas/PunishmentView"
+          - type: "null"
+      required:
+      - joinedAt
+      - playerName
+      - playerUuid
     PunishmentChoiceView:
       type: object
       properties:

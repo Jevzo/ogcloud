@@ -22,6 +22,8 @@ import io.ogwars.cloud.domain.permission.PermissionGroup
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.player.Player
 import io.ogwars.cloud.domain.portal.Portal
+import io.ogwars.cloud.domain.privacy.FormerName
+import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.punishment.Moderator
 import io.ogwars.cloud.domain.punishment.Punishment
 import io.ogwars.cloud.domain.punishment.PunishmentFilter
@@ -176,6 +178,9 @@ interface PlayerStore {
         namePrefix: String,
         limit: Int,
     ): List<Player>
+
+    /** What they were called before, the latest first. */
+    fun formerNames(uuid: UUID): List<FormerName>
 
     /** Creates the player on first sight with [defaultRank], otherwise refreshes name and last-seen. */
     fun recordSeen(
@@ -370,6 +375,37 @@ interface PunishmentStore {
     ): Int
 }
 
+/** Who joined from where, as fingerprints alone; they go with the player's record when that is erased (D-0365). */
+interface AddressStore {
+    /** Does nothing for a player without a record. */
+    fun record(
+        playerUuid: UUID,
+        fingerprint: ByteArray,
+        at: Instant,
+    )
+
+    /** Where a player joined from, the latest first. */
+    fun of(playerUuid: UUID): List<JoinedAddress>
+
+    /** Others who joined from there as well, the latest first; addresses of more than [maxAccounts] do not count. */
+    fun sharing(
+        playerUuid: UUID,
+        maxAccounts: Int,
+    ): List<Sharing>
+}
+
+data class JoinedAddress(
+    /** In hexadecimal digits. */
+    val fingerprint: String,
+    val joinedAt: Instant,
+)
+
+data class Sharing(
+    val playerUuid: UUID,
+    val playerName: String,
+    val joinedAt: Instant,
+)
+
 /** They go with the player's record when that is erased. */
 interface PlayerNoteStore {
     /** Returns it as it is stored; throws [NoSuchElementException] for a player who was never seen. */
@@ -408,6 +444,9 @@ interface CaseFileStore {
 
     /** Those on every case about somebody. */
     fun about(playerUuid: UUID): List<CaseFile>
+
+    /** Those that somebody added, on any case. */
+    fun addedBy(author: Actor): List<CaseFile>
 
     /** Which of these there are. */
     fun known(ids: Collection<UUID>): Set<UUID>
@@ -481,6 +520,9 @@ interface CaseStore {
 
     fun comments(caseId: UUID): List<CaseComment>
 
+    /** Those on cases about the player. */
+    fun commentsAbout(playerUuid: UUID): List<CaseComment>
+
     /** Those that somebody wrote, on any case. */
     fun commentsBy(author: Actor): List<CaseComment>
 
@@ -491,7 +533,10 @@ interface CaseStore {
 
     fun chat(caseId: UUID): List<ChatLine>
 
-    /** What somebody wrote, or read in private, as far as any case holds it. */
+    /**
+     * What somebody wrote, or read in private, as far as any case holds it. Of a case about them it leaves out whom they
+     * wrote with in private, since only whoever reported them comes into question.
+     */
     fun chatOf(playerUuid: UUID): List<ChatLine>
 
     /**
@@ -593,28 +638,35 @@ interface AuditLogStore {
         limit: Int,
     ): List<AuditEntry>
 
-    /**
-     * Every entry a user or player [identifier] caused, was the target of or is mentioned in, also by one of their
-     * [names], newest first (D-0049, D-0330).
-     */
-    fun about(
-        identifier: String,
-        names: Set<String> = emptySet(),
-    ): List<AuditEntry>
+    /** Every entry a user or player caused, was the target of or is mentioned in, newest first (D-0049, D-0330). */
+    fun about(person: Person): List<AuditEntry>
 }
 
-/** Records that outlive an erasure: audit entries, job and template authors (D-0049). */
+/** Records that outlive an erasure: audit entries, job and template authors, what moderators wrote (D-0049). */
 interface PseudonymStore {
-    /**
-     * Replaces the user or player [identifier] with [pseudonym], and their [names] in what audit entries hold (D-0330);
-     * returns how many records changed.
-     */
+    /** Replaces a user or player with [pseudonym], also in what audit entries and people say (D-0330); returns how often. */
     fun pseudonymise(
-        identifier: String,
+        person: Person,
         pseudonym: String,
-        names: Set<String> = emptySet(),
     ): Int
+
+    /** Takes the name off what somebody decided and wrote, which keeps their id; nobody works on their cases any more. */
+    fun forgetName(actor: Actor)
+
+    /** Where people's own words name a user or player, the oldest first, but for private messages. */
+    fun mentions(person: Person): List<Mention>
 }
+
+/** What somebody wrote about somebody else, or named them in. */
+data class Mention(
+    /** Of what holds it. */
+    val id: UUID,
+    val place: MentionPlace,
+    val text: String,
+    val writtenAt: Instant,
+)
+
+enum class MentionPlace { PUNISHMENT, NOTE, CASE_COMMENT, CASE_FILE, CASE_CHAT }
 
 interface ScalingLogStore {
     fun append(entry: ScalingLogEntry)
@@ -715,6 +767,9 @@ interface WebUserStore {
 
     /** Holds the user's row until the caller's transaction ends, so changes to their sign-in factors take turns. */
     fun lockForUpdate(id: UUID)
+
+    /** What they and their email were called before, the newest first; [update] keeps them. */
+    fun formerNames(id: UUID): List<FormerName>
 
     /**
      * Replaces the user if it still has [expectedVersion], else throws [StaleUpdateException]. Throws

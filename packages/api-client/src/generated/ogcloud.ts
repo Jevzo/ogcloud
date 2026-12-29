@@ -90,6 +90,7 @@ import type {
   ScalingEvent,
   SearchFindParams,
   SearchResult,
+  SecondAccountView,
   ServerEvent,
   ServerListParams,
   ServerView,
@@ -4588,6 +4589,43 @@ export const getPlayerGetUrl = (uuid: string,) => {
 export const playerGet = async (uuid: string, options?: Parameters<typeof request>[1]): Promise<playerGetResponse> => {
 
   return request<playerGetResponse>(getPlayerGetUrl(uuid),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type secondAccountListResponse200 = {
+  data: SecondAccountView[]
+  status: 200
+}
+
+export type secondAccountListResponseSuccess = (secondAccountListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type secondAccountListResponse = (secondAccountListResponseSuccess)
+
+export const getSecondAccountListUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/second-accounts`
+}
+
+/**
+ * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself. Left out are addresses nobody joined from lately and those of more accounts than the network's limit, 30 days and 20 unless set otherwise; nobody is listed where second accounts are switched off.
+ * @summary List who joined from the same address as a player
+ */
+export const secondAccountList = async (uuid: string, options?: Parameters<typeof request>[1]): Promise<secondAccountListResponse> => {
+
+  return request<secondAccountListResponse>(getSecondAccountListUrl(uuid),
   {
     ...options,
     method: 'GET'

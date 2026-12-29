@@ -1,6 +1,7 @@
 package deploytest
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strconv"
@@ -9,6 +10,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 	"k8s.io/apimachinery/pkg/api/resource"
+
+	"github.com/jevzo/ogcloud/data-plane/bootstrap"
 )
 
 // workloads are the pods the release runs itself, subcharts included.
@@ -428,6 +431,7 @@ func TestOnK3sTheMinecraftServiceKeepsPlayersAddresses(t *testing.T) {
 	if got := loadBalancerEnv(t, render(t, minikubeValues, k3sValues, k3dValues))["OGCLOUD_LB_MAX_OPEN_PER_IP"]; got == "" {
 		t.Error("the bots of a k3d cluster share one player's limits")
 	}
+	render(t, minikubeValues, k3sValues, k3dValues, "../../deploy/k3s/bots.yaml")
 }
 
 // A load run admits only its own host to the Minecraft port (D-0175); by default the Service admits everyone.
@@ -527,6 +531,40 @@ func TestTheModerationLimitsReachTheServices(t *testing.T) {
 	}
 	if away := get(controllerSettings(t, objects), "ogcloud", "controller", "cases", "holder-away-after"); away != "1h" {
 		t.Errorf("holder-away-after = %v", away)
+	}
+}
+
+// Without second accounts nothing is made to fingerprint addresses with, and what is there goes at the next cleanup.
+func TestSecondAccountsCanBeSwitchedOff(t *testing.T) {
+	const key = "CONTROLLER_ADDRESS_KEY"
+	for _, on := range []bool{true, false} {
+		objects := render(t, minikubeValues, valuesFile(t, fmt.Sprintf(
+			"moderation: {secondAccounts: {enabled: %t, maxAccounts: 5}}\nretention: {addressFingerprints: 7d}\n", on)))
+
+		made := slices.ContainsFunc(bootstrapConfig(t, objects).Infisical.Secrets, func(secret bootstrap.GeneratedSecret) bool {
+			return secret.Name == key
+		})
+		if made != on {
+			t.Errorf("enabled %t: %s is generated: %t", on, key, made)
+		}
+		controller := controllerSettings(t, objects)
+		want, from := "0s", ""
+		if on {
+			want, from = "7d", syncedFrom(key)
+		}
+		if synced := syncedInto(t, objects, "ogcloud-controller-config")["ogcloud.controller.addresses.key"]; synced != from {
+			t.Errorf("enabled %t: the controller gets its key from %q, want %q", on, synced, from)
+		}
+		if kept := get(controller, "ogcloud", "controller", "cleanup", "retention", "ages", "address"); kept != want {
+			t.Errorf("enabled %t: fingerprints are kept for %v, want %s", on, kept, want)
+		}
+		for service, settings := range map[string]map[string]any{
+			"controller": controller, "api": serviceSettings(t, objects, "ogcloud-api"),
+		} {
+			if most := get(settings, "ogcloud", "second-accounts", "max-accounts"); most != 5 {
+				t.Errorf("the %s's max-accounts = %v", service, most)
+			}
+		}
 	}
 }
 

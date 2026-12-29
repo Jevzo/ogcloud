@@ -15,6 +15,7 @@ import io.ogwars.cloud.contracts.node.v1.GetPunishmentsResponse
 import io.ogwars.cloud.contracts.node.v1.PlayerNote
 import io.ogwars.cloud.contracts.node.v1.PunishmentStep
 import io.ogwars.cloud.contracts.node.v1.PunishmentTemplate
+import io.ogwars.cloud.contracts.node.v1.SecondAccount
 import io.ogwars.cloud.contracts.toProtoDuration
 import io.ogwars.cloud.contracts.toTimestamp
 import io.ogwars.cloud.node.client.SessionListener
@@ -209,6 +210,15 @@ class ModerationCommandsTest {
                 .addNotes(note.setModerator("Rita"))
                 .build()
 
+        val same = SecondAccount.newBuilder().setPlayerName("Nova").setJoinedAt(now.toTimestamp())
+        queries.punishments["Kim"] =
+            GetPunishmentsResponse
+                .newBuilder()
+                .setPlayerName("Kim")
+                .addSecondAccounts(same)
+                .addSecondAccounts(same.setPlayerName("Lee").setBan(punishment(PUNISHMENT_KIND_BAN, now, day)))
+                .build()
+
         val case = CaseInfo.newBuilder().addAllReasons(listOf("Spam", "Insults")).setReports(3)
         case.setOpenedAt(now.toTimestamp())
         queries.punishments["Rita"] =
@@ -228,6 +238,7 @@ class ModerationCommandsTest {
         run("history Steve")
         run("history Alex")
         run("history Rita")
+        run("history Kim")
         run("history Nobody")
 
         moderator.replies shouldContainExactly
@@ -245,6 +256,10 @@ class ModerationCommandsTest {
                 "- #13 28.12.2026 18:00 Spam, Insults (3 reports) (nobody works on it)",
                 "- #12 28.12.2026 18:00 Spam, Insults (3 reports) (Alex works on it)",
                 "- #11 28.12.2026 18:00 Spam, Insults (nothing found)",
+                "Kim was never punished.",
+                "From the same address:",
+                "- Nova, last there 28.12.2026 18:00",
+                "- Lee, banned (1 day): Spam",
                 "Nobody called 'Nobody' was ever here.",
             )
     }

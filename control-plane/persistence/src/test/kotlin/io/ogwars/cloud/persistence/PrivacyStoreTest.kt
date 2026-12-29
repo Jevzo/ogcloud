@@ -8,6 +8,7 @@ import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.job.Job
 import io.ogwars.cloud.domain.job.JobState
 import io.ogwars.cloud.domain.permission.PlayerRank
+import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.JobStore
@@ -47,7 +48,7 @@ class PrivacyStoreTest(
         val unrelated = entry(UUID(0x0192d2c1_0000_7000L, 3), Actor(ActorType.CLIENT, person), "lobby")
         listOf(caused, about, unrelated).forEach(audit::append)
 
-        audit.about(person).map { it.id } shouldContainExactly listOf(about.id, caused.id)
+        audit.about(Person(person)).map { it.id } shouldContainExactly listOf(about.id, caused.id)
     }
 
     @Test
@@ -68,7 +69,7 @@ class PrivacyStoreTest(
             ),
         )
 
-        val changed = pseudonyms.pseudonymise(person, "erased-1")
+        val changed = pseudonyms.pseudonymise(Person(person), "erased-1")
 
         changed shouldBe 4
         for (table in listOf("audit_log", "jobs", "template_versions")) {
@@ -80,7 +81,7 @@ class PrivacyStoreTest(
                 .single() shouldBe
                 0
         }
-        audit.about("erased-1").single().actor shouldBe Actor(ActorType.USER, "erased-1")
+        audit.about(Person("erased-1")).single().actor shouldBe Actor(ActorType.USER, "erased-1")
     }
 
     @Test
@@ -90,10 +91,10 @@ class PrivacyStoreTest(
         val other = entry(UUID(0x0192d2c1_0000_7000L, 7), Actor.system("test"), "", "op Nova_70")
         listOf(command, linked, other).forEach(audit::append)
 
-        audit.about(person, setOf("nova_7")).map { it.id } shouldContainExactly listOf(linked.id, command.id)
-        pseudonyms.pseudonymise(person, "erased-2", setOf("nova_7")) shouldBe 2
+        audit.about(Person(person, setOf("nova_7"))).map { it.id } shouldContainExactly listOf(linked.id, command.id)
+        pseudonyms.pseudonymise(Person(person, setOf("nova_7")), "erased-2") shouldBe 2
 
-        audit.about(person, setOf("nova_7")) shouldBe emptyList()
+        audit.about(Person(person, setOf("nova_7"))) shouldBe emptyList()
         val held =
             audit
                 .list(

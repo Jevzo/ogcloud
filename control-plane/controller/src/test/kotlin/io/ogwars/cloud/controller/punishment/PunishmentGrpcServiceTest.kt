@@ -2,12 +2,14 @@ package io.ogwars.cloud.controller.punishment
 
 import io.ogwars.cloud.contracts.internal.v1.GetPunishmentsRequest
 import io.ogwars.cloud.contracts.internal.v1.GetPunishmentsResponse
+import io.ogwars.cloud.contracts.node.v1.SecondAccount
 import io.ogwars.cloud.contracts.toTimestamp
 import io.ogwars.cloud.controller.lifecycle.MutableClock
 import io.ogwars.cloud.controller.readmodel.InMemoryPlayerStore
 import io.ogwars.cloud.domain.moderation.Case
 import io.ogwars.cloud.domain.moderation.CaseFilter
 import io.ogwars.cloud.domain.moderation.PlayerNote
+import io.ogwars.cloud.domain.moderation.SecondAccounts
 import io.ogwars.cloud.domain.moderation.TeamText
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.punishment.MODERATOR
@@ -15,8 +17,10 @@ import io.ogwars.cloud.domain.punishment.Moderator
 import io.ogwars.cloud.domain.punishment.PunishmentKind
 import io.ogwars.cloud.domain.punishment.Sentence
 import io.ogwars.cloud.domain.server.T0
+import io.ogwars.cloud.domain.store.AddressStore
 import io.ogwars.cloud.domain.store.CaseStore
 import io.ogwars.cloud.domain.store.PlayerNoteStore
+import io.ogwars.cloud.domain.store.Sharing
 import io.ogwars.cloud.livestate.toProto
 import io.grpc.Status
 import io.grpc.stub.StreamObserver
@@ -34,7 +38,16 @@ class PunishmentGrpcServiceTest {
     private val punishments = InMemoryPunishmentStore(players)
     private val notes = mockk<PlayerNoteStore>()
     private val cases = mockk<CaseStore>()
-    private val service = PunishmentGrpcService(players, punishments, notes, cases, MutableClock(T0))
+    private val addresses = mockk<AddressStore>()
+    private val service =
+        PunishmentGrpcService(
+            players,
+            punishments,
+            notes,
+            cases,
+            SecondAccounts(addresses, punishments, maxAccounts = 20),
+            MutableClock(T0),
+        )
     private val response = mockk<StreamObserver<GetPunishmentsResponse>>(relaxed = true)
 
     @Test
@@ -54,6 +67,15 @@ class PunishmentGrpcServiceTest {
         val case = case(rita)
         every { cases.list(CaseFilter(playerUuid = rita, notAbout = asking), null, 5) } returns listOf(case)
 
+        val banned = UUID.randomUUID()
+        players.recordSeen(banned, "Nova", T0, PlayerRank(banned, "default", null))
+        val ban =
+            punishments.add(UUID.randomUUID(), banned, MODERATOR, T0, null) {
+                Sentence(PunishmentKind.BAN, "Cheating", null)
+            }
+        every { addresses.sharing(rita, 20) } returns
+            listOf(Sharing(banned, "Nova", T0), Sharing(UUID.randomUUID(), "Alex", T0))
+
         service.getPunishments(of("rITA", asking), response)
 
         val answer = slot<GetPunishmentsResponse>()
@@ -62,6 +84,15 @@ class PunishmentGrpcServiceTest {
         answer.captured.result.punishmentsList
             .map { it.reason } shouldBe (25 downTo 6).map { "Rude $it" }
         answer.captured.result.casesList shouldBe listOf(case.toProto())
+        answer.captured.result.secondAccountsList shouldBe
+            listOf(
+                SecondAccount
+                    .newBuilder()
+                    .setPlayerName("Nova")
+                    .setJoinedAt(T0.toTimestamp())
+                    .setBan(ban.toProto())
+                    .build(),
+            )
         // The end of a long one is read in the dashboard.
         answer.captured.result.notesList shouldBe
             listOf("Says sorry", "x".repeat(200) + "\u2026").map {
@@ -71,6 +102,30 @@ class PunishmentGrpcServiceTest {
                     .setWrittenAt(T0.toTimestamp())
                     .build()
             }
+    }
+
+    @Test
+    fun `of many second accounts the banned ones come first`() {
+        val rita = UUID.randomUUID()
+        val accounts = List(7) { UUID.randomUUID() }
+        listOf(rita, accounts.last()).forEach { banned ->
+            players.recordSeen(banned, "p$banned".take(16), T0, PlayerRank(banned, "default", null))
+            punishments.add(UUID.randomUUID(), banned, MODERATOR, T0, null) {
+                Sentence(PunishmentKind.BAN, "Cheating", null)
+            }
+        }
+        players.recordSeen(rita, "Rita", T0, PlayerRank(rita, "default", null))
+        every { addresses.sharing(rita, 20) } returns accounts.mapIndexed { i, uuid -> Sharing(uuid, "Alt$i", T0) }
+        every { notes.list(rita, any()) } returns emptyList()
+        every { cases.list(any(), null, any()) } returns emptyList()
+
+        service.getPunishments(of("Rita"), response)
+
+        val answer = slot<GetPunishmentsResponse>()
+        verify { response.onNext(capture(answer)) }
+        answer.captured.result.secondAccountsList
+            .map { it.playerName } shouldBe
+            listOf("Alt6", "Alt0", "Alt1", "Alt2", "Alt3")
     }
 
     @Test

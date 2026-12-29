@@ -7,6 +7,7 @@ import io.ogwars.cloud.apitest.TestPlayers
 import io.ogwars.cloud.apitest.TestUsers
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.moderation.CaseFile
+import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.CaseStore
 import io.ogwars.cloud.domain.store.NewReport
@@ -71,7 +72,7 @@ class CaseFilesTest(
         file["name"] shouldBe "Fly hack ü.png"
         details["files"] shouldBe listOf(file)
         details["fileLimits"] shouldBe mapOf("maxSizeBytes" to 1024, "maxFiles" to 2)
-        audit.about(case.toString()).map { it.action to it.metadata } shouldContainExactly
+        audit.about(Person(case.toString())).map { it.action to it.metadata } shouldContainExactly
             listOf("POST $CASES_PATH/{id}/files" to mapOf("file" to file["id"]))
 
         val viewer = testUsers.token(testUsers.create(BuiltInRole.VIEWER.id))

@@ -36,7 +36,7 @@ func TestTheBootstrapConfigPassesBootstrapsOwnValidation(t *testing.T) {
 	}
 }
 
-var infisicalKey = regexp.MustCompile(`\{\{ \.([A-Z0-9_]+)\.Value \}\}`)
+var infisicalKey = regexp.MustCompile(`\{\{ (?:with )?\.([A-Z0-9_]+)(?:\.Value)? \}\}`)
 
 func TestEverySyncedSecretKeyIsOneBootstrapGenerates(t *testing.T) {
 	for _, values := range valueSets(t) {
@@ -72,7 +72,11 @@ func syncedKeysAreGenerated(t *testing.T, objects rendered) {
 		for _, target := range targets {
 			data, _ := get(target, "template", "data").(map[string]any)
 			for key, value := range data {
-				for _, match := range infisicalKey.FindAllStringSubmatch(value.(string), -1) {
+				matches := infisicalKey.FindAllStringSubmatch(value.(string), -1)
+				if len(matches) == 0 && strings.Contains(value.(string), "{{") {
+					t.Errorf("%s key %s reads nothing this test knows: %s", sync.name(), key, value)
+				}
+				for _, match := range matches {
 					if !slices.Contains(generated[project], match[1]) {
 						t.Errorf("%s key %s reads %s, which bootstrap neither generates nor seeds in project %s", sync.name(), key, match[1], project)
 					}
@@ -81,6 +85,28 @@ func syncedKeysAreGenerated(t *testing.T, objects rendered) {
 		}
 	}
 }
+
+// syncedInto gives the target Secret's keys with the templates the Secrets Operator fills them from.
+func syncedInto(t *testing.T, objects rendered, secret string) map[string]string {
+	t.Helper()
+	synced := map[string]string{}
+	for _, sync := range objects.all("InfisicalStaticSecret") {
+		targets, _ := get(sync, "spec", "targets").([]any)
+		for _, target := range targets {
+			if str(target, "name") != secret {
+				continue
+			}
+			data, _ := get(target, "template", "data").(map[string]any)
+			for key, value := range data {
+				synced[key], _ = value.(string)
+			}
+		}
+	}
+	return synced
+}
+
+// syncedFrom is how a Secret's key takes a secret of Infisical, and stays empty while there is none.
+func syncedFrom(name string) string { return "{{ with ." + name + " }}{{ .Value }}{{ end }}" }
 
 // The first key of each list is in use and every one is generated, synced and mounted, so a key can be replaced in three
 // upgrades (D-0330). k1 keeps the name it had before there were others.
@@ -93,26 +119,14 @@ func TestTheAPIsKeysRotateThroughTheValues(t *testing.T) {
 			t.Errorf("the API's settings lack %q:\n%s", active, settings)
 		}
 	}
-	synced := map[string]string{}
-	for _, sync := range objects.all("InfisicalStaticSecret") {
-		targets, _ := get(sync, "spec", "targets").([]any)
-		for _, target := range targets {
-			data, _ := get(target, "template", "data").(map[string]any)
-			for key, value := range data {
-				name := str(target, "name") + " " + key
-				if strings.HasPrefix(name, "ogcloud-api-signing ") || strings.Contains(name, "ogcloud.auth.totp.keys.") {
-					synced[name], _ = value.(string)
-				}
-			}
-		}
+	signing := map[string]string{"k1.pem": syncedFrom("API_SIGNING_KEY"), "k2.pem": syncedFrom("API_SIGNING_KEY_K2")}
+	if synced := syncedInto(t, objects, "ogcloud-api-signing"); !maps.Equal(synced, signing) {
+		t.Errorf("the API's signing keys come from %v, want %v", synced, signing)
 	}
-	want := map[string]string{
-		"ogcloud-api-signing k1.pem":                   "{{ .API_SIGNING_KEY.Value }}",
-		"ogcloud-api-signing k2.pem":                   "{{ .API_SIGNING_KEY_K2.Value }}",
-		"ogcloud-api-config ogcloud.auth.totp.keys.k3": "{{ .API_TOTP_KEY_K3.Value }}",
-	}
-	if !maps.Equal(synced, want) {
-		t.Errorf("the API's keys come from %v, want %v", synced, want)
+	totp := syncedInto(t, objects, "ogcloud-api-config")
+	maps.DeleteFunc(totp, func(key, _ string) bool { return !strings.HasPrefix(key, "ogcloud.auth.totp.keys.") })
+	if want := map[string]string{"ogcloud.auth.totp.keys.k3": syncedFrom("API_TOTP_KEY_K3")}; !maps.Equal(totp, want) {
+		t.Errorf("the API's authenticator keys come from %v, want %v", totp, want)
 	}
 }
 

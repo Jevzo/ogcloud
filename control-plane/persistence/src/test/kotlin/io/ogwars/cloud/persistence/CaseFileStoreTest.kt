@@ -5,6 +5,7 @@ import io.ogwars.cloud.domain.audit.ActorType
 import io.ogwars.cloud.domain.moderation.CaseFile
 import io.ogwars.cloud.domain.moderation.CaseFileType
 import io.ogwars.cloud.domain.permission.PlayerRank
+import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.punishment.Moderator
 import io.ogwars.cloud.domain.store.CaseFileStore
 import io.ogwars.cloud.domain.store.CaseStore
@@ -48,6 +49,8 @@ class CaseFileStoreTest(
         files.list(first.caseId) shouldContainExactly listOf(first, second)
         files.about(steve) shouldContainExactly listOf(first, second)
         files.about(rita).shouldBeEmpty()
+        files.addedBy(alex.actor) shouldContainExactly listOf(first, second)
+        files.addedBy(Actor(ActorType.PLAYER, alexId)).shouldBeEmpty()
         files.known(listOf(second.id, UUID.randomUUID())) shouldBe setOf(second.id)
         files.known(emptyList()) shouldBe emptySet()
         files.delete(first.id) shouldBe true
@@ -71,8 +74,8 @@ class CaseFileStoreTest(
         add(caseAbout(steve))
 
         players.delete(steve)
-        pseudonyms.pseudonymise(steve.toString(), "erased-1", setOf("Steve"))
-        pseudonyms.pseudonymise(alexId, "erased-2", setOf("Alex"))
+        pseudonyms.pseudonymise(Person(steve.toString(), setOf("Steve")), "erased-1")
+        pseudonyms.pseudonymise(Person(alexId, setOf("Alex")), "erased-2")
 
         files.about(steve).shouldBeEmpty()
         files.list(about.caseId).map { it.name to it.addedBy } shouldContainExactly

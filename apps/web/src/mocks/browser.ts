@@ -38,6 +38,7 @@ import {
   getRoleListMockHandler,
   getRolePermissionsMockHandler,
   getRuntimeListMockHandler,
+  getSecondAccountListMockHandler,
   getServerGetMockHandler,
   getServerListMockHandler,
   getSetupStatusMockHandler,
@@ -93,6 +94,7 @@ import {
   punishments,
   punishmentsBy,
   punishmentTemplates,
+  secondAccountsOf,
   templateById,
 } from "./moderation.ts";
 import { modrinthHandlers } from "./modrinth.ts";
@@ -204,6 +206,9 @@ export async function startMocks(): Promise<void> {
       choicesFor(String(params.uuid), punishmentTemplates, punishments),
     ),
     getModerationSettingGetMockHandler(moderationSettings),
+    getSecondAccountListMockHandler(({ params }) =>
+      secondAccountsOf(String(params.uuid), punishments),
+    ),
     getNoteListMockHandler(({ params }) =>
       playerNotes.filter(({ playerUuid }) => playerUuid === params.uuid),
     ),

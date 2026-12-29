@@ -14,6 +14,7 @@ import io.ogwars.cloud.domain.audit.ActorType
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.permission.PlayerRank
+import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.GroupStore
@@ -93,7 +94,7 @@ class InGameAdminChangesTest(
                 expiresAt.shouldBeBetween(sent.plus(Duration.ofHours(1)), Instant.now().plus(Duration.ofHours(1)))
                 players.find(forever)?.rank?.expiresAt shouldBe null
                 // Audited right after each change, so wait for the entries too.
-                val changes = audit.about(admin.toString())
+                val changes = audit.about(Person(admin.toString()))
                 changes.map { it.action } shouldContainExactlyInAnyOrder
                     listOf(
                         "PUT $GROUPS_PATH/{id}/maintenance",

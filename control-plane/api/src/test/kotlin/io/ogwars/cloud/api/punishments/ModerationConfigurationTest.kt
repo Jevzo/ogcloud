@@ -5,6 +5,7 @@ import io.ogwars.cloud.apitest.KafkaProbe
 import io.ogwars.cloud.apitest.OAuthHttp
 import io.ogwars.cloud.apitest.TestUsers
 import io.ogwars.cloud.contracts.events.v1.ConfigChanged
+import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.BuiltInRole
@@ -54,7 +55,7 @@ class ModerationConfigurationTest(
         probe.received(KafkaTopics.CONFIG_CHANGED) {
             ConfigChanged.parseFrom(it).punishmentTemplate.let { t -> t.id == id && t.deleted }
         } shouldBe true
-        val entries = audit.about(id.toString()).map { it.metadata }
+        val entries = audit.about(Person(id.toString())).map { it.metadata }
         entries.map { it["name"] }.count { it == name } shouldBe 2
         entries.single { "steps" in it }["steps"] shouldBe "1h, never ends → 1m"
     }

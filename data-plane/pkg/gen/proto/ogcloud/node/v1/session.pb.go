@@ -2220,9 +2220,11 @@ func (x *DeliveryResult) GetMessage() string {
 }
 
 type ResolveLoginRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PlayerUuid    string                 `protobuf:"bytes,1,opt,name=player_uuid,json=playerUuid,proto3" json:"player_uuid,omitempty"`
-	PlayerName    string                 `protobuf:"bytes,2,opt,name=player_name,json=playerName,proto3" json:"player_name,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	PlayerUuid string                 `protobuf:"bytes,1,opt,name=player_uuid,json=playerUuid,proto3" json:"player_uuid,omitempty"`
+	PlayerName string                 `protobuf:"bytes,2,opt,name=player_name,json=playerName,proto3" json:"player_name,omitempty"`
+	// The address the player joins from, 4 or 16 bytes, of which only a fingerprint is stored (D-0365).
+	ClientAddress []byte `protobuf:"bytes,5,opt,name=client_address,json=clientAddress,proto3" json:"client_address,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2269,6 +2271,13 @@ func (x *ResolveLoginRequest) GetPlayerName() string {
 		return x.PlayerName
 	}
 	return ""
+}
+
+func (x *ResolveLoginRequest) GetClientAddress() []byte {
+	if x != nil {
+		return x.ClientAddress
+	}
+	return nil
 }
 
 type ResolveLoginResponse struct {
@@ -2493,12 +2502,13 @@ const file_ogcloud_node_v1_session_proto_rawDesc = "" +
 	"\vdelivery_id\x18\x01 \x01(\tR\n" +
 	"deliveryId\x12\x18\n" +
 	"\asuccess\x18\x02 \x01(\bR\asuccess\x12\x18\n" +
-	"\amessage\x18\x03 \x01(\tR\amessage\"}\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\"\xa4\x01\n" +
 	"\x13ResolveLoginRequest\x12\x1f\n" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
 	"playerUuid\x12\x1f\n" +
 	"\vplayer_name\x18\x02 \x01(\tR\n" +
-	"playerNameJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05R\bprotocolR\x0eremote_address\"\xbe\x01\n" +
+	"playerName\x12%\n" +
+	"\x0eclient_address\x18\x05 \x01(\fR\rclientAddressJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05R\bprotocolR\x0eremote_address\"\xbe\x01\n" +
 	"\x14ResolveLoginResponse\x12\x18\n" +
 	"\aallowed\x18\x01 \x01(\bR\aallowed\x12!\n" +
 	"\fkick_message\x18\x02 \x01(\tR\vkickMessage\x128\n" +

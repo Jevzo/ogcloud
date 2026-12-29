@@ -2,6 +2,9 @@ package io.ogwars.cloud.persistence
 
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.privacy.Mentions
+import io.ogwars.cloud.domain.privacy.Person
+import io.ogwars.cloud.domain.store.Mention
+import io.ogwars.cloud.domain.store.MentionPlace
 import io.ogwars.cloud.domain.store.PseudonymStore
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
@@ -11,20 +14,32 @@ internal const val HOLDS_A_TERM =
     "exists (select 1 from jsonb_each_text(metadata) held, unnest(array[:terms]::text[]) term " +
         "where position(lower(term) in lower(held.value)) > 0)"
 
-/** Where moderators write in their own words, which may name anybody. */
+/** Where people write in their own words, which may name anybody. */
 private enum class Writing(
+    val place: MentionPlace,
     val table: String,
     val column: String,
+    val writtenAt: String,
     /** Which rows hold words of their own. */
     val own: String = "true",
-    val fileNames: Boolean = false,
+    /** Which of those anybody may read whom they name. */
+    val shown: String = "true",
+    val byPlayers: Boolean = false,
 ) {
     // The others carry a template's name, which is nobody's.
-    PUNISHMENTS("punishments", "reason", own = "step is null"),
-    NOTES("player_notes", "text"),
-    COMMENTS("case_comments", "text"),
-    FILE_NAMES("case_files", "name", fileNames = true),
-    CHAT("case_chat", "text"),
+    PUNISHMENTS(MentionPlace.PUNISHMENT, "punishments", "reason", "issued_at", own = "step is null"),
+    NOTES(MentionPlace.NOTE, "player_notes", "text", "written_at"),
+    COMMENTS(MentionPlace.CASE_COMMENT, "case_comments", "text", "written_at"),
+    FILE_NAMES(MentionPlace.CASE_FILE, "case_files", "name", "added_at"),
+    CHAT(MentionPlace.CASE_CHAT, "case_chat", "text", "said_at", shown = "not private", byPlayers = true),
+    ;
+
+    fun mentionsOf(person: Person) =
+        if (this == FILE_NAMES) Mentions(person, Mentions.FILE_NAME_LETTERS) else Mentions(person)
+
+    companion object {
+        fun about(person: Person) = entries.filter { person.plays || !it.byPlayers }
+    }
 }
 
 /**
@@ -35,18 +50,19 @@ class JdbcPseudonymStore(
     private val jdbc: JdbcClient,
     private val json: JsonCodec,
 ) : PseudonymStore {
+    override fun mentions(person: Person): List<Mention> =
+        Writing.about(person).flatMap { mentionsIn(it, person, it.shown) }.sortedBy(Mention::writtenAt)
+
     override fun pseudonymise(
-        identifier: String,
+        person: Person,
         pseudonym: String,
-        names: Set<String>,
     ): Int {
+        val identifier = person.identifier
         val actors =
             Actor.PERSON_TYPES.associate {
                 "${it.name.lowercase()}:$identifier" to
                     "${it.name.lowercase()}:$pseudonym"
             }
-        val person = Mentions(identifier, names)
-        val inFileNames = Mentions(identifier, names, Mentions.FILE_NAME_LETTERS)
         var changed =
             update(
                 "update audit_log set actor_id = :pseudonym where actor_type in ($PERSONS) and actor_id = :id",
@@ -55,7 +71,7 @@ class JdbcPseudonymStore(
             ) +
                 update("update audit_log set target_id = :pseudonym where target_id = :id", identifier, pseudonym) +
                 replaceMentions(person, pseudonym) +
-                Writing.entries.sumOf { replaceIn(it, if (it.fileNames) inFileNames else person, pseudonym) }
+                Writing.about(person).sumOf { replaceIn(it, person, pseudonym) }
         actors.forEach { (actor, replacement) ->
             changed += update("update jobs set created_by = :pseudonym where created_by = :id", actor, replacement)
             changed +=
@@ -64,16 +80,14 @@ class JdbcPseudonymStore(
                     actor,
                     replacement,
                 )
-            changed +=
-                moderator("punishments", "issued_by", actor, replacement) +
-                moderator("punishments", "lifted_by", actor, replacement) +
-                moderator("player_notes", "written_by", actor, replacement) +
-                moderator("case_comments", "written_by", actor, replacement) +
-                moderator("case_files", "added_by", actor, replacement) +
-                freeCases(actor, identifier) +
-                moderator("cases", "closed_by", actor, replacement)
+            changed += freeCases(actor, identifier) + SIGNATURES.sumOf { sign(it, actor, replacement) }
         }
         return changed
+    }
+
+    override fun forgetName(actor: Actor) {
+        freeCases(actor.toString(), actor.id)
+        SIGNATURES.forEach { sign(it, actor.toString(), actor.toString()) }
     }
 
     /** Nobody works on a case any more once they are erased. */
@@ -91,60 +105,76 @@ class JdbcPseudonymStore(
         .param("id", identifier)
         .update()
 
-    /** Beside whom a [table] names in [column] stands what they were called. */
-    private fun moderator(
-        table: String,
-        column: String,
+    /** What they were called goes in any case. */
+    private fun sign(
+        signature: Pair<String, String>,
         actor: String,
         replacement: String,
-    ) = update(
-        "update $table set $column = :pseudonym, ${column}_name = null where $column = :id",
-        actor,
-        replacement,
-    )
+    ): Int {
+        val (table, column) = signature
+        return update(
+            "update $table set $column = :pseudonym, ${column}_name = null where $column = :id",
+            actor,
+            replacement,
+        )
+    }
 
     private fun replaceMentions(
-        person: Mentions,
+        person: Person,
         pseudonym: String,
-    ): Int =
-        jdbc
-            .sql("select id, metadata from audit_log where $HOLDS_A_TERM")
-            .param("terms", person.terms)
-            .query { rs, _ -> rs.uuid("id") to json.readStringMap(rs.getString("metadata")) }
-            .list()
-            .filter { (_, held) -> person.areIn(held) }
-            .sumOf { (id, held) ->
+    ): Int {
+        val mentions = Mentions(person)
+        return jdbc
+            .sql("select id, occurred_at, metadata from audit_log where $HOLDS_A_TERM")
+            .param("terms", mentions.terms)
+            .query { rs, _ ->
+                Triple(rs.uuid("id"), rs.instant("occurred_at"), json.readStringMap(rs.getString("metadata")))
+            }.list()
+            .filter { (_, at, held) -> mentions.areIn(held, at) }
+            .sumOf { (id, at, held) ->
                 jdbc
                     .sql("update audit_log set metadata = cast(:metadata as jsonb) where id = :id")
                     .param("id", id)
-                    .param("metadata", json.write(person.replaceIn(held, pseudonym)))
+                    .param("metadata", json.write(mentions.replaceIn(held, at, pseudonym)))
                     .update()
             }
+    }
 
     /** What moderators wrote themselves stays with other players, so it must not name this one. */
     private fun replaceIn(
         writing: Writing,
-        person: Mentions,
+        person: Person,
         pseudonym: String,
-    ): Int =
-        jdbc
+    ): Int {
+        val mentions = writing.mentionsOf(person)
+        return mentionsIn(writing, person).sumOf { (id, _, text, at) ->
+            jdbc
+                .sql("update ${writing.table} set ${writing.column} = :written where id = :id")
+                .param("id", id)
+                .param("written", mentions.replaceIn(mapOf(REASON to text), at, pseudonym).getValue(REASON))
+                .update()
+        }
+    }
+
+    private fun mentionsIn(
+        writing: Writing,
+        person: Person,
+        which: String = "true",
+    ): List<Mention> {
+        val mentions = writing.mentionsOf(person)
+        return jdbc
             .sql(
                 """
-                select id, ${writing.column} as written from ${writing.table}
-                where ${writing.own} and exists (select 1 from unnest(array[:terms]::text[]) term
+                select distinct id, ${writing.column} as written, ${writing.writtenAt} as written_at from ${writing.table}
+                where ${writing.own} and $which and exists (select 1 from unnest(array[:terms]::text[]) term
                     where position(lower(term) in lower(${writing.column})) > 0)
                 """.trimIndent(),
-            ).param("terms", person.terms)
-            .query { rs, _ -> rs.uuid("id") to mapOf(REASON to rs.getString("written")) }
-            .list()
-            .filter { (_, held) -> person.areIn(held) }
-            .sumOf { (id, held) ->
-                jdbc
-                    .sql("update ${writing.table} set ${writing.column} = :written where id = :id")
-                    .param("id", id)
-                    .param("written", person.replaceIn(held, pseudonym).getValue(REASON))
-                    .update()
-            }
+            ).param("terms", mentions.terms)
+            .query { rs, _ ->
+                Mention(rs.uuid("id"), writing.place, rs.getString("written"), rs.instant("written_at"))
+            }.list()
+            .filter { mentions.areIn(mapOf(REASON to it.text), it.writtenAt) }
+    }
 
     private fun update(
         sql: String,
@@ -156,6 +186,17 @@ class JdbcPseudonymStore(
         .param("pseudonym", pseudonym)
         .update()
 }
+
+/** The tables and columns that say which moderator it was, beside each what they were called. */
+private val SIGNATURES =
+    listOf(
+        "punishments" to "issued_by",
+        "punishments" to "lifted_by",
+        "player_notes" to "written_by",
+        "case_comments" to "written_by",
+        "case_files" to "added_by",
+        "cases" to "closed_by",
+    )
 
 /** As audit entries call it, among what people write themselves. */
 private const val REASON = "reason"

@@ -30,7 +30,7 @@ class JdbcRetentionStore(
     ): Int {
         val (table, column) = target(kind)
         return jdbc
-            .sql("delete from $table where id in (select id from $table where $column < :cutoff limit :limit)")
+            .sql("delete from $table where ctid in (select ctid from $table where $column < :cutoff limit :limit)")
             .param("cutoff", cutoff.toTimestamp())
             .param("limit", limit)
             .update()
@@ -43,5 +43,6 @@ class JdbcRetentionStore(
             RetentionKind.SCALING_LOG -> "scaling_log" to "occurred_at"
             RetentionKind.FINISHED_JOB -> "jobs" to "finished_at"
             RetentionKind.ERASED_PUNISHMENT -> "punishments" to "erased_until"
+            RetentionKind.ADDRESS -> "player_addresses" to "joined_at"
         }
 }

@@ -2,6 +2,7 @@ package io.ogwars.cloud.api.cases
 
 import io.ogwars.cloud.api.events.Announcements
 import io.ogwars.cloud.api.web.Uploads
+import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.moderation.CaseFile
 import io.ogwars.cloud.domain.moderation.CaseFileType
@@ -81,6 +82,9 @@ class CaseFiles(
 
     /** Those on every case about somebody. */
     fun about(playerUuid: UUID): List<CaseFile> = files.about(playerUuid)
+
+    /** Those that somebody added, on any case. */
+    fun addedBy(author: Actor): List<CaseFile> = files.addedBy(author)
 
     /** One of a case that the caller was allowed to see when they got their ticket. */
     fun get(

@@ -20,6 +20,7 @@ import io.ogwars.cloud.contracts.node.v1.ReportNotices
 import io.ogwars.cloud.domain.moderation.Case
 import io.ogwars.cloud.domain.moderation.CaseState
 import io.ogwars.cloud.domain.player.Player
+import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.CaseStore
 import io.ogwars.cloud.domain.store.PermissionGroupStore
@@ -100,7 +101,7 @@ class CasesTest(
             listOf(reporter.name, second.name)
         listed("name=${reported.name.uppercase()}").map { it["number"] } shouldContainExactly
             listOf(case.number.toInt())
-        audit.about(reporter.uuid.toString()).shouldBeEmpty()
+        audit.about(Person(reporter.uuid.toString())).shouldBeEmpty()
     }
 
     @Test
@@ -152,7 +153,7 @@ class CasesTest(
         oauth.json(act(case, "take", token = admin))["mine"] shouldBe true
         oauth.json(act(case, "release", token = admin))["state"] shouldBe "OPEN"
         changed(case) { it.hasFreed() } shouldBe true
-        audit.about(case.id.toString()).map { it.action }.toSet() shouldBe
+        audit.about(Person(case.id.toString())).map { it.action }.toSet() shouldBe
             setOf("POST $CASES_PATH/{id}/take", "POST $CASES_PATH/{id}/release")
     }
 
@@ -270,7 +271,7 @@ class CasesTest(
 
         inGameAdmins.told(second) { it.case.outcome == OutcomeMessage.CASE_OUTCOME_HANDLED } shouldBe true
         cases.find(case.id)?.state shouldBe CaseState.CLOSED
-        audit.about(case.id.toString()).map { it.action to it.metadata } shouldContainExactly
+        audit.about(Person(case.id.toString())).map { it.action to it.metadata } shouldContainExactly
             listOf(
                 "POST $CASES_PATH/{id}/close" to mapOf("outcome" to "HANDLED"),
                 "POST $CASES_PATH/{id}/assign" to mapOf("assignee" to "player:${second.uuid}"),
@@ -332,7 +333,8 @@ class CasesTest(
         val hidden = players.find(player.uuid).shouldNotBeNull()
         hidden.hidden shouldBe true
         broughtBeside(player, hidden.rankVersion, server) shouldBe true
-        audit.about(case.id.toString()).map { it.action } shouldContainExactly listOf("POST $CASES_PATH/{id}/join")
+        audit.about(Person(case.id.toString())).map { it.action } shouldContainExactly
+            listOf("POST $CASES_PATH/{id}/join")
 
         inGame.command(inGameAdmins.eventOf(player), command(case) { setJoin(true) })
         inGameAdmins.told(player) { it.joining && it.subjectName == reported.name } shouldBe true

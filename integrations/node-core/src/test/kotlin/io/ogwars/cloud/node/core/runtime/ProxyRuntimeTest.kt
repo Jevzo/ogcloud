@@ -45,6 +45,7 @@ import io.kotest.matchers.string.shouldStartWith
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
+import java.net.InetAddress
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -72,6 +73,7 @@ class ProxyRuntimeTest {
             clock,
         ) { listener -> FakeSession(listener).also { session = it } }
     private val steve = UUID.randomUUID()
+    private val address = InetAddress.getByAddress(byteArrayOf(10, 0, 0, 7))
     private val admin = UUID.randomUUID()
 
     init {
@@ -142,7 +144,11 @@ class ProxyRuntimeTest {
                 .setAllowed(true)
                 .setProfile(profile(steve))
                 .build()
-        runtime.login(steve, "Steve") { false }.join() shouldBe LoginDecision.Allowed
+        runtime.login(steve, "Steve", address) { false }.join() shouldBe LoginDecision.Allowed
+        queries.logins
+            .single()
+            .clientAddress
+            .toByteArray() shouldBe address.address
         runtime.permissions
             .rank(steve)
             ?.group
@@ -154,10 +160,10 @@ class ProxyRuntimeTest {
                 .setAllowed(false)
                 .setKickMessage("<red>Maintenance")
                 .build()
-        denial(runtime.login(steve, "Steve") { false }.join()) shouldBe "§cMaintenance"
+        denial(runtime.login(steve, "Steve", address) { false }.join()) shouldBe "§cMaintenance"
 
         queries.login = null
-        runtime.login(steve, "Steve") { false }.join() shouldBe
+        runtime.login(steve, "Steve", address) { false }.join() shouldBe
             LoginDecision.Denied(messages.text(Message.KICK_LOGIN_FAILED))
     }
 
@@ -170,7 +176,7 @@ class ProxyRuntimeTest {
                 .setBan(punishment(PunishmentKind.PUNISHMENT_KIND_BAN, clock.now, Duration.ofDays(1)))
                 .build()
 
-        denial(runtime.login(steve, "Steve") { false }.join()) shouldBe
+        denial(runtime.login(steve, "Steve", address) { false }.join()) shouldBe
             "§cSteve is banned for Spam until 04.11.2026 13:00, 1 day left, #1042"
     }
 
@@ -316,7 +322,7 @@ class ProxyRuntimeTest {
                 .setAllowed(true)
                 .setProfile(profile)
                 .build()
-        runtime.login(steve, "Steve") { false }.join() shouldBe LoginDecision.Allowed
+        runtime.login(steve, "Steve", address) { false }.join() shouldBe LoginDecision.Allowed
     }
 
     /** The read model says something else of Steve from now on. */
@@ -339,7 +345,7 @@ class ProxyRuntimeTest {
                 .setAllowed(true)
                 .setProfile(profile(steve))
                 .build()
-        runtime.login(steve, "Steve") { false }.join()
+        runtime.login(steve, "Steve", address) { false }.join()
 
         runtime.left(steve)
 
@@ -361,11 +367,11 @@ class ProxyRuntimeTest {
                 .build()
         session.listener.broadcast(maintenance("proxy"))
 
-        runtime.login(steve, "Steve") { false }.join() shouldBe
+        runtime.login(steve, "Steve", address) { false }.join() shouldBe
             LoginDecision.Denied(messages.text(Message.KICK_GROUP_MAINTENANCE))
         // Only the rank, which comes with the login, says whether the player holds the bypass.
         runtime
-            .login(steve, "Steve") { runtime.permissions.rank(steve) != null }
+            .login(steve, "Steve", address) { runtime.permissions.rank(steve) != null }
             .join() shouldBe LoginDecision.Allowed
     }
 
@@ -409,8 +415,8 @@ class ProxyRuntimeTest {
                 .setProfile(profile(steve))
                 .build()
 
-        denial(runtime.login(steve, "Steve") { false }.join()) shouldBe "§cMaintenance"
-        runtime.login(steve, "Steve") { true }.join() shouldBe LoginDecision.Allowed
+        denial(runtime.login(steve, "Steve", address) { false }.join()) shouldBe "§cMaintenance"
+        runtime.login(steve, "Steve", address) { true }.join() shouldBe LoginDecision.Allowed
     }
 
     @Test
@@ -751,9 +757,9 @@ class ProxyRuntimeTest {
     fun `a full proxy turns players away before asking anyone, but not one who logs in again`() {
         repeat(MAX_PLAYERS - 2) { platform.players += OnlinePlayer(UUID.randomUUID(), "p$it", null) }
 
-        runtime.login(UUID.randomUUID(), "Late") { false }.join() shouldBe
+        runtime.login(UUID.randomUUID(), "Late", address) { false }.join() shouldBe
             LoginDecision.Denied(messages.text(Message.KICK_PROXY_FULL))
-        runtime.login(steve, "Steve") { false }.join() shouldBe
+        runtime.login(steve, "Steve", address) { false }.join() shouldBe
             LoginDecision.Denied(messages.text(Message.KICK_LOGIN_FAILED))
     }
 
@@ -784,7 +790,7 @@ class ProxyRuntimeTest {
             .first { it.hasPlayerSnapshot() }
             .playerSnapshot.playersCount shouldBe MAX_PLAYERS
         // The place the moderator does not take is still free.
-        runtime.login(UUID.randomUUID(), "Late") { false }.join() shouldBe
+        runtime.login(UUID.randomUUID(), "Late", address) { false }.join() shouldBe
             LoginDecision.Denied(messages.text(Message.KICK_LOGIN_FAILED))
         runtime.reports.complete(RecordingSender(player = steve), listOf("A")) shouldBe emptyList()
         runtime.reports.complete(RecordingSender(player = admin), listOf("A")) shouldContainExactly listOf("Admin")
@@ -1042,7 +1048,7 @@ class ProxyRuntimeTest {
                 .setAllowed(true)
                 .setProfile(profile(steve))
                 .build()
-        runtime.login(steve, "Steve") { false }.join()
+        runtime.login(steve, "Steve", address) { false }.join()
         queries.permissionGroups["vip"] = PermissionGroup.newBuilder().setPermissionGroupId("vip").build()
         queries.profiles[steve] =
             profile(steve)

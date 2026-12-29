@@ -7,6 +7,9 @@ tag=k3s
 # Smaller CPU requests for the k3d test clusters, which a CI runner's four CPUs must hold.
 # shellcheck disable=SC2034 # read by the test scripts that source this file
 k3d_values="$PWD/deploy/k3s/k3d.yaml"
+# What no older release knows, for this checkout's own chart.
+# shellcheck disable=SC2034 # as above
+k3d_bots="$PWD/deploy/k3s/bots.yaml"
 # Where k3d_cluster publishes the Bedrock join; the UDP port of the game itself is in bedrock.yaml too.
 # shellcheck disable=SC2034 # as above
 k3d_bedrock=ogcloud.localhost:19132

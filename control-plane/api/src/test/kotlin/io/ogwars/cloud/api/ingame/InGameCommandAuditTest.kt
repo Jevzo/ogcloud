@@ -16,6 +16,7 @@ import io.ogwars.cloud.contracts.events.v1.TransferRequested
 import io.ogwars.cloud.contracts.toTimestamp
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.audit.ActorType
+import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.messaging.EventMetadataFactory
@@ -52,7 +53,7 @@ class InGameCommandAuditTest(
                 command(first) { setKill(KillServer.getDefaultInstance()) }
                 console(first) { setAll(true) }
                 move(first) { setGroupId("lobby") }
-                audit.about(first().actor.playerUuid).map { it.targetType }.toSet() shouldBe
+                audit.about(Person(first().actor.playerUuid)).map { it.targetType }.toSet() shouldBe
                     setOf("servers", "commands", "players")
             }
         }
@@ -93,7 +94,7 @@ class InGameCommandAuditTest(
 
         entries(admin, count = 2).map { it.action } shouldContainExactlyInAnyOrder
             listOf("POST /api/v1/servers/{id}/stop", "POST /api/v1/servers/{id}/kill")
-        val stop = audit.about(once.actor.playerUuid).single { it.id == UUID.fromString(once.eventId) }
+        val stop = audit.about(Person(once.actor.playerUuid)).single { it.id == UUID.fromString(once.eventId) }
         stop.occurredAt shouldBe T0
     }
 
@@ -115,7 +116,7 @@ class InGameCommandAuditTest(
         move(admin) { setServerId(server) }
 
         entries(admin, count = 3)
-        audit.about(server).map { it.actor.type }.toSet() shouldBe setOf(ActorType.PLAYER)
+        audit.about(Person(server)).map { it.actor.type }.toSet() shouldBe setOf(ActorType.PLAYER)
     }
 
     @Test
@@ -155,7 +156,7 @@ class InGameCommandAuditTest(
     ): List<Recorded> =
         runBlocking {
             eventually(WAIT) {
-                audit.about(by().actor.playerUuid).also { it.size shouldBe count }
+                audit.about(Person(by().actor.playerUuid)).also { it.size shouldBe count }
             }.map { Recorded(it.action, it.targetType, it.targetId, it.metadata) }
         }
 

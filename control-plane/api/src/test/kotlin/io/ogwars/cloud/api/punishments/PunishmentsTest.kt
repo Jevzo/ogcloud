@@ -21,6 +21,7 @@ import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.audit.ActorType
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.player.Player
+import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.punishment.Moderator
 import io.ogwars.cloud.domain.punishment.PunishmentFilter
 import io.ogwars.cloud.domain.punishment.PunishmentKind
@@ -118,7 +119,7 @@ class PunishmentsTest(
         second["step"] shouldBe 2
         second["endsAt"] shouldBe null
         announced(player) shouldBe true
-        val entry = audit.about(other.uuid.toString()).single()
+        val entry = audit.about(Person(other.uuid.toString())).single()
         entry.action shouldBe "POST $PLAYER_PUNISHMENTS_PATH"
         entry.metadata shouldBe mapOf("kind" to "MUTE", "reason" to spam.name, "endsAt" to "never")
     }
@@ -300,7 +301,7 @@ class PunishmentsTest(
         oauth.call("PUT", "$PUNISHMENTS_PATH/$banned/end", moderator, later).statusCode() shouldBe CONFLICT
         val past = mapOf("endsAt" to T0.toString())
         oauth.call("PUT", "$PUNISHMENTS_PATH/$banned/end", moderator, past).statusCode() shouldBe BAD_REQUEST
-        audit.about(player.uuid.toString()).map { it.action }.toSet() shouldBe
+        audit.about(Person(player.uuid.toString())).map { it.action }.toSet() shouldBe
             setOf(
                 "POST $PLAYER_PUNISHMENTS_PATH",
                 "POST $PLAYER_PUNISHMENTS_PATH/lift",
@@ -346,7 +347,7 @@ class PunishmentsTest(
         val given = soon { punishments.of(player).single() }
         given.issuedBy shouldBe Moderator(Actor(ActorType.PLAYER, admin.uuid.toString()), admin.name)
         inGameAdmins.told(admin) { it.punished.number == given.number && it.subjectName == player.name } shouldBe true
-        soon { audit.about(admin.uuid.toString()).single() }.action shouldBe "POST $PLAYER_PUNISHMENTS_PATH"
+        soon { audit.about(Person(admin.uuid.toString())).single() }.action shouldBe "POST $PLAYER_PUNISHMENTS_PATH"
         announced(player) shouldBe true
 
         inGameAdmins.ask(admin) { setLift(liftOf(player, KindMessage.PUNISHMENT_KIND_MUTE)) }
@@ -397,7 +398,7 @@ class PunishmentsTest(
 
         inGameAdmins.told(cheat) { it.refused == NodeErrors.INVALID } shouldBe true
         punishments.of(player).shouldBeEmpty()
-        audit.about(admin.uuid.toString()).shouldBeEmpty()
+        audit.about(Person(admin.uuid.toString())).shouldBeEmpty()
     }
 
     private fun in59Minutes() = Instant.now().plus(Duration.ofMinutes(59))

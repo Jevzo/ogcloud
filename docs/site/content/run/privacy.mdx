@@ -10,16 +10,17 @@ sends nothing to its makers.
 
 | About | What | Until |
 | --- | --- | --- |
-| Players | Name, UUID, rank, when they first and last joined | You erase them |
+| Players | Name, earlier names OgCloud saw them give up, UUID, rank, when they first and last joined | You erase them |
 | Their punishments | Reason, when, how long, and who decided | You erase them |
 | Reports about them and by them | Who reported whom, when and what for, and what your team wrote and decided | You erase them, or delete the [case](/dashboard/reports/) |
 | What players write | The chat, private messages, `/me` and team messages | 15 minutes, and only while players can report. In the files of Valkey and Kafka it can stay longer, until they are written anew. A [report](/dashboard/reports/#what-is-kept-of-the-chat) keeps a copy with its case |
+| Where they join from | A fingerprint of their address, never the address, to find [second accounts](/dashboard/punishments/#second-accounts) | 30 days after they last joined from there |
 | Pictures and videos on cases about them | What your team added, when, and who did | You erase them, or delete the file or the case |
 | Notes your team wrote about them | The text, when, and who wrote it | You erase them, or delete the note |
-| Dashboard users | Name, email, role, linked Minecraft account, password and second factors | You delete them |
+| Dashboard users | Name, email, earlier ones of both, role, linked Minecraft account, password and second factors | You delete them |
 | Their sign-ins | When, and from which IP address | They end: 30 days unused, 90 days at most |
 | Activity | Who changed what, wrong passwords included | 90 days |
-| Events between OgCloud's parts | Who joined, left and moved | 7 days |
+| Events between OgCloud's parts | Who joined, left and moved, and what was done in game: reports, punishments, ranks, commands | 7 days, those that failed 14 days |
 | Logs | Names and IP addresses, since proxies and servers log who connects | 14 days with [monitoring](/run/monitoring/), otherwise as long as the server runs |
 | Worlds and their saves | What the game and your plugins write: inventory, statistics, homes | You delete them there |
 | [Backups](/run/backups/) | All of the above but events and logs | 14 days after it is gone |
@@ -30,12 +31,18 @@ Passwords are stored as hashes, and the secret of an authenticator is encrypted.
 
 **Privacy** in the dashboard finds a player or a dashboard user. Only owners see it, unless a [role](/dashboard/users/) allows it.
 
-- **Export** gives you a file with everything OgCloud stores about them.
+- **Export** gives you a file with everything OgCloud stores about them, also where your team or other players name them. It does not say who
+  reported them, and only lists the pictures and videos about them: open those on their [case](/dashboard/reports/). Left out too are
+  the templates and jobs somebody started, which keep only their id. Read it before you hand it on, since what your team wrote may name
+  others.
 - **Erase** deletes it at once. A player has to be offline. What has to stay, such as who changed a group, keeps a code in place of
   their name. A running mute or ban goes on until it ends, with the account's UUID and the reason.
 
-Both leave out what lies in worlds, logs and your plugins' own files. Logs, events and backups are gone after the times above. For
-the rest, delete the files with their UUID under `world/players` yourself, and ask your plugins.
+A player's dashboard account is somebody else to OgCloud, so erase that as well. Deleting a dashboard user instead of erasing them leaves
+their id with what they did, and their name only where people wrote it.
+
+Both leave out what lies in worlds, logs and your plugins' own files. Logs, events, backups and the chat of the last minutes are gone
+after the times above. For the rest, delete the files with their UUID under `world/players` yourself, and ask your plugins.
 
 If an erased player joins again, they are stored again.
 

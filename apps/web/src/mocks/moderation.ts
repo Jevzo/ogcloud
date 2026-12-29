@@ -6,6 +6,7 @@ import type {
   PunishmentStep,
   PunishmentTemplateView,
   PunishmentView,
+  SecondAccountView,
 } from "@ogcloud/api-client";
 import { DAY_MS, HOUR_MS, iso, MINUTE_MS } from "../timing.ts";
 import { knownPlayers, MOCK_NOW } from "./fixtures.ts";
@@ -276,6 +277,32 @@ export const playerNotes: PlayerNoteView[] = [
   writtenBy: by,
   writtenAt: minutesAgo(minutes),
 }));
+
+/** Who shares an address, and when each joined from it last. */
+const HOUSEHOLD = [
+  { player: "frostbyte", minutes: 40 },
+  { player: "xX_Sniper_Xx", minutes: 2 * MINUTES_A_DAY + 15 },
+].map(({ player, minutes }) => ({
+  playerUuid: knownPlayers.find(({ name }) => name === player)?.uuid ?? "",
+  playerName: player,
+  joinedAt: minutesAgo(minutes),
+}));
+
+/** Of a banned player everybody at their address, of another one the banned ones, as the API has it (D-0365). */
+export function secondAccountsOf(
+  uuid: string,
+  all: readonly PunishmentView[],
+): SecondAccountView[] {
+  const banOf = (player: string) =>
+    all.find(
+      ({ playerUuid, kind, running }) =>
+        playerUuid === player && kind === "BAN" && running,
+    ) ?? null;
+  if (HOUSEHOLD.every(({ playerUuid }) => playerUuid !== uuid)) return [];
+  return HOUSEHOLD.filter(({ playerUuid }) => playerUuid !== uuid)
+    .map((account) => ({ ...account, ban: banOf(account.playerUuid) }))
+    .filter(({ ban }) => ban !== null || banOf(uuid) !== null);
+}
 
 /** The punishments a list asks for, as the API filters them. */
 export function punishmentsBy(

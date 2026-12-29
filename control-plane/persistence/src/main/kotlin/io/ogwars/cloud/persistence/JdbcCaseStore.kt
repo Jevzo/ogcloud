@@ -141,6 +141,7 @@ class JdbcCaseStore(
         narrow("c.player_uuid = :player", "player", filter.playerUuid)
         narrow("c.player_uuid <> :notAbout", "notAbout", filter.notAbout)
         narrow("lower(pl.name) like :name escape '\\'", "name", filter.namePrefix?.let { likePrefix(it.lowercase()) })
+        narrow("c.closed_by = :closer", "closer", filter.closedBy?.toString())
         filter.heldBy?.let { holder ->
             val same = listOfNotNull("c.taken_by = :holder", holder.player?.let { "c.taken_by_player = :holderPlayer" })
             narrow(same.joinToString(" or ", "(", ")"), "holder", holder.who.actor.toString())
@@ -259,6 +260,9 @@ class JdbcCaseStore(
 
     override fun comments(caseId: UUID): List<CaseComment> = comments("case_id = ?", caseId)
 
+    override fun commentsAbout(playerUuid: UUID): List<CaseComment> =
+        comments("case_id in (select id from cases where player_uuid = ?)", playerUuid)
+
     override fun commentsBy(author: Actor): List<CaseComment> = comments("written_by = ?", author.toString())
 
     private fun comments(
@@ -280,23 +284,29 @@ class JdbcCaseStore(
             .params(caseId, id)
             .update() > 0
 
-    override fun chat(caseId: UUID): List<ChatLine> = chat("l.case_id = :id", caseId)
+    override fun chat(caseId: UUID): List<ChatLine> = chat("l.case_id = :id", "r.name", caseId)
 
-    // Two cases may hold the same line.
+    // Two cases may hold the same line, of which the one that names both comes first.
     override fun chatOf(playerUuid: UUID): List<ChatLine> =
-        chat("l.player_uuid = :id or l.recipient_uuid = :id", playerUuid).distinctBy { it.id }
+        chat(
+            "l.player_uuid = :id or (l.recipient_uuid = :id and c.player_uuid <> :id)",
+            "case when c.player_uuid <> :id then r.name end",
+            playerUuid,
+        ).distinctBy { it.id }
 
     private fun chat(
         condition: String,
+        recipient: String,
         id: UUID,
     ): List<ChatLine> =
         jdbc
             .sql(
                 """
-                select l.*, pl.name as player_name, r.name as recipient_name from case_chat l
+                select l.*, pl.name as player_name, $recipient as recipient_name from case_chat l
+                join cases c on c.id = l.case_id
                 join players pl on pl.uuid = l.player_uuid
                 left join players r on r.uuid = l.recipient_uuid
-                where $condition order by l.said_at, l.id
+                where $condition order by l.said_at, l.id, recipient_name nulls last
                 """.trimIndent(),
             ).param("id", id)
             .query { rs, _ ->

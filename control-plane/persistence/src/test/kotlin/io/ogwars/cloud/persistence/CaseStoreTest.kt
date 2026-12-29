@@ -11,6 +11,7 @@ import io.ogwars.cloud.domain.moderation.CaseOutcome
 import io.ogwars.cloud.domain.moderation.CaseState
 import io.ogwars.cloud.domain.moderation.ChatLine
 import io.ogwars.cloud.domain.permission.PlayerRank
+import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.punishment.Moderator
 import io.ogwars.cloud.domain.punishment.PunishmentKind
 import io.ogwars.cloud.domain.punishment.Sentence
@@ -152,6 +153,8 @@ class CaseStoreTest(
         val inGame = CaseHolder(Moderator(Actor(ActorType.PLAYER, alexPlays.toString()), "Alex"), alexPlays)
         list(CaseFilter(heldBy = inGame)) shouldContainExactly listOf(taken.id)
         list(CaseFilter(heldBy = alex)) shouldContainExactly listOf(taken.id)
+        list(CaseFilter(closedBy = alex.who.actor)) shouldContainExactly listOf(closed.id)
+        list(CaseFilter(closedBy = inGame.who.actor)).shouldBeEmpty()
         cases.findByNumber(taken.number)?.id shouldBe taken.id
         cases.count(CaseFilter(states = setOf(CaseState.OPEN, CaseState.TAKEN), notAbout = rita)) shouldBe 1
     }
@@ -177,10 +180,32 @@ class CaseStoreTest(
 
         val stored = listOf(shout, whisper.copy(recipientName = "Rita"))
         cases.chat(case.id) shouldContainExactly stored
-        cases.chatOf(steve) shouldContainExactly stored
+        // The case is about him, and only Rita could have reported what he wrote to her.
+        cases.chatOf(steve) shouldContainExactly listOf(shout, whisper.copy(recipientName = ""))
         cases.chatOf(rita) shouldContainExactly stored.drop(1)
         cases.reportsBy(rita).map { it.caseId } shouldContainExactly listOf(case.id)
         cases.reportsWithoutChat(NOW.plusSeconds(1_000)).shouldBeEmpty()
+
+        val counter = report(rita, steve, "Spam")
+        val answer = line(rita, "Rita", "steve", "No")
+        cases.addChat(cases.reportsWithoutChat(NOW.plusSeconds(1)).single(), listOf(whisper, answer), NOW)
+        cases.chat(counter.id).size shouldBe 2
+        cases.chatOf(steve) shouldContainExactly stored + answer.copy(recipientName = "Steve")
+        cases.chatOf(rita).map { it.recipientName } shouldContainExactly listOf("Rita", "")
+    }
+
+    @Test
+    fun `whom chat names finds no private messages of others in it, but an erasure does`() {
+        val case = report(steve, rita, "Spam")
+        val lines = listOf(line(steve, "Steve", null, "Hi Thorsten"), line(steve, "Steve", "rita", "Thorsten is dumb"))
+        cases.addChat(cases.reportsWithoutChat(NOW.plusSeconds(1)).single(), lines, NOW)
+        val person = Person(thorsten.toString(), setOf("Thorsten"))
+
+        pseudonyms.mentions(person).map { it.text } shouldContainExactly listOf("Hi Thorsten")
+        pseudonyms.mentions(person.copy(plays = false)).shouldBeEmpty()
+        pseudonyms.pseudonymise(person.copy(plays = false), "erased-1") shouldBe 0
+        pseudonyms.pseudonymise(person, "erased-1") shouldBe 2
+        cases.chat(case.id).map { it.text } shouldContainExactly listOf("Hi erased-1", "erased-1 is dumb")
     }
 
     @Test
@@ -243,8 +268,8 @@ class CaseStoreTest(
         cases.hold(aboutSteve.id, aboutSteve.version, alex, NOW)
 
         players.delete(rita)
-        pseudonyms.pseudonymise(rita.toString(), "erased-1", setOf("Rita"))
-        pseudonyms.pseudonymise(alexId.toString(), "erased-2", setOf("Alex"))
+        pseudonyms.pseudonymise(Person(rita.toString(), setOf("Rita")), "erased-1")
+        pseudonyms.pseudonymise(Person(alexId.toString(), setOf("Alex")), "erased-2")
 
         cases.find(aboutRita.id) shouldBe null
         cases.reports(aboutSteve.id).single().let { it.reporterUuid to it.reporterName } shouldBe (null to null)

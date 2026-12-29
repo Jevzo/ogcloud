@@ -17,6 +17,9 @@ enum class RetentionKind(
 
     /** What an erasure had to leave until it was over (D-0365). */
     ERASED_PUNISHMENT(Duration.ZERO),
+
+    /** Fingerprints of the addresses players join from (D-0365). */
+    ADDRESS(Duration.ofDays(30)),
 }
 
 data class RetentionSettings(

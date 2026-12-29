@@ -89,6 +89,7 @@ class CleanupLoopTest {
                 RetentionKind.SCALING_LOG,
                 RetentionKind.FINISHED_JOB,
                 RetentionKind.ERASED_PUNISHMENT,
+                RetentionKind.ADDRESS,
             ).map { it to 1 }
         records.cutoffs.mapValues { Duration.between(it.value, f.clock.instant()).toDays() } shouldBe
             mapOf(
@@ -96,6 +97,7 @@ class CleanupLoopTest {
                 RetentionKind.SCALING_LOG to 30L,
                 RetentionKind.FINISHED_JOB to 30L,
                 RetentionKind.ERASED_PUNISHMENT to 0L,
+                RetentionKind.ADDRESS to 30L,
             )
     }
 

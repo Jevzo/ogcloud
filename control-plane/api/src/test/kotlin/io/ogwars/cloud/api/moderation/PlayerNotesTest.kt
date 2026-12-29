@@ -4,6 +4,7 @@ import io.ogwars.cloud.apitest.ApiTest
 import io.ogwars.cloud.apitest.OAuthHttp
 import io.ogwars.cloud.apitest.TestUsers
 import io.ogwars.cloud.domain.permission.PlayerRank
+import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.PlayerStore
@@ -46,7 +47,7 @@ class PlayerNotesTest(
         oauth.call("DELETE", "${path(player)}/${note["id"]}", moderator).statusCode() shouldBe NOT_FOUND
 
         listed().shouldBeEmpty()
-        val entries = audit.about(player.toString())
+        val entries = audit.about(Person(player.toString()))
         entries.map { it.action } shouldContainExactly
             listOf("DELETE /api/v1/players/{uuid}/notes/{id}", "POST /api/v1/players/{uuid}/notes")
         entries.map { it.metadata } shouldContainExactly List(2) { mapOf("id" to note["id"]) }

@@ -48,6 +48,8 @@ import io.ogwars.cloud.node.core.text.StoredTexts
 import io.ogwars.cloud.node.core.visibility.HiddenLogin
 import io.ogwars.cloud.sdk.OgCloudProxy
 import io.ogwars.cloud.text.RichText
+import com.google.protobuf.ByteString
+import java.net.InetAddress
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -186,6 +188,7 @@ class ProxyRuntime(
     fun login(
         player: UUID,
         name: String,
+        address: InetAddress?,
         bypass: () -> Boolean,
     ): CompletableFuture<LoginDecision> {
         // A player who logs in again takes over their own place.
@@ -201,6 +204,7 @@ class ProxyRuntime(
                 .newBuilder()
                 .setPlayerUuid(player.toString())
                 .setPlayerName(name)
+                .apply { address?.let { setClientAddress(ByteString.copyFrom(it.address)) } }
                 .build()
         return queries
             .resolveLogin(request)

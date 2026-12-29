@@ -1,5 +1,6 @@
 package io.ogwars.cloud.domain.moderation
 
+import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.punishment.Moderator
 import java.time.Instant
 import java.util.UUID
@@ -90,6 +91,7 @@ data class CaseFilter(
     /** How the names of the reported begin, whatever the case. */
     val namePrefix: String? = null,
     val heldBy: CaseHolder? = null,
+    val closedBy: Actor? = null,
     /** Whoever asks must not learn of cases about themselves. */
     val notAbout: UUID? = null,
 )

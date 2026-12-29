@@ -54,6 +54,7 @@ import {
   useStanding,
 } from "../moderation/player-standing.tsx";
 import { usePunishmentActions } from "../moderation/punishment-actions.tsx";
+import { SecondAccounts } from "../moderation/second-accounts.tsx";
 import { TablistEntryChip } from "../permissions/rank-look.tsx";
 import { usePrivacyActions } from "../privacy/privacy-actions.tsx";
 import { useEveryUser } from "../users/every-user.ts";
@@ -176,6 +177,7 @@ export function PlayerPage() {
             <RecentChanges uuid={view.uuid} enabled={!loading} />
           </div>
           <div className="flex min-w-0 flex-col gap-6">
+            <SecondAccounts uuid={view.uuid} enabled={!loading} />
             <PlayerNotes uuid={view.uuid} enabled={!loading} />
             <PlayerIdentity view={view} />
           </div>
