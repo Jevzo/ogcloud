@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.0](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.18...v2.0.0) (2026-12-29)
+
+
+### Features
+
+* OgCloud 2.0 ([#176](https://github.com/Jevzo/ogcloud/issues/176)) ([7ce1b32](https://github.com/Jevzo/ogcloud/commit/7ce1b32e21a3dfe5a161fd1169af48d256faa89e))
+* the web entry in a namespace of its own ([#175](https://github.com/Jevzo/ogcloud/issues/175)) ([eb6abdc](https://github.com/Jevzo/ogcloud/commit/eb6abdca47710c956584974126083fe0828cef08))
+
 ## [2.0.0-alpha.18](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.17...v2.0.0-alpha.18) (2026-12-29)
 
 
