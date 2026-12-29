@@ -42,7 +42,11 @@ internal class VanillaCurtain : Curtain<ServerPlayer> {
     override fun conceal(
         player: ServerPlayer,
         hidden: Boolean,
-    ) = player.level().updateSleepingPlayerList()
+    ) {
+        // Others may place a block where they stand, as if nobody were there.
+        player.blocksBuilding = !hidden
+        player.level().updateSleepingPlayerList()
+    }
 
     /** Bodies and the locator bar, once for all who see somebody new or no longer. */
     fun tick() {

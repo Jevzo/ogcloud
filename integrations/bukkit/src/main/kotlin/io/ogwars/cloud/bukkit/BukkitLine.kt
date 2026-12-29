@@ -59,5 +59,8 @@ interface BukkitLine : Curtain<Player> {
     companion object {
         /** A quarter of a second: soon enough for NPCs to be there after a teleport. */
         const val WATCH_TICKS = 5L
+
+        /** How far away in blocks a mob may be that hunts somebody. */
+        const val HUNT = 48.0
     }
 }

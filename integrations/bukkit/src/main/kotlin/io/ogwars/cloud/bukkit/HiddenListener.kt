@@ -10,19 +10,28 @@ import org.bukkit.event.block.Action
 import org.bukkit.event.entity.EntityDamageEvent
 import org.bukkit.event.entity.EntityTargetEvent
 import org.bukkit.event.entity.PlayerDeathEvent
+import org.bukkit.event.player.PlayerCommandPreprocessEvent
 import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerPickupItemEvent
 import org.bukkit.event.player.PlayerQuitEvent
+import java.util.UUID
 
 /**
  * What would tell of a hidden moderator without their doing (D-0363): messages about them, plates and tripwires, items
  * that vanish, mobs that turn to them, and the harm that would end in a death. What they do themselves stays theirs.
- * Each comes late, so that no other plugin puts back what was taken out.
+ * Most come late, so that no other plugin puts back what was taken out.
  */
 class HiddenListener(
     private val visibility: Visibility,
+    private val toNobody: (UUID, String) -> String?,
 ) : Listener {
+    /** Before other plugins answer the command themselves. */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    fun onWhisper(event: PlayerCommandPreprocessEvent) {
+        toNobody(event.player.uniqueId, event.message)?.let { event.message = it }
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     fun onJoin(event: PlayerJoinEvent) {
         if (hides(event.player)) event.joinMessage = null

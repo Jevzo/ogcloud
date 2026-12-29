@@ -10,6 +10,7 @@ import org.bukkit.World
 import org.bukkit.attribute.Attribute
 import org.bukkit.attribute.AttributeModifier
 import org.bukkit.command.CommandSender
+import org.bukkit.entity.Mob
 import org.bukkit.entity.Player
 import org.bukkit.inventory.EquipmentSlotGroup
 import org.bukkit.plugin.Plugin
@@ -64,6 +65,17 @@ internal class PaperLine(
             removeModifier(noDot)
             if (hidden) addTransientModifier(noDot)
         }
+        if (hidden) shakeOff(player)
+    }
+
+    /** Whatever hunts them already is asked no more. Folia answers only for chunks that this very region holds. */
+    private fun shakeOff(player: Player) {
+        if (!plugin.server.isOwnedByCurrentRegion(player.location, HUNT_CHUNKS)) return
+        player
+            .getNearbyEntities(BukkitLine.HUNT, BukkitLine.HUNT, BukkitLine.HUNT)
+            .filterIsInstance<Mob>()
+            .filter { it.target == player }
+            .forEach { it.target = null }
     }
 
     override fun watchPlayers(task: (Player) -> Unit) {
@@ -99,6 +111,7 @@ internal class PaperLine(
 
     private companion object {
         const val SECOND_TICKS = 20L
+        const val HUNT_CHUNKS = 3
         const val SAVE_ALL = "minecraft:save-all"
     }
 }

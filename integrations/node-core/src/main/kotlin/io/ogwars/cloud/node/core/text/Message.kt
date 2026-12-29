@@ -193,7 +193,6 @@ enum class Message(
     VANISH_OFF("vanish.off"),
     VANISH_ACTION_HIDE("vanish.action.hide"),
     VANISH_ACTION_SHOW("vanish.action.show"),
-    WHISPER_NOBODY("whisper.nobody"),
     KICK_PROXY_FULL("kick.proxy-full"),
     KICK_SERVER_FULL("kick.server-full"),
     KICK_NO_SERVERS("kick.no-servers"),

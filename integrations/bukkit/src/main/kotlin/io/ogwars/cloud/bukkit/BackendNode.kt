@@ -19,6 +19,8 @@ import io.ogwars.cloud.portal.portalHub
 import io.ogwars.cloud.sdk.OgCloud
 import io.ogwars.cloud.sdk.OgCloudInternalApi
 import com.github.retrooper.packetevents.PacketEvents
+import com.github.retrooper.packetevents.event.PacketListener
+import com.github.retrooper.packetevents.event.PacketListenerCommon
 import com.github.retrooper.packetevents.event.PacketListenerPriority
 import com.github.retrooper.packetevents.protocol.player.User
 import org.bukkit.Server
@@ -55,10 +57,7 @@ class BackendNode(
     val portals: PortalHub<Player> = pod.portalHub(portalBlocks, places) { runtime }
     private val wands = PortalWands(portals, portalBlocks, pod.scheduler, Clock.systemUTC())
     private val wand = PortalWand(server, line, pod.messages)
-    private val npcListeners =
-        listOf(NpcClicks(npcs), NpcRespawns(npcs)).map {
-            PacketEvents.getAPI().eventManager.registerListener(it, PacketListenerPriority.NORMAL)
-        }
+    private val packetListeners = mutableListOf<PacketListenerCommon>()
     val runtime: ServerRuntime =
         ServerRuntime(
             identity,
@@ -72,13 +71,24 @@ class BackendNode(
             sessionOf = pod.connection::session,
         )
 
+    init {
+        listen(NpcClicks(npcs))
+        listen(NpcRespawns(npcs))
+    }
+
+    /** Has [listener] see every packet until the node closes. */
+    fun listen(listener: PacketListener) {
+        packetListeners +=
+            PacketEvents.getAPI().eventManager.registerListener(listener, PacketListenerPriority.NORMAL)
+    }
+
     /** Registers the shared listeners, [extras] and `/ogcloud`, installs the SDK and connects. */
     @OptIn(OgCloudInternalApi::class)
     fun start(vararg extras: Listener) {
         val tracker = PlayerTracker(line, listOf(NpcFollower(npcs), PortalFollower(portals, wands)))
         val listeners = BackendListeners(runtime, pod.forwardingTokens(), tablist, sight, plugin.logger)
         val clicks = PortalClicks(portals, wands, wand, portalBlocks, line, pod.messages)
-        val rules = listOf(MuteListener(runtime, line), HiddenListener(runtime.visibility))
+        val rules = listOf(MuteListener(runtime, line), HiddenListener(runtime.visibility, runtime::toNobody))
         (listOf(listeners, tracker, clicks) + rules + extras)
             .forEach { server.pluginManager.registerEvents(it, plugin) }
         ticks.start(plugin)
@@ -111,7 +121,7 @@ class BackendNode(
     override fun close() {
         OgCloud.install(null)
         server.onlinePlayers.forEach(PermissionInjector::remove)
-        PacketEvents.getAPI().eventManager.unregisterListeners(*npcListeners.toTypedArray())
+        PacketEvents.getAPI().eventManager.unregisterListeners(*packetListeners.toTypedArray())
         runtime.close()
         pod.close()
     }

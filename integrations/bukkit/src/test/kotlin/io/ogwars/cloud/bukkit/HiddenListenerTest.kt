@@ -20,6 +20,7 @@ import org.bukkit.event.block.Action
 import org.bukkit.event.entity.EntityDamageEvent
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause
 import org.bukkit.event.entity.EntityTargetEvent
+import org.bukkit.event.player.PlayerCommandPreprocessEvent
 import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerPickupItemEvent
@@ -47,7 +48,15 @@ class HiddenListenerTest {
     private val platform = BukkitPlatform(server, "s-1", mockk(relaxed = true), mockk(), mockk(), sight, line, mockk())
 
     init {
-        server.pluginManager.registerEvents(HiddenListener(visibility), MockBukkit.createMockPlugin())
+        server.pluginManager.registerEvents(
+            HiddenListener(visibility) { _, it ->
+                "/tell - hi".takeIf { _ ->
+                    "Rita" in
+                        it
+                }
+            },
+            MockBukkit.createMockPlugin(),
+        )
     }
 
     @AfterEach
@@ -69,6 +78,43 @@ class HiddenListenerTest {
             ).quitMessage()
         } shouldContainExactly
             listOf(null, text)
+    }
+
+    @Test
+    fun `a whisper to them goes to nobody`() {
+        listOf("/tell Rita hi", "/tell Steve hi").map {
+            called(PlayerCommandPreprocessEvent(steve, it)).message
+        } shouldBe listOf("/tell - hi", "/tell Steve hi")
+    }
+
+    @Test
+    fun `whoever leaves before their turn comes is not hidden there for good`() {
+        val waiting = mutableListOf<Runnable>()
+        val later =
+            object : BukkitLine by line {
+                override fun player(
+                    player: Player,
+                    task: Runnable,
+                ) {
+                    waiting += task
+                }
+            }
+        BukkitPlatform(
+            server,
+            "s-1",
+            mockk(),
+            mockk(),
+            mockk(),
+            sight,
+            later,
+            mockk(),
+        ).ranksChanged(setOf(rita.uniqueId))
+
+        rita.disconnect()
+        waiting.single().run()
+
+        line.concealed shouldBe emptySet()
+        steve.canSee(rita) shouldBe true
     }
 
     @Test

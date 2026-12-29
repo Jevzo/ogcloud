@@ -64,6 +64,12 @@ interface VanillaHooks {
         command: String,
     ): Boolean
 
+    /** What to run in place of a whisper to somebody the player cannot see (D-0363); null for the command as it is. */
+    fun toNobody(
+        player: ServerPlayer,
+        command: String,
+    ): String?
+
     /** Whether the player hides from everybody but the team (D-0363). */
     fun hides(player: ServerPlayer): Boolean
 

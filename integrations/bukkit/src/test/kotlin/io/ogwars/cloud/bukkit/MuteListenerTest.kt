@@ -41,7 +41,6 @@ class MuteListenerTest {
     init {
         val runtime = mockk<ServerRuntime>()
         every { runtime.mutes } returns mutes
-        every { runtime.refusal(any(), any()) } answers { mutes.refusal(firstArg(), secondArg()) }
         server.pluginManager.registerEvents(MuteListener(runtime, InlineLine()), MockBukkit.createMockPlugin())
     }
 

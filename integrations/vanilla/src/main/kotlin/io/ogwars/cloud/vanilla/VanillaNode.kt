@@ -173,6 +173,7 @@ class VanillaNode(
     override fun respawned(player: ServerPlayer) =
         guard.run("a respawn") {
             players.joined(player)
+            if (runtime.visibility.isHidden(player.uuid)) curtain.conceal(player, true)
             tracker.respawned(player)
         }
 
@@ -217,7 +218,12 @@ class VanillaNode(
     override fun mayRun(
         player: ServerPlayer,
         command: String,
-    ): Boolean = guard.ask("a mute", true) { allowed(player, runtime.refusal(player.uuid, command)) }
+    ): Boolean = guard.ask("a mute", true) { allowed(player, runtime.mutes.refusal(player.uuid, command)) }
+
+    override fun toNobody(
+        player: ServerPlayer,
+        command: String,
+    ): String? = guard.ask("a whisper", null) { runtime.toNobody(player.uuid, command) }
 
     private fun allowed(
         player: ServerPlayer,

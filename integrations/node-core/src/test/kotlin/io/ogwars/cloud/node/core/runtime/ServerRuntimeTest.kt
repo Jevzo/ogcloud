@@ -369,15 +369,19 @@ class ServerRuntimeTest {
     }
 
     @Test
-    fun `nobody learns by a private message that a hidden moderator is there`() {
+    fun `a whisper to a hidden moderator goes to nobody, by whatever it calls them`() {
         platform.players += OnlinePlayer(steve, "Steve", "s-1")
         val moderator = UUID.randomUUID()
         platform.players += OnlinePlayer(moderator, "Rita", "s-1")
         arrives(moderator, HiddenLogin(3))
 
-        runtime.refusal(steve, "/minecraft:tell rita hi") shouldBe messages.text(Message.WHISPER_NOBODY)
-        listOf("/tell Steve hi", "/tell Nobody hi", "/warp Rita").forEach { runtime.refusal(steve, it) shouldBe null }
-        runtime.refusal(moderator, "/tell Rita hi") shouldBe null
+        listOf("/minecraft:tell rita hi you", "msg \"Rita\" hi", "/W $moderator hi").map {
+            runtime.toNobody(steve, it)
+        } shouldBe listOf("/minecraft:tell - hi you", "msg - hi", "/W - hi")
+        listOf("/tell Steve hi", "/tell Nobody hi", "/warp Rita hi", "/tell Rita", "/tell Rita ").forEach {
+            runtime.toNobody(steve, it) shouldBe null
+        }
+        runtime.toNobody(moderator, "/tell Rita hi") shouldBe null
     }
 
     @Test

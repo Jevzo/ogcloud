@@ -65,6 +65,8 @@ class BukkitPlatform(
     override fun ranksChanged(players: Set<UUID>) {
         players.mapNotNull(server::getPlayer).forEach { player ->
             line.player(player) {
+                // On 1.8 the task may run once they are gone, and a hidden one would stay hidden there for good.
+                if (!player.isOnline) return@player
                 sight.refresh(player)
                 tablist.refresh(player)
                 player.recalculatePermissions()

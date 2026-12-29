@@ -29,7 +29,7 @@ class MuteListener(
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     fun onCommand(event: PlayerCommandPreprocessEvent) {
-        val refusal = runtime.refusal(event.player.uniqueId, event.message) ?: return
+        val refusal = runtime.mutes.refusal(event.player.uniqueId, event.message) ?: return
         event.isCancelled = true
         line.send(event.player, refusal)
     }
