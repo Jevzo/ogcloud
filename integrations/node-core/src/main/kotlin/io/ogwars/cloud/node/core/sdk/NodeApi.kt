@@ -1,14 +1,18 @@
 package io.ogwars.cloud.node.core.sdk
 
+import io.ogwars.cloud.contracts.ModerationLimits
 import io.ogwars.cloud.contracts.events.v1.PushTemplate
 import io.ogwars.cloud.contracts.events.v1.RequestServer
 import io.ogwars.cloud.contracts.events.v1.StopServer
 import io.ogwars.cloud.contracts.events.v1.TransferRequested
+import io.ogwars.cloud.contracts.node.v1.AdminRequest
 import io.ogwars.cloud.contracts.node.v1.GameStateUpdate
+import io.ogwars.cloud.contracts.node.v1.PluginModeration
 import io.ogwars.cloud.contracts.node.v1.ServerCommandRequest
 import io.ogwars.cloud.contracts.node.v1.ServerCommandResult
 import io.ogwars.cloud.contracts.node.v1.SessionRequest
 import io.ogwars.cloud.node.client.NodeSession
+import io.ogwars.cloud.node.core.moderation.MuteGuard
 import io.ogwars.cloud.node.core.query.NodeQueries
 import io.ogwars.cloud.node.core.runtime.NodeIdentity
 import io.ogwars.cloud.node.core.text.Message
@@ -16,6 +20,7 @@ import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.reason
 import io.ogwars.cloud.sdk.GameState
 import io.ogwars.cloud.sdk.LiveChannels
+import io.ogwars.cloud.sdk.Moderation
 import io.ogwars.cloud.sdk.OgCloudException
 import io.ogwars.cloud.sdk.OgCloudNode
 import io.ogwars.cloud.sdk.OgCloudProxy
@@ -45,6 +50,7 @@ internal open class NodeApi(
     override val liveChannels: LiveChannels,
     private val ready: CompletableFuture<Unit>,
     private val callbacks: Executor,
+    private val mutes: MuteGuard,
 ) : OgCloudNode {
     private val log = System.getLogger(NodeApi::class.java.name)
 
@@ -111,12 +117,17 @@ internal open class NodeApi(
 
     /** Sends a server command; a refusal fails the future with an [OgCloudException] in the catalog's plain words. */
     protected fun command(request: ServerCommandRequest.Builder): CompletableFuture<ServerCommandResult> =
-        session.serverCommand(request).handleAsync({ result, error ->
-            when {
-                error != null -> throw OgCloudException(messages.text(Message.ERROR_NOT_CONNECTED).toPlain(), error)
-                result.error.isNotEmpty() -> throw OgCloudException(messages.reason(result.error).toPlain())
-                else -> result
-            }
+        accepted(session.serverCommand(request)) { it.error }
+
+    private fun <T> accepted(
+        answer: CompletableFuture<T>,
+        refusal: (T) -> String,
+    ): CompletableFuture<T> =
+        answer.handleAsync({ result, error ->
+            if (error != null) throw OgCloudException(messages.text(Message.ERROR_NOT_CONNECTED).toPlain(), error)
+            val refused = refusal(result)
+            if (refused.isNotEmpty()) throw OgCloudException(messages.reason(refused).toPlain())
+            result
         }, callbacks)
 
     override fun kickPlayer(
@@ -129,14 +140,51 @@ internal open class NodeApi(
         return transfer(player, TransferRequested.newBuilder().setKickMessage(message))
     }
 
-    /** Whether this node may move and kick [player]; the gateway enforces the same rule (D-0208, D-0296). */
-    protected open fun mayMove(player: UUID): Boolean = true
+    override val moderation: Moderation =
+        object : Moderation {
+            override fun isMuted(player: UUID): CompletableFuture<Boolean> {
+                if (!reaches(player)) return failure(Message.ERROR_NOT_OWN_SERVER)
+                mutes.isMuted(player)?.let { return CompletableFuture.completedFuture(it) }
+                return lookup(queries.profile(player)) { it != null && mutes.isMuted(it) }
+            }
+
+            override fun punish(
+                player: UUID,
+                template: String,
+            ): CompletableFuture<Void> {
+                require(template.isNotBlank()) { "A template has a name" }
+                return moderate(player) { setPunishTemplate(template) }
+            }
+
+            override fun report(
+                player: UUID,
+                reason: String,
+            ): CompletableFuture<Void> {
+                require(reason.isNotBlank() && reason.length <= ModerationLimits.MAX_PLUGIN_REASON) {
+                    "The reason must be 1 to ${ModerationLimits.MAX_PLUGIN_REASON} characters"
+                }
+                require(reason.none(Char::isISOControl)) { "The reason must be one line" }
+                return moderate(player) { setReportReason(reason) }
+            }
+        }
+
+    private fun moderate(
+        player: UUID,
+        what: PluginModeration.Builder.() -> Unit,
+    ): CompletableFuture<Void> {
+        if (!reaches(player)) return failure(Message.ERROR_NOT_OWN_SERVER)
+        val asked = PluginModeration.newBuilder().setPlayerUuid(player.toString()).apply(what)
+        return accepted(session.adminRequest(AdminRequest.newBuilder().setPlugin(asked))) { it.error }.thenAccept { }
+    }
+
+    /** Whether plugins here may move, kick and punish [player]; the gateway enforces the same rule (D-0208, D-0296). */
+    protected open fun reaches(player: UUID): Boolean = true
 
     private fun transfer(
         player: UUID,
         request: TransferRequested.Builder,
     ): CompletableFuture<Void> {
-        if (!mayMove(player)) return failure(Message.ERROR_NOT_OWN_SERVER)
+        if (!reaches(player)) return failure(Message.ERROR_NOT_OWN_SERVER)
         val transfer = request.setPlayerUuid(player.toString())
         return if (session.send(SessionRequest.newBuilder().setTransfer(transfer).build())) {
             CompletableFuture.completedFuture(null)
@@ -145,7 +193,7 @@ internal open class NodeApi(
         }
     }
 
-    private fun failure(reason: Message): CompletableFuture<Void> =
+    private fun <T> failure(reason: Message): CompletableFuture<T> =
         CompletableFuture.failedFuture(OgCloudException(messages.text(reason).toPlain()))
 }
 
@@ -158,11 +206,12 @@ internal class ServerApi(
     liveChannels: LiveChannels,
     ready: CompletableFuture<Unit>,
     callbacks: Executor,
+    mutes: MuteGuard,
     override val npcs: RuntimeNpcs,
     private val isHere: (UUID) -> Boolean,
-) : NodeApi(identity, queries, session, messages, liveChannels, ready, callbacks),
+) : NodeApi(identity, queries, session, messages, liveChannels, ready, callbacks, mutes),
     OgCloudServer {
-    override fun mayMove(player: UUID) = isHere(player)
+    override fun reaches(player: UUID) = isHere(player)
 
     @Volatile
     private var state = GameState.LOBBY
@@ -196,5 +245,6 @@ internal class ProxyApi(
     liveChannels: LiveChannels,
     ready: CompletableFuture<Unit>,
     callbacks: Executor,
-) : NodeApi(identity, queries, session, messages, liveChannels, ready, callbacks),
+    mutes: MuteGuard,
+) : NodeApi(identity, queries, session, messages, liveChannels, ready, callbacks, mutes),
     OgCloudProxy

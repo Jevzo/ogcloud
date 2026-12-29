@@ -178,6 +178,7 @@ enum class Message(
     CASE_INVALID("case.invalid", "case"),
     CASE_SENT("case.sent", "id"),
     CASE_REPORTED("case.reported", "id", "player", "reporter", "reason"),
+    CASE_REPORTED_BY_PLUGIN("case.reported.plugin", "id", "player", "group", "reason"),
     CASE_FILTERED("case.filtered", "id", "player", "reason"),
     CASE_REPORTS("case.reports", "count"),
     CASE_HELD("case.held", "moderator"),

@@ -227,10 +227,23 @@ internal class CaseCommands(
                 val report = change.reported
                 val reason = "reason" to report.reason
                 val told =
-                    if (report.reporterName.isEmpty()) {
-                        messages.prefixed(Message.CASE_FILTERED, *said, reason)
-                    } else {
-                        messages.prefixed(Message.CASE_REPORTED, *said, "reporter" to report.reporterName, reason)
+                    when {
+                        report.reporterName.isNotEmpty() -> {
+                            messages.prefixed(Message.CASE_REPORTED, *said, "reporter" to report.reporterName, reason)
+                        }
+
+                        report.pluginGroup.isNotEmpty() -> {
+                            messages.prefixed(
+                                Message.CASE_REPORTED_BY_PLUGIN,
+                                *said,
+                                "group" to report.pluginGroup,
+                                reason,
+                            )
+                        }
+
+                        else -> {
+                            messages.prefixed(Message.CASE_FILTERED, *said, reason)
+                        }
                     }
                 val line = told + counted(report.reports) + heldBy(report.moderator)
                 ChatNote(line, if (report.moderator.isEmpty()) free(change.number, reader) else emptyList())

@@ -50,7 +50,7 @@ class ServerRuntime(
     sessionOf: (SessionListener) -> NodeSession,
 ) : NodeRuntime(identity, platform, queries, messages, texts, scheduler, callbacks, clock, sessionOf) {
     private val server =
-        ServerApi(identity, queries, session, messages, live, ready, callbacks, npcs) { player ->
+        ServerApi(identity, queries, session, messages, live, ready, callbacks, mutes, npcs) { player ->
             platform.onlinePlayers().any { it.uuid == player }
         }
     override val api: OgCloudServer = server
