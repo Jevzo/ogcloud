@@ -27,7 +27,6 @@ import { useTranslation } from "react-i18next";
 import { agoColumn, RECORD_LINK } from "../../columns.tsx";
 import { loadFailure, useFailureToast } from "../../errors.ts";
 import { ListCard, ListPage } from "../../list-page.tsx";
-import { LoadMore } from "../../load-more.tsx";
 import { usePaged } from "../../paged.ts";
 import { useIsOwner, useMe } from "../../permissions.ts";
 import { placeholderUser } from "../../placeholders.ts";
@@ -136,7 +135,7 @@ export function UsersPage() {
         }
       />
       <SignInRulesCard />
-      <ListCard>
+      <ListCard paged={users}>
         <DataTable
           label={t("nav.users")}
           data={users.items}
@@ -176,7 +175,6 @@ export function UsersPage() {
             />
           }
         />
-        <LoadMore paged={users} />
       </ListCard>
       <UserDrawer user={opened} onClose={() => setOpened(null)} />
       <CreateUserDialog

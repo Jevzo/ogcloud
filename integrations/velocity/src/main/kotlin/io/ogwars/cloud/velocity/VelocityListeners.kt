@@ -18,6 +18,7 @@ import com.velocitypowered.api.event.connection.LoginEvent
 import com.velocitypowered.api.event.connection.PostLoginEvent
 import com.velocitypowered.api.event.permission.PermissionsSetupEvent
 import com.velocitypowered.api.event.player.KickedFromServerEvent
+import com.velocitypowered.api.event.player.PlayerChatEvent
 import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent
 import com.velocitypowered.api.event.player.ServerConnectedEvent
 import com.velocitypowered.api.event.player.ServerPostConnectEvent
@@ -236,6 +237,24 @@ internal class VelocityListeners(
         val refusal = runtime.mutes.refusal(player.uniqueId, event.command) ?: return
         event.result = CommandExecuteEvent.CommandResult.denied()
         player.sendMessage(refusal.toComponent())
+    }
+
+    /**
+     * What players write and what they tell each other, for the reports of the next minutes (D-0365), read after every
+     * other plugin had its say. Reading a signed message is fine, only holding it back would lose the player.
+     */
+    @Subscribe(priority = Short.MIN_VALUE)
+    fun onChat(event: PlayerChatEvent) {
+        if (!event.result.isAllowed) return
+        runtime.chat.said(event.player.asOnline(), event.result.message.orElse(event.message))
+    }
+
+    @Subscribe(priority = Short.MIN_VALUE)
+    fun afterCommand(event: CommandExecuteEvent) {
+        val player = event.commandSource as? Player ?: return
+        // One that goes on to the server is not called allowed.
+        if (!event.result.isAllowed && !event.result.isForwardToServer) return
+        runtime.chat.ran(player.asOnline(), event.result.command.orElse(event.command))
     }
 
     private fun text(message: Message) = runtime.messages.text(message).toComponent()

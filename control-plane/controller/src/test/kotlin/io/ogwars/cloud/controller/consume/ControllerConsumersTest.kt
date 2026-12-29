@@ -19,6 +19,7 @@ import io.ogwars.cloud.controller.template.TemplateVersions
 import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.server.ServerState
 import io.ogwars.cloud.domain.store.InMemoryObjectStore
+import io.ogwars.cloud.livestate.ValkeyChatMemory
 import io.ogwars.cloud.livestate.ValkeyReadModelStore
 import io.ogwars.cloud.livestate.ValkeySessionStore
 import io.ogwars.cloud.messaging.EventPublisher
@@ -61,6 +62,8 @@ class ControllerConsumersTest {
             HeartbeatHandler(f.lifecycle),
             GameStateHandler(f.lifecycle),
             PlayerActivityHandler(ValkeySessionStore(TestValkey.connection), f.events),
+            LastSeenHandler(InMemoryPlayerStore()),
+            ChatSaidHandler(f.servers, ValkeyChatMemory(TestValkey.connection), f.clock),
             snapshotHandler(),
             configHandler(),
             JobRequestedHandler {},

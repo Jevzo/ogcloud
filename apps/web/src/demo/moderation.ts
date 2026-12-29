@@ -9,13 +9,12 @@ import type {
   PunishRequest,
 } from "@ogcloud/api-client";
 import { HttpStatus } from "../http.ts";
-import { me } from "../mocks/fixtures.ts";
 import * as first from "../mocks/moderation.ts";
 import { iso } from "../timing.ts";
 import { gone, Refusal, taken } from "./refusal.ts";
 
 const SECOND_MS = 1_000;
-const MIRA = { actor: `user:${me.id}`, name: me.username };
+const { mira: MIRA } = first.MODERATORS;
 
 type Lasting = "MUTE" | "BAN";
 interface Player {
@@ -76,7 +75,12 @@ export class Moderation {
     return first.choicesFor(uuid, this.#templates, this.punishments());
   }
 
-  punish(player: Player, request: PunishRequest): PunishmentView {
+  /** For [caseId], when the visitor works on one about them. */
+  punish(
+    player: Player,
+    request: PunishRequest,
+    caseId: string | null,
+  ): PunishmentView {
     const { kind, reason, step, seconds, templateId } = this.#given(
       player,
       request,
@@ -99,9 +103,17 @@ export class Moderation {
       liftedAt: null,
       liftedBy: null,
       running: kind !== "KICK",
+      caseId,
     };
     this.#punishments.unshift(punishment);
     return punishment;
+  }
+
+  /** Once a case is deleted, nothing was given for it. */
+  forgetCase(id: string): void {
+    this.#punishments = this.#punishments.map((punishment) =>
+      punishment.caseId === id ? { ...punishment, caseId: null } : punishment,
+    );
   }
 
   lift(uuid: string, kind: Lasting): void {

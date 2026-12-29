@@ -4,6 +4,7 @@ package ogcloud.internal.v1;
 
 import "google/protobuf/timestamp.proto";
 import "ogcloud/events/v1/common.proto";
+import "ogcloud/events/v1/moderation.proto";
 
 option java_multiple_files = true;
 option java_package = "io.ogwars.cloud.contracts.internal.v1";
@@ -77,4 +78,13 @@ message GroupLoad {
   // Requested, preparing or starting.
   uint32 pending = 3;
   uint32 players = 4;
+}
+
+// A line of chat in Valkey (keys "chat:..."), forgotten after 15 minutes (D-0365).
+message RememberedLine {
+  // The same line has the same one, however often Kafka tells it.
+  string id = 1;
+  // As players know the server, e.g. lobby-789abc.
+  string server_name = 2;
+  ogcloud.events.v1.SaidLine said = 3;
 }

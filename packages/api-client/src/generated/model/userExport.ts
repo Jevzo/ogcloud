@@ -6,6 +6,7 @@
  */
 import type { ActiveLogin } from './activeLogin.ts';
 import type { AuditEntryView } from './auditEntryView.ts';
+import type { CaseCommentView } from './caseCommentView.ts';
 import type { PasskeyView } from './passkeyView.ts';
 import type { PlayerNoteView } from './playerNoteView.ts';
 import type { PunishmentView } from './punishmentView.ts';
@@ -18,5 +19,6 @@ export interface UserExport {
   logins: ActiveLogin[];
   punishmentsGiven: PunishmentView[];
   notesWritten: PlayerNoteView[];
+  caseCommentsWritten: CaseCommentView[];
   auditEntries: AuditEntryView[];
 }

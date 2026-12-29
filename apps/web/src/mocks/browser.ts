@@ -1,6 +1,10 @@
 import { faker } from "@faker-js/faker";
 import type { SignInRulesView, TextPreviewRequest } from "@ogcloud/api-client";
 import {
+  getCaseAssigneesMockHandler,
+  getCaseCountsMockHandler,
+  getCaseGetMockHandler,
+  getCaseListMockHandler,
   getGroupDeletedMockHandler,
   getGroupGetMockHandler,
   getGroupListMockHandler,
@@ -45,6 +49,7 @@ import {
   getUserListMockHandler,
 } from "@ogcloud/api-client/mocks";
 import { setupWorker } from "msw/browser";
+import { caseAssignees, caseById, cases, casesBy, countsOf } from "./cases.ts";
 import {
   ALL_PERMISSIONS,
   auditEntries,
@@ -96,6 +101,20 @@ const SEED = 20261111;
 
 // Kept for the page's lifetime, so switching a sign-in rule shows on the next read.
 let signInRules: SignInRulesView = { requireMinecraftLink: false };
+
+/** As much of a list as a request asks for. */
+function firstPage<T>(
+  request: Request,
+  find: (query: URLSearchParams) => T[],
+): { items: T[]; nextCursor: string | null } {
+  const query = new URL(request.url).searchParams;
+  const found = find(query);
+  const limit = Number(query.get("limit") ?? found.length);
+  return {
+    items: found.slice(0, limit),
+    nextCursor: limit < found.length ? String(limit) : null,
+  };
+}
 
 export async function startMocks(): Promise<void> {
   faker.seed(SEED);
@@ -165,15 +184,16 @@ export async function startMocks(): Promise<void> {
     getPunishmentTemplateGetMockHandler(({ params }) =>
       templateById(String(params.id)),
     ),
-    getPunishmentListMockHandler(({ request }) => {
-      const query = new URL(request.url).searchParams;
-      const found = punishmentsBy(punishments, query);
-      const limit = Number(query.get("limit") ?? found.length);
-      return {
-        items: found.slice(0, limit),
-        nextCursor: limit < found.length ? String(limit) : null,
-      };
-    }),
+    getPunishmentListMockHandler(({ request }) =>
+      firstPage(request, (query) => punishmentsBy(punishments, query)),
+    ),
+    getCaseListMockHandler(({ request }) =>
+      firstPage(request, (query) => casesBy(cases, query)),
+    ),
+    // Before the case handler, whose /cases/{id} would take "counts" for an id.
+    getCaseCountsMockHandler(countsOf(cases)),
+    getCaseAssigneesMockHandler(caseAssignees),
+    getCaseGetMockHandler(({ params }) => caseById(String(params.id))),
     getPunishmentChoicesMockHandler(({ params }) =>
       choicesFor(String(params.uuid), punishmentTemplates, punishments),
     ),

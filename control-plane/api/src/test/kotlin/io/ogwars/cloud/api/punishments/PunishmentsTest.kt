@@ -4,24 +4,22 @@ import io.ogwars.cloud.api.events.Announcements
 import io.ogwars.cloud.api.events.Commands
 import io.ogwars.cloud.api.ingame.InGamePunishments
 import io.ogwars.cloud.apitest.ApiTest
+import io.ogwars.cloud.apitest.InGameAdmins
 import io.ogwars.cloud.apitest.KafkaProbe
 import io.ogwars.cloud.apitest.OAuthHttp
+import io.ogwars.cloud.apitest.TestPlayers
 import io.ogwars.cloud.apitest.TestUsers
 import io.ogwars.cloud.contracts.NodeErrors
 import io.ogwars.cloud.contracts.PermissionNodes
-import io.ogwars.cloud.contracts.events.v1.AdminOutcome
 import io.ogwars.cloud.contracts.events.v1.ConfigChanged
 import io.ogwars.cloud.contracts.events.v1.TransferRequested
-import io.ogwars.cloud.contracts.internal.v1.AdminChangeRequested
 import io.ogwars.cloud.contracts.node.v1.CustomPunishment
 import io.ogwars.cloud.contracts.node.v1.PunishmentLift
 import io.ogwars.cloud.contracts.node.v1.PunishmentOrder
 import io.ogwars.cloud.contracts.toProtoDuration
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.audit.ActorType
-import io.ogwars.cloud.domain.permission.PermissionGroup
 import io.ogwars.cloud.domain.permission.PlayerRank
-import io.ogwars.cloud.domain.permission.RankDisplay
 import io.ogwars.cloud.domain.player.Player
 import io.ogwars.cloud.domain.punishment.Moderator
 import io.ogwars.cloud.domain.punishment.PunishmentFilter
@@ -29,8 +27,8 @@ import io.ogwars.cloud.domain.punishment.PunishmentKind
 import io.ogwars.cloud.domain.punishment.PunishmentTemplate
 import io.ogwars.cloud.domain.punishment.Sentence
 import io.ogwars.cloud.domain.server.T0
-import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.AuditLogStore
+import io.ogwars.cloud.domain.store.CaseStore
 import io.ogwars.cloud.domain.store.PermissionGroupStore
 import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.PunishmentStore
@@ -39,7 +37,6 @@ import io.ogwars.cloud.domain.store.SessionStore
 import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.ApiPermission
 import io.ogwars.cloud.domain.user.BuiltInRole
-import io.ogwars.cloud.livestate.toProto
 import io.ogwars.cloud.messaging.EventMetadataFactory
 import io.ogwars.cloud.messaging.EventPublisher
 import io.ogwars.cloud.messaging.KafkaTopics
@@ -72,16 +69,17 @@ import io.ogwars.cloud.contracts.events.v1.PunishmentKind as KindMessage
 @ApiTest
 class PunishmentsTest(
     @LocalServerPort port: Int,
-    @Autowired users: WebUserStore,
+    @Autowired private val users: WebUserStore,
     @Autowired passwords: PasswordEncoder,
     @Autowired private val players: PlayerStore,
     @Autowired private val sessions: SessionStore,
-    @Autowired private val ranks: PermissionGroupStore,
+    @Autowired ranks: PermissionGroupStore,
     @Autowired private val punishments: PunishmentStore,
+    @Autowired private val cases: CaseStore,
     @Autowired private val templates: PunishmentTemplateStore,
     @Autowired private val audit: AuditLogStore,
-    @Autowired private val publisher: EventPublisher,
-    @Autowired private val metadata: EventMetadataFactory,
+    @Autowired publisher: EventPublisher,
+    @Autowired metadata: EventMetadataFactory,
     @Autowired private val moderators: ActingModerators,
     @Autowired private val announcements: Announcements,
     @Autowired private val transactions: TransactionTemplate,
@@ -91,15 +89,17 @@ class PunishmentsTest(
     private val oauth = OAuthHttp(port)
     private val probe = KafkaProbe(kafka)
     private val testUsers = TestUsers(users, passwords)
+    private val people = TestPlayers(players, ranks, sessions)
+    private val inGameAdmins = InGameAdmins(publisher, metadata, probe)
     private val user = testUsers.create(BuiltInRole.MODERATOR.id)
     private val moderator = testUsers.token(user)
-    private val player = newPlayer()
+    private val player = people.create()
     private val by = Moderator(Actor(ActorType.USER, user.id.toString()), user.username)
 
     @Test
     fun `a template gives each time what its steps say, and stands in the audit log`() {
         val spam = template(steps = listOf(Duration.ofHours(1), null))
-        val other = newPlayer()
+        val other = people.create()
 
         val first = punished(mapOf("templateId" to spam.id))
         val twice = punish(player, mapOf("templateId" to spam.id))
@@ -158,7 +158,7 @@ class PunishmentsTest(
         punish(player, custom("KICK", "Bye")).statusCode() shouldBe CONFLICT
         punishments.of(player).shouldBeEmpty()
 
-        sessions.put(PlayerSession(player.uuid, player.name, UUID.randomUUID(), null, DEFAULT_GROUP, 0, T0))
+        people.goOnline(player)
         val number = punished(custom("KICK", "Bye"))["number"]
 
         probe.received(KafkaTopics.PLAYER_TRANSFER) {
@@ -170,14 +170,24 @@ class PunishmentsTest(
 
     @Test
     fun `a kick that never reached the proxies stands in no history`() {
-        sessions.put(PlayerSession(player.uuid, player.name, UUID.randomUUID(), null, DEFAULT_GROUP, 0, T0))
+        people.goOnline(player)
         val broken =
             mockk<Commands> {
                 every { transferPlayer(any(), any(), any()) } throws
                     IllegalStateException("Kafka")
             }
         val service =
-            Punishments(punishments, sessions, moderators, announcements, broken, transactions, UUID::randomUUID, CLOCK)
+            Punishments(
+                punishments,
+                cases,
+                sessions,
+                moderators,
+                announcements,
+                broken,
+                transactions,
+                UUID::randomUUID,
+                CLOCK,
+            )
         val kick = Order.Custom(Sentence(PunishmentKind.KICK, "Bye", null))
 
         shouldThrow<IllegalStateException> {
@@ -189,8 +199,8 @@ class PunishmentsTest(
 
     @Test
     fun `an order from the game that is delivered again kicks once, and lifts nothing newer`() {
-        val admin = newPlayer(rank("ogcloud.mod.*"))
-        val event = metadata.create(Actor(ActorType.PLAYER, admin.uuid.toString()))
+        val admin = people.create(people.rank("ogcloud.mod.*"))
+        val event = inGameAdmins.eventOf(admin)
         val kick = CustomPunishment.newBuilder().setKind(KindMessage.PUNISHMENT_KIND_KICK).setReason("Bye")
         val order =
             PunishmentOrder
@@ -198,8 +208,7 @@ class PunishmentsTest(
                 .setPlayerName(player.name)
                 .setCustom(kick)
                 .build()
-        val session = PlayerSession(player.uuid, player.name, UUID.randomUUID(), null, DEFAULT_GROUP, 0, T0)
-        sessions.put(session)
+        people.goOnline(player)
         inGame.punish(event, order)
         sessions.remove(sessions.get(player.uuid).shouldNotBeNull())
 
@@ -207,9 +216,9 @@ class PunishmentsTest(
 
         val number = punishments.of(player).single().number
         var answers = 0
-        told(admin) { it.punished.number == number && ++answers == 2 } shouldBe true
+        inGameAdmins.told(admin) { it.punished.number == number && ++answers == 2 } shouldBe true
         punished(custom("MUTE", "Rude"))
-        val lifting = metadata.create(Actor(ActorType.PLAYER, admin.uuid.toString()))
+        val lifting = inGameAdmins.eventOf(admin)
         inGame.lift(lifting, liftOf(player, KindMessage.PUNISHMENT_KIND_MUTE).build())
         val newer = punished(custom("MUTE", "Rude again"))["id"]
 
@@ -220,8 +229,8 @@ class PunishmentsTest(
 
     @Test
     fun `a rank that ended neither punishes nor protects`() {
-        val rank = rank("ogcloud.mod.*")
-        val former = newPlayer()
+        val rank = people.rank("ogcloud.mod.*")
+        val former = people.create()
         players.updateRank(PlayerRank(former.uuid, rank, T0))
 
         moderators.inGame(Actor(ActorType.PLAYER, former.uuid.toString())).rights.shouldBeEmpty()
@@ -246,7 +255,7 @@ class PunishmentsTest(
         punish(player, custom("BAN", "Rude"), customMuting).statusCode() shouldBe FORBIDDEN
         lift(player, "MUTE", customMuting).statusCode() shouldBe FORBIDDEN
 
-        val protected = newPlayer(rank("ogcloud.mod.*"))
+        val protected = people.create(people.rank("ogcloud.mod.*"))
         val refused = punish(protected, byTemplate)
         refused.statusCode() shouldBe FORBIDDEN
         oauth.json(refused)["detail"] shouldBe "${protected.name} is protected: this needs punishments:override"
@@ -300,22 +309,49 @@ class PunishmentsTest(
     }
 
     @Test
+    fun `nobody ends their own punishment, but holders of the override`() {
+        val linked = user.copy(linkedPlayerUuid = player.uuid)
+        users.update(users.find(user.id).shouldNotBeNull().revision, linked)
+        val overriding =
+            testUsers.token(
+                user,
+                listOf(ApiPermission.PUNISHMENTS_LIFT, ApiPermission.PUNISHMENTS_OVERRIDE),
+            )
+        punished(custom("MUTE", "Rude"))
+        val banned = punished(custom("BAN", "Cheats"))["id"]
+        val end = mapOf("endsAt" to in59Minutes().toString())
+
+        lift(player, "MUTE").statusCode() shouldBe FORBIDDEN
+        oauth.call("PUT", "$PUNISHMENTS_PATH/$banned/end", moderator, end).statusCode() shouldBe FORBIDDEN
+        lift(player, "MUTE", overriding).statusCode() shouldBe NO_CONTENT
+        oauth.call("PUT", "$PUNISHMENTS_PATH/$banned/end", overriding, end).statusCode() shouldBe OK
+
+        val admin = people.create(people.rank(PermissionNodes.MOD_LIFT))
+        punish(admin, custom("MUTE", "Rude")).statusCode() shouldBe CREATED
+        inGameAdmins.ask(admin) { setLift(liftOf(admin, KindMessage.PUNISHMENT_KIND_MUTE)) }
+        inGameAdmins.told(admin) { it.refused == NodeErrors.OWN_PUNISHMENT } shouldBe true
+    }
+
+    @Test
     fun `an in-game moderator's orders land like the dashboard's, and they hear what came of them`() {
-        val admin = newPlayer(rank(PermissionNodes.MOD_MUTE, PermissionNodes.MOD_CUSTOM, PermissionNodes.MOD_LIFT))
+        val admin =
+            people.create(
+                people.rank(PermissionNodes.MOD_MUTE, PermissionNodes.MOD_CUSTOM, PermissionNodes.MOD_LIFT),
+            )
         val spam = template()
         val order = PunishmentOrder.newBuilder().setPlayerName(player.name.uppercase())
 
-        publish(admin) { setPunish(order.setTemplateName(spam.name.lowercase())) }
+        inGameAdmins.ask(admin) { setPunish(order.setTemplateName(spam.name.lowercase())) }
 
         val given = soon { punishments.of(player).single() }
         given.issuedBy shouldBe Moderator(Actor(ActorType.PLAYER, admin.uuid.toString()), admin.name)
-        told(admin) { it.punished.number == given.number && it.subjectName == player.name } shouldBe true
+        inGameAdmins.told(admin) { it.punished.number == given.number && it.subjectName == player.name } shouldBe true
         soon { audit.about(admin.uuid.toString()).single() }.action shouldBe "POST $PLAYER_PUNISHMENTS_PATH"
         announced(player) shouldBe true
 
-        publish(admin) { setLift(liftOf(player, KindMessage.PUNISHMENT_KIND_MUTE)) }
+        inGameAdmins.ask(admin) { setLift(liftOf(player, KindMessage.PUNISHMENT_KIND_MUTE)) }
 
-        told(admin) { it.lifted == KindMessage.PUNISHMENT_KIND_MUTE } shouldBe true
+        inGameAdmins.told(admin) { it.lifted == KindMessage.PUNISHMENT_KIND_MUTE } shouldBe true
         punishments
             .of(player)
             .single()
@@ -325,8 +361,11 @@ class PunishmentsTest(
 
     @Test
     fun `an in-game moderator hears why nothing came of an order`() {
-        val admin = newPlayer(rank(PermissionNodes.MOD_MUTE, PermissionNodes.MOD_KICK, PermissionNodes.MOD_LIFT))
-        val protected = newPlayer(rank(PermissionNodes.MOD_PROTECTED))
+        val admin =
+            people.create(
+                people.rank(PermissionNodes.MOD_MUTE, PermissionNodes.MOD_KICK, PermissionNodes.MOD_LIFT),
+            )
+        val protected = people.create(people.rank(PermissionNodes.MOD_PROTECTED))
         val (mutes, bans) = template() to template(PunishmentKind.BAN)
 
         fun ordered(
@@ -335,12 +374,12 @@ class PunishmentsTest(
         ) = PunishmentOrder.newBuilder().setPlayerName(of.name).setTemplateName(template.name)
         val own = CustomPunishment.newBuilder().setKind(KindMessage.PUNISHMENT_KIND_MUTE).setReason("Rude")
 
-        publish(admin) { setPunish(ordered(newPlayer(seen = false), mutes)) }
-        publish(admin) { setPunish(ordered(player, mutes).setTemplateName("No such template")) }
-        publish(admin) { setPunish(ordered(protected, mutes)) }
-        publish(admin) { setPunish(ordered(player, bans)) }
-        publish(admin) { setPunish(ordered(player, template(PunishmentKind.KICK))) }
-        publish(admin) { setLift(liftOf(player, KindMessage.PUNISHMENT_KIND_BAN)) }
+        inGameAdmins.ask(admin) { setPunish(ordered(people.create(seenAt = null), mutes)) }
+        inGameAdmins.ask(admin) { setPunish(ordered(player, mutes).setTemplateName("No such template")) }
+        inGameAdmins.ask(admin) { setPunish(ordered(protected, mutes)) }
+        inGameAdmins.ask(admin) { setPunish(ordered(player, bans)) }
+        inGameAdmins.ask(admin) { setPunish(ordered(player, template(PunishmentKind.KICK))) }
+        inGameAdmins.ask(admin) { setLift(liftOf(player, KindMessage.PUNISHMENT_KIND_BAN)) }
 
         listOf(
             NodeErrors.UNKNOWN_PLAYER,
@@ -349,36 +388,19 @@ class PunishmentsTest(
             NodeErrors.NOT_PERMITTED,
             NodeErrors.PLAYER_OFFLINE,
             NodeErrors.NOTHING_TO_LIFT,
-        ).forEach { reason -> told(admin) { it.refused == reason } shouldBe true }
+        ).forEach { reason -> inGameAdmins.told(admin) { it.refused == reason } shouldBe true }
 
         val length = Duration.ofHours(1).toProtoDuration()
-        val cheat = newPlayer(rank(PermissionNodes.WILDCARD))
+        val cheat = people.create(people.rank(PermissionNodes.WILDCARD))
         val kick = own.clone().setKind(KindMessage.PUNISHMENT_KIND_KICK).setDuration(length)
-        publish(cheat) { setPunish(PunishmentOrder.newBuilder().setPlayerName(player.name).setCustom(kick)) }
+        inGameAdmins.ask(cheat) { setPunish(PunishmentOrder.newBuilder().setPlayerName(player.name).setCustom(kick)) }
 
-        told(cheat) { it.refused == NodeErrors.INVALID } shouldBe true
+        inGameAdmins.told(cheat) { it.refused == NodeErrors.INVALID } shouldBe true
         punishments.of(player).shouldBeEmpty()
         audit.about(admin.uuid.toString()).shouldBeEmpty()
     }
 
     private fun in59Minutes() = Instant.now().plus(Duration.ofMinutes(59))
-
-    private fun newPlayer(
-        rank: String = DEFAULT_GROUP,
-        seen: Boolean = true,
-    ): Player {
-        val uuid = UUID.randomUUID()
-        val name = "P${uuid.toString().filter(Char::isLetterOrDigit).take(SUFFIX)}"
-        val held = PlayerRank(uuid, rank, null)
-        return if (seen) players.recordSeen(uuid, name, T0, held) else Player(uuid, name, held, 0, T0, T0)
-    }
-
-    private fun rank(vararg nodes: String): String {
-        val id = "rank-${UUID.randomUUID().toString().take(SUFFIX)}"
-        val nothing = RankDisplay("", "", "", "")
-        ranks.create(PermissionGroup(id, id, 0, nodes.associateWith { "" }, nothing, isDefault = false))
-        return id
-    }
 
     private fun template(
         kind: PunishmentKind = PunishmentKind.MUTE,
@@ -425,27 +447,6 @@ class PunishmentsTest(
         kind: KindMessage,
     ) = PunishmentLift.newBuilder().setPlayerName(player.name).setKind(kind)
 
-    private fun publish(
-        admin: Player,
-        change: AdminChangeRequested.Builder.() -> Unit,
-    ) = publisher.publishAndWait(
-        KafkaTopics.ADMIN_CHANGE,
-        player.name.lowercase(),
-        AdminChangeRequested
-            .newBuilder()
-            .setMetadata(metadata.create(Actor(ActorType.PLAYER, admin.uuid.toString())))
-            .apply(change)
-            .build(),
-    )
-
-    private fun told(
-        admin: Player,
-        outcome: (AdminOutcome) -> Boolean,
-    ) = probe.received(KafkaTopics.ADMIN_OUTCOME) {
-        val sent = AdminOutcome.parseFrom(it)
-        sent.playerUuid == admin.uuid.toString() && outcome(sent)
-    }
-
     private fun announced(player: Player) =
         probe.received(KafkaTopics.CONFIG_CHANGED) {
             ConfigChanged.parseFrom(it).playerRank.playerUuid == player.uuid.toString()
@@ -454,7 +455,6 @@ class PunishmentsTest(
     private fun <T> soon(check: suspend () -> T): T = runBlocking { eventually(WAIT) { check() } }
 
     private companion object {
-        const val DEFAULT_GROUP = "default"
         const val SUFFIX = 8
         const val OK = 200
         const val CREATED = 201

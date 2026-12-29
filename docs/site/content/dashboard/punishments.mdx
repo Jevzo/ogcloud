@@ -19,6 +19,8 @@ A punishment counts on the whole network, and for the Minecraft account: a new n
 **Players › the player › Punish.** Pick a template, or **Own reason** with a kind and a length of your own. Before you press the
 button you read what it does, and how often the player had it before. Mutes and bans work while the player is offline too.
 
+Whoever works on a [case](/dashboard/reports/) about the player punishes from there, and the punishment names the case.
+
 **Punishments** lists all of them, also those that are over. There, and on the player's page, you **lift** a mute or ban or
 **shorten** it to an earlier end.
 
@@ -79,14 +81,14 @@ A player's page has **Notes** for what your team should know, such as what someb
 ## Chat plugins
 
 A muted player cannot use Minecraft's own commands for talking, nor `/r`, `/reply`, `/whisper`, `/pm`, `/dm` and `/mail`. If your
-plugins have others, add them under **Moderation settings › Texts and commands**.
+plugins have others, add them under **Moderation settings › Texts and reports**.
 
 Your game servers hold the messages back, so plugins there hear nothing of them. One on a proxy that passes chat on, to Discord for
 example, still does.
 
 ## What players read
 
-The texts stand under **Moderation settings › Texts and commands**, and a template can have one of its own. They take [colours](/plugins/texts/) and these placeholders:
+The texts stand under **Moderation settings › Texts and reports**, and a template can have one of its own. They take [colours](/plugins/texts/) and these placeholders:
 
 | Placeholder | What it shows |
 | --- | --- |
@@ -106,7 +108,7 @@ reason and length of its own, and others for lifting and for seeing a history. N
 for those with `ogcloud.mod.override`.
 
 In the dashboard the [role](/dashboard/users/) decides: moderators may do everything here but change templates and texts, or punish
-protected players.
+protected players. Whoever is muted or banned themselves cannot end that or make it shorter, unless they may punish protected players.
 
 Every punishment stands under [Activity](/dashboard/users/#who-did-what). It stays in the player's history until you
 [erase](/run/privacy/) them, and a running mute or ban even then, without a name, until it ends.

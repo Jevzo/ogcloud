@@ -100,6 +100,32 @@ class JdbcPlayerStore(
             .query(PLAYER)
             .single()
 
+    override fun recordLeft(
+        uuid: UUID,
+        at: Instant,
+    ) {
+        jdbc
+            .sql("update players set last_seen_at = :at where uuid = :uuid and last_seen_at < :at")
+            .param("uuid", uuid)
+            .param("at", at.toTimestamp())
+            .update()
+    }
+
+    override fun setReportNotices(
+        uuid: UUID,
+        shown: Boolean,
+    ) {
+        jdbc
+            .sql(
+                """
+                update players set report_notices_off = :off, rank_version = rank_version + 1
+                where uuid = :uuid and report_notices_off <> :off
+                """.trimIndent(),
+            ).param("uuid", uuid)
+            .param("off", !shown)
+            .update()
+    }
+
     override fun updateRank(rank: PlayerRank): Long =
         jdbc
             .sql(
@@ -157,6 +183,7 @@ class JdbcPlayerStore(
                     rankVersion = rs.getLong("rank_version"),
                     firstSeenAt = rs.instant("first_seen_at"),
                     lastSeenAt = rs.instant("last_seen_at"),
+                    reportNotices = !rs.getBoolean("report_notices_off"),
                 )
             }
     }

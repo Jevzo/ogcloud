@@ -6,6 +6,14 @@ import io.ogwars.cloud.domain.audit.AuditFilter
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.job.Job
+import io.ogwars.cloud.domain.moderation.Case
+import io.ogwars.cloud.domain.moderation.CaseClosing
+import io.ogwars.cloud.domain.moderation.CaseComment
+import io.ogwars.cloud.domain.moderation.CaseFilter
+import io.ogwars.cloud.domain.moderation.CaseHolder
+import io.ogwars.cloud.domain.moderation.CaseOutcome
+import io.ogwars.cloud.domain.moderation.CaseReport
+import io.ogwars.cloud.domain.moderation.ChatLine
 import io.ogwars.cloud.domain.moderation.PlayerNote
 import io.ogwars.cloud.domain.network.NetworkSettings
 import io.ogwars.cloud.domain.npc.Npc
@@ -176,6 +184,18 @@ interface PlayerStore {
         defaultRank: PlayerRank,
     ): Player
 
+    /** Notes when somebody left, unless they were seen after that. */
+    fun recordLeft(
+        uuid: UUID,
+        at: Instant,
+    )
+
+    /** Whether new reports show in a moderator's chat (D-0363); raises the rank version, as their profile tells the nodes. */
+    fun setReportNotices(
+        uuid: UUID,
+        shown: Boolean,
+    )
+
     /** Stores the rank and returns the new rank version. */
     fun updateRank(rank: PlayerRank): Long
 
@@ -294,6 +314,7 @@ interface PunishmentStore {
         by: Moderator,
         at: Instant,
         templateId: UUID?,
+        caseId: UUID? = null,
         sentence: (earlier: List<Punishment>) -> Sentence,
     ): Punishment
 
@@ -361,6 +382,154 @@ interface PlayerNoteStore {
         id: UUID,
     ): Boolean
 }
+
+/** They go with the player's record when that is erased, as do the lines they wrote in other cases (D-0365). */
+interface CaseStore {
+    /**
+     * Adds the report to the case about [playerUuid] that is not closed yet, or opens one of the id [caseId]. A [report] of
+     * an id that is there already changes nothing, as when an in-game one is delivered again. Throws
+     * [AlreadyReportedException] when that case has the same one, and [NoSuchElementException] for a player who was never seen.
+     */
+    fun report(
+        caseId: UUID,
+        playerUuid: UUID,
+        report: NewReport,
+    ): Case
+
+    /** How often somebody reported others since [since]. */
+    fun countReports(
+        reporter: UUID,
+        since: Instant,
+    ): Int
+
+    fun find(id: UUID): Case?
+
+    fun findByNumber(number: Long): Case?
+
+    /** The one the report of this id became part of. */
+    fun findByReport(reportId: UUID): Case?
+
+    /** The one about the player that is not closed yet. */
+    fun openAbout(playerUuid: UUID): Case?
+
+    /** Newest first, below [before]; ids are UUIDv7 (D-0064). */
+    fun list(
+        filter: CaseFilter,
+        before: UUID?,
+        limit: Int,
+    ): List<Case>
+
+    fun count(filter: CaseFilter): Int
+
+    /** Gives it to [holder], or back when null, if it still has [expectedVersion]; throws [StaleUpdateException] otherwise. */
+    fun hold(
+        id: UUID,
+        expectedVersion: Long,
+        holder: CaseHolder?,
+        at: Instant,
+    ): Case
+
+    /** As [hold], for good. */
+    fun close(
+        id: UUID,
+        expectedVersion: Long,
+        closing: CaseClosing,
+    ): Case
+
+    fun delete(id: UUID): Boolean
+
+    /** The first one first, as with everything below. */
+    fun reports(caseId: UUID): List<CaseReport>
+
+    /** Those that somebody sent. */
+    fun reportsBy(reporter: UUID): List<CaseReport>
+
+    /** Returns it as it is stored; throws [NoSuchElementException] without such a case. */
+    fun addComment(comment: CaseComment): CaseComment
+
+    fun comments(caseId: UUID): List<CaseComment>
+
+    /** Those that somebody wrote, on any case. */
+    fun commentsBy(author: Actor): List<CaseComment>
+
+    fun deleteComment(
+        caseId: UUID,
+        id: UUID,
+    ): Boolean
+
+    fun chat(caseId: UUID): List<ChatLine>
+
+    /** What somebody wrote, or read in private, as far as any case holds it. */
+    fun chatOf(playerUuid: UUID): List<ChatLine>
+
+    /**
+     * Reports from before [before] whose chat nobody added yet, and those from a minute before it once more, since some
+     * lines take longer than the report.
+     */
+    fun reportsWithoutChat(before: Instant): List<ChatWanted>
+
+    /** Adds what of [lines] is not there yet, but nothing of players who were erased. */
+    fun addChat(
+        report: ChatWanted,
+        lines: Collection<ChatLine>,
+        at: Instant,
+    )
+
+    /** Those somebody works on, with when that person was last around. */
+    fun held(): List<Held>
+
+    /** Notes that the holders of these are around. */
+    fun holdersSeen(
+        ids: Collection<UUID>,
+        at: Instant,
+    )
+
+    /** What became of somebody's reports that they were not told yet. */
+    fun untold(reporter: UUID): List<ReportOutcome>
+
+    fun told(
+        reports: Collection<UUID>,
+        at: Instant,
+    )
+}
+
+data class NewReport(
+    val id: UUID,
+    val reporter: UUID,
+    val reason: String,
+    val at: Instant,
+    /** Where the reported player was. */
+    val serverId: UUID? = null,
+)
+
+/** A report whose case still lacks what was written before it. */
+data class ChatWanted(
+    val reportId: UUID,
+    val caseId: UUID,
+    val reportedAt: Instant,
+    val playerUuid: UUID,
+    val playerName: String,
+    /** Where they were then. */
+    val serverId: UUID?,
+    /** Null once they were erased. */
+    val reporterName: String?,
+)
+
+data class Held(
+    val case: Case,
+    val seenAt: Instant,
+)
+
+data class ReportOutcome(
+    val reportId: UUID,
+    val playerName: String,
+    val outcome: CaseOutcome,
+)
+
+/** The same player reported the same person for the same reason, and that case is not closed yet. */
+class AlreadyReportedException(
+    message: String,
+) : ConflictException(message)
 
 interface JobStore {
     fun create(job: Job)

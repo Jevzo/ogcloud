@@ -38,6 +38,7 @@ const (
 	messageNpcChange      = "npc_change"
 	messagePortalChange   = "portal_change"
 	messageAdminRequest   = "admin_request"
+	messageChat           = "chat"
 )
 
 // Why a node message was dropped.
@@ -127,7 +128,16 @@ func (s *Service) handle(ctx context.Context, session *Session, request *nodev1.
 		}
 	case *nodev1.SessionRequest_AdminRequest:
 		if s.permits(session, messageAdminRequest, proxies) {
+			if message.AdminRequest.GetReport() != nil {
+				// Anybody may send one, so it must not hold up the proxy's other messages while Kafka does not answer.
+				go s.adminRequest(ctx, session, message.AdminRequest)
+				return nil
+			}
 			s.adminRequest(ctx, session, message.AdminRequest)
+		}
+	case *nodev1.SessionRequest_Chat:
+		if s.permits(session, messageChat, proxies) {
+			s.chat(ctx, session, message.Chat)
 		}
 	default:
 		s.reject(session, fmt.Sprintf("%T", message), rejectUnsupported)

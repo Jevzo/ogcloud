@@ -3,23 +3,28 @@ package io.ogwars.cloud.velocity
 import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.contracts.events.v1.GroupType
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
+import io.ogwars.cloud.node.core.command.ReportCommand
+import io.ogwars.cloud.node.core.moderation.ChatWatch
 import io.ogwars.cloud.node.core.permission.Decision
 import io.ogwars.cloud.node.core.routing.Route
 import io.ogwars.cloud.node.core.runtime.LoginDecision
 import io.ogwars.cloud.node.core.runtime.OnlinePlayer
 import io.ogwars.cloud.node.core.runtime.ProxyRuntime
 import io.ogwars.cloud.node.core.state.Backend
+import io.ogwars.cloud.node.core.text.ChatAction
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
 import io.ogwars.cloud.text.RichText
 import io.ogwars.cloud.text.toPlain
 import com.velocitypowered.api.event.ResultedEvent
+import com.velocitypowered.api.event.command.CommandExecuteEvent
 import com.velocitypowered.api.event.connection.DisconnectEvent
 import com.velocitypowered.api.event.connection.LoginEvent
 import com.velocitypowered.api.event.connection.PostLoginEvent
 import com.velocitypowered.api.event.permission.PermissionsSetupEvent
 import com.velocitypowered.api.event.player.KickedFromServerEvent
+import com.velocitypowered.api.event.player.PlayerChatEvent
 import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent
 import com.velocitypowered.api.event.player.ServerConnectedEvent
 import com.velocitypowered.api.event.player.ServerPreConnectEvent
@@ -44,6 +49,7 @@ import io.mockk.slot
 import io.mockk.verify
 import io.mockk.verifyOrder
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.junit.jupiter.api.Test
 import java.net.InetSocketAddress
@@ -153,6 +159,70 @@ class VelocityAdapterTest {
                 },
             )
         }
+    }
+
+    @Test
+    fun `report is OgCloud's while it has reasons, and else the server's`() {
+        val reports = mockk<ReportCommand>(relaxed = true)
+        val command = ReportSlashCommand(reports)
+        every { reports.isOffered } returnsMany listOf(true, false)
+
+        List(2) { command.hasPermission(mockk()) } shouldContainExactly listOf(true, false)
+        command.execute(
+            mockk {
+                every { source() } returns player(currentServer = null)
+                every { arguments() } returns arrayOf("Steve", "Cheating")
+            },
+        )
+
+        verify { reports.execute(match { it.player == steve }, listOf("Steve", "Cheating")) }
+    }
+
+    @Test
+    fun `a line's parts run their command when clicked, or only fill it in`() {
+        val actions =
+            listOf(
+                ChatAction(RichText.plain(" [Take]"), "/ogcloud reports take 12"),
+                ChatAction(RichText.plain(" [Close]"), "/ogcloud reports close 12 ", runs = false),
+            )
+
+        val line = RichText.plain("Case #12").toComponent(actions)
+
+        plain(line) shouldBe "Case #12 [Take] [Close]"
+        line.children().mapNotNull { it.clickEvent() } shouldContainExactly
+            listOf(
+                ClickEvent.runCommand("/ogcloud reports take 12"),
+                ClickEvent.suggestCommand("/ogcloud reports close 12 "),
+            )
+    }
+
+    @Test
+    fun `what players write is read as it goes on to their server, unless another plugin held it back`() {
+        val watch = mockk<ChatWatch>(relaxed = true)
+        val listeners = VelocityListeners(mockk(), mockk { every { chat } returns watch })
+        val player = player(currentServer = null)
+        val written = OnlinePlayer(steve, "Steve", null)
+
+        // Deprecated since signed chat, though plugins still do it.
+        @Suppress("DEPRECATION")
+        fun chat(result: PlayerChatEvent.ChatResult) =
+            listeners.onChat(PlayerChatEvent(player, "Hi").apply { this.result = result })
+
+        fun command(result: CommandExecuteEvent.CommandResult) =
+            listeners.afterCommand(CommandExecuteEvent(player, "msg Alex hi").apply { this.result = result })
+        chat(PlayerChatEvent.ChatResult.denied())
+        chat(PlayerChatEvent.ChatResult.allowed())
+        chat(PlayerChatEvent.ChatResult.message("Hello"))
+        command(CommandExecuteEvent.CommandResult.denied())
+        command(CommandExecuteEvent.CommandResult.allowed())
+        command(CommandExecuteEvent.CommandResult.forwardToServer())
+        command(CommandExecuteEvent.CommandResult.command("tell Alex hi"))
+
+        verify(exactly = 2) { watch.said(any(), any()) }
+        verify { watch.said(written, "Hi") }
+        verify { watch.said(written, "Hello") }
+        verify(exactly = 2) { watch.ran(written, "msg Alex hi") }
+        verify(exactly = 1) { watch.ran(written, "tell Alex hi") }
     }
 
     @Test

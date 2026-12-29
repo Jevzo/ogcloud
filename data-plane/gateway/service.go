@@ -72,6 +72,11 @@ type PunishmentHistory interface {
 	GetPunishments(ctx context.Context, in *internalv1.GetPunishmentsRequest, opts ...grpc.CallOption) (*internalv1.GetPunishmentsResponse, error)
 }
 
+// CaseList is the controller's case service (internal gRPC, D-0363).
+type CaseList interface {
+	ListCases(ctx context.Context, in *internalv1.ListCasesRequest, opts ...grpc.CallOption) (*internalv1.ListCasesResponse, error)
+}
+
 // TemplateRegistry is the controller's template service (internal gRPC, D-0081).
 type TemplateRegistry interface {
 	RegisterTemplateVersion(ctx context.Context, in *internalv1.RegisterTemplateVersionRequest,
@@ -99,6 +104,7 @@ type Dependencies struct {
 	Now         func() time.Time
 	Logins      LoginResolver
 	Punishments PunishmentHistory
+	Cases       CaseList
 	Templates   TemplateRegistry
 	Objects     ObjectStore
 }

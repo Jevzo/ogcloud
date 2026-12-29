@@ -45,3 +45,30 @@ constants:
   - name: nothingToLift
     value: nothing_to_lift
     doc: No mute or ban of the player runs.
+  - name: ownPunishment
+    value: own_punishment
+    doc: Nobody ends or shortens their own punishment (D-0368).
+  - name: unknownReason
+    value: unknown_reason
+    doc: Nobody configured this reason to report a player for (D-0363).
+  - name: ownReport
+    value: own_report
+    doc: Players cannot report themselves.
+  - name: notSeenLately
+    value: not_seen_lately
+    doc: Only somebody who was online within the last hour can be reported.
+  - name: alreadyReported
+    value: already_reported
+    doc: The player reported the same person for the same reason, and the case is still open.
+  - name: unknownCase
+    value: unknown_case
+    doc: There is no such case, it is closed, or it is about the moderator who asks.
+  - name: caseTaken
+    value: case_taken
+    doc: Another moderator was faster.
+  - name: caseNotYours
+    value: case_not_yours
+    doc: Only whoever works on the case may do this.
+  - name: notModerator
+    value: not_moderator
+    doc: The player cannot work on cases, or is not online.

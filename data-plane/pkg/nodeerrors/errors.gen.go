@@ -30,4 +30,22 @@ const (
 	AlreadyPunished = "already_punished"
 	// NothingToLift No mute or ban of the player runs.
 	NothingToLift = "nothing_to_lift"
+	// OwnPunishment Nobody ends or shortens their own punishment (D-0368).
+	OwnPunishment = "own_punishment"
+	// UnknownReason Nobody configured this reason to report a player for (D-0363).
+	UnknownReason = "unknown_reason"
+	// OwnReport Players cannot report themselves.
+	OwnReport = "own_report"
+	// NotSeenLately Only somebody who was online within the last hour can be reported.
+	NotSeenLately = "not_seen_lately"
+	// AlreadyReported The player reported the same person for the same reason, and the case is still open.
+	AlreadyReported = "already_reported"
+	// UnknownCase There is no such case, it is closed, or it is about the moderator who asks.
+	UnknownCase = "unknown_case"
+	// CaseTaken Another moderator was faster.
+	CaseTaken = "case_taken"
+	// CaseNotYours Only whoever works on the case may do this.
+	CaseNotYours = "case_not_yours"
+	// NotModerator The player cannot work on cases, or is not online.
+	NotModerator = "not_moderator"
 )

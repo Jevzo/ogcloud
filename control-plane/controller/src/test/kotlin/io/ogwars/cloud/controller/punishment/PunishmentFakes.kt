@@ -27,6 +27,7 @@ class InMemoryPunishmentStore(
         by: Moderator,
         at: Instant,
         templateId: UUID?,
+        caseId: UUID?,
         sentence: (earlier: List<Punishment>) -> Sentence,
     ): Punishment {
         val player = players.find(playerUuid) ?: throw NoSuchElementException()
@@ -45,6 +46,7 @@ class InMemoryPunishmentStore(
                 by,
                 ordered.duration?.let(at::plus),
                 lift = null,
+                caseId,
             ),
         )
     }

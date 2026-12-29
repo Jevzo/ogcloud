@@ -445,6 +445,17 @@ retention:
   # Finished bootstrap Jobs are removed after this many seconds.
   jobTtlSeconds: 3600
 
+# Players' reports and the cases they become (D-0363).
+moderation:
+  reports:
+    # How many one player may send within the window.
+    allowed: 3
+    window: 10m
+    # How long somebody can be reported after they left the network.
+    reportableFor: 1h
+  # A case is free again once its moderator was neither in game nor in the dashboard for this long.
+  caseFreedAfter: 15m
+
 # The public HTTP edge (D-0024, D-0098): a Gateway on Traefik's class with a certificate for publicOrigin's host.
 edge:
   gatewayClassName: traefik

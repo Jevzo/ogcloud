@@ -1,5 +1,6 @@
 package io.ogwars.cloud.controller.consume
 
+import io.ogwars.cloud.contracts.events.v1.ChatSaid
 import io.ogwars.cloud.contracts.events.v1.ConfigChanged
 import io.ogwars.cloud.contracts.events.v1.GameStateChanged
 import io.ogwars.cloud.contracts.events.v1.JobRequested
@@ -18,8 +19,8 @@ import org.springframework.kafka.core.KafkaTemplate
 import org.springframework.stereotype.Component
 
 /**
- * The controller's Kafka consumers. They run on every replica (D-0007), one consumer group per topic, so partitions
- * spread across replicas and each topic's lag is visible on its own. On a schema without what they read, every record
+ * The controller's Kafka consumers. They run on every replica (D-0007), each in a consumer group of its own, so partitions
+ * spread across replicas and each one's lag is visible on its own. On a schema without what they read, every record
  * would fail and end as a dead letter, so they wait for the migration.
  */
 @Component
@@ -31,6 +32,8 @@ class ControllerConsumers(
     heartbeats: HeartbeatHandler,
     gameStates: GameStateHandler,
     activity: PlayerActivityHandler,
+    lastSeen: LastSeenHandler,
+    chat: ChatSaidHandler,
     snapshots: PlayerSnapshotHandler,
     configChanges: ConfigChangedHandler,
     jobRequests: JobRequestedHandler,
@@ -65,6 +68,14 @@ class ControllerConsumers(
                 BUSY_TOPIC_CONCURRENCY,
                 activity::handle,
             ),
+            container(
+                KafkaTopics.PLAYER_ACTIVITY,
+                "last-seen",
+                PlayerActivity.parser(),
+                concurrency = 1,
+                lastSeen::handle,
+            ),
+            container(KafkaTopics.CHAT_SAID, "chat", ChatSaid.parser(), concurrency = 1, chat::handle),
             container(
                 KafkaTopics.PLAYER_SNAPSHOT,
                 "player-snapshots",

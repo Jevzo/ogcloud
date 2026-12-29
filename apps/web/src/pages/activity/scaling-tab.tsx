@@ -11,7 +11,6 @@ import { agoColumn } from "../../columns.tsx";
 import { loadFailure } from "../../errors.ts";
 import { useListFilters } from "../../list-filters.ts";
 import { ListCard } from "../../list-page.tsx";
-import { LoadMore } from "../../load-more.tsx";
 import { usePaged } from "../../paged.ts";
 import { placeholderScaling } from "../../placeholders.ts";
 import {
@@ -75,7 +74,7 @@ export function ScalingTab() {
   return (
     <div className="flex min-h-0 flex-col gap-6">
       <GroupFilterBar groupIds={groupIds} list={list} />
-      <ListCard>
+      <ListCard paged={scaling}>
         <DataTable
           label={t("activity.tabs.scaling")}
           data={scaling.items}
@@ -96,7 +95,6 @@ export function ScalingTab() {
             />
           }
         />
-        <LoadMore paged={scaling} />
       </ListCard>
     </div>
   );

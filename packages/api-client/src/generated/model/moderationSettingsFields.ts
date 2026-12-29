@@ -18,4 +18,11 @@ export interface ModerationSettingsFields {
      * @items.pattern ^[a-z0-9_.:-]{1,64}$
      */
   mutedCommands: string[];
+  /**
+     * For what players can report each other, in the order they read them. Without any there is no `/report`
+     * @maxItems 30
+     * @items.minLength 1
+     * @items.maxLength 70
+     */
+  reportReasons: string[];
 }

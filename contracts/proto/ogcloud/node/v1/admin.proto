@@ -3,6 +3,7 @@ syntax = "proto3";
 package ogcloud.node.v1;
 
 import "google/protobuf/duration.proto";
+import "ogcloud/events/v1/moderation.proto";
 import "ogcloud/events/v1/punishment.proto";
 
 option java_multiple_files = true;
@@ -53,4 +54,29 @@ message CustomPunishment {
 message PunishmentLift {
   string player_name = 1;
   ogcloud.events.v1.PunishmentKind kind = 2;
+}
+
+// A player tells the team about another one, for a reason the owner configured (D-0363). Everybody may.
+message PlayerReport {
+  // Whoever was online within the last hour.
+  string player_name = 1;
+  string reason = 2;
+}
+
+// A moderator works on a case; needs ogcloud.mod.reports.
+message CaseCommand {
+  uint64 number = 1;
+  oneof command {
+    bool take = 2;
+    // Gives it back, so somebody else can take it.
+    bool release = 3;
+    // Another moderator who is online, by name.
+    string assign_to = 4;
+    ogcloud.events.v1.CaseOutcome close = 5;
+  }
+}
+
+// Whether new reports show in the moderator's chat; needs ogcloud.mod.reports.
+message ReportNotices {
+  bool shown = 1;
 }

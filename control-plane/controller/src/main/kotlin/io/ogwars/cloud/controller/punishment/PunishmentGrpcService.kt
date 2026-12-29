@@ -4,13 +4,17 @@ import io.ogwars.cloud.contracts.internal.v1.GetPunishmentsRequest
 import io.ogwars.cloud.contracts.internal.v1.GetPunishmentsResponse
 import io.ogwars.cloud.contracts.internal.v1.PunishmentServiceGrpc
 import io.ogwars.cloud.contracts.toTimestamp
+import io.ogwars.cloud.domain.moderation.Case
+import io.ogwars.cloud.domain.moderation.CaseFilter
 import io.ogwars.cloud.domain.moderation.PlayerNote
 import io.ogwars.cloud.domain.punishment.Punishment
 import io.ogwars.cloud.domain.punishment.PunishmentFilter
+import io.ogwars.cloud.domain.store.CaseStore
 import io.ogwars.cloud.domain.store.PlayerNoteStore
 import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.PunishmentStore
 import io.ogwars.cloud.livestate.toProto
+import io.ogwars.cloud.messaging.toUuid
 import io.grpc.Status
 import io.grpc.stub.StreamObserver
 import org.springframework.stereotype.Service
@@ -24,6 +28,7 @@ class PunishmentGrpcService(
     private val players: PlayerStore,
     private val punishments: PunishmentStore,
     private val notes: PlayerNoteStore,
+    private val cases: CaseStore,
     private val clock: Clock,
 ) : PunishmentServiceGrpc.PunishmentServiceImplBase() {
     override fun getPunishments(
@@ -37,12 +42,18 @@ class PunishmentGrpcService(
         }
         val filter = PunishmentFilter(playerUuid = player.uuid)
         val newest = punishments.list(filter, clock.instant(), before = null, limit = SHOWN)
+        val asking =
+            request.request.actingPlayerUuid
+                .takeIf(String::isNotEmpty)
+                ?.toUuid("acting_player_uuid")
+        val about = CaseFilter(playerUuid = player.uuid, notAbout = asking)
         val history =
             History
                 .newBuilder()
                 .setPlayerName(player.name)
                 .addAllPunishments(newest.map(Punishment::toProto))
                 .addAllNotes(notes.list(player.uuid, SHOWN_NOTES).map(::message))
+                .addAllCases(cases.list(about, before = null, limit = SHOWN_CASES).map(Case::toProto))
         response.onNext(GetPunishmentsResponse.newBuilder().setResult(history).build())
         response.onCompleted()
     }
@@ -59,6 +70,7 @@ class PunishmentGrpcService(
         /** As many as one can read in the chat; the dashboard has them all. */
         const val SHOWN = 20
         const val SHOWN_NOTES = 5
+        const val SHOWN_CASES = 5
         const val SHOWN_TEXT = 200
     }
 }

@@ -46,6 +46,7 @@ data class NetworkSettingsRecord(
     val banMessage: String,
     val permanentText: String,
     val mutedCommands: List<String>,
+    val reportReasons: List<String>,
     @Version val version: Long,
     val updatedAt: Instant,
 )
@@ -117,6 +118,7 @@ class JdbcNetworkSettingsStore(
                 banMessage = settings.moderation.banMessage,
                 permanentText = settings.moderation.permanentText,
                 mutedCommands = settings.moderation.mutedCommands,
+                reportReasons = settings.moderation.reportReasons,
                 version = expectedVersion,
                 updatedAt = clock.instant(),
             ),
@@ -153,6 +155,7 @@ class JdbcNetworkSettingsStore(
                     record.banMessage,
                     record.permanentText,
                     record.mutedCommands,
+                    record.reportReasons,
                 ),
         )
 

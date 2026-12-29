@@ -15,6 +15,7 @@ import io.papermc.paper.math.Position
 import org.bukkit.Axis
 import org.bukkit.Material
 import org.bukkit.World
+import org.bukkit.block.Block
 import org.bukkit.block.data.BlockData
 import org.bukkit.block.data.Orientable
 import org.bukkit.entity.Player
@@ -71,10 +72,23 @@ class PaperPortalsTest {
 
     @Test
     fun `it tells open space, solid blocks and portals apart, and takes unloaded chunks for solid`() {
-        world.loadChunk(0, 0)
-        world.getBlockAt(1, 65, 1).type = Material.STONE
-        world.getBlockAt(3, 65, 1).type = Material.END_PORTAL
-        val look = blocks.look(world)
+        fun block(
+            type: Material,
+            passable: Boolean,
+        ) = mockk<Block> {
+            every { this@mockk.type } returns type
+            // MockBukkit does not know this of a block.
+            every { isPassable } returns passable
+        }
+        val look =
+            blocks.look(
+                mockk {
+                    every { isChunkLoaded(any(), any()) } answers { firstArg<Int>() == 0 }
+                    every { getBlockAt(1, 65, 1) } returns block(Material.STONE, passable = false)
+                    every { getBlockAt(2, 65, 1) } returns block(Material.SHORT_GRASS, passable = true)
+                    every { getBlockAt(3, 65, 1) } returns block(Material.END_PORTAL, passable = true)
+                },
+            )
 
         look(first) shouldBe BlockKind.Solid
         look(second) shouldBe BlockKind.Open

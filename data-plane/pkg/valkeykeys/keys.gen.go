@@ -20,6 +20,10 @@ const (
 	SessionTTL = 24 * time.Hour
 	// Renewed while the player is online; every login writes the profile again.
 	PlayerProfileTTL = 24 * time.Hour
+	// Chat is forgotten after this, but for what a report copied (D-0365).
+	ChatTTL = 15 * time.Minute
+	// An open dashboard asks for something far more often than this.
+	UserSeenTTL = 2 * time.Minute
 	// Longer than a proxy's player snapshot is under way.
 	PlayerLeftTTL = 5 * time.Minute
 )
@@ -151,6 +155,31 @@ func OneTime(kind OneTimeKind, id string) string {
 // ReadModel returns the key readmodel:{kind:readModelKind}:{id:string}.
 func ReadModel(kind ReadModelKind, id string) string {
 	return "readmodel:" + string(kind) + ":" + id
+}
+
+// Chat returns the key chat:server:{serverId:uuid}. What everybody on a server could read, by time (D-0365).
+func Chat(serverId string) string {
+	return "chat:server:" + serverId
+}
+
+// ChatServers returns the key chat:servers:{playerUuid:uuid}. The servers a player wrote on, by when they last did.
+func ChatServers(playerUuid string) string {
+	return "chat:servers:" + playerUuid
+}
+
+// PrivateChat returns the key chat:private:{first:lowercase}:{second:lowercase}. What two players wrote to each other, their names in alphabetical order.
+func PrivateChat(first string, second string) string {
+	return "chat:private:" + strings.ToLower(first) + ":" + strings.ToLower(second)
+}
+
+// ChatPartners returns the key chat:partners:{name:lowercase}. Whom a player wrote with in private, by when they last did, for answers that name nobody.
+func ChatPartners(name string) string {
+	return "chat:partners:" + strings.ToLower(name)
+}
+
+// UserSeen returns the key user:seen:{id:uuid}. Somebody at the dashboard, by user id or by the account they play with, whose cases stay theirs (D-0363).
+func UserSeen(id string) string {
+	return "user:seen:" + id
 }
 
 // One load sample a minute by time, kept 24 hours for the dashboard's charts (D-0213).

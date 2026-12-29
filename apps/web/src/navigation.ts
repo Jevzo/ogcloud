@@ -2,6 +2,7 @@ import {
   Activity,
   Bot,
   DoorOpen,
+  Flag,
   Gavel,
   Globe,
   KeyRound,
@@ -27,6 +28,7 @@ export type NavLabel =
   | "npcs"
   | "portals"
   | "activity"
+  | "cases"
   | "punishments"
   | "moderation"
   | "users"
@@ -44,6 +46,7 @@ export type NavPath =
   | "/npcs"
   | "/portals"
   | "/activity"
+  | "/cases"
   | "/punishments"
   | "/moderation"
   | "/users"
@@ -121,6 +124,12 @@ export const PRIMARY_NAV: readonly NavItem[] = [
 ];
 
 export const MODERATION_NAV: readonly NavItem[] = [
+  {
+    path: "/cases",
+    label: "cases",
+    icon: Flag,
+    permissions: ["moderation:read"],
+  },
   {
     path: "/punishments",
     label: "punishments",

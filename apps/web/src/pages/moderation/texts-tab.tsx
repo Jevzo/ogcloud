@@ -29,12 +29,13 @@ import {
   PunishmentText,
   TEXT_FIELD,
 } from "./punishment-text.tsx";
+import { ReasonsField, reasonsProblem } from "./reasons-field.tsx";
 
 const SettingsForm = settingsSchema<ModerationSettingsFields>(
   ModerationSettingUpdateBody,
 );
 
-/** What everybody punished reads unless their template says it otherwise, and what muted players cannot use. */
+/** What the punished read unless their template says it otherwise, what muted players cannot use, and what for one reports. */
 export function TextsTab() {
   const { t } = useTranslation("web");
   const settings = useModerationSettingGet();
@@ -142,12 +143,15 @@ function TextsEditor({ view }: { view: ModerationSettingsView }) {
             },
           }}
         >
-          {() => (
-            <CommandsField
-              label={t("moderation.texts.commands")}
-              hint={t("moderation.texts.commandsHint")}
-            />
-          )}
+          {() => <CommandsField />}
+        </form.AppField>
+      </Card>
+      <Card title={t("moderation.reports.title")}>
+        <form.AppField
+          name="settings.reportReasons"
+          validators={{ onChange: ({ value }) => reasonsProblem(value, t) }}
+        >
+          {() => <ReasonsField />}
         </form.AppField>
       </Card>
     </EditorForm>

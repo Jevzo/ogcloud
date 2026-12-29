@@ -1,5 +1,8 @@
 package io.ogwars.cloud.api.web
 
+import io.ogwars.cloud.api.audit.CurrentActor
+import io.ogwars.cloud.domain.audit.ActorType
+import io.ogwars.cloud.domain.store.UserPresence
 import io.ogwars.cloud.domain.user.ApiPermission
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -11,6 +14,7 @@ import org.springframework.web.method.HandlerMethod
 import org.springframework.web.servlet.HandlerInterceptor
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
+import java.util.UUID
 
 /** The permission an API handler needs (D-0092), one of them when it names several. */
 @Target(AnnotationTarget.FUNCTION)

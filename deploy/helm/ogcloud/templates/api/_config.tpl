@@ -30,6 +30,10 @@ ogcloud:
     allowed-pull-secrets: {{ toJson .Values.allowedPullSecrets }}
   templates:
     max-upload-size: {{ .Values.api.templates.maxUploadSize }}
+  reports:
+    allowed: {{ int .Values.moderation.reports.allowed }}
+    window: {{ .Values.moderation.reports.window }}
+    reportable-for: {{ .Values.moderation.reports.reportableFor }}
   {{- include "ogcloud.springDependencies" (dict "root" . "user" "api") | nindent 2 }}
 {{- include "ogcloud.springMonitoring" . }}
 {{- end -}}

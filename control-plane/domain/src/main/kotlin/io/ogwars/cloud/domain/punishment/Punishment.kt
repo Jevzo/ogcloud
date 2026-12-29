@@ -67,6 +67,8 @@ data class Punishment(
     /** Null never ends; a kick is over at once. */
     val endsAt: Instant?,
     val lift: Lift?,
+    /** The case it was given in, if there was one (D-0363). */
+    val caseId: UUID? = null,
 ) {
     fun isRunning(now: Instant): Boolean =
         kind != PunishmentKind.KICK && lift == null && (endsAt == null || now < endsAt)
@@ -90,9 +92,12 @@ data class PunishmentFilter(
     val namePrefix: String? = null,
 )
 
-internal fun requireReason(reason: String) {
+internal fun requireReason(
+    reason: String,
+    longest: Int = MAX_REASON,
+) {
     require(reason.isNotBlank()) { "The reason is empty" }
-    require(reason.length <= MAX_REASON) { "The reason is longer than $MAX_REASON characters" }
+    require(reason.length <= longest) { "The reason is longer than $longest characters" }
     require(reason.none { it.isISOControl() || it == LEGACY_CODE }) {
         "The reason holds a control character or '$LEGACY_CODE'"
     }

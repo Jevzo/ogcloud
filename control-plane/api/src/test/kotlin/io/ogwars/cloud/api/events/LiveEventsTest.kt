@@ -5,6 +5,7 @@ import io.ogwars.cloud.apitest.OAuthHttp
 import io.ogwars.cloud.apitest.TestUsers
 import io.ogwars.cloud.contracts.events.v1.AlertRaised
 import io.ogwars.cloud.contracts.events.v1.AlertSeverity
+import io.ogwars.cloud.contracts.events.v1.CaseChanged
 import io.ogwars.cloud.contracts.events.v1.GroupType
 import io.ogwars.cloud.contracts.events.v1.JobProgress
 import io.ogwars.cloud.contracts.events.v1.ScalingAction
@@ -16,15 +17,18 @@ import io.ogwars.cloud.domain.audit.AuditFilter
 import io.ogwars.cloud.domain.job.Job
 import io.ogwars.cloud.domain.job.JobKinds
 import io.ogwars.cloud.domain.job.JobState
+import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.JobStore
+import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.ApiPermission
 import io.ogwars.cloud.messaging.EventMetadataFactory
 import io.ogwars.cloud.messaging.EventPublisher
 import io.ogwars.cloud.messaging.KafkaTopics
 import io.kotest.matchers.collections.shouldNotContain
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldStartWith
@@ -47,12 +51,13 @@ import java.util.stream.Stream
 @ApiTest
 class LiveEventsTest(
     @LocalServerPort port: Int,
-    @Autowired users: WebUserStore,
+    @Autowired private val users: WebUserStore,
     @Autowired passwords: PasswordEncoder,
     @Autowired private val publisher: EventPublisher,
     @Autowired private val metadata: EventMetadataFactory,
     @Autowired private val audit: AuditLogStore,
     @Autowired private val jobs: JobStore,
+    @Autowired private val players: PlayerStore,
     @Autowired private val liveEvents: LiveEvents,
 ) {
     private val oauth = OAuthHttp(port)
@@ -129,6 +134,40 @@ class LiveEventsTest(
             }
         }
     }
+
+    @Test
+    fun `a changed case reaches the team, but never whom it is about`() {
+        val player = UUID.randomUUID()
+        val subject = testUsers.create()
+        val rank = PlayerRank(player, "default", null)
+        players.recordSeen(player, "p${player.toString().take(SUFFIX)}", T0, rank)
+        users.update(users.find(subject.id).shouldNotBeNull().revision, subject.copy(linkedPlayerUuid = player))
+        val reading = listOf(ApiPermission.MODERATION_READ)
+        EventStream(oauth.events(ticket(testUsers.token(subject, reading)))).use { first ->
+            EventStream(oauth.events(ticket(testUsers.token(testUsers.create(), reading)))).use { second ->
+                val (about, other) = List(2) { UUID.randomUUID().toString() }
+                second.await("case", about) { publishCase(about, player) }
+
+                first.await("case", other) { publishCase(other, UUID.randomUUID()) }
+
+                first.data().none { about in it } shouldBe true
+            }
+        }
+    }
+
+    private fun publishCase(
+        id: String,
+        player: UUID,
+    ) = publisher.publishAndWait(
+        KafkaTopics.CASE_CHANGED,
+        id,
+        CaseChanged
+            .newBuilder()
+            .setMetadata(metadata.create(Actor.system("test")))
+            .setCaseId(id)
+            .setPlayerUuid(player.toString())
+            .build(),
+    )
 
     private fun job(kind: String): UUID {
         val id = UUID.randomUUID()

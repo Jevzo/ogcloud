@@ -153,9 +153,14 @@ type recorder struct {
 	events chan published
 	// Fails every publish to this topic, e.g. to fake a Kafka outage.
 	failing string
+	// Holds every publish of a report back until it is closed, as a Kafka that does not answer.
+	holdsReports chan struct{}
 }
 
 func (r *recorder) Publish(_ context.Context, topic, key string, event proto.Message) error {
+	if change, ok := event.(*internalv1.AdminChangeRequested); ok && change.GetReport() != nil && r.holdsReports != nil {
+		<-r.holdsReports
+	}
 	if topic == r.failing {
 		return errors.New("kafka is down")
 	}
@@ -195,6 +200,10 @@ type fakeController struct {
 	logins        []*internalv1.ResolveLoginRequest
 	registrations []*internalv1.RegisterTemplateVersionRequest
 	err           error
+}
+
+func (f *fakeController) ListCases(_ context.Context, _ *internalv1.ListCasesRequest, _ ...grpc.CallOption) (*internalv1.ListCasesResponse, error) {
+	return &internalv1.ListCasesResponse{Result: &nodev1.ListCasesResponse{Cases: []*eventsv1.CaseInfo{{Number: 12}}}}, f.err
 }
 
 func (f *fakeController) GetPunishments(_ context.Context, in *internalv1.GetPunishmentsRequest, _ ...grpc.CallOption) (*internalv1.GetPunishmentsResponse, error) {
@@ -294,7 +303,7 @@ func start(t *testing.T, helloTimeout time.Duration) *harness {
 	dependencies := testDependencies(state, publisher, clock)
 	controller := &fakeController{}
 	objects := &fakeObjects{}
-	dependencies.Logins, dependencies.Punishments, dependencies.Templates, dependencies.Objects = controller, controller, controller, objects
+	dependencies.Logins, dependencies.Punishments, dependencies.Cases, dependencies.Templates, dependencies.Objects = controller, controller, controller, controller, objects
 	options := testOptions()
 	options.HelloTimeout = helloTimeout
 	service, err := NewService(dependencies, options)

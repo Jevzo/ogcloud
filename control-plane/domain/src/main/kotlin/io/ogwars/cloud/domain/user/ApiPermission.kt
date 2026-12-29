@@ -13,7 +13,7 @@ enum class ApiPermission(
     PLAYERS_WRITE("players:write"),
     MODERATION_READ("moderation:read"),
 
-    /** What moderators write for each other (D-0363). */
+    /** Work on cases, and what moderators write for each other (D-0363). */
     MODERATION_WRITE("moderation:write"),
 
     /** Punishment templates and how players are told (D-0364). */

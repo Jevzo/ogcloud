@@ -9,6 +9,8 @@ import io.ogwars.cloud.contracts.node.v1.GetPunishmentsRequest
 import io.ogwars.cloud.contracts.node.v1.GetPunishmentsResponse
 import io.ogwars.cloud.contracts.node.v1.GetServerRequest
 import io.ogwars.cloud.contracts.node.v1.GroupInfo
+import io.ogwars.cloud.contracts.node.v1.ListCasesRequest
+import io.ogwars.cloud.contracts.node.v1.ListCasesResponse
 import io.ogwars.cloud.contracts.node.v1.ListGroupsRequest
 import io.ogwars.cloud.contracts.node.v1.ListNpcsRequest
 import io.ogwars.cloud.contracts.node.v1.ListPermissionGroupsRequest
@@ -65,8 +67,17 @@ interface NodeQueries {
     /** Proxies only, as the next one: what moderators may punish with. */
     fun punishmentTemplates(): CompletableFuture<List<PunishmentTemplate>>
 
-    /** A player's newest punishments; null when nobody of that name was ever here. */
-    fun punishments(playerName: String): CompletableFuture<GetPunishmentsResponse?>
+    /**
+     * A player's newest punishments, cases and notes; null when nobody of that name was ever here. [asking] learns of no
+     * case about themselves.
+     */
+    fun punishments(
+        playerName: String,
+        asking: UUID?,
+    ): CompletableFuture<GetPunishmentsResponse?>
+
+    /** Proxies only: the open cases a moderator may see, their own first. */
+    fun cases(moderator: UUID): CompletableFuture<ListCasesResponse>
 
     /** Proxies only: whether a joining player may log in, with their rank. */
     fun resolveLogin(request: ResolveLoginRequest): CompletableFuture<ResolveLoginResponse>
@@ -131,8 +142,17 @@ class GrpcNodeQueries(
             listPunishmentTemplates(ListPunishmentTemplatesRequest.getDefaultInstance())
         }.thenApply { it.templatesList }
 
-    override fun punishments(playerName: String) =
-        callOrNull { getPunishments(GetPunishmentsRequest.newBuilder().setPlayerName(playerName).build()) }
+    override fun punishments(
+        playerName: String,
+        asking: UUID?,
+    ): CompletableFuture<GetPunishmentsResponse?> {
+        val request = GetPunishmentsRequest.newBuilder().setPlayerName(playerName)
+        asking?.let { request.setActingPlayerUuid(it.toString()) }
+        return callOrNull { getPunishments(request.build()) }
+    }
+
+    override fun cases(moderator: UUID) =
+        call { listCases(ListCasesRequest.newBuilder().setActingPlayerUuid(moderator.toString()).build()) }
 
     override fun resolveLogin(request: ResolveLoginRequest) = call { resolveLogin(request) }
 

@@ -1,5 +1,7 @@
 import type {
   AuditEntryView,
+  CaseDetailsView,
+  CaseView,
   GroupOverview,
   GroupView,
   JobView,
@@ -220,8 +222,56 @@ export const placeholderModeration: ModerationSettingsView = {
     banMessage: "<red>You are banned",
     permanentText: "permanent",
     mutedCommands: ["reply"],
+    reportReasons: ["Cheating", "Insults", "Spam"],
   },
   version: 0,
+};
+
+export const placeholderCase: CaseView = {
+  id: ID,
+  number: 100,
+  playerUuid: ID,
+  playerName: "PlayerName",
+  state: "TAKEN",
+  reports: 2,
+  reasons: ["Insults", "Spam"],
+  openedAt: AT,
+  holder: MODERATOR,
+  mine: false,
+  takenAt: AT,
+  closedAt: null,
+  closedBy: null,
+  outcome: null,
+};
+
+export const placeholderCaseDetails: CaseDetailsView = {
+  case: placeholderCase,
+  reports: placeholderRows(
+    {
+      id: ID,
+      reporterUuid: ID,
+      reporterName: "Reporter",
+      reason: "Insults",
+      reportedAt: AT,
+    },
+    2,
+  ),
+  chat: placeholderRows(
+    {
+      id: ID,
+      serverName: "lobby-000000",
+      playerUuid: ID,
+      playerName: "PlayerName",
+      recipientName: null,
+      text: "What somebody wrote",
+      saidAt: AT,
+    },
+    5,
+  ),
+  chatPending: false,
+  comments: [
+    { id: ID, text: "Talked to them", writtenBy: MODERATOR, writtenAt: AT },
+  ],
 };
 
 export const placeholderScaling: ScalingLogView = {

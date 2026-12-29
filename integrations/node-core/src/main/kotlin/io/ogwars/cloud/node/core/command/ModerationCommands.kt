@@ -19,6 +19,7 @@ import io.ogwars.cloud.node.core.moderation.PunishmentTexts
 import io.ogwars.cloud.node.core.moderation.runsAt
 import io.ogwars.cloud.node.core.query.NodeQueries
 import io.ogwars.cloud.node.core.runtime.OnlinePlayer
+import io.ogwars.cloud.node.core.text.ChatAction
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.reason
@@ -33,6 +34,7 @@ internal class ModerationCommands(
     messages: Messages,
     private val punishments: PunishmentTexts,
     private val queries: NodeQueries,
+    private val cases: CaseCommands,
     session: NodeSession,
     onlinePlayers: () -> List<OnlinePlayer>,
     private val clock: Clock,
@@ -48,9 +50,9 @@ internal class ModerationCommands(
             Subcommand(
                 listOf(PUNISH),
                 listOf(player, Argument("punishment", Argument.Kind.REST, optional = true, suggestions = ::choices)),
-                PermissionNodes.MOD_MUTE,
+                PUNISHING.first(),
                 playersOnly = true,
-                otherPermissions = listOf(PermissionNodes.MOD_KICK, PermissionNodes.MOD_BAN),
+                otherPermissions = PUNISHING.drop(1),
             ) { punish(it) },
             Subcommand(
                 listOf("lift"),
@@ -82,7 +84,7 @@ internal class ModerationCommands(
                 messages.prefixed(if (banned) Message.LIFTED_BAN else Message.LIFTED_MUTE, "player" to name)
             }
 
-            AdminOutcome.OutcomeCase.REFUSED, AdminOutcome.OutcomeCase.OUTCOME_NOT_SET, null -> {
+            else -> {
                 messages.prefixed(Message.FAILED, "error" to messages.reason(outcome.refused))
             }
         }
@@ -157,10 +159,11 @@ internal class ModerationCommands(
         } else {
             reply(call, Message.PUNISH_LIST_HEADER, "player" to target)
         }
-        usable.forEach { call.sender.offer(entry(it), "/ogcloud $PUNISH $target ${it.name}") }
+        // A click only fills in the command, since nobody should be banned by one.
+        usable.forEach { call.sender.offer(ChatAction(entry(it), "/ogcloud $PUNISH $target ${it.name}", runs = false)) }
         Kind.entries.filter { mayMakeUp(call.sender, it) }.forEach {
             val line = messages.prefixed(Message.PUNISH_LIST_OWN, "usage" to it.usage)
-            call.sender.offer(line, "/ogcloud $PUNISH $target ${it.typed} ")
+            call.sender.offer(ChatAction(line, "/ogcloud $PUNISH $target ${it.typed} ", runs = false))
         }
     }
 
@@ -192,7 +195,7 @@ internal class ModerationCommands(
     }
 
     private fun history(call: Invocation) =
-        answer(call, queries.punishments(call.word("player"))) { found ->
+        answer(call, queries.punishments(call.word("player"), call.player)) { found ->
             when {
                 found == null -> {
                     reply(call, Message.PLAYER_UNKNOWN, "player" to call.word("player"))
@@ -202,6 +205,10 @@ internal class ModerationCommands(
                     val any = if (found.punishmentsCount == 0) Message.HISTORY_EMPTY else Message.HISTORY_HEADER
                     reply(call, any, "player" to found.playerName)
                     found.punishmentsList.forEach { call.sender.reply(line(it)) }
+                    if (found.casesCount > 0) reply(call, Message.HISTORY_CASES)
+                    found.casesList.forEach {
+                        call.sender.reply(cases.history(it, punishments.date(it.openedAt.toInstant())))
+                    }
                     if (found.notesCount > 0) reply(call, Message.HISTORY_NOTES)
                     found.notesList.forEach { call.sender.reply(line(it)) }
                 }
@@ -281,8 +288,11 @@ internal class ModerationCommands(
         }
     }
 
-    private companion object {
+    companion object {
         const val PUNISH = "punish"
-        val LASTING = Kind.entries.filter { it.lasts }
+
+        /** Any of them is enough for the command itself; the gateway asks for the one the punishment needs. */
+        val PUNISHING = listOf(PermissionNodes.MOD_MUTE, PermissionNodes.MOD_KICK, PermissionNodes.MOD_BAN)
+        private val LASTING = Kind.entries.filter { it.lasts }
     }
 }

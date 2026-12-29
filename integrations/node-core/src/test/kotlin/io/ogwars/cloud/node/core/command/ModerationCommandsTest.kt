@@ -3,6 +3,9 @@ package io.ogwars.cloud.node.core.command
 import io.ogwars.cloud.contracts.NodeErrors
 import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.contracts.events.v1.AdminOutcome
+import io.ogwars.cloud.contracts.events.v1.CaseInfo
+import io.ogwars.cloud.contracts.events.v1.CaseOutcome
+import io.ogwars.cloud.contracts.events.v1.CaseState
 import io.ogwars.cloud.contracts.events.v1.PunishmentKind
 import io.ogwars.cloud.contracts.events.v1.PunishmentKind.PUNISHMENT_KIND_BAN
 import io.ogwars.cloud.contracts.events.v1.PunishmentKind.PUNISHMENT_KIND_KICK
@@ -49,33 +52,13 @@ class ModerationCommandsTest {
             messages,
             PunishmentTexts(messages, StoredTexts(), network, clock),
             queries,
+            CaseCommands(messages, queries, session, { emptyList() }, { _, _ -> false }),
             session,
             { listOf(OnlinePlayer(UUID.randomUUID(), "Steve", null)) },
             clock,
         )
     private val tree = CommandTree(messages, commands.subcommands, Message.INFO)
-    private val moderator = Moderator(PermissionNodes.WILDCARD)
-
-    private class Moderator(
-        private vararg val nodes: String,
-    ) : CommandSender {
-        override val player: UUID = UUID.randomUUID()
-        val replies = mutableListOf<String>()
-        val offers = mutableListOf<Pair<String, String>>()
-
-        override fun hasPermission(node: String) = PermissionNodes.WILDCARD in nodes || node in nodes
-
-        override fun reply(text: RichText) {
-            replies += text.toPlain().removePrefix(PREFIX)
-        }
-
-        override fun offer(
-            text: RichText,
-            command: String,
-        ) {
-            offers += text.toPlain().removePrefix(PREFIX) to command
-        }
-    }
+    private val moderator = RecordingSender(PermissionNodes.WILDCARD)
 
     init {
         queries.templates += template("Spam", PUNISHMENT_KIND_MUTE, Duration.ofHours(1), Duration.ofDays(1))
@@ -99,12 +82,12 @@ class ModerationCommandsTest {
 
     private fun run(
         line: String,
-        by: Moderator = moderator,
+        by: RecordingSender = moderator,
     ) = tree.execute(by, line.split(" "))
 
     private fun complete(
         line: String,
-        by: Moderator = moderator,
+        by: RecordingSender = moderator,
     ) = tree.complete(by, line.split(" "))
 
     @Test
@@ -112,30 +95,30 @@ class ModerationCommandsTest {
         run("punish Steve")
 
         moderator.replies shouldContainExactly listOf("Punish Steve for:")
-        moderator.offers shouldContainExactly
+        moderator.clicks shouldContainExactly
             listOf(
-                "- Bad name (kick)" to "/ogcloud punish Steve Bad name",
-                "- Ban evasion (ban: 30 days, for ever)" to "/ogcloud punish Steve Ban evasion",
-                "- Spam (mute: 1 hour, 1 day)" to "/ogcloud punish Steve Spam",
-                "- your own: mute <length> <reason>" to "/ogcloud punish Steve mute ",
-                "- your own: kick <reason>" to "/ogcloud punish Steve kick ",
-                "- your own: ban <length> <reason>" to "/ogcloud punish Steve ban ",
+                "- Bad name (kick)" to "/ogcloud punish Steve Bad name...",
+                "- Ban evasion (ban: 30 days, for ever)" to "/ogcloud punish Steve Ban evasion...",
+                "- Spam (mute: 1 hour, 1 day)" to "/ogcloud punish Steve Spam...",
+                "- your own: mute <length> <reason>" to "/ogcloud punish Steve mute ...",
+                "- your own: kick <reason>" to "/ogcloud punish Steve kick ...",
+                "- your own: ban <length> <reason>" to "/ogcloud punish Steve ban ...",
             )
         session.adminRequests shouldBe emptyList()
     }
 
     @Test
     fun `moderators see and complete only what they may give`() {
-        val muting = Moderator(PermissionNodes.MOD_MUTE)
-        val lifting = Moderator(PermissionNodes.MOD_LIFT)
+        val muting = RecordingSender(PermissionNodes.MOD_MUTE)
+        val lifting = RecordingSender(PermissionNodes.MOD_LIFT)
 
         run("punish Steve", muting)
-        muting.offers shouldContainExactly listOf("- Spam (mute: 1 hour, 1 day)" to "/ogcloud punish Steve Spam")
+        muting.clicks shouldContainExactly listOf("- Spam (mute: 1 hour, 1 day)" to "/ogcloud punish Steve Spam...")
         complete("punish Steve ", muting) shouldContainExactly listOf("Spam")
         complete("punish Steve ") shouldContainExactly listOf("Bad name", "Ban evasion", "Spam", "ban", "kick", "mute")
         complete("punish Steve ban ev") shouldContainExactly listOf("evasion")
 
-        run("punish Steve", Moderator(PermissionNodes.MOD_BAN).also { queries.templates.clear() })
+        run("punish Steve", RecordingSender(PermissionNodes.MOD_BAN).also { queries.templates.clear() })
         run("punish Steve", lifting)
         lifting.replies shouldContainExactly listOf("You may not do that.")
     }
@@ -226,8 +209,25 @@ class ModerationCommandsTest {
                 .addNotes(note.setModerator("Rita"))
                 .build()
 
+        val case = CaseInfo.newBuilder().addAllReasons(listOf("Spam", "Insults")).setReports(3)
+        case.setOpenedAt(now.toTimestamp())
+        queries.punishments["Rita"] =
+            GetPunishmentsResponse
+                .newBuilder()
+                .setPlayerName("Rita")
+                .addCases(case.setNumber(13).setState(CaseState.CASE_STATE_OPEN))
+                .addCases(case.setNumber(12).setState(CaseState.CASE_STATE_TAKEN).setModerator("Alex"))
+                .addCases(
+                    case
+                        .setNumber(11)
+                        .setState(CaseState.CASE_STATE_CLOSED)
+                        .setOutcome(CaseOutcome.CASE_OUTCOME_NOTHING_FOUND)
+                        .setReports(1),
+                ).build()
+
         run("history Steve")
         run("history Alex")
+        run("history Rita")
         run("history Nobody")
 
         moderator.replies shouldContainExactly
@@ -240,6 +240,11 @@ class ModerationCommandsTest {
                 "Alex was never punished.",
                 "Notes:",
                 "- 28.12.2026 18:00 Says it was the brother by Rita",
+                "Rita was never punished.",
+                "Cases:",
+                "- #13 28.12.2026 18:00 Spam, Insults (3 reports) (nobody works on it)",
+                "- #12 28.12.2026 18:00 Spam, Insults (3 reports) (Alex works on it)",
+                "- #11 28.12.2026 18:00 Spam, Insults (nothing found)",
                 "Nobody called 'Nobody' was ever here.",
             )
     }
@@ -268,6 +273,5 @@ class ModerationCommandsTest {
     }
 
     private companion object {
-        const val PREFIX = "| OgCloud > "
     }
 }

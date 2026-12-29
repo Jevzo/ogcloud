@@ -9,7 +9,6 @@ import {
   columnsFor,
   DataTable,
   EmptyState,
-  Input,
   PageHeader,
   Segmented,
 } from "@ogcloud/ui";
@@ -34,6 +33,7 @@ import { LIVE_REFRESH_MS } from "../../timing.ts";
 import { useServerName } from "../servers/server-names.ts";
 import { type PlayerRef, usePlayerActions } from "./player-actions.tsx";
 import { PlayerDrawer } from "./player-drawer.tsx";
+import { PlayerSearch } from "./player-search.tsx";
 import { RankCell } from "./rank-cell.tsx";
 
 type View = "online" | "everyone";
@@ -157,13 +157,9 @@ export function PlayersPage() {
           value={filters.view}
           onValueChange={(view) => set("view", view)}
         />
-        <Input
-          className="w-64"
-          type="search"
-          aria-label={t("players.search")}
-          placeholder={t("players.search")}
+        <PlayerSearch
           value={filters.search}
-          onChange={(event) => set("search", event.target.value)}
+          onChange={(next) => set("search", next)}
         />
       </div>
       <ListCard>

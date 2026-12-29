@@ -1,5 +1,8 @@
 import type {
+  AssignCaseRequest,
+  CloseCaseRequest,
   ConsoleCommandRequest,
+  CreateCaseCommentRequest,
   CreateGroupRequest,
   CreatePermissionGroupRequest,
   CreatePlayerNoteRequest,
@@ -45,7 +48,7 @@ const REFUSED_FILE =
 interface Asked<B> {
   /** What the address names: a server, a group, a player … */
   readonly id: string;
-  /** The note an address names beside its player. */
+  /** What an address names beside that: a note about a player, a comment on a case. */
   readonly note: string;
   readonly query: URLSearchParams;
   readonly body: B;
@@ -81,7 +84,8 @@ const actionOf = (method: string, url: string) => {
   const name = url.includes("/templates")
     ? "groupId"
     : (ID_NAMES[url.split("/")[3] ?? ""] ?? "id");
-  return `${method.toUpperCase()} ${url.replace(":id", `{${name}}`).replace(":note", "{id}")}`;
+  const beside = url.includes("/comments") ? "comment" : "id";
+  return `${method.toUpperCase()} ${url.replace(":id", `{${name}}`).replace(":note", `{${beside}}`)}`;
 };
 
 const named = ({ id, note }: { id?: unknown; note?: unknown }) => ({
@@ -193,6 +197,48 @@ function moderationHandlers(
     ),
     change("delete", api.getNoteDeleteUrl(":id", ":note"), ({ note }) =>
       moderation.deleteNote(note),
+    ),
+  ];
+}
+
+/** What players reported each other for, and the work on it (D-0363). */
+function caseHandlers(
+  network: DemoNetwork,
+  change: ReturnType<typeof changes>,
+) {
+  const { cases } = network;
+  return [
+    reads(api.getCaseListUrl(), ({ query }) => page(cases.list(query), query)),
+    // Before one case, whose address would take "counts" for an id.
+    reads(api.getCaseCountsUrl(), cases.counts),
+    reads(api.getCaseAssigneesUrl(":id"), cases.assignees),
+    reads(api.getCaseGetUrl(":id"), ({ id }) => cases.get(id)),
+    change("post", api.getCaseTakeUrl(":id"), ({ id }) => cases.take(id)),
+    change("post", api.getCaseReleaseUrl(":id"), ({ id }) => cases.release(id)),
+    change<AssignCaseRequest>(
+      "post",
+      api.getCaseAssignUrl(":id"),
+      ({ id, body }) => cases.assign(id, body.assignee),
+      ({ body }) => ({ assignee: body.assignee }),
+    ),
+    change<CloseCaseRequest>(
+      "post",
+      api.getCaseCloseUrl(":id"),
+      ({ id, body }) => cases.close(id, body),
+      ({ body }) => ({ outcome: body.outcome }),
+    ),
+    change<CreateCaseCommentRequest>(
+      "post",
+      api.getCaseCommentUrl(":id"),
+      ({ id, body }) => cases.comment(id, body.text),
+    ),
+    change(
+      "delete",
+      api.getCaseDeleteCommentUrl(":id", ":note"),
+      ({ id, note }) => cases.deleteComment(id, note),
+    ),
+    change("delete", api.getCaseDeleteUrl(":id"), ({ id }) =>
+      network.deleteCase(id),
     ),
   ];
 }
@@ -317,6 +363,7 @@ export function handlersOf(network: DemoNetwork) {
       ({ id, body }) => network.transfer(id, body),
     ),
     ...moderationHandlers(network, change),
+    ...caseHandlers(network, change),
 
     reads(api.getPermissionGroupListUrl(), network.ranks),
     reads(api.getPermissionGroupGetUrl(":id"), ({ id }) => network.rank(id)),

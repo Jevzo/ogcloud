@@ -26,8 +26,10 @@ const (
 	// ModHistory See how a player was punished before.
 	ModHistory = "ogcloud.mod.history"
 	// ModProtected Cannot be punished, but by holders of the next one.
-	ModProtected      = "ogcloud.mod.protected"
-	ModOverride       = "ogcloud.mod.override"
+	ModProtected = "ogcloud.mod.protected"
+	ModOverride  = "ogcloud.mod.override"
+	// ModReports Hear of reports and work on their cases (D-0363).
+	ModReports        = "ogcloud.mod.reports"
 	MaintenanceBypass = "ogcloud.maintenance.bypass"
 	// Notify Receive admin notifications about server lifecycle events on the proxy.
 	Notify = "ogcloud.notify"

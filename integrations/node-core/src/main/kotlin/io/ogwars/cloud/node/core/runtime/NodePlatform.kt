@@ -3,6 +3,7 @@ package io.ogwars.cloud.node.core.runtime
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.node.core.state.Backend
 import io.ogwars.cloud.node.core.state.ServerDirectory
+import io.ogwars.cloud.node.core.text.ChatAction
 import io.ogwars.cloud.text.RichText
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -72,6 +73,13 @@ interface NodePlatform {
 interface ProxyPlatform :
     NodePlatform,
     ServerDirectory.Listener {
+    /** The same with parts to click. */
+    fun message(
+        player: UUID,
+        text: RichText,
+        actions: List<ChatAction>,
+    ): Boolean
+
     /** Completes with whether the player got there; one who is changing servers already does not. */
     fun connect(
         player: UUID,

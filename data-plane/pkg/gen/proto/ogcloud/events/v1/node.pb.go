@@ -314,8 +314,10 @@ type NetworkSettingsUpdated struct {
 	MaintenanceKickMessage  string              `protobuf:"bytes,14,opt,name=maintenance_kick_message,json=maintenanceKickMessage,proto3" json:"maintenance_kick_message,omitempty"`
 	ServerList              *ServerListTexts    `protobuf:"bytes,15,opt,name=server_list,json=serverList,proto3" json:"server_list,omitempty"`
 	Punishments             *PunishmentSettings `protobuf:"bytes,16,opt,name=punishments,proto3" json:"punishments,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// For what players can report each other, in the order they read them; none switches /report off (D-0363).
+	ReportReasons []string `protobuf:"bytes,17,rep,name=report_reasons,json=reportReasons,proto3" json:"report_reasons,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *NetworkSettingsUpdated) Reset() {
@@ -435,6 +437,13 @@ func (x *NetworkSettingsUpdated) GetServerList() *ServerListTexts {
 func (x *NetworkSettingsUpdated) GetPunishments() *PunishmentSettings {
 	if x != nil {
 		return x.Punishments
+	}
+	return nil
+}
+
+func (x *NetworkSettingsUpdated) GetReportReasons() []string {
+	if x != nil {
+		return x.ReportReasons
 	}
 	return nil
 }
@@ -1069,7 +1078,7 @@ const file_ogcloud_events_v1_node_proto_rawDesc = "" +
 	"\x12player_permissions\x18\x06 \x01(\v2+.ogcloud.events.v1.PlayerPermissionsUpdatedH\x00R\x11playerPermissions\x121\n" +
 	"\x03npc\x18\a \x01(\v2\x1d.ogcloud.events.v1.NpcUpdatedH\x00R\x03npc\x12=\n" +
 	"\aportals\x18\b \x01(\v2!.ogcloud.events.v1.PortalsUpdatedH\x00R\aportalsB\b\n" +
-	"\x06update\"\xbd\x05\n" +
+	"\x06update\"\xe4\x05\n" +
 	"\x16NetworkSettingsUpdated\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x04R\aversion\x12 \n" +
 	"\vmaintenance\x18\x02 \x01(\bR\vmaintenance\x12\x12\n" +
@@ -1086,7 +1095,8 @@ const file_ogcloud_events_v1_node_proto_rawDesc = "" +
 	"\x18maintenance_kick_message\x18\x0e \x01(\tR\x16maintenanceKickMessage\x12C\n" +
 	"\vserver_list\x18\x0f \x01(\v2\".ogcloud.events.v1.ServerListTextsR\n" +
 	"serverList\x12G\n" +
-	"\vpunishments\x18\x10 \x01(\v2%.ogcloud.events.v1.PunishmentSettingsR\vpunishmentsJ\x04\b\x04\x10\aR\x10maintenance_motdR\fversion_nameR\x18maintenance_version_name\"\x89\x02\n" +
+	"\vpunishments\x18\x10 \x01(\v2%.ogcloud.events.v1.PunishmentSettingsR\vpunishments\x12%\n" +
+	"\x0ereport_reasons\x18\x11 \x03(\tR\rreportReasonsJ\x04\b\x04\x10\aR\x10maintenance_motdR\fversion_nameR\x18maintenance_version_name\"\x89\x02\n" +
 	"\x12PunishmentSettings\x12!\n" +
 	"\fmute_message\x18\x01 \x01(\tR\vmuteMessage\x12!\n" +
 	"\fkick_message\x18\x02 \x01(\tR\vkickMessage\x12\x1f\n" +

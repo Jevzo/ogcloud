@@ -55,6 +55,9 @@ func (s *Service) issueAdminChange(ctx context.Context, session *Session, reques
 	if !ok || request.GetRequestId() == "" || !uuidText.MatchString(player) {
 		return errInvalid
 	}
+	if request.GetReport() != nil && !s.limits.reports.Take(player, s.Now()) {
+		return errRateLimited
+	}
 	if change.template != "" {
 		node, err := s.punishingNode(ctx, change.template)
 		if err != nil {
@@ -126,6 +129,12 @@ func adminChangeOf(request *nodev1.AdminRequest) (adminChange, bool) {
 		return punishment(requested.Punish)
 	case *nodev1.AdminRequest_Lift:
 		return lift(requested.Lift)
+	case *nodev1.AdminRequest_Report:
+		return report(requested.Report)
+	case *nodev1.AdminRequest_CaseCommand:
+		return caseCommand(requested.CaseCommand)
+	case *nodev1.AdminRequest_ReportNotices:
+		return reportNotices(request.GetActingPlayerUuid(), requested.ReportNotices)
 	default:
 		return adminChange{}, false
 	}

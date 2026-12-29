@@ -8,6 +8,7 @@ import io.ogwars.cloud.contracts.node.v1.SessionRequest
 import io.ogwars.cloud.node.client.NodeSession
 import io.ogwars.cloud.node.client.SessionListener
 import io.ogwars.cloud.node.core.state.Backend
+import io.ogwars.cloud.node.core.text.ChatAction
 import io.ogwars.cloud.text.RichText
 import io.mockk.every
 import io.mockk.justRun
@@ -138,6 +139,15 @@ class FakeProxyPlatform :
 
     /** Players who are changing servers already, so Velocity drops another move. */
     val switching = mutableSetOf<UUID>()
+
+    /** What players could click in the lines of [messages]. */
+    val actions = mutableListOf<ChatAction>()
+
+    override fun message(
+        player: UUID,
+        text: RichText,
+        actions: List<ChatAction>,
+    ): Boolean = message(player, text).also { if (it) this.actions += actions }
 
     override fun registered(backend: Backend) {
         registered += backend.id

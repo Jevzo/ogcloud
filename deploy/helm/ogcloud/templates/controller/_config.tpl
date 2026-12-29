@@ -51,6 +51,8 @@ ogcloud:
     imports:
       max-size: {{ .Values.controller.imports.maxSize }}
       max-files: {{ int .Values.controller.imports.maxFiles }}
+    cases:
+      holder-away-after: {{ .Values.moderation.caseFreedAfter }}
     {{- with .Values.controller.lifecycle.timeouts }}
     lifecycle:
       timeouts:

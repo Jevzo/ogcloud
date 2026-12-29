@@ -416,6 +416,23 @@
         "jobTtlSeconds": { "type": "integer", "minimum": 0 }
       }
     },
+    "moderation": {
+      "description": "Players' reports and the cases they become (D-0363).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reports": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "allowed": { "type": "integer", "minimum": 1 },
+            "window": { "$ref": "#/definitions/duration" },
+            "reportableFor": { "$ref": "#/definitions/duration" }
+          }
+        },
+        "caseFreedAfter": { "$ref": "#/definitions/duration" }
+      }
+    },
     "edge": {
       "type": "object",
       "additionalProperties": false,

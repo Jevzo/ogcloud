@@ -1,12 +1,15 @@
 package io.ogwars.cloud.api.events
 
 import io.ogwars.cloud.contracts.KafkaKeys
+import io.ogwars.cloud.contracts.events.v1.CaseChanged
 import io.ogwars.cloud.contracts.events.v1.ConfigChanged
 import io.ogwars.cloud.contracts.events.v1.EntityChanged
 import io.ogwars.cloud.contracts.events.v1.JobRequested
 import io.ogwars.cloud.contracts.events.v1.PlayerRankChanged
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.moderation.Case
+import io.ogwars.cloud.livestate.toChanged
 import io.ogwars.cloud.messaging.EventMetadataFactory
 import io.ogwars.cloud.messaging.EventPublisher
 import io.ogwars.cloud.messaging.KafkaTopics
@@ -82,6 +85,21 @@ class Announcements(
         portalId: UUID,
         deleted: Boolean = false,
     ) = configChanged(actor, groupId.value) { setPortal(entity(portalId.toString(), deleted)) }
+
+    /** The team hears of [news] in game; dashboards only that the case changed (D-0363). */
+    fun case(
+        actor: Actor,
+        case: Case,
+        news: CaseChanged.Builder.() -> Unit = {},
+    ) = publish(
+        listOf(
+            Announcement(
+                KafkaTopics.CASE_CHANGED,
+                case.id.toString(),
+                case.toChanged(metadata.create(actor), news),
+            ),
+        ),
+    )
 
     fun networkSettings(actor: Actor) =
         configChanged(actor, KafkaKeys.NETWORK_SUBJECT) {

@@ -21,6 +21,8 @@ private enum class Writing(
     // The others carry a template's name, which is nobody's.
     PUNISHMENTS("punishments", "reason", own = "step is null"),
     NOTES("player_notes", "text"),
+    COMMENTS("case_comments", "text"),
+    CHAT("case_chat", "text"),
 }
 
 /**
@@ -62,10 +64,28 @@ class JdbcPseudonymStore(
             changed +=
                 moderator("punishments", "issued_by", actor, replacement) +
                 moderator("punishments", "lifted_by", actor, replacement) +
-                moderator("player_notes", "written_by", actor, replacement)
+                moderator("player_notes", "written_by", actor, replacement) +
+                moderator("case_comments", "written_by", actor, replacement) +
+                freeCases(actor, identifier) +
+                moderator("cases", "closed_by", actor, replacement)
         }
         return changed
     }
+
+    /** Nobody works on a case any more once they are erased. */
+    private fun freeCases(
+        actor: String,
+        identifier: String,
+    ) = jdbc
+        .sql(
+            """
+            update cases set taken_by = null, taken_by_name = null, taken_by_player = null, taken_at = null,
+                holder_seen_at = null, version = version + 1
+            where taken_by = :actor or taken_by_player::text = :id
+            """.trimIndent(),
+        ).param("actor", actor)
+        .param("id", identifier)
+        .update()
 
     /** Beside whom a [table] names in [column] stands what they were called. */
     private fun moderator(

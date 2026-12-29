@@ -100,5 +100,12 @@ class PunishmentTest {
         shouldThrow<InvalidTextException> { moderationSettings(kickMessage = "{left}").requireValid() }
         shouldThrow<IllegalArgumentException> { moderationSettings(mutedCommands = listOf("/r")).requireValid() }
         shouldThrow<IllegalArgumentException> { moderationSettings(mutedCommands = listOf("R")).requireValid() }
+        listOf(emptyList(), listOf("x".repeat(70))).forEach {
+            shouldNotThrowAny { moderationSettings(reportReasons = it).requireValid() }
+        }
+        val tooLong = listOf("x".repeat(71))
+        listOf(listOf(" "), listOf("Spam "), listOf("Spam", "SPAM"), tooLong, List(31) { "Reason $it" }).forEach {
+            shouldThrow<IllegalArgumentException> { moderationSettings(reportReasons = it).requireValid() }
+        }
     }
 }

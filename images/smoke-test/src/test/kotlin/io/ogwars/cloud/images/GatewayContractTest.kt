@@ -1,5 +1,6 @@
 package io.ogwars.cloud.images
 
+import io.ogwars.cloud.contracts.events.v1.CaseChanged
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
 import io.ogwars.cloud.contracts.events.v1.NodeHeartbeat
@@ -390,6 +391,8 @@ class GatewayContractTest {
         }
 
         override fun lifecycle(event: ServerLifecycleChanged) = Unit
+
+        override fun caseChanged(change: CaseChanged) = Unit
 
         override fun broadcast(event: NodeBroadcast) {
             broadcasts += event

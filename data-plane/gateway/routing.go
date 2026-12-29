@@ -19,6 +19,7 @@ import (
 var Topics = []string{
 	kafkatopics.ServerLifecycle, kafkatopics.NodeBroadcast, kafkatopics.NodeCommand, kafkatopics.PlayerTransfer,
 	kafkatopics.AccountLink, kafkatopics.LiveChannel, kafkatopics.ServerCommand, kafkatopics.AdminOutcome,
+	kafkatopics.CaseChanged,
 }
 
 var errUnroutable = errors.New("nothing to route")
@@ -59,6 +60,8 @@ func (r *Router) Handle(ctx context.Context, topic string, value []byte) {
 		err = route(ctx, value, &eventsv1.ServerCommand{}, r.serverCommand)
 	case kafkatopics.AdminOutcome:
 		err = route(ctx, value, &eventsv1.AdminOutcome{}, r.adminOutcome)
+	case kafkatopics.CaseChanged:
+		err = route(ctx, value, &eventsv1.CaseChanged{}, r.caseChanged)
 	default:
 		err = fmt.Errorf("topic %s: %w", topic, errUnroutable)
 	}

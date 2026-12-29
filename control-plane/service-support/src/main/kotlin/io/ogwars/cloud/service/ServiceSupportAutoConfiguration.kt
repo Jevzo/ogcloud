@@ -7,6 +7,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.annotation.Bean
 import java.security.SecureRandom
 import java.time.Clock
+import java.time.Duration
 import java.util.Base64
 
 /** New random secrets, e.g. forwarding tokens; injected so tests are deterministic. */
@@ -17,9 +18,10 @@ fun interface SecretGenerator {
 /** Time, ids and secrets for every component of a service (D-0088), injected so tests can replace them. */
 @AutoConfiguration
 class ServiceSupportAutoConfiguration {
+    /** As precise as PostgreSQL keeps times, or what was just saved would read differently afterwards. */
     @Bean
     @ConditionalOnMissingBean
-    fun clock(): Clock = Clock.systemUTC()
+    fun clock(): Clock = Clock.tick(Clock.systemUTC(), MICROSECOND)
 
     /** The one source of cryptographic randomness, e.g. for nonces. */
     @Bean
@@ -43,5 +45,6 @@ class ServiceSupportAutoConfiguration {
 
     private companion object {
         const val SECRET_BYTES = 32
+        val MICROSECOND: Duration = Duration.ofNanos(1_000)
     }
 }

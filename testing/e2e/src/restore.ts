@@ -344,11 +344,12 @@ async function read(api: Call): Promise<Omit<Snapshot, "worldServer">> {
         200,
         "Listing the permission groups",
       ),
+      // When they left is written down a moment later, and only since releases that know cases, which an upgrade makes up for.
       players: expectStatus(
         await playerKnown({ name: DRILL_PLAYER }, api),
         200,
         "Finding the drill's player",
-      ).items,
+      ).items.map(({ lastSeenAt: _, ...player }) => player),
       npcs: expectStatus(await npcList({}, api), 200, "Listing the NPCs"),
       // What the built-in ones may do is the release's to change.
       roles: expectStatus(await roleList(api), 200, "Listing the roles").filter(

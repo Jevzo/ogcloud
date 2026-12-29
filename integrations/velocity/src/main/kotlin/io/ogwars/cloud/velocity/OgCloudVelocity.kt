@@ -80,6 +80,7 @@ class OgCloudVelocity
                 proxy.eventManager.register(this@OgCloudVelocity, VelocityListeners(proxy, runtime))
                 register(OgCloudCommand(runtime.commands), "ogcloud", "oc")
                 register(HubCommand(runtime, pod.messages), "hub", "leave", "l")
+                register(ReportSlashCommand(runtime.reports), "report")
                 val updater = TablistUpdater(proxy, runtime)
                 tablist =
                     proxy.scheduler

@@ -5,6 +5,10 @@
  * OpenAPI spec version: v1
  */
 import type { AuditEntryView } from './auditEntryView.ts';
+import type { CaseChatLineView } from './caseChatLineView.ts';
+import type { CaseCommentView } from './caseCommentView.ts';
+import type { CaseReportView } from './caseReportView.ts';
+import type { CaseView } from './caseView.ts';
 import type { PlayerNoteView } from './playerNoteView.ts';
 import type { PlayerView } from './playerView.ts';
 import type { PunishmentView } from './punishmentView.ts';
@@ -17,5 +21,9 @@ export interface PlayerExport {
   punishmentsGiven: PunishmentView[];
   notes: PlayerNoteView[];
   notesWritten: PlayerNoteView[];
+  cases: CaseView[];
+  reports: CaseReportView[];
+  chat: CaseChatLineView[];
+  caseCommentsWritten: CaseCommentView[];
   auditEntries: AuditEntryView[];
 }

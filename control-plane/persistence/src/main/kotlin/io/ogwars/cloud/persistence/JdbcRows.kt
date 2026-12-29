@@ -2,6 +2,7 @@ package io.ogwars.cloud.persistence
 
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.punishment.Moderator
+import org.springframework.jdbc.core.simple.JdbcClient
 import java.sql.ResultSet
 import java.sql.Timestamp
 import java.time.Instant
@@ -25,6 +26,17 @@ internal fun ResultSet.moderator(column: String) =
 
 /** `abc%` for a `like … escape '\'`, with the caller's own wildcards taken literally. */
 internal fun likePrefix(prefix: String) = prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+/** Holds the player's row until the transaction ends, so what is decided about them takes turns. */
+internal fun lockPlayer(
+    jdbc: JdbcClient,
+    uuid: UUID,
+) = jdbc
+    .sql("select uuid from players where uuid = ? for update")
+    .param(uuid)
+    .query(UUID::class.java)
+    .optional()
+    .orElseThrow { NoSuchElementException("Player $uuid was never seen") }
 
 /** Sorts before every UUID, so an ascending first page starts at the first row. */
 internal val MIN_ID = UUID(0, 0)

@@ -153,6 +153,22 @@ class InMemoryPlayerStore : PlayerStore {
         return player
     }
 
+    override fun recordLeft(
+        uuid: UUID,
+        at: Instant,
+    ) {
+        players.computeIfPresent(uuid) { _, player -> player.copy(lastSeenAt = maxOf(player.lastSeenAt, at)) }
+    }
+
+    override fun setReportNotices(
+        uuid: UUID,
+        shown: Boolean,
+    ) {
+        players.computeIfPresent(uuid) { _, player ->
+            player.copy(reportNotices = shown, rankVersion = player.rankVersion + 1)
+        }
+    }
+
     override fun updateRank(rank: PlayerRank): Long {
         val player = players.getValue(rank.playerUuid)
         val updated = player.copy(rank = rank, rankVersion = player.rankVersion + 1)

@@ -185,6 +185,8 @@
   },
   "activity": {
     "actions": {
+      "DELETE /api/v1/cases/{id}": "Case deleted",
+      "DELETE /api/v1/cases/{id}/comments/{comment}": "Comment on a case deleted",
       "DELETE /api/v1/groups/{groupId}/templates/{versionId}": "Template deleted",
       "DELETE /api/v1/groups/{id}": "Group deleted",
       "DELETE /api/v1/me/logins/{id}": "Device signed out",
@@ -203,6 +205,11 @@
       "DELETE /api/v1/users/{id}/minecraft-link": "User's Minecraft account unlinked",
       "GET /api/v1/privacy/players/{uuid}": "Player's data exported",
       "GET /api/v1/privacy/users/{id}": "User's data exported",
+      "POST /api/v1/cases/{id}/assign": "Case handed on",
+      "POST /api/v1/cases/{id}/close": "Case closed",
+      "POST /api/v1/cases/{id}/comments": "Comment on a case added",
+      "POST /api/v1/cases/{id}/release": "Case given back",
+      "POST /api/v1/cases/{id}/take": "Case taken",
       "POST /api/v1/commands": "Console command run",
       "POST /api/v1/groups": "Group created",
       "POST /api/v1/groups/{groupId}/templates": "Template uploaded",
@@ -334,6 +341,107 @@
     "other": "{{kind}} on {{subject}}",
     "saveFailed": "{{subject}} stopped without saving its files: {{reason}}"
   },
+  "cases": {
+    "all": "All cases",
+    "assign": {
+      "action": "Hand on",
+      "around": "around",
+      "done": "{{who}} works on case {{name}} now",
+      "nobody": "Nobody else of your team can work on cases.",
+      "pick": "Pick somebody",
+      "title": "Hand on case {{name}}",
+      "who": "To"
+    },
+    "chat": {
+      "everybody": "Everybody",
+      "none": "Nothing was written where they were in the 15 minutes before.",
+      "pending": "The chat is being collected, which takes some seconds.",
+      "player": "Only {{name}}",
+      "private": "privately",
+      "privateTo": "to {{name}}",
+      "reported": "Reported for {{reason}}",
+      "shown": "Whose lines",
+      "title": "Chat before the reports"
+    },
+    "close": {
+      "action": "Close case",
+      "done": "Case {{name}} closed",
+      "heard": {
+        "HANDLED": "Whoever reported them hears that it was dealt with, without details.",
+        "NOTHING_FOUND": "Whoever reported them hears that nothing was found.",
+        "PUNISHED": "Whoever reported them hears that it was dealt with, without details."
+      },
+      "hint": "Whoever reported them hears whether something was done, without details.",
+      "outcome": "What came of it",
+      "title": "Close case {{name}}"
+    },
+    "columns": {
+      "case": "Case",
+      "moderator": "Moderator",
+      "opened": "Opened",
+      "player": "Player",
+      "reasons": "Reported for",
+      "reports": "Reports",
+      "state": "State"
+    },
+    "delete": {
+      "action": "Delete case",
+      "description": "Its reports, chat and comments go with it for good. What the player got for it stays in their history.",
+      "done": "Case deleted",
+      "title": "Delete this case?"
+    },
+    "detail": {
+      "back": "Back to cases",
+      "failed": "This case could not be loaded",
+      "gone": "This case does not exist",
+      "goneDescription": "It may have been deleted, or it is about your own Minecraft account."
+    },
+    "empty": "No case is waiting",
+    "emptyDescription": "Players report each other in game with /report. What for stands in the moderation settings.",
+    "facts": {
+      "closed": "Closed",
+      "closedBy": "Closed by",
+      "now": "Right now",
+      "taken": "Taken",
+      "title": "Case"
+    },
+    "history": {
+      "HANDLED": "dealt with by {{name}}",
+      "NOTHING_FOUND": "nothing found by {{name}}",
+      "OPEN": "nobody works on it yet",
+      "PUNISHED": "punished by {{name}}",
+      "TAKEN": "{{name}} works on it"
+    },
+    "never": "Never reported.",
+    "noMatch": "No case matches",
+    "noMatchDescription": "Names match from their start; try fewer letters or another state.",
+    "release": {
+      "action": "Give back",
+      "done": "Case {{name}} is free again"
+    },
+    "reports": {
+      "by": "by {{name}}",
+      "none": "Nobody's report is left."
+    },
+    "standing": {
+      "HANDLED": "Dealt with",
+      "NOTHING_FOUND": "Nothing found",
+      "OPEN": "Open",
+      "PUNISHED": "Punished",
+      "TAKEN": "Taken"
+    },
+    "take": {
+      "action": "Take case",
+      "done": "Case {{name}} is yours",
+      "over": "Take over"
+    },
+    "views": {
+      "all": "All",
+      "closed": "Closed",
+      "current": "Current",
+      "mine": "Mine"
+    }
+  },
   "clients": {
     "columns": {
       "clientId": "Client id",
@@ -381,6 +489,20 @@
       "secret": "Client secret",
       "title": "{{name}}'s secret"
     }
+  },
+  "comments": {
+    "add": "Add comment",
+    "delete": {
+      "action": "Delete comment",
+      "description": "It is gone for everybody.",
+      "done": "Comment deleted",
+      "title": "Delete this comment?"
+    },
+    "empty": "Write something first",
+    "hint": "Only your team sees it.",
+    "new": "New comment",
+    "none": "Nobody wrote anything yet.",
+    "title": "Comments"
   },
   "demo": {
     "badge": "Demo",
@@ -642,6 +764,14 @@
       "gone": "This template does not exist",
       "goneDescription": "It may have been deleted. What was given by it stays in the players' histories."
     },
+    "reports": {
+      "code": "§ codes are not allowed in a reason.",
+      "long": "“{{reason}}” is longer than {{limit}} characters",
+      "many": "At most {{limit}} reasons",
+      "reasons": "Reasons",
+      "reasonsHint": "One a line, in the order players read them after /report. Without any, nobody can report.",
+      "title": "What players can report"
+    },
     "shown": {
       "BAN": "When they try to join",
       "KICK": "When they are kicked",
@@ -649,7 +779,7 @@
     },
     "tabs": {
       "templates": "Templates",
-      "texts": "Texts and commands"
+      "texts": "Texts and reports"
     },
     "templates": {
       "addStep": "Add a time",
@@ -698,6 +828,7 @@
   "nav": {
     "activity": "Activity",
     "administration": "Administration",
+    "cases": "Cases",
     "clients": "OAuth clients",
     "groups": "Groups",
     "main": "Main",
@@ -1261,6 +1392,7 @@
     "columns": {
       "at": "When",
       "by": "By",
+      "case": "Case",
       "end": "End",
       "ended": "Ended",
       "ends": "Ends",
@@ -1305,6 +1437,7 @@
       "MUTE": "Muted for {{length}}: {{reason}}",
       "MUTE_EVER": "Muted for ever: {{reason}}",
       "by": "by {{name}}",
+      "forThis": "by {{name}}, for this case",
       "lifted": "by {{name}}, lifted since"
     },
     "kind": {
@@ -1345,6 +1478,7 @@
     "noMatch": "No punishment matches",
     "noMatchDescription": "Names match from their start; try fewer letters.",
     "none": "Never punished.",
+    "openCase": "Open case",
     "openPlayer": "Open player",
     "punish": {
       "before_one": "One earlier punishment counts.",

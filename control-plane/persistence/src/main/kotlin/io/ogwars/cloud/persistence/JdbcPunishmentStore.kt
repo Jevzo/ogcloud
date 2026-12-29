@@ -27,18 +27,19 @@ class JdbcPunishmentStore(
         by: Moderator,
         at: Instant,
         templateId: UUID?,
+        caseId: UUID?,
         sentence: (earlier: List<Punishment>) -> Sentence,
     ): Punishment {
         // Two moderators at once take turns, so the second one sees what the first one gave.
-        lockPlayer(playerUuid)
+        lockPlayer(jdbc, playerUuid)
         find(id)?.let { return it }
         val ordered = sentence(templateId?.let { earlier(playerUuid, it) }.orEmpty())
         jdbc
             .sql(
                 """
                 insert into punishments (id, player_uuid, kind, reason, template_id, step, issued_at, issued_by,
-                    issued_by_name, ends_at)
-                values (:id, :player, :kind, :reason, :template, :step, :at, :by, :byName, :endsAt)
+                    issued_by_name, ends_at, case_id)
+                values (:id, :player, :kind, :reason, :template, :step, :at, :by, :byName, :endsAt, :case)
                 """.trimIndent(),
             ).params(
                 mapOf(
@@ -52,19 +53,12 @@ class JdbcPunishmentStore(
                     "by" to by.actor.toString(),
                     "byName" to by.name,
                     "endsAt" to ordered.duration?.let { at.plus(it).toTimestamp() },
+                    "case" to caseId,
                 ),
             ).update()
         if (ordered.kind != PunishmentKind.KICK) raiseVersion(playerUuid)
         return stored(id)
     }
-
-    private fun lockPlayer(uuid: UUID) =
-        jdbc
-            .sql("select uuid from players where uuid = ? for update")
-            .param(uuid)
-            .query(UUID::class.java)
-            .optional()
-            .orElseThrow { NoSuchElementException("Player $uuid was never seen") }
 
     private fun earlier(
         playerUuid: UUID,
@@ -247,6 +241,7 @@ class JdbcPunishmentStore(
                     issuedBy = rs.moderator("issued_by"),
                     endsAt = rs.instantOrNull("ends_at"),
                     lift = rs.instantOrNull("lifted_at")?.let { Lift(it, rs.moderator("lifted_by")) },
+                    caseId = rs.uuidOrNull("case_id"),
                 )
             }
     }

@@ -41,6 +41,10 @@ const (
 	AdminOutcome = "ogcloud.admin.outcome"
 	// PlayerTransfer carries ogcloud.events.v1.TransferRequested.
 	PlayerTransfer = "ogcloud.player.transfer"
+	// ChatSaid carries ogcloud.events.v1.ChatSaid.
+	ChatSaid = "ogcloud.chat.said"
+	// CaseChanged carries ogcloud.events.v1.CaseChanged.
+	CaseChanged = "ogcloud.case.changed"
 	// AccountLink carries ogcloud.events.v1.LinkCodeIssued.
 	AccountLink = "ogcloud.account.link"
 	// ConfigChanged carries ogcloud.events.v1.ConfigChanged.

@@ -6,8 +6,18 @@
  */
 import type {
   AlertEvent,
+  AssignCaseRequest,
+  AssigneeView,
+  CaseCommentView,
+  CaseCounts,
+  CaseDetailsView,
+  CaseEvent,
+  CaseListParams,
+  CaseView,
   ChangePasswordRequest,
+  CloseCaseRequest,
   ConsoleCommandRequest,
+  CreateCaseCommentRequest,
   CreateGroupRequest,
   CreateOAuthClientRequest,
   CreatePermissionGroupRequest,
@@ -43,6 +53,7 @@ import type {
   OverviewHistoryParams,
   OverviewView,
   PageAuditEntryView,
+  PageCaseView,
   PageJobView,
   PageOnlinePlayerView,
   PagePlayerView,
@@ -3738,6 +3749,188 @@ export const commandRun = async (consoleCommandRequest: ConsoleCommandRequest, o
 
 
 
+export type caseTakeResponse200 = {
+  data: CaseView
+  status: 200
+}
+
+export type caseTakeResponseSuccess = (caseTakeResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseTakeResponse = (caseTakeResponseSuccess)
+
+export const getCaseTakeUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/take`
+}
+
+/**
+ * One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Take a case
+ */
+export const caseTake = async (id: string, options?: Parameters<typeof request>[1]): Promise<caseTakeResponse> => {
+
+  return request<caseTakeResponse>(getCaseTakeUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type caseReleaseResponse200 = {
+  data: CaseView
+  status: 200
+}
+
+export type caseReleaseResponseSuccess = (caseReleaseResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseReleaseResponse = (caseReleaseResponseSuccess)
+
+export const getCaseReleaseUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/release`
+}
+
+/**
+ * Somebody else can take it then. One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Give a case back
+ */
+export const caseRelease = async (id: string, options?: Parameters<typeof request>[1]): Promise<caseReleaseResponse> => {
+
+  return request<caseReleaseResponse>(getCaseReleaseUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type caseCommentResponse201 = {
+  data: CaseCommentView
+  status: 201
+}
+
+export type caseCommentResponseSuccess = (caseCommentResponse201) & {
+  headers: Headers;
+};
+;
+
+export type caseCommentResponse = (caseCommentResponseSuccess)
+
+export const getCaseCommentUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/comments`
+}
+
+/**
+ * Only the team reads it.
+ * @summary Write a comment on a case
+ */
+export const caseComment = async (id: string,
+    createCaseCommentRequest: CreateCaseCommentRequest, options?: Parameters<typeof request>[1]): Promise<caseCommentResponse> => {
+
+  return request<caseCommentResponse>(getCaseCommentUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createCaseCommentRequest, options?.headers)
+  }
+);}
+
+
+
+export type caseCloseResponse200 = {
+  data: CaseView
+  status: 200
+}
+
+export type caseCloseResponseSuccess = (caseCloseResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseCloseResponse = (caseCloseResponseSuccess)
+
+export const getCaseCloseUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/close`
+}
+
+/**
+ * Whoever reported the player hears that it was dealt with, or that nothing was found. A later report opens a new case. One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Close a case
+ */
+export const caseClose = async (id: string,
+    closeCaseRequest: CloseCaseRequest, options?: Parameters<typeof request>[1]): Promise<caseCloseResponse> => {
+
+  return request<caseCloseResponse>(getCaseCloseUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', closeCaseRequest, options?.headers)
+  }
+);}
+
+
+
+export type caseAssignResponse200 = {
+  data: CaseView
+  status: 200
+}
+
+export type caseAssignResponseSuccess = (caseAssignResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseAssignResponse = (caseAssignResponseSuccess)
+
+export const getCaseAssignUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/assign`
+}
+
+/**
+ * One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others.
+ * @summary Hand a case to somebody else
+ */
+export const caseAssign = async (id: string,
+    assignCaseRequest: AssignCaseRequest, options?: Parameters<typeof request>[1]): Promise<caseAssignResponse> => {
+
+  return request<caseAssignResponse>(getCaseAssignUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', assignCaseRequest, options?.headers)
+  }
+);}
+
+
+
 export type loginStateResponse200 = {
   data: LoginState
   status: 200
@@ -4754,7 +4947,7 @@ export const groupDeleted = async ( options?: Parameters<typeof request>[1]): Pr
 
 
 export type eventStreamResponse200 = {
-  stream: AsyncIterable<ServerEvent | JobEvent | ScalingEvent | AlertEvent>
+  stream: AsyncIterable<ServerEvent | JobEvent | ScalingEvent | AlertEvent | CaseEvent>
   status: 200
 }
 
@@ -4781,7 +4974,7 @@ export const getEventStreamUrl = (params: EventStreamParams,) => {
 }
 
 /**
- * Server-Sent Events. `/api/v1/events/tickets` gives the ticket. An event's name, `server`, `job`, `scaling` or `alert`, tells which of these its data is. Each kind needs its permission, and the stream ends with the access token.
+ * Server-Sent Events. `/api/v1/events/tickets` gives the ticket. An event's name, `server`, `job`, `scaling`, `alert` or `case`, tells which of these its data is. Each kind needs its permission, and the stream ends with the access token.
  * @summary Listen to what happens
  */
 export const eventStream = async (params: EventStreamParams, options?: Parameters<typeof request>[1] & { retryDelay?: number; maxRetryDelay?: number; reconnect?: boolean }): Promise<eventStreamResponse> => {
@@ -4827,9 +5020,207 @@ export const eventStream = async (params: EventStreamParams, options?: Parameter
     }
     return { data: errorData, status: res.status, headers: res.headers } as unknown as eventStreamResponse;
   }
-  const _sseStream = createEventStream<ServerEvent | JobEvent | ScalingEvent | AlertEvent>(res, _sseFetch, _sseUrl, _sseInit, { retryDelay: _sseRetryDelay, maxRetryDelay: _sseMaxRetryDelay, reconnect: _sseReconnect });
+  const _sseStream = createEventStream<ServerEvent | JobEvent | ScalingEvent | AlertEvent | CaseEvent>(res, _sseFetch, _sseUrl, _sseInit, { retryDelay: _sseRetryDelay, maxRetryDelay: _sseMaxRetryDelay, reconnect: _sseReconnect });
   return { status: res.status, stream: _sseStream, headers: res.headers } as eventStreamResponse;
 }
+
+
+
+export type caseListResponse200 = {
+  data: PageCaseView
+  status: 200
+}
+
+export type caseListResponseSuccess = (caseListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseListResponse = (caseListResponseSuccess)
+
+export const getCaseListUrl = (params?: CaseListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["state"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/cases?${stringifiedParams}` : `/api/v1/cases`
+}
+
+/**
+ * What players reported, the newest first. One about the caller's own player is left out.
+ * @summary List the cases
+ */
+export const caseList = async (params?: CaseListParams, options?: Parameters<typeof request>[1]): Promise<caseListResponse> => {
+
+  return request<caseListResponse>(getCaseListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type caseGetResponse200 = {
+  data: CaseDetailsView
+  status: 200
+}
+
+export type caseGetResponseSuccess = (caseGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseGetResponse = (caseGetResponseSuccess)
+
+export const getCaseGetUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}`
+}
+
+/**
+ * @summary Get a case with its reports, chat and comments
+ */
+export const caseGet = async (id: string, options?: Parameters<typeof request>[1]): Promise<caseGetResponse> => {
+
+  return request<caseGetResponse>(getCaseGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type caseDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type caseDeleteResponseSuccess = (caseDeleteResponse204) & {
+  headers: Headers;
+};
+;
+
+export type caseDeleteResponse = (caseDeleteResponseSuccess)
+
+export const getCaseDeleteUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}`
+}
+
+/**
+ * Its reports, chat and comments go with it; what the player got for it stays.
+ * @summary Delete a case
+ */
+export const caseDelete = async (id: string, options?: Parameters<typeof request>[1]): Promise<caseDeleteResponse> => {
+
+  return request<caseDeleteResponse>(getCaseDeleteUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type caseAssigneesResponse200 = {
+  data: AssigneeView[]
+  status: 200
+}
+
+export type caseAssigneesResponseSuccess = (caseAssigneesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseAssigneesResponse = (caseAssigneesResponseSuccess)
+
+export const getCaseAssigneesUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/assignees`
+}
+
+/**
+ * Dashboard users with `moderation:write`, and players online with `ogcloud.mod.reports`.
+ * @summary List who can be given a case
+ */
+export const caseAssignees = async (id: string, options?: Parameters<typeof request>[1]): Promise<caseAssigneesResponse> => {
+
+  return request<caseAssigneesResponse>(getCaseAssigneesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type caseCountsResponse200 = {
+  data: CaseCounts
+  status: 200
+}
+
+export type caseCountsResponseSuccess = (caseCountsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseCountsResponse = (caseCountsResponseSuccess)
+
+export const getCaseCountsUrl = () => {
+
+
+
+
+  return `/api/v1/cases/counts`
+}
+
+/**
+ * @summary Count the cases that wait
+ */
+export const caseCounts = async ( options?: Parameters<typeof request>[1]): Promise<caseCountsResponse> => {
+
+  return request<caseCountsResponse>(getCaseCountsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
 
 
 
@@ -5010,6 +5401,44 @@ export const templateDelete = async (groupId: string,
     versionId: string, options?: Parameters<typeof request>[1]): Promise<templateDeleteResponse> => {
 
   return request<templateDeleteResponse>(getTemplateDeleteUrl(groupId,versionId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type caseDeleteCommentResponse204 = {
+  data: void
+  status: 204
+}
+
+export type caseDeleteCommentResponseSuccess = (caseDeleteCommentResponse204) & {
+  headers: Headers;
+};
+;
+
+export type caseDeleteCommentResponse = (caseDeleteCommentResponseSuccess)
+
+export const getCaseDeleteCommentUrl = (id: string,
+    comment: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/comments/${comment}`
+}
+
+/**
+ * @summary Delete a comment on a case
+ */
+export const caseDeleteComment = async (id: string,
+    comment: string, options?: Parameters<typeof request>[1]): Promise<caseDeleteCommentResponse> => {
+
+  return request<caseDeleteCommentResponse>(getCaseDeleteCommentUrl(id,comment),
   {
     ...options,
     method: 'DELETE'

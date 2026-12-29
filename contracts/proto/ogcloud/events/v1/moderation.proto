@@ -1,0 +1,94 @@
+syntax = "proto3";
+
+package ogcloud.events.v1;
+
+import "google/protobuf/timestamp.proto";
+import "ogcloud/events/v1/common.proto";
+
+option java_multiple_files = true;
+option java_package = "io.ogwars.cloud.contracts.events.v1";
+
+// Topic ogcloud.chat.said, key server_id. What was written on a server, for the reports of the next 15 minutes (D-0365).
+message ChatSaid {
+  EventMetadata metadata = 1;
+  string server_id = 2;
+  repeated SaidLine lines = 3;
+}
+
+message SaidLine {
+  string player_uuid = 1;
+  string player_name = 2;
+  // Whom a private message went to, as its writer typed it; empty for what everybody reads.
+  string recipient_name = 3;
+  string text = 4;
+  google.protobuf.Timestamp said_at = 5;
+  // A private answer that names nobody, as /r writes it; the controller works out whom it went to.
+  bool reply = 6;
+}
+
+enum CaseState {
+  CASE_STATE_UNSPECIFIED = 0;
+  CASE_STATE_OPEN = 1;
+  // Somebody works on it.
+  CASE_STATE_TAKEN = 2;
+  CASE_STATE_CLOSED = 3;
+}
+
+enum CaseOutcome {
+  CASE_OUTCOME_UNSPECIFIED = 0;
+  CASE_OUTCOME_PUNISHED = 1;
+  // Dealt with in another way.
+  CASE_OUTCOME_HANDLED = 2;
+  CASE_OUTCOME_NOTHING_FOUND = 3;
+}
+
+// Topic ogcloud.case.changed, key case_id. A case was opened or changed (D-0363).
+message CaseChanged {
+  EventMetadata metadata = 1;
+  string case_id = 2;
+  // What people call it, e.g. 12.
+  uint64 number = 3;
+  // Whom it is about, who must not hear of it.
+  string player_uuid = 4;
+  string player_name = 5;
+  // What moderators in game are told; unset when there is nothing to tell.
+  oneof news {
+    CaseReported reported = 6;
+    // Its moderator was away for too long, or gave it back.
+    CaseFreed freed = 7;
+    CaseAssigned assigned = 8;
+  }
+}
+
+message CaseReported {
+  string reporter_name = 1;
+  string reason = 2;
+  // This one included.
+  uint32 reports = 3;
+  // Who works on the case already; empty while nobody does.
+  string moderator = 4;
+}
+
+message CaseFreed {}
+
+message CaseAssigned {
+  // The moderator in game who has it now, who alone is told.
+  string player_uuid = 1;
+}
+
+// A case as moderators in game see it.
+message CaseInfo {
+  uint64 number = 1;
+  // Whom it is about.
+  string player_name = 2;
+  CaseState state = 3;
+  // Who works on it, or closed it; empty while nobody does, and once they were erased.
+  string moderator = 4;
+  CaseOutcome outcome = 5;
+  // Each reason once.
+  repeated string reasons = 6;
+  uint32 reports = 7;
+  // Whom the one who works on it plays with; empty when that is not known.
+  string moderator_uuid = 8;
+  google.protobuf.Timestamp opened_at = 9;
+}

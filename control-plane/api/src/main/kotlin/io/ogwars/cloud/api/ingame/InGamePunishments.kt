@@ -1,15 +1,13 @@
 package io.ogwars.cloud.api.ingame
 
 import io.ogwars.cloud.api.audit.AuditTrail
-import io.ogwars.cloud.api.events.Commands
 import io.ogwars.cloud.api.punishments.ActingModerators
 import io.ogwars.cloud.api.punishments.Order
 import io.ogwars.cloud.api.punishments.PLAYER_PUNISHMENTS_PATH
-import io.ogwars.cloud.api.punishments.PunishmentRefused
 import io.ogwars.cloud.api.punishments.Punishments
 import io.ogwars.cloud.api.punishments.auditDetails
+import io.ogwars.cloud.api.web.RefusedException
 import io.ogwars.cloud.contracts.NodeErrors
-import io.ogwars.cloud.contracts.events.v1.AdminOutcome
 import io.ogwars.cloud.contracts.events.v1.EventMetadata
 import io.ogwars.cloud.contracts.node.v1.PunishmentLift
 import io.ogwars.cloud.contracts.node.v1.PunishmentOrder
@@ -31,7 +29,7 @@ class InGamePunishments(
     private val templates: PunishmentTemplateStore,
     private val players: PlayerStore,
     private val moderators: ActingModerators,
-    private val commands: Commands,
+    private val answers: InGameAnswers,
     private val trail: AuditTrail,
 ) {
     fun punish(
@@ -65,19 +63,12 @@ class InGamePunishments(
     private fun answering(
         event: EventMetadata,
         playerName: String,
-        act: (Player) -> AdminOutcome.Builder.() -> Unit,
+        act: (Player) -> Outcome,
     ) {
-        val admin = UUID.fromString(event.actor().id)
         val player = players.findByName(playerName)
-        val outcome: AdminOutcome.Builder.() -> Unit =
-            try {
-                act(player ?: throw refused(NodeErrors.UNKNOWN_PLAYER, "$playerName was never seen"))
-            } catch (e: PunishmentRefused) {
-                { setRefused(e.reason) }
-            } catch (_: IllegalArgumentException) {
-                { setRefused(NodeErrors.INVALID) }
-            }
-        commands.adminOutcome(admin, player?.name ?: playerName, outcome)
+        answers.answer(event, player?.name ?: playerName) {
+            act(player ?: throw refused(NodeErrors.UNKNOWN_PLAYER, "$playerName was never seen"))
+        }
     }
 
     private fun record(
@@ -90,5 +81,5 @@ class InGamePunishments(
     private fun refused(
         reason: String,
         message: String,
-    ) = PunishmentRefused(HttpStatus.NOT_FOUND, reason, message)
+    ) = RefusedException(HttpStatus.NOT_FOUND, reason, message)
 }

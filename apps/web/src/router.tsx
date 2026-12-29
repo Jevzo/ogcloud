@@ -12,6 +12,8 @@ import {
   activitySearch,
 } from "./pages/activity/activity-page.tsx";
 import { Callback } from "./pages/callback.tsx";
+import { CasePage } from "./pages/cases/case-page.tsx";
+import { CASE_FILTERS, CasesPage } from "./pages/cases/cases-page.tsx";
 import { ClientPage } from "./pages/clients/client-page.tsx";
 import { ClientsPage } from "./pages/clients/clients-page.tsx";
 import { GroupCreatePage } from "./pages/groups/group-create-page.tsx";
@@ -161,6 +163,17 @@ const activity = createRoute({
   validateSearch: activitySearch,
   component: ActivityPage,
 });
+const cases = createRoute({
+  getParentRoute: () => app,
+  path: "/cases",
+  validateSearch: (search) => filtersIn(CASE_FILTERS, search),
+  component: CasesPage,
+});
+const caseDetail = createRoute({
+  getParentRoute: () => app,
+  path: "/cases/$caseId",
+  component: CasePage,
+});
 const punishments = createRoute({
   getParentRoute: () => app,
   path: "/punishments",
@@ -257,6 +270,8 @@ const routeTree = root.addChildren([
     portals,
     portal,
     activity,
+    cases,
+    caseDetail,
     punishments,
     moderation,
     templateCreate,

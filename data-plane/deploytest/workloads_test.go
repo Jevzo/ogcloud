@@ -487,10 +487,16 @@ func TestTheControllerTakesOnlyTheLifecycleTimeoutsGiven(t *testing.T) {
 
 func controllerSettings(t *testing.T, objects rendered) map[string]any {
 	t.Helper()
+	return serviceSettings(t, objects, "ogcloud-controller")
+}
+
+// serviceSettings is a Spring service's application.yaml.
+func serviceSettings(t *testing.T, objects rendered, service string) map[string]any {
+	t.Helper()
 	var settings map[string]any
-	data := str(objects.find(t, "ConfigMap", "ogcloud-controller"), "data", "application.yaml")
+	data := str(objects.find(t, "ConfigMap", service), "data", "application.yaml")
 	if err := yaml.Unmarshal([]byte(data), &settings); err != nil {
-		t.Fatalf("the controller's config: %v", err)
+		t.Fatalf("%s's application.yaml does not parse: %v", service, err)
 	}
 	return settings
 }
@@ -505,6 +511,19 @@ func TestTheControllerTakesTheImportLimits(t *testing.T) {
 	}
 }
 
+func TestTheModerationLimitsReachTheServices(t *testing.T) {
+	given := valuesFile(t, "moderation: {reports: {allowed: 5, window: 30m, reportableFor: 2h}, caseFreedAfter: 1h}\n")
+	objects := render(t, minikubeValues, given)
+
+	reports, _ := get(serviceSettings(t, objects, "ogcloud-api"), "ogcloud", "reports").(map[string]any)
+	if want := (map[string]any{"allowed": 5, "window": "30m", "reportable-for": "2h"}); !maps.Equal(reports, want) {
+		t.Errorf("reports = %v, want %v", reports, want)
+	}
+	if away := get(controllerSettings(t, objects), "ogcloud", "controller", "cases", "holder-away-after"); away != "1h" {
+		t.Errorf("holder-away-after = %v", away)
+	}
+}
+
 // An install's own Spring settings merge into the chart's, so a key named in both is one key: Spring rejects a
 // document with a key twice, and the chart's settings must not be lost either.
 func TestTheServicesOwnSettingsMergeIntoTheCharts(t *testing.T) {
@@ -515,11 +534,7 @@ func TestTheServicesOwnSettingsMergeIntoTheCharts(t *testing.T) {
 		"ogcloud-api":        {"web", "auth", "rate-limits"},
 		"ogcloud-controller": {"controller", "kafka", "valkey"},
 	} {
-		var config map[string]any
-		data := str(objects.find(t, "ConfigMap", service), "data", "application.yaml")
-		if err := yaml.Unmarshal([]byte(data), &config); err != nil {
-			t.Fatalf("%s's application.yaml does not parse: %v", service, err)
-		}
+		config := serviceSettings(t, objects, service)
 		for _, key := range want {
 			if get(config, "ogcloud", key) == nil {
 				t.Errorf("%s's application.yaml lost ogcloud.%s", service, key)
