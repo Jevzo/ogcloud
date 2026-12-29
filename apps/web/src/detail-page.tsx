@@ -5,6 +5,7 @@ import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { messageOf } from "./errors.ts";
 import { HttpStatus, statusOf } from "./http.ts";
+import { CHAT_RULE_LIST } from "./navigation.ts";
 
 /** A list whose entries have pages of their own; its path and its texts go by this name. */
 type Area =
@@ -20,11 +21,6 @@ type Area =
   | "users"
   | "roles"
   | "clients";
-
-/** Where a list is that is no page of its own. */
-const LISTS = {
-  chatRules: { to: "/moderation", search: { section: "rules" } },
-} as const;
 
 interface SubjectQuery {
   data: unknown;
@@ -62,7 +58,7 @@ export function DetailFallback({
   const gone = missing || statusOf(query.error) === HttpStatus.NOT_FOUND;
   const back = (
     <Link
-      {...(area === "chatRules" ? LISTS[area] : { to: `/${area}` })}
+      {...(area === "chatRules" ? CHAT_RULE_LIST : { to: `/${area}` })}
       className="font-label text-accent"
     >
       {t(`${area}.detail.back`)}

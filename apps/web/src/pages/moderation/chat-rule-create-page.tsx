@@ -9,13 +9,13 @@ import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { CreatePage, useCreateForm } from "../../editing.tsx";
 import { contractSchema } from "../../form.tsx";
+import { CHAT_RULE_LIST } from "../../navigation.ts";
 import { ChatRuleFields, NEW_CHAT_RULE } from "./chat-rule-fields.tsx";
 import { TryRuleCard } from "./try-rule-card.tsx";
 
 const CreateForm = contractSchema<{ settings: ChatRuleSettings }>(
   ChatRuleCreateBody,
 );
-const LIST = { to: "/moderation", search: { section: "rules" } } as const;
 
 /** One more thing nobody may write. */
 export function ChatRuleCreatePage() {
@@ -28,7 +28,7 @@ export function ChatRuleCreatePage() {
     create: (settings) => mutateAsync({ data: { settings } }),
     listPath: getChatRuleListQueryKey()[0],
     done: t("chatRules.created"),
-    onCreated: () => void navigate({ ...LIST, ignoreBlocker: true }),
+    onCreated: () => void navigate({ ...CHAT_RULE_LIST, ignoreBlocker: true }),
   });
   const settings = useStore(form.store, (state) => state.values.settings);
   return (
@@ -37,7 +37,7 @@ export function ChatRuleCreatePage() {
       {...state}
       form={form}
       submitLabel={t("chatRules.create")}
-      onCancel={() => void navigate(LIST)}
+      onCancel={() => void navigate(CHAT_RULE_LIST)}
       aside={<TryRuleCard settings={settings} />}
     >
       <ChatRuleFields form={form} fields="settings" />

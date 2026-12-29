@@ -101,6 +101,9 @@ OgCloud remembers what players write for 15 minutes, then forgets it. A report s
 - the chat of the server the reported player was on, and of those they wrote on,
 - the private messages between them and whoever reported. Nobody else's.
 
+Where a [chat rule](/dashboard/chat-rules/) punished, the case also keeps what it held back last, even if that was a private message to
+somebody else: without it nobody could tell whether the rule was right.
+
 It reads Minecraft's commands for private messages and the usual ones of plugins, such as `/msg`, `/pm` and `/r`, and also `/me` and
 `/teammsg`. What a muted player tries to write is not in it, but what the [chat filter](/dashboard/chat-rules/) held back is. While there are neither reasons to
 report for nor chat rules that punish, OgCloud keeps no chat at all.

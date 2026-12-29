@@ -51,7 +51,9 @@ export function CaseChat({ details }: { details: CaseDetailsView }) {
     ? t("cases.chat.pending")
     : chat.length === 0
       ? t("cases.chat.none")
-      : undefined;
+      : reports.some(({ heldBack }) => heldBack != null)
+        ? t("cases.chat.unread")
+        : undefined;
   return (
     <Card
       title={t("cases.chat.title")}

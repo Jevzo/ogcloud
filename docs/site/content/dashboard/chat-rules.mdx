@@ -12,7 +12,7 @@ none: **Moderation settings › Chat rules** is where you make them. Your server
 <Picture
   light={light}
   dark={dark}
-  alt="The page of a chat rule: a list of words, a mute by the template for insults after 3 messages in 10 minutes, and beside it a field to try a message."
+  alt="The page of a chat rule named Swearing: the words and phrases it holds back, and beside them a field to try a message."
   width={1280}
   height={800}
   framed
@@ -24,7 +24,7 @@ none: **Moderation settings › Chat rules** is where you make them. Your server
 | --- | --- |
 | **Words** | Any of up to 500 words and phrases |
 | **Links** | Web and server addresses, but those you allow and whatever is below them |
-| **Repetitions** | The same message again within a time you set, up to 10 minutes. Short ones such as `gg` never count, and neither does the same private message to somebody else |
+| **Repetitions** | The same message again on the same server, within a time you set, up to 10 minutes. Short ones such as `gg` never count, and neither do answers with `/r` or the same private message to somebody else. Another number makes another message |
 | **Capitals** | Messages with more capitals than you allow, from a number of letters on |
 
 ### Words
@@ -35,17 +35,21 @@ A word is found as a word of its own, so `ass` leaves `class` alone. It is also 
 - replaces them: `n00b`, or a letter of another alphabet that looks the same,
 - sets them apart: `n o o b` or `n.o.o.b`.
 
-A `*` at the start or the end stands for whatever comes there: `spam*` finds `spammer` as well.
+A `*` at the start or the end stands for whatever comes there: `spam*` finds `spammer` as well. A word has at most 32 characters and no signs
+such as `!` or `$`: `ass` finds `a$$` by itself. A number is found only where it stands alone, so `88` leaves `1.8.8` and `1,88` be.
 
-<Callout title="Two letters are enough to be drawn out">
-  `bot` also finds `boot`. Where that hits a word you want to keep, list something longer.
+<Callout title="What a word finds as well">
+  `bot` also finds `boot`, since two letters are enough to be drawn out, and `mull` finds `Müll`, since accents do not count. Where that
+  hits a word you want to keep, list something longer.
 </Callout>
 
 ### Links
 
-`example.com` allows `www.example.com` and `shop.example.com/sale` too. OgCloud knows the usual endings and numbers such as `203.0.113.7`,
-also written as `example (dot) com`. An ending that is a word as well, such as `.fun`, counts only in something like `play.example.fun`
-or behind `https://`.
+`example.com` allows `www.example.com` and `shop.example.com/sale` too, but not an address whose letters only look the same.
+
+OgCloud knows every ending there is, also written as `example (dot) com`, and numbers such as `203.0.113.7`. The usual endings, such as `.com`,
+`.de` or `.gg`, count at once. Others, such as `.fun`, are more often the next word after a missing space, so they count only in something like
+`play.example.fun` or `example.fun/shop`, or behind `https://`.
 
 ## Try it first
 
@@ -56,8 +60,10 @@ Type something under **Try a message**, and you see at once what the rule makes 
 A rule can also punish by one of your [templates](/dashboard/punishments/#templates), for example after 3 messages in 10 minutes. The template
 decides how long, and more each time.
 
-Every such punishment opens a [case](/dashboard/reports/) with what was held back and the chat before it, and your team hears of it. If the
-rule was wrong, lift the punishment there.
+Every such punishment opens a [case](/dashboard/reports/) with what was held back last, even if that was a private message, and with the chat
+before it. Your team hears of it, and can lift the punishment there if the rule was wrong.
+
+Deleting a template leaves the rules that punish by it without a punishment: from then on they only hold back.
 
 Nobody is punished twice while the template's last one still runs. Players with `ogcloud.mod.protected` are only held back.
 

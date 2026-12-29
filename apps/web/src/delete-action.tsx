@@ -29,6 +29,8 @@ interface DeleteRecordOptions<T> {
   remove: (record: T) => Promise<unknown>;
   /** The list it was in, which is read again. */
   listPath: string;
+  /** What else tells of it, read again too. */
+  mentionedUnder?: string;
   onDeleted?: (() => void) | undefined;
 }
 
@@ -41,6 +43,7 @@ export function useDeleteRecord<T>({
   done,
   remove,
   listPath,
+  mentionedUnder = listPath,
   onDeleted,
 }: DeleteRecordOptions<T>): {
   itemFor: (record: T) => MenuItem;
@@ -74,7 +77,9 @@ export function useDeleteRecord<T>({
                 onDeleted?.();
               }, keepOpen)
               // Last and not waited for, so its page is left before a read says that it is gone.
-              .finally(() => void invalidatePaths(client, [listPath]))
+              .finally(
+                () => void invalidatePaths(client, [listPath, mentionedUnder]),
+              )
           }
         />
       ),

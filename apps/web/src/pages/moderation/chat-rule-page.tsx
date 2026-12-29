@@ -12,6 +12,7 @@ import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
 import { RecordEditor, useRecordForm } from "../../editing.tsx";
 import { settingsSchema } from "../../form.tsx";
+import { CHAT_RULE_LIST } from "../../navigation.ts";
 import { useCan } from "../../permissions.ts";
 import { placeholderChatRule } from "../../placeholders.ts";
 import { ChatRuleFields } from "./chat-rule-fields.tsx";
@@ -42,7 +43,7 @@ function RuleEditor({ view }: { view: ChatRuleView }) {
   const canWrite = useCan("moderation:configure");
   const update = useChatRuleUpdate();
   const remove = useDeleteChatRule(
-    useLeaveDeleted("/moderation", { section: "rules" }),
+    useLeaveDeleted(CHAT_RULE_LIST.to, CHAT_RULE_LIST.search),
   );
   const { form, ...edits } = useRecordForm({
     view,

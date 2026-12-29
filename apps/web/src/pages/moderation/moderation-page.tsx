@@ -63,8 +63,6 @@ export function ModerationPage() {
             to: "/moderation",
             search: next === FIRST_SECTION ? {} : { section: next },
             replace: true,
-            // Another tab leaves nothing: unsaved texts stay as they are.
-            ignoreBlocker: true,
           })
         }
         tabs={[

@@ -8,12 +8,14 @@ import {
   chatRuleUpdateBodySettingsWordsItemMax as LONGEST_WORD,
   chatRuleUpdateBodySettingsAllowedAddressesMax as MOST_ADDRESSES,
   chatRuleUpdateBodySettingsWordsMax as MOST_WORDS,
+  chatRuleUpdateBodySettingsWordsItemRegExp as WORD,
 } from "@ogcloud/api-client/zod";
 import { Card, Field, Segmented, Switch } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
 import type { TFunction } from "i18next";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { messageOf } from "../../errors.ts";
 import { filledIn, withFieldGroup } from "../../form.tsx";
 import { type ChatRuleKind, RULE_KINDS } from "./chat-rule-look.tsx";
 import { asLines, ListField, linesIn, listProblem } from "./list-field.tsx";
@@ -40,7 +42,12 @@ const FIRST: Record<ChatRuleKind, Partial<KindSettings>> = {
   REPEATS: { repeatSeconds: 30 },
   CAPITALS: { capitalPercent: 70, capitalLetters: 8 },
 };
-const FIRST_PUNISHMENT = { hits: 3, withinMinutes: 10 };
+/** Which template fits is the owner's choice, so none is chosen for them. */
+const FIRST_PUNISHMENT: RulePunishmentSettings = {
+  templateId: "",
+  hits: 3,
+  withinMinutes: 10,
+};
 
 export const NEW_CHAT_RULE: ChatRuleSettings = {
   ...NONE,
@@ -87,6 +94,23 @@ function addressesProblem(
     : t("chatRules.noAddress", { address: wrong });
 }
 
+function wordsProblem(
+  words: readonly string[],
+  t: TFunction<"web">,
+): string | undefined {
+  if (words.length === 0) return t("forms.required");
+  const long = listProblem(
+    words,
+    { longest: LONGEST_WORD, most: MOST_WORDS },
+    t,
+  );
+  if (long !== undefined) return long;
+  const wrong = words.find((word) => !WORD.test(word));
+  return wrong === undefined
+    ? undefined
+    : t("chatRules.noWord", { word: wrong });
+}
+
 /** Every setting of a chat rule, in cards; the create page and a rule's page share them (D-0210). */
 export const ChatRuleFields = withFieldGroup({
   defaultValues: {} as ChatRuleSettings,
@@ -99,7 +123,9 @@ export const ChatRuleFields = withFieldGroup({
       value: template.id,
       label: template.settings.name,
     }));
-    const [firstChoice] = choices;
+    const failure =
+      templates.error === null ? undefined : messageOf(templates.error, t);
+    const canPunish = punishment != null || choices.length > 0;
     // What another kind, or no punishment, puts aside comes back with the way back.
     const aside = useRef<Partial<Record<ChatRuleKind, Partial<KindSettings>>>>(
       {},
@@ -164,14 +190,7 @@ export const ChatRuleFields = withFieldGroup({
             <group.AppField
               name="words"
               validators={{
-                onChange: ({ value }) =>
-                  value.length === 0
-                    ? t("forms.required")
-                    : listProblem(
-                        value,
-                        { longest: LONGEST_WORD, most: MOST_WORDS },
-                        t,
-                      ),
+                onChange: ({ value }) => wordsProblem(value, t),
               }}
             >
               {() => (
@@ -246,24 +265,17 @@ export const ChatRuleFields = withFieldGroup({
             <Switch
               label={t("chatRules.punishment.own")}
               description={
-                punishment == null &&
-                firstChoice === undefined &&
-                templates.isSuccess
-                  ? t("chatRules.punishment.noTemplates")
-                  : t("chatRules.punishment.ownHint")
+                canPunish || templates.isPending
+                  ? t("chatRules.punishment.ownHint")
+                  : (failure ?? t("chatRules.punishment.noTemplates"))
               }
-              disabled={punishment == null && firstChoice === undefined}
+              disabled={!canPunish}
               checked={punishment != null}
               onCheckedChange={(own) => {
                 if (punishment != null) lastPunishment.current = punishment;
                 group.setFieldValue(
                   "punishment",
-                  own
-                    ? (lastPunishment.current ?? {
-                        ...FIRST_PUNISHMENT,
-                        templateId: firstChoice?.value ?? "",
-                      })
-                    : null,
+                  own ? (lastPunishment.current ?? FIRST_PUNISHMENT) : null,
                 );
               }}
             />
@@ -273,6 +285,9 @@ export const ChatRuleFields = withFieldGroup({
                   {(field) => (
                     <field.SelectField
                       label={t("chatRules.punishment.template")}
+                      placeholder={t("chatRules.punishment.choose")}
+                      hint={failure}
+                      unlisted="…"
                       options={choices}
                     />
                   )}

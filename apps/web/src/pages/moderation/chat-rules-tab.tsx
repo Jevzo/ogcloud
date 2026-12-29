@@ -35,6 +35,7 @@ export function ChatRulesTab() {
       columns.columns([
         columns.accessor("settings.name", {
           header: () => t("chatRules.columns.name"),
+          meta: { text: "short" },
           cell: ({ row: { original } }) => (
             <Link
               to="/moderation/rules/$ruleId"
@@ -62,6 +63,7 @@ export function ChatRulesTab() {
         columns.accessor((row) => punishmentText(row.settings), {
           id: "punishment",
           header: () => t("chatRules.columns.punishment"),
+          meta: { text: "short" },
           enableSorting: false,
         }),
       ]),

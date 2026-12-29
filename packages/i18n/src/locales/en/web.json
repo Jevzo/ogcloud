@@ -368,7 +368,8 @@
       "privateTo": "to {{name}}",
       "reported": "Reported for {{reason}}",
       "shown": "Whose lines",
-      "title": "Chat before the reports"
+      "title": "Chat before the reports",
+      "unread": "What the chat filter held back stands here too, although nobody read it."
     },
     "close": {
       "action": "Close case",
@@ -484,7 +485,7 @@
       "name": "Name",
       "punishment": "Punishment",
       "state": "State",
-      "what": "Which"
+      "what": "What exactly"
     },
     "create": "Create chat rule",
     "created": "Chat rule created",
@@ -513,9 +514,11 @@
     "name": "Name",
     "nameHint": "Moderators read it on the cases the rule opens.",
     "noAddress": "{{address}} is no address; write it like example.com",
+    "noWord": "“{{word}}” holds a sign; write the letters themselves, and a * only at the start or the end",
     "punishment": {
       "after_one": "{{template}} after {{count}} message in {{time}}",
       "after_other": "{{template}} after {{count}} messages in {{time}}",
+      "choose": "Choose one",
       "hits": "After",
       "hitsUnit": "messages",
       "minutes": "Within",
@@ -528,7 +531,7 @@
       "title": "Punishment"
     },
     "repeatSeconds": "Time in between",
-    "repeatSecondsHint": "How long nobody can write the same again. Short messages such as “gg” never count.",
+    "repeatSecondsHint": "How long a player cannot write the same again on a server. Short messages such as “gg” never count.",
     "repeatSecondsUnit": "seconds",
     "rule": "Rule",
     "state": {
@@ -551,7 +554,7 @@
       "linksBut": "All but {{addresses}}",
       "repeats": "The same again within {{time}}"
     },
-    "wordsHint": "One a line. Each is found also with letters drawn out, set apart or replaced, such as 1 for i. With a * at the start or the end, whatever stands there belongs to it: spam* finds spammer.",
+    "wordsHint": "One a line, without signs such as ! or $. A single word is found also with letters drawn out, set apart or replaced, such as 1 for i. With a * at the start or the end, whatever stands there belongs to it: spam* finds spammer.",
     "wordsLabel": "Words and phrases"
   },
   "clients": {
@@ -901,7 +904,7 @@
       "created": "Template created",
       "delete": {
         "action": "Delete template",
-        "description": "Nobody can be punished by it any more. What was given by it stays as it is.",
+        "description": "Nobody can be punished by it any more, and chat rules that punish by it only hold messages back from then on. What was given by it stays as it is.",
         "done": "Template deleted",
         "title": "Delete this template?"
       },

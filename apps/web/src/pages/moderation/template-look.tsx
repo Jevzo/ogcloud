@@ -3,6 +3,7 @@ import type {
   PunishmentTemplateView,
 } from "@ogcloud/api-client";
 import {
+  getChatRuleListQueryKey,
   getPunishmentTemplateListQueryKey,
   useModerationSettingGet,
   usePunishmentTemplateDelete,
@@ -63,7 +64,7 @@ export function TemplateText({
   );
 }
 
-/** Deleting a template leaves the punishments given by it as they are. */
+/** Deleting a template leaves the punishments given by it as they are; chat rules punish by it no longer. */
 export function useDeleteTemplate(onDeleted?: () => void) {
   const { t } = useTranslation("web");
   const remove = usePunishmentTemplateDelete();
@@ -75,6 +76,7 @@ export function useDeleteTemplate(onDeleted?: () => void) {
     typedName: ({ settings }) => settings.name,
     remove: ({ id }) => remove.mutateAsync({ id }),
     listPath: getPunishmentTemplateListQueryKey()[0],
+    mentionedUnder: getChatRuleListQueryKey()[0],
     onDeleted,
   });
 }
