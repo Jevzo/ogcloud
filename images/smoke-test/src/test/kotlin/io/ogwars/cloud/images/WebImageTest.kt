@@ -1,21 +1,32 @@
 package io.ogwars.cloud.images
 
 import com.github.dockerjava.api.model.Capability
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
+import org.testcontainers.Testcontainers
 import org.testcontainers.containers.GenericContainer
 import org.testcontainers.containers.wait.strategy.Wait
 import org.testcontainers.utility.DockerImageName
+import java.io.OutputStream
+import java.net.InetSocketAddress
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * The web image (D-0214) serves the dashboard as the chart runs it: read-only, every capability dropped. Every route
- * is index.html with a fresh CSP nonce (D-0219), and the hashed assets are cached for good.
+ * is index.html with a fresh CSP nonce (D-0219), and the hashed assets are cached for good. What belongs to the API it
+ * passes on, since Traefik reaches nothing else of OgCloud (D-0376).
  */
 class WebImageTest {
     private val http = HttpClient.newHttpClient()
@@ -86,9 +97,165 @@ class WebImageTest {
         }
     }
 
-    private fun web(): GenericContainer<*> =
+    @Test
+    fun `the API's paths go to the API, and no other`() {
+        withApi({ it.answer(OK, it.requestURI.toString()) }) { web ->
+            val passedOn =
+                listOf(
+                    "/api/v1/me?a=b%2Fc",
+                    "/oauth2/token",
+                    "/.well-known/jwks",
+                    "/login",
+                    "/login/state",
+                    "/webauthn/x",
+                )
+            passedOn.forEach { path -> get(web, path).body() shouldBe path }
+
+            listOf("/", "/apis", "/login-help", "/servers/api/x").forEach { path ->
+                get(web, path).body() shouldContain "csp-nonce"
+            }
+        }
+    }
+
+    // The API sets headers of its own, and a page of the login must not get the dashboard's policy beside them.
+    @Test
+    fun `an answer of the API comes back as it is`() {
+        withApi({ exchange ->
+            exchange.responseHeaders.add("X-Frame-Options", "SAMEORIGIN")
+            exchange.responseHeaders.add("Cache-Control", "no-cache")
+            exchange.answer(CONFLICT, "stale")
+        }) { web ->
+            val answer = get(web, "/api/v1/groups/lobby")
+
+            answer.statusCode() shouldBe CONFLICT
+            answer.body() shouldBe "stale"
+            answer.headers().allValues("X-Frame-Options") shouldBe listOf("SAMEORIGIN")
+            answer.headers().allValues("Cache-Control") shouldBe listOf("no-cache")
+            listOf(CSP, "Server", "Via").forEach { answer.headers().allValues(it).shouldBeEmpty() }
+        }
+    }
+
+    // The API's limits count by the visitor's address (D-0108), which Traefik names.
+    @Test
+    fun `the API hears of the visitor what Traefik says`() {
+        val seen = mutableMapOf<String, List<String>>()
+        withApi({ exchange ->
+            exchange.requestHeaders.forEach { (name, values) -> seen[name.lowercase()] = values.toList() }
+            exchange.answer(OK, "")
+        }) { web ->
+            get(
+                web,
+                "/api/v1/me",
+                "X-Forwarded-For" to VISITOR,
+                "X-Forwarded-Proto" to "https",
+                "X-Forwarded-Host" to HOST,
+            )
+
+            val addresses = seen.getValue("x-forwarded-for").single().split(", ")
+            addresses shouldHaveSize 2
+            addresses.first() shouldBe VISITOR
+            seen["x-forwarded-proto"] shouldBe listOf("https")
+            seen["x-forwarded-host"] shouldBe listOf(HOST)
+        }
+    }
+
+    // The dashboard's live events (D-0105): the first one has to be there while the stream goes on.
+    @Test
+    fun `an event stream arrives piece by piece`() {
+        val firstRead = CountDownLatch(1)
+        withApi({ exchange ->
+            exchange.responseHeaders.add("Content-Type", "text/event-stream")
+            exchange.sendResponseHeaders(OK, 0)
+            exchange.responseBody.use { body ->
+                body.write("data: 1\n\n".toByteArray())
+                body.flush()
+                check(firstRead.await(PATIENCE_SECONDS, TimeUnit.SECONDS)) { "the first event was held back" }
+                body.write("data: 2\n\n".toByteArray())
+            }
+        }) { web ->
+            val lines =
+                http
+                    .send(
+                        request(web, "/api/v1/events").build(),
+                        HttpResponse.BodyHandlers.ofLines(),
+                    ).body()
+                    .iterator()
+
+            lines.next() shouldBe "data: 1"
+            firstRead.countDown()
+            lines.asSequence().toList() shouldBe listOf("", "data: 2", "")
+        }
+    }
+
+    @Test
+    fun `a large upload passes through, and a refused one still says why`() {
+        withApi({ exchange ->
+            if (exchange.requestURI.path.endsWith("refused")) {
+                exchange.answer(TOO_LARGE, "too large")
+                exchange.responseBody.flush()
+                // As Tomcat does: it answers, takes 2 MB more and then closes the connection.
+                exchange.requestBody.readNBytes(SWALLOWED_BYTES)
+            } else {
+                exchange.answer(
+                    OK,
+                    exchange.requestBody
+                        .use { body ->
+                            body.transferTo(OutputStream.nullOutputStream())
+                        }.toString(),
+                )
+            }
+        }) { web ->
+            val upload = { path: String ->
+                val body = HttpRequest.BodyPublishers.ofByteArray(ByteArray(UPLOAD_BYTES))
+                http.send(request(web, path).POST(body).build(), HttpResponse.BodyHandlers.ofString())
+            }
+
+            upload("/api/v1/taken").body() shouldBe UPLOAD_BYTES.toString()
+            repeat(REFUSALS) { upload("/api/v1/refused").body() shouldBe "too large" }
+        }
+    }
+
+    @Test
+    fun `without the API the page is still there, and its calls fail as an outage`() {
+        web(mapOf(UPSTREAM to "127.0.0.1:1")).use { web ->
+            get(web, "/").statusCode() shouldBe OK
+            get(web, "/healthz").statusCode() shouldBe OK
+            get(web, "/api/v1/me").statusCode() shouldBe BAD_GATEWAY
+        }
+    }
+
+    /** Runs the web image in front of a stand-in for the API that answers with [answer]. */
+    private fun withApi(
+        answer: (HttpExchange) -> Unit,
+        test: (GenericContainer<*>) -> Unit,
+    ) {
+        val api = HttpServer.create(InetSocketAddress(0), 0)
+        Executors.newVirtualThreadPerTaskExecutor().use { threads ->
+            api.executor = threads
+            api.createContext("/") { exchange -> exchange.use(answer) }
+            api.start()
+            try {
+                Testcontainers.exposeHostPorts(api.address.port)
+                web(mapOf(UPSTREAM to "host.testcontainers.internal:${api.address.port}")).use(test)
+            } finally {
+                api.stop(0)
+            }
+        }
+    }
+
+    private fun HttpExchange.answer(
+        status: Int,
+        body: String,
+    ) {
+        val bytes = body.toByteArray()
+        sendResponseHeaders(status, if (bytes.isEmpty()) -1 else bytes.size.toLong())
+        responseBody.write(bytes)
+    }
+
+    private fun web(environment: Map<String, String> = emptyMap()): GenericContainer<*> =
         GenericContainer(DockerImageName.parse(imageOf("web")))
             .withExposedPorts(PORT)
+            .withEnv(environment)
             .withTmpFs(mapOf("/tmp" to "rw"))
             .withCreateContainerCmdModifier { command ->
                 command.hostConfig
@@ -101,11 +268,17 @@ class WebImageTest {
     private fun get(
         web: GenericContainer<*>,
         path: String,
-    ): HttpResponse<String> =
-        http.send(
-            HttpRequest.newBuilder(URI("http://${web.host}:${web.getMappedPort(PORT)}$path")).GET().build(),
-            HttpResponse.BodyHandlers.ofString(),
-        )
+        vararg headers: Pair<String, String>,
+    ): HttpResponse<String> {
+        val request = request(web, path).GET()
+        headers.forEach { (name, value) -> request.header(name, value) }
+        return http.send(request.build(), HttpResponse.BodyHandlers.ofString())
+    }
+
+    private fun request(
+        web: GenericContainer<*>,
+        path: String,
+    ): HttpRequest.Builder = HttpRequest.newBuilder(URI("http://${web.host}:${web.getMappedPort(PORT)}$path"))
 
     private fun nonceOf(response: HttpResponse<String>): String =
         NONCE.find(response.headers().firstValue(CSP).orElse(""))?.groupValues?.get(1)
@@ -115,6 +288,16 @@ class WebImageTest {
         const val PORT = 8080
         const val OK = 200
         const val NOT_FOUND = 404
+        const val CONFLICT = 409
+        const val TOO_LARGE = 413
+        const val BAD_GATEWAY = 502
+        const val UPSTREAM = "OGCLOUD_API_ADDRESS"
+        const val VISITOR = "203.0.113.7"
+        const val HOST = "cloud.example.com"
+        const val PATIENCE_SECONDS = 10L
+        const val UPLOAD_BYTES = 64 * 1024 * 1024
+        const val REFUSALS = 10
+        const val SWALLOWED_BYTES = 2 * 1024 * 1024
         const val CSP = "Content-Security-Policy"
         val NONCE = Regex("'nonce-([^']+)'")
         val SCRIPT = Regex("""<script type="module" crossorigin src="([^"]+)">""")
