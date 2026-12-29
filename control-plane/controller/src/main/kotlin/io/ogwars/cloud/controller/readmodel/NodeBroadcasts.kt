@@ -1,6 +1,7 @@
 package io.ogwars.cloud.controller.readmodel
 
 import io.ogwars.cloud.contracts.KafkaKeys
+import io.ogwars.cloud.contracts.events.v1.ChatRulesUpdated
 import io.ogwars.cloud.contracts.events.v1.GroupUpdated
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
@@ -136,3 +137,6 @@ fun NodeBroadcasts.npc(
 /** The group's servers load all their portals again (D-0361). */
 fun NodeBroadcasts.portals(groupId: String) =
     send(groupId) { setPortals(PortalsUpdated.newBuilder().setGroupId(groupId)) }
+
+/** Every backend loads the chat rules again (D-0366). */
+fun NodeBroadcasts.chatRules() = send(KafkaKeys.NETWORK_SUBJECT) { setChatRules(ChatRulesUpdated.getDefaultInstance()) }

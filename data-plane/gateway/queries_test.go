@@ -34,6 +34,7 @@ func TestQueriesAnswerFromLiveStateAndReadModels(t *testing.T) {
 	})
 	h.state.models[string(valkeykeys.ReadModelPermissionGroup)+":vip"] = marshal(t, &nodev1.PermissionGroup{PermissionGroupId: "vip", Weight: 5})
 	h.state.models[string(valkeykeys.ReadModelPortalsByGroup)+":lobby"] = marshal(t, &nodev1.ListPortalsResponse{Portals: []*nodev1.Portal{{PortalId: "p-1"}}})
+	h.state.models[string(valkeykeys.ReadModelChatRuleList)+":"+valkeykeys.ListId] = marshal(t, &nodev1.ListChatRulesResponse{Rules: []*nodev1.ChatRule{{RuleId: "r-1"}}})
 	h.state.models[string(valkeykeys.ReadModelNpcsByGroup)+":lobby"] = marshal(t, &nodev1.ListNpcsResponse{Npcs: []*nodev1.Npc{{NpcId: "n-1"}}})
 	h.state.models[string(valkeykeys.ReadModelGroupList)+":"+valkeykeys.ListId] = marshal(t, &nodev1.ListGroupsResponse{
 		Groups: []*nodev1.GroupInfo{{GroupId: "lobby", MinOnline: 2}},
@@ -79,6 +80,10 @@ func TestQueriesAnswerFromLiveStateAndReadModels(t *testing.T) {
 	portals, err := h.client.ListPortals(ctx, &nodev1.ListPortalsRequest{GroupId: "lobby"})
 	if err != nil || len(portals.GetPortals()) != 1 {
 		t.Errorf("ListPortals = %v, %v", portals, err)
+	}
+	rules, err := h.client.ListChatRules(ctx, &nodev1.ListChatRulesRequest{})
+	if err != nil || len(rules.GetRules()) != 1 {
+		t.Errorf("ListChatRules = %v, %v", rules, err)
 	}
 	groups, err := h.client.ListGroups(ctx, &nodev1.ListGroupsRequest{})
 	if err != nil || len(groups.GetGroups()) != 1 || groups.GetGroups()[0].GetMinOnline() != 2 {

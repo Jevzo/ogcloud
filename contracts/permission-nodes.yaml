@@ -50,6 +50,9 @@ constants:
   - name: modVanish
     value: ogcloud.mod.vanish
     doc: Hide from players, and see others who do.
+  - name: modFilterBypass
+    value: ogcloud.mod.filter.bypass
+    doc: Write what the chat rules hold back (D-0366).
   - name: maintenanceBypass
     value: ogcloud.maintenance.bypass
   - name: notify

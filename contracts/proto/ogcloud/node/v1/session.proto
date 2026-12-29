@@ -28,6 +28,7 @@ service GatewayService {
   rpc GetPermissionGroup(GetPermissionGroupRequest) returns (GetPermissionGroupResponse);
   rpc ListNpcs(ListNpcsRequest) returns (ListNpcsResponse);
   rpc ListPortals(ListPortalsRequest) returns (ListPortalsResponse);
+  rpc ListChatRules(ListChatRulesRequest) returns (ListChatRulesResponse);
   rpc ListGroups(ListGroupsRequest) returns (ListGroupsResponse);
   rpc ListPermissionGroups(ListPermissionGroupsRequest) returns (ListPermissionGroupsResponse);
   // The players on a backend or connected through a proxy.
@@ -63,6 +64,7 @@ message SessionRequest {
     AdminRequest admin_request = 13;
     PortalChangeRequest portal_change = 14;
     ChatLines chat = 15;
+    HeldMessage held_message = 16;
   }
 }
 
@@ -135,6 +137,13 @@ message ChatLines {
 message ChatLine {
   string server_id = 1;
   ogcloud.events.v1.SaidLine said = 2;
+}
+
+// What a chat rule that punishes held back on this backend, so the API can count it (D-0366).
+message HeldMessage {
+  string rule_id = 1;
+  string player_uuid = 2;
+  string text = 3;
 }
 
 // Commands a node may issue (D-0117): without an acting player a node may request servers and

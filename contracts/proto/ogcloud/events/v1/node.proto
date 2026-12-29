@@ -37,6 +37,7 @@ message NodeBroadcast {
     PlayerPermissionsUpdated player_permissions = 6;
     NpcUpdated npc = 7;
     PortalsUpdated portals = 8;
+    ChatRulesUpdated chat_rules = 9;
   }
 }
 
@@ -60,6 +61,8 @@ message NetworkSettingsUpdated {
   PunishmentSettings punishments = 16;
   // For what players can report each other, in the order they read them; none switches /report off (D-0363).
   repeated string report_reasons = 17;
+  // Whether anybody may need what players wrote lately: they can report each other, or a chat rule punishes (D-0365).
+  bool keeps_chat = 18;
 }
 
 // How punished players are told, and what a muted one cannot do (D-0364).
@@ -121,6 +124,9 @@ message NpcUpdated {
 message PortalsUpdated {
   string group_id = 1;
 }
+
+// A chat rule changed: every backend loads them all again (D-0366).
+message ChatRulesUpdated {}
 
 // Topic ogcloud.node.command, key target. Run a console command on matching nodes.
 message NodeCommand {

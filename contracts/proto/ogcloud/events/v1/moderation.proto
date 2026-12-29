@@ -26,6 +26,15 @@ message SaidLine {
   bool reply = 6;
 }
 
+// Topic ogcloud.chat.held, key player_uuid. A message that a chat rule which punishes held back (D-0366); the API counts them.
+message ChatHeld {
+  EventMetadata metadata = 1;
+  string server_id = 2;
+  string rule_id = 3;
+  string player_uuid = 4;
+  string text = 5;
+}
+
 enum CaseState {
   CASE_STATE_UNSPECIFIED = 0;
   CASE_STATE_OPEN = 1;

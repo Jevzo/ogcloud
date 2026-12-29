@@ -31,7 +31,9 @@ const (
 	// ModReports Hear of reports and work on their cases (D-0363).
 	ModReports = "ogcloud.mod.reports"
 	// ModVanish Hide from players, and see others who do.
-	ModVanish         = "ogcloud.mod.vanish"
+	ModVanish = "ogcloud.mod.vanish"
+	// ModFilterBypass Write what the chat rules hold back (D-0366).
+	ModFilterBypass   = "ogcloud.mod.filter.bypass"
 	MaintenanceBypass = "ogcloud.maintenance.bypass"
 	// Notify Receive admin notifications about server lifecycle events on the proxy.
 	Notify = "ogcloud.notify"

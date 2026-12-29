@@ -6,6 +6,7 @@ import io.ogwars.cloud.controller.lifecycle.LifecycleFixture
 import io.ogwars.cloud.controller.login.LoginResolver
 import io.ogwars.cloud.controller.punishment.InMemoryPunishmentStore
 import io.ogwars.cloud.controller.punishment.InMemoryPunishmentTemplateStore
+import io.ogwars.cloud.controller.readmodel.InMemoryChatRuleStore
 import io.ogwars.cloud.controller.readmodel.InMemoryNpcStore
 import io.ogwars.cloud.controller.readmodel.InMemoryPermissionGroupStore
 import io.ogwars.cloud.controller.readmodel.InMemoryPlayerStore
@@ -98,6 +99,7 @@ class ControllerConsumersTest {
                 InMemoryNpcStore(),
                 InMemoryPortalStore(),
                 InMemoryPunishmentTemplateStore(),
+                InMemoryChatRuleStore(),
                 readModels,
                 broadcasts,
                 permissions,

@@ -31,6 +31,8 @@ object PermissionNodes {
     const val MOD_REPORTS = "ogcloud.mod.reports"
     /** Hide from players, and see others who do. */
     const val MOD_VANISH = "ogcloud.mod.vanish"
+    /** Write what the chat rules hold back (D-0366). */
+    const val MOD_FILTER_BYPASS = "ogcloud.mod.filter.bypass"
     const val MAINTENANCE_BYPASS = "ogcloud.maintenance.bypass"
     /** Receive admin notifications about server lifecycle events on the proxy. */
     const val NOTIFY = "ogcloud.notify"

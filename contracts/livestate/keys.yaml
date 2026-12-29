@@ -63,6 +63,9 @@ readModelKinds:
   - name: punishmentTemplateList
     key: punishment-template-list
     doc: Every punishment template, for the gateway's checks and ListPunishmentTemplates (D-0364).
+  - name: chatRuleList
+    key: chat-rule-list
+    doc: Every chat rule that is on, for the gateway's ListChatRules (D-0366).
   - name: runtimeBundle
     key: runtime-bundle
     doc: A profile's bundle manifest for the gateway's GetPodAssets (D-0080).
@@ -139,6 +142,9 @@ keys:
   - name: chatPartners
     pattern: chat:partners:{name:lowercase}
     doc: Whom a player wrote with in private, by when they last did, for answers that name nobody.
+  - name: chatRuleHits
+    pattern: chat:hits:{ruleId:uuid}:{playerUuid:uuid}
+    doc: What a chat rule held back of a player, by when; it expires with the time the rule counts in (D-0366).
   - name: userSeen
     pattern: user:seen:{id:uuid}
     doc: Somebody at the dashboard, by user id or by the account they play with, whose cases stay theirs (D-0363).

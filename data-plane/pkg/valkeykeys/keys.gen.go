@@ -56,6 +56,8 @@ const (
 	ReadModelPermissionGroupList ReadModelKind = "permission-group-list"
 	// Every punishment template, for the gateway's checks and ListPunishmentTemplates (D-0364).
 	ReadModelPunishmentTemplateList ReadModelKind = "punishment-template-list"
+	// Every chat rule that is on, for the gateway's ListChatRules (D-0366).
+	ReadModelChatRuleList ReadModelKind = "chat-rule-list"
 	// A profile's bundle manifest for the gateway's GetPodAssets (D-0080).
 	ReadModelRuntimeBundle ReadModelKind = "runtime-bundle"
 	// A group's active template for the gateway's GetPodAssets (D-0081).
@@ -177,6 +179,11 @@ func PrivateChat(first string, second string) string {
 // ChatPartners returns the key chat:partners:{name:lowercase}. Whom a player wrote with in private, by when they last did, for answers that name nobody.
 func ChatPartners(name string) string {
 	return "chat:partners:" + strings.ToLower(name)
+}
+
+// ChatRuleHits returns the key chat:hits:{ruleId:uuid}:{playerUuid:uuid}. What a chat rule held back of a player, by when; it expires with the time the rule counts in (D-0366).
+func ChatRuleHits(ruleId string, playerUuid string) string {
+	return "chat:hits:" + ruleId + ":" + playerUuid
 }
 
 // UserSeen returns the key user:seen:{id:uuid}. Somebody at the dashboard, by user id or by the account they play with, whose cases stay theirs (D-0363).

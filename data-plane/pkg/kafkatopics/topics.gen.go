@@ -43,6 +43,8 @@ const (
 	PlayerTransfer = "ogcloud.player.transfer"
 	// ChatSaid carries ogcloud.events.v1.ChatSaid.
 	ChatSaid = "ogcloud.chat.said"
+	// ChatHeld carries ogcloud.events.v1.ChatHeld.
+	ChatHeld = "ogcloud.chat.held"
 	// CaseChanged carries ogcloud.events.v1.CaseChanged.
 	CaseChanged = "ogcloud.case.changed"
 	// AccountLink carries ogcloud.events.v1.LinkCodeIssued.

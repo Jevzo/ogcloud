@@ -42,6 +42,8 @@ object KafkaTopics {
     const val PLAYER_TRANSFER = "ogcloud.player.transfer"
     /** Carries ogcloud.events.v1.ChatSaid. */
     const val CHAT_SAID = "ogcloud.chat.said"
+    /** Carries ogcloud.events.v1.ChatHeld. */
+    const val CHAT_HELD = "ogcloud.chat.held"
     /** Carries ogcloud.events.v1.CaseChanged. */
     const val CASE_CHANGED = "ogcloud.case.changed"
     /** Carries ogcloud.events.v1.LinkCodeIssued. */

@@ -1,8 +1,8 @@
 package io.ogwars.cloud.persistence
 
 import io.ogwars.cloud.domain.moderation.ChatCheck
-import io.ogwars.cloud.domain.moderation.ChatRule
 import io.ogwars.cloud.domain.moderation.RulePunishment
+import io.ogwars.cloud.domain.moderation.chatRule
 import io.ogwars.cloud.domain.punishment.punishmentTemplate
 import io.ogwars.cloud.domain.store.ChatRuleStore
 import io.ogwars.cloud.domain.store.NameTakenException
@@ -22,8 +22,7 @@ class ChatRuleStoreTest(
     @Autowired private val rules: ChatRuleStore,
     @Autowired private val templates: PunishmentTemplateStore,
 ) {
-    private val insults =
-        ChatRule(UUID.randomUUID(), "Insults", enabled = true, ChatCheck.Words(listOf("idiot", "*dumb*")), null)
+    private val insults = chatRule(check = ChatCheck.Words(listOf("idiot", "*dumb*")))
 
     @Test
     fun `a rule keeps what it looks for, whatever its kind`() {

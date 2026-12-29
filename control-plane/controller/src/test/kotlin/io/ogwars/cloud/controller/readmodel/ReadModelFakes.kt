@@ -3,6 +3,7 @@ package io.ogwars.cloud.controller.readmodel
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
 import io.ogwars.cloud.controller.lifecycle.update
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.moderation.ChatRule
 import io.ogwars.cloud.domain.npc.Npc
 import io.ogwars.cloud.domain.permission.PermissionGroup
 import io.ogwars.cloud.domain.permission.PlayerRank
@@ -10,6 +11,7 @@ import io.ogwars.cloud.domain.permission.RankDisplay
 import io.ogwars.cloud.domain.player.Player
 import io.ogwars.cloud.domain.portal.Portal
 import io.ogwars.cloud.domain.privacy.FormerName
+import io.ogwars.cloud.domain.store.ChatRuleStore
 import io.ogwars.cloud.domain.store.NpcStore
 import io.ogwars.cloud.domain.store.PermissionGroupStore
 import io.ogwars.cloud.domain.store.PlayerStore
@@ -203,4 +205,25 @@ class InMemoryPlayerStore : PlayerStore {
         now: Instant,
         limit: Int,
     ) = players.values.filter { it.rank.isExpired(now) }.take(limit)
+}
+
+class InMemoryChatRuleStore : ChatRuleStore {
+    private val rules = mutableMapOf<UUID, Revisioned<ChatRule>>()
+
+    override fun findAll() = rules.values.sortedBy { it.value.name }
+
+    override fun find(id: UUID) = rules[id]
+
+    override fun create(rule: ChatRule) {
+        rules[rule.id] = Revisioned(rule, 0)
+    }
+
+    override fun update(
+        expectedVersion: Long,
+        rule: ChatRule,
+    ) = rules.update(rule.id, expectedVersion, rule)
+
+    override fun delete(id: UUID) {
+        rules.remove(id)
+    }
 }
