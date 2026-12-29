@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.0.0-alpha.17](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.16...v2.0.0-alpha.17) (2026-12-29)
+
+
+### Features
+
+* **docs:** every call of the web API has its place in the docs ([#160](https://github.com/Jevzo/ogcloud/issues/160)) ([5d5ab29](https://github.com/Jevzo/ogcloud/commit/5d5ab290d799d0a3cab9bb7ed1a48e50c8769538))
+* licence texts for everything OgCloud hands out ([#162](https://github.com/Jevzo/ogcloud/issues/162)) ([cd89e66](https://github.com/Jevzo/ogcloud/commit/cd89e66b4ebc3a1d6537b3e3cdcd356f4b5202eb))
+* mutes, kicks and bans by templates or freely ([#165](https://github.com/Jevzo/ogcloud/issues/165)) ([93b0c09](https://github.com/Jevzo/ogcloud/commit/93b0c09f0fbfaf6239b019455cf7cfc21ed9e399))
+* players report each other, and the team works on cases ([#167](https://github.com/Jevzo/ogcloud/issues/167)) ([f77bfb9](https://github.com/Jevzo/ogcloud/commit/f77bfb9dad6f0e217f039dde3550d0e490a4fe6f))
+* portals that move players, and /hub ([#164](https://github.com/Jevzo/ogcloud/issues/164)) ([0717c11](https://github.com/Jevzo/ogcloud/commit/0717c113e34c7e5d87e0d7529810a51f85b34cc2))
+* punishments and notes in the dashboard ([#166](https://github.com/Jevzo/ogcloud/issues/166)) ([0535a31](https://github.com/Jevzo/ogcloud/commit/0535a311d8c3d668a130178f155a3d013664c08c))
+
+
+### Bug Fixes
+
+* **docs:** the README finds the mascot again ([d25f9fb](https://github.com/Jevzo/ogcloud/commit/d25f9fbfa1c27d434c18d70f19e7b743b9bce367))
+* **landing:** the evening's texts stand below their own columns ([73858f8](https://github.com/Jevzo/ogcloud/commit/73858f8eb8ac020f963e786a8f5ba37e6cb62a70))
+
 ## [2.0.0-alpha.16](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.15...v2.0.0-alpha.16) (2026-12-28)
 
 
