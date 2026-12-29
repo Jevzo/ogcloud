@@ -157,15 +157,14 @@ server.getLiveChannels().subscribe("party", message -> handle(message.payload())
 - [x] [Demo](https://demo.ogcloud.dev) of the dashboard with made-up players, open to everybody
 - [x] [Documentation](https://docs.ogcloud.dev): installing, running, the dashboard, plugins, every API call, and moving from 1.x
 - [x] Nether and end portals that take players to another group, and `/hub`
-
-**In progress**
-- [ ] Moderation: mutes, kicks and bans work, and so do reports that become cases, joining a reported player unseen, pictures and videos in cases, hints at second accounts, a chat filter, and the SDK's part for plugins; what is left are its last reviews
-- [ ] Bedrock with a real device and Xbox sign-in
+- [x] Moderation: mutes, kicks and bans, reports that become cases, joining a reported player unseen, pictures and videos on
+  cases, hints at second accounts, a chat filter, and the SDK's part for plugins
 
 **Coming next**
 - [ ] **2.0**, which replaces 1.x on `main` and brings the SDK to Maven Central
 
 **Later**
+- [ ] Bedrock with a real device and Xbox sign-in
 - [ ] The first live install on Hetzner: built and checked offline, paused to save costs
 - [ ] Minecraft 26.4, once Paper, Folia and NeoForge have stable builds for it
 - [ ] Discord bot
