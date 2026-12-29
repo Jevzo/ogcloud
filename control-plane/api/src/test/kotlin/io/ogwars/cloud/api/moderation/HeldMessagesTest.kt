@@ -137,6 +137,22 @@ class HeldMessagesTest(
     }
 
     @Test
+    fun `the team hears of a kick's case also when the API died before it could say so`() {
+        val rule = rule(hits = 1, kind = PunishmentKind.KICK)
+        people.goOnline(player)
+        val last = held(rule, player, "one")
+
+        repeat(2) { messages.count(last) }
+
+        given(player) shouldHaveSize 1
+        val case = cases.openAbout(player.uuid).shouldNotBeNull().id
+        var told = 0
+        probe.received(KafkaTopics.CASE_CHANGED) {
+            CaseChanged.parseFrom(it).caseId == case.toString() && ++told == 2
+        } shouldBe true
+    }
+
+    @Test
     fun `rules that are off, gone or only hold back punish nobody`() {
         val off = rule(hits = 1).copy(id = UUID.randomUUID(), name = "Off", enabled = false).also(rules::create)
         val holding = chatRule("Holding").also(rules::create)

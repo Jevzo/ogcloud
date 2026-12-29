@@ -4476,7 +4476,7 @@ components:
           items:
             type: string
             maxLength: 32
-            minLength: 1
+            pattern: "^\\*?[^*@!|$+]+\\*?$"
           maxItems: 500
         allowedAddresses:
           type: array
@@ -4491,7 +4491,8 @@ components:
           - integer
           - "null"
           format: int32
-          description: "For `REPEATS`: how long nobody may say the same again"
+          description: "For `REPEATS`: how long a player may not say the same again\
+            \ on a server"
           maximum: 600
           minimum: 1
         capitalPercent:

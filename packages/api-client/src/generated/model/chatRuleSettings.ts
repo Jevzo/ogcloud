@@ -18,8 +18,8 @@ export interface ChatRuleSettings {
   /**
      * For `WORDS`: words or phrases, found also where their letters are drawn out, replaced by look-alikes or set apart. A `*` at the start or the end stands for anything
      * @maxItems 500
-     * @items.minLength 1
      * @items.maxLength 32
+     * @items.pattern ^\*?[^*@!|$+]+\*?$
      */
   words: string[];
   /**
@@ -29,7 +29,7 @@ export interface ChatRuleSettings {
      */
   allowedAddresses: string[];
   /**
-     * For `REPEATS`: how long nobody may say the same again
+     * For `REPEATS`: how long a player may not say the same again on a server
      * @minimum 1
      * @maximum 600
      * @nullable

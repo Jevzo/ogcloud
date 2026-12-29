@@ -18,6 +18,7 @@ import io.ogwars.cloud.domain.store.PunishmentTemplateStore
 import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.domain.user.ApiPermission
 import io.ogwars.cloud.text.ChatFilter
+import io.ogwars.cloud.text.Written
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.Schema
@@ -60,7 +61,7 @@ data class ChatRuleSettings(
                     "For `WORDS`: words or phrases, found also where their letters are drawn out, replaced by " +
                         "look-alikes or set apart. A `*` at the start or the end stands for anything",
             ),
-        schema = Schema(minLength = 1, maxLength = ChatFilter.Words.MAX_LENGTH),
+        schema = Schema(maxLength = ChatFilter.Words.MAX_LENGTH, pattern = ChatFilter.Words.PATTERN),
         maxItems = ChatCheck.MAX_WORDS,
     )
     val words: List<String>,
@@ -71,7 +72,7 @@ data class ChatRuleSettings(
     )
     val allowedAddresses: List<String>,
     @field:Schema(
-        description = "For `REPEATS`: how long nobody may say the same again",
+        description = "For `REPEATS`: how long a player may not say the same again on a server",
         minimum = "1",
         maximum = "${ChatCheck.MAX_REPEAT_SECONDS}",
     )
@@ -187,7 +188,7 @@ private fun ChatCheck.find(text: String): ChatFilter.Found? =
     when (this) {
         is ChatCheck.Words -> ChatFilter.Words(words).find(text)
         is ChatCheck.Links -> ChatFilter.Links(allowed).find(text)
-        is ChatCheck.Repeats -> ChatFilter.gist(text)?.let { ChatFilter.Found() }
+        is ChatCheck.Repeats -> ChatFilter.gist(Written(text))?.let { ChatFilter.Found() }
         is ChatCheck.Capitals -> ChatFilter.Capitals(percent, letters).find(text)
     }
 
