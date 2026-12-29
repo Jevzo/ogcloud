@@ -80,6 +80,8 @@ data class PlayerExport(
     val caseComments: List<CaseCommentView>,
     /** Those they sent. */
     val reports: List<CaseReportView>,
+    /** What they tried to write when a chat rule punished them for it. */
+    val heldBack: List<CaseReportView>,
     /** What cases hold of what they wrote, or read in private; those about them do not say with whom. */
     val chat: List<CaseChatLineView>,
     val moderation: ModerationExport,
@@ -186,6 +188,7 @@ class Privacy(
                 caseFiles = files.about(uuid).map { it.toView() },
                 caseComments = comments.map { it.toView() },
                 reports = cases.reportsBy(uuid).map { it.toView() },
+                heldBack = cases.heldBackOf(uuid).map { it.toView() },
                 chat = chat.map { it.toView() },
                 moderation = moderationBy(Actor(ActorType.PLAYER, uuid.toString()), uuid),
                 mentions = mentionsOf(person, listed.flatten().toSet()),

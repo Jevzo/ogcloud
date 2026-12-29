@@ -169,6 +169,8 @@ abstract class NodeRuntime(
 
     protected open fun portalsChanged() = Unit
 
+    protected open fun chatRulesChanged() = Unit
+
     /** A case was opened or changed (D-0363); only proxies hear of it. */
     protected open fun caseChanged(change: CaseChanged) = Unit
 
@@ -240,6 +242,10 @@ abstract class NodeRuntime(
 
             NodeBroadcast.UpdateCase.PORTALS -> {
                 portalsChanged()
+            }
+
+            NodeBroadcast.UpdateCase.CHAT_RULES -> {
+                chatRulesChanged()
             }
 
             NodeBroadcast.UpdateCase.UPDATE_NOT_SET, null -> {

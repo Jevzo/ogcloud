@@ -55,13 +55,25 @@ interface VanillaHooks {
         at: BlockPos,
     ): Boolean
 
-    /** Whether the player may write, in the chat, on a sign or anywhere; one who is muted reads why not (D-0364). */
-    fun mayWrite(player: ServerPlayer): Boolean
+    /**
+     * Whether what the player says goes on to the others; one who is muted (D-0364), or says what a chat rule holds back
+     * (D-0366), reads why not. Asked once for each message.
+     */
+    fun mayBroadcast(
+        player: ServerPlayer,
+        text: String,
+    ): Boolean
 
     /** The same for a [command], without its slash, that may be one for talking. */
     fun mayRun(
         player: ServerPlayer,
         command: String,
+    ): Boolean
+
+    /** The same for what they write on a sign, in a book or on an item, each of [parts] by itself. */
+    fun mayWrite(
+        player: ServerPlayer,
+        parts: List<String>,
     ): Boolean
 
     /** What to run in place of a whisper to somebody the player cannot see (D-0363); null for the command as it is. */

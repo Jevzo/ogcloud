@@ -88,7 +88,7 @@ class BackendNode(
         val tracker = PlayerTracker(line, listOf(NpcFollower(npcs), PortalFollower(portals, wands)))
         val listeners = BackendListeners(runtime, pod.forwardingTokens(), tablist, sight, plugin.logger)
         val clicks = PortalClicks(portals, wands, wand, portalBlocks, line, pod.messages)
-        val rules = listOf(MuteListener(runtime, line), HiddenListener(runtime.visibility, runtime::toNobody))
+        val rules = listOf(WritingListener(runtime, line), HiddenListener(runtime.visibility, runtime::toNobody))
         (listOf(listeners, tracker, clicks) + rules + extras)
             .forEach { server.pluginManager.registerEvents(it, plugin) }
         ticks.start(plugin)

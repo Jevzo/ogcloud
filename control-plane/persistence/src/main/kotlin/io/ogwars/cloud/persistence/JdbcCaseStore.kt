@@ -214,6 +214,9 @@ class JdbcCaseStore(
 
     override fun reportsBy(reporter: UUID): List<CaseReport> = reports("r.reporter_uuid = ?", reporter)
 
+    override fun heldBackOf(playerUuid: UUID): List<CaseReport> =
+        reports("r.held_back is not null and r.case_id in (select id from cases where player_uuid = ?)", playerUuid)
+
     private fun reports(
         condition: String,
         value: UUID,

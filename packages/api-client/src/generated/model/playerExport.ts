@@ -33,6 +33,7 @@ export interface PlayerExport {
   caseFiles: CaseFileView[];
   caseComments: CaseCommentView[];
   reports: CaseReportView[];
+  heldBack: CaseReportView[];
   chat: CaseChatLineView[];
   moderation: ModerationExport;
   mentions: MentionView[];

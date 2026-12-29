@@ -5811,6 +5811,13 @@ components:
         reportedAt:
           type: string
           format: date-time
+        heldBack:
+          type:
+          - string
+          - "null"
+          description: "What the player tried to write when a chat rule punished them\
+            \ for it, which is what the case is for then; `null` for a report by a\
+            \ player"
       required:
       - id
       - reason
@@ -5877,6 +5884,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CaseReportView"
+        heldBack:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseReportView"
         chat:
           type: array
           items:
@@ -5899,6 +5910,7 @@ components:
       - cases
       - chat
       - formerNames
+      - heldBack
       - mentions
       - moderation
       - notes

@@ -286,7 +286,7 @@ class ProxyRuntimeTest {
             runtime.network.settings
                 .toBuilder()
                 .setVersion(2)
-                .addReportReasons("Insults")
+                .setKeepsChat(true)
         session.listener.broadcast(NodeBroadcast.newBuilder().setNetworkSettings(reasons).build())
         val outcome =
             AdminOutcome

@@ -124,6 +124,8 @@ class CaseStoreTest(
         cases.reports(case.id).map { it.heldBack to it.reporterName } shouldContainExactly
             listOf(null to "Rita", "Rita is an idiot" to null, "Rita is an idiot" to null)
         cases.find(case.id)?.reasons.orEmpty() shouldContainExactlyInAnyOrder listOf("Spam", "Insults")
+        cases.heldBackOf(steve).map { it.reason } shouldContainExactly listOf("Insults", "Insults")
+        cases.heldBackOf(rita).shouldBeEmpty()
 
         val named = Person(rita.toString(), setOf("Rita"))
         pseudonyms.mentions(named).shouldBeEmpty()

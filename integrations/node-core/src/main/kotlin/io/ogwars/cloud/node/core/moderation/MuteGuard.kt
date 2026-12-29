@@ -37,8 +37,7 @@ class MuteGuard(
 
     private fun isForTalking(command: String): Boolean {
         val typed = TypedCommand(command)
-        val ownersList = network.settings.punishments.mutedCommandsList
-        return typed.name in EVERYWHERE || typed.name in ownersList || typed.typed in ownersList
+        return typed.name in EVERYWHERE || typed.isListedIn(network)
     }
 
     private companion object {

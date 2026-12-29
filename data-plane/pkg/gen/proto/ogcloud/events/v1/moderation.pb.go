@@ -497,9 +497,10 @@ func (*CaseChanged_Freed) isCaseChanged_News() {}
 func (*CaseChanged_Assigned) isCaseChanged_News() {}
 
 type CaseReported struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	ReporterName string                 `protobuf:"bytes,1,opt,name=reporter_name,json=reporterName,proto3" json:"reporter_name,omitempty"`
-	Reason       string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty where a chat rule punished the player, which nobody reported (D-0366).
+	ReporterName string `protobuf:"bytes,1,opt,name=reporter_name,json=reporterName,proto3" json:"reporter_name,omitempty"`
+	Reason       string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
 	// This one included.
 	Reports uint32 `protobuf:"varint,3,opt,name=reports,proto3" json:"reports,omitempty"`
 	// Who works on the case already; empty while nobody does.

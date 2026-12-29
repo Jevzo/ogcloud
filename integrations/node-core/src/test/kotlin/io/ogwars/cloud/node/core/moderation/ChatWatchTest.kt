@@ -26,7 +26,7 @@ class ChatWatchTest {
     private val clock = MutableClock(Instant.parse("2026-12-28T17:00:00Z"))
     private val queries = FakeQueries()
     private val permissions = PermissionCache(queries, clock)
-    private val network = NetworkState().apply { update(settings(1, "Insults")) }
+    private val network = NetworkState().apply { update(settings(1, keepsChat = true)) }
     private val texts = PunishmentTexts(Messages.load(), StoredTexts(), network, clock)
     private val sent = mutableListOf<ChatLines>()
     private var connected = true
@@ -44,8 +44,8 @@ class ChatWatchTest {
 
     private fun settings(
         version: Long,
-        vararg reasons: String,
-    ) = moderationSettings(version).toBuilder().addAllReportReasons(reasons.toList()).build()
+        keepsChat: Boolean,
+    ) = moderationSettings(version).toBuilder().setKeepsChat(keepsChat).build()
 
     private fun written() = sent.flatMap { it.linesList }.map { it.said }
 
@@ -102,7 +102,7 @@ class ChatWatchTest {
         watch.said(muted, "Let me out")
         watch.ran(muted, "/msg Steve let me out")
         watch.said(steve.copy(serverId = null), "Anybody here?")
-        network.update(settings(2))
+        network.update(settings(2, keepsChat = false))
         watch.said(steve, "Not read")
         watch.flush()
 

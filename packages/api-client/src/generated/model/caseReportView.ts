@@ -13,4 +13,9 @@ export interface CaseReportView {
   reporterName?: string | null;
   reason: string;
   reportedAt: string;
+  /**
+     * What the player tried to write when a chat rule punished them for it, which is what the case is for then; `null` for a report by a player
+     * @nullable
+     */
+  heldBack?: string | null;
 }

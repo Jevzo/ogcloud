@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Commands for talking, such as /msg, which muted players may not use (D-0364) and which find no hidden ones (D-0363). */
+/** Commands for talking, such as /msg, which a mute or a chat rule may stop (D-0364, D-0366) and which find no hidden ones (D-0363). */
 @Mixin(Commands.class)
 abstract class CommandsMixin {
     @Shadow

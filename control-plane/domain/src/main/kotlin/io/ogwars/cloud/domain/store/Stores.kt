@@ -534,6 +534,9 @@ interface CaseStore {
     /** Those that somebody sent. */
     fun reportsBy(reporter: UUID): List<CaseReport>
 
+    /** Those with what the player tried to write when a chat rule punished them (D-0366). */
+    fun heldBackOf(playerUuid: UUID): List<CaseReport>
+
     /** Returns it as it is stored; throws [NoSuchElementException] without such a case. */
     fun addComment(comment: CaseComment): CaseComment
 

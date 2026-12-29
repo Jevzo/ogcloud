@@ -2,6 +2,7 @@ package io.ogwars.cloud.vanilla.mixin;
 
 import io.ogwars.cloud.vanilla.OgCloudServer;
 import io.ogwars.cloud.vanilla.VanillaHooks;
+import java.util.List;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.StringUtil;
 import net.minecraft.world.entity.player.Player;
@@ -13,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Muted players take nothing from an anvil under a new name (D-0364); a repair keeps the old one. */
+/** An anvil gives no name its player may not write (D-0364, D-0366); a repair keeps the old one. */
 @Mixin(AnvilMenu.class)
 abstract class AnvilMenuMixin {
     @Shadow
@@ -25,6 +26,6 @@ abstract class AnvilMenuMixin {
         String before = ((AnvilMenu) (Object) this).getSlot(AnvilMenu.INPUT_SLOT).getItem().getHoverName().getString();
         if (before.equals(itemName)) return;
         VanillaHooks hooks = ((OgCloudServer) taker.level().getServer()).ogcloud$hooks();
-        if (hooks != null && !hooks.mayWrite(taker)) take.setReturnValue(false);
+        if (hooks != null && !hooks.mayWrite(taker, List.of(itemName))) take.setReturnValue(false);
     }
 }

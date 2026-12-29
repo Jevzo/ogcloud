@@ -2,7 +2,9 @@ package io.ogwars.cloud.vanilla.mixin;
 
 import io.ogwars.cloud.vanilla.OgCloudServer;
 import io.ogwars.cloud.vanilla.VanillaHooks;
+import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.PlayerChatMessage;
@@ -13,6 +15,7 @@ import net.minecraft.network.protocol.game.ServerboundPunchPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.FilteredText;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.PositionMoveRotation;
@@ -25,8 +28,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Clicks on NPCs, which are no entities of the world, so vanilla drops them, clicks with the portal wand, teleports, the
- * books of muted players, and what hidden ones write.
+ * Clicks on NPCs, which are no entities of the world, so vanilla drops them, clicks with the portal wand, teleports, what
+ * somebody may not write into a book, and what hidden players write.
  */
 @Mixin(ServerGamePacketListenerImpl.class)
 abstract class ServerGamePacketListenerImplMixin {
@@ -81,10 +84,19 @@ abstract class ServerGamePacketListenerImplMixin {
         if (hooks != null) hooks.teleported(player);
     }
 
-    @Inject(method = {"updateBookContents", "signBook"}, at = @At("HEAD"), cancellable = true)
-    private void ogcloud$wroteBook(CallbackInfo write) {
+    @Inject(method = "updateBookContents", at = @At("HEAD"), cancellable = true)
+    private void ogcloud$wroteBook(List<FilteredText> pages, int slot, CallbackInfo write) {
+        ogcloud$wrote(pages.stream(), write);
+    }
+
+    @Inject(method = "signBook", at = @At("HEAD"), cancellable = true)
+    private void ogcloud$signedBook(FilteredText title, List<FilteredText> pages, int slot, CallbackInfo write) {
+        ogcloud$wrote(Stream.concat(Stream.of(title), pages.stream()), write);
+    }
+
+    private void ogcloud$wrote(Stream<FilteredText> parts, CallbackInfo write) {
         VanillaHooks hooks = hooks();
-        if (hooks == null || hooks.mayWrite(player)) return;
+        if (hooks == null || hooks.mayWrite(player, parts.map(FilteredText::raw).toList())) return;
         // The client shows what was typed already.
         player.containerMenu.sendAllDataToRemote();
         write.cancel();

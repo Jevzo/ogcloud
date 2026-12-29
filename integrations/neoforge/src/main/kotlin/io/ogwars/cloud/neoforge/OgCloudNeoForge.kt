@@ -26,6 +26,7 @@ class OgCloudNeoForge(
     private var node: VanillaNode? = null
 
     override val integrationVersion: String = container.modInfo.version.toString()
+    override val asksForChat = true
 
     init {
         val events = NeoForge.EVENT_BUS
@@ -37,9 +38,9 @@ class OgCloudNeoForge(
             node?.close()
             node = null
         }
-        // Before any other mod hears what a muted player wrote (D-0364).
+        // Before any other mod hears what a muted player wrote, or what a chat rule holds back (D-0364, D-0366).
         events.addListener(EventPriority.HIGHEST, ServerChatEvent::class.java) { chat ->
-            if (node?.mayWrite(chat.player) == false) chat.isCanceled = true
+            if (node?.maySay(chat.player, chat.rawText) == false) chat.isCanceled = true
         }
         events.addListener(PermissionGatherEvent.Handler::class.java) { event ->
             event.addPermissionHandler(OgCloudPermissions.ID) { nodes ->
