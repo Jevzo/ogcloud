@@ -84,11 +84,17 @@ fun Case.toView(viewer: CaseHolder?) =
 
 data class CaseReportView(
     val id: UUID,
-    /** Null once the reporter was erased. */
+    /** Null once the reporter was erased, and where a chat rule punished the player. */
     val reporterUuid: UUID?,
     val reporterName: String?,
     val reason: String,
     val reportedAt: Instant,
+    @field:Schema(
+        description =
+            "What the player tried to write when a chat rule punished them for it, which is what the case is for " +
+                "then; `null` for a report by a player",
+    )
+    val heldBack: String?,
 )
 
 data class CaseChatLineView(
@@ -129,7 +135,7 @@ data class CaseDetailsView(
     val fileLimits: CaseFileLimits,
 )
 
-fun CaseReport.toView() = CaseReportView(id, reporterUuid, reporterName, reason, reportedAt)
+fun CaseReport.toView() = CaseReportView(id, reporterUuid, reporterName, reason, reportedAt, heldBack)
 
 fun ChatLine.toView() = CaseChatLineView(id, serverName, playerUuid, playerName, recipientName, text, saidAt)
 

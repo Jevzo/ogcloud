@@ -230,6 +230,46 @@ message PortalPatch {
   PortalTarget target = 4;
 }
 
+message ListChatRulesRequest {}
+
+// Also the chat-rule-list read model: the rules that are on (D-0366).
+message ListChatRulesResponse {
+  repeated ChatRule rules = 1;
+}
+
+// What nobody may write; backends hold back what matches.
+message ChatRule {
+  string rule_id = 1;
+  // The gateway wants to hear of what it held back.
+  bool punishes = 2;
+  oneof check {
+    WordCheck words = 3;
+    LinkCheck links = 4;
+    RepeatCheck repeats = 5;
+    CapitalsCheck capitals = 6;
+  }
+}
+
+message WordCheck {
+  repeated string words = 1;
+}
+
+message LinkCheck {
+  // Addresses that may be written, with whatever is below them.
+  repeated string allowed = 1;
+}
+
+message RepeatCheck {
+  // For how long nobody may say the same again.
+  uint32 seconds = 1;
+}
+
+message CapitalsCheck {
+  uint32 percent = 1;
+  // Messages with fewer letters pass.
+  uint32 letters = 2;
+}
+
 message ListGroupsRequest {}
 
 // Also the group-list read model, which the controller keeps current (D-0132).

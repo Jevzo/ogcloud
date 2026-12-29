@@ -71,6 +71,13 @@ class Announcements(
         deleted: Boolean = false,
     ) = configChanged(actor, id.toString()) { setPunishmentTemplate(entity(id.toString(), deleted)) }
 
+    /** With the network settings, which hang on the rules too, so the two are taken in order. */
+    fun chatRule(
+        actor: Actor,
+        id: UUID,
+        deleted: Boolean = false,
+    ) = configChanged(actor, KafkaKeys.NETWORK_SUBJECT) { setChatRule(entity(id.toString(), deleted)) }
+
     /** NPC and portal changes are keyed by group, so each group's servers see them in order. */
     fun npc(
         actor: Actor,

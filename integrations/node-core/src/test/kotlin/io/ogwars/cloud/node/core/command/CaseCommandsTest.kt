@@ -210,6 +210,8 @@ class CaseCommandsTest {
         news { setReported(report.setReports(1)) } shouldBe ("Alex reported Steve: Insults #12" to take)
         news { setReported(report.setReports(3).setModerator("Rita")) } shouldBe
             ("Alex reported Steve: Insults #12 (3 reports) (Rita works on it)" to emptyList())
+        news { setReported(report.setReports(1).setModerator("").setReporterName("")) } shouldBe
+            ("The chat filter punished Steve: Insults #12" to take)
         news { setFreed(CaseFreed.getDefaultInstance()) } shouldBe
             ("Nobody works on case #12 about Steve any more." to take)
         news { setAssigned(CaseAssigned.newBuilder().setPlayerUuid(RITA.toString())) } shouldBe

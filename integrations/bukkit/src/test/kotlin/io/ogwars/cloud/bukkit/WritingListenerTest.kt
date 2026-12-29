@@ -1,11 +1,12 @@
 package io.ogwars.cloud.bukkit
 
-import io.ogwars.cloud.node.core.moderation.MuteGuard
+import io.ogwars.cloud.node.core.moderation.WritingGuard
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.text.RichText
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import org.bukkit.Material
 import org.bukkit.block.sign.Side
 import org.bukkit.entity.Player
@@ -26,22 +27,24 @@ import org.mockbukkit.mockbukkit.MockBukkit
 
 /** Through the server, which finds the listener by its annotations. */
 @Suppress("DEPRECATION") // The shared code builds against the 1.8 API, whose texts are strings.
-class MuteListenerTest {
+class WritingListenerTest {
     private val server = MockBukkit.mock()
     private val steve = server.addPlayer("Steve")
     private val alex = server.addPlayer("Alex")
-    private val mutes =
-        mockk<MuteGuard> {
-            every { refusal(any()) } returns null
-            every { refusal(any(), any()) } returns null
-            every { refusal(steve.uniqueId) } returns RichText.plain(MUTED)
-            every { refusal(steve.uniqueId, "/msg Alex hi") } returns RichText.plain(MUTED)
+    private val guard =
+        mockk<WritingGuard> {
+            every { said(any(), any()) } returns null
+            every { ran(any(), any()) } returns null
+            every { wrote(any(), any()) } returns null
+            every { said(steve.uniqueId, "hi") } returns RichText.plain(REFUSED)
+            every { ran(steve.uniqueId, "/msg Alex hi") } returns RichText.plain(REFUSED)
+            every { wrote(steve.uniqueId, any()) } returns RichText.plain(REFUSED)
         }
 
     init {
         val runtime = mockk<ServerRuntime>()
-        every { runtime.mutes } returns mutes
-        server.pluginManager.registerEvents(MuteListener(runtime, InlineLine()), MockBukkit.createMockPlugin())
+        every { runtime.writing } returns guard
+        server.pluginManager.registerEvents(WritingListener(runtime, InlineLine()), MockBukkit.createMockPlugin())
     }
 
     @AfterEach
@@ -69,8 +72,9 @@ class MuteListenerTest {
     }
 
     private fun book(player: Player): Boolean {
-        val meta = ItemStack(Material.WRITABLE_BOOK).itemMeta as BookMeta
-        return !called(PlayerEditBookEvent(player, 0, meta, meta, false)).isCancelled
+        val before = ItemStack(Material.WRITABLE_BOOK).itemMeta as BookMeta
+        val after = before.clone().apply { pages = listOf("First", "Second") }
+        return !called(PlayerEditBookEvent(player, 0, before, after, false)).isCancelled
     }
 
     private fun named(name: String?): ItemStack =
@@ -92,18 +96,18 @@ class MuteListenerTest {
     }
 
     @Test
-    fun `a muted player's chat reaches nobody, and they read why`() {
+    fun `chat that is held back reaches nobody, and its writer reads why`() {
         chat(steve) shouldBe false
         chat(alex) shouldBe true
 
-        steve.nextMessage() shouldBe MUTED
+        steve.nextMessage() shouldBe REFUSED
         alex.nextMessage() shouldBe null
     }
 
     @Test
     fun `commands for talking are refused, others are not`() {
         command(steve, "/msg Alex hi") shouldBe false
-        steve.nextMessage() shouldBe MUTED
+        steve.nextMessage() shouldBe REFUSED
 
         command(steve, "/spawn") shouldBe true
         command(alex, "/msg Alex hi") shouldBe true
@@ -112,8 +116,9 @@ class MuteListenerTest {
 
     @Test
     fun `signs stay empty, and one placed without words is no message`() {
-        sign(steve, "", "buy gold", "", "") shouldBe false
-        steve.nextMessage() shouldBe MUTED
+        sign(steve, "", "buy", "gold", "") shouldBe false
+        steve.nextMessage() shouldBe REFUSED
+        verify { guard.wrote(steve.uniqueId, listOf("buy gold")) }
 
         sign(steve, "", " ", "", "") shouldBe true
         sign(alex, "", "buy gold", "", "") shouldBe true
@@ -123,24 +128,26 @@ class MuteListenerTest {
     @Test
     fun `books keep what they said`() {
         book(steve) shouldBe false
-        steve.nextMessage() shouldBe MUTED
+        steve.nextMessage() shouldBe REFUSED
 
         book(alex) shouldBe true
+        verify { guard.wrote(alex.uniqueId, listOf("First", "Second")) }
     }
 
     @Test
     fun `an anvil gives no new names, but repairs`() {
         taken(steve, before = null, after = "buy gold") shouldBe false
         taken(steve, before = "Sting", after = "buy gold") shouldBe false
-        steve.nextMessage() shouldBe MUTED
+        steve.nextMessage() shouldBe REFUSED
 
         taken(steve, before = "Sting", after = "Sting") shouldBe true
         taken(steve, before = "Sting", after = null) shouldBe true
         taken(steve, before = null, after = "buy gold", slot = 0) shouldBe true
         taken(alex, before = null, after = "buy gold") shouldBe true
+        verify { guard.wrote(alex.uniqueId, listOf("buy gold")) }
     }
 
     private companion object {
-        const val MUTED = "You are muted"
+        const val REFUSED = "You cannot write that"
     }
 }

@@ -6,6 +6,7 @@ import io.ogwars.cloud.contracts.events.v1.GroupUpdated
 import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast.UpdateCase
 import io.ogwars.cloud.contracts.events.v1.PlayerRankChanged
+import io.ogwars.cloud.contracts.node.v1.ListChatRulesResponse
 import io.ogwars.cloud.contracts.node.v1.ListGroupsResponse
 import io.ogwars.cloud.contracts.node.v1.ListNpcsResponse
 import io.ogwars.cloud.contracts.node.v1.ListPermissionGroupsResponse
@@ -17,6 +18,7 @@ import io.ogwars.cloud.controller.TestValkey
 import io.ogwars.cloud.controller.lifecycle.LifecycleFixture
 import io.ogwars.cloud.controller.punishment.InMemoryPunishmentStore
 import io.ogwars.cloud.controller.punishment.InMemoryPunishmentTemplateStore
+import io.ogwars.cloud.controller.readmodel.InMemoryChatRuleStore
 import io.ogwars.cloud.controller.readmodel.InMemoryNpcStore
 import io.ogwars.cloud.controller.readmodel.InMemoryPermissionGroupStore
 import io.ogwars.cloud.controller.readmodel.InMemoryPlayerStore
@@ -30,6 +32,11 @@ import io.ogwars.cloud.controller.template.InMemoryTemplateVersionStore
 import io.ogwars.cloud.controller.template.TemplateVersions
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.group
+import io.ogwars.cloud.domain.moderation.ChatCheck
+import io.ogwars.cloud.domain.moderation.RulePunishment
+import io.ogwars.cloud.domain.moderation.chatRule
+import io.ogwars.cloud.domain.network.moderationSettings
+import io.ogwars.cloud.domain.network.networkSettings
 import io.ogwars.cloud.domain.network.serverIcon
 import io.ogwars.cloud.domain.npc.Location
 import io.ogwars.cloud.domain.npc.Npc
@@ -58,6 +65,7 @@ import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import java.time.Duration
 import java.util.UUID
 
 class ConfigChangedHandlerTest {
@@ -91,6 +99,7 @@ class ConfigChangedHandlerTest {
         )
     private val punishments = InMemoryPunishmentStore(players)
     private val punishmentTemplates = InMemoryPunishmentTemplateStore()
+    private val chatRules = InMemoryChatRuleStore()
     private val permissions =
         PlayerPermissions(players, permissionGroups, punishments, sessions, readModels, broadcasts, f.clock)
     private val sync = syncOf(f.groupStore)
@@ -281,6 +290,44 @@ class ConfigChangedHandlerTest {
             .map { it.name }
 
     @Test
+    fun `servers get the chat rules that are on, and proxies keep the chat while one of them punishes`() {
+        val off = chatRule("Links", ChatCheck.Links(emptyList()), enabled = false)
+        val rule = chatRule()
+        chatRules.create(off)
+        chatRules.create(rule)
+        f.network.save(0, networkSettings(moderation = moderationSettings(reportReasons = emptyList())))
+        sync.resyncAll()
+        broadcasts.sent.clear()
+
+        handler.handle(change("network") { setChatRule(entity(rule.id.toString())) })
+
+        listedRules().map { it.ruleId } shouldContainExactly listOf(rule.id.toString())
+        listedRules().single().words.wordsList shouldContainExactly listOf("idiot")
+        broadcasts.sent.map { it.updateCase } shouldContainExactly listOf(UpdateCase.CHAT_RULES)
+        keepsChat() shouldBe false
+
+        chatRules.update(0, rule.copy(punishment = RulePunishment(UUID.randomUUID(), 3, Duration.ofMinutes(5))))
+        handler.handle(change("network") { setChatRule(entity(rule.id.toString())) })
+
+        listedRules().single().punishes shouldBe true
+        broadcasts.sent.drop(1).map { it.updateCase } shouldContainExactly
+            listOf(UpdateCase.CHAT_RULES, UpdateCase.NETWORK_SETTINGS)
+        keepsChat() shouldBe true
+        sync.resyncAll()
+        broadcasts.sent.size shouldBe 3
+    }
+
+    private fun listedRules() =
+        ListChatRulesResponse
+            .parseFrom(readModels.get(ReadModelKind.CHAT_RULE_LIST, ValkeyKeys.LIST_ID))
+            .rulesList
+
+    private fun keepsChat() =
+        NetworkSettingsUpdated
+            .parseFrom(readModels.get(ReadModelKind.NETWORK_SETTINGS, ValkeyKeys.NETWORK_SETTINGS_ID))
+            .keepsChat
+
+    @Test
     fun `a change only another release knows is left alone`() {
         handler.handle(change("network") {})
     }
@@ -293,6 +340,7 @@ class ConfigChangedHandlerTest {
             npcs,
             portals,
             punishmentTemplates,
+            chatRules,
             readModels,
             broadcasts,
             permissions,

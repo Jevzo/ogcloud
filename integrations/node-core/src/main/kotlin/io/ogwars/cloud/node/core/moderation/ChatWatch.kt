@@ -13,7 +13,7 @@ import java.time.Duration
 
 /**
  * What this proxy's players write, passed on once a second for the reports of the next minutes (D-0365). It is read on
- * the proxy, which sees it the same way for every kind of server. Nothing is read while nobody can be reported, and
+ * the proxy, which sees it the same way for every kind of server. Nothing is read while no case could need it, and
  * nothing of a muted player, since nobody gets to see that. Safe on any thread.
  */
 class ChatWatch(
@@ -39,20 +39,21 @@ class ChatWatch(
     ) {
         if (mutes.refusal(player.uuid, command) != null) return
         val typed = TypedCommand(command)
-        when (typed.name) {
-            in PRIVATE -> {
-                val recipient = typed.arguments.substringBefore(' ')
-                if (!recipient.matches(NAME)) return
-                add(player, typed.arguments.substringAfter(' ', "")) { setRecipientName(recipient) }
+        when (val spoken = typed.spoken) {
+            is Spoken.To -> {
+                if (!spoken.recipient.matches(NAME)) return
+                add(player, spoken.text) { setRecipientName(spoken.recipient) }
             }
 
-            in ANSWERS -> {
-                add(player, typed.arguments) { setReply(true) }
+            is Spoken.Answer -> {
+                add(player, spoken.text) { setReply(true) }
             }
 
-            in PUBLIC -> {
-                if (typed.arguments.isNotEmpty()) add(player, "/${typed.name} ${typed.arguments}")
+            is Spoken.Aloud -> {
+                if (spoken.text.isNotEmpty()) add(player, "/${typed.name} ${spoken.text}")
             }
+
+            null -> {}
         }
     }
 
@@ -63,7 +64,7 @@ class ChatWatch(
     ) {
         val server = player.serverId
         val shown = text.trim().take(LONGEST)
-        if (server == null || shown.isEmpty() || network.settings.reportReasonsList.isEmpty()) return
+        if (server == null || shown.isEmpty() || !network.settings.keepsChat) return
         val said =
             SaidLine
                 .newBuilder()
@@ -100,11 +101,6 @@ class ChatWatch(
 
     private companion object {
         val NAME = Regex(PlayerNames.PATTERN)
-
-        /** Minecraft's own commands and the usual ones of plugins, by whom they name first. */
-        val PRIVATE = setOf("msg", "tell", "w", "whisper", "pm", "dm", "m")
-        val ANSWERS = setOf("r", "reply")
-        val PUBLIC = setOf("me", "teammsg", "tm")
 
         /** What Minecraft lets a player write at once. */
         const val LONGEST = 256

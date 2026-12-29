@@ -187,6 +187,8 @@ class PrivacyTest(
         val whisper =
             ChatLine(UUID.randomUUID(), reporter, "", "lobby-1", "p${reported.toString().take(SUFFIX)}", "Hi", T0)
         cases.addChat(cases.reportsWithoutChat(Instant.now()).single { it.caseId == case.id }, listOf(whisper), T0)
+        val filtered = NewReport(UUID.randomUUID(), reporter = null, "Swearing", T0.plusSeconds(1), heldBack = "Idiot")
+        cases.report(UUID.randomUUID(), reported, filtered)
 
         val (ofReported, ofReporter, ofModerator) =
             listOf(reported, reporter, moderator).map { oauth.json(oauth.call("GET", "$PLAYERS/$it", owner)) }
@@ -195,6 +197,7 @@ class PrivacyTest(
         ofReported.ids("caseComments") shouldBe cases.comments(case.id).map { it.id.toString() }
         ofReported["mentions"] shouldBe emptyList<Any>()
         ofReported.ids("reports").shouldBeEmpty()
+        ofReported.ids("heldBack") shouldBe listOf(filtered.id.toString())
         ofReported.ids("chat").shouldBeEmpty()
         val told = oauth.call("GET", "$PLAYERS/$reported", owner).body()
         listOf(reporter.toString(), "p${reporter.toString().take(SUFFIX)}").forEach { told shouldNotContain it }
@@ -209,7 +212,8 @@ class PrivacyTest(
         }
         val left = cases.find(case.id).shouldNotBeNull()
         left.state shouldBe CaseState.OPEN
-        cases.reports(case.id).map { it.reporterUuid to it.reason } shouldBe listOf(null to "Insults")
+        cases.reports(case.id).map { it.reporterUuid to it.reason } shouldBe
+            listOf(null to "Insults", null to "Swearing")
         cases.chat(case.id).shouldBeEmpty()
         cases.comments(case.id).map { it.writtenBy.name } shouldBe listOf(null)
 

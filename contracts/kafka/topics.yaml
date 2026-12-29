@@ -122,6 +122,15 @@ topics:
     producers: [gateway]
     consumers: [controller]
 
+  # What chat rules that punish held back, counted by the API within minutes (D-0366).
+  - name: ogcloud.chat.held
+    message: ogcloud.events.v1.ChatHeld
+    key: player_uuid
+    partitions: 3
+    retention: 15m
+    producers: [gateway]
+    consumers: [api]
+
   # Reports and their cases: the moderators in game and the open dashboards hear of them (D-0363).
   - name: ogcloud.case.changed
     message: ogcloud.events.v1.CaseChanged

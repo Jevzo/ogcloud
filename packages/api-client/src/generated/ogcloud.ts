@@ -19,9 +19,11 @@ import type {
   CaseListParams,
   CaseView,
   ChangePasswordRequest,
+  ChatRuleView,
   CloseCaseRequest,
   ConsoleCommandRequest,
   CreateCaseCommentRequest,
+  CreateChatRuleRequest,
   CreateGroupRequest,
   CreateOAuthClientRequest,
   CreatePermissionGroupRequest,
@@ -109,6 +111,9 @@ import type {
   TotpSetup,
   TransferAllRequest,
   TransferRequest,
+  TryChatRuleRequest,
+  TryChatRuleView,
+  UpdateChatRuleRequest,
   UpdateGroupRequest,
   UpdateModerationSettingsRequest,
   UpdateNetworkSettingsRequest,
@@ -966,7 +971,7 @@ export const getPunishmentTemplateDeleteUrl = (id: string,) => {
 }
 
 /**
- * What it was used for stays, with the text of its kind.
+ * What it was used for stays, with the text of its kind. Chat rules that punished by it only hold back.
  * @summary Delete a punishment template
  */
 export const punishmentTemplateDelete = async (id: string, options?: Parameters<typeof request>[1]): Promise<punishmentTemplateDeleteResponse> => {
@@ -1869,6 +1874,115 @@ export const templatePromote = async (groupId: string,
   {
     ...options,
     ...jsonRequestOptions('PUT', promoteRequest, options?.headers)
+  }
+);}
+
+
+
+export type chatRuleGetResponse200 = {
+  data: ChatRuleView
+  status: 200
+}
+
+export type chatRuleGetResponseSuccess = (chatRuleGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleGetResponse = (chatRuleGetResponseSuccess)
+
+export const getChatRuleGetUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/chat-rules/${id}`
+}
+
+/**
+ * @summary Get a chat rule
+ */
+export const chatRuleGet = async (id: string, options?: Parameters<typeof request>[1]): Promise<chatRuleGetResponse> => {
+
+  return request<chatRuleGetResponse>(getChatRuleGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type chatRuleUpdateResponse200 = {
+  data: ChatRuleView
+  status: 200
+}
+
+export type chatRuleUpdateResponseSuccess = (chatRuleUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleUpdateResponse = (chatRuleUpdateResponseSuccess)
+
+export const getChatRuleUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/chat-rules/${id}`
+}
+
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a chat rule
+ */
+export const chatRuleUpdate = async (id: string,
+    updateChatRuleRequest: UpdateChatRuleRequest, options?: Parameters<typeof request>[1]): Promise<chatRuleUpdateResponse> => {
+
+  return request<chatRuleUpdateResponse>(getChatRuleUpdateUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', updateChatRuleRequest, options?.headers)
+  }
+);}
+
+
+
+export type chatRuleDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type chatRuleDeleteResponseSuccess = (chatRuleDeleteResponse204) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleDeleteResponse = (chatRuleDeleteResponseSuccess)
+
+export const getChatRuleDeleteUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/chat-rules/${id}`
+}
+
+/**
+ * Its cases and punishments stay.
+ * @summary Delete a chat rule
+ */
+export const chatRuleDelete = async (id: string, options?: Parameters<typeof request>[1]): Promise<chatRuleDeleteResponse> => {
+
+  return request<chatRuleDeleteResponse>(getChatRuleDeleteUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
   }
 );}
 
@@ -3749,6 +3863,112 @@ export const commandRun = async (consoleCommandRequest: ConsoleCommandRequest, o
   {
     ...options,
     ...jsonRequestOptions('POST', consoleCommandRequest, options?.headers)
+  }
+);}
+
+
+
+export type chatRuleListResponse200 = {
+  data: ChatRuleView[]
+  status: 200
+}
+
+export type chatRuleListResponseSuccess = (chatRuleListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleListResponse = (chatRuleListResponseSuccess)
+
+export const getChatRuleListUrl = () => {
+
+
+
+
+  return `/api/v1/chat-rules`
+}
+
+/**
+ * What servers hold back of what players write.
+ * @summary List the chat rules
+ */
+export const chatRuleList = async ( options?: Parameters<typeof request>[1]): Promise<chatRuleListResponse> => {
+
+  return request<chatRuleListResponse>(getChatRuleListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type chatRuleCreateResponse201 = {
+  data: ChatRuleView
+  status: 201
+}
+
+export type chatRuleCreateResponseSuccess = (chatRuleCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleCreateResponse = (chatRuleCreateResponseSuccess)
+
+export const getChatRuleCreateUrl = () => {
+
+
+
+
+  return `/api/v1/chat-rules`
+}
+
+/**
+ * @summary Create a chat rule
+ */
+export const chatRuleCreate = async (createChatRuleRequest: CreateChatRuleRequest, options?: Parameters<typeof request>[1]): Promise<chatRuleCreateResponse> => {
+
+  return request<chatRuleCreateResponse>(getChatRuleCreateUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createChatRuleRequest, options?.headers)
+  }
+);}
+
+
+
+export type chatRuleAttemptResponse200 = {
+  data: TryChatRuleView
+  status: 200
+}
+
+export type chatRuleAttemptResponseSuccess = (chatRuleAttemptResponse200) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleAttemptResponse = (chatRuleAttemptResponseSuccess)
+
+export const getChatRuleAttemptUrl = () => {
+
+
+
+
+  return `/api/v1/chat-rules/try`
+}
+
+/**
+ * The rule need not be saved, and its name and punishment do not matter.
+ * @summary Try a message on a chat rule
+ */
+export const chatRuleAttempt = async (tryChatRuleRequest: TryChatRuleRequest, options?: Parameters<typeof request>[1]): Promise<chatRuleAttemptResponse> => {
+
+  return request<chatRuleAttemptResponse>(getChatRuleAttemptUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', tryChatRuleRequest, options?.headers)
   }
 );}
 

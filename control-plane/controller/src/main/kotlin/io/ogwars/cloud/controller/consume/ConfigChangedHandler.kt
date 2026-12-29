@@ -51,6 +51,10 @@ class ConfigChangedHandler(
                 sync.punishmentTemplates()
             }
 
+            ChangeCase.CHAT_RULE -> {
+                sync.chatRules()
+            }
+
             // During an upgrade the other release may announce a change this one no longer has.
             ChangeCase.CHANGE_NOT_SET, null -> {
                 log.info(

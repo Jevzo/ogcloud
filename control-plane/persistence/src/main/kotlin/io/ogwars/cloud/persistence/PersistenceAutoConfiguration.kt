@@ -46,6 +46,7 @@ class PersistenceAutoConfiguration {
     JdbcNpcStore::class,
     JdbcPortalStore::class,
     JdbcPunishmentTemplateStore::class,
+    JdbcChatRuleStore::class,
     JdbcPunishmentStore::class,
     JdbcPlayerNoteStore::class,
     JdbcCaseStore::class,

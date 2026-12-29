@@ -115,6 +115,8 @@ func TestEachRecordReachesOnlyTheSessionsThatNeedIt(t *testing.T) {
 			[]string{"bedwars-1"}},
 		{"portals", kafkatopics.NodeBroadcast, &eventsv1.NodeBroadcast{Update: &eventsv1.NodeBroadcast_Portals{Portals: &eventsv1.PortalsUpdated{GroupId: "bedwars"}}},
 			[]string{"bedwars-1"}},
+		{"chat rules", kafkatopics.NodeBroadcast, &eventsv1.NodeBroadcast{Update: &eventsv1.NodeBroadcast_ChatRules{ChatRules: &eventsv1.ChatRulesUpdated{}}},
+			[]string{"bedwars-1", "lobby-1"}},
 		{"player permissions", kafkatopics.NodeBroadcast, &eventsv1.NodeBroadcast{Update: &eventsv1.NodeBroadcast_PlayerPermissions{PlayerPermissions: &eventsv1.PlayerPermissionsUpdated{PlayerUuid: playerUUID}}},
 			[]string{"lobby-1", "proxy-1"}},
 		{"offline player's permissions", kafkatopics.NodeBroadcast, &eventsv1.NodeBroadcast{Update: &eventsv1.NodeBroadcast_PlayerPermissions{PlayerPermissions: &eventsv1.PlayerPermissionsUpdated{PlayerUuid: "nobody"}}},

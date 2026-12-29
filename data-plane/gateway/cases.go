@@ -22,6 +22,8 @@ import (
 const (
 	// maxChatText is what Minecraft lets a player write at once, in characters.
 	maxChatText = 256
+	// maxHeldText is as much as a page of a book holds.
+	maxHeldText = 1024
 	// maxChatLines is more than a proxy's players write in the second between two messages.
 	maxChatLines = 2000
 )
@@ -131,6 +133,29 @@ func validLine(line *nodev1.ChatLine) bool {
 	return uuidText.MatchString(line.GetServerId()) && uuidText.MatchString(said.GetPlayerUuid()) && playerName.MatchString(said.GetPlayerName()) &&
 		(recipient == "" || !said.GetReply() && playerName.MatchString(recipient)) && said.GetSaidAt().IsValid() &&
 		length > 0 && length <= maxChatText && !strings.ContainsFunc(said.GetText(), unicode.IsControl)
+}
+
+// heldMessage passes on what a chat rule held back of a player on the sending server, for the API to count (D-0366).
+func (s *Service) heldMessage(ctx context.Context, session *Session, held *nodev1.HeldMessage) {
+	player, length := held.GetPlayerUuid(), utf8.RuneCountInString(held.GetText())
+	if !uuidText.MatchString(held.GetRuleId()) || !uuidText.MatchString(player) || length == 0 || length > maxHeldText ||
+		strings.ContainsFunc(held.GetText(), unicode.IsControl) {
+		s.reject(session, messageHeldMessage, rejectInvalid)
+		return
+	}
+	// Checked first, so that no server uses up what counts for a player of another one.
+	if refusal := s.checkOwnPlayer(ctx, session, player); refusal != "" {
+		s.reject(session, messageHeldMessage, refusal)
+		return
+	}
+	if !s.limits.held.Take(player, s.Now()) {
+		s.reject(session, messageHeldMessage, errRateLimited.Error())
+		return
+	}
+	s.emit(ctx, session, messageHeldMessage, kafkatopics.ChatHeld, player, events.System(component),
+		func(metadata *eventsv1.EventMetadata) proto.Message {
+			return &eventsv1.ChatHeld{Metadata: metadata, ServerId: session.Peer.ServerID, RuleId: held.GetRuleId(), PlayerUuid: player, Text: held.GetText()}
+		})
 }
 
 // caseChanged reaches every proxy, whose moderators may be told; without news only dashboards want it.

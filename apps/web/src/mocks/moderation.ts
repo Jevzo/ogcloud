@@ -1,4 +1,6 @@
 import type {
+  ChatRuleSettings,
+  ChatRuleView,
   ModerationSettingsView,
   ModeratorView,
   PlayerNoteView,
@@ -53,11 +55,68 @@ export const punishmentTemplates: PunishmentTemplateView[] = [
   ),
 ];
 
-export function templateById(id: string): PunishmentTemplateView {
-  const found = punishmentTemplates.find((candidate) => candidate.id === id);
-  if (found === undefined) throw new Error(`No fixture template ${id}`);
+export function recordById<T extends { id: string }>(
+  records: readonly T[],
+  id: unknown,
+): T {
+  const found = records.find((candidate) => candidate.id === id);
+  if (found === undefined) throw new Error(`No fixture ${id}`);
   return found;
 }
+
+type WhatARuleNeeds = Partial<ChatRuleSettings> &
+  Pick<ChatRuleSettings, "name" | "kind">;
+
+const chatRule = (index: number, given: WhatARuleNeeds): ChatRuleView => ({
+  id: idOf("3", index),
+  settings: {
+    enabled: true,
+    words: [],
+    allowedAddresses: [],
+    repeatSeconds: null,
+    capitalPercent: null,
+    capitalLetters: null,
+    punishment: null,
+    ...given,
+  },
+  version: 1,
+});
+const punishedBy = (
+  templateId: string,
+  hits: number,
+  withinMinutes: number,
+) => ({
+  punishment: { templateId, hits, withinMinutes },
+});
+
+/** A new network has none; these are what its owner wrote (D-0366). */
+export const chatRules: ChatRuleView[] = [
+  chatRule(1, {
+    name: "Flooding",
+    kind: "REPEATS",
+    repeatSeconds: 30,
+    ...punishedBy(idOf("e", 5), 5, 5),
+  }),
+  chatRule(2, {
+    name: "Links",
+    kind: "LINKS",
+    allowedAddresses: ["blockhaven.example", "youtube.com"],
+    ...punishedBy(idOf("e", 1), 3, 60),
+  }),
+  chatRule(3, {
+    name: "Shouting",
+    kind: "CAPITALS",
+    enabled: false,
+    capitalPercent: 70,
+    capitalLetters: 8,
+  }),
+  chatRule(4, {
+    name: "Swearing",
+    kind: "WORDS",
+    words: ["idiot*", "noob", "shut up", "trash player", "dumb*"],
+    ...punishedBy(idOf("e", 4), 3, 10),
+  }),
+];
 
 export const moderationSettings: ModerationSettingsView = {
   settings: {
@@ -106,7 +165,21 @@ export const FIRST_CASE = 112;
 export const caseIdOf = (number: number) => idOf("8", number - FIRST_CASE);
 
 const { mira, jonas, kiwi } = MODERATORS;
+const FILTER: ModeratorView = {
+  actor: "system:chat-filter",
+  name: "Chat filter",
+};
 const GIVEN: Given[] = [
+  {
+    player: "Malachit",
+    kind: "MUTE",
+    reason: "Insults",
+    by: FILTER,
+    minutes: 14,
+    length: DAY,
+    step: 1,
+    forCase: 119,
+  },
   {
     player: "TestoThorsten",
     kind: "MUTE",

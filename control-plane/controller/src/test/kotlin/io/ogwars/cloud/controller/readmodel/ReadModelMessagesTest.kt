@@ -25,6 +25,7 @@ class ReadModelMessagesTest {
             ReadModelMessages
                 .networkSettings(
                     Revisioned(settings, 3),
+                    rulePunishes = false,
                 ) { _, _, _ -> error("all valid") }
                 .serverList
 
@@ -40,7 +41,12 @@ class ReadModelMessagesTest {
     @Test
     fun `nodes learn how to tell punished players`() {
         val punishments =
-            ReadModelMessages.networkSettings(Revisioned(networkSettings(), 3)) { _, _, _ -> }.punishments
+            ReadModelMessages
+                .networkSettings(
+                    Revisioned(networkSettings(), 3),
+                    rulePunishes = false,
+                ) { _, _, _ -> }
+                .punishments
 
         punishments.banMessage shouldBe moderationSettings().banMessage
         punishments.timeZone shouldBe "Europe/Vienna"
@@ -64,9 +70,11 @@ class ReadModelMessagesTest {
         val reported = mutableListOf<String>()
         val texts =
             ReadModelMessages
-                .networkSettings(Revisioned(networkSettings(motd = "I <3 OgCloud"), 1)) { label, _, _ ->
-                    reported += label
-                }.serverList
+                .networkSettings(
+                    Revisioned(networkSettings(motd = "I <3 OgCloud"), 1),
+                    rulePunishes = false,
+                ) { label, _, _ -> reported += label }
+                .serverList
 
         texts.motdJson shouldBe """{"text":"","extra":[{"text":"I <3 OgCloud"}]}"""
         texts.motdLegacy shouldBe "I <3 OgCloud"

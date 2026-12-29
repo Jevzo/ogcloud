@@ -51,7 +51,7 @@ abstract class PlayerListMixin {
 
     /**
      * Ahead of Fabric API's chat events, whose order is the usual 1000, so no other mod passes on what a muted player
-     * wrote (D-0364). NeoForge's come earlier, and its mod asks there.
+     * wrote (D-0364), or what a chat rule holds back (D-0366). NeoForge's come earlier, and its mod asks there.
      */
     @Inject(
         method = "broadcastChatMessage(Lnet/minecraft/network/chat/PlayerChatMessage;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/chat/ChatType$Bound;)V",
@@ -59,9 +59,9 @@ abstract class PlayerListMixin {
         cancellable = true,
         order = 900
     )
-    private void ogcloud$muted(PlayerChatMessage message, ServerPlayer sender, ChatType.Bound chatType, CallbackInfo broadcast) {
+    private void ogcloud$heldBack(PlayerChatMessage message, ServerPlayer sender, ChatType.Bound chatType, CallbackInfo broadcast) {
         VanillaHooks hooks = ((OgCloudServer) server).ogcloud$hooks();
-        if (hooks != null && !hooks.mayWrite(sender)) broadcast.cancel();
+        if (hooks != null && !hooks.mayBroadcast(sender, message.signedContent())) broadcast.cancel();
     }
 
     /**

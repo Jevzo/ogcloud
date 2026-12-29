@@ -32,6 +32,16 @@ private enum class Writing(
     COMMENTS(MentionPlace.CASE_COMMENT, "case_comments", "text", "written_at"),
     FILE_NAMES(MentionPlace.CASE_FILE, "case_files", "name", "added_at"),
     CHAT(MentionPlace.CASE_CHAT, "case_chat", "text", "said_at", shown = "not private", byPlayers = true),
+
+    // May have been a private message.
+    HELD_BACK(
+        MentionPlace.HELD_BACK,
+        "case_reports",
+        "held_back",
+        "reported_at",
+        shown = "false",
+        byPlayers = true,
+    ),
     ;
 
     fun mentionsOf(person: Person) =

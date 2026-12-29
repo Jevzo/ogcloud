@@ -10,9 +10,12 @@ import { invalidatePaths } from "./queries.ts";
 type Page = NonNullable<NavigateOptions["to"]>;
 
 /** Goes from a deleted record's page to its list; edits of what is gone are not asked about. */
-export function useLeaveDeleted(list: Page): () => void {
+export function useLeaveDeleted(
+  list: Page,
+  search: NavigateOptions["search"] = {},
+): () => void {
   const navigate = useNavigate();
-  return () => void navigate({ to: list, ignoreBlocker: true });
+  return () => void navigate({ to: list, search, ignoreBlocker: true });
 }
 
 interface DeleteRecordOptions<T> {
@@ -26,6 +29,8 @@ interface DeleteRecordOptions<T> {
   remove: (record: T) => Promise<unknown>;
   /** The list it was in, which is read again. */
   listPath: string;
+  /** What else tells of it, read again too. */
+  mentionedUnder?: string;
   onDeleted?: (() => void) | undefined;
 }
 
@@ -38,6 +43,7 @@ export function useDeleteRecord<T>({
   done,
   remove,
   listPath,
+  mentionedUnder = listPath,
   onDeleted,
 }: DeleteRecordOptions<T>): {
   itemFor: (record: T) => MenuItem;
@@ -71,7 +77,9 @@ export function useDeleteRecord<T>({
                 onDeleted?.();
               }, keepOpen)
               // Last and not waited for, so its page is left before a read says that it is gone.
-              .finally(() => void invalidatePaths(client, [listPath]))
+              .finally(
+                () => void invalidatePaths(client, [listPath, mentionedUnder]),
+              )
           }
         />
       ),

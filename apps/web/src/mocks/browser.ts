@@ -1,10 +1,17 @@
 import { faker } from "@faker-js/faker";
-import type { SignInRulesView, TextPreviewRequest } from "@ogcloud/api-client";
+import type {
+  SignInRulesView,
+  TextPreviewRequest,
+  TryChatRuleRequest,
+} from "@ogcloud/api-client";
 import {
   getCaseAssigneesMockHandler,
   getCaseCountsMockHandler,
   getCaseGetMockHandler,
   getCaseListMockHandler,
+  getChatRuleAttemptMockHandler,
+  getChatRuleGetMockHandler,
+  getChatRuleListMockHandler,
   getGroupDeletedMockHandler,
   getGroupGetMockHandler,
   getGroupListMockHandler,
@@ -53,6 +60,7 @@ import { http } from "msw";
 import { setupWorker } from "msw/browser";
 import { drawnScreenshot } from "../demo/screenshots.ts";
 import { caseAssignees, caseById, cases, casesBy, countsOf } from "./cases.ts";
+import { attemptOf } from "./chat-filter.ts";
 import {
   ALL_PERMISSIONS,
   auditEntries,
@@ -88,14 +96,15 @@ import {
 } from "./fixtures.ts";
 import { settingsWithIcon } from "./icon.ts";
 import {
+  chatRules,
   choicesFor,
   moderationSettings,
   playerNotes,
   punishments,
   punishmentsBy,
   punishmentTemplates,
+  recordById,
   secondAccountsOf,
-  templateById,
 } from "./moderation.ts";
 import { modrinthHandlers } from "./modrinth.ts";
 import { previewOf } from "./text.ts";
@@ -186,7 +195,12 @@ export async function startMocks(): Promise<void> {
     getPlayerGetMockHandler(({ params }) => playerById(String(params.uuid))),
     getPunishmentTemplateListMockHandler(punishmentTemplates),
     getPunishmentTemplateGetMockHandler(({ params }) =>
-      templateById(String(params.id)),
+      recordById(punishmentTemplates, params.id),
+    ),
+    getChatRuleListMockHandler(chatRules),
+    getChatRuleGetMockHandler(({ params }) => recordById(chatRules, params.id)),
+    getChatRuleAttemptMockHandler(async ({ request }) =>
+      attemptOf((await request.json()) as TryChatRuleRequest),
     ),
     getPunishmentListMockHandler(({ request }) =>
       firstPage(request, (query) => punishmentsBy(punishments, query)),

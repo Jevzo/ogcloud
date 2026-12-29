@@ -94,6 +94,8 @@ func (r *Router) broadcast(ctx context.Context, broadcast *eventsv1.NodeBroadcas
 		targets = r.Sessions.Select(func(s *Session) bool { return isBackendOf(s, update.Npc.GetGroupId()) })
 	case *eventsv1.NodeBroadcast_Portals:
 		targets = r.Sessions.Select(func(s *Session) bool { return isBackendOf(s, update.Portals.GetGroupId()) })
+	case *eventsv1.NodeBroadcast_ChatRules:
+		targets = r.Sessions.Select(isBackend)
 	case *eventsv1.NodeBroadcast_PlayerPermissions:
 		player, err := r.State.Session(ctx, update.PlayerPermissions.GetPlayerUuid())
 		if err != nil {
@@ -283,9 +285,9 @@ func (r *Router) RunExpiry(ctx context.Context, interval time.Duration) {
 
 func isProxy(s *Session) bool { return s.NodeType == eventsv1.NodeType_NODE_TYPE_PROXY }
 
-func isBackendOf(s *Session, groupID string) bool {
-	return s.NodeType == eventsv1.NodeType_NODE_TYPE_BACKEND && s.Peer.GroupID == groupID
-}
+func isBackend(s *Session) bool { return s.NodeType == eventsv1.NodeType_NODE_TYPE_BACKEND }
+
+func isBackendOf(s *Session, groupID string) bool { return isBackend(s) && s.Peer.GroupID == groupID }
 
 // holds is true for the proxy and the backend an online player is on.
 func holds(s *Session, player *internalv1.PlayerSession) bool {

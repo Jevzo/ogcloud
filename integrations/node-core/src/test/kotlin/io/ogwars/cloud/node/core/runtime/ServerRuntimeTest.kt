@@ -3,6 +3,7 @@ package io.ogwars.cloud.node.core.runtime
 import io.ogwars.cloud.contracts.NodeErrors
 import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.contracts.SaveHold
+import io.ogwars.cloud.contracts.events.v1.ChatRulesUpdated
 import io.ogwars.cloud.contracts.events.v1.HiddenArrival
 import io.ogwars.cloud.contracts.events.v1.NodeBroadcast
 import io.ogwars.cloud.contracts.events.v1.NodeCommand
@@ -10,6 +11,7 @@ import io.ogwars.cloud.contracts.events.v1.NpcUpdated
 import io.ogwars.cloud.contracts.events.v1.PlayerPermissionsUpdated
 import io.ogwars.cloud.contracts.events.v1.PortalsUpdated
 import io.ogwars.cloud.contracts.events.v1.TransferRequested
+import io.ogwars.cloud.contracts.node.v1.ChatRule
 import io.ogwars.cloud.contracts.node.v1.Delivery
 import io.ogwars.cloud.contracts.node.v1.LiveChannelDelivery
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
@@ -18,6 +20,7 @@ import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.contracts.node.v1.ServerCommandResult
 import io.ogwars.cloud.contracts.node.v1.SessionRequest
 import io.ogwars.cloud.contracts.node.v1.Welcome
+import io.ogwars.cloud.contracts.node.v1.WordCheck
 import io.ogwars.cloud.node.core.forwarding.ForwardedLogin
 import io.ogwars.cloud.node.core.query.FakeQueries
 import io.ogwars.cloud.node.core.text.Message
@@ -66,6 +69,25 @@ class ServerRuntimeTest {
         ) { listener -> FakeSession(listener).also { session = it } }
     private val api = runtime.api
     private val steve = UUID.randomUUID()
+
+    @Test
+    fun `chat rules are loaded on every Welcome and change, and the gateway hears of what one held back`() {
+        val rule = ChatRule.newBuilder().setRuleId("r-1").setPunishes(true)
+        queries.chatRules += rule.setWords(WordCheck.newBuilder().addWords("idiot")).build()
+        runtime.writing.said(steve, "idiot") shouldBe null
+
+        session.listener.welcomed(Welcome.getDefaultInstance())
+        (runtime.writing.said(steve, "idiot") != null) shouldBe true
+        session.sent
+            .single { it.hasHeldMessage() }
+            .heldMessage.ruleId shouldBe "r-1"
+
+        queries.chatRules.clear()
+        session.listener.broadcast(
+            NodeBroadcast.newBuilder().setChatRules(ChatRulesUpdated.getDefaultInstance()).build(),
+        )
+        runtime.writing.said(steve, "idiot") shouldBe null
+    }
 
     @Test
     fun `a stopping server lets go of its worlds`(

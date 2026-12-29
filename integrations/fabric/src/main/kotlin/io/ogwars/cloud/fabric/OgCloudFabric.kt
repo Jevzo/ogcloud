@@ -27,6 +27,8 @@ class OgCloudFabric :
             .orElseThrow()
             .metadata.version.friendlyString
 
+    override val asksForChat = false
+
     override fun onInitializeServer() {
         CommandRegistrationCallback.EVENT.register { dispatcher, _, _ -> VanillaCommand.register(dispatcher) { node } }
         // Before the server takes logins: until then the handshake mixin refuses them (D-0065).

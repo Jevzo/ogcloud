@@ -39,6 +39,7 @@ const (
 	messagePortalChange   = "portal_change"
 	messageAdminRequest   = "admin_request"
 	messageChat           = "chat"
+	messageHeldMessage    = "held_message"
 )
 
 // Why a node message was dropped.
@@ -138,6 +139,10 @@ func (s *Service) handle(ctx context.Context, session *Session, request *nodev1.
 	case *nodev1.SessionRequest_Chat:
 		if s.permits(session, messageChat, proxies) {
 			s.chat(ctx, session, message.Chat)
+		}
+	case *nodev1.SessionRequest_HeldMessage:
+		if s.permits(session, messageHeldMessage, backends) {
+			s.heldMessage(ctx, session, message.HeldMessage)
 		}
 	default:
 		s.reject(session, fmt.Sprintf("%T", message), rejectUnsupported)

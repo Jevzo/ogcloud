@@ -40,6 +40,9 @@ import java.util.UUID
 interface ModLoader {
     val integrationVersion: String
 
+    /** Whether an event of the loader asks [VanillaNode.maySay] for each message, so the shared hook does not ask again. */
+    val asksForChat: Boolean
+
     /** Whether the loader's permission system, or vanilla's operators without one, grants [node]. */
     fun permitted(
         player: ServerPlayer,
@@ -212,13 +215,25 @@ class VanillaNode(
 
     private fun giveWand(player: UUID) = server.onItsThread { players[player]?.let(portalClicks::give) }
 
-    override fun mayWrite(player: ServerPlayer): Boolean =
-        guard.ask("a mute", true) { allowed(player, runtime.mutes.refusal(player.uuid)) }
+    fun maySay(
+        player: ServerPlayer,
+        text: String,
+    ): Boolean = guard.ask("a chat message", true) { allowed(player, runtime.writing.said(player.uuid, text)) }
+
+    override fun mayBroadcast(
+        player: ServerPlayer,
+        text: String,
+    ): Boolean = loader.asksForChat || maySay(player, text)
 
     override fun mayRun(
         player: ServerPlayer,
         command: String,
-    ): Boolean = guard.ask("a mute", true) { allowed(player, runtime.mutes.refusal(player.uuid, command)) }
+    ): Boolean = guard.ask("a command", true) { allowed(player, runtime.writing.ran(player.uuid, command)) }
+
+    override fun mayWrite(
+        player: ServerPlayer,
+        parts: List<String>,
+    ): Boolean = guard.ask("a written text", true) { allowed(player, runtime.writing.wrote(player.uuid, parts)) }
 
     override fun toNobody(
         player: ServerPlayer,

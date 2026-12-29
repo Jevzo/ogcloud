@@ -1,5 +1,6 @@
 package io.ogwars.cloud.node.core.query
 
+import io.ogwars.cloud.contracts.node.v1.ChatRule
 import io.ogwars.cloud.contracts.node.v1.GetPunishmentsResponse
 import io.ogwars.cloud.contracts.node.v1.GroupInfo
 import io.ogwars.cloud.contracts.node.v1.ListCasesResponse
@@ -30,6 +31,7 @@ class FakeQueries : NodeQueries {
     val npcs = mutableListOf<Npc>()
     val portals = mutableListOf<Portal>()
 
+    val chatRules = mutableListOf<ChatRule>()
     val templates = mutableListOf<PunishmentTemplate>()
     val punishments = mutableMapOf<String, GetPunishmentsResponse>()
 
@@ -79,6 +81,8 @@ class FakeQueries : NodeQueries {
 
     override fun portals(groupId: String): CompletableFuture<List<Portal>> =
         lookup(portals.filter { it.groupId == groupId })
+
+    override fun chatRules(): CompletableFuture<List<ChatRule>> = lookup(chatRules.toList())
 
     override fun punishmentTemplates(): CompletableFuture<List<PunishmentTemplate>> = lookup(templates.toList())
 

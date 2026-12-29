@@ -3,6 +3,7 @@ import type {
   CloseCaseRequest,
   ConsoleCommandRequest,
   CreateCaseCommentRequest,
+  CreateChatRuleRequest,
   CreateGroupRequest,
   CreatePermissionGroupRequest,
   CreatePlayerNoteRequest,
@@ -20,6 +21,8 @@ import type {
   TextPreviewRequest,
   TransferAllRequest,
   TransferRequest,
+  TryChatRuleRequest,
+  UpdateChatRuleRequest,
   UpdateGroupRequest,
   UpdateModerationSettingsRequest,
   UpdateNetworkSettingsRequest,
@@ -31,6 +34,7 @@ import type {
 import * as api from "@ogcloud/api-client";
 import { delay, HttpResponse, http } from "msw";
 import { HttpStatus } from "../http.ts";
+import { attemptOf } from "../mocks/chat-filter.ts";
 import * as first from "../mocks/fixtures.ts";
 import { modrinthHandlers } from "../mocks/modrinth.ts";
 import { previewOf } from "../mocks/text.ts";
@@ -170,22 +174,43 @@ function moderationHandlers(
       api.getPunishmentShortenUrl(":id"),
       ({ id, body }) => moderation.shorten(id, body.endsAt),
     ),
-    reads(api.getPunishmentTemplateListUrl(), moderation.templates),
+    reads(api.getPunishmentTemplateListUrl(), moderation.templates.list),
     reads(api.getPunishmentTemplateGetUrl(":id"), ({ id }) =>
-      moderation.template(id),
+      moderation.templates.get(id),
     ),
     change<CreatePunishmentTemplateRequest>(
       "post",
       api.getPunishmentTemplateCreateUrl(),
-      ({ body }) => moderation.createTemplate(body.settings),
+      ({ body }) => moderation.templates.create(body.settings),
     ),
     change<UpdatePunishmentTemplateRequest>(
       "put",
       api.getPunishmentTemplateUpdateUrl(":id"),
-      ({ id, body }) => moderation.updateTemplate(id, body.settings),
+      ({ id, body }) => moderation.templates.update(id, body.settings),
     ),
     change("delete", api.getPunishmentTemplateDeleteUrl(":id"), ({ id }) =>
       moderation.deleteTemplate(id),
+    ),
+    reads(api.getChatRuleListUrl(), moderation.chatRules.list),
+    reads(api.getChatRuleGetUrl(":id"), ({ id }) =>
+      moderation.chatRules.get(id),
+    ),
+    http.post<never, TryChatRuleRequest>(
+      `*${api.getChatRuleAttemptUrl()}`,
+      async ({ request }) => HttpResponse.json(attemptOf(await request.json())),
+    ),
+    change<CreateChatRuleRequest>(
+      "post",
+      api.getChatRuleCreateUrl(),
+      ({ body }) => moderation.chatRules.create(body.settings),
+    ),
+    change<UpdateChatRuleRequest>(
+      "put",
+      api.getChatRuleUpdateUrl(":id"),
+      ({ id, body }) => moderation.chatRules.update(id, body.settings),
+    ),
+    change("delete", api.getChatRuleDeleteUrl(":id"), ({ id }) =>
+      moderation.chatRules.delete(id),
     ),
     reads(api.getModerationSettingGetUrl(), moderation.settings),
     change<UpdateModerationSettingsRequest>(

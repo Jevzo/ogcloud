@@ -9,18 +9,12 @@ import {
   usePunishmentTemplateUpdate,
 } from "@ogcloud/api-client/react";
 import { PunishmentTemplateUpdateBody } from "@ogcloud/api-client/zod";
-import { useStore } from "@tanstack/react-form";
 import { useParams } from "@tanstack/react-router";
 import { ScrollText } from "lucide-react";
 import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
-import {
-  EditorForm,
-  EditorPage,
-  RecordHeader,
-  useDetailSave,
-} from "../../editing.tsx";
-import { settingsSchema, useViewSettingsForm } from "../../form.tsx";
+import { RecordEditor, useRecordForm } from "../../editing.tsx";
+import { settingsSchema } from "../../form.tsx";
 import { LookCard } from "../../look-card.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderPunishmentTemplate } from "../../placeholders.ts";
@@ -54,38 +48,32 @@ export function TemplatePage() {
 function TemplateEditor({ view }: { view: PunishmentTemplateView }) {
   const canWrite = useCan("moderation:configure");
   const update = usePunishmentTemplateUpdate();
-  const outcome = useDetailSave<PunishmentTemplateView>(
-    getPunishmentTemplateGetQueryKey(view.id),
-    getPunishmentTemplateListQueryKey()[0],
-  );
   const remove = useDeleteTemplate(useLeaveDeleted("/moderation"));
-  const { form, ...edits } = useViewSettingsForm({
+  const { form, ...edits } = useRecordForm({
     view,
     schema: SettingsForm,
     save: (data, { id }) => update.mutateAsync({ id, data }),
-    ...outcome,
+    queryKey: getPunishmentTemplateGetQueryKey(view.id),
+    listPath: getPunishmentTemplateListQueryKey()[0],
   });
-  const settings = useStore(form.store, (state) => state.values.settings);
 
   return (
-    <EditorPage>
-      <RecordHeader
-        title={view.settings.name}
-        remove={canWrite ? remove.itemFor(view) : undefined}
-      />
-      <EditorForm
-        {...edits}
-        form={form}
-        canWrite={canWrite}
-        aside={
-          <LookCard>
-            <TemplateText settings={settings} />
-          </LookCard>
-        }
-      >
-        <TemplateFields form={form} fields="settings" />
-      </EditorForm>
-      {remove.dialog}
-    </EditorPage>
+    <RecordEditor
+      title={view.settings.name}
+      record={view}
+      remove={remove}
+      {...edits}
+      form={form}
+      canWrite={canWrite}
+      aside={
+        <LookCard>
+          <form.Subscribe selector={(state) => state.values.settings}>
+            {(settings) => <TemplateText settings={settings} />}
+          </form.Subscribe>
+        </LookCard>
+      }
+    >
+      <TemplateFields form={form} fields="settings" />
+    </RecordEditor>
   );
 }

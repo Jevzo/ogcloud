@@ -1,10 +1,10 @@
 import type {
+  ChatRuleSettings,
   ModerationSettingsFields,
   ModerationSettingsView,
   PlayerNoteView,
   PunishmentChoiceView,
   PunishmentTemplateSettings,
-  PunishmentTemplateView,
   PunishmentView,
   PunishRequest,
   SecondAccountView,
@@ -12,7 +12,8 @@ import type {
 import { HttpStatus } from "../http.ts";
 import * as first from "../mocks/moderation.ts";
 import { iso } from "../timing.ts";
-import { gone, Refusal, taken } from "./refusal.ts";
+import { NamedRecords } from "./named-records.ts";
+import { gone, Refusal } from "./refusal.ts";
 
 const SECOND_MS = 1_000;
 const { mira: MIRA } = first.MODERATORS;
@@ -28,14 +29,21 @@ interface Player {
 export class Moderation {
   readonly #now: () => number;
   readonly #newId: () => string;
+  readonly templates: NamedRecords<PunishmentTemplateSettings>;
+  readonly chatRules: NamedRecords<ChatRuleSettings>;
   #punishments = structuredClone(first.punishments);
-  #templates = structuredClone(first.punishmentTemplates);
   #notes = structuredClone(first.playerNotes);
   #settings = first.moderationSettings;
 
   constructor(now: () => number, newId: () => string) {
     this.#now = now;
     this.#newId = newId;
+    this.templates = new NamedRecords(
+      "Template",
+      first.punishmentTemplates,
+      newId,
+    );
+    this.chatRules = new NamedRecords("Chat rule", first.chatRules, newId);
   }
 
   settings = (): ModerationSettingsView => this.#settings;
@@ -73,7 +81,7 @@ export class Moderation {
   }
 
   choices(uuid: string): PunishmentChoiceView[] {
-    return first.choicesFor(uuid, this.#templates, this.punishments());
+    return first.choicesFor(uuid, this.templates.list(), this.punishments());
   }
 
   /** For [caseId], when the visitor works on one about them. */
@@ -139,40 +147,12 @@ export class Moderation {
     return this.#replace({ ...punishment, endsAt });
   }
 
-  templates = (): PunishmentTemplateView[] =>
-    this.#templates.toSorted((a, b) =>
-      a.settings.name.localeCompare(b.settings.name),
-    );
-
-  template(id: string): PunishmentTemplateView {
-    return (
-      this.#templates.find((template) => template.id === id) ?? gone("template")
-    );
-  }
-
-  createTemplate(settings: PunishmentTemplateSettings): PunishmentTemplateView {
-    this.#checkName(settings);
-    const template = { id: this.#newId(), settings, version: 0 };
-    this.#templates.push(template);
-    return template;
-  }
-
-  updateTemplate(
-    id: string,
-    settings: PunishmentTemplateSettings,
-  ): PunishmentTemplateView {
-    const { version } = this.template(id);
-    this.#checkName(settings, id);
-    const changed = { id, settings, version: version + 1 };
-    this.#templates = this.#templates.map((template) =>
-      template.id === id ? changed : template,
-    );
-    return changed;
-  }
-
+  /** Rules that punished by it only hold back from then on. */
   deleteTemplate(id: string): void {
-    this.template(id);
-    this.#templates = this.#templates.filter((template) => template.id !== id);
+    this.templates.delete(id);
+    for (const { id: rule, settings } of this.chatRules.list())
+      if (settings.punishment?.templateId === id)
+        this.chatRules.update(rule, { ...settings, punishment: null });
   }
 
   secondAccounts = (uuid: string): SecondAccountView[] =>
@@ -222,17 +202,6 @@ export class Moderation {
       seconds: choice.durationSeconds ?? null,
       templateId: choice.templateId,
     };
-  }
-
-  #checkName({ name }: PunishmentTemplateSettings, own?: string): void {
-    const wanted = name.toLowerCase();
-    if (
-      this.#templates.some(
-        ({ id, settings }) =>
-          id !== own && settings.name.toLowerCase() === wanted,
-      )
-    )
-      taken("Template", name);
   }
 
   #replace(punishment: PunishmentView): PunishmentView {

@@ -180,7 +180,7 @@ export const PunishmentTemplateUpdateResponse = zod.unknown()
 
 
 /**
- * What it was used for stays, with the text of its kind.
+ * What it was used for stays, with the text of its kind. Chat rules that punished by it only hold back.
  * @summary Delete a punishment template
  */
 export const PunishmentTemplateDeleteParams = zod.object({
@@ -633,6 +633,86 @@ export const TemplatePromoteBody = zod.object({
 })
 
 export const TemplatePromoteResponse = zod.unknown()
+
+
+/**
+ * @summary Get a chat rule
+ */
+export const ChatRuleGetParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ChatRuleGetResponse = zod.unknown()
+
+
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a chat rule
+ */
+export const ChatRuleUpdateParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const chatRuleUpdateBodySettingsNameMin = 1;
+export const chatRuleUpdateBodySettingsNameMax = 70;
+
+export const chatRuleUpdateBodySettingsWordsItemMax = 32;
+
+
+export const chatRuleUpdateBodySettingsWordsItemRegExp = new RegExp('^\\*?[^*@!|$+]+\\*?$');
+export const chatRuleUpdateBodySettingsWordsMax = 500;
+
+export const chatRuleUpdateBodySettingsAllowedAddressesItemRegExp = new RegExp('^[^\\s/:*.]{1,63}(\\.[^\\s/:*.]{1,63}){1,8}$');
+export const chatRuleUpdateBodySettingsAllowedAddressesMax = 100;
+
+export const chatRuleUpdateBodySettingsRepeatSecondsMin = 1;
+export const chatRuleUpdateBodySettingsRepeatSecondsMax = 600;
+
+export const chatRuleUpdateBodySettingsCapitalPercentMin = 1;
+export const chatRuleUpdateBodySettingsCapitalPercentMax = 100;
+
+export const chatRuleUpdateBodySettingsCapitalLettersMin = 1;
+export const chatRuleUpdateBodySettingsCapitalLettersMax = 256;
+
+export const chatRuleUpdateBodySettingsPunishmentOneHitsMin = 1;
+export const chatRuleUpdateBodySettingsPunishmentOneHitsMax = 100;
+
+export const chatRuleUpdateBodySettingsPunishmentOneWithinMinutesMin = 1;
+export const chatRuleUpdateBodySettingsPunishmentOneWithinMinutesMax = 1440;
+
+
+
+export const ChatRuleUpdateBody = zod.object({
+  "settings": zod.object({
+  "name": zod.string().min(chatRuleUpdateBodySettingsNameMin).max(chatRuleUpdateBodySettingsNameMax),
+  "enabled": zod.boolean(),
+  "kind": zod.enum(['WORDS', 'LINKS', 'REPEATS', 'CAPITALS']),
+  "words": zod.array(zod.string().max(chatRuleUpdateBodySettingsWordsItemMax).regex(chatRuleUpdateBodySettingsWordsItemRegExp)).max(chatRuleUpdateBodySettingsWordsMax).describe('For `WORDS`: words or phrases, found also where their letters are drawn out, replaced by look-alikes or set apart. A `*` at the start or the end stands for anything'),
+  "allowedAddresses": zod.array(zod.string().regex(chatRuleUpdateBodySettingsAllowedAddressesItemRegExp)).max(chatRuleUpdateBodySettingsAllowedAddressesMax).describe('For `LINKS`: addresses that may be written, with whatever is below them'),
+  "repeatSeconds": zod.int().min(chatRuleUpdateBodySettingsRepeatSecondsMin).max(chatRuleUpdateBodySettingsRepeatSecondsMax).nullish().describe('For `REPEATS`: how long a player may not say the same again on a server'),
+  "capitalPercent": zod.int().min(chatRuleUpdateBodySettingsCapitalPercentMin).max(chatRuleUpdateBodySettingsCapitalPercentMax).nullish().describe('For `CAPITALS`: from which share of the letters on, in percent'),
+  "capitalLetters": zod.int().min(chatRuleUpdateBodySettingsCapitalLettersMin).max(chatRuleUpdateBodySettingsCapitalLettersMax).nullish().describe('For `CAPITALS`: messages with fewer letters pass'),
+  "punishment": zod.union([zod.object({
+  "templateId": zod.uuid(),
+  "hits": zod.int().min(chatRuleUpdateBodySettingsPunishmentOneHitsMin).max(chatRuleUpdateBodySettingsPunishmentOneHitsMax).describe('After how many messages'),
+  "withinMinutes": zod.int().min(chatRuleUpdateBodySettingsPunishmentOneWithinMinutesMin).max(chatRuleUpdateBodySettingsPunishmentOneWithinMinutesMax).describe('Within how long they count')
+}),zod.null()]).optional().describe('What whoever keeps trying gets; `null` only holds the messages back')
+}),
+  "version": zod.int()
+})
+
+export const ChatRuleUpdateResponse = zod.unknown()
+
+
+/**
+ * Its cases and punishments stay.
+ * @summary Delete a chat rule
+ */
+export const ChatRuleDeleteParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ChatRuleDeleteResponse = zod.void()
 
 
 /**
@@ -1358,6 +1438,123 @@ export const CommandRunBody = zod.object({
 })
 
 export const CommandRunResponse = zod.void()
+
+
+/**
+ * What servers hold back of what players write.
+ * @summary List the chat rules
+ */
+export const ChatRuleListResponse = zod.unknown()
+
+
+/**
+ * @summary Create a chat rule
+ */
+export const chatRuleCreateBodySettingsNameMin = 1;
+export const chatRuleCreateBodySettingsNameMax = 70;
+
+export const chatRuleCreateBodySettingsWordsItemMax = 32;
+
+
+export const chatRuleCreateBodySettingsWordsItemRegExp = new RegExp('^\\*?[^*@!|$+]+\\*?$');
+export const chatRuleCreateBodySettingsWordsMax = 500;
+
+export const chatRuleCreateBodySettingsAllowedAddressesItemRegExp = new RegExp('^[^\\s/:*.]{1,63}(\\.[^\\s/:*.]{1,63}){1,8}$');
+export const chatRuleCreateBodySettingsAllowedAddressesMax = 100;
+
+export const chatRuleCreateBodySettingsRepeatSecondsMin = 1;
+export const chatRuleCreateBodySettingsRepeatSecondsMax = 600;
+
+export const chatRuleCreateBodySettingsCapitalPercentMin = 1;
+export const chatRuleCreateBodySettingsCapitalPercentMax = 100;
+
+export const chatRuleCreateBodySettingsCapitalLettersMin = 1;
+export const chatRuleCreateBodySettingsCapitalLettersMax = 256;
+
+export const chatRuleCreateBodySettingsPunishmentOneHitsMin = 1;
+export const chatRuleCreateBodySettingsPunishmentOneHitsMax = 100;
+
+export const chatRuleCreateBodySettingsPunishmentOneWithinMinutesMin = 1;
+export const chatRuleCreateBodySettingsPunishmentOneWithinMinutesMax = 1440;
+
+
+
+export const ChatRuleCreateBody = zod.object({
+  "settings": zod.object({
+  "name": zod.string().min(chatRuleCreateBodySettingsNameMin).max(chatRuleCreateBodySettingsNameMax),
+  "enabled": zod.boolean(),
+  "kind": zod.enum(['WORDS', 'LINKS', 'REPEATS', 'CAPITALS']),
+  "words": zod.array(zod.string().max(chatRuleCreateBodySettingsWordsItemMax).regex(chatRuleCreateBodySettingsWordsItemRegExp)).max(chatRuleCreateBodySettingsWordsMax).describe('For `WORDS`: words or phrases, found also where their letters are drawn out, replaced by look-alikes or set apart. A `*` at the start or the end stands for anything'),
+  "allowedAddresses": zod.array(zod.string().regex(chatRuleCreateBodySettingsAllowedAddressesItemRegExp)).max(chatRuleCreateBodySettingsAllowedAddressesMax).describe('For `LINKS`: addresses that may be written, with whatever is below them'),
+  "repeatSeconds": zod.int().min(chatRuleCreateBodySettingsRepeatSecondsMin).max(chatRuleCreateBodySettingsRepeatSecondsMax).nullish().describe('For `REPEATS`: how long a player may not say the same again on a server'),
+  "capitalPercent": zod.int().min(chatRuleCreateBodySettingsCapitalPercentMin).max(chatRuleCreateBodySettingsCapitalPercentMax).nullish().describe('For `CAPITALS`: from which share of the letters on, in percent'),
+  "capitalLetters": zod.int().min(chatRuleCreateBodySettingsCapitalLettersMin).max(chatRuleCreateBodySettingsCapitalLettersMax).nullish().describe('For `CAPITALS`: messages with fewer letters pass'),
+  "punishment": zod.union([zod.object({
+  "templateId": zod.uuid(),
+  "hits": zod.int().min(chatRuleCreateBodySettingsPunishmentOneHitsMin).max(chatRuleCreateBodySettingsPunishmentOneHitsMax).describe('After how many messages'),
+  "withinMinutes": zod.int().min(chatRuleCreateBodySettingsPunishmentOneWithinMinutesMin).max(chatRuleCreateBodySettingsPunishmentOneWithinMinutesMax).describe('Within how long they count')
+}),zod.null()]).optional().describe('What whoever keeps trying gets; `null` only holds the messages back')
+})
+})
+
+export const ChatRuleCreateResponse = zod.void()
+
+
+/**
+ * The rule need not be saved, and its name and punishment do not matter.
+ * @summary Try a message on a chat rule
+ */
+export const chatRuleAttemptBodySettingsNameMin = 1;
+export const chatRuleAttemptBodySettingsNameMax = 70;
+
+export const chatRuleAttemptBodySettingsWordsItemMax = 32;
+
+
+export const chatRuleAttemptBodySettingsWordsItemRegExp = new RegExp('^\\*?[^*@!|$+]+\\*?$');
+export const chatRuleAttemptBodySettingsWordsMax = 500;
+
+export const chatRuleAttemptBodySettingsAllowedAddressesItemRegExp = new RegExp('^[^\\s/:*.]{1,63}(\\.[^\\s/:*.]{1,63}){1,8}$');
+export const chatRuleAttemptBodySettingsAllowedAddressesMax = 100;
+
+export const chatRuleAttemptBodySettingsRepeatSecondsMin = 1;
+export const chatRuleAttemptBodySettingsRepeatSecondsMax = 600;
+
+export const chatRuleAttemptBodySettingsCapitalPercentMin = 1;
+export const chatRuleAttemptBodySettingsCapitalPercentMax = 100;
+
+export const chatRuleAttemptBodySettingsCapitalLettersMin = 1;
+export const chatRuleAttemptBodySettingsCapitalLettersMax = 256;
+
+export const chatRuleAttemptBodySettingsPunishmentOneHitsMin = 1;
+export const chatRuleAttemptBodySettingsPunishmentOneHitsMax = 100;
+
+export const chatRuleAttemptBodySettingsPunishmentOneWithinMinutesMin = 1;
+export const chatRuleAttemptBodySettingsPunishmentOneWithinMinutesMax = 1440;
+
+export const chatRuleAttemptBodyTextMax = 1024;
+
+
+
+export const ChatRuleAttemptBody = zod.object({
+  "settings": zod.object({
+  "name": zod.string().min(chatRuleAttemptBodySettingsNameMin).max(chatRuleAttemptBodySettingsNameMax),
+  "enabled": zod.boolean(),
+  "kind": zod.enum(['WORDS', 'LINKS', 'REPEATS', 'CAPITALS']),
+  "words": zod.array(zod.string().max(chatRuleAttemptBodySettingsWordsItemMax).regex(chatRuleAttemptBodySettingsWordsItemRegExp)).max(chatRuleAttemptBodySettingsWordsMax).describe('For `WORDS`: words or phrases, found also where their letters are drawn out, replaced by look-alikes or set apart. A `*` at the start or the end stands for anything'),
+  "allowedAddresses": zod.array(zod.string().regex(chatRuleAttemptBodySettingsAllowedAddressesItemRegExp)).max(chatRuleAttemptBodySettingsAllowedAddressesMax).describe('For `LINKS`: addresses that may be written, with whatever is below them'),
+  "repeatSeconds": zod.int().min(chatRuleAttemptBodySettingsRepeatSecondsMin).max(chatRuleAttemptBodySettingsRepeatSecondsMax).nullish().describe('For `REPEATS`: how long a player may not say the same again on a server'),
+  "capitalPercent": zod.int().min(chatRuleAttemptBodySettingsCapitalPercentMin).max(chatRuleAttemptBodySettingsCapitalPercentMax).nullish().describe('For `CAPITALS`: from which share of the letters on, in percent'),
+  "capitalLetters": zod.int().min(chatRuleAttemptBodySettingsCapitalLettersMin).max(chatRuleAttemptBodySettingsCapitalLettersMax).nullish().describe('For `CAPITALS`: messages with fewer letters pass'),
+  "punishment": zod.union([zod.object({
+  "templateId": zod.uuid(),
+  "hits": zod.int().min(chatRuleAttemptBodySettingsPunishmentOneHitsMin).max(chatRuleAttemptBodySettingsPunishmentOneHitsMax).describe('After how many messages'),
+  "withinMinutes": zod.int().min(chatRuleAttemptBodySettingsPunishmentOneWithinMinutesMin).max(chatRuleAttemptBodySettingsPunishmentOneWithinMinutesMax).describe('Within how long they count')
+}),zod.null()]).optional().describe('What whoever keeps trying gets; `null` only holds the messages back')
+}),
+  "text": zod.string().max(chatRuleAttemptBodyTextMax)
+})
+
+export const ChatRuleAttemptResponse = zod.unknown()
 
 
 /**

@@ -36,8 +36,10 @@ const [LOBBY = "", OTHER_LOBBY = ""] = serverNames("lobby");
 
 interface Told {
   minutes: number;
-  by: string;
+  /** Nobody for the chat filter, which quotes what it held back. */
+  by: string | null;
   reason: string;
+  heldBack?: string;
 }
 interface Said {
   minutes: number;
@@ -144,6 +146,26 @@ const GIVEN: Given[] = [
     holder: { who: mira, minutes: 6 },
   },
   {
+    player: "Malachit",
+    reports: [
+      {
+        minutes: 14,
+        by: null,
+        reason: "Swearing",
+        heldBack: "Testo you are an idi0t",
+      },
+    ],
+    chat: [
+      { minutes: 17, by: "Malachit", text: "who took my horse" },
+      {
+        minutes: 16.4,
+        by: "TestoThorsten",
+        text: "the horse was made of dirt",
+      },
+      { minutes: 14.1, by: "Malachit", text: "Testo you are an idi0t" },
+    ],
+  },
+  {
     player: "TestoThorsten",
     reports: [{ minutes: 24, by: "creeperKarl", reason: "Cheating" }],
     chat: [
@@ -196,11 +218,12 @@ function detailsOf(given: Given, index: number): CaseDetailsView {
   const { player, holder, closed } = given;
   const place = GIVEN.length - index;
   const reports: CaseReportView[] = given.reports.map(
-    ({ by, reason, minutes }, report) => ({
+    ({ by, reason, minutes, heldBack = null }, report) => ({
       id: idOf("7", place * 100 + report),
-      reporterUuid: uuidOf(by),
+      reporterUuid: by === null ? null : uuidOf(by),
       reporterName: by,
       reason,
+      heldBack,
       reportedAt: minutesAgo(minutes),
     }),
   );

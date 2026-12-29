@@ -37,7 +37,7 @@ class ReportCommandTest {
     }
 
     private fun configure(vararg reasons: String) {
-        val settings = NetworkSettingsUpdated.newBuilder().addAllReportReasons(reasons.toList())
+        val settings = NetworkSettingsUpdated.newBuilder().addAllReportReasons(reasons.toList()).setKeepsChat(true)
         network.update(settings.setVersion(network.settings.version + 1).build())
     }
 

@@ -15,6 +15,7 @@ import io.ogwars.cloud.domain.moderation.CaseHolder
 import io.ogwars.cloud.domain.moderation.CaseOutcome
 import io.ogwars.cloud.domain.moderation.CaseReport
 import io.ogwars.cloud.domain.moderation.ChatLine
+import io.ogwars.cloud.domain.moderation.ChatRule
 import io.ogwars.cloud.domain.moderation.PlayerNote
 import io.ogwars.cloud.domain.network.NetworkSettings
 import io.ogwars.cloud.domain.npc.Npc
@@ -310,7 +311,25 @@ interface PunishmentTemplateStore {
         template: PunishmentTemplate,
     )
 
-    /** Punishments by it stay, with the network's text. */
+    /** Punishments by it stay, with the network's text; chat rules that used it only hold back from then on. */
+    fun delete(id: UUID)
+}
+
+interface ChatRuleStore {
+    /** By name. */
+    fun findAll(): List<Revisioned<ChatRule>>
+
+    fun find(id: UUID): Revisioned<ChatRule>?
+
+    /** Throws [NameTakenException] when there is another one of that name. */
+    fun create(rule: ChatRule)
+
+    /** Saves if it still has [expectedVersion]; throws [StaleUpdateException] otherwise, and [NameTakenException] as [create]. */
+    fun update(
+        expectedVersion: Long,
+        rule: ChatRule,
+    )
+
     fun delete(id: UUID)
 }
 
@@ -515,6 +534,9 @@ interface CaseStore {
     /** Those that somebody sent. */
     fun reportsBy(reporter: UUID): List<CaseReport>
 
+    /** Those with what the player tried to write when a chat rule punished them (D-0366). */
+    fun heldBackOf(playerUuid: UUID): List<CaseReport>
+
     /** Returns it as it is stored; throws [NoSuchElementException] without such a case. */
     fun addComment(comment: CaseComment): CaseComment
 
@@ -572,11 +594,14 @@ interface CaseStore {
 
 data class NewReport(
     val id: UUID,
-    val reporter: UUID,
+    /** Null when a chat rule punished for [heldBack]. */
+    val reporter: UUID?,
     val reason: String,
     val at: Instant,
     /** Where the reported player was. */
     val serverId: UUID? = null,
+    /** What they tried to write (D-0366). */
+    val heldBack: String? = null,
 )
 
 /** A report whose case still lacks what was written before it. */
@@ -588,7 +613,7 @@ data class ChatWanted(
     val playerName: String,
     /** Where they were then. */
     val serverId: UUID?,
-    /** Null once they were erased. */
+    /** Null once they were erased, and where a chat rule punished. */
     val reporterName: String?,
 )
 
@@ -666,7 +691,7 @@ data class Mention(
     val writtenAt: Instant,
 )
 
-enum class MentionPlace { PUNISHMENT, NOTE, CASE_COMMENT, CASE_FILE, CASE_CHAT }
+enum class MentionPlace { PUNISHMENT, NOTE, CASE_COMMENT, CASE_FILE, CASE_CHAT, HELD_BACK }
 
 interface ScalingLogStore {
     fun append(entry: ScalingLogEntry)

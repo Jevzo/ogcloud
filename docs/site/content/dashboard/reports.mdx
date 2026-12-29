@@ -24,7 +24,8 @@ about the same player only once while their case is open. To change these number
 
 ## Cases
 
-The first report about a player opens a case, and more of them join it until somebody closes it. **Cases** in the dashboard lists them.
+The first report about a player opens a case, and more of them join it until somebody closes it. The [chat
+filter](/dashboard/chat-rules/) opens one too when it punishes somebody. **Cases** in the dashboard lists them.
 One moderator at a time works on a case:
 
 1. **Take case.** Everybody else sees who has it.
@@ -100,8 +101,12 @@ OgCloud remembers what players write for 15 minutes, then forgets it. A report s
 - the chat of the server the reported player was on, and of those they wrote on,
 - the private messages between them and whoever reported. Nobody else's.
 
+Where a [chat rule](/dashboard/chat-rules/) punished, the case also keeps what it held back last, even if that was a private message to
+somebody else: without it nobody could tell whether the rule was right.
+
 It reads Minecraft's commands for private messages and the usual ones of plugins, such as `/msg`, `/pm` and `/r`, and also `/me` and
-`/teammsg`. What a muted player tries to write is not in it. While there are no reasons to report for, OgCloud reads no chat at all.
+`/teammsg`. What a muted player tries to write is not in it, but what the [chat filter](/dashboard/chat-rules/) held back is. While there are neither reasons to
+report for nor chat rules that punish, OgCloud keeps no chat at all.
 
 Cases stay until somebody deletes them, their pictures and videos too. Tell your players about it: [Data about people](/run/privacy/) lists what is stored.
 

@@ -11,8 +11,9 @@ interface LeaveGuardProps {
 }
 
 /**
- * Asks before leaving a page that would lose something. Closing the tab gets the browser's own question; the desktop
- * app's windows have none, so there this asks as well.
+ * Asks before leaving a page that would lose something. Another tab or filter of the same page loses nothing, since its
+ * forms stay. Closing the browser's tab gets its own question; the desktop app's windows have none, so there this asks
+ * as well.
  */
 export function LeaveGuard({
   when,
@@ -21,7 +22,8 @@ export function LeaveGuard({
   confirmLabel,
 }: LeaveGuardProps) {
   const blocker = useBlocker({
-    shouldBlockFn: when,
+    shouldBlockFn: ({ current, next }) =>
+      next.pathname !== current.pathname && when(),
     enableBeforeUnload: when,
     withResolver: true,
   });

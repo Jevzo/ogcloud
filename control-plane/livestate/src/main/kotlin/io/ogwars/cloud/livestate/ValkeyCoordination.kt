@@ -5,6 +5,7 @@ import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.problem.PlatformProblem
 import io.ogwars.cloud.domain.problem.StandingProblem
 import io.ogwars.cloud.domain.store.CrashFailureStore
+import io.ogwars.cloud.domain.store.HeldMessageCounter
 import io.ogwars.cloud.domain.store.LockManager
 import io.ogwars.cloud.domain.store.OneTimeKind
 import io.ogwars.cloud.domain.store.OneTimeStore
@@ -109,6 +110,33 @@ class ValkeyCrashFailureStore(
 
     private companion object {
         val PAUSED = "1".utf8()
+    }
+}
+
+class ValkeyHeldMessageCounter(
+    private val valkey: ValkeyConnection,
+) : HeldMessageCounter {
+    override fun count(
+        ruleId: UUID,
+        playerUuid: UUID,
+        messageId: UUID,
+        at: Instant,
+        window: Duration,
+    ): Int =
+        valkey
+            .evalLong(
+                LuaScripts.RECORD_IN_WINDOW,
+                listOf(ValkeyKeys.chatRuleHits(ruleId, playerUuid)),
+                at.toEpochMilli().toString().utf8(),
+                messageId.toString().utf8(),
+                window.millisArg(),
+            ).toInt()
+
+    override fun forget(
+        ruleId: UUID,
+        playerUuid: UUID,
+    ) {
+        valkey.sync().del(ValkeyKeys.chatRuleHits(ruleId, playerUuid))
     }
 }
 

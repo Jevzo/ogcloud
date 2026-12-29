@@ -321,6 +321,28 @@ class ValkeySessionAndCoordinationTest : ValkeyTest() {
     }
 
     @Test
+    fun `held messages count once each, by rule and player, within the time`() {
+        val counter = ValkeyHeldMessageCounter(valkey)
+        val (rule, player) = UUID(5, 1) to UUID(5, 2)
+        val window = Duration.ofMinutes(10)
+
+        fun count(
+            message: Long,
+            at: Instant = NOW,
+        ) = counter.count(rule, player, UUID(6, message), at, window)
+
+        count(1, NOW.minus(window).minusMillis(1)) shouldBe 1
+        count(2) shouldBe 1
+        count(3) shouldBe 2
+        count(3) shouldBe 2
+        counter.count(rule, UUID(5, 3), UUID(6, 4), NOW, window) shouldBe 1
+        valkey.sync().pttl(ValkeyKeys.chatRuleHits(rule, player)) shouldBeInRange 1L..window.toMillis()
+
+        counter.forget(rule, player)
+        count(5) shouldBe 1
+    }
+
+    @Test
     fun `player profiles expire, the other read models stay`() {
         val readModels = ValkeyReadModelStore(valkey)
         val ttl = { kind: ReadModelKind -> valkey.sync().ttl(ValkeyKeys.readModel(kind, "x")) }

@@ -8,6 +8,7 @@ import {
   useToast,
   Value,
 } from "@ogcloud/ui";
+import { type StandardSchemaV1, useStore } from "@tanstack/react-form";
 import {
   type QueryClient,
   type QueryKey,
@@ -17,7 +18,14 @@ import { Lock } from "lucide-react";
 import type { FormEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useFailureToast } from "./errors.ts";
-import type { Versioned } from "./form.tsx";
+import {
+  countChanges,
+  type SettingsFormOptions,
+  useAppForm,
+  useSettingsForm,
+  type Versioned,
+  type VersionedSettings,
+} from "./form.tsx";
 import { HttpStatus, statusOf } from "./http.ts";
 import { LeaveGuard } from "./leave-guard.tsx";
 import { MoreMenu } from "./more-menu.tsx";
@@ -116,7 +124,7 @@ function useSaveOutcome<D, V extends Versioned>(
 /** A detail page's save outcomes: it shows the API's answer at once, and what is read under `listPath` reads again. */
 export function useDetailSave<V extends Versioned>(
   queryKey: QueryKey,
-  listPath?: string,
+  listPath: string,
 ): SaveOutcome<V> {
   return useSaveOutcome<V, V>(
     queryKey,
@@ -125,10 +133,36 @@ export function useDetailSave<V extends Versioned>(
       // An answer still on its way was read before the save, and would bring the old values back.
       void client.cancelQueries({ queryKey }).then(() => {
         client.setQueryData(queryKey, saved);
-        if (listPath !== undefined) void invalidatePaths(client, [listPath]);
+        void invalidatePaths(client, [listPath]);
       });
     },
   );
+}
+
+const settingsField = <S,>(view: { settings: S }): S => view.settings;
+
+interface RecordFormOptions<V extends VersionedSettings<S>, S extends object>
+  extends Pick<SettingsFormOptions<V, S, { data: V }>, "view" | "schema"> {
+  /** Sends the request's body: the settings with the version they are based on. */
+  save: (body: VersionedSettings<S>, base: V) => Promise<{ data: V }>;
+  /** What the page reads the record under. */
+  queryKey: QueryKey;
+  /** What else shows it, which is read again after a save. */
+  listPath: string;
+}
+
+/** The in-place editor of a record's page: {@link useSettingsForm} with the outcomes of {@link useDetailSave}. */
+export function useRecordForm<
+  V extends VersionedSettings<S>,
+  S extends object,
+>({ save, queryKey, listPath, ...options }: RecordFormOptions<V, S>) {
+  const outcome = useDetailSave<V>(queryKey, listPath);
+  return useSettingsForm<V, S, { data: V }>({
+    ...options,
+    ...outcome,
+    settingsOf: settingsField,
+    save: (settings, base) => save({ settings, version: base.version }, base),
+  });
 }
 
 /** The save outcomes of a page that finds its subject in a list: the list reads again either way. */
@@ -153,24 +187,6 @@ const editorAside = "sticky top-18 flex min-w-0 flex-col gap-6";
 /** An editor or create page: its header over the form and side panel, at the full width (D-0235). */
 export function EditorPage({ children }: { children: ReactNode }) {
   return <div className="flex flex-col gap-6">{children}</div>;
-}
-
-/** The header of a record named by itself, with what deletes it in the ⋯ menu for those who may. */
-export function RecordHeader({
-  title,
-  remove,
-}: {
-  title: string;
-  remove: MenuItem | undefined;
-}) {
-  return (
-    <PageHeader
-      title={<Value>{title}</Value>}
-      actions={
-        remove === undefined ? undefined : <MoreMenu groups={[[remove]]} />
-      }
-    />
-  );
 }
 
 interface PageForm {
@@ -253,6 +269,79 @@ export function EditorForm({
       <div className={editorAside}>{aside}</div>
     </div>
   );
+}
+
+interface RecordEditorProps<T> extends Omit<EditorFormProps, "readOnlyNote"> {
+  title: string;
+  record: T;
+  /** What deletes the record, in the ⋯ menu for those who may. */
+  remove: { itemFor: (record: T) => MenuItem; dialog: ReactNode };
+}
+
+/** The page of a record that is edited in place: its header and its form with the side panel. */
+export function RecordEditor<T>({
+  title,
+  record,
+  remove,
+  ...form
+}: RecordEditorProps<T>) {
+  const menu = form.canWrite ? [[remove.itemFor(record)]] : undefined;
+  return (
+    <EditorPage>
+      <PageHeader
+        title={<Value>{title}</Value>}
+        actions={menu === undefined ? undefined : <MoreMenu groups={menu} />}
+      />
+      <EditorForm {...form} />
+      {remove.dialog}
+    </EditorPage>
+  );
+}
+
+interface CreateFormOptions<S extends object, A> {
+  /** What the page starts with. */
+  empty: S;
+  schema: StandardSchemaV1<{ settings: S }>;
+  create: (settings: S) => Promise<A>;
+  /** The list it goes into, which is read again. */
+  listPath: string;
+  /** The toast once it exists. */
+  done: string;
+  /** Leaves the page, which does not ask about what was just sent. */
+  onCreated: (answer: A) => void;
+}
+
+/** The form of a page that creates a record out of its settings. */
+export function useCreateForm<S extends object, A>({
+  empty,
+  schema,
+  create,
+  listPath,
+  done,
+  onCreated,
+}: CreateFormOptions<S, A>) {
+  const toast = useToast();
+  const failed = useFailureToast();
+  const client = useQueryClient();
+  const form = useAppForm({
+    defaultValues: { settings: empty },
+    validators: { onChange: schema },
+    // As in useSettingsForm: creating waits for a text check that is still running.
+    canSubmitWhenInvalid: true,
+    onSubmit: ({ value }) =>
+      create(value.settings)
+        .finally(() => invalidatePaths(client, [listPath]))
+        .then((answer) => {
+          toast({ message: done });
+          onCreated(answer);
+        }, failed),
+  });
+  const submitting = useStore(form.store, (state) => state.isSubmitting);
+  return {
+    form,
+    submitting,
+    filled: () => countChanges(empty, form.state.values.settings) > 0,
+  };
 }
 
 interface CreatePageProps {

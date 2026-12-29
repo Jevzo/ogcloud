@@ -38,9 +38,11 @@ import type {
   CaseListParams,
   CaseView,
   ChangePasswordRequest,
+  ChatRuleView,
   CloseCaseRequest,
   ConsoleCommandRequest,
   CreateCaseCommentRequest,
+  CreateChatRuleRequest,
   CreateGroupRequest,
   CreateOAuthClientRequest,
   CreatePermissionGroupRequest,
@@ -128,6 +130,9 @@ import type {
   TotpSetup,
   TransferAllRequest,
   TransferRequest,
+  TryChatRuleRequest,
+  TryChatRuleView,
+  UpdateChatRuleRequest,
   UpdateGroupRequest,
   UpdateModerationSettingsRequest,
   UpdateNetworkSettingsRequest,
@@ -1714,7 +1719,7 @@ export const getPunishmentTemplateDeleteUrl = (id: string,) => {
 }
 
 /**
- * What it was used for stays, with the text of its kind.
+ * What it was used for stays, with the text of its kind. Chat rules that punished by it only hold back.
  * @summary Delete a punishment template
  */
 export const usePunishmentTemplateDeleteHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<punishmentTemplateDeleteResponse> => {
@@ -1772,7 +1777,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PunishmentTemplateDeleteMutationVariables = {id: string}
 
     /**
- * What it was used for stays, with the text of its kind.
+ * What it was used for stays, with the text of its kind. Chat rules that punished by it only hold back.
  * @summary Delete a punishment template
  */
 export const usePunishmentTemplateDelete = <TError = unknown,
@@ -4249,6 +4254,313 @@ export const useTemplatePromote = <TError = unknown,
         TContext
       > => {
       return useMutation(useTemplatePromoteMutationOptions(options), queryClient);
+    }
+
+export type chatRuleGetResponse200 = {
+  data: ChatRuleView
+  status: 200
+}
+
+export type chatRuleGetResponseSuccess = (chatRuleGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleGetResponse = (chatRuleGetResponseSuccess)
+
+export const getChatRuleGetUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/chat-rules/${id}`
+}
+
+/**
+ * @summary Get a chat rule
+ */
+export const useChatRuleGetHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<chatRuleGetResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getChatRuleGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getChatRuleGetQueryKey = (id: string,) => {
+    const queryKey = [
+    `/api/v1/chat-rules/${id}`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, unknown>;
+    }
+
+
+export const useChatRuleGetQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError = unknown>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getChatRuleGetQueryKey(id);
+
+  const chatRuleGet =  useChatRuleGetHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>> = ({ signal }) => chatRuleGet(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError> }
+}
+
+export type ChatRuleGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>>
+export type ChatRuleGetQueryError = unknown
+
+
+/** @summary Get a chat rule */
+export function useChatRuleGet<TData = Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError = unknown>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError> }
+/** @summary Get a chat rule */
+export function useChatRuleGet<TData = Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError> }
+/** @summary Get a chat rule */
+export function useChatRuleGet<TData = Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError> }
+/** @summary Get a chat rule */
+export function useChatRuleGet<TData = Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError = unknown>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError> } {
+
+  const queryOptions = useChatRuleGetQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleGetHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type chatRuleUpdateResponse200 = {
+  data: ChatRuleView
+  status: 200
+}
+
+export type chatRuleUpdateResponseSuccess = (chatRuleUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleUpdateResponse = (chatRuleUpdateResponseSuccess)
+
+export const getChatRuleUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/chat-rules/${id}`
+}
+
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a chat rule
+ */
+export const useChatRuleUpdateHook = (): (id: string,
+    updateChatRuleRequest: UpdateChatRuleRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<chatRuleUpdateResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string,
+    updateChatRuleRequest: UpdateChatRuleRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getChatRuleUpdateUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateChatRuleRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getChatRuleUpdateMutationKey = () => ['chatRuleUpdate'] as const;
+
+export const useChatRuleUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleUpdateHook>>>, TError,ChatRuleUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleUpdateHook>>>, TError,ChatRuleUpdateMutationVariables, TContext> => {
+
+const mutationKey = getChatRuleUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const chatRuleUpdate =  useChatRuleUpdateHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useChatRuleUpdateHook>>>, ChatRuleUpdateMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  chatRuleUpdate(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChatRuleUpdateMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useChatRuleUpdateHook>>>>
+    export type ChatRuleUpdateMutationBody = UpdateChatRuleRequest
+    export type ChatRuleUpdateMutationError = unknown
+    export type ChatRuleUpdateMutationVariables = {id: string;data: UpdateChatRuleRequest}
+
+    /**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a chat rule
+ */
+export const useChatRuleUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleUpdateHook>>>, TError,ChatRuleUpdateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useChatRuleUpdateHook>>>,
+        TError,
+        ChatRuleUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(useChatRuleUpdateMutationOptions(options), queryClient);
+    }
+
+export type chatRuleDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type chatRuleDeleteResponseSuccess = (chatRuleDeleteResponse204) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleDeleteResponse = (chatRuleDeleteResponseSuccess)
+
+export const getChatRuleDeleteUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/chat-rules/${id}`
+}
+
+/**
+ * Its cases and punishments stay.
+ * @summary Delete a chat rule
+ */
+export const useChatRuleDeleteHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<chatRuleDeleteResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getChatRuleDeleteUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getChatRuleDeleteMutationKey = () => ['chatRuleDelete'] as const;
+
+export const useChatRuleDeleteMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleDeleteHook>>>, TError,ChatRuleDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleDeleteHook>>>, TError,ChatRuleDeleteMutationVariables, TContext> => {
+
+const mutationKey = getChatRuleDeleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const chatRuleDelete =  useChatRuleDeleteHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useChatRuleDeleteHook>>>, ChatRuleDeleteMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  chatRuleDelete(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChatRuleDeleteMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useChatRuleDeleteHook>>>>
+
+    export type ChatRuleDeleteMutationError = unknown
+    export type ChatRuleDeleteMutationVariables = {id: string}
+
+    /**
+ * Its cases and punishments stay.
+ * @summary Delete a chat rule
+ */
+export const useChatRuleDelete = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleDeleteHook>>>, TError,ChatRuleDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useChatRuleDeleteHook>>>,
+        TError,
+        ChatRuleDeleteMutationVariables,
+        TContext
+      > => {
+      return useMutation(useChatRuleDeleteMutationOptions(options), queryClient);
     }
 
 export type userListResponse200 = {
@@ -9367,6 +9679,320 @@ export const useCommandRun = <TError = unknown,
         TContext
       > => {
       return useMutation(useCommandRunMutationOptions(options), queryClient);
+    }
+
+export type chatRuleListResponse200 = {
+  data: ChatRuleView[]
+  status: 200
+}
+
+export type chatRuleListResponseSuccess = (chatRuleListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleListResponse = (chatRuleListResponseSuccess)
+
+export const getChatRuleListUrl = () => {
+
+
+
+
+  return `/api/v1/chat-rules`
+}
+
+/**
+ * What servers hold back of what players write.
+ * @summary List the chat rules
+ */
+export const useChatRuleListHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<chatRuleListResponse> => {
+
+      const customFetcher = useApiRequest();
+      return ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getChatRuleListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getChatRuleListQueryKey = () => {
+    const queryKey = [
+    `/api/v1/chat-rules`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, unknown>;
+    }
+
+
+export const useChatRuleListQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getChatRuleListQueryKey();
+
+  const chatRuleList =  useChatRuleListHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>> = ({ signal }) => chatRuleList({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError> }
+}
+
+export type ChatRuleListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>>
+export type ChatRuleListQueryError = unknown
+
+
+/**
+ * What servers hold back of what players write.
+ * @summary List the chat rules
+ */
+export function useChatRuleList<TData = Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError> }
+/**
+ * What servers hold back of what players write.
+ * @summary List the chat rules
+ */
+export function useChatRuleList<TData = Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError> }
+/**
+ * What servers hold back of what players write.
+ * @summary List the chat rules
+ */
+export function useChatRuleList<TData = Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError> }
+/**
+ * What servers hold back of what players write.
+ * @summary List the chat rules
+ */
+export function useChatRuleList<TData = Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError> } {
+
+  const queryOptions = useChatRuleListQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useChatRuleListHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type chatRuleCreateResponse201 = {
+  data: ChatRuleView
+  status: 201
+}
+
+export type chatRuleCreateResponseSuccess = (chatRuleCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleCreateResponse = (chatRuleCreateResponseSuccess)
+
+export const getChatRuleCreateUrl = () => {
+
+
+
+
+  return `/api/v1/chat-rules`
+}
+
+/**
+ * @summary Create a chat rule
+ */
+export const useChatRuleCreateHook = (): (createChatRuleRequest: CreateChatRuleRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<chatRuleCreateResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (createChatRuleRequest: CreateChatRuleRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getChatRuleCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createChatRuleRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getChatRuleCreateMutationKey = () => ['chatRuleCreate'] as const;
+
+export const useChatRuleCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleCreateHook>>>, TError,ChatRuleCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleCreateHook>>>, TError,ChatRuleCreateMutationVariables, TContext> => {
+
+const mutationKey = getChatRuleCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const chatRuleCreate =  useChatRuleCreateHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useChatRuleCreateHook>>>, ChatRuleCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  chatRuleCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChatRuleCreateMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useChatRuleCreateHook>>>>
+    export type ChatRuleCreateMutationBody = CreateChatRuleRequest
+    export type ChatRuleCreateMutationError = unknown
+    export type ChatRuleCreateMutationVariables = {data: CreateChatRuleRequest}
+
+    /** @summary Create a chat rule */
+export const useChatRuleCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleCreateHook>>>, TError,ChatRuleCreateMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useChatRuleCreateHook>>>,
+        TError,
+        ChatRuleCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(useChatRuleCreateMutationOptions(options), queryClient);
+    }
+
+export type chatRuleAttemptResponse200 = {
+  data: TryChatRuleView
+  status: 200
+}
+
+export type chatRuleAttemptResponseSuccess = (chatRuleAttemptResponse200) & {
+  headers: Headers;
+};
+;
+
+export type chatRuleAttemptResponse = (chatRuleAttemptResponseSuccess)
+
+export const getChatRuleAttemptUrl = () => {
+
+
+
+
+  return `/api/v1/chat-rules/try`
+}
+
+/**
+ * The rule need not be saved, and its name and punishment do not matter.
+ * @summary Try a message on a chat rule
+ */
+export const useChatRuleAttemptHook = (): (tryChatRuleRequest: TryChatRuleRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<chatRuleAttemptResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (tryChatRuleRequest: TryChatRuleRequest, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getChatRuleAttemptUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(tryChatRuleRequest)
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getChatRuleAttemptMutationKey = () => ['chatRuleAttempt'] as const;
+
+export const useChatRuleAttemptMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleAttemptHook>>>, TError,ChatRuleAttemptMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleAttemptHook>>>, TError,ChatRuleAttemptMutationVariables, TContext> => {
+
+const mutationKey = getChatRuleAttemptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const chatRuleAttempt =  useChatRuleAttemptHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useChatRuleAttemptHook>>>, ChatRuleAttemptMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  chatRuleAttempt(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChatRuleAttemptMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useChatRuleAttemptHook>>>>
+    export type ChatRuleAttemptMutationBody = TryChatRuleRequest
+    export type ChatRuleAttemptMutationError = unknown
+    export type ChatRuleAttemptMutationVariables = {data: TryChatRuleRequest}
+
+    /**
+ * The rule need not be saved, and its name and punishment do not matter.
+ * @summary Try a message on a chat rule
+ */
+export const useChatRuleAttempt = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useChatRuleAttemptHook>>>, TError,ChatRuleAttemptMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useChatRuleAttemptHook>>>,
+        TError,
+        ChatRuleAttemptMutationVariables,
+        TContext
+      > => {
+      return useMutation(useChatRuleAttemptMutationOptions(options), queryClient);
     }
 
 export type caseTakeResponse200 = {

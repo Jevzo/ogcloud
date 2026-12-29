@@ -1,5 +1,6 @@
 package io.ogwars.cloud.node.core.query
 
+import io.ogwars.cloud.contracts.node.v1.ChatRule
 import io.ogwars.cloud.contracts.node.v1.FindPlayerRequest
 import io.ogwars.cloud.contracts.node.v1.FindPlayerResponse
 import io.ogwars.cloud.contracts.node.v1.GatewayServiceGrpc.GatewayServiceFutureStub
@@ -11,6 +12,7 @@ import io.ogwars.cloud.contracts.node.v1.GetServerRequest
 import io.ogwars.cloud.contracts.node.v1.GroupInfo
 import io.ogwars.cloud.contracts.node.v1.ListCasesRequest
 import io.ogwars.cloud.contracts.node.v1.ListCasesResponse
+import io.ogwars.cloud.contracts.node.v1.ListChatRulesRequest
 import io.ogwars.cloud.contracts.node.v1.ListGroupsRequest
 import io.ogwars.cloud.contracts.node.v1.ListNpcsRequest
 import io.ogwars.cloud.contracts.node.v1.ListPermissionGroupsRequest
@@ -63,6 +65,9 @@ interface NodeQueries {
     fun npcs(groupId: String): CompletableFuture<List<Npc>>
 
     fun portals(groupId: String): CompletableFuture<List<Portal>>
+
+    /** Backends only: what nobody may write (D-0366). */
+    fun chatRules(): CompletableFuture<List<ChatRule>>
 
     /** Proxies only, as the next one: what moderators may punish with. */
     fun punishmentTemplates(): CompletableFuture<List<PunishmentTemplate>>
@@ -136,6 +141,9 @@ class GrpcNodeQueries(
 
     override fun portals(groupId: String) =
         call { listPortals(ListPortalsRequest.newBuilder().setGroupId(groupId).build()) }.thenApply { it.portalsList }
+
+    override fun chatRules() =
+        call { listChatRules(ListChatRulesRequest.getDefaultInstance()) }.thenApply { it.rulesList }
 
     override fun punishmentTemplates() =
         call {

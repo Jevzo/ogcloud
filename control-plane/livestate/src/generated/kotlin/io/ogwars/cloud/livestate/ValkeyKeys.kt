@@ -61,6 +61,8 @@ object ValkeyKeys {
     fun privateChat(first: String, second: String) = "chat:private:${first.lowercase()}:${second.lowercase()}"
     /** Whom a player wrote with in private, by when they last did, for answers that name nobody. */
     fun chatPartners(name: String) = "chat:partners:${name.lowercase()}"
+    /** What a chat rule held back of a player, by when; it expires with the time the rule counts in (D-0366). */
+    fun chatRuleHits(ruleId: UUID, playerUuid: UUID) = "chat:hits:${ruleId}:${playerUuid}"
     /** Somebody at the dashboard, by user id or by the account they play with, whose cases stay theirs (D-0363). */
     fun userSeen(id: UUID) = "user:seen:${id}"
     /** One load sample a minute by time, kept 24 hours for the dashboard's charts (D-0213). */

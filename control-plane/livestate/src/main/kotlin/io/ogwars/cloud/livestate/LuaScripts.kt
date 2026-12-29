@@ -87,7 +87,7 @@ internal object LuaScripts {
         redis.call('ZADD', KEYS[1], ARGV[1], ARGV[2])
         redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', tonumber(ARGV[1]) - tonumber(ARGV[3]))
         redis.call('PEXPIRE', KEYS[1], ARGV[3])
-        return 1
+        return redis.call('ZCARD', KEYS[1])
     """
 
     /**

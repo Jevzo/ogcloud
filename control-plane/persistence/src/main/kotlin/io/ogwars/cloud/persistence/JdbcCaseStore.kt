@@ -43,8 +43,8 @@ class JdbcCaseStore(
             jdbc
                 .sql(
                     """
-                    insert into case_reports (id, case_id, reporter_uuid, reason, reported_at, server_id)
-                    values (:id, :case, :reporter, :reason, :at, :server)
+                    insert into case_reports (id, case_id, reporter_uuid, reason, reported_at, server_id, held_back)
+                    values (:id, :case, :reporter, :reason, :at, :server, :heldBack)
                     on conflict (case_id, reporter_uuid, reason) do nothing
                     """.trimIndent(),
                 ).param("id", report.id)
@@ -53,6 +53,7 @@ class JdbcCaseStore(
                 .param("reason", report.reason)
                 .param("at", report.at.toTimestamp())
                 .param("server", report.serverId)
+                .param("heldBack", report.heldBack)
                 .update()
         if (added == 0) throw AlreadyReportedException("You reported ${case.playerName} for this already")
         return stored(case.id)
@@ -213,6 +214,9 @@ class JdbcCaseStore(
 
     override fun reportsBy(reporter: UUID): List<CaseReport> = reports("r.reporter_uuid = ?", reporter)
 
+    override fun heldBackOf(playerUuid: UUID): List<CaseReport> =
+        reports("r.held_back is not null and r.case_id in (select id from cases where player_uuid = ?)", playerUuid)
+
     private fun reports(
         condition: String,
         value: UUID,
@@ -234,6 +238,7 @@ class JdbcCaseStore(
                     rs.getString("reason"),
                     rs.instant("reported_at"),
                     rs.instantOrNull("chat_added_at") != null,
+                    rs.getString("held_back"),
                 )
             }.list()
 

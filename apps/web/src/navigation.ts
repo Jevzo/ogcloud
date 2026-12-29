@@ -54,6 +54,17 @@ export type NavPath =
   | "/clients"
   | "/privacy";
 
+/** Where the chat rules are listed, which have a tab instead of a page of their own. */
+export const CHAT_RULE_LIST = {
+  to: "/moderation",
+  search: { section: "rules" },
+} as const;
+const CHAT_RULE_PAGES = "/moderation/rules/";
+
+/** Where the way back from a page leads that was not reached from its list, such as over a link. */
+export const listSearchOf = (pathname: string) =>
+  pathname.startsWith(CHAT_RULE_PAGES) ? CHAT_RULE_LIST.search : {};
+
 /** The Activity page's tabs; a link can open the page on one. */
 export const ACTIVITY_SECTIONS = [
   "audit",

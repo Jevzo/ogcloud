@@ -8,7 +8,13 @@ import {
 import { caseCommentBodyTextMax } from "@ogcloud/api-client/zod";
 import { Badge, Button, Card, Loading, PageHeader, Value } from "@ogcloud/ui";
 import { Link, useParams } from "@tanstack/react-router";
-import { CircleCheck, CircleDashed, Flag, Gavel } from "lucide-react";
+import {
+  CircleCheck,
+  CircleDashed,
+  Flag,
+  Gavel,
+  MessageSquareOff,
+} from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RECORD_LINK } from "../../columns.tsx";
@@ -191,18 +197,24 @@ function Reports({ reports }: Pick<CaseDetailsView, "reports">) {
       empty={t("cases.reports.none")}
       all={null}
     >
-      {reports.toReversed().map(({ id, reason, reporterName, reportedAt }) => (
-        <EventItem
-          key={id}
-          icon={Flag}
-          tint="bg-warning-soft text-warning"
-          title={reason}
-          detail={t("cases.reports.by", {
-            name: reporterName ?? t("punishments.erased"),
-          })}
-          at={reportedAt}
-        />
-      ))}
+      {reports
+        .toReversed()
+        .map(({ id, reason, reporterName, reportedAt, heldBack }) => (
+          <EventItem
+            key={id}
+            icon={heldBack == null ? Flag : MessageSquareOff}
+            tint="bg-warning-soft text-warning"
+            title={reason}
+            detail={
+              heldBack == null
+                ? t("cases.reports.by", {
+                    name: reporterName ?? t("punishments.erased"),
+                  })
+                : t("cases.reports.heldBack", { text: heldBack })
+            }
+            at={reportedAt}
+          />
+        ))}
     </EventsCard>
   );
 }

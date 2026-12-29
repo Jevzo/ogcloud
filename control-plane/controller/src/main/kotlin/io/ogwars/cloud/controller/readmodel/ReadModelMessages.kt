@@ -5,6 +5,7 @@ import io.ogwars.cloud.contracts.events.v1.NetworkSettingsUpdated
 import io.ogwars.cloud.contracts.events.v1.PunishmentSettings
 import io.ogwars.cloud.contracts.events.v1.ServerListTexts
 import io.ogwars.cloud.contracts.node.v1.GroupInfo
+import io.ogwars.cloud.contracts.node.v1.ListChatRulesResponse
 import io.ogwars.cloud.contracts.node.v1.ListGroupsResponse
 import io.ogwars.cloud.contracts.node.v1.ListNpcsResponse
 import io.ogwars.cloud.contracts.node.v1.ListPermissionGroupsResponse
@@ -14,6 +15,7 @@ import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.contracts.toTimestamp
 import io.ogwars.cloud.domain.group.Group
+import io.ogwars.cloud.domain.moderation.ChatRule
 import io.ogwars.cloud.domain.network.NetworkSettings
 import io.ogwars.cloud.domain.npc.Npc
 import io.ogwars.cloud.domain.player.Player
@@ -47,6 +49,7 @@ object ReadModelMessages {
 
     fun networkSettings(
         settings: Revisioned<NetworkSettings>,
+        rulePunishes: Boolean,
         invalid: InvalidText,
     ): NetworkSettingsUpdated {
         val s = settings.value
@@ -66,6 +69,7 @@ object ReadModelMessages {
             .setServerList(serverList(s, invalid))
             .setPunishments(punishmentSettings(s))
             .addAllReportReasons(s.moderation.reportReasons)
+            .setKeepsChat(rulePunishes || s.moderation.reportReasons.isNotEmpty())
             .build()
     }
 
@@ -183,4 +187,7 @@ object ReadModelMessages {
 
     fun portals(portals: List<Portal>): ListPortalsResponse =
         ListPortalsResponse.newBuilder().addAllPortals(portals.map(Portal::toProto)).build()
+
+    fun chatRules(rules: List<ChatRule>): ListChatRulesResponse =
+        ListChatRulesResponse.newBuilder().addAllRules(rules.map(ChatRule::toProto)).build()
 }

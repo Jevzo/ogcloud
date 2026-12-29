@@ -13,13 +13,8 @@ import { useTranslation } from "react-i18next";
 import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
 import { DetailRow, Details } from "../../details.tsx";
-import {
-  EditorForm,
-  EditorPage,
-  RecordHeader,
-  useDetailSave,
-} from "../../editing.tsx";
-import { settingsSchema, useViewSettingsForm } from "../../form.tsx";
+import { RecordEditor, useRecordForm } from "../../editing.tsx";
+import { settingsSchema } from "../../form.tsx";
 import { IdentityCard } from "../../identity-card.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderPortal } from "../../placeholders.ts";
@@ -54,72 +49,65 @@ function PortalEditor({ view }: { view: PortalView }) {
   const canWrite = useCan("portals:write");
   const groupIds = useBackendGroupIds();
   const update = usePortalUpdate();
-  const outcome = useDetailSave<PortalView>(
-    getPortalGetQueryKey(view.id),
-    getPortalListQueryKey()[0],
-  );
   const remove = useDeletePortal(useLeaveDeleted("/portals"));
-  const { form, ...edits } = useViewSettingsForm({
+  const { form, ...edits } = useRecordForm({
     view,
     schema: SettingsForm,
     save: (data, { id }) => update.mutateAsync({ id, data }),
-    ...outcome,
+    queryKey: getPortalGetQueryKey(view.id),
+    listPath: getPortalListQueryKey()[0],
   });
   const { name } = view.settings;
 
   return (
-    <EditorPage>
-      <RecordHeader
-        title={name}
-        remove={canWrite ? remove.itemFor(view) : undefined}
-      />
-      <EditorForm
-        {...edits}
-        form={form}
-        canWrite={canWrite}
-        aside={
-          <>
-            <ShapeCard view={view} />
-            <IdentityCard label={t("portals.detail.id")} id={view.id} />
-          </>
-        }
-      >
-        <Card title={t("portals.form.title")}>
-          <div className="flex flex-col gap-3">
-            <form.AppField name="settings.name">
+    <RecordEditor
+      title={name}
+      record={view}
+      remove={remove}
+      {...edits}
+      form={form}
+      canWrite={canWrite}
+      aside={
+        <>
+          <ShapeCard view={view} />
+          <IdentityCard label={t("portals.detail.id")} id={view.id} />
+        </>
+      }
+    >
+      <Card title={t("portals.form.title")}>
+        <div className="flex flex-col gap-3">
+          <form.AppField name="settings.name">
+            {(field) => (
+              <field.TextField
+                mono
+                label={t("portals.form.name")}
+                hint={t("portals.form.nameHint")}
+              />
+            )}
+          </form.AppField>
+          <div className="grid grid-cols-2 gap-4">
+            <form.AppField name="settings.targetGroupId">
               {(field) => (
-                <field.TextField
-                  mono
-                  label={t("portals.form.name")}
-                  hint={t("portals.form.nameHint")}
+                <field.SelectField
+                  label={t("portals.form.target")}
+                  hint={t("portals.form.targetHint")}
+                  options={groupIds.map((id) => ({ value: id, label: id }))}
                 />
               )}
             </form.AppField>
-            <div className="grid grid-cols-2 gap-4">
-              <form.AppField name="settings.targetGroupId">
-                {(field) => (
-                  <field.SelectField
-                    label={t("portals.form.target")}
-                    hint={t("portals.form.targetHint")}
-                    options={groupIds.map((id) => ({ value: id, label: id }))}
-                  />
-                )}
-              </form.AppField>
-              <form.Field name="settings.routingStrategy">
-                {(field) => (
-                  <StrategySelect
-                    value={field.state.value}
-                    onValueChange={field.handleChange}
-                  />
-                )}
-              </form.Field>
-            </div>
+            <form.Field name="settings.routingStrategy">
+              {(field) => (
+                <StrategySelect
+                  value={field.state.value}
+                  onValueChange={field.handleChange}
+                />
+              )}
+            </form.Field>
           </div>
-        </Card>
-        {canWrite ? <InGameCard name={name} /> : null}
-      </EditorForm>
-      {remove.dialog}
-    </EditorPage>
+        </div>
+      </Card>
+      {canWrite ? <InGameCard name={name} /> : null}
+    </RecordEditor>
   );
 }
 

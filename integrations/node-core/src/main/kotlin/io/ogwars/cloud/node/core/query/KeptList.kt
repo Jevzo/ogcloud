@@ -21,6 +21,12 @@ class KeptList<T>(
         return last
     }
 
+    /** Loads it again if that failed the last time, for a list that must not be missing for long. */
+    @Synchronized
+    fun retry() {
+        if (last.isCompletedExceptionally) refresh()
+    }
+
     /** A failure is logged, and the next change or Welcome loads it. */
     fun refresh() {
         reload().whenComplete { _, error -> if (error != null) log.log(WARNING, "Could not load $what", error) }

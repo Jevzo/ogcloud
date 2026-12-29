@@ -177,17 +177,20 @@ function NumberField({ label, hint, suffix, scale = 1 }: NumberFieldProps) {
 function withCurrent<O extends { value: string }>(
   options: readonly O[],
   value: string | undefined,
+  label = value,
 ): readonly (O | { value: string; label: string })[] {
-  return !value || options.some((option) => option.value === value)
+  return !value || !label || options.some((option) => option.value === value)
     ? options
-    : [...options, { value, label: value }];
+    : [...options, { value, label }];
 }
 
 interface SelectFieldProps {
   label: string;
-  hint?: string;
+  hint?: string | undefined;
   options: readonly SelectOption<string>[];
   placeholder?: string;
+  /** What stands for a value that is not among the options, where that is an id nobody can read. */
+  unlisted?: string;
   disabled?: boolean;
 }
 
@@ -196,6 +199,7 @@ function SelectField({
   hint,
   options,
   placeholder,
+  unlisted,
   disabled = false,
 }: SelectFieldProps) {
   const field = useFieldContext<string>();
@@ -204,7 +208,7 @@ function SelectField({
       {(control) => (
         <Select
           {...control}
-          options={withCurrent(options, field.state.value)}
+          options={withCurrent(options, field.state.value, unlisted)}
           placeholder={placeholder}
           disabled={disabled}
           value={field.state.value === "" ? undefined : field.state.value}
@@ -341,6 +345,14 @@ export function settingsSchema<S>(
   return contractSchema(body.pick({ settings: true }));
 }
 
+/** Validators of a text that has to be there: spaces alone are none, though the contract's shortest length takes them. */
+export function filledIn(t: TFunction<"web">) {
+  return {
+    onChange: ({ value }: { value: string }) =>
+      value.trim() === "" ? t("forms.required") : undefined,
+  };
+}
+
 export const { useAppForm, withFieldGroup } = createFormHook({
   fieldContext,
   formContext,
@@ -355,8 +367,37 @@ export const { useAppForm, withFieldGroup } = createFormHook({
   formComponents: {},
 });
 
+/** An empty number is no null, which JSON makes of both. */
+const written = (entry: unknown) =>
+  JSON.stringify(entry, (_, value) =>
+    Number.isNaN(value) ? String(value) : value,
+  );
+
+/** Entries of a list have no names: one that was replaced counts once, wherever it stands, and so does another order. */
+function countEntries(
+  before: readonly unknown[],
+  after: readonly unknown[],
+): number {
+  const gone = before.map(written);
+  const now = after.map(written);
+  const left = new Map<string, number>();
+  for (const entry of gone) left.set(entry, (left.get(entry) ?? 0) + 1);
+  const kept = now.filter((entry) => {
+    const count = left.get(entry) ?? 0;
+    left.set(entry, count - 1);
+    return count > 0;
+  }).length;
+  const changed = Math.max(gone.length, now.length) - kept;
+  return changed > 0 || gone.every((entry, at) => entry === now[at])
+    ? changed
+    : 1;
+}
+
 /** How many leaf values differ between two form states, for the save bar's count (D-0210). */
 export function countChanges(before: unknown, after: unknown): number {
+  if (Array.isArray(before) && Array.isArray(after)) {
+    return countEntries(before, after);
+  }
   if (
     typeof before === "object" &&
     before !== null &&
@@ -428,7 +469,7 @@ export interface Versioned {
   version: number;
 }
 
-interface SettingsFormOptions<
+export interface SettingsFormOptions<
   V extends Versioned,
   S extends object,
   A extends { data: V },
@@ -513,31 +554,9 @@ export function useSettingsForm<
   return { form, changes, saving };
 }
 
-const settingsField = <S,>(view: { settings: S }): S => view.settings;
-
-interface VersionedSettings<S> extends Versioned {
+/** A view that holds its settings as `settings`, as groups, NPCs and the network do. */
+export interface VersionedSettings<S> extends Versioned {
   settings: S;
-}
-
-/**
- * {@link useSettingsForm} for a view that holds its settings as `settings`, as groups, NPCs and the network do; `save`
- * gets the request's body, the settings with the version they are based on.
- */
-export function useViewSettingsForm<
-  V extends VersionedSettings<S>,
-  S extends object,
-  A extends { data: V },
->({
-  save,
-  ...options
-}: Omit<SettingsFormOptions<V, S, A>, "settingsOf" | "save"> & {
-  save: (body: VersionedSettings<S>, base: V) => Promise<A>;
-}) {
-  return useSettingsForm<V, S, A>({
-    ...options,
-    settingsOf: settingsField,
-    save: (settings, base) => save({ settings, version: base.version }, base),
-  });
 }
 
 /**

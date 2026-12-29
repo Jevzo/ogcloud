@@ -37,12 +37,6 @@ class MuteGuard(
 
     private fun isForTalking(command: String): Boolean {
         val typed = TypedCommand(command)
-        val ownersList = network.settings.punishments.mutedCommandsList
-        return typed.name in EVERYWHERE || typed.name in ownersList || typed.typed in ownersList
-    }
-
-    private companion object {
-        /** What Minecraft itself has for talking, 1.8 included. */
-        val EVERYWHERE = setOf("msg", "tell", "w", "me", "teammsg", "tm")
+        return typed.isMinecrafts || typed.isListedIn(network)
     }
 }

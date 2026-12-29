@@ -51,6 +51,10 @@ func TestEveryCallNeedsAPodToken(t *testing.T) {
 			_, err := h.client.ListPortals(ctx, &nodev1.ListPortalsRequest{GroupId: "x"})
 			return err
 		},
+		"ListChatRules": func(ctx context.Context) error {
+			_, err := h.client.ListChatRules(ctx, &nodev1.ListChatRulesRequest{})
+			return err
+		},
 		"ListPunishmentTemplates": func(ctx context.Context) error {
 			_, err := h.client.ListPunishmentTemplates(ctx, &nodev1.ListPunishmentTemplatesRequest{})
 			return err

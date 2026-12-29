@@ -1903,6 +1903,406 @@ func (x *PortalPatch) GetTarget() *PortalTarget {
 	return nil
 }
 
+type ListChatRulesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListChatRulesRequest) Reset() {
+	*x = ListChatRulesRequest{}
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChatRulesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChatRulesRequest) ProtoMessage() {}
+
+func (x *ListChatRulesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChatRulesRequest.ProtoReflect.Descriptor instead.
+func (*ListChatRulesRequest) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{27}
+}
+
+// Also the chat-rule-list read model: the rules that are on (D-0366).
+type ListChatRulesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Rules         []*ChatRule            `protobuf:"bytes,1,rep,name=rules,proto3" json:"rules,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListChatRulesResponse) Reset() {
+	*x = ListChatRulesResponse{}
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChatRulesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChatRulesResponse) ProtoMessage() {}
+
+func (x *ListChatRulesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChatRulesResponse.ProtoReflect.Descriptor instead.
+func (*ListChatRulesResponse) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ListChatRulesResponse) GetRules() []*ChatRule {
+	if x != nil {
+		return x.Rules
+	}
+	return nil
+}
+
+// What nobody may write; backends hold back what matches.
+type ChatRule struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	RuleId string                 `protobuf:"bytes,1,opt,name=rule_id,json=ruleId,proto3" json:"rule_id,omitempty"`
+	// The gateway wants to hear of what it held back.
+	Punishes bool `protobuf:"varint,2,opt,name=punishes,proto3" json:"punishes,omitempty"`
+	// Types that are valid to be assigned to Check:
+	//
+	//	*ChatRule_Words
+	//	*ChatRule_Links
+	//	*ChatRule_Repeats
+	//	*ChatRule_Capitals
+	Check         isChatRule_Check `protobuf_oneof:"check"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChatRule) Reset() {
+	*x = ChatRule{}
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChatRule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChatRule) ProtoMessage() {}
+
+func (x *ChatRule) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChatRule.ProtoReflect.Descriptor instead.
+func (*ChatRule) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *ChatRule) GetRuleId() string {
+	if x != nil {
+		return x.RuleId
+	}
+	return ""
+}
+
+func (x *ChatRule) GetPunishes() bool {
+	if x != nil {
+		return x.Punishes
+	}
+	return false
+}
+
+func (x *ChatRule) GetCheck() isChatRule_Check {
+	if x != nil {
+		return x.Check
+	}
+	return nil
+}
+
+func (x *ChatRule) GetWords() *WordCheck {
+	if x != nil {
+		if x, ok := x.Check.(*ChatRule_Words); ok {
+			return x.Words
+		}
+	}
+	return nil
+}
+
+func (x *ChatRule) GetLinks() *LinkCheck {
+	if x != nil {
+		if x, ok := x.Check.(*ChatRule_Links); ok {
+			return x.Links
+		}
+	}
+	return nil
+}
+
+func (x *ChatRule) GetRepeats() *RepeatCheck {
+	if x != nil {
+		if x, ok := x.Check.(*ChatRule_Repeats); ok {
+			return x.Repeats
+		}
+	}
+	return nil
+}
+
+func (x *ChatRule) GetCapitals() *CapitalsCheck {
+	if x != nil {
+		if x, ok := x.Check.(*ChatRule_Capitals); ok {
+			return x.Capitals
+		}
+	}
+	return nil
+}
+
+type isChatRule_Check interface {
+	isChatRule_Check()
+}
+
+type ChatRule_Words struct {
+	Words *WordCheck `protobuf:"bytes,3,opt,name=words,proto3,oneof"`
+}
+
+type ChatRule_Links struct {
+	Links *LinkCheck `protobuf:"bytes,4,opt,name=links,proto3,oneof"`
+}
+
+type ChatRule_Repeats struct {
+	Repeats *RepeatCheck `protobuf:"bytes,5,opt,name=repeats,proto3,oneof"`
+}
+
+type ChatRule_Capitals struct {
+	Capitals *CapitalsCheck `protobuf:"bytes,6,opt,name=capitals,proto3,oneof"`
+}
+
+func (*ChatRule_Words) isChatRule_Check() {}
+
+func (*ChatRule_Links) isChatRule_Check() {}
+
+func (*ChatRule_Repeats) isChatRule_Check() {}
+
+func (*ChatRule_Capitals) isChatRule_Check() {}
+
+type WordCheck struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Words         []string               `protobuf:"bytes,1,rep,name=words,proto3" json:"words,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WordCheck) Reset() {
+	*x = WordCheck{}
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WordCheck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WordCheck) ProtoMessage() {}
+
+func (x *WordCheck) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WordCheck.ProtoReflect.Descriptor instead.
+func (*WordCheck) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *WordCheck) GetWords() []string {
+	if x != nil {
+		return x.Words
+	}
+	return nil
+}
+
+type LinkCheck struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Addresses that may be written, with whatever is below them.
+	Allowed       []string `protobuf:"bytes,1,rep,name=allowed,proto3" json:"allowed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LinkCheck) Reset() {
+	*x = LinkCheck{}
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LinkCheck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LinkCheck) ProtoMessage() {}
+
+func (x *LinkCheck) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LinkCheck.ProtoReflect.Descriptor instead.
+func (*LinkCheck) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *LinkCheck) GetAllowed() []string {
+	if x != nil {
+		return x.Allowed
+	}
+	return nil
+}
+
+type RepeatCheck struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// For how long nobody may say the same again.
+	Seconds       uint32 `protobuf:"varint,1,opt,name=seconds,proto3" json:"seconds,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RepeatCheck) Reset() {
+	*x = RepeatCheck{}
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RepeatCheck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RepeatCheck) ProtoMessage() {}
+
+func (x *RepeatCheck) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RepeatCheck.ProtoReflect.Descriptor instead.
+func (*RepeatCheck) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *RepeatCheck) GetSeconds() uint32 {
+	if x != nil {
+		return x.Seconds
+	}
+	return 0
+}
+
+type CapitalsCheck struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Percent uint32                 `protobuf:"varint,1,opt,name=percent,proto3" json:"percent,omitempty"`
+	// Messages with fewer letters pass.
+	Letters       uint32 `protobuf:"varint,2,opt,name=letters,proto3" json:"letters,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CapitalsCheck) Reset() {
+	*x = CapitalsCheck{}
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CapitalsCheck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CapitalsCheck) ProtoMessage() {}
+
+func (x *CapitalsCheck) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CapitalsCheck.ProtoReflect.Descriptor instead.
+func (*CapitalsCheck) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *CapitalsCheck) GetPercent() uint32 {
+	if x != nil {
+		return x.Percent
+	}
+	return 0
+}
+
+func (x *CapitalsCheck) GetLetters() uint32 {
+	if x != nil {
+		return x.Letters
+	}
+	return 0
+}
+
 type ListGroupsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1911,7 +2311,7 @@ type ListGroupsRequest struct {
 
 func (x *ListGroupsRequest) Reset() {
 	*x = ListGroupsRequest{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[27]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1923,7 +2323,7 @@ func (x *ListGroupsRequest) String() string {
 func (*ListGroupsRequest) ProtoMessage() {}
 
 func (x *ListGroupsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[27]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1936,7 +2336,7 @@ func (x *ListGroupsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGroupsRequest.ProtoReflect.Descriptor instead.
 func (*ListGroupsRequest) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{27}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{34}
 }
 
 // Also the group-list read model, which the controller keeps current (D-0132).
@@ -1949,7 +2349,7 @@ type ListGroupsResponse struct {
 
 func (x *ListGroupsResponse) Reset() {
 	*x = ListGroupsResponse{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[28]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1961,7 +2361,7 @@ func (x *ListGroupsResponse) String() string {
 func (*ListGroupsResponse) ProtoMessage() {}
 
 func (x *ListGroupsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[28]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1974,7 +2374,7 @@ func (x *ListGroupsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGroupsResponse.ProtoReflect.Descriptor instead.
 func (*ListGroupsResponse) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{28}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListGroupsResponse) GetGroups() []*GroupInfo {
@@ -2000,7 +2400,7 @@ type GroupInfo struct {
 
 func (x *GroupInfo) Reset() {
 	*x = GroupInfo{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[29]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2012,7 +2412,7 @@ func (x *GroupInfo) String() string {
 func (*GroupInfo) ProtoMessage() {}
 
 func (x *GroupInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[29]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2025,7 +2425,7 @@ func (x *GroupInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GroupInfo.ProtoReflect.Descriptor instead.
 func (*GroupInfo) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{29}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *GroupInfo) GetGroupId() string {
@@ -2085,7 +2485,7 @@ type ListPermissionGroupsRequest struct {
 
 func (x *ListPermissionGroupsRequest) Reset() {
 	*x = ListPermissionGroupsRequest{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[30]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2097,7 +2497,7 @@ func (x *ListPermissionGroupsRequest) String() string {
 func (*ListPermissionGroupsRequest) ProtoMessage() {}
 
 func (x *ListPermissionGroupsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[30]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2110,7 +2510,7 @@ func (x *ListPermissionGroupsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPermissionGroupsRequest.ProtoReflect.Descriptor instead.
 func (*ListPermissionGroupsRequest) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{30}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{37}
 }
 
 // Also the permission-group-list read model, which the controller keeps current (D-0132).
@@ -2123,7 +2523,7 @@ type ListPermissionGroupsResponse struct {
 
 func (x *ListPermissionGroupsResponse) Reset() {
 	*x = ListPermissionGroupsResponse{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[31]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2135,7 +2535,7 @@ func (x *ListPermissionGroupsResponse) String() string {
 func (*ListPermissionGroupsResponse) ProtoMessage() {}
 
 func (x *ListPermissionGroupsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[31]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2148,7 +2548,7 @@ func (x *ListPermissionGroupsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPermissionGroupsResponse.ProtoReflect.Descriptor instead.
 func (*ListPermissionGroupsResponse) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{31}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ListPermissionGroupsResponse) GetPermissionGroups() []*PermissionGroup {
@@ -2168,7 +2568,7 @@ type ListPlayersRequest struct {
 
 func (x *ListPlayersRequest) Reset() {
 	*x = ListPlayersRequest{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[32]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2180,7 +2580,7 @@ func (x *ListPlayersRequest) String() string {
 func (*ListPlayersRequest) ProtoMessage() {}
 
 func (x *ListPlayersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[32]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2193,7 +2593,7 @@ func (x *ListPlayersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPlayersRequest.ProtoReflect.Descriptor instead.
 func (*ListPlayersRequest) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{32}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListPlayersRequest) GetServerId() string {
@@ -2212,7 +2612,7 @@ type ListPlayersResponse struct {
 
 func (x *ListPlayersResponse) Reset() {
 	*x = ListPlayersResponse{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[33]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2224,7 +2624,7 @@ func (x *ListPlayersResponse) String() string {
 func (*ListPlayersResponse) ProtoMessage() {}
 
 func (x *ListPlayersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[33]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2237,7 +2637,7 @@ func (x *ListPlayersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPlayersResponse.ProtoReflect.Descriptor instead.
 func (*ListPlayersResponse) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{33}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListPlayersResponse) GetPlayers() []*PlayerLocation {
@@ -2255,7 +2655,7 @@ type ListPunishmentTemplatesRequest struct {
 
 func (x *ListPunishmentTemplatesRequest) Reset() {
 	*x = ListPunishmentTemplatesRequest{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[34]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2267,7 +2667,7 @@ func (x *ListPunishmentTemplatesRequest) String() string {
 func (*ListPunishmentTemplatesRequest) ProtoMessage() {}
 
 func (x *ListPunishmentTemplatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[34]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2280,7 +2680,7 @@ func (x *ListPunishmentTemplatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPunishmentTemplatesRequest.ProtoReflect.Descriptor instead.
 func (*ListPunishmentTemplatesRequest) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{34}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{41}
 }
 
 // Also the punishment-template-list read model, which the controller keeps current (D-0364).
@@ -2293,7 +2693,7 @@ type ListPunishmentTemplatesResponse struct {
 
 func (x *ListPunishmentTemplatesResponse) Reset() {
 	*x = ListPunishmentTemplatesResponse{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[35]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2305,7 +2705,7 @@ func (x *ListPunishmentTemplatesResponse) String() string {
 func (*ListPunishmentTemplatesResponse) ProtoMessage() {}
 
 func (x *ListPunishmentTemplatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[35]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2318,7 +2718,7 @@ func (x *ListPunishmentTemplatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPunishmentTemplatesResponse.ProtoReflect.Descriptor instead.
 func (*ListPunishmentTemplatesResponse) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{35}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ListPunishmentTemplatesResponse) GetTemplates() []*PunishmentTemplate {
@@ -2342,7 +2742,7 @@ type PunishmentTemplate struct {
 
 func (x *PunishmentTemplate) Reset() {
 	*x = PunishmentTemplate{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[36]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2354,7 +2754,7 @@ func (x *PunishmentTemplate) String() string {
 func (*PunishmentTemplate) ProtoMessage() {}
 
 func (x *PunishmentTemplate) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[36]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2367,7 +2767,7 @@ func (x *PunishmentTemplate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PunishmentTemplate.ProtoReflect.Descriptor instead.
 func (*PunishmentTemplate) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{36}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *PunishmentTemplate) GetTemplateId() string {
@@ -2408,7 +2808,7 @@ type PunishmentStep struct {
 
 func (x *PunishmentStep) Reset() {
 	*x = PunishmentStep{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[37]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2420,7 +2820,7 @@ func (x *PunishmentStep) String() string {
 func (*PunishmentStep) ProtoMessage() {}
 
 func (x *PunishmentStep) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[37]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2433,7 +2833,7 @@ func (x *PunishmentStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PunishmentStep.ProtoReflect.Descriptor instead.
 func (*PunishmentStep) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{37}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *PunishmentStep) GetDuration() *durationpb.Duration {
@@ -2455,7 +2855,7 @@ type GetPunishmentsRequest struct {
 
 func (x *GetPunishmentsRequest) Reset() {
 	*x = GetPunishmentsRequest{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[38]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2467,7 +2867,7 @@ func (x *GetPunishmentsRequest) String() string {
 func (*GetPunishmentsRequest) ProtoMessage() {}
 
 func (x *GetPunishmentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[38]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2480,7 +2880,7 @@ func (x *GetPunishmentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPunishmentsRequest.ProtoReflect.Descriptor instead.
 func (*GetPunishmentsRequest) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{38}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *GetPunishmentsRequest) GetPlayerName() string {
@@ -2513,7 +2913,7 @@ type GetPunishmentsResponse struct {
 
 func (x *GetPunishmentsResponse) Reset() {
 	*x = GetPunishmentsResponse{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[39]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2525,7 +2925,7 @@ func (x *GetPunishmentsResponse) String() string {
 func (*GetPunishmentsResponse) ProtoMessage() {}
 
 func (x *GetPunishmentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[39]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2538,7 +2938,7 @@ func (x *GetPunishmentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPunishmentsResponse.ProtoReflect.Descriptor instead.
 func (*GetPunishmentsResponse) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{39}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *GetPunishmentsResponse) GetPlayerName() string {
@@ -2588,7 +2988,7 @@ type SecondAccount struct {
 
 func (x *SecondAccount) Reset() {
 	*x = SecondAccount{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[40]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2600,7 +3000,7 @@ func (x *SecondAccount) String() string {
 func (*SecondAccount) ProtoMessage() {}
 
 func (x *SecondAccount) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[40]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2613,7 +3013,7 @@ func (x *SecondAccount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecondAccount.ProtoReflect.Descriptor instead.
 func (*SecondAccount) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{40}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *SecondAccount) GetPlayerName() string {
@@ -2650,7 +3050,7 @@ type PlayerNote struct {
 
 func (x *PlayerNote) Reset() {
 	*x = PlayerNote{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[41]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2662,7 +3062,7 @@ func (x *PlayerNote) String() string {
 func (*PlayerNote) ProtoMessage() {}
 
 func (x *PlayerNote) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[41]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2675,7 +3075,7 @@ func (x *PlayerNote) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlayerNote.ProtoReflect.Descriptor instead.
 func (*PlayerNote) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{41}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *PlayerNote) GetText() string {
@@ -2709,7 +3109,7 @@ type ListCasesRequest struct {
 
 func (x *ListCasesRequest) Reset() {
 	*x = ListCasesRequest{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[42]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2721,7 +3121,7 @@ func (x *ListCasesRequest) String() string {
 func (*ListCasesRequest) ProtoMessage() {}
 
 func (x *ListCasesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[42]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2734,7 +3134,7 @@ func (x *ListCasesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCasesRequest.ProtoReflect.Descriptor instead.
 func (*ListCasesRequest) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{42}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ListCasesRequest) GetActingPlayerUuid() string {
@@ -2756,7 +3156,7 @@ type ListCasesResponse struct {
 
 func (x *ListCasesResponse) Reset() {
 	*x = ListCasesResponse{}
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[43]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2768,7 +3168,7 @@ func (x *ListCasesResponse) String() string {
 func (*ListCasesResponse) ProtoMessage() {}
 
 func (x *ListCasesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_query_proto_msgTypes[43]
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2781,7 +3181,7 @@ func (x *ListCasesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCasesResponse.ProtoReflect.Descriptor instead.
 func (*ListCasesResponse) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{43}
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ListCasesResponse) GetCases() []*v1.CaseInfo {
@@ -2959,7 +3359,27 @@ const file_ogcloud_node_v1_query_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x122\n" +
 	"\x05place\x18\x03 \x01(\v2\x1c.ogcloud.node.v1.PortalPlaceR\x05place\x125\n" +
 	"\x06target\x18\x04 \x01(\v2\x1d.ogcloud.node.v1.PortalTargetR\x06targetB\a\n" +
-	"\x05_name\"\x13\n" +
+	"\x05_name\"\x16\n" +
+	"\x14ListChatRulesRequest\"H\n" +
+	"\x15ListChatRulesResponse\x12/\n" +
+	"\x05rules\x18\x01 \x03(\v2\x19.ogcloud.node.v1.ChatRuleR\x05rules\"\xa8\x02\n" +
+	"\bChatRule\x12\x17\n" +
+	"\arule_id\x18\x01 \x01(\tR\x06ruleId\x12\x1a\n" +
+	"\bpunishes\x18\x02 \x01(\bR\bpunishes\x122\n" +
+	"\x05words\x18\x03 \x01(\v2\x1a.ogcloud.node.v1.WordCheckH\x00R\x05words\x122\n" +
+	"\x05links\x18\x04 \x01(\v2\x1a.ogcloud.node.v1.LinkCheckH\x00R\x05links\x128\n" +
+	"\arepeats\x18\x05 \x01(\v2\x1c.ogcloud.node.v1.RepeatCheckH\x00R\arepeats\x12<\n" +
+	"\bcapitals\x18\x06 \x01(\v2\x1e.ogcloud.node.v1.CapitalsCheckH\x00R\bcapitalsB\a\n" +
+	"\x05check\"!\n" +
+	"\tWordCheck\x12\x14\n" +
+	"\x05words\x18\x01 \x03(\tR\x05words\"%\n" +
+	"\tLinkCheck\x12\x18\n" +
+	"\aallowed\x18\x01 \x03(\tR\aallowed\"'\n" +
+	"\vRepeatCheck\x12\x18\n" +
+	"\aseconds\x18\x01 \x01(\rR\aseconds\"C\n" +
+	"\rCapitalsCheck\x12\x18\n" +
+	"\apercent\x18\x01 \x01(\rR\apercent\x12\x18\n" +
+	"\aletters\x18\x02 \x01(\rR\aletters\"\x13\n" +
 	"\x11ListGroupsRequest\"H\n" +
 	"\x12ListGroupsResponse\x122\n" +
 	"\x06groups\x18\x01 \x03(\v2\x1a.ogcloud.node.v1.GroupInfoR\x06groups\"\x96\x02\n" +
@@ -3041,7 +3461,7 @@ func file_ogcloud_node_v1_query_proto_rawDescGZIP() []byte {
 }
 
 var file_ogcloud_node_v1_query_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_ogcloud_node_v1_query_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
+var file_ogcloud_node_v1_query_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
 var file_ogcloud_node_v1_query_proto_goTypes = []any{
 	(PortalKind)(0),                         // 0: ogcloud.node.v1.PortalKind
 	(*ServerInfo)(nil),                      // 1: ogcloud.node.v1.ServerInfo
@@ -3071,44 +3491,51 @@ var file_ogcloud_node_v1_query_proto_goTypes = []any{
 	(*PortalPlace)(nil),                     // 25: ogcloud.node.v1.PortalPlace
 	(*PortalTarget)(nil),                    // 26: ogcloud.node.v1.PortalTarget
 	(*PortalPatch)(nil),                     // 27: ogcloud.node.v1.PortalPatch
-	(*ListGroupsRequest)(nil),               // 28: ogcloud.node.v1.ListGroupsRequest
-	(*ListGroupsResponse)(nil),              // 29: ogcloud.node.v1.ListGroupsResponse
-	(*GroupInfo)(nil),                       // 30: ogcloud.node.v1.GroupInfo
-	(*ListPermissionGroupsRequest)(nil),     // 31: ogcloud.node.v1.ListPermissionGroupsRequest
-	(*ListPermissionGroupsResponse)(nil),    // 32: ogcloud.node.v1.ListPermissionGroupsResponse
-	(*ListPlayersRequest)(nil),              // 33: ogcloud.node.v1.ListPlayersRequest
-	(*ListPlayersResponse)(nil),             // 34: ogcloud.node.v1.ListPlayersResponse
-	(*ListPunishmentTemplatesRequest)(nil),  // 35: ogcloud.node.v1.ListPunishmentTemplatesRequest
-	(*ListPunishmentTemplatesResponse)(nil), // 36: ogcloud.node.v1.ListPunishmentTemplatesResponse
-	(*PunishmentTemplate)(nil),              // 37: ogcloud.node.v1.PunishmentTemplate
-	(*PunishmentStep)(nil),                  // 38: ogcloud.node.v1.PunishmentStep
-	(*GetPunishmentsRequest)(nil),           // 39: ogcloud.node.v1.GetPunishmentsRequest
-	(*GetPunishmentsResponse)(nil),          // 40: ogcloud.node.v1.GetPunishmentsResponse
-	(*SecondAccount)(nil),                   // 41: ogcloud.node.v1.SecondAccount
-	(*PlayerNote)(nil),                      // 42: ogcloud.node.v1.PlayerNote
-	(*ListCasesRequest)(nil),                // 43: ogcloud.node.v1.ListCasesRequest
-	(*ListCasesResponse)(nil),               // 44: ogcloud.node.v1.ListCasesResponse
-	(v1.GroupType)(0),                       // 45: ogcloud.events.v1.GroupType
-	(v1.ServerState)(0),                     // 46: ogcloud.events.v1.ServerState
-	(v1.GameState)(0),                       // 47: ogcloud.events.v1.GameState
-	(*timestamppb.Timestamp)(nil),           // 48: google.protobuf.Timestamp
-	(*v1.Punishment)(nil),                   // 49: ogcloud.events.v1.Punishment
-	(v1.RoutingStrategy)(0),                 // 50: ogcloud.events.v1.RoutingStrategy
-	(v1.PunishmentKind)(0),                  // 51: ogcloud.events.v1.PunishmentKind
-	(*durationpb.Duration)(nil),             // 52: google.protobuf.Duration
-	(*v1.CaseInfo)(nil),                     // 53: ogcloud.events.v1.CaseInfo
+	(*ListChatRulesRequest)(nil),            // 28: ogcloud.node.v1.ListChatRulesRequest
+	(*ListChatRulesResponse)(nil),           // 29: ogcloud.node.v1.ListChatRulesResponse
+	(*ChatRule)(nil),                        // 30: ogcloud.node.v1.ChatRule
+	(*WordCheck)(nil),                       // 31: ogcloud.node.v1.WordCheck
+	(*LinkCheck)(nil),                       // 32: ogcloud.node.v1.LinkCheck
+	(*RepeatCheck)(nil),                     // 33: ogcloud.node.v1.RepeatCheck
+	(*CapitalsCheck)(nil),                   // 34: ogcloud.node.v1.CapitalsCheck
+	(*ListGroupsRequest)(nil),               // 35: ogcloud.node.v1.ListGroupsRequest
+	(*ListGroupsResponse)(nil),              // 36: ogcloud.node.v1.ListGroupsResponse
+	(*GroupInfo)(nil),                       // 37: ogcloud.node.v1.GroupInfo
+	(*ListPermissionGroupsRequest)(nil),     // 38: ogcloud.node.v1.ListPermissionGroupsRequest
+	(*ListPermissionGroupsResponse)(nil),    // 39: ogcloud.node.v1.ListPermissionGroupsResponse
+	(*ListPlayersRequest)(nil),              // 40: ogcloud.node.v1.ListPlayersRequest
+	(*ListPlayersResponse)(nil),             // 41: ogcloud.node.v1.ListPlayersResponse
+	(*ListPunishmentTemplatesRequest)(nil),  // 42: ogcloud.node.v1.ListPunishmentTemplatesRequest
+	(*ListPunishmentTemplatesResponse)(nil), // 43: ogcloud.node.v1.ListPunishmentTemplatesResponse
+	(*PunishmentTemplate)(nil),              // 44: ogcloud.node.v1.PunishmentTemplate
+	(*PunishmentStep)(nil),                  // 45: ogcloud.node.v1.PunishmentStep
+	(*GetPunishmentsRequest)(nil),           // 46: ogcloud.node.v1.GetPunishmentsRequest
+	(*GetPunishmentsResponse)(nil),          // 47: ogcloud.node.v1.GetPunishmentsResponse
+	(*SecondAccount)(nil),                   // 48: ogcloud.node.v1.SecondAccount
+	(*PlayerNote)(nil),                      // 49: ogcloud.node.v1.PlayerNote
+	(*ListCasesRequest)(nil),                // 50: ogcloud.node.v1.ListCasesRequest
+	(*ListCasesResponse)(nil),               // 51: ogcloud.node.v1.ListCasesResponse
+	(v1.GroupType)(0),                       // 52: ogcloud.events.v1.GroupType
+	(v1.ServerState)(0),                     // 53: ogcloud.events.v1.ServerState
+	(v1.GameState)(0),                       // 54: ogcloud.events.v1.GameState
+	(*timestamppb.Timestamp)(nil),           // 55: google.protobuf.Timestamp
+	(*v1.Punishment)(nil),                   // 56: ogcloud.events.v1.Punishment
+	(v1.RoutingStrategy)(0),                 // 57: ogcloud.events.v1.RoutingStrategy
+	(v1.PunishmentKind)(0),                  // 58: ogcloud.events.v1.PunishmentKind
+	(*durationpb.Duration)(nil),             // 59: google.protobuf.Duration
+	(*v1.CaseInfo)(nil),                     // 60: ogcloud.events.v1.CaseInfo
 }
 var file_ogcloud_node_v1_query_proto_depIdxs = []int32{
-	45, // 0: ogcloud.node.v1.ServerInfo.group_type:type_name -> ogcloud.events.v1.GroupType
-	46, // 1: ogcloud.node.v1.ServerInfo.state:type_name -> ogcloud.events.v1.ServerState
-	47, // 2: ogcloud.node.v1.ServerInfo.game_state:type_name -> ogcloud.events.v1.GameState
+	52, // 0: ogcloud.node.v1.ServerInfo.group_type:type_name -> ogcloud.events.v1.GroupType
+	53, // 1: ogcloud.node.v1.ServerInfo.state:type_name -> ogcloud.events.v1.ServerState
+	54, // 2: ogcloud.node.v1.ServerInfo.game_state:type_name -> ogcloud.events.v1.GameState
 	1,  // 3: ogcloud.node.v1.GetServerResponse.server:type_name -> ogcloud.node.v1.ServerInfo
 	1,  // 4: ogcloud.node.v1.ListServersResponse.servers:type_name -> ogcloud.node.v1.ServerInfo
 	8,  // 5: ogcloud.node.v1.FindPlayerResponse.location:type_name -> ogcloud.node.v1.PlayerLocation
 	11, // 6: ogcloud.node.v1.GetPlayerProfileResponse.profile:type_name -> ogcloud.node.v1.PlayerProfile
-	48, // 7: ogcloud.node.v1.PlayerProfile.rank_expires_at:type_name -> google.protobuf.Timestamp
-	49, // 8: ogcloud.node.v1.PlayerProfile.mute:type_name -> ogcloud.events.v1.Punishment
-	49, // 9: ogcloud.node.v1.PlayerProfile.ban:type_name -> ogcloud.events.v1.Punishment
+	55, // 7: ogcloud.node.v1.PlayerProfile.rank_expires_at:type_name -> google.protobuf.Timestamp
+	56, // 8: ogcloud.node.v1.PlayerProfile.mute:type_name -> ogcloud.events.v1.Punishment
+	56, // 9: ogcloud.node.v1.PlayerProfile.ban:type_name -> ogcloud.events.v1.Punishment
 	14, // 10: ogcloud.node.v1.GetPermissionGroupResponse.permission_group:type_name -> ogcloud.node.v1.PermissionGroup
 	17, // 11: ogcloud.node.v1.ListNpcsResponse.npcs:type_name -> ogcloud.node.v1.Npc
 	19, // 12: ogcloud.node.v1.Npc.location:type_name -> ogcloud.node.v1.Location
@@ -3118,35 +3545,40 @@ var file_ogcloud_node_v1_query_proto_depIdxs = []int32{
 	20, // 16: ogcloud.node.v1.NpcPatch.left_click:type_name -> ogcloud.node.v1.NpcAction
 	20, // 17: ogcloud.node.v1.NpcPatch.right_click:type_name -> ogcloud.node.v1.NpcAction
 	21, // 18: ogcloud.node.v1.NpcAction.transfer:type_name -> ogcloud.node.v1.NpcTransfer
-	50, // 19: ogcloud.node.v1.NpcTransfer.routing_strategy:type_name -> ogcloud.events.v1.RoutingStrategy
+	57, // 19: ogcloud.node.v1.NpcTransfer.routing_strategy:type_name -> ogcloud.events.v1.RoutingStrategy
 	24, // 20: ogcloud.node.v1.ListPortalsResponse.portals:type_name -> ogcloud.node.v1.Portal
 	25, // 21: ogcloud.node.v1.Portal.place:type_name -> ogcloud.node.v1.PortalPlace
 	26, // 22: ogcloud.node.v1.Portal.target:type_name -> ogcloud.node.v1.PortalTarget
 	0,  // 23: ogcloud.node.v1.PortalPlace.kind:type_name -> ogcloud.node.v1.PortalKind
-	50, // 24: ogcloud.node.v1.PortalTarget.routing_strategy:type_name -> ogcloud.events.v1.RoutingStrategy
+	57, // 24: ogcloud.node.v1.PortalTarget.routing_strategy:type_name -> ogcloud.events.v1.RoutingStrategy
 	25, // 25: ogcloud.node.v1.PortalPatch.place:type_name -> ogcloud.node.v1.PortalPlace
 	26, // 26: ogcloud.node.v1.PortalPatch.target:type_name -> ogcloud.node.v1.PortalTarget
-	30, // 27: ogcloud.node.v1.ListGroupsResponse.groups:type_name -> ogcloud.node.v1.GroupInfo
-	45, // 28: ogcloud.node.v1.GroupInfo.group_type:type_name -> ogcloud.events.v1.GroupType
-	14, // 29: ogcloud.node.v1.ListPermissionGroupsResponse.permission_groups:type_name -> ogcloud.node.v1.PermissionGroup
-	8,  // 30: ogcloud.node.v1.ListPlayersResponse.players:type_name -> ogcloud.node.v1.PlayerLocation
-	37, // 31: ogcloud.node.v1.ListPunishmentTemplatesResponse.templates:type_name -> ogcloud.node.v1.PunishmentTemplate
-	51, // 32: ogcloud.node.v1.PunishmentTemplate.kind:type_name -> ogcloud.events.v1.PunishmentKind
-	38, // 33: ogcloud.node.v1.PunishmentTemplate.steps:type_name -> ogcloud.node.v1.PunishmentStep
-	52, // 34: ogcloud.node.v1.PunishmentStep.duration:type_name -> google.protobuf.Duration
-	49, // 35: ogcloud.node.v1.GetPunishmentsResponse.punishments:type_name -> ogcloud.events.v1.Punishment
-	42, // 36: ogcloud.node.v1.GetPunishmentsResponse.notes:type_name -> ogcloud.node.v1.PlayerNote
-	53, // 37: ogcloud.node.v1.GetPunishmentsResponse.cases:type_name -> ogcloud.events.v1.CaseInfo
-	41, // 38: ogcloud.node.v1.GetPunishmentsResponse.second_accounts:type_name -> ogcloud.node.v1.SecondAccount
-	48, // 39: ogcloud.node.v1.SecondAccount.joined_at:type_name -> google.protobuf.Timestamp
-	49, // 40: ogcloud.node.v1.SecondAccount.ban:type_name -> ogcloud.events.v1.Punishment
-	48, // 41: ogcloud.node.v1.PlayerNote.written_at:type_name -> google.protobuf.Timestamp
-	53, // 42: ogcloud.node.v1.ListCasesResponse.cases:type_name -> ogcloud.events.v1.CaseInfo
-	43, // [43:43] is the sub-list for method output_type
-	43, // [43:43] is the sub-list for method input_type
-	43, // [43:43] is the sub-list for extension type_name
-	43, // [43:43] is the sub-list for extension extendee
-	0,  // [0:43] is the sub-list for field type_name
+	30, // 27: ogcloud.node.v1.ListChatRulesResponse.rules:type_name -> ogcloud.node.v1.ChatRule
+	31, // 28: ogcloud.node.v1.ChatRule.words:type_name -> ogcloud.node.v1.WordCheck
+	32, // 29: ogcloud.node.v1.ChatRule.links:type_name -> ogcloud.node.v1.LinkCheck
+	33, // 30: ogcloud.node.v1.ChatRule.repeats:type_name -> ogcloud.node.v1.RepeatCheck
+	34, // 31: ogcloud.node.v1.ChatRule.capitals:type_name -> ogcloud.node.v1.CapitalsCheck
+	37, // 32: ogcloud.node.v1.ListGroupsResponse.groups:type_name -> ogcloud.node.v1.GroupInfo
+	52, // 33: ogcloud.node.v1.GroupInfo.group_type:type_name -> ogcloud.events.v1.GroupType
+	14, // 34: ogcloud.node.v1.ListPermissionGroupsResponse.permission_groups:type_name -> ogcloud.node.v1.PermissionGroup
+	8,  // 35: ogcloud.node.v1.ListPlayersResponse.players:type_name -> ogcloud.node.v1.PlayerLocation
+	44, // 36: ogcloud.node.v1.ListPunishmentTemplatesResponse.templates:type_name -> ogcloud.node.v1.PunishmentTemplate
+	58, // 37: ogcloud.node.v1.PunishmentTemplate.kind:type_name -> ogcloud.events.v1.PunishmentKind
+	45, // 38: ogcloud.node.v1.PunishmentTemplate.steps:type_name -> ogcloud.node.v1.PunishmentStep
+	59, // 39: ogcloud.node.v1.PunishmentStep.duration:type_name -> google.protobuf.Duration
+	56, // 40: ogcloud.node.v1.GetPunishmentsResponse.punishments:type_name -> ogcloud.events.v1.Punishment
+	49, // 41: ogcloud.node.v1.GetPunishmentsResponse.notes:type_name -> ogcloud.node.v1.PlayerNote
+	60, // 42: ogcloud.node.v1.GetPunishmentsResponse.cases:type_name -> ogcloud.events.v1.CaseInfo
+	48, // 43: ogcloud.node.v1.GetPunishmentsResponse.second_accounts:type_name -> ogcloud.node.v1.SecondAccount
+	55, // 44: ogcloud.node.v1.SecondAccount.joined_at:type_name -> google.protobuf.Timestamp
+	56, // 45: ogcloud.node.v1.SecondAccount.ban:type_name -> ogcloud.events.v1.Punishment
+	55, // 46: ogcloud.node.v1.PlayerNote.written_at:type_name -> google.protobuf.Timestamp
+	60, // 47: ogcloud.node.v1.ListCasesResponse.cases:type_name -> ogcloud.events.v1.CaseInfo
+	48, // [48:48] is the sub-list for method output_type
+	48, // [48:48] is the sub-list for method input_type
+	48, // [48:48] is the sub-list for extension type_name
+	48, // [48:48] is the sub-list for extension extendee
+	0,  // [0:48] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_node_v1_query_proto_init() }
@@ -3163,13 +3595,19 @@ func file_ogcloud_node_v1_query_proto_init() {
 		(*NpcAction_Transfer)(nil),
 	}
 	file_ogcloud_node_v1_query_proto_msgTypes[26].OneofWrappers = []any{}
+	file_ogcloud_node_v1_query_proto_msgTypes[29].OneofWrappers = []any{
+		(*ChatRule_Words)(nil),
+		(*ChatRule_Links)(nil),
+		(*ChatRule_Repeats)(nil),
+		(*ChatRule_Capitals)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ogcloud_node_v1_query_proto_rawDesc), len(file_ogcloud_node_v1_query_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   44,
+			NumMessages:   51,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

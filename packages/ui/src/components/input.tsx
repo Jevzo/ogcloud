@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useId } from "react";
 import { cn } from "../lib/cn.ts";
 
 /** The outline and focus every text control shares, invalid ones in the danger colour. */
@@ -17,6 +17,11 @@ export function Input({
   className,
   ...props
 }: InputProps) {
+  const suffixId = useId();
+  const describedBy = [
+    suffix === undefined ? undefined : suffixId,
+    props["aria-describedby"],
+  ].filter((id) => id !== undefined);
   return (
     <span
       data-skeleton=""
@@ -28,13 +33,19 @@ export function Input({
     >
       <input
         {...props}
+        aria-describedby={
+          describedBy.length === 0 ? undefined : describedBy.join(" ")
+        }
         className={cn(
           "h-full min-w-0 flex-1 bg-transparent px-2.5 outline-none placeholder:text-text-3 disabled:text-text-disabled",
           mono ? "font-mono text-mono" : "text-body",
         )}
       />
       {suffix === undefined ? null : (
-        <span className="grid h-full place-items-center border-border border-l px-2.5 text-small text-text-3">
+        <span
+          id={suffixId}
+          className="grid h-full place-items-center border-border border-l px-2.5 text-small text-text-3"
+        >
           {suffix}
         </span>
       )}
