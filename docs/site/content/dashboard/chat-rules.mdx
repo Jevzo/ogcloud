@@ -1,0 +1,75 @@
+---
+title: Chat filter
+description: Hold back words, links, repetitions and shouting before anybody reads them, and punish whoever keeps trying.
+---
+
+import dark from "../../../images/dashboard-chat-rule-dark.png";
+import light from "../../../images/dashboard-chat-rule-light.png";
+
+A chat rule says what nobody may write. A message it finds never reaches anybody, and whoever wrote it reads why. A new network has
+none: **Moderation settings › Chat rules** is where you make them. Your servers follow within seconds.
+
+<Picture
+  light={light}
+  dark={dark}
+  alt="The page of a chat rule: a list of words, a mute by the template for insults after 3 messages in 10 minutes, and beside it a field to try a message."
+  width={1280}
+  height={800}
+  framed
+/>
+
+## What a rule can look for
+
+| | It holds back |
+| --- | --- |
+| **Words** | Any of up to 500 words and phrases |
+| **Links** | Web and server addresses, but those you allow and whatever is below them |
+| **Repetitions** | The same message again within a time you set, up to 10 minutes. Short ones such as `gg` never count, and neither does the same private message to somebody else |
+| **Capitals** | Messages with more capitals than you allow, from a number of letters on |
+
+### Words
+
+A word is found as a word of its own, so `ass` leaves `class` alone. It is also found where somebody
+
+- draws letters out: `noooob`,
+- replaces them: `n00b`, or a letter of another alphabet that looks the same,
+- sets them apart: `n o o b` or `n.o.o.b`.
+
+A `*` at the start or the end stands for whatever comes there: `spam*` finds `spammer` as well.
+
+<Callout title="Two letters are enough to be drawn out">
+  `bot` also finds `boot`. Where that hits a word you want to keep, list something longer.
+</Callout>
+
+### Links
+
+`example.com` allows `www.example.com` and `shop.example.com/sale` too. OgCloud knows the usual endings and numbers such as `203.0.113.7`,
+also written as `example (dot) com`. An ending that is a word as well, such as `.fun`, counts only in something like `play.example.fun`
+or behind `https://`.
+
+## Try it first
+
+Type something under **Try a message**, and you see at once what the rule makes of it, before you save it.
+
+## Punish whoever keeps trying
+
+A rule can also punish by one of your [templates](/dashboard/punishments/#templates), for example after 3 messages in 10 minutes. The template
+decides how long, and more each time.
+
+Every such punishment opens a [case](/dashboard/reports/) with what was held back and the chat before it, and your team hears of it. If the
+rule was wrong, lift the punishment there.
+
+Nobody is punished twice while the template's last one still runs. Players with `ogcloud.mod.protected` are only held back.
+
+## Where it counts
+
+Words and links are held back in the chat, in private messages, `/me` and `/teammsg`, on signs, in books and in names from an anvil.
+Repetitions and capitals count only where people talk.
+
+For commands of your plugins, such as `/pc` for a party chat, add them to **Commands muted players cannot use** under **Moderation settings › Texts and
+reports**: whatever somebody writes behind them is then checked as well.
+
+- Your game servers do this. A command that a plugin on the **proxy** answers never gets there, so nothing is held back in it.
+- A chat plugin on a proxy that passes messages on, to Discord for example, still does.
+
+Whoever holds `ogcloud.mod.filter.bypass` may write anything. The permission is part of `ogcloud.mod.*`.

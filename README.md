@@ -53,6 +53,7 @@ Questions, ideas or trouble with an install? Come to the [Discord](https://disco
   the dashboard.
 - Reports with `/report` become cases with the chat before them, pictures and videos, which one moderator at a time works
   on, in game or in the dashboard.
+- A chat filter for words, links, repetitions and shouting, which can punish whoever keeps trying.
 - Maintenance for the whole network or a single group.
 
 **Running it**
@@ -158,7 +159,7 @@ server.getLiveChannels().subscribe("party", message -> handle(message.payload())
 - [x] Nether and end portals that take players to another group, and `/hub`
 
 **In progress**
-- [ ] Moderation: mutes, kicks and bans work, and so do reports that become cases, joining a reported player unseen, pictures and videos in cases, and hints at second accounts; next is a chat filter
+- [ ] Moderation: mutes, kicks and bans work, and so do reports that become cases, joining a reported player unseen, pictures and videos in cases, hints at second accounts, and a chat filter; next is what plugins can do with it
 - [ ] Bedrock with a real device and Xbox sign-in
 
 **Coming next**
