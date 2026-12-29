@@ -159,9 +159,7 @@ can do, with a page for [every class and method](https://docs.ogcloud.dev/sdk/).
 - [x] Nether and end portals that take players to another group, and `/hub`
 - [x] Moderation: mutes, kicks and bans, reports that become cases, joining a reported player unseen, pictures and videos on
   cases, hints at second accounts, a chat filter, and the SDK's part for plugins
-
-**Coming next**
-- [ ] **2.0**, which replaces 1.x on `main` and brings the SDK to Maven Central
+- [x] **2.0**, which replaces 1.x, with the SDK on Maven Central
 
 **Later**
 - [ ] Bedrock with a real device and Xbox sign-in
