@@ -68,7 +68,8 @@ class CaseFilesTest(
         file["type"] shouldBe "PNG"
         file["sizeBytes"] shouldBe PICTURE.size
         val details = oauth.json(oauth.call("GET", "$CASES_PATH/$case", moderator))
-        (details["files"] as List<*>).map { (it as Map<*, *>)["name"] } shouldContainExactly listOf("Fly hack ü.png")
+        file["name"] shouldBe "Fly hack ü.png"
+        details["files"] shouldBe listOf(file)
         details["fileLimits"] shouldBe mapOf("maxSizeBytes" to 1024, "maxFiles" to 2)
         audit.about(case.toString()).map { it.action to it.metadata } shouldContainExactly
             listOf("POST $CASES_PATH/{id}/files" to mapOf("file" to file["id"]))
