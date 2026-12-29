@@ -33,17 +33,18 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
-import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
+import {
+  EditorForm,
+  EditorPage,
+  useDetailSave,
+  useRecordForm,
+} from "../../editing.tsx";
 import {
   loadFailure,
   useConfirmFailure,
   useFailureToast,
 } from "../../errors.ts";
-import {
-  keepingMaintenance,
-  settingsSchema,
-  useViewSettingsForm,
-} from "../../form.tsx";
+import { keepingMaintenance, settingsSchema } from "../../form.tsx";
 import { MINECRAFT_EULA_URL } from "../../links.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { LookCard } from "../../look-card.tsx";
@@ -108,10 +109,6 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
   const eula = useNetworkAcceptEula();
   const pending = usePendingAction<NetworkAction, true>();
   const section = useSectionInView(SECTION_IDS);
-  const outcome = useDetailSave<NetworkSettingsView>(
-    getNetworkGetQueryKey(),
-    getModerationSettingGetQueryKey()[0],
-  );
   const validators = {
     motd: useTextValidator("MOTD"),
     maintenanceMotd: useTextValidator("MAINTENANCE_MOTD"),
@@ -122,12 +119,20 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
   };
   const groupIds = useBackendGroupIds();
 
-  const { form, changes, saving } = useViewSettingsForm({
+  const shown = {
+    queryKey: getNetworkGetQueryKey(),
+    listPath: getModerationSettingGetQueryKey()[0],
+  };
+  const { onSaved } = useDetailSave<NetworkSettingsView>(
+    shown.queryKey,
+    shown.listPath,
+  );
+  const { form, changes, saving } = useRecordForm({
     view,
     schema: SettingsForm,
     save: (body, base) =>
       update.mutateAsync({ data: keepingMaintenance(body, base) }),
-    ...outcome,
+    ...shown,
   });
   const settings = useStore(form.store, (state) => state.values.settings);
   const started = (message: string) => () => toast({ message });
@@ -198,7 +203,7 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
                 loading={eula.isPending}
                 onClick={() =>
                   eula.mutate(undefined, {
-                    onSuccess: outcome.onSaved,
+                    onSuccess: onSaved,
                     onError: failed,
                   })
                 }

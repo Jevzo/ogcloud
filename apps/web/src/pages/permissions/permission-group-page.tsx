@@ -17,8 +17,8 @@ import { Shield, Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useDeleteAction } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
-import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
-import { settingsSchema, useViewSettingsForm } from "../../form.tsx";
+import { EditorForm, EditorPage, useRecordForm } from "../../editing.tsx";
+import { settingsSchema } from "../../form.tsx";
 import { LookCard } from "../../look-card.tsx";
 import { MoreMenu } from "../../more-menu.tsx";
 import { useCan } from "../../permissions.ts";
@@ -67,10 +67,6 @@ function PermissionGroupEditor({ view }: { view: PermissionGroupView }) {
     list: "/permissions",
     listPath: getPermissionGroupListQueryKey()[0],
   });
-  const outcome = useDetailSave<PermissionGroupView>(
-    getPermissionGroupGetQueryKey(view.id),
-    getPermissionGroupListQueryKey()[0],
-  );
   const validators = {
     chatPrefix: useTextValidator("CHAT_PREFIX"),
     chatSuffix: useTextValidator("CHAT_SUFFIX"),
@@ -78,11 +74,12 @@ function PermissionGroupEditor({ view }: { view: PermissionGroupView }) {
     tabPrefix: useTextValidator("TAB_PREFIX"),
   };
 
-  const { form, changes, saving } = useViewSettingsForm({
+  const { form, changes, saving } = useRecordForm({
     view,
     schema: SettingsForm,
     save: (data, { id }) => update.mutateAsync({ id, data }),
-    ...outcome,
+    queryKey: getPermissionGroupGetQueryKey(view.id),
+    listPath: getPermissionGroupListQueryKey()[0],
   });
   const display = useStore(
     form.store,

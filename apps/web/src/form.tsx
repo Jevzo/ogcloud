@@ -341,6 +341,14 @@ export function settingsSchema<S>(
   return contractSchema(body.pick({ settings: true }));
 }
 
+/** Validators of a text that has to be there: spaces alone are none, though the contract's shortest length takes them. */
+export function filledIn(t: TFunction<"web">) {
+  return {
+    onChange: ({ value }: { value: string }) =>
+      value.trim() === "" ? t("forms.required") : undefined,
+  };
+}
+
 export const { useAppForm, withFieldGroup } = createFormHook({
   fieldContext,
   formContext,
@@ -428,7 +436,7 @@ export interface Versioned {
   version: number;
 }
 
-interface SettingsFormOptions<
+export interface SettingsFormOptions<
   V extends Versioned,
   S extends object,
   A extends { data: V },
@@ -513,31 +521,9 @@ export function useSettingsForm<
   return { form, changes, saving };
 }
 
-const settingsField = <S,>(view: { settings: S }): S => view.settings;
-
-interface VersionedSettings<S> extends Versioned {
+/** A view that holds its settings as `settings`, as groups, NPCs and the network do. */
+export interface VersionedSettings<S> extends Versioned {
   settings: S;
-}
-
-/**
- * {@link useSettingsForm} for a view that holds its settings as `settings`, as groups, NPCs and the network do; `save`
- * gets the request's body, the settings with the version they are based on.
- */
-export function useViewSettingsForm<
-  V extends VersionedSettings<S>,
-  S extends object,
-  A extends { data: V },
->({
-  save,
-  ...options
-}: Omit<SettingsFormOptions<V, S, A>, "settingsOf" | "save"> & {
-  save: (body: VersionedSettings<S>, base: V) => Promise<A>;
-}) {
-  return useSettingsForm<V, S, A>({
-    ...options,
-    settingsOf: settingsField,
-    save: (settings, base) => save({ settings, version: base.version }, base),
-  });
 }
 
 /**

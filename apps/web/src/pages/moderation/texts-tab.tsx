@@ -14,9 +14,9 @@ import { useStore } from "@tanstack/react-form";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Client, ClientSwitch } from "../../client-switch.tsx";
-import { EditorForm, useDetailSave } from "../../editing.tsx";
+import { EditorForm, useRecordForm } from "../../editing.tsx";
 import { loadFailure } from "../../errors.ts";
-import { settingsSchema, useViewSettingsForm } from "../../form.tsx";
+import { filledIn, settingsSchema } from "../../form.tsx";
 import { LoadFailed } from "../../load-failed.tsx";
 import { LookCard } from "../../look-card.tsx";
 import { useCan } from "../../permissions.ts";
@@ -58,15 +58,12 @@ function TextsEditor({ view }: { view: ModerationSettingsView }) {
   const { t } = useTranslation("web");
   const canWrite = useCan("moderation:configure");
   const update = useModerationSettingUpdate();
-  const outcome = useDetailSave<ModerationSettingsView>(
-    getModerationSettingGetQueryKey(),
-    getNetworkGetQueryKey()[0],
-  );
-  const { form, ...edits } = useViewSettingsForm({
+  const { form, ...edits } = useRecordForm({
     view,
     schema: SettingsForm,
     save: (data) => update.mutateAsync({ data }),
-    ...outcome,
+    queryKey: getModerationSettingGetQueryKey(),
+    listPath: getNetworkGetQueryKey()[0],
   });
   const validators = {
     MUTE: useTextValidator(TEXT_FIELD.MUTE),
@@ -76,8 +73,6 @@ function TextsEditor({ view }: { view: ModerationSettingsView }) {
   const permanent = useTextValidator("PERMANENT_TEXT");
   const settings = useStore(form.store, (state) => state.values.settings);
   const [client, setClient] = useState<Client>("modern");
-  const required = ({ value }: { value: string }) =>
-    value.trim() === "" ? t("forms.required") : undefined;
 
   return (
     <EditorForm
@@ -106,7 +101,7 @@ function TextsEditor({ view }: { view: ModerationSettingsView }) {
             <form.AppField
               key={kind}
               name={`settings.${NETWORK_TEXT[kind]}`}
-              validators={{ ...validators[kind], onChange: required }}
+              validators={{ ...validators[kind], ...filledIn(t) }}
             >
               {(field) => (
                 <field.TagTextFormField
@@ -119,7 +114,7 @@ function TextsEditor({ view }: { view: ModerationSettingsView }) {
           ))}
           <form.AppField
             name="settings.permanentText"
-            validators={{ ...permanent, onChange: required }}
+            validators={{ ...permanent, ...filledIn(t) }}
           >
             {(field) => (
               <field.TagTextFormField

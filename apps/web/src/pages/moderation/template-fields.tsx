@@ -4,7 +4,7 @@ import { Card, Field, Segmented, Switch } from "@ogcloud/ui";
 import { useStore } from "@tanstack/react-form";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { withFieldGroup } from "../../form.tsx";
+import { filledIn, withFieldGroup } from "../../form.tsx";
 import { useTextValidator } from "../../texts.ts";
 import { PUNISHMENT_KINDS, type PunishmentKind } from "./punishment-look.tsx";
 import { NETWORK_TEXT, TEXT_FIELD } from "./punishment-text.tsx";
@@ -40,13 +40,7 @@ export const TemplateFields = withFieldGroup({
       <div className="flex flex-col gap-6">
         <Card title={t("moderation.templates.what")}>
           <div className="flex flex-col gap-3">
-            <group.AppField
-              name="name"
-              validators={{
-                onChange: ({ value }) =>
-                  value.trim() === "" ? t("forms.required") : undefined,
-              }}
-            >
+            <group.AppField name="name" validators={filledIn(t)}>
               {(field) => (
                 <field.TextField
                   label={t("moderation.templates.name")}

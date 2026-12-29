@@ -14,7 +14,7 @@ import { useStore } from "@tanstack/react-form";
 import type { TFunction } from "i18next";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { withFieldGroup } from "../../form.tsx";
+import { filledIn, withFieldGroup } from "../../form.tsx";
 import { type ChatRuleKind, RULE_KINDS } from "./chat-rule-look.tsx";
 import { asLines, ListField, linesIn, listProblem } from "./list-field.tsx";
 
@@ -123,13 +123,7 @@ export const ChatRuleFields = withFieldGroup({
       <div className="flex flex-col gap-6">
         <Card title={t("chatRules.rule")}>
           <div className="flex flex-col gap-3">
-            <group.AppField
-              name="name"
-              validators={{
-                onChange: ({ value }) =>
-                  value.trim() === "" ? t("forms.required") : undefined,
-              }}
-            >
+            <group.AppField name="name" validators={filledIn(t)}>
               {(field) => (
                 <field.TextField
                   label={t("chatRules.name")}

@@ -176,8 +176,7 @@ class PunishmentTemplateController(
         @RequestBody request: CreatePunishmentTemplateRequest,
     ): PunishmentTemplateView {
         val created = templates.create(actors.current(), request.settings::toDomain)
-        notes.target(created.value.id)
-        notes.details(mapOf("name" to created.value.name))
+        notes.named(created.value.name, created.value.id)
         return created.toView()
     }
 
@@ -205,7 +204,7 @@ class PunishmentTemplateController(
     fun delete(
         @PathVariable id: UUID,
     ) {
-        notes.details(mapOf("name" to templates.get(id).value.name))
+        notes.named(templates.get(id).value.name)
         templates.delete(actors.current(), id)
     }
 }

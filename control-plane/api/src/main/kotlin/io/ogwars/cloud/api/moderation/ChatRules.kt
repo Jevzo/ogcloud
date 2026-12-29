@@ -160,16 +160,6 @@ data class ChatRuleView(
     val version: Long,
 )
 
-data class CreateChatRuleRequest(
-    val settings: ChatRuleSettings,
-)
-
-data class UpdateChatRuleRequest(
-    val settings: ChatRuleSettings,
-    /** The version read; a stale one is refused with 409 (D-0069). */
-    val version: Long,
-)
-
 data class TryChatRuleRequest(
     val settings: ChatRuleSettings,
     @field:Schema(maxLength = ChatFilter.MAX_TEXT)
@@ -181,6 +171,16 @@ data class TryChatRuleView(
     val held: Boolean,
     @field:Schema(description = "The listed word or the address it is held back for; `null` for the message as a whole")
     val part: String?,
+)
+
+data class CreateChatRuleRequest(
+    val settings: ChatRuleSettings,
+)
+
+data class UpdateChatRuleRequest(
+    val settings: ChatRuleSettings,
+    /** The version read; a stale one is refused with 409 (D-0069). */
+    val version: Long,
 )
 
 private fun ChatCheck.find(text: String): ChatFilter.Found? =
@@ -276,8 +276,7 @@ class ChatRuleController(
         @RequestBody request: CreateChatRuleRequest,
     ): ChatRuleView {
         val created = rules.create(actors.current(), request.settings::toDomain)
-        notes.target(created.value.id)
-        notes.details(mapOf("name" to created.value.name))
+        notes.named(created.value.name, created.value.id)
         return created.toView()
     }
 
@@ -301,7 +300,7 @@ class ChatRuleController(
     fun delete(
         @PathVariable id: UUID,
     ) {
-        notes.details(mapOf("name" to rules.get(id).value.name))
+        notes.named(rules.get(id).value.name)
         rules.delete(actors.current(), id)
     }
 

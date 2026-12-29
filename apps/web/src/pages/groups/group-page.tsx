@@ -45,9 +45,9 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
-import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
+import { EditorForm, EditorPage, useRecordForm } from "../../editing.tsx";
 import { loadFailure } from "../../errors.ts";
-import { keepingMaintenance, useViewSettingsForm } from "../../form.tsx";
+import { keepingMaintenance } from "../../form.tsx";
 import { useFormat } from "../../format.ts";
 import { useHourlyChange } from "../../history.ts";
 import { LoadFailed } from "../../load-failed.tsx";
@@ -136,12 +136,7 @@ function GroupEditor({ view }: { view: GroupView }) {
   );
   const mayStillSave =
     view.type === "STATIC" && servers.data?.data.length !== 0;
-  const outcome = useDetailSave<GroupView>(
-    getGroupGetQueryKey(view.id),
-    getGroupListQueryKey()[0],
-  );
-
-  const { form, changes, saving } = useViewSettingsForm({
+  const { form, changes, saving } = useRecordForm({
     view,
     schema: withGroupRules<{ settings: GroupSettings }>(
       SettingsForm,
@@ -153,7 +148,8 @@ function GroupEditor({ view }: { view: GroupView }) {
         id: base.id,
         data: keepingMaintenance(body, base),
       }),
-    ...outcome,
+    queryKey: getGroupGetQueryKey(view.id),
+    listPath: getGroupListQueryKey()[0],
   });
 
   const menu = canWrite

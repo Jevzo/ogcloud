@@ -12,13 +12,8 @@ import { Bot } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
-import {
-  EditorForm,
-  EditorPage,
-  RecordHeader,
-  useDetailSave,
-} from "../../editing.tsx";
-import { settingsSchema, useViewSettingsForm } from "../../form.tsx";
+import { RecordEditor, useRecordForm } from "../../editing.tsx";
+import { settingsSchema } from "../../form.tsx";
 import { IdentityCard } from "../../identity-card.tsx";
 import { LookCard } from "../../look-card.tsx";
 import { useCan } from "../../permissions.ts";
@@ -53,16 +48,13 @@ function NpcEditor({ view }: { view: NpcView }) {
   const canWrite = useCan("npcs:write");
   const groupIds = useBackendGroupIds();
   const update = useNpcUpdate();
-  const outcome = useDetailSave<NpcView>(
-    getNpcGetQueryKey(view.id),
-    getNpcListQueryKey()[0],
-  );
   const remove = useDeleteNpc(useLeaveDeleted("/npcs"));
-  const { form, changes, saving } = useViewSettingsForm({
+  const { form, ...edits } = useRecordForm({
     view,
     schema: SettingsForm,
     save: (data, { id }) => update.mutateAsync({ id, data }),
-    ...outcome,
+    queryKey: getNpcGetQueryKey(view.id),
+    listPath: getNpcListQueryKey()[0],
   });
   const look = useStore(form.store, (state) => ({
     title: state.values.settings.title,
@@ -70,28 +62,23 @@ function NpcEditor({ view }: { view: NpcView }) {
   }));
 
   return (
-    <EditorPage>
-      <RecordHeader
-        title={t("npcs.detail.title", { group: view.settings.groupId })}
-        remove={canWrite ? remove.itemFor(view) : undefined}
-      />
-      <EditorForm
-        form={form}
-        canWrite={canWrite}
-        changes={changes}
-        saving={saving}
-        aside={
-          <>
-            <LookCard>
-              <NpcLook title={look.title} subtitle={look.subtitle} />
-            </LookCard>
-            <IdentityCard label={t("npcs.detail.id")} id={view.id} />
-          </>
-        }
-      >
-        <NpcFields form={form} fields="settings" groupIds={groupIds} />
-      </EditorForm>
-      {remove.dialog}
-    </EditorPage>
+    <RecordEditor
+      title={t("npcs.detail.title", { group: view.settings.groupId })}
+      record={view}
+      remove={remove}
+      {...edits}
+      form={form}
+      canWrite={canWrite}
+      aside={
+        <>
+          <LookCard>
+            <NpcLook title={look.title} subtitle={look.subtitle} />
+          </LookCard>
+          <IdentityCard label={t("npcs.detail.id")} id={view.id} />
+        </>
+      }
+    >
+      <NpcFields form={form} fields="settings" groupIds={groupIds} />
+    </RecordEditor>
   );
 }

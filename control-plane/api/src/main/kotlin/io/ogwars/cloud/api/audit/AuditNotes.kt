@@ -86,6 +86,15 @@ class AuditNotes(
 
     fun details(details: Map<String, String>) = request.setAttribute(DETAILS, detailsOf(request) + details)
 
+    /** The name of a record that was created or deleted, with its [id] where the path does not hold it yet. */
+    fun named(
+        name: String,
+        id: Any? = null,
+    ) {
+        id?.let { target(it) }
+        details(mapOf("name" to name))
+    }
+
     fun changed(
         before: Any,
         after: Any,

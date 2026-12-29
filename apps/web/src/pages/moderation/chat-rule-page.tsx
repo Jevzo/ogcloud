@@ -6,18 +6,12 @@ import {
   useChatRuleUpdate,
 } from "@ogcloud/api-client/react";
 import { ChatRuleUpdateBody } from "@ogcloud/api-client/zod";
-import { useStore } from "@tanstack/react-form";
 import { useParams } from "@tanstack/react-router";
 import { MessageSquareOff } from "lucide-react";
 import { useLeaveDeleted } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
-import {
-  EditorForm,
-  EditorPage,
-  RecordHeader,
-  useDetailSave,
-} from "../../editing.tsx";
-import { settingsSchema, useViewSettingsForm } from "../../form.tsx";
+import { RecordEditor, useRecordForm } from "../../editing.tsx";
+import { settingsSchema } from "../../form.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderChatRule } from "../../placeholders.ts";
 import { ChatRuleFields } from "./chat-rule-fields.tsx";
@@ -47,35 +41,33 @@ export function ChatRulePage() {
 function RuleEditor({ view }: { view: ChatRuleView }) {
   const canWrite = useCan("moderation:configure");
   const update = useChatRuleUpdate();
-  const outcome = useDetailSave<ChatRuleView>(
-    getChatRuleGetQueryKey(view.id),
-    getChatRuleListQueryKey()[0],
-  );
   const remove = useDeleteChatRule(
     useLeaveDeleted("/moderation", { section: "rules" }),
   );
-  const { form, ...edits } = useViewSettingsForm({
+  const { form, ...edits } = useRecordForm({
     view,
     schema: SettingsForm,
     save: (data, { id }) => update.mutateAsync({ id, data }),
-    ...outcome,
+    queryKey: getChatRuleGetQueryKey(view.id),
+    listPath: getChatRuleListQueryKey()[0],
   });
-  const settings = useStore(form.store, (state) => state.values.settings);
   return (
-    <EditorPage>
-      <RecordHeader
-        title={view.settings.name}
-        remove={canWrite ? remove.itemFor(view) : undefined}
-      />
-      <EditorForm
-        {...edits}
-        form={form}
-        canWrite={canWrite}
-        aside={canWrite ? <TryRuleCard settings={settings} /> : null}
-      >
-        <ChatRuleFields form={form} fields="settings" />
-      </EditorForm>
-      {remove.dialog}
-    </EditorPage>
+    <RecordEditor
+      title={view.settings.name}
+      record={view}
+      remove={remove}
+      {...edits}
+      form={form}
+      canWrite={canWrite}
+      aside={
+        canWrite ? (
+          <form.Subscribe selector={(state) => state.values.settings}>
+            {(settings) => <TryRuleCard settings={settings} />}
+          </form.Subscribe>
+        ) : null
+      }
+    >
+      <ChatRuleFields form={form} fields="settings" />
+    </RecordEditor>
   );
 }
