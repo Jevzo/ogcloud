@@ -2,18 +2,24 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   ApiError,
-  type CaseView,
   caseClose,
   caseComment,
   caseDelete,
+  caseDeleteFile,
   caseGet,
-  caseList,
   caseTake,
   punishmentCreate,
   punishmentList,
 } from "@ogcloud/api-client";
 import { expectStatus } from "../api.ts";
 import { join, leave, message } from "../bots.ts";
+import {
+  addFile,
+  bytesOf,
+  openCaseAbout,
+  picture,
+  viewFile,
+} from "../cases.ts";
 import {
   giveRank,
   meet,
@@ -29,21 +35,6 @@ import { eventually } from "../wait.ts";
 const { context } = scenario();
 
 const HOUR = 3600;
-
-/** The one case about the player that nobody has closed yet. */
-const openCaseAbout = (uuid: string): Promise<CaseView> =>
-  eventually("a case about the player", async () => {
-    const { items } = expectStatus(
-      await caseList(
-        { playerUuid: uuid, state: ["OPEN", "TAKEN"] },
-        context.api,
-      ),
-      200,
-      "Listing the cases",
-    );
-    assert.ok(items.length <= 1, "One case holds every report");
-    return items[0];
-  });
 
 const read = async (id: string) =>
   expectStatus(await caseGet(id, context.api), 200, "Reading the case");
@@ -100,7 +91,7 @@ test("reports become one case with the chat before them, which a moderator works
   witness.bot.chat(`/report ${loud.name} insults`);
   await message(moderator, /Insults #\d+ \(2 reports\)/);
 
-  const { id, ...open } = await openCaseAbout(loud.uuid);
+  const { id, ...open } = await openCaseAbout(context.api, loud.uuid);
   assert.equal(open.number, number);
   assert.deepEqual(open.reasons, ["Spam", "Insults"]);
   const { chat } = await eventually("the chat to be collected", async () => {
@@ -140,7 +131,7 @@ test("a case is taken, discussed, punished for, closed and deleted from the dash
   const reporter = await playerOn(t, context, "rep");
   reporter.bot.chat(`/report ${player.name} Griefing`);
   await message(reporter, new RegExp(`knows about ${player.name}`));
-  const { id } = await openCaseAbout(player.uuid);
+  const { id } = await openCaseAbout(context.api, player.uuid);
 
   const taken = expectStatus(
     await caseTake(id, context.api),
@@ -154,6 +145,25 @@ test("a case is taken, discussed, punished for, closed and deleted from the dash
     201,
     "Writing a comment",
   );
+  const { api, target } = context;
+  const seen = picture();
+  const kept = await addFile(api, id, "bridge.png", seen);
+  const other = await addFile(api, id, "other.png", picture());
+  expectStatus(
+    await caseDeleteFile(id, other.id, api),
+    204,
+    "Deleting a file of the case",
+  );
+  assert.deepEqual((await read(id)).files, [kept]);
+  const whole = await viewFile(target, api, id, kept.id);
+  assert.equal(whole.headers.get("content-type"), "image/png");
+  assert.ok(seen.equals(await bytesOf(whole)), "The picture as it was added");
+  const part = await viewFile(target, api, id, kept.id, {
+    Range: "bytes=8-107",
+  });
+  assert.equal(part.status, 206);
+  assert.ok(seen.subarray(8, 108).equals(await bytesOf(part)));
+  assert.equal((await viewFile(target, api, id, other.id)).status, 404);
   const custom = {
     kind: "MUTE",
     reason: playerName("grief"),
