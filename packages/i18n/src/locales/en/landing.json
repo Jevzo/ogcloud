@@ -96,6 +96,57 @@
     "gameTitle": "Or stay in the game",
     "game": "Start servers, move players, set ranks and close a group with /ogcloud, without leaving Minecraft."
   },
+  "moderation": {
+    "title": "When somebody spoils the game",
+    "lead": "Players report each other with /report, and your team works on it in the game or in the dashboard. Mutes, kicks and bans are part of it, without another plugin.",
+    "demo": "Take a case in the demo",
+    "steps": {
+      "report": {
+        "title": "A player reports",
+        "text": "They click one of the reasons you set. Nobody has to find a moderator first."
+      },
+      "take": {
+        "title": "One moderator takes it",
+        "text": "The whole team reads it at once, on every server. Whoever takes the case has it, so nobody does the work twice."
+      },
+      "end": {
+        "title": "Both hear how it ended",
+        "text": "Whoever reported learns that it was handled, at once or when they join the next time. Whoever was punished reads why, and until when."
+      }
+    },
+    "reads": "What {{name}} reads",
+    "said": {
+      "spam": "<white>frostbyte: JOIN MY TEAM OR STAY BAD</white>",
+      "muted": "<red>You cannot write:</red> <white>{{reason}}</white>",
+      "mutedUntil": "<gray>Until</gray> <white>2026-11-12 18:38</white><gray>, time left:</gray> <white>1 day</white>"
+    },
+    "game": {
+      "prefix": "<dark_gray>|</dark_gray> <gold>OgCloud</gold> <gray>></gray>",
+      "report": {
+        "reasons": "<white>Report {{player}} for:</white>",
+        "reason": "<dark_gray>-</dark_gray> <white>{{reason}}</white>",
+        "received": "<green>Thank you. The team knows about {{player}} now.</green>",
+        "handled": "<green>Your report about {{player}} was handled. Thank you.</green>"
+      },
+      "case": {
+        "reported": "<white>{{reporter}}</white> <gray>reported</gray> <white>{{player}}</white><gray>:</gray> <white>{{reason}}</white> <gray>#{{id}}</gray>",
+        "taken": "<green>{{moderator}} works on case #{{id}} about {{player}}.</green>",
+        "action": {
+          "take": "<green>[Take]</green>",
+          "punish": "<gold>[Punish]</gold>",
+          "close": "<aqua>[Close]</aqua>",
+          "release": "<gray>[Give back]</gray>"
+        }
+      }
+    },
+    "picture": "A case in the dashboard: three reports about frostbyte, and below them the lobby's chat, in which what frostbyte wrote is marked.",
+    "chatTitle": "What was written is already there",
+    "chat": "The case holds the server's chat from before the report, and what the two wrote each other in private. Everything else is forgotten after 15 minutes.",
+    "answerTitle": "The same answer for the same thing",
+    "answer": "Set what spam or cheating costs the first time, the second time and after that. OgCloud knows which time it is.",
+    "historyTitle": "Nobody has to remember",
+    "history": "Earlier punishments and your team's notes about a player stand beside every case, and in the game."
+  },
   "runs": {
     "title": "What it runs",
     "java": {

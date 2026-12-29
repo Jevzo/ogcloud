@@ -8,6 +8,7 @@
     "./styles.css": "./src/styles.css",
     "./fonts.css": "./src/fonts.css",
     "./mascot.png": "./src/assets/mascot-256.png",
+    "./minecraft": "./src/game/minecraft.ts",
     "./third-party": "./vite/third-party.ts"
   },
   "scripts": {
