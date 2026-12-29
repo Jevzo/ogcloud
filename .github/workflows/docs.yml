@@ -1,10 +1,10 @@
 name: Docs
 
-# https://docs.ogcloud.dev on GitHub Pages (D-0350): a pull request builds the site and checks its links, a push to v2
+# https://docs.ogcloud.dev on GitHub Pages (D-0350): a pull request builds the site and checks its links, a push to main
 # publishes it too, without an approval (D-0351). The address stands in the repository's Pages settings.
 on:
   push:
-    branches: [v2]
+    branches: [main]
     paths: &site
       - docs/**
       # What the pages about the API are made from.
@@ -59,14 +59,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - uses: ./.github/actions/setup-gradle
       - run: mise run check:docs
-      - if: github.ref == 'refs/heads/v2'
+      - if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: docs/site/dist/client
 
   publish:
     needs: build
-    if: github.ref == 'refs/heads/v2'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       pages: write

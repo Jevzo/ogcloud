@@ -5,6 +5,11 @@
     ":semanticCommits",
     "helpers:pinGitHubActionDigests"
   ],
+  "dependencyDashboard": {
+    "enabled": true,
+    "osvVulnerabilitySummary": "unresolved"
+  },
+  "osvVulnerabilityAlerts": true,
   "minimumReleaseAge": "3 days",
   "minimumReleaseAgeBehaviour": "timestamp-optional",
   "internalChecksFilter": "strict",

@@ -3,10 +3,8 @@ name: Runtime pin bumps
 # Renovate cannot recompute Modrinth's SHA-512 hashes or follow PaperMC, hpfxd and GeyserMC builds, so the bundle plugin
 # pins (D-0082), the server jar pins (D-0139) and the Geyser and Floodgate pins (D-0284) are bumped here.
 on:
-  # GitHub runs schedules only from the default branch; until v2 is main, main's pointer workflow calls this (D-0199).
   schedule:
     - cron: "0 6 * * 1"
-  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -28,7 +26,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: v2
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: mise run report:upstream
@@ -46,7 +43,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: v2
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - name: Skip while a bump PR is open
@@ -93,8 +89,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: v2
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: bump
@@ -112,4 +106,4 @@ jobs:
           # No pull request is open, so what still carries the name is the branch of one that was merged or closed.
           git push --force origin "$BRANCH"
           { echo "Newest bundle plugins (D-0082), server builds (D-0139) and Bedrock builds (D-0284):"; echo; sed 's/^/- /' "$BUMP_DIR/bumps.txt"; } > body.md
-          gh pr create --base v2 --head "$BRANCH" --title "chore(contracts): bump runtime pins" --body-file body.md
+          gh pr create --head "$BRANCH" --title "chore(contracts): bump runtime pins" --body-file body.md

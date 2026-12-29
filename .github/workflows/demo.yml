@@ -1,10 +1,10 @@
 name: Demo
 
-# https://demo.ogcloud.dev at Cloudflare (D-0357), the dashboard on made-up data: a pull request builds it, a push to v2
+# https://demo.ogcloud.dev at Cloudflare (D-0357), the dashboard on made-up data: a pull request builds it, a push to main
 # publishes it too, without an approval, as with the landing page.
 on:
   push:
-    branches: [v2]
+    branches: [main]
     paths: &demo
       - apps/web/**
       - packages/**

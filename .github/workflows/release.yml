@@ -2,7 +2,7 @@ name: Release
 
 on:
   push:
-    branches: [v2]
+    branches: [main]
   # A dry run of the publish workflow (docs/runbooks/releases.md). It is started here because GitHub dispatches only
   # workflows it has seen run, and the publish workflow runs only when called.
   workflow_dispatch:
@@ -31,7 +31,6 @@ jobs:
       - id: release
         uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
         with:
-          target-branch: v2
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
@@ -62,7 +61,7 @@ jobs:
     permissions:
       actions: write
     steps:
-      - run: gh workflow run docs.yml --ref v2 --repo "$GITHUB_REPOSITORY"
+      - run: gh workflow run docs.yml --ref main --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
 
