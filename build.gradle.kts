@@ -6,7 +6,7 @@ plugins {
     kotlin("kapt") version "2.1.10" apply false
     id("org.springframework.boot") version "3.5.11" apply false
     id("io.spring.dependency-management") version "1.1.7" apply false
-    id("com.gradleup.shadow") version "9.3.2" apply false
+    id("com.gradleup.shadow") version "9.6.0" apply false
 
     id("org.jlleitschuh.gradle.ktlint") version "14.1.0" apply false
 }
