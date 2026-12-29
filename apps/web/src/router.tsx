@@ -21,6 +21,8 @@ import { GROUP_ONLY } from "./pages/groups/group-filter.tsx";
 import { GroupPage, groupSearch } from "./pages/groups/group-page.tsx";
 import { GROUP_FILTERS, GroupsPage } from "./pages/groups/groups-page.tsx";
 import { Home } from "./pages/home.tsx";
+import { ChatRuleCreatePage } from "./pages/moderation/chat-rule-create-page.tsx";
+import { ChatRulePage } from "./pages/moderation/chat-rule-page.tsx";
 import {
   ModerationPage,
   moderationSearch,
@@ -196,6 +198,16 @@ const template = createRoute({
   path: "/moderation/templates/$templateId",
   component: TemplatePage,
 });
+const ruleCreate = createRoute({
+  getParentRoute: () => app,
+  path: "/moderation/rules/new",
+  component: ChatRuleCreatePage,
+});
+const rule = createRoute({
+  getParentRoute: () => app,
+  path: "/moderation/rules/$ruleId",
+  component: ChatRulePage,
+});
 const users = createRoute({
   getParentRoute: () => app,
   path: "/users",
@@ -276,6 +288,8 @@ const routeTree = root.addChildren([
     moderation,
     templateCreate,
     template,
+    ruleCreate,
+    rule,
     users,
     user,
     roles,

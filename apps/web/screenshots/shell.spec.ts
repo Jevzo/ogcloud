@@ -7,7 +7,7 @@ import {
   servers,
   users,
 } from "../src/mocks/fixtures.ts";
-import { punishmentTemplates } from "../src/mocks/moderation.ts";
+import { chatRules, punishmentTemplates } from "../src/mocks/moderation.ts";
 
 // The dashboard against orval's mocks (D-0211), at the smallest layout and a large monitor (D-0170, D-0231).
 const OUT = new URL("../../../build/screenshots/web/", import.meta.url)
@@ -42,6 +42,9 @@ const PAGES = [
   "/moderation",
   "/moderation/templates/new",
   `/moderation/templates/${punishmentTemplates[1]?.id}`,
+  "/moderation?section=rules",
+  "/moderation/rules/new",
+  `/moderation/rules/${chatRules[3]?.id}`,
   "/users",
   `/users/${users[2]?.id}`,
   "/roles",
@@ -87,13 +90,17 @@ const slug = (path: string) =>
                 ? "case"
                 : path.startsWith("/moderation/templates/0")
                   ? "punishment-template"
-                  : path.startsWith("/users/")
-                    ? "user"
-                    : path.startsWith("/roles/")
-                      ? "role"
-                      : path.startsWith("/clients/")
-                        ? "client"
-                        : path.slice(1).replaceAll("/", "-");
+                  : path.startsWith("/moderation?section=rules")
+                    ? "chat-rules"
+                    : path.startsWith("/moderation/rules/0")
+                      ? "chat-rule"
+                      : path.startsWith("/users/")
+                        ? "user"
+                        : path.startsWith("/roles/")
+                          ? "role"
+                          : path.startsWith("/clients/")
+                            ? "client"
+                            : path.slice(1).replaceAll("/", "-");
 
 for (const theme of THEMES) {
   for (const viewport of VIEWPORTS) {
@@ -168,7 +175,7 @@ for (const theme of THEMES) {
   test(`punishments, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, "/punishments", theme);
-    await page.getByRole("cell", { name: "Insults" }).click();
+    await page.getByRole("cell", { name: "Insults" }).last().click();
     const drawer = page.getByRole("dialog");
     await drawer.waitFor();
     await page.waitForTimeout(400);
@@ -214,6 +221,35 @@ for (const theme of THEMES) {
     await page.getByRole("radio", { name: "Punished" }).click();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}case-close-${theme}.png` });
+  });
+
+  test(`chat rules, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, "/moderation?section=rules", theme);
+    await page
+      .getByRole("cell", { name: "Every" })
+      .or(page.getByRole("cell", { name: "All but" }))
+      .first()
+      .click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}chat-rule-drawer-${theme}.png` });
+    await page.getByRole("button", { name: "Open page" }).click();
+    await page
+      .getByRole("textbox", { name: "Message" })
+      .fill("Look at shop.example.org");
+    await page.getByRole("note").waitFor();
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${OUT}chat-rule-try-${theme}.png` });
+    await page.getByRole("radio", { name: "Capitals" }).click();
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${OUT}chat-rule-capitals-${theme}.png` });
+  });
+
+  test(`a case of the chat filter, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, `/cases/${cases[2]?.case.id}`, theme);
+    await page.screenshot({ path: `${OUT}case-filtered-${theme}.png` });
   });
 
   test(`moderation texts, ${theme}`, async ({ page }) => {

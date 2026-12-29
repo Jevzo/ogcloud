@@ -15,10 +15,16 @@ type Area =
   | "npcs"
   | "portals"
   | "moderation"
+  | "chatRules"
   | "cases"
   | "users"
   | "roles"
   | "clients";
+
+/** Where a list is that is no page of its own. */
+const LISTS = {
+  chatRules: { to: "/moderation", search: { section: "rules" } },
+} as const;
 
 interface SubjectQuery {
   data: unknown;
@@ -55,7 +61,10 @@ export function DetailFallback({
   const { t } = useTranslation("web");
   const gone = missing || statusOf(query.error) === HttpStatus.NOT_FOUND;
   const back = (
-    <Link to={`/${area}`} className="font-label text-accent">
+    <Link
+      {...(area === "chatRules" ? LISTS[area] : { to: `/${area}` })}
+      className="font-label text-accent"
+    >
       {t(`${area}.detail.back`)}
     </Link>
   );

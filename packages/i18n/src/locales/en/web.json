@@ -24,7 +24,7 @@
         "name": "Activity"
       },
       "moderation": {
-        "description": "Punishments, their templates and notes about players. Changing covers the notes, configuring the templates, texts and muted commands.",
+        "description": "Punishments, their templates and notes about players. Changing covers the notes, configuring the templates, texts, chat rules and muted commands.",
         "name": "Moderation"
       },
       "network": {
@@ -188,6 +188,7 @@
       "DELETE /api/v1/cases/{id}": "Case deleted",
       "DELETE /api/v1/cases/{id}/comments/{comment}": "Comment on a case deleted",
       "DELETE /api/v1/cases/{id}/files/{file}": "File of a case deleted",
+      "DELETE /api/v1/chat-rules/{id}": "Chat rule deleted",
       "DELETE /api/v1/groups/{groupId}/templates/{versionId}": "Template deleted",
       "DELETE /api/v1/groups/{id}": "Group deleted",
       "DELETE /api/v1/me/logins/{id}": "Device signed out",
@@ -213,6 +214,7 @@
       "POST /api/v1/cases/{id}/join": "Reported player joined",
       "POST /api/v1/cases/{id}/release": "Case given back",
       "POST /api/v1/cases/{id}/take": "Case taken",
+      "POST /api/v1/chat-rules": "Chat rule created",
       "POST /api/v1/commands": "Console command run",
       "POST /api/v1/groups": "Group created",
       "POST /api/v1/groups/{groupId}/templates": "Template uploaded",
@@ -250,6 +252,7 @@
       "POST /api/v1/servers/{id}/transfer-all": "Server's players moved or kicked",
       "POST /api/v1/setup": "First owner created",
       "POST /api/v1/users": "User created",
+      "PUT /api/v1/chat-rules/{id}": "Chat rule changed",
       "PUT /api/v1/groups/{groupId}/templates/active": "Template made active",
       "PUT /api/v1/groups/{id}": "Group changed",
       "PUT /api/v1/groups/{id}/maintenance": "Group maintenance switched",
@@ -357,6 +360,7 @@
     },
     "chat": {
       "everybody": "Everybody",
+      "filtered": "Held back for {{reason}}",
       "none": "Nothing was written where they were in the 15 minutes before.",
       "pending": "The chat is being collected, which takes some seconds.",
       "player": "Only {{name}}",
@@ -446,6 +450,7 @@
     },
     "reports": {
       "by": "by {{name}}",
+      "heldBack": "The chat filter held back “{{text}}”",
       "none": "Nobody's report is left."
     },
     "standing": {
@@ -466,6 +471,88 @@
       "current": "Current",
       "mine": "Mine"
     }
+  },
+  "chatRules": {
+    "allowed": "Allowed addresses",
+    "allowedHint": "One a line, such as example.com. What is below them is allowed too, every other address is held back.",
+    "capitalLetters": "From",
+    "capitalLettersHint": "Shorter messages pass.",
+    "capitalLettersUnit": "letters",
+    "capitalPercent": "Share of capitals",
+    "columns": {
+      "kind": "Holds back",
+      "name": "Name",
+      "punishment": "Punishment",
+      "state": "State",
+      "what": "Which"
+    },
+    "create": "Create chat rule",
+    "created": "Chat rule created",
+    "delete": {
+      "action": "Delete chat rule",
+      "description": "Servers stop holding messages back by it. The cases and punishments it led to stay.",
+      "done": "Chat rule deleted",
+      "title": "Delete this chat rule?"
+    },
+    "detail": {
+      "back": "Back to the chat rules",
+      "failed": "This chat rule could not be loaded",
+      "gone": "This chat rule does not exist",
+      "goneDescription": "It may have been deleted. The cases and punishments it led to stay."
+    },
+    "empty": "No chat rules yet",
+    "emptyDescription": "A rule holds messages back before anybody reads them: for certain words, for links, for repetitions or for too many capitals.",
+    "enabled": "Use this rule",
+    "enabledHint": "Off, it stays here and does nothing.",
+    "kind": {
+      "CAPITALS": "Capitals",
+      "LINKS": "Links",
+      "REPEATS": "Repetitions",
+      "WORDS": "Words"
+    },
+    "name": "Name",
+    "nameHint": "Moderators read it on the cases the rule opens.",
+    "noAddress": "{{address}} is no address; write it like example.com",
+    "punishment": {
+      "after_one": "{{template}} after {{count}} message in {{time}}",
+      "after_other": "{{template}} after {{count}} messages in {{time}}",
+      "hits": "After",
+      "hitsUnit": "messages",
+      "minutes": "Within",
+      "minutesUnit": "minutes",
+      "noTemplates": "This needs a punishment template first.",
+      "none": "None",
+      "own": "Punish whoever keeps trying",
+      "ownHint": "Each such punishment opens a case, so a moderator can look at it and lift a wrong one.",
+      "template": "By the template",
+      "title": "Punishment"
+    },
+    "repeatSeconds": "Time in between",
+    "repeatSecondsHint": "How long nobody can write the same again. Short messages such as “gg” never count.",
+    "repeatSecondsUnit": "seconds",
+    "rule": "Rule",
+    "state": {
+      "off": "Off",
+      "on": "On"
+    },
+    "try": {
+      "held": "This is held back.",
+      "heldFor": "This is held back for “{{part}}”.",
+      "hint": "Checked as the servers do, also before you save.",
+      "message": "Message",
+      "passes": "This gets through.",
+      "repeat": "Written again too soon, this is held back.",
+      "short": "This is too short to count as a repetition.",
+      "title": "Try a message"
+    },
+    "what": {
+      "capitals": "From {{percent}}% capitals and {{letters}} letters on",
+      "links": "Every address",
+      "linksBut": "All but {{addresses}}",
+      "repeats": "The same again within {{time}}"
+    },
+    "wordsHint": "One a line. Each is found also with letters drawn out, set apart or replaced, such as 1 for i. With a * at the start or the end, whatever stands there belongs to it: spam* finds spammer.",
+    "wordsLabel": "Words and phrases"
   },
   "clients": {
     "columns": {
@@ -575,6 +662,8 @@
     "choose": "Choose one",
     "code": "Enter all 6 digits",
     "email": "Enter an email address, such as steve@example.com",
+    "entriesMany": "At most {{limit}} lines",
+    "entryLong": "“{{entry}}” is longer than {{limit}} characters",
     "grouped": "Type {{whole}} without a comma, or use a point for decimals",
     "invalid": "Check this value",
     "number": "Enter a number",
@@ -791,8 +880,6 @@
     },
     "reports": {
       "code": "§ codes are not allowed in a reason.",
-      "long": "“{{reason}}” is longer than {{limit}} characters",
-      "many": "At most {{limit}} reasons",
       "reasons": "Reasons",
       "reasonsHint": "One a line, in the order players read them after /report. Without any, nobody can report.",
       "title": "What players can report"
@@ -803,6 +890,7 @@
       "MUTE": "When they try to write"
     },
     "tabs": {
+      "rules": "Chat rules",
       "templates": "Templates",
       "texts": "Texts and reports"
     },

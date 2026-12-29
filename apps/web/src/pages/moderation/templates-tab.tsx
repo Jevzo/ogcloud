@@ -1,18 +1,15 @@
 import type { PunishmentTemplateView } from "@ogcloud/api-client";
 import { usePunishmentTemplateList } from "@ogcloud/api-client/react";
-import { Card, columnsFor, DataTable, EmptyState } from "@ogcloud/ui";
+import { columnsFor } from "@ogcloud/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowUpRight, ScrollText } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ScrollText } from "lucide-react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { RECORD_LINK } from "../../columns.tsx";
 import { DetailRow } from "../../details.tsx";
-import { loadFailure } from "../../errors.ts";
-import { useHeld } from "../../held.ts";
-import { useCan } from "../../permissions.ts";
 import { placeholderPunishmentTemplate } from "../../placeholders.ts";
-import { RecordDrawer } from "../../record-drawer.tsx";
 import { PunishmentKindBadge } from "./punishment-look.tsx";
+import { RecordsTab } from "./records-tab.tsx";
 import {
   TemplateText,
   useDeleteTemplate,
@@ -25,15 +22,9 @@ const columns = columnsFor<PunishmentTemplateView>();
 export function TemplatesTab() {
   const { t } = useTranslation("web");
   const navigate = useNavigate();
-  const canConfigure = useCan("moderation:configure");
   const templates = usePunishmentTemplateList();
   const stepsText = useStepsText();
   const remove = useDeleteTemplate();
-  const [opened, setOpened] = useState<string | null>(null);
-  const rows = templates.data?.data ?? [];
-  const current = rows.find(({ id }) => id === opened) ?? null;
-  // The drawer slides out still showing what it showed.
-  const shown = useHeld(current);
   const open = (id: string) =>
     void navigate({
       to: "/moderation/templates/$templateId",
@@ -83,53 +74,24 @@ export function TemplatesTab() {
   );
 
   return (
-    <>
-      <Card flush>
-        <DataTable
-          label={t("moderation.tabs.templates")}
-          data={rows}
-          failure={loadFailure(templates, t)}
-          columns={templateColumns}
-          getRowId={({ id }) => id}
-          placeholder={placeholderPunishmentTemplate}
-          actions={(row) => ({
-            menu: [
-              [
-                {
-                  label: t("actions.openPage"),
-                  icon: ArrowUpRight,
-                  onSelect: () => open(row.id),
-                },
-              ],
-              ...(canConfigure ? [[remove.itemFor(row)]] : []),
-            ],
-          })}
-          onRowOpen={({ id }) => setOpened(id)}
-          loading={templates.isPending}
-          empty={
-            <EmptyState
-              icon={ScrollText}
-              title={t("moderation.templates.empty")}
-              description={t("moderation.templates.emptyDescription")}
-            />
-          }
-        />
-      </Card>
-      {shown === null ? null : (
-        <RecordDrawer
-          open={current !== null}
-          title={shown.settings.name}
-          badges={<PunishmentKindBadge kind={shown.settings.kind} />}
-          onClose={() => setOpened(null)}
-          onOpenPage={() => open(shown.id)}
-          picture={<TemplateText settings={shown.settings} />}
-        >
-          <DetailRow label={t("moderation.templates.steps")}>
-            {stepsText(shown.settings)}
-          </DetailRow>
-        </RecordDrawer>
+    <RecordsTab
+      label={t("moderation.tabs.templates")}
+      icon={ScrollText}
+      records={templates}
+      columns={templateColumns}
+      placeholder={placeholderPunishmentTemplate}
+      empty={t("moderation.templates.empty")}
+      emptyDescription={t("moderation.templates.emptyDescription")}
+      remove={remove}
+      onOpenPage={open}
+      badges={({ settings }) => <PunishmentKindBadge kind={settings.kind} />}
+      picture={({ settings }) => <TemplateText settings={settings} />}
+    >
+      {({ settings }) => (
+        <DetailRow label={t("moderation.templates.steps")}>
+          {stepsText(settings)}
+        </DetailRow>
       )}
-      {remove.dialog}
-    </>
+    </RecordsTab>
   );
 }

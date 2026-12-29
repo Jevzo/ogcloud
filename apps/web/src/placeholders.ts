@@ -2,6 +2,7 @@ import type {
   AuditEntryView,
   CaseDetailsView,
   CaseView,
+  ChatRuleView,
   GroupOverview,
   GroupView,
   JobView,
@@ -203,6 +204,22 @@ export const placeholderPunishmentTemplate: PunishmentTemplateView = {
     kind: "MUTE",
     message: null,
     steps: [{ durationSeconds: 3_600 }, { durationSeconds: 86_400 }],
+  },
+  version: 0,
+};
+
+export const placeholderChatRule: ChatRuleView = {
+  id: ID,
+  settings: {
+    name: "Swearing",
+    enabled: true,
+    kind: "WORDS",
+    words: ["first", "second", "third"],
+    allowedAddresses: [],
+    repeatSeconds: null,
+    capitalPercent: null,
+    capitalLetters: null,
+    punishment: null,
   },
   version: 0,
 };

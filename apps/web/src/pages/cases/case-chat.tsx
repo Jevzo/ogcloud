@@ -1,6 +1,6 @@
-import type { CaseDetailsView } from "@ogcloud/api-client";
+import type { CaseDetailsView, CaseReportView } from "@ogcloud/api-client";
 import { Card, cn, Segmented } from "@ogcloud/ui";
-import { Flag, Lock } from "lucide-react";
+import { Flag, Lock, MessageSquareOff } from "lucide-react";
 import {
   Fragment,
   type ReactNode,
@@ -39,10 +39,10 @@ export function CaseChat({ details }: { details: CaseDetailsView }) {
         />
       ),
     })),
-    ...reports.map(({ id, reportedAt, reason }) => ({
-      at: reportedAt,
-      key: `report:${id}`,
-      row: <ReportMark reason={reason} />,
+    ...reports.map((report) => ({
+      at: report.reportedAt,
+      key: `report:${report.id}`,
+      row: <ReportMark report={report} />,
     })),
   ]
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
@@ -201,12 +201,19 @@ function ChatLine({
   );
 }
 
-function ReportMark({ reason }: { reason: string }) {
+function ReportMark({
+  report: { reason, heldBack },
+}: {
+  report: CaseReportView;
+}) {
   const { t } = useTranslation("web");
+  const Mark = heldBack == null ? Flag : MessageSquareOff;
   return (
     <p className="flex items-center gap-1.5 py-1 pl-3.75 font-label text-small text-warning">
-      <Flag aria-hidden="true" size={13} strokeWidth={2} />
-      {t("cases.chat.reported", { reason })}
+      <Mark aria-hidden="true" size={13} strokeWidth={2} />
+      {t(heldBack == null ? "cases.chat.reported" : "cases.chat.filtered", {
+        reason,
+      })}
     </p>
   );
 }
