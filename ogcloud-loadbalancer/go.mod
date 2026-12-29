@@ -1,6 +1,6 @@
 module github.com/ogwars/ogcloud-loadbalancer
 
-go 1.25.5
+go 1.26.0
 
 require (
 	github.com/IBM/sarama v1.47.0
@@ -22,6 +22,6 @@ require (
 	github.com/pierrec/lz4/v4 v4.1.25 // indirect
 	github.com/rcrowley/go-metrics v0.0.0-20250401214520-65e299d6c5c9 // indirect
 	go.uber.org/multierr v1.10.0 // indirect
-	golang.org/x/crypto v0.48.0 // indirect
-	golang.org/x/net v0.51.0 // indirect
+	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/net v0.62.0 // indirect
 )
