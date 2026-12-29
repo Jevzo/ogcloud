@@ -4,7 +4,7 @@ name: Commits
 # without a concurrency group: a newer push cancels the CI run before it, and nobody would look at that push's commits.
 on:
   push:
-    branches: [v2, main]
+    branches: [main]
   pull_request:
 
 permissions:

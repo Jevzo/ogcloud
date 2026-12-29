@@ -11,3 +11,39 @@ dependencies {
     "bcv-rt-jvm-cp"(libs.asm)
     "bcv-rt-jvm-cp"(libs.asm.tree)
 }
+
+// What Dokka's pages load for its search and highlighter, which reference/base.ftl leaves out.
+val unusedInReference =
+    listOf(
+        "scripts/main.js",
+        "scripts/pages.json",
+        "scripts/prism.js",
+        "scripts/sourceset_dependencies.js",
+        "styles/main.css",
+        "styles/prism.css",
+        "ui-kit/fonts",
+    )
+
+dokka {
+    dokkaSourceSets.configureEach {
+        includes.from("reference/module.md")
+    }
+    // The jar on Maven Central is MIT, so OgCloud's own look joins only the copy in the docs (docs/site/scripts).
+    pluginsConfiguration.html {
+        templatesDir = layout.projectDirectory.dir("reference")
+    }
+}
+
+tasks.dokkaGeneratePublicationHtml {
+    val pages = outputDirectory
+    val unused = unusedInReference
+    doLast {
+        unused.forEach { name ->
+            pages
+                .get()
+                .asFile
+                .resolve(name)
+                .deleteRecursively()
+        }
+    }
+}

@@ -23,7 +23,7 @@ Take the `.deb` or `.rpm` if you can. They show the dashboard with your system's
 the system. The AppImage brings one along, which is only as new as the app.
 
 <Callout title="Your system will warn you">
-  Apple and Microsoft do not know the app's signature while OgCloud 2 is in alpha. You can
+  The app does not carry a signature Apple and Microsoft know. You can
   [check the download yourself](/install/verify/#the-desktop-app).
 
   - **macOS** refuses to open it. Open it once, then choose **Open Anyway** under System Settings › Privacy & Security.
@@ -33,11 +33,11 @@ the system. The AppImage brings one along, which is only as new as the app.
 
 ## Updates
 
-The app looks for a newer version when it starts and every 6 hours. It offers it and never installs one by itself. An alpha moves
-on to the real release once there is one, but a real release never moves to an alpha. It takes only packages signed with OgCloud's own
-key for updates. macOS may ask for your keychain password again afterwards.
+The app looks for a newer version when it starts and every 6 hours. It offers it and never installs one by itself. The app of
+an alpha moves on to 2.0 the same way. It takes only packages signed with OgCloud's own key for updates. macOS may ask for your
+keychain password again afterwards.
 
-On Linux, an installed `.deb` or `.rpm` asks for your password to update. If you install a real release by hand over an alpha, `apt`
+On Linux, an installed `.deb` or `.rpm` asks for your password to update. If you install 2.0 by hand over an alpha, `apt`
 takes that for a step back: add `--allow-downgrades`.
 
 ## What it keeps, and where

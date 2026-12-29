@@ -9,6 +9,7 @@ dependencies {
     implementation(libs.spotless.gradle.plugin)
     implementation(libs.shadow.gradle.plugin)
     implementation(libs.maven.publish.gradle.plugin)
+    implementation(libs.dokka.gradle.plugin)
     implementation(libs.fabric.loom.gradle.plugin)
     implementation(libs.moddev.gradle.plugin)
 

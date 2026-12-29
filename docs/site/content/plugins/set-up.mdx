@@ -11,19 +11,10 @@ of their group.
 
 ## Get the SDK
 
-It comes to Maven Central with 2.0. Until then, build it once and it lands in your local Maven repository:
-
-```sh
-git clone -b v@@RELEASE@@ https://github.com/Jevzo/ogcloud.git && cd ogcloud
-mise trust && mise install
-mise x -- ./gradlew :integrations:sdk:publishToMavenLocal -PogcloudVersion=@@RELEASE@@
-```
-
-Then name it in your plugin's build. It must not end up inside your jar, since OgCloud brings it to every server:
+It is on Maven Central. Name it in your plugin's build, but keep it out of your jar, since OgCloud brings it to every server:
 
 ```kotlin title="build.gradle.kts"
 repositories {
-    mavenLocal()
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
 }
@@ -40,6 +31,9 @@ java {
 ```
 
 All servers and proxies run Java 25, PandaSpigot 1.8.8 too.
+
+The pages here show the SDK by example. <a href="/sdk/">Every class and method</a> has a page of its own too, which your editor
+shows as well.
 
 ## Say that you need OgCloud
 

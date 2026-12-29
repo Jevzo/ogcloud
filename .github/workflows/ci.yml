@@ -2,13 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [v2, main]
+    branches: [main]
   pull_request:
   # Runs everything, the heavy tests included, on the chosen branch (D-0247).
   workflow_dispatch:
     inputs:
       upgrade_from:
-        description: "The ref the upgrade test starts from; empty takes the newest v2 tag before the tested commit, else origin/v2 (D-0172)"
+        description: "The ref the upgrade test starts from; empty takes the newest release before the tested commit (D-0172)"
         type: string
         default: ""
 

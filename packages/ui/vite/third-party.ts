@@ -24,8 +24,11 @@ export const everyPage = {
   filter: ({ path }: { path: string }) => path !== `/${THIRD_PARTY}`,
 };
 
-/** Puts those licences beside the built pages, and fails the build when one is missing. Needs mise's Go. */
-export function thirdParty(): Plugin {
+/**
+ * Puts those licences beside the built pages, and fails the build when one is missing. Needs mise's Go. `others` came to a
+ * site without Vite, each as `name|version|licence|source|file`.
+ */
+export function thirdParty(...others: string[]): Plugin {
   return {
     name: "ogcloud:third-party",
     apply: "build",
@@ -48,8 +51,7 @@ export function thirdParty(): Plugin {
           "-vite",
           list,
           ...packages,
-          "-other",
-          MONOCRAFT,
+          ...[MONOCRAFT, ...others].flatMap((other) => ["-other", other]),
           resolve(dir, THIRD_PARTY),
         ],
         { cwd: repository, stdio: "inherit" },

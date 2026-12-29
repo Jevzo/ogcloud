@@ -19,7 +19,11 @@ object OgCloud {
     fun proxy(): OgCloudProxy =
         node as? OgCloudProxy ?: throw IllegalStateException("OgCloud is not running on a proxy here")
 
-    /** Called by OgCloud's own plugin; not for other plugins. */
+    /**
+     * Called by OgCloud's own plugin; not for other plugins.
+     *
+     * @suppress
+     */
     @OgCloudInternalApi
     @JvmStatic
     fun install(implementation: OgCloudNode?) {
@@ -27,7 +31,11 @@ object OgCloud {
     }
 }
 
-/** Marks what only OgCloud's own plugins call. */
+/**
+ * Marks what only OgCloud's own plugins call.
+ *
+ * @suppress
+ */
 @RequiresOptIn("Only OgCloud's own plugins call this.")
 @Retention(AnnotationRetention.BINARY)
 @Target(AnnotationTarget.FUNCTION)

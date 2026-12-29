@@ -4,7 +4,7 @@ description: What a release changes that you have to know or do something about.
 ---
 
 Read from your release upwards. What is new in each release is in the
-[changelog](https://github.com/Jevzo/ogcloud/blob/v2/CHANGELOG.md).
+[changelog](https://github.com/Jevzo/ogcloud/blob/main/CHANGELOG.md).
 
 ## From 2.0.0-alpha.18 or older
 
@@ -19,6 +19,7 @@ Read from your release upwards. What is new in each release is in the
   ```sh
   kubectl -n ogcloud delete secret ogcloud-public-tls ogcloud-admin-tls --ignore-not-found
   ```
+- Plugins get the SDK from [Maven Central](/plugins/set-up/#get-the-sdk) now. You no longer build it yourself.
 
 ## From 2.0.0-alpha.17 or older
 
