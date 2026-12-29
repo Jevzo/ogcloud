@@ -310,12 +310,26 @@ crds="datreeio/CRDs-catalog/3b743852b824013b4c6f16fbe7668882adb3e9af/{{.Group}}/
 own='"v1" "apps" "batch" "policy" "networking.k8s.io" "rbac.authorization.k8s.io" "scheduling.k8s.io"'
 location="https://raw.githubusercontent.com/{{if eq .Group $own}}$kubernetes{{else}}$crds{{end}}.json"
 {% endraw %}
+validate() {
+  local try found
+  for try in 1 2 3 4 5; do
+    found=$(kubeconform -strict -summary -kubernetes-version {{vars.kubernetes}} \
+      -cache "$schemas" -schema-location "$location" <<<"$1" 2>&1) && break
+    # What it got stays in the cache, so the next try asks only for the rest.
+    if [[ $found != *"failed downloading schema"* || $try == 5 ]]; then
+      echo "$found"
+      return 1
+    fi
+    echo "GitHub refused schemas (try $try), waiting a minute"
+    sleep 60
+  done
+  echo "$found"
+}
 for values in "$chart"/ci/*.yaml; do
   echo "== $values"
   helm lint --strict "$chart" -f "$values"
-  helm template ogcloud "$chart" --namespace ogcloud -f "$values" \
-    | kubeconform -strict -summary -kubernetes-version {{vars.kubernetes}} \
-        -cache "$schemas" -schema-location "$location"
+  rendered=$(helm template ogcloud "$chart" --namespace ogcloud -f "$values")
+  validate "$rendered"
 done
 # Every chart in platform-deps.yaml with its values and each target's, cached in build/charts (D-0187), and what Traefik's
 # release may do, decided by an API server (D-0376).
