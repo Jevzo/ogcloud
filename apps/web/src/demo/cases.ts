@@ -96,6 +96,11 @@ export class Cases {
     this.#replace(id, { comments: comments.filter((c) => c.id !== comment) });
   }
 
+  deleteFile(id: string, file: string): void {
+    const { files } = this.get(id);
+    this.#replace(id, { files: files.filter((f) => f.id !== file) });
+  }
+
   delete(id: string): void {
     this.get(id);
     this.#cases = this.#cases.filter((details) => details.case.id !== id);

@@ -205,7 +205,7 @@ function CreateClientDialog({
     <ActionDialog
       open={open}
       onOpenChange={onOpenChange}
-      wide
+      size="wide"
       title={t("clients.create.title")}
       description={t("clients.create.description")}
       submitLabel={t("clients.create.submit")}

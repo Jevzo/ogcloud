@@ -35,6 +35,7 @@ import { TeamTexts } from "../moderation/team-texts.tsx";
 import { useCaseActions, useRereadCases } from "./case-actions.tsx";
 import { CaseChat } from "./case-chat.tsx";
 import { CaseFacts } from "./case-facts.tsx";
+import { CaseFiles } from "./case-files.tsx";
 import { CaseBadge, caseName } from "./case-look.tsx";
 
 /** One case: what was reported, what was written before, what the team says, and what to do about it (D-0363). */
@@ -127,6 +128,7 @@ export function CasePage() {
           <div className="flex min-w-0 flex-col gap-6">
             <Reports reports={reports} />
             <CaseChat details={details} />
+            <CaseFiles details={details} loading={loading} />
             <Comments details={details} loading={loading} />
           </div>
           <div className="flex min-w-0 flex-col gap-6">

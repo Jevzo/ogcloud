@@ -2,6 +2,7 @@ import type {
   AssigneeView,
   CaseChatLineView,
   CaseDetailsView,
+  CaseFileView,
   CaseReportView,
   CaseView,
   ModeratorView,
@@ -20,6 +21,7 @@ import {
 
 const { mira, jonas, kiwi } = MODERATORS;
 const MINUTES_A_DAY = DAY_MS / MINUTE_MS;
+const MEBIBYTE = 1_024 * 1_024;
 
 const uuidOf = (name: string) => {
   const found = knownPlayers.find((player) => player.name === name);
@@ -49,6 +51,13 @@ interface Given {
   reports: Told[];
   chat?: Said[];
   comments?: { minutes: number; by: ModeratorView; text: string }[];
+  files?: {
+    minutes: number;
+    by: ModeratorView;
+    name: string;
+    type: CaseFileView["type"];
+    sizeBytes: number;
+  }[];
   holder?: { who: ModeratorView; minutes: number };
   closed?: {
     by: ModeratorView;
@@ -107,6 +116,29 @@ const GIVEN: Given[] = [
         minutes: 4,
         by: jonas,
         text: "Second time this month, and the first mute was lifted. I would not lift this one.",
+      },
+    ],
+    files: [
+      {
+        minutes: 5,
+        by: mira,
+        name: "2026-11-12_14.02.33.png",
+        type: "PNG",
+        sizeBytes: 1_840_212,
+      },
+      {
+        minutes: 4.5,
+        by: jonas,
+        name: "what he does at the bridge.mp4",
+        type: "MP4",
+        sizeBytes: 48_310_772,
+      },
+      {
+        minutes: 4,
+        by: jonas,
+        name: "2026-11-12_14.03.10.png",
+        type: "PNG",
+        sizeBytes: 2_104_518,
       },
     ],
     holder: { who: mira, minutes: 6 },
@@ -208,6 +240,13 @@ function detailsOf(given: Given, index: number): CaseDetailsView {
     reports,
     chat,
     chatPending: false,
+    files: (given.files ?? []).map(({ minutes, by, ...file }, at) => ({
+      ...file,
+      id: idOf("4", place * 100 + at),
+      addedBy: by,
+      addedAt: minutesAgo(minutes),
+    })),
+    fileLimits: { maxSizeBytes: 500 * MEBIBYTE, maxFiles: 20 },
     comments: (given.comments ?? []).map(({ minutes, by, text }, comment) => ({
       id: idOf("5", place * 100 + comment),
       text,

@@ -187,6 +187,7 @@
     "actions": {
       "DELETE /api/v1/cases/{id}": "Case deleted",
       "DELETE /api/v1/cases/{id}/comments/{comment}": "Comment on a case deleted",
+      "DELETE /api/v1/cases/{id}/files/{file}": "File of a case deleted",
       "DELETE /api/v1/groups/{groupId}/templates/{versionId}": "Template deleted",
       "DELETE /api/v1/groups/{id}": "Group deleted",
       "DELETE /api/v1/me/logins/{id}": "Device signed out",
@@ -208,6 +209,7 @@
       "POST /api/v1/cases/{id}/assign": "Case handed on",
       "POST /api/v1/cases/{id}/close": "Case closed",
       "POST /api/v1/cases/{id}/comments": "Comment on a case added",
+      "POST /api/v1/cases/{id}/files": "File added to a case",
       "POST /api/v1/cases/{id}/join": "Reported player joined",
       "POST /api/v1/cases/{id}/release": "Case given back",
       "POST /api/v1/cases/{id}/take": "Case taken",
@@ -387,7 +389,7 @@
     },
     "delete": {
       "action": "Delete case",
-      "description": "Its reports, chat and comments go with it for good. What the player got for it stays in their history.",
+      "description": "Its reports, chat, comments, pictures and videos go with it for good. What the player got for it stays in their history.",
       "done": "Case deleted",
       "title": "Delete this case?"
     },
@@ -405,6 +407,24 @@
       "now": "Right now",
       "taken": "Taken",
       "title": "Case"
+    },
+    "files": {
+      "add": "Add file",
+      "added": "File added",
+      "adding": "Adding {{percent}}",
+      "broken": "This file cannot be shown. It may be gone, or your browser does not know what is in it.",
+      "by": "Added by {{name}}, {{size}}.",
+      "delete": {
+        "action": "Delete file",
+        "description": "{{name}} goes for good.",
+        "done": "File deleted",
+        "title": "Delete this file?"
+      },
+      "full": "This case holds all {{count}} files it takes.",
+      "hint": "PNG, JPEG, WebP, MP4 or WebM, up to {{size}} each.",
+      "none": "Nobody has added a picture or a video.",
+      "title": "Pictures and videos",
+      "tooBig": "{{name}} is larger than the {{size}} a file may have."
     },
     "history": {
       "HANDLED": "dealt with by {{name}}",

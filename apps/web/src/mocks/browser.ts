@@ -48,7 +48,9 @@ import {
   getUserGetMockHandler,
   getUserListMockHandler,
 } from "@ogcloud/api-client/mocks";
+import { http } from "msw";
 import { setupWorker } from "msw/browser";
+import { drawnScreenshot } from "../demo/screenshots.ts";
 import { caseAssignees, caseById, cases, casesBy, countsOf } from "./cases.ts";
 import {
   ALL_PERMISSIONS,
@@ -194,6 +196,10 @@ export async function startMocks(): Promise<void> {
     getCaseCountsMockHandler(countsOf(cases)),
     getCaseAssigneesMockHandler(caseAssignees),
     getCaseGetMockHandler(({ params }) => caseById(String(params.id))),
+    // The generated one names no type a browser would show.
+    http.get("*/api/v1/case-files/:id", ({ params }) =>
+      fetch(drawnScreenshot(String(params.id))),
+    ),
     getPunishmentChoicesMockHandler(({ params }) =>
       choicesFor(String(params.uuid), punishmentTemplates, punishments),
     ),

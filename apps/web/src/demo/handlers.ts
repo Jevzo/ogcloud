@@ -48,7 +48,7 @@ const REFUSED_FILE =
 interface Asked<B> {
   /** What the address names: a server, a group, a player … */
   readonly id: string;
-  /** What an address names beside that: a note about a player, a comment on a case. */
+  /** What an address names beside that: a note about a player, a comment on a case or a file. */
   readonly note: string;
   readonly query: URLSearchParams;
   readonly body: B;
@@ -84,7 +84,11 @@ const actionOf = (method: string, url: string) => {
   const name = url.includes("/templates")
     ? "groupId"
     : (ID_NAMES[url.split("/")[3] ?? ""] ?? "id");
-  const beside = url.includes("/comments") ? "comment" : "id";
+  const beside =
+    [
+      ["/comments", "comment"],
+      ["/files", "file"],
+    ].find(([part = ""]) => url.includes(part))?.[1] ?? "id";
   return `${method.toUpperCase()} ${url.replace(":id", `{${name}}`).replace(":note", `{${beside}}`)}`;
 };
 
@@ -237,6 +241,9 @@ function caseHandlers(
       api.getCaseDeleteCommentUrl(":id", ":note"),
       ({ id, note }) => cases.deleteComment(id, note),
     ),
+    change("delete", api.getCaseDeleteFileUrl(":id", ":note"), ({ id, note }) =>
+      cases.deleteFile(id, note),
+    ),
     change("delete", api.getCaseDeleteUrl(":id"), ({ id }) =>
       network.deleteCase(id),
     ),
@@ -312,6 +319,7 @@ export function handlersOf(network: DemoNetwork) {
       api.getTemplateUploadUrl(":id"),
       api.getImportUploadUrl(":id"),
       api.getImportServerPackUrl(":id"),
+      "/api/v1/cases/:id/files",
     ].map((url) =>
       http.post(`*${url}`, async () => {
         await delay(ANSWER_MS);
