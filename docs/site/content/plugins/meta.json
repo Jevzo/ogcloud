@@ -4,6 +4,7 @@
     "servers-and-players",
     "game-state",
     "live-channels",
+    "moderation",
     "npcs",
     "texts"
   ]

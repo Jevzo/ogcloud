@@ -33,13 +33,15 @@ const serverNames = (group: string) =>
     .filter(({ groupId, state }) => groupId === group && state === "RUNNING")
     .map(({ displayName }) => displayName);
 const [LOBBY = "", OTHER_LOBBY = ""] = serverNames("lobby");
+const [BEDWARS = ""] = serverNames("bedwars");
 
 interface Told {
   minutes: number;
-  /** Nobody for the chat filter, which quotes what it held back. */
+  /** Nobody for a plugin, and for the chat filter, which quotes what it held back. */
   by: string | null;
   reason: string;
   heldBack?: string;
+  plugin?: string;
 }
 interface Said {
   minutes: number;
@@ -167,10 +169,28 @@ const GIVEN: Given[] = [
   },
   {
     player: "TestoThorsten",
-    reports: [{ minutes: 24, by: "creeperKarl", reason: "Cheating" }],
+    reports: [
+      {
+        minutes: 25.2,
+        by: null,
+        plugin: "bedwars",
+        reason: "Reach over 4 blocks",
+      },
+      { minutes: 24, by: "creeperKarl", reason: "Cheating" },
+    ],
     chat: [
-      { minutes: 27, by: "creeperKarl", text: "nobody hits that often" },
-      { minutes: 26.4, by: "TestoThorsten", text: "I do. Testo does." },
+      {
+        minutes: 27,
+        by: "creeperKarl",
+        text: "nobody hits that often",
+        on: BEDWARS,
+      },
+      {
+        minutes: 26.4,
+        by: "TestoThorsten",
+        text: "I do. Testo does.",
+        on: BEDWARS,
+      },
     ],
   },
   {
@@ -218,12 +238,13 @@ function detailsOf(given: Given, index: number): CaseDetailsView {
   const { player, holder, closed } = given;
   const place = GIVEN.length - index;
   const reports: CaseReportView[] = given.reports.map(
-    ({ by, reason, minutes, heldBack = null }, report) => ({
+    ({ by, reason, minutes, heldBack = null, plugin = null }, report) => ({
       id: idOf("7", place * 100 + report),
       reporterUuid: by === null ? null : uuidOf(by),
       reporterName: by,
       reason,
       heldBack,
+      pluginGroup: plugin,
       reportedAt: minutesAgo(minutes),
     }),
   );

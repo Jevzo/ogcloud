@@ -1,0 +1,48 @@
+---
+title: Moderation
+description: Report players to your team, punish them by a template, and ask who is muted.
+---
+
+Your anticheat finds somebody, and your team hears of it like of any other report. All of this is in `getModeration()`, on servers and
+on proxies.
+
+## Report somebody
+
+<include>../../../examples/src/main/java/com/example/AntiCheat.java#report</include>
+
+This opens a [case](/dashboard/reports/), or adds to the one that is open about the player. Your team reads the reason, that a plugin
+reported them, and on which group.
+
+The reason is your plugin's own, up to 100 characters in one line. The same one counts once a case. So leave out numbers that change,
+or every hit adds another report.
+
+## Punish somebody
+
+<include>../../../examples/src/main/java/com/example/AntiCheat.java#punish</include>
+
+`"Cheating"` is the name of a [template](/dashboard/punishments/#templates). It decides between a mute, a kick and a ban, and how long,
+more each time. Your owner sets that in the dashboard, not your plugin.
+
+It fails for a template that does not exist and for players with `ogcloud.mod.protected`. While the template's last punishment still
+runs, nothing happens.
+
+A punishment opens no case. If your team should look at it, report the player too.
+
+## Ask who is muted
+
+On a game server you do not have to: OgCloud has cancelled the chat event before your plugin gets it, so listen with
+`ignoreCancelled = true`. A plugin on a **proxy** sees what muted players write all the same. One that passes the chat on has to ask:
+
+<include>../../../examples/src/main/java/com/example/ChatBridge.java#bridge</include>
+
+For a player on the server or proxy that asks, the answer is there at once.
+
+## What a plugin may do
+
+- One on a **proxy** reaches everybody in the network, one on a **game server** only the players there.
+- Each server may report and punish 30 times at once, and then 30 times a minute.
+- Whatever goes wrong is an `OgCloudException` that says why. A reason that is too long or has a line break throws an
+  `IllegalArgumentException`.
+
+Under **Punishments** and in the [history](/dashboard/punishments/) your plugin stands as "Plugin on bedwars", after the group its server
+belongs to.

@@ -1,4 +1,4 @@
-import type { CaseDetailsView } from "@ogcloud/api-client";
+import type { CaseDetailsView, CaseReportView } from "@ogcloud/api-client";
 import {
   useCaseComment,
   useCaseDeleteComment,
@@ -8,13 +8,8 @@ import {
 import { caseCommentBodyTextMax } from "@ogcloud/api-client/zod";
 import { Badge, Button, Card, Loading, PageHeader, Value } from "@ogcloud/ui";
 import { Link, useParams } from "@tanstack/react-router";
-import {
-  CircleCheck,
-  CircleDashed,
-  Flag,
-  Gavel,
-  MessageSquareOff,
-} from "lucide-react";
+import type { TFunction } from "i18next";
+import { CircleCheck, CircleDashed, Flag, Gavel } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RECORD_LINK } from "../../columns.tsx";
@@ -43,7 +38,7 @@ import { useCaseActions, useRereadCases } from "./case-actions.tsx";
 import { CaseChat } from "./case-chat.tsx";
 import { CaseFacts } from "./case-facts.tsx";
 import { CaseFiles } from "./case-files.tsx";
-import { CaseBadge, caseName } from "./case-look.tsx";
+import { CaseBadge, caseName, reportIcon } from "./case-look.tsx";
 
 /** One case: what was reported, what was written before, what the team says, and what to do about it (D-0363). */
 export function CasePage() {
@@ -188,6 +183,19 @@ export function CasePage() {
   );
 }
 
+/** Who reported them, or what the chat filter held back. */
+function sourceOf(
+  { heldBack, pluginGroup, reporterName }: CaseReportView,
+  t: TFunction<"web">,
+): string {
+  if (heldBack != null) return t("cases.reports.heldBack", { text: heldBack });
+  if (pluginGroup != null)
+    return t("cases.reports.byPlugin", { group: pluginGroup });
+  return t("cases.reports.by", {
+    name: reporterName ?? t("punishments.erased"),
+  });
+}
+
 /** Who reported them and what for, the newest first. */
 function Reports({ reports }: Pick<CaseDetailsView, "reports">) {
   const { t } = useTranslation("web");
@@ -197,24 +205,16 @@ function Reports({ reports }: Pick<CaseDetailsView, "reports">) {
       empty={t("cases.reports.none")}
       all={null}
     >
-      {reports
-        .toReversed()
-        .map(({ id, reason, reporterName, reportedAt, heldBack }) => (
-          <EventItem
-            key={id}
-            icon={heldBack == null ? Flag : MessageSquareOff}
-            tint="bg-warning-soft text-warning"
-            title={reason}
-            detail={
-              heldBack == null
-                ? t("cases.reports.by", {
-                    name: reporterName ?? t("punishments.erased"),
-                  })
-                : t("cases.reports.heldBack", { text: heldBack })
-            }
-            at={reportedAt}
-          />
-        ))}
+      {reports.toReversed().map((report) => (
+        <EventItem
+          key={report.id}
+          icon={reportIcon(report)}
+          tint="bg-warning-soft text-warning"
+          title={report.reason}
+          detail={sourceOf(report, t)}
+          at={report.reportedAt}
+        />
+      ))}
     </EventsCard>
   );
 }

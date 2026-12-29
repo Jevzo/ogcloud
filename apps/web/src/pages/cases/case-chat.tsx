@@ -1,6 +1,6 @@
 import type { CaseDetailsView, CaseReportView } from "@ogcloud/api-client";
 import { Card, cn, Segmented } from "@ogcloud/ui";
-import { Flag, Lock, MessageSquareOff } from "lucide-react";
+import { Lock } from "lucide-react";
 import {
   Fragment,
   type ReactNode,
@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { useFormat } from "../../format.ts";
+import { reportIcon } from "./case-look.tsx";
 
 type Line = CaseDetailsView["chat"][number];
 
@@ -203,13 +204,10 @@ function ChatLine({
   );
 }
 
-function ReportMark({
-  report: { reason, heldBack },
-}: {
-  report: CaseReportView;
-}) {
+function ReportMark({ report }: { report: CaseReportView }) {
   const { t } = useTranslation("web");
-  const Mark = heldBack == null ? Flag : MessageSquareOff;
+  const { reason, heldBack } = report;
+  const Mark = reportIcon(report);
   return (
     <p className="flex items-center gap-1.5 py-1 pl-3.75 font-label text-small text-warning">
       <Mark aria-hidden="true" size={13} strokeWidth={2} />
