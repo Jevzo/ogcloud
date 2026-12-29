@@ -39,4 +39,5 @@ tasks.withType<Test>().configureEach {
     testImages.forEach { (name, image) -> systemProperty("ogcloud.image.$name", image) }
     // CI keeps only the console, so a failure prints its message and causes, not just the line it threw at.
     testLogging { exceptionFormat = TestExceptionFormat.FULL }
+    addTestListener(SkippedTests())
 }

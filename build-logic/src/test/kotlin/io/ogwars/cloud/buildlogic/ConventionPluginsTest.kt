@@ -40,6 +40,33 @@ class ConventionPluginsTest {
     }
 
     @Test
+    fun `kotlin-library fails the build on a test that gave up`() {
+        project("ogcloud.kotlin-library")
+        write(
+            "src/test/kotlin/GivesUpTest.kt",
+            """
+            import org.junit.jupiter.api.Test
+            import org.opentest4j.TestAbortedException
+
+            class GivesUpTest {
+                @Test
+                fun works() = Unit
+
+                @Test
+                fun `needs more`() {
+                    throw TestAbortedException("Not implemented")
+                }
+            }
+            """.trimIndent(),
+        )
+
+        repeat(2) {
+            runner("test", "--configuration-cache").buildAndFail().output shouldContain
+                "Skipped, which proves nothing: GivesUpTest > needs more()"
+        }
+    }
+
+    @Test
     fun `kotlin-library fails the build on compiler warnings`() {
         project("ogcloud.kotlin-library")
         write("src/main/kotlin/Warn.kt", "fun same(value: String): String = value!!\n")
