@@ -6,6 +6,18 @@ description: What a release changes that you have to know or do something about.
 Read from your release upwards. What is new in each release is in the
 [changelog](https://github.com/Jevzo/ogcloud/blob/v2/CHANGELOG.md).
 
+## From 2.0.0-alpha.18 or older
+
+- The dashboard, the web API and Grafana are away for some minutes during this upgrade, until their new certificate is there.
+  Players notice nothing of it.
+- What answers the web has a namespace of its own now, `ogcloud-edge`, so that the way in from the internet reads none of OgCloud's
+  passwords. If `edge.tls.issuer.kind` is `Issuer` in your settings, make that issuer in `ogcloud-edge` as well.
+- Once the dashboard is back, delete the old certificates:
+
+  ```sh
+  kubectl -n ogcloud delete secret ogcloud-public-tls ogcloud-admin-tls --ignore-not-found
+  ```
+
 ## From 2.0.0-alpha.17 or older
 
 - Before moderators [hide](/dashboard/reports/#look-without-being-seen) for the first time, let the upgrade replace every server and proxy, and have them
