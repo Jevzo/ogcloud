@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.0-alpha.19](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.18...v2.0.0-alpha.19) (2026-12-29)
+
+
+### Features
+
+* the web entry in a namespace of its own ([#175](https://github.com/Jevzo/ogcloud/issues/175)) ([eb6abdc](https://github.com/Jevzo/ogcloud/commit/eb6abdca47710c956584974126083fe0828cef08))
+
 ## [2.0.0-alpha.18](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.17...v2.0.0-alpha.18) (2026-12-29)
 
 
