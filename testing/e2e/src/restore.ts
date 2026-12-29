@@ -212,7 +212,7 @@ async function setUp({
   return evidence;
 }
 
-/** Another player reports the drill's one, and somebody adds a picture, if the release knows cases. */
+/** Another player reports the drill's one, and somebody adds a picture, as far as the release knows cases and their files. */
 async function report(
   target: Target,
   api: Call,
@@ -225,9 +225,16 @@ async function report(
   leave(reporter);
   const opened = await openCaseAbout(api, uuid);
   const seen = picture();
-  const file = await addFile(api, opened.id, "drill.png", seen);
-  return { case: opened, files: [file], sha256: sha256Of(seen) };
+  // Until 2.0.0-alpha.17 a case names no files, since it cannot hold any.
+  const files =
+    "files" in (await readCase(api, opened.id))
+      ? [await addFile(api, opened.id, "drill.png", seen)]
+      : [];
+  return { case: opened, files, sha256: sha256Of(seen) };
 }
+
+const readCase = async (api: Call, id: string) =>
+  expectStatus(await caseGet(id, api), 200, "Reading the drill's case");
 
 async function knowsCases(api: Call): Promise<boolean> {
   try {
@@ -451,11 +458,7 @@ async function expectEvidence(
   { sha256, ...expected }: Evidence,
 ): Promise<void> {
   const { id } = expected.case;
-  const details = expectStatus(
-    await caseGet(id, api),
-    200,
-    "Reading the drill's case",
-  );
+  const details = await readCase(api, id);
   const changed = differences(expected, details, "evidence");
   if (changed.length > 0) {
     throw new Error(`The case is not as it was:\n${changed.join("\n")}`);
