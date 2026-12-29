@@ -8,6 +8,7 @@ import io.ogwars.cloud.apitest.TEST_TOTP_KEY_ID
 import io.ogwars.cloud.apitest.TestAuthenticators
 import io.ogwars.cloud.apitest.TestPasskeys
 import io.ogwars.cloud.apitest.TestUsers
+import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.Base32
@@ -153,7 +154,7 @@ class MfaTest(
                 verifier,
             ).accessToken
             .shouldNotBeNull()
-        audit.about(owner.id.toString()).map { it.action } shouldBe
+        audit.about(Person(owner.id.toString())).map { it.action } shouldBe
             listOf("account.signed-in", "account.authenticator-added")
     }
 

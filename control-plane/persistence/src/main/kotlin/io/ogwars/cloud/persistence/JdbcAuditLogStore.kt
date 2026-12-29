@@ -5,6 +5,7 @@ import io.ogwars.cloud.domain.audit.ActorType
 import io.ogwars.cloud.domain.audit.AuditEntry
 import io.ogwars.cloud.domain.audit.AuditFilter
 import io.ogwars.cloud.domain.privacy.Mentions
+import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.store.AuditLogStore
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -68,11 +69,8 @@ class JdbcAuditLogStore(
             .list()
     }
 
-    override fun about(
-        identifier: String,
-        names: Set<String>,
-    ): List<AuditEntry> {
-        val person = Mentions(identifier, names)
+    override fun about(person: Person): List<AuditEntry> {
+        val mentions = Mentions(person)
         return jdbc
             .sql(
                 """
@@ -80,12 +78,13 @@ class JdbcAuditLogStore(
                 where target_id = :id or (actor_type in ($PERSONS) and actor_id = :id) or $HOLDS_A_TERM
                 order by id desc
                 """.trimIndent(),
-            ).param("id", identifier)
-            .param("terms", person.terms)
+            ).param("id", person.identifier)
+            .param("terms", mentions.terms)
             .query(auditEntry)
             .list()
             .filter { entry ->
-                identifier in listOf(entry.targetId, entry.actor.id) || person.areIn(entry.metadata)
+                person.identifier in listOf(entry.targetId, entry.actor.id) ||
+                    mentions.areIn(entry.metadata, entry.occurredAt)
             }
     }
 

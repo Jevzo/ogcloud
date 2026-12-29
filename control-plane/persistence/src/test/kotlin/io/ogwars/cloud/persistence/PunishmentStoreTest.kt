@@ -3,6 +3,7 @@ package io.ogwars.cloud.persistence
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.audit.ActorType
 import io.ogwars.cloud.domain.permission.PlayerRank
+import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.punishment.Lift
 import io.ogwars.cloud.domain.punishment.Moderator
 import io.ogwars.cloud.domain.punishment.PunishmentFilter
@@ -220,7 +221,7 @@ class PunishmentStoreTest(
         val banned = punishments.add(nextId(), rita, alex, NOW, null) { ban(null) }
         punishments.lift(rita, PunishmentKind.BAN, alex, NOW)
 
-        pseudonyms.pseudonymise(moderatorId.toString(), "erased-1", setOf("Alex"))
+        pseudonyms.pseudonymise(Person(moderatorId.toString(), setOf("Alex")), "erased-1")
 
         val nobody = Moderator(Actor(ActorType.USER, "erased-1"), null)
         val stored = punishments.find(banned.id)
@@ -235,7 +236,7 @@ class PunishmentStoreTest(
                 Sentence(PunishmentKind.MUTE, "Insulted steve, not Steven", null)
             }
 
-        pseudonyms.pseudonymise(UUID.randomUUID().toString(), "erased-2", setOf("Steve")) shouldBe 1
+        pseudonyms.pseudonymise(Person(UUID.randomUUID().toString(), setOf("Steve")), "erased-2") shouldBe 1
 
         punishments.find(muted.id)?.reason shouldBe "Insulted erased-2, not Steven"
     }
@@ -244,7 +245,7 @@ class PunishmentStoreTest(
     fun `a template's name stays when somebody is erased who was called the same`() {
         val muted = byTemplate()
 
-        pseudonyms.pseudonymise(UUID.randomUUID().toString(), "erased-3", setOf(flood.name)) shouldBe 0
+        pseudonyms.pseudonymise(Person(UUID.randomUUID().toString(), setOf(flood.name)), "erased-3") shouldBe 0
 
         punishments.find(muted.id)?.reason shouldBe flood.name
     }

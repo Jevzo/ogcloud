@@ -4,7 +4,11 @@ import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.audit.ActorType
 import io.ogwars.cloud.domain.moderation.PlayerNote
 import io.ogwars.cloud.domain.permission.PlayerRank
+import io.ogwars.cloud.domain.privacy.FormerName
+import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.punishment.Moderator
+import io.ogwars.cloud.domain.store.Mention
+import io.ogwars.cloud.domain.store.MentionPlace
 import io.ogwars.cloud.domain.store.PlayerNoteStore
 import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.PseudonymStore
@@ -60,7 +64,7 @@ class PlayerNoteStoreTest(
         write(steve, "Plays with rita, never with Ritas brother")
 
         players.delete(rita)
-        pseudonyms.pseudonymise(rita.toString(), "erased-1", setOf("Rita"))
+        pseudonyms.pseudonymise(Person(rita.toString(), setOf("Rita")), "erased-1")
 
         notes.list(rita).shouldBeEmpty()
         notes.list(steve).map { it.text } shouldContainExactly
@@ -68,10 +72,24 @@ class PlayerNoteStoreTest(
     }
 
     @Test
+    fun `a note is about somebody under the name they had when it was written`() {
+        val before = write(steve, "Plays with Rita")
+        val rita = Person(rita.toString(), setOf("Lumi"), listOf(FormerName("Rita", usedUntil = NOW.plusSeconds(1))))
+        val sinceThen = Person(rita.identifier, rita.names, listOf(FormerName("Rita", usedUntil = NOW)))
+
+        pseudonyms.mentions(rita) shouldContainExactly
+            listOf(Mention(before.id, MentionPlace.NOTE, "Plays with Rita", NOW))
+        pseudonyms.mentions(sinceThen).shouldBeEmpty()
+        pseudonyms.pseudonymise(sinceThen, "erased-3") shouldBe 0
+        pseudonyms.pseudonymise(rita, "erased-3") shouldBe 1
+        notes.list(steve).single().text shouldBe "Plays with erased-3"
+    }
+
+    @Test
     fun `an erased moderator's notes no longer name them`() {
         write(steve, "Rude")
 
-        pseudonyms.pseudonymise(alexId, "erased-2", setOf("Alex"))
+        pseudonyms.pseudonymise(Person(alexId, setOf("Alex")), "erased-2")
 
         notes.list(steve).single().writtenBy shouldBe Moderator(Actor(ActorType.USER, "erased-2"), null)
     }

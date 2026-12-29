@@ -6,10 +6,9 @@
  */
 import type { ActiveLogin } from './activeLogin.ts';
 import type { AuditEntryView } from './auditEntryView.ts';
-import type { CaseCommentView } from './caseCommentView.ts';
+import type { MentionView } from './mentionView.ts';
+import type { ModerationExport } from './moderationExport.ts';
 import type { PasskeyView } from './passkeyView.ts';
-import type { PlayerNoteView } from './playerNoteView.ts';
-import type { PunishmentView } from './punishmentView.ts';
 import type { UserView } from './userView.ts';
 
 export interface UserExport {
@@ -17,8 +16,7 @@ export interface UserExport {
   totpEnabled: boolean;
   passkeys: PasskeyView[];
   logins: ActiveLogin[];
-  punishmentsGiven: PunishmentView[];
-  notesWritten: PlayerNoteView[];
-  caseCommentsWritten: CaseCommentView[];
+  moderation: ModerationExport;
+  mentions: MentionView[];
   auditEntries: AuditEntryView[];
 }

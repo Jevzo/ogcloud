@@ -141,6 +141,7 @@ class JdbcCaseStore(
         narrow("c.player_uuid = :player", "player", filter.playerUuid)
         narrow("c.player_uuid <> :notAbout", "notAbout", filter.notAbout)
         narrow("lower(pl.name) like :name escape '\\'", "name", filter.namePrefix?.let { likePrefix(it.lowercase()) })
+        narrow("c.closed_by = :closer", "closer", filter.closedBy?.toString())
         filter.heldBy?.let { holder ->
             val same = listOfNotNull("c.taken_by = :holder", holder.player?.let { "c.taken_by_player = :holderPlayer" })
             narrow(same.joinToString(" or ", "(", ")"), "holder", holder.who.actor.toString())

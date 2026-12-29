@@ -16,6 +16,7 @@ import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.portal.Portal
 import io.ogwars.cloud.domain.portal.PortalPlace
 import io.ogwars.cloud.domain.portal.PortalTarget
+import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.PortalStore
@@ -123,7 +124,7 @@ class PortalsTest(
 
         portals.find(second.id) shouldBe null
         portals.find(third.id)?.value shouldBe third
-        audit.about(player.toString()).shouldBeEmpty()
+        audit.about(Person(player.toString())).shouldBeEmpty()
     }
 
     @Test
@@ -140,7 +141,7 @@ class PortalsTest(
         soon {
             portals.find(gate.id) shouldBe null
             // Audited right after each change, so wait for the entries too.
-            audit.about(player.toString()).map { it.action to it.metadata } shouldContainExactlyInAnyOrder
+            audit.about(Person(player.toString())).map { it.action to it.metadata } shouldContainExactlyInAnyOrder
                 listOf(
                     "POST $PORTALS_PATH" to emptyMap(),
                     "PUT $PORTALS_PATH/{id}" to mapOf("name" to "gate → well"),

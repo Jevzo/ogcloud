@@ -9,6 +9,7 @@ import io.ogwars.cloud.domain.npc.Location
 import io.ogwars.cloud.domain.npc.Npc
 import io.ogwars.cloud.domain.npc.NpcAction
 import io.ogwars.cloud.domain.permission.PlayerRank
+import io.ogwars.cloud.domain.privacy.FormerName
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.NpcStore
 import io.ogwars.cloud.domain.store.PlayerStore
@@ -45,6 +46,19 @@ class PlayerAndNpcStoreTest(
         later.firstSeenAt shouldBe NOW
         later.lastSeenAt shouldBe NOW.plusSeconds(60)
         players.findByName("jevzorenamed")?.uuid shouldBe uuid
+    }
+
+    @Test
+    fun `what a player was called before is kept with until when, and goes with them`() {
+        val names = listOf("Jevzo", "Notch", "NOTCH", "Jevzo", "Notch")
+        names.forEachIndexed { index, name ->
+            players.recordSeen(uuid, name, NOW.plusSeconds(index.toLong()), PlayerRank(uuid, "default", null))
+        }
+
+        players.formerNames(uuid) shouldContainExactly
+            listOf(FormerName("Jevzo", NOW.plusSeconds(4)), FormerName("NOTCH", NOW.plusSeconds(3)))
+        players.delete(uuid)
+        players.formerNames(uuid) shouldBe emptyList()
     }
 
     // Autocommit, as at a login; a trigger sees the setting each write commits with (D-0181).

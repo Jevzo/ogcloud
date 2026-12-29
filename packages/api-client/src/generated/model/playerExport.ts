@@ -6,24 +6,33 @@
  */
 import type { AuditEntryView } from './auditEntryView.ts';
 import type { CaseChatLineView } from './caseChatLineView.ts';
-import type { CaseCommentView } from './caseCommentView.ts';
+import type { CaseFileView } from './caseFileView.ts';
 import type { CaseReportView } from './caseReportView.ts';
 import type { CaseView } from './caseView.ts';
+import type { FormerNameView } from './formerNameView.ts';
+import type { JoinedAddressView } from './joinedAddressView.ts';
+import type { MentionView } from './mentionView.ts';
+import type { ModerationExport } from './moderationExport.ts';
 import type { PlayerNoteView } from './playerNoteView.ts';
 import type { PlayerView } from './playerView.ts';
 import type { PunishmentView } from './punishmentView.ts';
 
 export interface PlayerExport {
   player?: PlayerView | null;
+  formerNames: FormerNameView[];
+  addresses: JoinedAddressView[];
   /** @nullable */
   linkedUserId?: string | null;
+  reportNotices: boolean;
+  /** @nullable */
+  hiddenSince?: string | null;
   punishments: PunishmentView[];
-  punishmentsGiven: PunishmentView[];
   notes: PlayerNoteView[];
-  notesWritten: PlayerNoteView[];
   cases: CaseView[];
+  caseFiles: CaseFileView[];
   reports: CaseReportView[];
   chat: CaseChatLineView[];
-  caseCommentsWritten: CaseCommentView[];
+  moderation: ModerationExport;
+  mentions: MentionView[];
   auditEntries: AuditEntryView[];
 }

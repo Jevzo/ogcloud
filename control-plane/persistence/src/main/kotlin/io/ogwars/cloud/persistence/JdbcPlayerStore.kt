@@ -2,6 +2,7 @@ package io.ogwars.cloud.persistence
 
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.player.Player
+import io.ogwars.cloud.domain.privacy.FormerName
 import io.ogwars.cloud.domain.store.PlayerStore
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -75,6 +76,13 @@ class JdbcPlayerStore(
             .query(PLAYER)
             .list()
 
+    override fun formerNames(uuid: UUID): List<FormerName> =
+        jdbc
+            .sql("select name, used_until from player_former_names where player_uuid = ? order by used_until desc")
+            .param(uuid)
+            .query { rs, _ -> FormerName(rs.getString("name"), rs.instant("used_until")) }
+            .list()
+
     // Logins wait for this write, so its commit does not wait for the disk; a crash loses at most the latest seen
     // times and names, which the next login writes again (D-0181).
     override fun recordSeen(
@@ -86,11 +94,19 @@ class JdbcPlayerStore(
         jdbc
             .sql(
                 """
-                with $ASYNC_COMMIT
-                insert into players (uuid, name, permission_group_id, rank_expires_at, first_seen_at, last_seen_at)
-                select :uuid, :name, :group, :expiresAt, :at, :at from async_commit
-                on conflict (uuid) do update set name = excluded.name, last_seen_at = excluded.last_seen_at
-                returning *
+                with $ASYNC_COMMIT,
+                seen as (
+                    insert into players (uuid, name, permission_group_id, rank_expires_at, first_seen_at, last_seen_at)
+                    select :uuid, :name, :group, :expiresAt, :at, :at from async_commit
+                    on conflict (uuid) do update set name = excluded.name, last_seen_at = excluded.last_seen_at
+                    returning old.name as former_name, new.*
+                ),
+                renamed as (
+                    insert into player_former_names (player_uuid, name, used_until)
+                    select uuid, former_name, :at from seen where lower(former_name) <> lower(name)
+                    on conflict (player_uuid, name) do update set used_until = excluded.used_until
+                )
+                select * from seen
                 """.trimIndent(),
             ).param("uuid", uuid)
             .param("name", name)

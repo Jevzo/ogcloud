@@ -11,6 +11,7 @@ import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.npc.Location
 import io.ogwars.cloud.domain.npc.Npc
 import io.ogwars.cloud.domain.npc.NpcAction
+import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.NpcStore
@@ -59,7 +60,7 @@ class InGameNpcEditsTest(
             eventually(WAIT) {
                 npcs.find(id) shouldBe null
                 // Audited right after each change, so wait for the entries too.
-                audit.about(admin.toString()).map { it.action to it.metadata } shouldContainExactlyInAnyOrder
+                audit.about(Person(admin.toString())).map { it.action to it.metadata } shouldContainExactlyInAnyOrder
                     listOf(
                         "POST $NPCS_PATH" to emptyMap(),
                         "PUT $NPCS_PATH/{id}" to mapOf("title" to "Shop → Shop 2"),

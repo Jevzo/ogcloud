@@ -11,6 +11,7 @@ import io.ogwars.cloud.api.auth.users.UserView
 import io.ogwars.cloud.api.auth.users.toView
 import io.ogwars.cloud.api.cases.CaseChatLineView
 import io.ogwars.cloud.api.cases.CaseCommentView
+import io.ogwars.cloud.api.cases.CaseFileView
 import io.ogwars.cloud.api.cases.CaseFiles
 import io.ogwars.cloud.api.cases.CaseReportView
 import io.ogwars.cloud.api.cases.CaseView
@@ -28,11 +29,17 @@ import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.audit.ActorType
 import io.ogwars.cloud.domain.moderation.CaseFile
 import io.ogwars.cloud.domain.moderation.CaseFilter
+import io.ogwars.cloud.domain.moderation.CaseHolder
+import io.ogwars.cloud.domain.player.Player
+import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.privacy.Pseudonymizer
+import io.ogwars.cloud.domain.punishment.Moderator
 import io.ogwars.cloud.domain.punishment.PunishmentFilter
+import io.ogwars.cloud.domain.store.AddressStore
 import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.CaseStore
 import io.ogwars.cloud.domain.store.ConflictException
+import io.ogwars.cloud.domain.store.MentionPlace
 import io.ogwars.cloud.domain.store.PlayerNoteStore
 import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.PseudonymStore
@@ -45,27 +52,35 @@ import io.ogwars.cloud.domain.user.WebUser
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Clock
+import java.time.Instant
 import java.util.UUID
 
 data class PlayerExport(
     /** Null once they were erased, which a running mute or ban outlives (D-0365). */
     val player: PlayerView?,
+    val formerNames: List<FormerNameView>,
+    /** Where they joined from lately. */
+    val addresses: List<JoinedAddressView>,
     val linkedUserId: UUID?,
+    /** As a moderator, whether new reports show in their chat. */
+    val reportNotices: Boolean,
+    /** As a moderator, since when they are hidden in game. */
+    val hiddenSince: Instant?,
     /** Every mute, kick and ban they got, the newest first. */
     val punishments: List<PunishmentView>,
-    /** Those of others that they gave or lifted. */
-    val punishmentsGiven: List<PunishmentView>,
     /** What moderators wrote about them for each other. */
     val notes: List<PlayerNoteView>,
-    /** What they wrote about others. */
-    val notesWritten: List<PlayerNoteView>,
     /** Those about them, without who reported them. */
     val cases: List<CaseView>,
+    /** The pictures and videos on those; they are on the cases themselves. */
+    val caseFiles: List<CaseFileView>,
     /** Those they sent. */
     val reports: List<CaseReportView>,
     /** What cases hold of what they wrote, or read in private. */
     val chat: List<CaseChatLineView>,
-    val caseCommentsWritten: List<CaseCommentView>,
+    val moderation: ModerationExport,
+    /** Where people named them in what is not listed above. */
+    val mentions: List<MentionView>,
     val auditEntries: List<AuditEntryView>,
 )
 
@@ -74,12 +89,41 @@ data class UserExport(
     val totpEnabled: Boolean,
     val passkeys: List<PasskeyView>,
     val logins: List<ActiveLogin>,
+    val moderation: ModerationExport,
+    /** Where people named them. */
+    val mentions: List<MentionView>,
+    val auditEntries: List<AuditEntryView>,
+)
+
+/** What somebody did as a moderator. */
+data class ModerationExport(
     /** Those that they gave or lifted. */
     val punishmentsGiven: List<PunishmentView>,
     /** What they wrote about players. */
     val notesWritten: List<PlayerNoteView>,
+    /** Those that they work on or closed. */
+    val cases: List<CaseView>,
     val caseCommentsWritten: List<CaseCommentView>,
-    val auditEntries: List<AuditEntryView>,
+    val caseFilesAdded: List<CaseFileView>,
+)
+
+data class FormerNameView(
+    val name: String,
+    val usedUntil: Instant,
+)
+
+data class JoinedAddressView(
+    /** A keyed hash of the address, which itself is not stored (D-0365). */
+    val fingerprint: String,
+    /** The last time from there. */
+    val joinedAt: Instant,
+)
+
+/** Leaves out who wrote it, since that is somebody else's. */
+data class MentionView(
+    val place: MentionPlace,
+    val text: String,
+    val writtenAt: Instant,
 )
 
 /**
@@ -90,6 +134,7 @@ data class UserExport(
 class Privacy(
     private val players: PlayerStore,
     private val sessions: SessionStore,
+    private val addresses: AddressStore,
     private val punishments: PunishmentStore,
     private val notes: PlayerNoteStore,
     private val cases: CaseStore,
@@ -117,40 +162,63 @@ class Privacy(
         if (player == null && punished.isEmpty()) {
             throw NoSuchElementException("Nothing is stored about player $uuid")
         }
+        val person = playerAs(uuid, player)
+        val written = notes.list(uuid)
+        val chat = cases.chatOf(uuid)
+        val listed = (punished.map { it.id } + written.map { it.id } + chat.map { it.id }).toSet()
         val export =
             PlayerExport(
-                player?.toView(sessions.get(uuid)?.value),
-                users.findByLinkedPlayer(uuid)?.value?.id,
-                punished,
-                givenBy(ActorType.PLAYER, uuid),
-                notes.list(uuid).map { it.toView() },
-                writtenBy(ActorType.PLAYER, uuid),
-                cases
-                    .list(CaseFilter(playerUuid = uuid), before = null, limit = Int.MAX_VALUE)
-                    .map { it.toView(viewer = null) },
-                cases.reportsBy(uuid).map { it.toView() },
-                cases.chatOf(uuid).map { it.toView() },
-                commentsBy(ActorType.PLAYER, uuid),
-                audit.about(uuid.toString(), setOfNotNull(player?.name)).map { it.toView() },
+                player = player?.toView(sessions.get(uuid)?.value),
+                formerNames = person.formerNames.map { FormerNameView(it.name, it.usedUntil) },
+                addresses = addresses.of(uuid).map { JoinedAddressView(it.fingerprint, it.joinedAt) },
+                linkedUserId = users.findByLinkedPlayer(uuid)?.value?.id,
+                reportNotices = player?.reportNotices ?: false,
+                hiddenSince = player?.hiddenSince,
+                punishments = punished,
+                notes = written.map { it.toView() },
+                cases = cases(CaseFilter(playerUuid = uuid)),
+                caseFiles = files.about(uuid).map { it.toView() },
+                reports = cases.reportsBy(uuid).map { it.toView() },
+                chat = chat.map { it.toView() },
+                moderation = moderationBy(Actor(ActorType.PLAYER, uuid.toString()), uuid),
+                mentions = mentionsOf(person, listed),
+                auditEntries = audit.about(person).map { it.toView() },
             )
         trail.record(actor, "GET $PRIVACY$PLAYER", TARGET_TYPE, uuid.toString())
         return export
     }
 
-    private fun givenBy(
-        type: ActorType,
-        id: UUID,
-    ) = punishments(PunishmentFilter(moderator = Actor(type, id.toString())))
+    private fun playerAs(
+        uuid: UUID,
+        player: Player?,
+    ) = Person(uuid.toString(), setOfNotNull(player?.name), players.formerNames(uuid))
 
-    private fun writtenBy(
-        type: ActorType,
-        id: UUID,
-    ) = notes.writtenBy(Actor(type, id.toString())).map { it.toView() }
+    /** [player] is the account they play with. */
+    private fun moderationBy(
+        moderator: Actor,
+        player: UUID?,
+    ): ModerationExport {
+        val held = cases(CaseFilter(heldBy = CaseHolder(Moderator(moderator, null), player)))
+        return ModerationExport(
+            punishmentsGiven = punishments(PunishmentFilter(moderator = moderator)),
+            notesWritten = notes.writtenBy(moderator).map { it.toView() },
+            cases = held + cases(CaseFilter(closedBy = moderator)),
+            caseCommentsWritten = cases.commentsBy(moderator).map { it.toView() },
+            caseFilesAdded = files.addedBy(moderator).map { it.toView() },
+        )
+    }
 
-    private fun commentsBy(
-        type: ActorType,
-        id: UUID,
-    ) = cases.commentsBy(Actor(type, id.toString())).map { it.toView() }
+    /** But for those in what is [listed] already. */
+    private fun mentionsOf(
+        person: Person,
+        listed: Set<UUID> = emptySet(),
+    ) = pseudonyms
+        .mentions(person)
+        .filter { it.id !in listed }
+        .map { MentionView(it.place, it.text, it.writtenAt) }
+
+    private fun cases(filter: CaseFilter) =
+        cases.list(filter, before = null, limit = Int.MAX_VALUE).map { it.toView(viewer = null) }
 
     private fun punishments(filter: PunishmentFilter): List<PunishmentView> {
         val now = clock.instant()
@@ -167,14 +235,14 @@ class Privacy(
     ) {
         if (sessions.get(uuid) != null) throw ConflictException("Player $uuid is online; erase them once they leave")
         val pseudonym = pseudonymizer.pseudonym(uuid.toString())
-        val names = setOfNotNull(players.find(uuid)?.name)
+        val person = playerAs(uuid, players.find(uuid))
         val pictures = files.about(uuid).map(CaseFile::objectKey)
         val stored =
             transactions.execute {
                 // First, since it waits for whoever punishes them right now, which has to be found next.
                 val known = players.delete(uuid)
                 val deleted = punishments.erase(uuid, clock.instant()) > 0 || known
-                val pseudonymised = pseudonyms.pseudonymise(uuid.toString(), pseudonym, names)
+                val pseudonymised = pseudonyms.pseudonymise(person, pseudonym)
                 (deleted || pseudonymised > 0).also {
                     if (it) recordErasure(actor, "POST $PRIVACY$PLAYER$ERASURE", uuid.toString(), pseudonym)
                 }
@@ -190,16 +258,16 @@ class Privacy(
         id: UUID,
     ): UserExport {
         val user = users.find(id) ?: throw NoSuchElementException("User $id does not exist")
+        val person = user.value.asPerson()
         val export =
             UserExport(
-                user.toView(links.linkedNames(listOf(user.value)).values.firstOrNull()),
-                totp.isEnrolled(id),
-                passkeys.list(id).map(PasskeyView::of),
-                logins.stored(id),
-                givenBy(ActorType.USER, id),
-                writtenBy(ActorType.USER, id),
-                commentsBy(ActorType.USER, id),
-                audit.about(id.toString(), user.value.names()).map { it.toView() },
+                user = user.toView(links.linkedNames(listOf(user.value)).values.firstOrNull()),
+                totpEnabled = totp.isEnrolled(id),
+                passkeys = passkeys.list(id).map(PasskeyView::of),
+                logins = logins.stored(id),
+                moderation = moderationBy(Actor(ActorType.USER, id.toString()), user.value.linkedPlayerUuid),
+                mentions = mentionsOf(person),
+                auditEntries = audit.about(person).map { it.toView() },
             )
         trail.record(actor, "GET $PRIVACY$USER", TARGET_TYPE, id.toString())
         return export
@@ -217,12 +285,12 @@ class Privacy(
             users.delete(id)
             passkeys.deleteAll(id)
             logins.revokeUser(id)
-            pseudonyms.pseudonymise(id.toString(), pseudonym, user.value.names())
+            pseudonyms.pseudonymise(user.value.asPerson(), pseudonym)
             recordErasure(actor, "POST $PRIVACY$USER$ERASURE", id.toString(), pseudonym)
         }
     }
 
-    private fun WebUser.names() = setOf(username, email)
+    private fun WebUser.asPerson() = Person(id.toString(), setOf(username, email))
 
     // The entry itself must not name the erased person, even when they erased themselves.
     private fun recordErasure(

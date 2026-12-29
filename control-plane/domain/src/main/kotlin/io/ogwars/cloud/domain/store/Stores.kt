@@ -22,6 +22,8 @@ import io.ogwars.cloud.domain.permission.PermissionGroup
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.player.Player
 import io.ogwars.cloud.domain.portal.Portal
+import io.ogwars.cloud.domain.privacy.FormerName
+import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.punishment.Moderator
 import io.ogwars.cloud.domain.punishment.Punishment
 import io.ogwars.cloud.domain.punishment.PunishmentFilter
@@ -176,6 +178,9 @@ interface PlayerStore {
         namePrefix: String,
         limit: Int,
     ): List<Player>
+
+    /** What they were called before, the latest first. */
+    fun formerNames(uuid: UUID): List<FormerName>
 
     /** Creates the player on first sight with [defaultRank], otherwise refreshes name and last-seen. */
     fun recordSeen(
@@ -440,6 +445,9 @@ interface CaseFileStore {
     /** Those on every case about somebody. */
     fun about(playerUuid: UUID): List<CaseFile>
 
+    /** Those that somebody added, on any case. */
+    fun addedBy(author: Actor): List<CaseFile>
+
     /** Which of these there are. */
     fun known(ids: Collection<UUID>): Set<UUID>
 
@@ -624,28 +632,32 @@ interface AuditLogStore {
         limit: Int,
     ): List<AuditEntry>
 
-    /**
-     * Every entry a user or player [identifier] caused, was the target of or is mentioned in, also by one of their
-     * [names], newest first (D-0049, D-0330).
-     */
-    fun about(
-        identifier: String,
-        names: Set<String> = emptySet(),
-    ): List<AuditEntry>
+    /** Every entry a user or player caused, was the target of or is mentioned in, newest first (D-0049, D-0330). */
+    fun about(person: Person): List<AuditEntry>
 }
 
-/** Records that outlive an erasure: audit entries, job and template authors (D-0049). */
+/** Records that outlive an erasure: audit entries, job and template authors, what moderators wrote (D-0049). */
 interface PseudonymStore {
-    /**
-     * Replaces the user or player [identifier] with [pseudonym], and their [names] in what audit entries hold (D-0330);
-     * returns how many records changed.
-     */
+    /** Replaces a user or player with [pseudonym], also in what audit entries and people say (D-0330); returns how often. */
     fun pseudonymise(
-        identifier: String,
+        person: Person,
         pseudonym: String,
-        names: Set<String> = emptySet(),
     ): Int
+
+    /** Where people's own words name a user or player, the oldest first. */
+    fun mentions(person: Person): List<Mention>
 }
+
+/** What somebody wrote about somebody else, or named them in. */
+data class Mention(
+    /** Of what holds it. */
+    val id: UUID,
+    val place: MentionPlace,
+    val text: String,
+    val writtenAt: Instant,
+)
+
+enum class MentionPlace { PUNISHMENT, NOTE, CASE_COMMENT, CASE_FILE, CASE_CHAT }
 
 interface ScalingLogStore {
     fun append(entry: ScalingLogEntry)

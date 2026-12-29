@@ -5371,6 +5371,55 @@ components:
       - occurredAt
       - targetId
       - targetType
+    MentionView:
+      type: object
+      properties:
+        place:
+          type: string
+          enum:
+          - PUNISHMENT
+          - NOTE
+          - CASE_COMMENT
+          - CASE_FILE
+          - CASE_CHAT
+        text:
+          type: string
+        writtenAt:
+          type: string
+          format: date-time
+      required:
+      - place
+      - text
+      - writtenAt
+    ModerationExport:
+      type: object
+      properties:
+        punishmentsGiven:
+          type: array
+          items:
+            $ref: "#/components/schemas/PunishmentView"
+        notesWritten:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlayerNoteView"
+        cases:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseView"
+        caseCommentsWritten:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseCommentView"
+        caseFilesAdded:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseFileView"
+      required:
+      - caseCommentsWritten
+      - caseFilesAdded
+      - cases
+      - notesWritten
+      - punishmentsGiven
     UserExport:
       type: object
       properties:
@@ -5386,29 +5435,22 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActiveLogin"
-        punishmentsGiven:
+        moderation:
+          $ref: "#/components/schemas/ModerationExport"
+        mentions:
           type: array
           items:
-            $ref: "#/components/schemas/PunishmentView"
-        notesWritten:
-          type: array
-          items:
-            $ref: "#/components/schemas/PlayerNoteView"
-        caseCommentsWritten:
-          type: array
-          items:
-            $ref: "#/components/schemas/CaseCommentView"
+            $ref: "#/components/schemas/MentionView"
         auditEntries:
           type: array
           items:
             $ref: "#/components/schemas/AuditEntryView"
       required:
       - auditEntries
-      - caseCommentsWritten
       - logins
-      - notesWritten
+      - mentions
+      - moderation
       - passkeys
-      - punishmentsGiven
       - totpEnabled
       - user
     CaseChatLineView:
@@ -5466,6 +5508,28 @@ components:
       - id
       - reason
       - reportedAt
+    FormerNameView:
+      type: object
+      properties:
+        name:
+          type: string
+        usedUntil:
+          type: string
+          format: date-time
+      required:
+      - name
+      - usedUntil
+    JoinedAddressView:
+      type: object
+      properties:
+        fingerprint:
+          type: string
+        joinedAt:
+          type: string
+          format: date-time
+      required:
+      - fingerprint
+      - joinedAt
     PlayerExport:
       type: object
       properties:
@@ -5473,16 +5537,27 @@ components:
           oneOf:
           - $ref: "#/components/schemas/PlayerView"
           - type: "null"
+        formerNames:
+          type: array
+          items:
+            $ref: "#/components/schemas/FormerNameView"
+        addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/JoinedAddressView"
         linkedUserId:
           type:
           - string
           - "null"
           format: uuid
+        reportNotices:
+          type: boolean
+        hiddenSince:
+          type:
+          - string
+          - "null"
+          format: date-time
         punishments:
-          type: array
-          items:
-            $ref: "#/components/schemas/PunishmentView"
-        punishmentsGiven:
           type: array
           items:
             $ref: "#/components/schemas/PunishmentView"
@@ -5490,14 +5565,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PlayerNoteView"
-        notesWritten:
-          type: array
-          items:
-            $ref: "#/components/schemas/PlayerNoteView"
         cases:
           type: array
           items:
             $ref: "#/components/schemas/CaseView"
+        caseFiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseFileView"
         reports:
           type: array
           items:
@@ -5506,23 +5581,28 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CaseChatLineView"
-        caseCommentsWritten:
+        moderation:
+          $ref: "#/components/schemas/ModerationExport"
+        mentions:
           type: array
           items:
-            $ref: "#/components/schemas/CaseCommentView"
+            $ref: "#/components/schemas/MentionView"
         auditEntries:
           type: array
           items:
             $ref: "#/components/schemas/AuditEntryView"
       required:
+      - addresses
       - auditEntries
-      - caseCommentsWritten
+      - caseFiles
       - cases
       - chat
+      - formerNames
+      - mentions
+      - moderation
       - notes
-      - notesWritten
       - punishments
-      - punishmentsGiven
+      - reportNotices
       - reports
     PlayerView:
       type: object

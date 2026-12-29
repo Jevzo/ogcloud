@@ -9,6 +9,7 @@ import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.permission.RankDisplay
 import io.ogwars.cloud.domain.player.Player
 import io.ogwars.cloud.domain.portal.Portal
+import io.ogwars.cloud.domain.privacy.FormerName
 import io.ogwars.cloud.domain.store.NpcStore
 import io.ogwars.cloud.domain.store.PermissionGroupStore
 import io.ogwars.cloud.domain.store.PlayerStore
@@ -123,6 +124,8 @@ class InMemoryPlayerStore : PlayerStore {
     override fun names(uuids: Collection<UUID>) = players.filterKeys { it in uuids }.mapValues { it.value.name }
 
     override fun delete(uuid: UUID) = players.remove(uuid) != null
+
+    override fun formerNames(uuid: UUID) = emptyList<FormerName>()
 
     override fun list(
         namePrefix: String?,
