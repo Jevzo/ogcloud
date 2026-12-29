@@ -65,13 +65,10 @@ func (b *Bucket) folders(ctx context.Context, prefix string) ([]string, error) {
 	return folders, err
 }
 
-// empty tells whether the bucket holds nothing at all.
-func (b *Bucket) empty(ctx context.Context) (bool, error) {
-	page, err := b.client.ListObjectsV2(ctx, &s3.ListObjectsV2Input{Bucket: &b.name, MaxKeys: aws.Int32(1)})
-	if err != nil {
-		return false, fmt.Errorf("list %s: %w", b.name, err)
-	}
-	return len(page.Contents) == 0, nil
+func (b *Bucket) has(ctx context.Context, key string) (bool, error) {
+	listed, err := b.List(ctx, key)
+	_, found := byKey(listed)[key]
+	return found, err
 }
 
 func (b *Bucket) pages(ctx context.Context, input *s3.ListObjectsV2Input, each func(page *s3.ListObjectsV2Output)) error {

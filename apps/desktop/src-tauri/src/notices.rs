@@ -7,6 +7,7 @@ use tokio::time::Instant;
 use url::Url;
 
 use crate::{
+    allowance::{Allowance, Allowances},
     choice::PROBLEMS_PAGE,
     contract::AlertEvent,
     watch::{News, Standing},
@@ -98,9 +99,13 @@ pub enum Notice {
 }
 
 impl Notice {
-    /// Whether a network can send as many as it likes. The others are told once and must not get lost among them.
-    pub fn may_come_in_masses(&self) -> bool {
-        !matches!(self, Self::Lost | Self::Back | Self::SignedOut)
+    /// How many of its kind a network may bring. Those without a limit are told once and must not get lost.
+    pub fn allowance<'a>(&self, all: &'a Allowances) -> Option<&'a Allowance> {
+        match self {
+            Self::Lost | Self::Back | Self::SignedOut => None,
+            Self::Reports(_) => Some(&all.reports),
+            _ => Some(&all.notices),
+        }
     }
 
     /// The dashboard's page it is about; without one, its window opens where it is.

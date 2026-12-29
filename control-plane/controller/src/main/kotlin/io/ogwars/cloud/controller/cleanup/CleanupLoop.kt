@@ -9,6 +9,7 @@ import io.ogwars.cloud.controller.kube.PodSpecBuilder
 import io.ogwars.cloud.controller.leader.LeaderLoop
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.job.JobKinds
+import io.ogwars.cloud.domain.moderation.CaseFile
 import io.ogwars.cloud.domain.moderation.CaseFileObjects
 import io.ogwars.cloud.domain.retention.RetentionKind
 import io.ogwars.cloud.domain.retention.RetentionPolicy
@@ -305,9 +306,10 @@ class CleanupLoop(
             .map { it.key }
             .chunked(properties.batchSize)
             .sumOf { keys ->
-                val ids = keys.associateWith { UUID.fromString(it.substringAfterLast('/')) }
-                val known = caseFiles.known(ids.values)
-                deleteObjects(keys.filter { ids[it] !in known })
+                val ids = keys.associateWith(CaseFile::idOf)
+                val known = caseFiles.known(ids.values.filterNotNull())
+                // What no upload of a file named is nothing to delete.
+                deleteObjects(keys.filter { ids[it] != null && ids[it] !in known })
             }
 
     /** Claims of groups that no longer exist at all; soft-deleted groups keep theirs until the purge. */

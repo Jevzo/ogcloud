@@ -15,7 +15,8 @@ import type { Target } from "./target.ts";
 import { eventually } from "./wait.ts";
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const PICTURE_BYTES = 200_000;
+/** More than storage takes in one piece, as films are. */
+const PICTURE_BYTES = 20_000_000;
 
 /** The one case about the player that nobody has closed yet. */
 export function openCaseAbout(api: Call, uuid: string): Promise<CaseView> {

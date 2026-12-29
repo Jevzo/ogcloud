@@ -1,6 +1,7 @@
 package io.ogwars.cloud.api.web
 
 import io.ogwars.cloud.apitest.ApiTest
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import jakarta.servlet.http.HttpServletRequestWrapper
 import org.junit.jupiter.api.Test
@@ -15,6 +16,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpRequest.BodyPublisher
 import java.net.http.HttpRequest.BodyPublishers
 import java.net.http.HttpResponse
+import java.util.UUID
 
 /** Anyone may send these requests, so what they send must not fill the API's memory. */
 @ApiTest
@@ -51,6 +53,25 @@ class BodyLimitTest(
         }
 
         response.status shouldBe CONTENT_TOO_LARGE
+    }
+
+    @Test
+    fun `uploads have limits of their own`() {
+        listOf(
+            "groups/bedwars/templates",
+            "groups/bedwars/templates/imports",
+            "groups/bedwars/templates/imports/server-pack",
+            "cases/${UUID.randomUUID()}/files",
+        ).forEach { path ->
+            val request = MockHttpServletRequest("POST", "/api/v1/$path").apply { setContent(large) }
+            var read = 0
+
+            BodyLimitFilter().doFilter(request, MockHttpServletResponse()) { passed, _ ->
+                read = passed.inputStream.readAllBytes().size
+            }
+
+            withClue(path) { read shouldBe large.size }
+        }
     }
 
     @Test

@@ -322,14 +322,16 @@ class CleanupLoopTest {
     fun `files go once no case knows them`() {
         val case = UUID.randomUUID()
         val (known, forgotten, uploading) = List(3) { CaseFile.keyOf(case, UUID.randomUUID()) }
+        // As some S3 tools leave behind.
+        val folder = "case-files/$case/"
         every { files.known(any()) } returns setOf(UUID.fromString(known.substringAfterLast('/')))
-        listOf(known, forgotten).forEach { objects.upload(it, "picture".byteInputStream()) }
+        listOf(folder, known, forgotten).forEach { objects.upload(it, "picture".byteInputStream()) }
         objects.now = f.clock.instant()
         objects.upload(uploading, "picture".byteInputStream())
 
         loop().runOnce()
 
-        objects.objects.keys shouldContainExactlyInAnyOrder listOf(known, uploading)
+        objects.objects.keys shouldContainExactlyInAnyOrder listOf(folder, known, uploading)
     }
 
     @Test

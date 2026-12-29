@@ -2,9 +2,11 @@ import { createHash, randomBytes } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  ApiError,
   type Call,
   type CaseFileView,
   type CaseView,
+  caseCounts,
   caseGet,
   type GroupView,
   groupDelete,
@@ -67,7 +69,7 @@ interface Snapshot {
   /** What the network's owner set up, as the API shows it. */
   readonly stored: Readonly<Record<string, unknown>>;
   /** Releases up to 2.0.0-alpha.16 know no cases, and their machine client may not read them. */
-  readonly evidence?: Evidence;
+  readonly evidence?: Evidence | undefined;
 }
 
 /** The case about the drill's player, with a picture. */
@@ -121,7 +123,11 @@ async function snapshot(suite: Suite): Promise<void> {
 }
 
 /** A rank with a player who holds it, a case about them, a role with a user who has it, and an NPC. */
-async function setUp({ api, target, state }: Suite): Promise<Evidence> {
+async function setUp({
+  api,
+  target,
+  state,
+}: Suite): Promise<Evidence | undefined> {
   expectStatus(
     await permissionGroupCreate(
       {
@@ -206,12 +212,13 @@ async function setUp({ api, target, state }: Suite): Promise<Evidence> {
   return evidence;
 }
 
-/** Another player reports the drill's one, and somebody adds a picture. */
+/** Another player reports the drill's one, and somebody adds a picture, if the release knows cases. */
 async function report(
   target: Target,
   api: Call,
   uuid: string,
-): Promise<Evidence> {
+): Promise<Evidence | undefined> {
+  if (!(await knowsCases(api))) return undefined;
   const reporter = await joinAs(target, DRILL_REPORTER);
   reporter.bot.chat(`/report ${DRILL_PLAYER} spam`);
   await message(reporter, new RegExp(`knows about ${DRILL_PLAYER}`));
@@ -220,6 +227,18 @@ async function report(
   const seen = picture();
   const file = await addFile(api, opened.id, "drill.png", seen);
   return { case: opened, files: [file], sha256: sha256Of(seen) };
+}
+
+async function knowsCases(api: Call): Promise<boolean> {
+  try {
+    await caseCounts({ background: true }, api);
+    return true;
+  } catch (error) {
+    if (error instanceof ApiError && [403, 404].includes(error.status)) {
+      return false;
+    }
+    throw error;
+  }
 }
 
 async function lose({ api }: Suite): Promise<void> {

@@ -16,14 +16,19 @@ import (
 // retention (D-0186). Templates were all there was to copy when it got its name.
 const markPrefix = "templates-gone/"
 
-// restoredPrefix holds, in the target, one empty object per restored cluster, named like its PostgreSQL's archive.
-const restoredPrefix = "templates-restored/"
+// These hold, in the target, one empty object per restored cluster, named like its PostgreSQL's archive.
+const (
+	restoredPrefix      = "templates-restored/"
+	filesRestoredPrefix = "case-files-restored/"
+)
 
 // Cluster is what a cluster stores that nothing else has, its template versions and the files on moderation cases, and
 // the copies of both.
 type Cluster struct {
 	Data, Target *Bucket
-	Logger       *slog.Logger
+	// RestoredAs names a cluster that came out of a backup, and is empty for others.
+	RestoredAs string
+	Logger     *slog.Logger
 }
 
 // Result counts what one run did.
@@ -99,53 +104,56 @@ func (c Cluster) carryOut(ctx context.Context, plan Plan, result *Result) error 
 	return c.Target.delete(ctx, markKeys(slices.Concat(plan.Prune, plan.Unmark)))
 }
 
-// Restore fills the bucket of the cluster restored as restoredAs, once: its values may stay in the install, and an
-// upgrade must not bring back what was deleted since. The mark it leaves in the target ends AwaitRestore too.
-func (c Cluster) Restore(ctx context.Context, restoredAs string) (Result, error) {
-	if restored, err := isRestored(ctx, c.Target, restoredAs); err != nil || restored {
-		return Result{}, err
-	}
-	result, err := c.BringBack(ctx)
-	if err != nil {
-		return result, err
-	}
-	return result, c.Target.putEmpty(ctx, []string{restoredPrefix + restoredAs})
+// Restore fills the bucket of a restored cluster, once: its values may stay in the install, and an upgrade must not
+// bring back what was deleted since. The templates' mark in the target ends AwaitRestore too.
+func (c Cluster) Restore(ctx context.Context) (Result, error) {
+	templates, err := c.bringBackOnce(ctx, restoredPrefix, c.bringTemplatesBack)
+	files, filesErr := c.bringBackOnce(ctx, filesRestoredPrefix, c.bringFilesBack)
+	return Result{Copied: templates + files}, errors.Join(err, filesErr)
 }
 
-// BringBack copies back what the data bucket lacks of the copies. Files deleted since they were copied come back too;
-// the cleanup takes those again that no case knows. Its mark there tells the controller to look
-// for versions that no backup had (D-0336).
+func (c Cluster) bringBackOnce(ctx context.Context, marks string, bringBack func(context.Context) (int, error)) (int, error) {
+	mark := marks + c.RestoredAs
+	if restored, err := c.Target.has(ctx, mark); err != nil || restored {
+		return 0, err
+	}
+	copied, err := bringBack(ctx)
+	if err != nil {
+		return copied, err
+	}
+	return copied, c.Target.putEmpty(ctx, []string{mark})
+}
+
+// BringBack copies back what the data bucket lacks of the copies, templates first, since no server starts without them.
 func (c Cluster) BringBack(ctx context.Context) (Result, error) {
-	files, filesErr := copyFiles(ctx, c.Target, c.Data)
+	templates, err := c.bringTemplatesBack(ctx)
+	files, filesErr := c.bringFilesBack(ctx)
+	return Result{Copied: templates + files}, errors.Join(err, filesErr)
+}
+
+// bringTemplatesBack leaves a mark that tells the controller to look for versions that no backup had (D-0336).
+func (c Cluster) bringTemplatesBack(ctx context.Context) (int, error) {
 	copies, present, err := listBoth(ctx, c.Target, c.Data, templateobjects.Prefix)
 	if err != nil {
-		return Result{Copied: files}, errors.Join(filesErr, err)
+		return 0, err
 	}
 	copied, err := copier{from: c.Target, to: c.Data, logger: c.Logger, bringsBack: true}.copyAll(ctx, copies, present)
-	result := Result{Copied: files + copied}
-	if err := errors.Join(filesErr, err); err != nil {
-		return result, err
+	if err != nil {
+		return copied, err
 	}
-	return result, c.Data.putEmpty(ctx, []string{templateobjects.RestoredMark})
+	return copied, c.Data.putEmpty(ctx, []string{templateobjects.RestoredMark})
 }
 
-func isRestored(ctx context.Context, target *Bucket, restoredAs string) (bool, error) {
-	key := restoredPrefix + restoredAs
-	marks, err := target.List(ctx, key)
-	_, restored := byKey(marks)[key]
-	return restored, err
-}
-
-// AwaitRestore returns once the cluster restored as restoredAs has its templates back. A copy that ran before would take
-// the bucket it is restored into for an emptied one.
-func AwaitRestore(ctx context.Context, target *Bucket, restoredAs string, interval time.Duration) error {
+// AwaitRestore returns once a restored cluster has its templates back. A copy that ran before would take the bucket it is
+// restored into for an emptied one.
+func (c Cluster) AwaitRestore(ctx context.Context, interval time.Duration) error {
 	for {
-		if restored, err := isRestored(ctx, target, restoredAs); err != nil || restored {
+		if restored, err := c.Target.has(ctx, restoredPrefix+c.RestoredAs); err != nil || restored {
 			return err
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("the templates of %s are not restored yet: %w", restoredAs, ctx.Err())
+			return fmt.Errorf("the templates of %s are not restored yet: %w", c.RestoredAs, ctx.Err())
 		case <-time.After(interval):
 		}
 	}

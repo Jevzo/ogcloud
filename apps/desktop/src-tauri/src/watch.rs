@@ -169,10 +169,18 @@ async fn visit(
                 look = Instant::now() + pace.refresh;
             }
             () = sleep_until(count.unwrap_or(look)), if count.is_some() => {
-                if let Some(waiting) = api.waiting_cases().await? {
-                    tell(News::Cases(waiting));
-                }
-                count = None;
+                count = match api.waiting_cases().await {
+                    Ok(waiting) => {
+                        waiting.map(News::Cases).into_iter().for_each(tell);
+                        None
+                    }
+                    // Whether the network is there is for the overview to say.
+                    Err(error @ (AuthError::Unreachable { .. } | AuthError::Failed { .. })) => {
+                        log::info!("the cases of {} are not known: {error}", api.origin());
+                        Some(Instant::now() + pace.refresh)
+                    }
+                    Err(error) => return Err(error),
+                };
             }
             _ = logins.changed() => return Ok(()),
         }

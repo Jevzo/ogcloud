@@ -391,6 +391,8 @@ class CasesTest(
     fun `only who works on cases counts as being at the dashboard`() {
         val viewer = testUsers.create(BuiltInRole.VIEWER.id)
         link(user, reporter)
+        // The desktop app counts them for its notifications, also when its user is long gone.
+        oauth.call("GET", "$CASES_PATH/counts?background=true", moderator).statusCode() shouldBe OK
         listOf(user.id, reporter.uuid).filter(presence::isAround).shouldBeEmpty()
 
         counts(moderator).keys shouldBe setOf("open")

@@ -96,9 +96,10 @@ fn show(app: &AppHandle, id: Uuid, notice: &Notice, click: Click) {
     let Ok(network) = hub.network(id) else {
         return;
     };
-    let allowances = &hub.allowances;
     if network.wishes.include(notice)
-        && (!notice.may_come_in_masses() || allowances.notices.take(id, Instant::now()))
+        && notice
+            .allowance(&hub.allowances)
+            .is_none_or(|allowance| allowance.take(id, Instant::now()))
     {
         put(app, &network.name, &hub.texts.notice(notice), click);
     }

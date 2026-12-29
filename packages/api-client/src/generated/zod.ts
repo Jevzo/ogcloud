@@ -1798,6 +1798,12 @@ export const CaseAssigneesResponse = zod.unknown()
 /**
  * @summary Count the cases that wait
  */
+export const caseCountsQueryBackgroundDefault = false;
+
+export const CaseCountsQueryParams = zod.object({
+  "background": zod.boolean().default(caseCountsQueryBackgroundDefault).describe('`true` when nobody looks at the answer: the caller then does not count as around')
+})
+
 export const CaseCountsResponse = zod.unknown()
 
 

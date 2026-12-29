@@ -56,18 +56,18 @@ func run(args []string) error {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
+	cluster := backup.Cluster{Data: data, Target: target, RestoredAs: restoredAs, Logger: logger}
 	if subcommand == "templates" && restoredAs != "" {
-		if err := backup.AwaitRestore(ctx, target, restoredAs, restoreCheckInterval); err != nil {
+		if err := cluster.AwaitRestore(ctx, restoreCheckInterval); err != nil {
 			return err
 		}
 	}
-	cluster := backup.Cluster{Data: data, Target: target, Logger: logger}
 	var result backup.Result
 	switch subcommand {
 	case "templates":
 		result, err = cluster.BackUp(ctx, time.Now(), retention)
 	case "restore-templates":
-		result, err = cluster.Restore(ctx, restoredAs)
+		result, err = cluster.Restore(ctx)
 	default:
 		result, err = cluster.BringBack(ctx)
 	}

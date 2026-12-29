@@ -115,6 +115,9 @@ change that reached the backup, or PostgreSQL does not start.
 
 The `restore` settings may stay: later upgrades restore nothing again.
 
+Templates and worlds come first, so servers can start while the files on cases are still on their way. The Job
+`ogcloud-restore-templates` ends once those are back too.
+
 ### What the templates come back as
 
 Templates come back as they were at their last copy, which can be newer than the moment you restore the database to.

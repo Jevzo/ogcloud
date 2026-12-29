@@ -18,7 +18,8 @@ use crate::{
 const OVERVIEW: &str = "/api/v1/overview";
 const TICKETS: &str = "/api/v1/events/tickets";
 const EVENTS: &str = "/api/v1/events";
-const CASES: &str = "/api/v1/cases/counts";
+/// Nobody looks at the answer, so it must not count as somebody being there for the cases they work on.
+const CASES: &str = "/api/v1/cases/counts?background=true";
 
 const LARGEST_EVENT: usize = 1024 * 1024;
 

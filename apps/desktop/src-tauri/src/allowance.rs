@@ -16,6 +16,8 @@ pub struct Allowances {
     pub downloads: Allowance,
     /// Nobody reads more, and each notification on screen holds a thread. The rest shows in the network's window.
     pub notices: Allowance,
+    /// Each says how many cases wait, so many reports at once need no more, and take no place from an alert.
+    pub reports: Allowance,
 }
 
 impl Default for Allowances {
@@ -24,6 +26,7 @@ impl Default for Allowances {
             outside: Allowance::new(5, Duration::from_secs(10)),
             downloads: Allowance::new(10, Duration::from_secs(10)),
             notices: Allowance::new(5, Duration::from_secs(60)),
+            reports: Allowance::new(1, Duration::from_secs(60)),
         }
     }
 }

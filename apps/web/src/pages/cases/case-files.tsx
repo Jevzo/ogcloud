@@ -13,7 +13,13 @@ import {
   useToast,
 } from "@ogcloud/ui";
 import { CirclePlay, ImageOff, ImagePlus, Trash2 } from "lucide-react";
-import { type ReactNode, useContext, useState } from "react";
+import {
+  type ReactNode,
+  type SyntheticEvent,
+  useContext,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Ago } from "../../ago.tsx";
 import { useConfirmFailure, useFailureToast } from "../../errors.ts";
@@ -24,7 +30,7 @@ import { useCan } from "../../permissions.ts";
 import { UploadGuard } from "../../upload-guard.tsx";
 import { useModeratorName } from "../moderation/punishment-look.tsx";
 import { useRereadCases } from "./case-actions.tsx";
-import { type FileSources, isVideo, useFileSources } from "./file-sources.ts";
+import { isPlayed, isVideo, useFileSource } from "./file-sources.ts";
 
 /** What the browser's file chooser offers; what a file really is, the API finds out itself. */
 const ACCEPTED = "image/png,image/jpeg,image/webp,video/mp4,video/webm";
@@ -43,15 +49,14 @@ export function CaseFiles({
   const canWrite = useCan("moderation:write");
   const { files, fileLimits } = details;
   const { id } = details.case;
-  const sources = useFileSources(id, !loading && files.length > 0);
   const [open, setOpen] = useState<CaseFileView>();
   const full = files.length >= fileLimits.maxFiles;
   return (
     <Card
       title={t("cases.files.title")}
       actions={
-        canWrite && !full && !loading ? (
-          <AddFile caseId={id} largest={fileLimits.maxSizeBytes} />
+        canWrite && !loading ? (
+          <AddFile caseId={id} largest={fileLimits.maxSizeBytes} full={full} />
         ) : undefined
       }
     >
@@ -72,8 +77,9 @@ export function CaseFiles({
             {files.toReversed().map((file) => (
               <FileTile
                 key={file.id}
+                caseId={id}
                 file={file}
-                sources={sources}
+                loading={loading}
                 onOpen={() => setOpen(file)}
               />
             ))}
@@ -83,7 +89,6 @@ export function CaseFiles({
       <Viewer
         caseId={id}
         file={open}
-        sources={sources}
         canDelete={canWrite}
         onClose={() => setOpen(undefined)}
       />
@@ -91,7 +96,15 @@ export function CaseFiles({
   );
 }
 
-function AddFile({ caseId, largest }: { caseId: string; largest: number }) {
+function AddFile({
+  caseId,
+  largest,
+  full,
+}: {
+  caseId: string;
+  largest: number;
+  full: boolean;
+}) {
   const { t } = useTranslation("web");
   const format = useFormat();
   const toast = useToast();
@@ -135,6 +148,8 @@ function AddFile({ caseId, largest }: { caseId: string; largest: number }) {
         void reread();
       });
   };
+  // Somebody else may add the last one meanwhile; what is being sent then hears so from the API.
+  if (full && progress === null) return null;
   return (
     <>
       <UploadGuard when={() => progress !== null} />
@@ -154,12 +169,14 @@ function AddFile({ caseId, largest }: { caseId: string; largest: number }) {
 }
 
 function FileTile({
+  caseId,
   file,
-  sources,
+  loading,
   onOpen,
 }: {
+  caseId: string;
   file: CaseFileView;
-  sources: FileSources;
+  loading: boolean;
   onOpen: () => void;
 }) {
   return (
@@ -173,8 +190,8 @@ function FileTile({
           {/* A video may weigh hundreds of megabytes, so none of it is fetched before somebody opens it. */}
           {isVideo(file) ? (
             <CirclePlay size={32} strokeWidth={1.5} aria-hidden="true" />
-          ) : (
-            <Shown file={file} sources={sources} fit="object-cover" />
+          ) : loading ? null : (
+            <Shown caseId={caseId} file={file} />
           )}
         </Frame>
         <span className="w-full truncate text-small">{file.name}</span>
@@ -189,13 +206,11 @@ function FileTile({
 function Viewer({
   caseId,
   file,
-  sources,
   canDelete,
   onClose,
 }: {
   caseId: string;
   file: CaseFileView | undefined;
-  sources: FileSources;
   canDelete: boolean;
   onClose: () => void;
 }) {
@@ -237,7 +252,7 @@ function Viewer({
         }
       >
         <Frame>
-          <Shown file={last} sources={sources} fit="object-contain" explains />
+          <Shown key={last.id} caseId={caseId} file={last} whole />
         </Frame>
       </Dialog>
       <ConfirmDialog
@@ -263,42 +278,75 @@ function Frame(props: { children: ReactNode; "data-skeleton"?: string }) {
   return (
     <span
       {...props}
-      className="grid aspect-video w-full place-items-center overflow-hidden rounded-control border border-border-subtle bg-surface-3 text-text-3"
+      className="grid aspect-video w-full grid-cols-1 grid-rows-1 place-items-center overflow-hidden rounded-control border border-border-subtle bg-surface-3 text-text-3"
     />
   );
 }
 
 /** The picture or video itself, or that it cannot be shown. */
 function Shown({
+  caseId,
   file,
-  sources,
-  fit,
-  explains = false,
+  whole = false,
 }: {
+  caseId: string;
   file: CaseFileView;
-  sources: FileSources;
-  fit: "object-cover" | "object-contain";
-  /** Whether to say in words why there is nothing to see. */
-  explains?: boolean;
+  /** All of it, and in words when there is nothing to see; else it fills a tile. */
+  whole?: boolean;
 }) {
   const { t } = useTranslation("web");
-  const source = sources.of(file);
-  if (source === undefined) return null;
-  if (source === "broken")
+  const { url, broken, shown, failed, tryAgain } = useFileSource(caseId, file);
+  /** How far a video was when it failed. */
+  const place = useRef(0);
+  if (broken)
     return (
       <span className="flex flex-col items-center gap-2 p-4 text-center text-small">
         <ImageOff size={32} strokeWidth={1.5} aria-hidden="true" />
-        {explains ? t("cases.files.broken") : null}
+        {whole ? (
+          <>
+            {t("cases.files.broken")}
+            <Button size="sm" onClick={tryAgain}>
+              {t("errors.retry")}
+            </Button>
+          </>
+        ) : null}
       </span>
     );
-  const shown = {
-    src: source.url,
-    onError: () => sources.failed(source.url),
-    className: `size-full ${fit}`,
-  };
-  return isVideo(file) ? (
-    <video {...shown} controls aria-label={file.name} />
-  ) : (
-    <img {...shown} alt={explains ? file.name : ""} loading="lazy" />
+  if (url === undefined) return null;
+  const look = `size-full ${whole ? "object-contain" : "object-cover"}`;
+  if (!isPlayed(file))
+    return (
+      <img
+        src={url}
+        alt={whole ? file.name : ""}
+        loading="lazy"
+        onLoad={shown}
+        onError={failed}
+        className={look}
+      />
+    );
+  return (
+    // biome-ignore lint/a11y/useMediaCaption: nobody writes captions for what a player filmed.
+    <video
+      src={url}
+      controls
+      aria-label={file.name}
+      onLoadedMetadata={({ currentTarget }) => {
+        currentTarget.currentTime = place.current;
+        shown();
+      }}
+      onError={({ currentTarget }) => {
+        place.current = currentTarget.currentTime;
+        failed();
+      }}
+      onPlay={returnKeys}
+      className={look}
+    />
   );
+}
+
+/** Chromium keeps every key for its own play button once that was clicked, so Escape would not close the dialog. */
+function returnKeys({ currentTarget }: SyntheticEvent<HTMLVideoElement>) {
+  if (!currentTarget.matches(":focus-visible"))
+    currentTarget.closest<HTMLElement>("[role=dialog]")?.focus();
 }

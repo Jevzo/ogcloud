@@ -68,8 +68,9 @@ class CaseFiles(
         val file = CaseFile(id, caseId, name, type, stored.sizeBytes, worker.holder.who, clock.instant())
         try {
             files.add(file, limits.maxPerCase)
-        } catch (e: Exception) {
-            discard(listOf(key))
+        } catch (e: RuntimeException) {
+            // After any other failure its row may stand all the same; if not, the cleanup finds the file.
+            if (e is ConflictException || e is NoSuchElementException) discard(listOf(key))
             throw e
         }
         announcements.case(worker.actor, case)

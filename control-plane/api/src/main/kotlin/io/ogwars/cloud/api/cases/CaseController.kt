@@ -213,7 +213,13 @@ class CaseController(
     @Operation(summary = "Count the cases that wait")
     @Requires(ApiPermission.MODERATION_READ)
     @GetMapping("/counts")
-    fun counts() = CaseCounts(cases.count(caller().holder, CaseFilter(states = setOf(CaseState.OPEN))))
+    fun counts(
+        @Parameter(description = "`true` when nobody looks at the answer: the caller then does not count as around")
+        @RequestParam(defaultValue = "false") background: Boolean,
+    ): CaseCounts {
+        val viewer = workers.caller(actors.current(), looking = !background).holder
+        return CaseCounts(cases.count(viewer, CaseFilter(states = setOf(CaseState.OPEN))))
+    }
 
     @Operation(summary = "Get a case with its reports, chat, comments and files")
     @Requires(ApiPermission.MODERATION_READ)

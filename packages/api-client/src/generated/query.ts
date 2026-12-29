@@ -30,6 +30,7 @@ import type {
   CaseAddFileParams,
   CaseCommentView,
   CaseCounts,
+  CaseCountsParams,
   CaseDetailsView,
   CaseEvent,
   CaseFileGetParams,
@@ -13981,23 +13982,30 @@ export type caseCountsResponseSuccess = (caseCountsResponse200) & {
 
 export type caseCountsResponse = (caseCountsResponseSuccess)
 
-export const getCaseCountsUrl = () => {
+export const getCaseCountsUrl = (params?: CaseCountsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/v1/cases/counts`
+  return stringifiedParams.length > 0 ? `/api/v1/cases/counts?${stringifiedParams}` : `/api/v1/cases/counts`
 }
 
 /**
  * @summary Count the cases that wait
  */
-export const useCaseCountsHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseCountsResponse> => {
+export const useCaseCountsHook = (): (params?: CaseCountsParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseCountsResponse> => {
 
       const customFetcher = useApiRequest();
-      return ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+      return (params?: CaseCountsParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
 
-        return customFetcher(getCaseCountsUrl(),
+        return customFetcher(getCaseCountsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -14012,24 +14020,24 @@ export const useCaseCountsHook = (): ( options?: Parameters<ReturnType<typeof us
 
 
 
-export const getCaseCountsQueryKey = () => {
+export const getCaseCountsQueryKey = (params?: CaseCountsParams,) => {
     const queryKey = [
-    `/api/v1/cases/counts`
+    `/api/v1/cases/counts`, ...(params ? [params] : [])
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, unknown>;
     }
 
 
-export const useCaseCountsQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+export const useCaseCountsQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError = unknown>(params?: CaseCountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getCaseCountsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getCaseCountsQueryKey(params);
 
   const caseCounts =  useCaseCountsHook();
 
-    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>> = ({ signal }) => caseCounts({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>> = ({ signal }) => caseCounts(params, { signal, ...requestOptions });
 
 
 
@@ -14044,7 +14052,7 @@ export type CaseCountsQueryError = unknown
 
 /** @summary Count the cases that wait */
 export function useCaseCounts<TData = Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError = unknown>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>> & Pick<
+ params: undefined |  CaseCountsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>,
           TError,
@@ -14055,7 +14063,7 @@ export function useCaseCounts<TData = Awaited<ReturnType<ReturnType<typeof useCa
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError> }
 /** @summary Count the cases that wait */
 export function useCaseCounts<TData = Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>> & Pick<
+ params?: CaseCountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>,
           TError,
@@ -14066,16 +14074,16 @@ export function useCaseCounts<TData = Awaited<ReturnType<ReturnType<typeof useCa
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError> }
 /** @summary Count the cases that wait */
 export function useCaseCounts<TData = Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ params?: CaseCountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError> }
 /** @summary Count the cases that wait */
 export function useCaseCounts<TData = Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ params?: CaseCountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError> } {
 
-  const queryOptions = useCaseCountsQueryOptions(options)
+  const queryOptions = useCaseCountsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError> };
 

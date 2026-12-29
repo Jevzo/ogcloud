@@ -44,6 +44,7 @@ func TestBackups(t *testing.T) {
 		"a group's parts go once all it has is copied":                     partsGoOnceAllIsCopied,
 		"files on cases are copied, pruned long after they went, and back": filesComeAndGo,
 		"files outlive a bucket that lost everything":                      filesOutliveTheirBucket,
+		"files that are not restored yet keep no template back":            templatesComeBackFirst,
 	} {
 		t.Run(name, func(t *testing.T) {
 			data, target := buckets(t, endpoint)
@@ -71,6 +72,12 @@ func cluster(data, target *Bucket) Cluster {
 	return Cluster{Data: data, Target: target, Logger: slog.New(slog.DiscardHandler)}
 }
 
+func restored(data, target *Bucket, name string) Cluster {
+	restored := cluster(data, target)
+	restored.RestoredAs = name
+	return restored
+}
+
 func copierOf(from, to *Bucket) copier {
 	return copier{from: from, to: to, logger: slog.New(slog.DiscardHandler)}
 }
@@ -96,16 +103,16 @@ func copyWaitsForTheRestore(t *testing.T, data, target *Bucket) {
 	soon, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
 	// Another cluster's restore, whose name only begins the same.
-	if _, err := cluster(data, target).Restore(t.Context(), "ogcloud-22"); err != nil {
+	if _, err := restored(data, target, "ogcloud-22").Restore(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if err := AwaitRestore(soon, target, "ogcloud-2", 10*time.Millisecond); !errors.Is(err, context.DeadlineExceeded) {
+	if err := restored(data, target, "ogcloud-2").AwaitRestore(soon, 10*time.Millisecond); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("before its restore: %v, want it to wait", err)
 	}
-	if _, err := cluster(data, target).Restore(t.Context(), "ogcloud-2"); err != nil {
+	if _, err := restored(data, target, "ogcloud-2").Restore(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if err := AwaitRestore(t.Context(), target, "ogcloud-2", time.Hour); err != nil {
+	if err := restored(data, target, "ogcloud-2").AwaitRestore(t.Context(), time.Hour); err != nil {
 		t.Error(err)
 	}
 }
@@ -179,7 +186,7 @@ func templatesComeAndGo(t *testing.T, data, target *Bucket) {
 	if !bytes.Equal(read(t, target, "templates/lobby/new.tar.gz"), replacement) {
 		t.Error("the new archive was not backed up")
 	}
-	restored, err := cluster(data, target).Restore(ctx, "ogcloud-2")
+	restored, err := restored(data, target, "ogcloud-2").Restore(ctx)
 	if err != nil || restored.Copied != 1 {
 		t.Fatalf("restore: %+v, %v", restored, err)
 	}
@@ -301,7 +308,7 @@ func restoreBringsParts(t *testing.T, data, target *Bucket) {
 		t.Fatal(err)
 	}
 
-	if restored, err := cluster(data, target).Restore(ctx, "ogcloud-2"); err != nil || restored.Copied != 1 {
+	if restored, err := restored(data, target, "ogcloud-2").Restore(ctx); err != nil || restored.Copied != 1 {
 		t.Fatalf("restore: %+v, %v", restored, err)
 	}
 	if !bytes.Equal(read(t, data, world), stored) {
@@ -325,7 +332,7 @@ func restoresBesideBrokenCopy(t *testing.T, data, target *Bucket) {
 		t.Fatal(err)
 	}
 
-	if restored, err := cluster(data, target).Restore(ctx, "ogcloud-2"); err != nil || restored.Copied != 1 {
+	if restored, err := restored(data, target, "ogcloud-2").Restore(ctx); err != nil || restored.Copied != 1 {
 		t.Fatalf("restore: %+v, %v; want the whole version back and no failure", restored, err)
 	}
 	if _, err := data.read(ctx, broken, 1<<20); !errors.Is(err, errNotStored) {
@@ -333,7 +340,7 @@ func restoresBesideBrokenCopy(t *testing.T, data, target *Bucket) {
 	}
 	read(t, data, whole)
 	read(t, data, templateobjects.RestoredMark)
-	if err := AwaitRestore(ctx, target, "ogcloud-2", time.Hour); err != nil {
+	if err := restored(data, target, "ogcloud-2").AwaitRestore(ctx, time.Hour); err != nil {
 		t.Error(err)
 	}
 }
@@ -344,7 +351,7 @@ func restoredOnce(t *testing.T, data, target *Bucket) {
 	if _, err := cluster(data, target).BackUp(ctx, time.Now(), time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := cluster(data, target).Restore(ctx, "ogcloud-2"); err != nil {
+	if _, err := restored(data, target, "ogcloud-2").Restore(ctx); err != nil {
 		t.Fatal(err)
 	}
 	// Somebody deletes the version, and the controller has compared what came back.
@@ -352,7 +359,7 @@ func restoredOnce(t *testing.T, data, target *Bucket) {
 		t.Fatal(err)
 	}
 
-	if again, err := cluster(data, target).Restore(ctx, "ogcloud-2"); err != nil || again != (Result{}) {
+	if again, err := restored(data, target, "ogcloud-2").Restore(ctx); err != nil || again != (Result{}) {
 		t.Errorf("the next upgrade: %+v, %v", again, err)
 	}
 	if _, err := data.read(ctx, templateobjects.RestoredMark, 1<<20); !errors.Is(err, errNotStored) {
@@ -549,11 +556,16 @@ func filesOutliveTheirBucket(t *testing.T, data, target *Bucket) {
 	if _, err := backUp(); err != nil {
 		t.Fatal(err)
 	}
-	if err := data.delete(ctx, []string{file}); err != nil {
+	if err := data.delete(ctx, []string{file, backedUpMark}); err != nil {
 		t.Fatal(err)
 	}
+	// The controller stores the runtime again within the hour.
+	put(t, data, "runtime/velocity/ViaVersion.jar", []byte("not a file on a case"))
 	if result, err := backUp(); !errors.Is(err, ErrSourceLost) || result != (Result{}) {
-		t.Errorf("a bucket without anything: %+v, %v", result, err)
+		t.Errorf("another bucket: %+v, %v, want nothing marked", result, err)
+	}
+	if result, err := backUp(); err != nil || result != (Result{Marked: 1}) {
+		t.Errorf("one failed run later: %+v, %v, want the copy to count as deleted", result, err)
 	}
 
 	put(t, data, file, []byte("a picture"))
@@ -568,6 +580,43 @@ func filesOutliveTheirBucket(t *testing.T, data, target *Bucket) {
 	if result, err := backUp(); !errors.Is(err, ErrSourceLost) || result != (Result{Copied: 1}) {
 		t.Errorf("without its templates: %+v, %v, want the new file copied and nothing marked", result, err)
 	}
+}
+
+// A network's videos take far longer than its templates, without which no server starts.
+func templatesComeBackFirst(t *testing.T, data, target *Bucket) {
+	ctx := t.Context()
+	const file, template = "case-files/c1/f1", "templates/lobby/1.tar.gz"
+	put(t, data, file, []byte("a picture"))
+	put(t, data, template, []byte("an archive"))
+	if _, err := cluster(data, target).BackUp(ctx, time.Now(), time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	if err := data.delete(ctx, []string{file, template, backedUpMark}); err != nil {
+		t.Fatal(err)
+	}
+	whole := restored(data, target, "ogcloud-2")
+	cut, timeIsUp := context.WithCancel(ctx)
+	interrupted := whole
+	interrupted.Target = behindProxy(t, target, func(r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, file) {
+			timeIsUp()
+		}
+	})
+
+	if _, err := interrupted.Restore(cut); err == nil {
+		t.Error("a restore without its files counts as done")
+	}
+	read(t, data, template)
+	if err := whole.AwaitRestore(ctx, time.Hour); err != nil {
+		t.Error(err)
+	}
+	if result, err := whole.BackUp(ctx, time.Now(), time.Hour); err != nil || result != (Result{}) {
+		t.Errorf("a copy meanwhile: %+v, %v, want nothing marked", result, err)
+	}
+	if result, err := whole.Restore(ctx); err != nil || result != (Result{Copied: 1}) {
+		t.Errorf("the second try: %+v, %v", result, err)
+	}
+	read(t, data, file)
 }
 
 // save stores a version of group in the data bucket, a file and a part for each content; later ones have higher numbers.

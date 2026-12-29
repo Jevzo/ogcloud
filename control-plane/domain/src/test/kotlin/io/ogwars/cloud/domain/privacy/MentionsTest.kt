@@ -24,6 +24,16 @@ class MentionsTest {
     }
 
     @Test
+    fun `in a file's name an underscore stands between words`() {
+        val steve = Mentions(id, setOf("Steve"), Mentions.FILE_NAME_LETTERS)
+
+        fun renamed(name: String) = steve.replaceIn(mapOf("reason" to name), "erased").getValue("reason")
+
+        renamed("griefing_Steve_2.png") shouldBe "griefing_erased_2.png"
+        renamed("Steves house.png") shouldBe "Steves house.png"
+    }
+
+    @Test
     fun `only the person's name is replaced, and what OgCloud wrote itself keeps a word that is also a name`() {
         val held =
             mapOf(

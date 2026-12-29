@@ -31,6 +31,9 @@ data class CaseFile(
             id: UUID,
         ) = "${keysOf(caseId)}$id"
 
+        /** Which file is stored under [key]; null for what is none. */
+        fun idOf(key: String): UUID? = runCatching { UUID.fromString(key.substringAfterLast('/')) }.getOrNull()
+
         fun keysOf(caseId: UUID) = "${CaseFileObjects.PREFIX}$caseId/"
     }
 }

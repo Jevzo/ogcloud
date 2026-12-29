@@ -3094,6 +3094,15 @@ paths:
       - Moderation
       summary: Count the cases that wait
       operationId: caseCounts
+      parameters:
+      - name: background
+        in: query
+        description: "`true` when nobody looks at the answer: the caller then does\
+          \ not count as around"
+        required: false
+        schema:
+          type: boolean
+          default: false
       responses:
         "200":
           description: OK

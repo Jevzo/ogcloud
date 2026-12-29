@@ -3,8 +3,8 @@ import {
   ApiConnectionContext,
   useCaseFileTicketHook,
 } from "@ogcloud/api-client/react";
-import { useQuery } from "@tanstack/react-query";
-import { useContext, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { demoMode } from "../../demo/mode.ts";
 import { drawnScreenshot } from "../../demo/screenshots.ts";
 import { MINUTE_MS } from "../../timing.ts";
@@ -16,43 +16,83 @@ const TICKET_JUST_MADE_MS = MINUTE_MS;
 
 const VIDEOS: readonly CaseFileView["type"][] = ["MP4", "WEBM"];
 
+/** The demo has pictures drawn in place of films too. */
+export const isPlayed = (file: CaseFileView) => isVideo(file) && !demoMode;
+
 export const isVideo = ({ type }: CaseFileView) => VIDEOS.includes(type);
 
-export interface FileSources {
-  /** Where the browser takes a file from; undefined until that is known. */
-  of: (file: CaseFileView) => { url: string } | "broken" | undefined;
-  /** To be told when the browser could not show what is there. */
-  failed: (url: string) => void;
+export interface FileSource {
+  /** Where the browser takes the file from; undefined until that is known. */
+  url: string | undefined;
+  broken: boolean;
+  /** To be told what the browser made of it. */
+  shown: () => void;
+  failed: () => void;
+  tryAgain: () => void;
 }
 
 /**
- * Lets the browser itself take a case's files, for which it sends no headers: a ticket in the address opens them. The
- * ticket stays the same while it works, since a new address would start a video over.
+ * Lets the browser itself take a file, for which it sends no headers: a ticket in the address opens those of its case.
+ * A file keeps its address until it fails itself, since a new one would start a video over.
  */
-export function useFileSources(caseId: string, enabled: boolean): FileSources {
+export function useFileSource(caseId: string, file: CaseFileView): FileSource {
   const origin = useContext(ApiConnectionContext)?.origin ?? "";
+  const queries = useQueryClient();
   const newTicket = useCaseFileTicketHook();
-  const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
-  const ticket = useQuery({
-    queryKey: ["case-file-ticket", caseId],
-    queryFn: async () => (await newTicket(caseId)).data.ticket,
-    enabled: enabled && !demoMode,
-    staleTime: TICKET_FRESH_MS,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  });
+  const [ticket, setTicket] = useState<string>();
+  const [broken, setBroken] = useState(false);
+  /** Set while a second ticket has yet to show that the first one was to blame. */
+  const inDoubt = useRef(false);
+
+  const take = async (staleTime: number) => {
+    try {
+      const found = await queries.fetchQuery({
+        queryKey: ["case-file-ticket", caseId],
+        queryFn: async () => (await newTicket(caseId)).data.ticket,
+        staleTime,
+      });
+      setBroken(found === ticket);
+      setTicket(found);
+    } catch {
+      setBroken(true);
+    }
+  };
+  const begin = useEffectEvent(() => void take(TICKET_FRESH_MS));
+  useEffect(() => {
+    if (!demoMode) begin();
+  }, []);
+
+  if (demoMode) {
+    const nothing = () => {};
+    const url = drawnScreenshot(file.id);
+    return {
+      url,
+      broken: false,
+      shown: nothing,
+      failed: nothing,
+      tryAgain: nothing,
+    };
+  }
   return {
-    of: (file) => {
-      if (demoMode) return { url: drawnScreenshot(file.id) };
-      if (ticket.data === undefined)
-        return ticket.isError ? "broken" : undefined;
-      const url = `${origin}${getCaseFileGetUrl(file.id, { ticket: ticket.data })}`;
-      return broken.has(url) ? "broken" : { url };
+    url:
+      ticket === undefined
+        ? undefined
+        : `${origin}${getCaseFileGetUrl(file.id, { ticket })}`,
+    broken,
+    shown: () => {
+      inDoubt.current = false;
     },
-    failed: (url) => {
-      if (Date.now() - ticket.dataUpdatedAt > TICKET_JUST_MADE_MS)
-        void ticket.refetch();
-      else setBroken((known) => new Set(known).add(url));
+    failed: () => {
+      if (inDoubt.current) {
+        setBroken(true);
+        return;
+      }
+      inDoubt.current = true;
+      void take(TICKET_JUST_MADE_MS);
+    },
+    tryAgain: () => {
+      inDoubt.current = false;
+      void take(0);
     },
   };
 }

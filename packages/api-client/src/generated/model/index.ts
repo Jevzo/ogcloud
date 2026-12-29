@@ -17,6 +17,7 @@ export * from './caseAddFileParams.ts';
 export * from './caseChatLineView.ts';
 export * from './caseCommentView.ts';
 export * from './caseCounts.ts';
+export * from './caseCountsParams.ts';
 export * from './caseDetailsView.ts';
 export * from './caseEvent.ts';
 export * from './caseFileGetParams.ts';

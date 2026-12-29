@@ -11,6 +11,7 @@ import type {
   CaseAddFileParams,
   CaseCommentView,
   CaseCounts,
+  CaseCountsParams,
   CaseDetailsView,
   CaseEvent,
   CaseFileGetParams,
@@ -5324,20 +5325,27 @@ export type caseCountsResponseSuccess = (caseCountsResponse200) & {
 
 export type caseCountsResponse = (caseCountsResponseSuccess)
 
-export const getCaseCountsUrl = () => {
+export const getCaseCountsUrl = (params?: CaseCountsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/v1/cases/counts`
+  return stringifiedParams.length > 0 ? `/api/v1/cases/counts?${stringifiedParams}` : `/api/v1/cases/counts`
 }
 
 /**
  * @summary Count the cases that wait
  */
-export const caseCounts = async ( options?: Parameters<typeof request>[1]): Promise<caseCountsResponse> => {
+export const caseCounts = async (params?: CaseCountsParams, options?: Parameters<typeof request>[1]): Promise<caseCountsResponse> => {
 
-  return request<caseCountsResponse>(getCaseCountsUrl(),
+  return request<caseCountsResponse>(getCaseCountsUrl(params),
   {
     ...options,
     method: 'GET'

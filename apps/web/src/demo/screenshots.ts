@@ -52,20 +52,20 @@ const FIRE = [
   "dddddddddddddttddddddddd",
 ];
 
-const SCENES = [BRIDGE, FIRE];
-const WIDTH = 24;
-const HEIGHT = 13.5;
+/** One as wide as a screen, one held upright. */
+const WIDE = { blocks: BRIDGE, view: "0 0 24 13.5" };
+const SCENES = [WIDE, { blocks: FIRE, view: "6 1 10 13" }];
 
 /** One of the scenes, always the same for the same file. */
 export function drawnScreenshot(id: string): string {
   const seed = Number.parseInt(id.slice(-2), 16);
   // Halved, since a video stands between the two pictures of the mocks.
-  const scene = SCENES[Math.floor(seed / 2) % SCENES.length] ?? BRIDGE;
-  const blocks = scene.flatMap((row, y) =>
+  const scene = SCENES[Math.floor(seed / 2) % SCENES.length] ?? WIDE;
+  const blocks = scene.blocks.flatMap((row, y) =>
     [...row].map(
       (key, x) =>
         `<rect x="${x}" y="${y}" width="1" height="1" fill="${COLOURS[key]}"/>`,
     ),
   );
-  return asImage(`0 0 ${WIDTH} ${HEIGHT}`, blocks.join(""));
+  return asImage(scene.view, blocks.join(""));
 }
