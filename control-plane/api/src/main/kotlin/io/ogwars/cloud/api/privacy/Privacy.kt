@@ -31,6 +31,7 @@ import io.ogwars.cloud.domain.moderation.CaseFile
 import io.ogwars.cloud.domain.moderation.CaseFilter
 import io.ogwars.cloud.domain.moderation.CaseHolder
 import io.ogwars.cloud.domain.player.Player
+import io.ogwars.cloud.domain.privacy.FormerName
 import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.privacy.Pseudonymizer
 import io.ogwars.cloud.domain.punishment.Moderator
@@ -74,6 +75,8 @@ data class PlayerExport(
     val cases: List<CaseView>,
     /** The pictures and videos on those; they are on the cases themselves. */
     val caseFiles: List<CaseFileView>,
+    /** What the team wrote on those. */
+    val caseComments: List<CaseCommentView>,
     /** Those they sent. */
     val reports: List<CaseReportView>,
     /** What cases hold of what they wrote, or read in private. */
@@ -86,6 +89,7 @@ data class PlayerExport(
 
 data class UserExport(
     val user: UserView,
+    val formerNames: List<FormerNameView>,
     val totpEnabled: Boolean,
     val passkeys: List<PasskeyView>,
     val logins: List<ActiveLogin>,
@@ -165,11 +169,12 @@ class Privacy(
         val person = playerAs(uuid, player)
         val written = notes.list(uuid)
         val chat = cases.chatOf(uuid)
-        val listed = (punished.map { it.id } + written.map { it.id } + chat.map { it.id }).toSet()
+        val comments = cases.commentsAbout(uuid)
+        val listed = listOf(punished.map { it.id }, written.map { it.id }, chat.map { it.id }, comments.map { it.id })
         val export =
             PlayerExport(
                 player = player?.toView(sessions.get(uuid)?.value),
-                formerNames = person.formerNames.map { FormerNameView(it.name, it.usedUntil) },
+                formerNames = person.formerNames.map { it.toView() },
                 addresses = addresses.of(uuid).map { JoinedAddressView(it.fingerprint, it.joinedAt) },
                 linkedUserId = users.findByLinkedPlayer(uuid)?.value?.id,
                 reportNotices = player?.reportNotices ?: false,
@@ -178,10 +183,11 @@ class Privacy(
                 notes = written.map { it.toView() },
                 cases = cases(CaseFilter(playerUuid = uuid)),
                 caseFiles = files.about(uuid).map { it.toView() },
+                caseComments = comments.map { it.toView() },
                 reports = cases.reportsBy(uuid).map { it.toView() },
                 chat = chat.map { it.toView() },
                 moderation = moderationBy(Actor(ActorType.PLAYER, uuid.toString()), uuid),
-                mentions = mentionsOf(person, listed),
+                mentions = mentionsOf(person, listed.flatten().toSet()),
                 auditEntries = audit.about(person).map { it.toView() },
             )
         trail.record(actor, "GET $PRIVACY$PLAYER", TARGET_TYPE, uuid.toString())
@@ -262,6 +268,7 @@ class Privacy(
         val export =
             UserExport(
                 user = user.toView(links.linkedNames(listOf(user.value)).values.firstOrNull()),
+                formerNames = person.formerNames.map { it.toView() },
                 totpEnabled = totp.isEnrolled(id),
                 passkeys = passkeys.list(id).map(PasskeyView::of),
                 logins = logins.stored(id),
@@ -281,16 +288,19 @@ class Privacy(
         val user = users.find(id) ?: throw NoSuchElementException("User $id does not exist")
         owners.requireMayManage(actor, user.value)
         val pseudonym = pseudonymizer.pseudonym(id.toString())
+        val person = user.value.asPerson()
         transactions.executeWithoutResult {
             users.delete(id)
             passkeys.deleteAll(id)
             logins.revokeUser(id)
-            pseudonyms.pseudonymise(user.value.asPerson(), pseudonym)
+            pseudonyms.pseudonymise(person, pseudonym)
             recordErasure(actor, "POST $PRIVACY$USER$ERASURE", id.toString(), pseudonym)
         }
     }
 
-    private fun WebUser.asPerson() = Person(id.toString(), setOf(username, email))
+    private fun WebUser.asPerson() = Person(id.toString(), setOf(username, email), users.formerNames(id))
+
+    private fun FormerName.toView() = FormerNameView(name, usedUntil)
 
     // The entry itself must not name the erased person, even when they erased themselves.
     private fun recordErasure(

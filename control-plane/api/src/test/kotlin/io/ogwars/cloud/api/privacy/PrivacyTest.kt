@@ -191,6 +191,8 @@ class PrivacyTest(
             listOf(reported, reporter, moderator).map { oauth.json(oauth.call("GET", "$PLAYERS/$it", owner)) }
 
         ofReported.ids("cases") shouldBe listOf(case.id.toString())
+        ofReported.ids("caseComments") shouldBe cases.comments(case.id).map { it.id.toString() }
+        ofReported["mentions"] shouldBe emptyList<Any>()
         ofReported.ids("reports").shouldBeEmpty()
         ofReported.ids("chat") shouldBe listOf(whisper.id.toString())
         ofReporter.ids("reports") shouldBe listOf(report.id.toString())
@@ -301,6 +303,48 @@ class PrivacyTest(
         jdbc
             .sql("select count(*) from user_credentials where user_entity_user_id = :id")
             .param("id", passkeyEntity)
+            .query(Long::class.java)
+            .single() shouldBe 0
+    }
+
+    @Test
+    fun `a user is found under the names they had, too`() {
+        val user = testUsers.create()
+        val noted = UUID.randomUUID()
+        players.recordSeen(noted, "noted", T0, PlayerRank(noted, DEFAULT_GROUP, null))
+        notes.write(noted, "Ask ${user.username} about it", Actor.system("test"))
+        val now = "n${user.id.toString().take(SUFFIX)}"
+        users.update(users.find(user.id)?.revision ?: error("User vanished"), user.copy(username = now))
+
+        val export = oauth.json(oauth.call("GET", "$USERS/${user.id}", owner))
+        (export["formerNames"] as List<*>).map { (it as Map<*, *>)["name"] } shouldBe listOf(user.username)
+        (export["mentions"] as List<*>).map { (it as Map<*, *>)["place"] } shouldBe listOf("NOTE")
+
+        oauth.call("POST", "$USERS/${user.id}/erasure", owner).statusCode() shouldBe NO_CONTENT
+        traces(user.id, user.username, now) shouldBe emptyMap()
+    }
+
+    @Test
+    fun `a deleted user leaves an id in place of their name, and frees their case`() {
+        val user = testUsers.create()
+        val by = Moderator(Actor(ActorType.USER, user.id.toString()), user.username)
+        val (noted, reporter) =
+            List(2) { UUID.randomUUID() }.onEach {
+                players.recordSeen(it, "p${it.toString().take(SUFFIX)}", T0, PlayerRank(it, DEFAULT_GROUP, null))
+            }
+        notes.add(PlayerNote(UUID.randomUUID(), noted, "Rude", by, T0))
+        val case = cases.report(UUID.randomUUID(), noted, NewReport(UUID.randomUUID(), reporter, "Spam", T0))
+        cases.hold(case.id, case.version, CaseHolder(by, null), T0)
+
+        oauth.call("DELETE", "/api/v1/users/${user.id}", owner).statusCode() shouldBe NO_CONTENT
+
+        notes.list(noted).map { it.writtenBy } shouldBe listOf(by.copy(name = null))
+        cases.find(case.id)?.state shouldBe CaseState.OPEN
+        traces(user.id, user.username).keys shouldContainExactlyInAnyOrder listOf("audit_log", "player_notes")
+        val left = "select count(*) from audit_log where metadata::text like '%' || ? || '%'"
+        jdbc
+            .sql(left)
+            .param(user.username)
             .query(Long::class.java)
             .single() shouldBe 0
     }

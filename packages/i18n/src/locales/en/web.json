@@ -1614,6 +1614,7 @@
     "batchHint": "More at once finishes sooner but needs more free memory and CPU while it runs."
   },
   "secondAccounts": {
+    "all": "Show all {{count}}",
     "free": "Not banned",
     "hint": "A home or a school shares one address, so this proves nothing by itself.",
     "title": "From the same address"
@@ -1938,7 +1939,7 @@
   "users": {
     "actions": {
       "delete": "Delete user",
-      "deleteDescription": "The account, its passkeys and its logins go for good. The audit log keeps their id.",
+      "deleteDescription": "The account, its passkeys and its logins go for good. What they did stays, with an id in place of their name.",
       "deleteTitle": "Delete {{name}}?",
       "deleted": "Deleted {{name}}",
       "reset": "Reset password",

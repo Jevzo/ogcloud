@@ -73,16 +73,14 @@ class JdbcPseudonymStore(
                     actor,
                     replacement,
                 )
-            changed +=
-                moderator("punishments", "issued_by", actor, replacement) +
-                moderator("punishments", "lifted_by", actor, replacement) +
-                moderator("player_notes", "written_by", actor, replacement) +
-                moderator("case_comments", "written_by", actor, replacement) +
-                moderator("case_files", "added_by", actor, replacement) +
-                freeCases(actor, identifier) +
-                moderator("cases", "closed_by", actor, replacement)
+            changed += freeCases(actor, identifier) + SIGNATURES.sumOf { sign(it, actor, replacement) }
         }
         return changed
+    }
+
+    override fun forgetName(actor: Actor) {
+        freeCases(actor.toString(), actor.id)
+        SIGNATURES.forEach { sign(it, actor.toString(), actor.toString()) }
     }
 
     /** Nobody works on a case any more once they are erased. */
@@ -100,17 +98,19 @@ class JdbcPseudonymStore(
         .param("id", identifier)
         .update()
 
-    /** Beside whom a [table] names in [column] stands what they were called. */
-    private fun moderator(
-        table: String,
-        column: String,
+    /** What they were called goes in any case. */
+    private fun sign(
+        signature: Pair<String, String>,
         actor: String,
         replacement: String,
-    ) = update(
-        "update $table set $column = :pseudonym, ${column}_name = null where $column = :id",
-        actor,
-        replacement,
-    )
+    ): Int {
+        val (table, column) = signature
+        return update(
+            "update $table set $column = :pseudonym, ${column}_name = null where $column = :id",
+            actor,
+            replacement,
+        )
+    }
 
     private fun replaceMentions(
         person: Person,
@@ -178,6 +178,17 @@ class JdbcPseudonymStore(
         .param("pseudonym", pseudonym)
         .update()
 }
+
+/** The tables and columns that say which moderator it was, beside each what they were called. */
+private val SIGNATURES =
+    listOf(
+        "punishments" to "issued_by",
+        "punishments" to "lifted_by",
+        "player_notes" to "written_by",
+        "case_comments" to "written_by",
+        "case_files" to "added_by",
+        "cases" to "closed_by",
+    )
 
 /** As audit entries call it, among what people write themselves. */
 private const val REASON = "reason"

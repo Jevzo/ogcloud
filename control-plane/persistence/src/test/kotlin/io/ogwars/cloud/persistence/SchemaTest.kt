@@ -48,17 +48,21 @@ class SchemaTest(
 
     @Test
     fun `the controller role may change data but not the schema`() {
-        val privileges =
-            jdbc.queryForList(
+        controllersPrivileges("groups") shouldBe setOf("SELECT", "INSERT", "UPDATE", "DELETE")
+        controllersPrivileges("web_user%") shouldBe emptySet()
+    }
+
+    private fun controllersPrivileges(tables: String): Set<String> =
+        jdbc
+            .queryForList(
                 """
                 select privilege_type from information_schema.role_table_grants
-                where grantee = 'ogcloud_controller' and table_name = 'groups'
+                where grantee = 'ogcloud_controller' and table_name like ?
                 """.trimIndent(),
                 String::class.java,
-            )
-
-        privileges.toSet() shouldBe setOf("SELECT", "INSERT", "UPDATE", "DELETE")
-    }
+                tables,
+            ).filterNotNull()
+            .toSet()
 
     private fun insertGroup(
         id: String,

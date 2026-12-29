@@ -1,0 +1,6 @@
+# What the bots of the scenarios need beside k3d.yaml. A file of its own, since the upgrade test hands k3d.yaml to older
+# releases, whose charts refuse values they do not know.
+moderation:
+  secondAccounts:
+    # They all come from the same address.
+    maxAccounts: 10000

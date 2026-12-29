@@ -9,6 +9,7 @@ import io.ogwars.cloud.domain.moderation.SecondAccount
 import io.ogwars.cloud.domain.moderation.SecondAccounts
 import io.ogwars.cloud.domain.user.ApiPermission
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -21,7 +22,7 @@ import java.util.UUID
 data class SecondAccountView(
     val playerUuid: UUID,
     val playerName: String,
-    /** When they last joined from the shared address. */
+    @field:Schema(description = "When they last joined from the shared address")
     val joinedAt: Instant,
     /** What keeps them out now. */
     val ban: PunishmentView?,
@@ -40,7 +41,9 @@ class SecondAccountController(
         summary = "List who joined from the same address as a player",
         description =
             "Only where one of the two is banned: of a banned player everybody, of another one the banned ones. " +
-                "People in one household, school or mobile network share an address, so it proves nothing by itself.",
+                "People in one household, school or mobile network share an address, so it proves nothing by itself. " +
+                "Left out are addresses nobody joined from lately and those of more accounts than the network's " +
+                "limit, 30 days and 20 unless set otherwise; nobody is listed where second accounts are switched off.",
     )
     @Requires(ApiPermission.MODERATION_READ)
     @GetMapping

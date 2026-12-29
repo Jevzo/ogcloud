@@ -11892,7 +11892,7 @@ export const getSecondAccountListUrl = (uuid: string,) => {
 }
 
 /**
- * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself.
+ * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself. Left out are addresses nobody joined from lately and those of more accounts than the network's limit, 30 days and 20 unless set otherwise; nobody is listed where second accounts are switched off.
  * @summary List who joined from the same address as a player
  */
 export const useSecondAccountListHook = (): (uuid: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<secondAccountListResponse> => {
@@ -11946,7 +11946,7 @@ export type SecondAccountListQueryError = unknown
 
 
 /**
- * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself.
+ * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself. Left out are addresses nobody joined from lately and those of more accounts than the network's limit, 30 days and 20 unless set otherwise; nobody is listed where second accounts are switched off.
  * @summary List who joined from the same address as a player
  */
 export function useSecondAccountList<TData = Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError = unknown>(
@@ -11960,7 +11960,7 @@ export function useSecondAccountList<TData = Awaited<ReturnType<ReturnType<typeo
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError> }
 /**
- * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself.
+ * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself. Left out are addresses nobody joined from lately and those of more accounts than the network's limit, 30 days and 20 unless set otherwise; nobody is listed where second accounts are switched off.
  * @summary List who joined from the same address as a player
  */
 export function useSecondAccountList<TData = Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError = unknown>(
@@ -11974,7 +11974,7 @@ export function useSecondAccountList<TData = Awaited<ReturnType<ReturnType<typeo
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError> }
 /**
- * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself.
+ * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself. Left out are addresses nobody joined from lately and those of more accounts than the network's limit, 30 days and 20 unless set otherwise; nobody is listed where second accounts are switched off.
  * @summary List who joined from the same address as a player
  */
 export function useSecondAccountList<TData = Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError = unknown>(
@@ -11982,7 +11982,7 @@ export function useSecondAccountList<TData = Awaited<ReturnType<ReturnType<typeo
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError> }
 /**
- * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself.
+ * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself. Left out are addresses nobody joined from lately and those of more accounts than the network's limit, 30 days and 20 unless set otherwise; nobody is listed where second accounts are switched off.
  * @summary List who joined from the same address as a player
  */
 export function useSecondAccountList<TData = Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError = unknown>(

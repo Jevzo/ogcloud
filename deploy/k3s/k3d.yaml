@@ -32,15 +32,11 @@ gateway:
   resources:
     requests:
       cpu: 100m
-moderation:
-  secondAccounts:
-    # Every bot of the scenarios comes from the same address.
-    maxAccounts: 10000
 loadbalancer:
   resources:
     requests:
       cpu: 100m
-  # For the same reason.
+  # Every bot of the scenarios comes from the same address.
   limits:
     openPerAddress: 200
     newPerSecond: 50

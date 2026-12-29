@@ -9,6 +9,7 @@ import type { PunishmentView } from './punishmentView.ts';
 export interface SecondAccountView {
   playerUuid: string;
   playerName: string;
+  /** When they last joined from the shared address */
   joinedAt: string;
   ban?: PunishmentView | null;
 }

@@ -431,6 +431,7 @@ func TestOnK3sTheMinecraftServiceKeepsPlayersAddresses(t *testing.T) {
 	if got := loadBalancerEnv(t, render(t, minikubeValues, k3sValues, k3dValues))["OGCLOUD_LB_MAX_OPEN_PER_IP"]; got == "" {
 		t.Error("the bots of a k3d cluster share one player's limits")
 	}
+	render(t, minikubeValues, k3sValues, k3dValues, "../../deploy/k3s/bots.yaml")
 }
 
 // A load run admits only its own host to the Minecraft port (D-0175); by default the Service admits everyone.

@@ -91,7 +91,8 @@ class FakeQueries : NodeQueries {
 
     override fun resolveLogin(request: ResolveLoginRequest): CompletableFuture<ResolveLoginResponse> {
         logins += request
-        return login?.let { completedFuture(it) } ?: CompletableFuture.failedFuture(IllegalStateException("gateway down"))
+        return login?.let { completedFuture(it) }
+            ?: CompletableFuture.failedFuture(IllegalStateException("gateway down"))
     }
 
     private fun <T> lookup(found: T): CompletableFuture<T> =

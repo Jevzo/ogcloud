@@ -6,6 +6,7 @@
  */
 import type { AuditEntryView } from './auditEntryView.ts';
 import type { CaseChatLineView } from './caseChatLineView.ts';
+import type { CaseCommentView } from './caseCommentView.ts';
 import type { CaseFileView } from './caseFileView.ts';
 import type { CaseReportView } from './caseReportView.ts';
 import type { CaseView } from './caseView.ts';
@@ -30,6 +31,7 @@ export interface PlayerExport {
   notes: PlayerNoteView[];
   cases: CaseView[];
   caseFiles: CaseFileView[];
+  caseComments: CaseCommentView[];
   reports: CaseReportView[];
   chat: CaseChatLineView[];
   moderation: ModerationExport;

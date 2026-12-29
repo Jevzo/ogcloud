@@ -11,6 +11,7 @@ import io.ogwars.cloud.api.auth.mfa.Passkeys
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.audit.ActorType
 import io.ogwars.cloud.domain.common.IdGenerator
+import io.ogwars.cloud.domain.store.PseudonymStore
 import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.domain.store.RoleStore
 import io.ogwars.cloud.domain.store.WebUserStore
@@ -37,6 +38,7 @@ class UserManagement(
     private val passwords: PasswordEncoder,
     private val logins: Logins,
     private val passkeys: Passkeys,
+    private val pseudonyms: PseudonymStore,
     private val signIns: SignInGuard,
     private val ids: IdGenerator,
     private val transactions: TransactionTemplate,
@@ -161,6 +163,7 @@ class UserManagement(
             users.delete(id)
             passkeys.deleteAll(id)
             logins.revokeUser(id)
+            pseudonyms.forgetName(Actor(ActorType.USER, id.toString()))
         }
     }
 

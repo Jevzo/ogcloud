@@ -520,6 +520,9 @@ interface CaseStore {
 
     fun comments(caseId: UUID): List<CaseComment>
 
+    /** Those on cases about the player. */
+    fun commentsAbout(playerUuid: UUID): List<CaseComment>
+
     /** Those that somebody wrote, on any case. */
     fun commentsBy(author: Actor): List<CaseComment>
 
@@ -644,6 +647,9 @@ interface PseudonymStore {
         pseudonym: String,
     ): Int
 
+    /** Takes the name off what somebody decided and wrote, which keeps their id; nobody works on their cases any more. */
+    fun forgetName(actor: Actor)
+
     /** Where people's own words name a user or player, the oldest first. */
     fun mentions(person: Person): List<Mention>
 }
@@ -758,6 +764,9 @@ interface WebUserStore {
 
     /** Holds the user's row until the caller's transaction ends, so changes to their sign-in factors take turns. */
     fun lockForUpdate(id: UUID)
+
+    /** What they and their email were called before, the newest first; [update] keeps them. */
+    fun formerNames(id: UUID): List<FormerName>
 
     /**
      * Replaces the user if it still has [expectedVersion], else throws [StaleUpdateException]. Throws

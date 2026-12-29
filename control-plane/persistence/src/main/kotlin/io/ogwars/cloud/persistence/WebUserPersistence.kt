@@ -1,5 +1,6 @@
 package io.ogwars.cloud.persistence
 
+import io.ogwars.cloud.domain.privacy.FormerName
 import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.domain.store.RoleStore
@@ -118,6 +119,7 @@ class JdbcWebUserStore(
         user: WebUser,
     ) {
         if (!(user.isOwner && user.enabled)) keepAnotherOwner(user.id)
+        keepFormerNames(expectedVersion, user)
         val updated =
             unique {
                 jdbc
@@ -143,6 +145,33 @@ class JdbcWebUserStore(
             throw StaleUpdateException("User ${user.id} changed since version $expectedVersion")
         }
     }
+
+    private fun keepFormerNames(
+        expectedVersion: Long,
+        user: WebUser,
+    ) {
+        jdbc
+            .sql(
+                """
+                insert into web_user_former_names (user_id, name, used_until)
+                select id, former, :now from web_users, unnest(array[username, email]) former
+                where id = :id and version = :version and lower(former) not in (lower(:username), lower(:email))
+                on conflict (user_id, name) do update set used_until = excluded.used_until
+                """.trimIndent(),
+            ).param("id", user.id)
+            .param("version", expectedVersion)
+            .param("username", user.username)
+            .param("email", user.email)
+            .param("now", clock.instant().toTimestamp())
+            .update()
+    }
+
+    override fun formerNames(id: UUID): List<FormerName> =
+        jdbc
+            .sql("select name, used_until from web_user_former_names where user_id = ? order by used_until desc, name")
+            .param(id)
+            .query { rs, _ -> FormerName(rs.getString("name"), rs.instant("used_until")) }
+            .list()
 
     override fun setPasswordHash(
         id: UUID,

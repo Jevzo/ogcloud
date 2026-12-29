@@ -39,9 +39,10 @@ finish() {
 }
 trap finish EXIT
 
+# install <tag> [values]
 install() {
   OGCLOUD_TAG=$1 OGCLOUD_PUBLIC_ORIGIN=https://ogcloud.localhost:8443 OGCLOUD_PROXY_ONLINE_MODE=false \
-    OGCLOUD_VALUES=$k3d_values deploy/k3s/install.sh
+    OGCLOUD_VALUES="$k3d_values ${2:-}" deploy/k3s/install.sh
 }
 
 echo "== N-1: $from ($(git rev-parse --short "$from^{commit}"))"
@@ -61,7 +62,7 @@ echo "== Upgrade to $(git rev-parse --short HEAD)"
 k3d_images "$cluster"
 # The same Terraform inputs: the seed N-1 was installed with.
 cp "$old/$work/seed.yaml" "$work/seed.yaml"
-install "$tag"
+install "$tag" "$k3d_bots"
 # The upgrade may have replaced Traefik's pod.
 await_origin
 mise x -- pnpm --filter @ogcloud/e2e run restore verify

@@ -2614,7 +2614,10 @@ paths:
       summary: List who joined from the same address as a player
       description: "Only where one of the two is banned: of a banned player everybody,\
         \ of another one the banned ones. People in one household, school or mobile\
-        \ network share an address, so it proves nothing by itself."
+        \ network share an address, so it proves nothing by itself. Left out are addresses\
+        \ nobody joined from lately and those of more accounts than the network's\
+        \ limit, 30 days and 20 unless set otherwise; nobody is listed where second\
+        \ accounts are switched off."
       operationId: secondAccountList
       parameters:
       - name: uuid
@@ -5371,6 +5374,17 @@ components:
       - occurredAt
       - targetId
       - targetType
+    FormerNameView:
+      type: object
+      properties:
+        name:
+          type: string
+        usedUntil:
+          type: string
+          format: date-time
+      required:
+      - name
+      - usedUntil
     MentionView:
       type: object
       properties:
@@ -5425,6 +5439,10 @@ components:
       properties:
         user:
           $ref: "#/components/schemas/UserView"
+        formerNames:
+          type: array
+          items:
+            $ref: "#/components/schemas/FormerNameView"
         totpEnabled:
           type: boolean
         passkeys:
@@ -5447,6 +5465,7 @@ components:
             $ref: "#/components/schemas/AuditEntryView"
       required:
       - auditEntries
+      - formerNames
       - logins
       - mentions
       - moderation
@@ -5508,17 +5527,6 @@ components:
       - id
       - reason
       - reportedAt
-    FormerNameView:
-      type: object
-      properties:
-        name:
-          type: string
-        usedUntil:
-          type: string
-          format: date-time
-      required:
-      - name
-      - usedUntil
     JoinedAddressView:
       type: object
       properties:
@@ -5573,6 +5581,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CaseFileView"
+        caseComments:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseCommentView"
         reports:
           type: array
           items:
@@ -5594,6 +5606,7 @@ components:
       required:
       - addresses
       - auditEntries
+      - caseComments
       - caseFiles
       - cases
       - chat
@@ -5693,6 +5706,7 @@ components:
         joinedAt:
           type: string
           format: date-time
+          description: When they last joined from the shared address
         ban:
           oneOf:
           - $ref: "#/components/schemas/PunishmentView"

@@ -4620,7 +4620,7 @@ export const getSecondAccountListUrl = (uuid: string,) => {
 }
 
 /**
- * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself.
+ * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself. Left out are addresses nobody joined from lately and those of more accounts than the network's limit, 30 days and 20 unless set otherwise; nobody is listed where second accounts are switched off.
  * @summary List who joined from the same address as a player
  */
 export const secondAccountList = async (uuid: string, options?: Parameters<typeof request>[1]): Promise<secondAccountListResponse> => {

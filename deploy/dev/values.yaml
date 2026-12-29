@@ -9,3 +9,7 @@ image:
 minecraft:
   # Bots and local clients join without Mojang accounts (D-0162); minikube is not reachable from outside.
   proxyOnlineMode: false
+moderation:
+  secondAccounts:
+    # Every bot comes from the same address.
+    maxAccounts: 10000

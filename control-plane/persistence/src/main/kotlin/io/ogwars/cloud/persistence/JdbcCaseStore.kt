@@ -260,6 +260,9 @@ class JdbcCaseStore(
 
     override fun comments(caseId: UUID): List<CaseComment> = comments("case_id = ?", caseId)
 
+    override fun commentsAbout(playerUuid: UUID): List<CaseComment> =
+        comments("case_id in (select id from cases where player_uuid = ?)", playerUuid)
+
     override fun commentsBy(author: Actor): List<CaseComment> = comments("written_by = ?", author.toString())
 
     private fun comments(

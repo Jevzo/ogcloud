@@ -17,3 +17,14 @@ create table player_former_names (
     used_until   timestamptz not null,
     primary key (player_uuid, name)
 );
+
+-- The same for dashboard users, their email included.
+create table web_user_former_names (
+    user_id      uuid        not null references web_users (id) on delete cascade,
+    name         text        not null,
+    used_until   timestamptz not null,
+    primary key (user_id, name)
+);
+
+-- As with every table of accounts (V2).
+revoke all on web_user_former_names from ${controllerRole};
