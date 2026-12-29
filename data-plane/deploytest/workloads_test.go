@@ -512,12 +512,18 @@ func TestTheControllerTakesTheImportLimits(t *testing.T) {
 }
 
 func TestTheModerationLimitsReachTheServices(t *testing.T) {
-	given := valuesFile(t, "moderation: {reports: {allowed: 5, window: 30m, reportableFor: 2h}, caseFreedAfter: 1h}\n")
+	given := valuesFile(t, "moderation: {reports: {allowed: 5, window: 30m, reportableFor: 2h}, "+
+		"files: {maxSize: 2GB, maxPerCase: 5}, caseFreedAfter: 1h}\n")
 	objects := render(t, minikubeValues, given)
 
-	reports, _ := get(serviceSettings(t, objects, "ogcloud-api"), "ogcloud", "reports").(map[string]any)
+	api := serviceSettings(t, objects, "ogcloud-api")
+	reports, _ := get(api, "ogcloud", "reports").(map[string]any)
 	if want := (map[string]any{"allowed": 5, "window": "30m", "reportable-for": "2h"}); !maps.Equal(reports, want) {
 		t.Errorf("reports = %v, want %v", reports, want)
+	}
+	files, _ := get(api, "ogcloud", "case-files").(map[string]any)
+	if want := (map[string]any{"max-size": "2GB", "max-per-case": 5}); !maps.Equal(files, want) {
+		t.Errorf("case-files = %v, want %v", files, want)
 	}
 	if away := get(controllerSettings(t, objects), "ogcloud", "controller", "cases", "holder-away-after"); away != "1h" {
 		t.Errorf("holder-away-after = %v", away)

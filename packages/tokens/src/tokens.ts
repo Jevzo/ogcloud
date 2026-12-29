@@ -320,9 +320,12 @@ export const containers = {
   sideMin: 320,
   /** A record's drawer beside its list. */
   drawer: 480,
-  /** A dialog, and one that holds a list to pick from. */
+  /** A dialog, one that holds a list to pick from, and one that shows a picture as large as the smallest layout has room for. */
   dialog: 480,
   dialogWide: 672,
+  dialogPicture: 1040,
+  /** The narrowest a picture or video gets beside the others of its case. */
+  fileTile: 180,
   /** ⌘K's palette. */
   palette: 576,
   /** A number field beside a text field, such as a weight or a player limit. */

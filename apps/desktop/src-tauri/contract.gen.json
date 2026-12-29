@@ -23,6 +23,18 @@
       ],
       "type": "object"
     },
+    "CaseCounts": {
+      "properties": {
+        "open": {
+          "format": "int32",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "open"
+      ],
+      "type": "object"
+    },
     "JobEvent": {
       "properties": {
         "message": {

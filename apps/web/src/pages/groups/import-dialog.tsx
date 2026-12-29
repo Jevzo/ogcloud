@@ -33,7 +33,7 @@ export function ImportDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={t("templates.import.title")}
-      wide
+      size="wide"
       submitLabel={submitLabel}
       problems={{
         pack: pack === undefined ? t("templates.import.pickPack") : undefined,

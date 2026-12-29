@@ -407,11 +407,13 @@ class OAuthHttp(
     fun download(
         path: String,
         token: String?,
+        range: String? = null,
     ): HttpResponse<ByteArray> =
         http.send(
             HttpRequest
                 .newBuilder(uri(path))
                 .apply { token?.let { header("Authorization", "Bearer $it") } }
+                .apply { range?.let { header("Range", it) } }
                 .GET()
                 .build(),
             HttpResponse.BodyHandlers.ofByteArray(),

@@ -23,8 +23,10 @@ class InMemoryObjectStore(
     override fun download(
         key: String,
         target: OutputStream,
+        range: LongRange?,
     ) {
-        target.write(objects.getValue(key))
+        val content = objects.getValue(key)
+        target.write(if (range == null) content else content.sliceArray(range.first.toInt()..range.last.toInt()))
     }
 
     override fun head(key: String) =

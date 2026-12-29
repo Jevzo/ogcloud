@@ -17,11 +17,13 @@ private enum class Writing(
     val column: String,
     /** Which rows hold words of their own. */
     val own: String = "true",
+    val fileNames: Boolean = false,
 ) {
     // The others carry a template's name, which is nobody's.
     PUNISHMENTS("punishments", "reason", own = "step is null"),
     NOTES("player_notes", "text"),
     COMMENTS("case_comments", "text"),
+    FILE_NAMES("case_files", "name", fileNames = true),
     CHAT("case_chat", "text"),
 }
 
@@ -44,6 +46,7 @@ class JdbcPseudonymStore(
                     "${it.name.lowercase()}:$pseudonym"
             }
         val person = Mentions(identifier, names)
+        val inFileNames = Mentions(identifier, names, Mentions.FILE_NAME_LETTERS)
         var changed =
             update(
                 "update audit_log set actor_id = :pseudonym where actor_type in ($PERSONS) and actor_id = :id",
@@ -52,7 +55,7 @@ class JdbcPseudonymStore(
             ) +
                 update("update audit_log set target_id = :pseudonym where target_id = :id", identifier, pseudonym) +
                 replaceMentions(person, pseudonym) +
-                Writing.entries.sumOf { replaceIn(it, person, pseudonym) }
+                Writing.entries.sumOf { replaceIn(it, if (it.fileNames) inFileNames else person, pseudonym) }
         actors.forEach { (actor, replacement) ->
             changed += update("update jobs set created_by = :pseudonym where created_by = :id", actor, replacement)
             changed +=
@@ -66,6 +69,7 @@ class JdbcPseudonymStore(
                 moderator("punishments", "lifted_by", actor, replacement) +
                 moderator("player_notes", "written_by", actor, replacement) +
                 moderator("case_comments", "written_by", actor, replacement) +
+                moderator("case_files", "added_by", actor, replacement) +
                 freeCases(actor, identifier) +
                 moderator("cases", "closed_by", actor, replacement)
         }

@@ -2107,6 +2107,68 @@ paths:
       security:
       - accessToken:
         - moderation:write
+  /api/v1/cases/{id}/files:
+    post:
+      tags:
+      - Moderation
+      summary: Add a picture or a video to a case
+      description: "The body is the file itself: PNG, JPEG, WebP, MP4 or WebM, whatever\
+        \ its name says."
+      operationId: caseAddFile
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 200
+          minLength: 1
+      requestBody:
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CaseFileView"
+      security:
+      - accessToken:
+        - moderation:write
+  /api/v1/cases/{id}/files/view-ticket:
+    post:
+      tags:
+      - Moderation
+      summary: Get a ticket for a case's files
+      description: "It opens each of them at `/api/v1/case-files/{id}`, for an hour."
+      operationId: caseFileTicket
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Ticket"
+      security:
+      - accessToken:
+        - moderation:read
   /api/v1/cases/{id}/comments:
     post:
       tags:
@@ -2960,7 +3022,7 @@ paths:
     get:
       tags:
       - Moderation
-      summary: "Get a case with its reports, chat and comments"
+      summary: "Get a case with its reports, chat, comments and files"
       operationId: caseGet
       parameters:
       - name: id
@@ -2983,8 +3045,8 @@ paths:
       tags:
       - Moderation
       summary: Delete a case
-      description: "Its reports, chat and comments go with it; what the player got\
-        \ for it stays."
+      description: "Its reports, chat, comments and files go with it; what the player\
+        \ got for it stays."
       operationId: caseDelete
       parameters:
       - name: id
@@ -3032,6 +3094,15 @@ paths:
       - Moderation
       summary: Count the cases that wait
       operationId: caseCounts
+      parameters:
+      - name: background
+        in: query
+        description: "`true` when nobody looks at the answer: the caller then does\
+          \ not count as around"
+        required: false
+        schema:
+          type: boolean
+          default: false
       responses:
         "200":
           description: OK
@@ -3042,6 +3113,34 @@ paths:
       security:
       - accessToken:
         - moderation:read
+  /api/v1/case-files/{id}:
+    get:
+      tags:
+      - Moderation
+      summary: Look at a file of a case with a ticket
+      description: "The answer is the picture or the video itself, or the part a `Range`\
+        \ header asks for."
+      operationId: caseFileGet
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: ticket
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: "The file, as the type its content has"
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
   /api/v1/users/{id}/minecraft-link:
     delete:
       tags:
@@ -3149,6 +3248,31 @@ paths:
       security:
       - accessToken:
         - templates:write
+  /api/v1/cases/{id}/files/{file}:
+    delete:
+      tags:
+      - Moderation
+      summary: Delete a file of a case
+      operationId: caseDeleteFile
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: file
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      security:
+      - accessToken:
+        - moderation:write
   /api/v1/cases/{id}/comments/{comment}:
     delete:
       tags:
@@ -4818,6 +4942,37 @@ components:
       - reasons
       - reports
       - state
+    CaseFileView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          type: string
+          enum:
+          - PNG
+          - JPEG
+          - WEBP
+          - MP4
+          - WEBM
+        sizeBytes:
+          type: integer
+          format: int64
+        addedBy:
+          $ref: "#/components/schemas/ModeratorView"
+        addedAt:
+          type: string
+          format: date-time
+      required:
+      - addedAt
+      - addedBy
+      - id
+      - name
+      - sizeBytes
+      - type
     CreateCaseCommentRequest:
       type: object
       properties:
@@ -5851,12 +6006,32 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CaseCommentView"
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaseFileView"
+        fileLimits:
+          $ref: "#/components/schemas/CaseFileLimits"
       required:
       - case
       - chat
       - chatPending
       - comments
+      - fileLimits
+      - files
       - reports
+    CaseFileLimits:
+      type: object
+      properties:
+        maxSizeBytes:
+          type: integer
+          format: int64
+        maxFiles:
+          type: integer
+          format: int32
+      required:
+      - maxFiles
+      - maxSizeBytes
     AssigneeView:
       type: object
       properties:

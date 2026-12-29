@@ -118,7 +118,7 @@ function useNavCounts(): Partial<Record<NavItem["path"], string>> {
     query: { enabled, refetchInterval: LIVE_REFRESH_MS },
   });
   // Asked again and again, so whoever holds a case counts as around while their dashboard is open (D-0363).
-  const cases = useCaseCounts({
+  const cases = useCaseCounts(undefined, {
     query: {
       enabled: useCan("moderation:read"),
       refetchInterval: LIVE_REFRESH_MS,

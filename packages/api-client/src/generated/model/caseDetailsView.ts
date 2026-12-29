@@ -6,6 +6,8 @@
  */
 import type { CaseChatLineView } from './caseChatLineView.ts';
 import type { CaseCommentView } from './caseCommentView.ts';
+import type { CaseFileLimits } from './caseFileLimits.ts';
+import type { CaseFileView } from './caseFileView.ts';
 import type { CaseReportView } from './caseReportView.ts';
 import type { CaseView } from './caseView.ts';
 
@@ -17,4 +19,6 @@ export interface CaseDetailsView {
   /** The chat of the newest report is still being collected, which takes some seconds */
   chatPending: boolean;
   comments: CaseCommentView[];
+  files: CaseFileView[];
+  fileLimits: CaseFileLimits;
 }

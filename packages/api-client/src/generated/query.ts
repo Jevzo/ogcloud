@@ -27,10 +27,14 @@ import type {
   AlertEvent,
   AssignCaseRequest,
   AssigneeView,
+  CaseAddFileParams,
   CaseCommentView,
   CaseCounts,
+  CaseCountsParams,
   CaseDetailsView,
   CaseEvent,
+  CaseFileGetParams,
+  CaseFileView,
   CaseListParams,
   CaseView,
   ChangePasswordRequest,
@@ -9643,6 +9647,204 @@ export const useCaseJoin = <TError = unknown,
       return useMutation(useCaseJoinMutationOptions(options), queryClient);
     }
 
+export type caseAddFileResponse201 = {
+  data: CaseFileView
+  status: 201
+}
+
+export type caseAddFileResponseSuccess = (caseAddFileResponse201) & {
+  headers: Headers;
+};
+;
+
+export type caseAddFileResponse = (caseAddFileResponseSuccess)
+
+export const getCaseAddFileUrl = (id: string,
+    params: CaseAddFileParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/cases/${id}/files?${stringifiedParams}` : `/api/v1/cases/${id}/files`
+}
+
+/**
+ * The body is the file itself: PNG, JPEG, WebP, MP4 or WebM, whatever its name says.
+ * @summary Add a picture or a video to a case
+ */
+export const useCaseAddFileHook = (): (id: string,
+    params: CaseAddFileParams,
+    caseAddFileBody?: Blob, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseAddFileResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string,
+    params: CaseAddFileParams,
+    caseAddFileBody?: Blob, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getCaseAddFileUrl(id,params),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/octet-stream' }, options?.headers),
+    body: caseAddFileBody
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getCaseAddFileMutationKey = () => ['caseAddFile'] as const;
+
+export const useCaseAddFileMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseAddFileHook>>>, TError,CaseAddFileMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseAddFileHook>>>, TError,CaseAddFileMutationVariables, TContext> => {
+
+const mutationKey = getCaseAddFileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const caseAddFile =  useCaseAddFileHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useCaseAddFileHook>>>, CaseAddFileMutationVariables> = (props) => {
+          const {id,params,data} = props ?? {};
+
+          return  caseAddFile(id,params,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CaseAddFileMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCaseAddFileHook>>>>
+    export type CaseAddFileMutationBody = Blob | undefined
+    export type CaseAddFileMutationError = unknown
+    export type CaseAddFileMutationVariables = {id: string;params: CaseAddFileParams;data?: Blob}
+
+    /**
+ * The body is the file itself: PNG, JPEG, WebP, MP4 or WebM, whatever its name says.
+ * @summary Add a picture or a video to a case
+ */
+export const useCaseAddFile = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseAddFileHook>>>, TError,CaseAddFileMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useCaseAddFileHook>>>,
+        TError,
+        CaseAddFileMutationVariables,
+        TContext
+      > => {
+      return useMutation(useCaseAddFileMutationOptions(options), queryClient);
+    }
+
+export type caseFileTicketResponse200 = {
+  data: Ticket
+  status: 200
+}
+
+export type caseFileTicketResponseSuccess = (caseFileTicketResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseFileTicketResponse = (caseFileTicketResponseSuccess)
+
+export const getCaseFileTicketUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/files/view-ticket`
+}
+
+/**
+ * It opens each of them at `/api/v1/case-files/{id}`, for an hour.
+ * @summary Get a ticket for a case's files
+ */
+export const useCaseFileTicketHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseFileTicketResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getCaseFileTicketUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getCaseFileTicketMutationKey = () => ['caseFileTicket'] as const;
+
+export const useCaseFileTicketMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseFileTicketHook>>>, TError,CaseFileTicketMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseFileTicketHook>>>, TError,CaseFileTicketMutationVariables, TContext> => {
+
+const mutationKey = getCaseFileTicketMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const caseFileTicket =  useCaseFileTicketHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useCaseFileTicketHook>>>, CaseFileTicketMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  caseFileTicket(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CaseFileTicketMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCaseFileTicketHook>>>>
+
+    export type CaseFileTicketMutationError = unknown
+    export type CaseFileTicketMutationVariables = {id: string}
+
+    /**
+ * It opens each of them at `/api/v1/case-files/{id}`, for an hour.
+ * @summary Get a ticket for a case's files
+ */
+export const useCaseFileTicket = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseFileTicketHook>>>, TError,CaseFileTicketMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useCaseFileTicketHook>>>,
+        TError,
+        CaseFileTicketMutationVariables,
+        TContext
+      > => {
+      return useMutation(useCaseFileTicketMutationOptions(options), queryClient);
+    }
+
 export type caseCommentResponse201 = {
   data: CaseCommentView
   status: 201
@@ -13445,7 +13647,7 @@ export const getCaseGetUrl = (id: string,) => {
 }
 
 /**
- * @summary Get a case with its reports, chat and comments
+ * @summary Get a case with its reports, chat, comments and files
  */
 export const useCaseGetHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseGetResponse> => {
 
@@ -13497,7 +13699,7 @@ export type CaseGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeo
 export type CaseGetQueryError = unknown
 
 
-/** @summary Get a case with its reports, chat and comments */
+/** @summary Get a case with its reports, chat, comments and files */
 export function useCaseGet<TData = Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError = unknown>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -13508,7 +13710,7 @@ export function useCaseGet<TData = Awaited<ReturnType<ReturnType<typeof useCaseG
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError> }
-/** @summary Get a case with its reports, chat and comments */
+/** @summary Get a case with its reports, chat, comments and files */
 export function useCaseGet<TData = Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -13519,12 +13721,12 @@ export function useCaseGet<TData = Awaited<ReturnType<ReturnType<typeof useCaseG
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError> }
-/** @summary Get a case with its reports, chat and comments */
+/** @summary Get a case with its reports, chat, comments and files */
 export function useCaseGet<TData = Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError> }
-/** @summary Get a case with its reports, chat and comments */
+/** @summary Get a case with its reports, chat, comments and files */
 export function useCaseGet<TData = Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError = unknown>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
@@ -13564,7 +13766,7 @@ export const getCaseDeleteUrl = (id: string,) => {
 }
 
 /**
- * Its reports, chat and comments go with it; what the player got for it stays.
+ * Its reports, chat, comments and files go with it; what the player got for it stays.
  * @summary Delete a case
  */
 export const useCaseDeleteHook = (): (id: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseDeleteResponse> => {
@@ -13622,7 +13824,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CaseDeleteMutationVariables = {id: string}
 
     /**
- * Its reports, chat and comments go with it; what the player got for it stays.
+ * Its reports, chat, comments and files go with it; what the player got for it stays.
  * @summary Delete a case
  */
 export const useCaseDelete = <TError = unknown,
@@ -13780,23 +13982,30 @@ export type caseCountsResponseSuccess = (caseCountsResponse200) & {
 
 export type caseCountsResponse = (caseCountsResponseSuccess)
 
-export const getCaseCountsUrl = () => {
+export const getCaseCountsUrl = (params?: CaseCountsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/v1/cases/counts`
+  return stringifiedParams.length > 0 ? `/api/v1/cases/counts?${stringifiedParams}` : `/api/v1/cases/counts`
 }
 
 /**
  * @summary Count the cases that wait
  */
-export const useCaseCountsHook = (): ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseCountsResponse> => {
+export const useCaseCountsHook = (): (params?: CaseCountsParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseCountsResponse> => {
 
       const customFetcher = useApiRequest();
-      return ( options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+      return (params?: CaseCountsParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
 
-        return customFetcher(getCaseCountsUrl(),
+        return customFetcher(getCaseCountsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -13811,24 +14020,24 @@ export const useCaseCountsHook = (): ( options?: Parameters<ReturnType<typeof us
 
 
 
-export const getCaseCountsQueryKey = () => {
+export const getCaseCountsQueryKey = (params?: CaseCountsParams,) => {
     const queryKey = [
-    `/api/v1/cases/counts`
+    `/api/v1/cases/counts`, ...(params ? [params] : [])
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, unknown>;
     }
 
 
-export const useCaseCountsQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+export const useCaseCountsQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError = unknown>(params?: CaseCountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getCaseCountsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getCaseCountsQueryKey(params);
 
   const caseCounts =  useCaseCountsHook();
 
-    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>> = ({ signal }) => caseCounts({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>> = ({ signal }) => caseCounts(params, { signal, ...requestOptions });
 
 
 
@@ -13843,7 +14052,7 @@ export type CaseCountsQueryError = unknown
 
 /** @summary Count the cases that wait */
 export function useCaseCounts<TData = Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError = unknown>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>> & Pick<
+ params: undefined |  CaseCountsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>,
           TError,
@@ -13854,7 +14063,7 @@ export function useCaseCounts<TData = Awaited<ReturnType<ReturnType<typeof useCa
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError> }
 /** @summary Count the cases that wait */
 export function useCaseCounts<TData = Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>> & Pick<
+ params?: CaseCountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>,
           TError,
@@ -13865,18 +14074,166 @@ export function useCaseCounts<TData = Awaited<ReturnType<ReturnType<typeof useCa
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError> }
 /** @summary Count the cases that wait */
 export function useCaseCounts<TData = Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ params?: CaseCountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError> }
 /** @summary Count the cases that wait */
 export function useCaseCounts<TData = Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ params?: CaseCountsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError> } {
 
-  const queryOptions = useCaseCountsQueryOptions(options)
+  const queryOptions = useCaseCountsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseCountsHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type caseFileGetResponse200 = {
+  data: Blob
+  status: 200
+}
+
+export type caseFileGetResponseSuccess = (caseFileGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type caseFileGetResponse = (caseFileGetResponseSuccess)
+
+export const getCaseFileGetUrl = (id: string,
+    params: CaseFileGetParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/case-files/${id}?${stringifiedParams}` : `/api/v1/case-files/${id}`
+}
+
+/**
+ * The answer is the picture or the video itself, or the part a `Range` header asks for.
+ * @summary Look at a file of a case with a ticket
+ */
+export const useCaseFileGetHook = (): (id: string,
+    params: CaseFileGetParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseFileGetResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string,
+    params: CaseFileGetParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getCaseFileGetUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getCaseFileGetQueryKey = (id: string,
+    params?: CaseFileGetParams,) => {
+    const queryKey = [
+    `/api/v1/case-files/${id}`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, unknown>;
+    }
+
+
+export const useCaseFileGetQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError = unknown>(id: string,
+    params: CaseFileGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCaseFileGetQueryKey(id,params);
+
+  const caseFileGet =  useCaseFileGetHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>> = ({ signal }) => caseFileGet(id,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError> }
+}
+
+export type CaseFileGetQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>>
+export type CaseFileGetQueryError = unknown
+
+
+/**
+ * The answer is the picture or the video itself, or the part a `Range` header asks for.
+ * @summary Look at a file of a case with a ticket
+ */
+export function useCaseFileGet<TData = Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError = unknown>(
+ id: string,
+    params: CaseFileGetParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError> }
+/**
+ * The answer is the picture or the video itself, or the part a `Range` header asks for.
+ * @summary Look at a file of a case with a ticket
+ */
+export function useCaseFileGet<TData = Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError = unknown>(
+ id: string,
+    params: CaseFileGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError> }
+/**
+ * The answer is the picture or the video itself, or the part a `Range` header asks for.
+ * @summary Look at a file of a case with a ticket
+ */
+export function useCaseFileGet<TData = Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError = unknown>(
+ id: string,
+    params: CaseFileGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError> }
+/**
+ * The answer is the picture or the video itself, or the part a `Range` header asks for.
+ * @summary Look at a file of a case with a ticket
+ */
+export function useCaseFileGet<TData = Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError = unknown>(
+ id: string,
+    params: CaseFileGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError> } {
+
+  const queryOptions = useCaseFileGetQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useCaseFileGetHook>>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -14348,6 +14705,98 @@ export const useTemplateDelete = <TError = unknown,
         TContext
       > => {
       return useMutation(useTemplateDeleteMutationOptions(options), queryClient);
+    }
+
+export type caseDeleteFileResponse204 = {
+  data: void
+  status: 204
+}
+
+export type caseDeleteFileResponseSuccess = (caseDeleteFileResponse204) & {
+  headers: Headers;
+};
+;
+
+export type caseDeleteFileResponse = (caseDeleteFileResponseSuccess)
+
+export const getCaseDeleteFileUrl = (id: string,
+    file: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/files/${file}`
+}
+
+/**
+ * @summary Delete a file of a case
+ */
+export const useCaseDeleteFileHook = (): (id: string,
+    file: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<caseDeleteFileResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (id: string,
+    file: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getCaseDeleteFileUrl(id,file),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getCaseDeleteFileMutationKey = () => ['caseDeleteFile'] as const;
+
+export const useCaseDeleteFileMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseDeleteFileHook>>>, TError,CaseDeleteFileMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+): UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseDeleteFileHook>>>, TError,CaseDeleteFileMutationVariables, TContext> => {
+
+const mutationKey = getCaseDeleteFileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      const caseDeleteFile =  useCaseDeleteFileHook()
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<ReturnType<typeof useCaseDeleteFileHook>>>, CaseDeleteFileMutationVariables> = (props) => {
+          const {id,file} = props ?? {};
+
+          return  caseDeleteFile(id,file,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CaseDeleteFileMutationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useCaseDeleteFileHook>>>>
+
+    export type CaseDeleteFileMutationError = unknown
+    export type CaseDeleteFileMutationVariables = {id: string;file: string}
+
+    /** @summary Delete a file of a case */
+export const useCaseDeleteFile = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseDeleteFileHook>>>, TError,CaseDeleteFileMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<ReturnType<typeof useCaseDeleteFileHook>>>,
+        TError,
+        CaseDeleteFileMutationVariables,
+        TContext
+      > => {
+      return useMutation(useCaseDeleteFileMutationOptions(options), queryClient);
     }
 
 export type caseDeleteCommentResponse204 = {

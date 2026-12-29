@@ -27,6 +27,7 @@ class PersistenceAutoConfiguration
     JdbcPunishmentStore::class,
     JdbcPlayerNoteStore::class,
     JdbcCaseStore::class,
+    JdbcCaseFileStore::class,
     JdbcJobStore::class,
     JdbcAuditLogStore::class,
     JdbcPseudonymStore::class,

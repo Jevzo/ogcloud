@@ -300,4 +300,9 @@ class ValkeyOneTimeStore(
         kind: OneTimeKind,
         id: String,
     ): String? = valkey.sync().getdel(ValkeyKeys.oneTime(kind, id))?.utf8()
+
+    override fun read(
+        kind: OneTimeKind,
+        id: String,
+    ): String? = valkey.sync().get(ValkeyKeys.oneTime(kind, id))?.utf8()
 }

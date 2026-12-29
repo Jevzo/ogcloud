@@ -10,7 +10,7 @@ data class StoredObject(
     val lastModified: Instant,
 )
 
-/** Templates and runtime bundles in S3-compatible storage (D-0010); the storage module implements it. */
+/** Templates, runtime bundles and files on cases in S3-compatible storage (D-0010); the storage module implements it. */
 interface ObjectStore {
     /** Streams [content] of unknown length into [key]; large inputs are uploaded in parts. */
     fun upload(
@@ -18,9 +18,11 @@ interface ObjectStore {
         content: InputStream,
     )
 
+    /** Only the bytes in [range] when it is given, both ends included. */
     fun download(
         key: String,
         target: OutputStream,
+        range: LongRange? = null,
     )
 
     fun head(key: String): StoredObject?

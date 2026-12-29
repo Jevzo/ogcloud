@@ -9,6 +9,7 @@ import io.ogwars.cloud.domain.job.Job
 import io.ogwars.cloud.domain.moderation.Case
 import io.ogwars.cloud.domain.moderation.CaseClosing
 import io.ogwars.cloud.domain.moderation.CaseComment
+import io.ogwars.cloud.domain.moderation.CaseFile
 import io.ogwars.cloud.domain.moderation.CaseFilter
 import io.ogwars.cloud.domain.moderation.CaseHolder
 import io.ogwars.cloud.domain.moderation.CaseOutcome
@@ -388,6 +389,30 @@ interface PlayerNoteStore {
         playerUuid: UUID,
         id: UUID,
     ): Boolean
+}
+
+/** Which pictures and videos the cases have; [CaseFile.objectKey] is where they are. */
+interface CaseFileStore {
+    /**
+     * Throws [NoSuchElementException] without such a case, and [ConflictException] for one that has [most] already.
+     */
+    fun add(
+        file: CaseFile,
+        most: Int,
+    )
+
+    fun find(id: UUID): CaseFile?
+
+    /** The first one first. */
+    fun list(caseId: UUID): List<CaseFile>
+
+    /** Those on every case about somebody. */
+    fun about(playerUuid: UUID): List<CaseFile>
+
+    /** Which of these there are. */
+    fun known(ids: Collection<UUID>): Set<UUID>
+
+    fun delete(id: UUID): Boolean
 }
 
 /** They go with the player's record when that is erased, as do the lines they wrote in other cases (D-0365). */

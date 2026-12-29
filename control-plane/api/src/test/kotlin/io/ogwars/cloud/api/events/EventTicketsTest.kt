@@ -59,5 +59,10 @@ class EventTicketsTest {
             kind: OneTimeKind,
             id: String,
         ): String? = values.remove(kind to id)
+
+        override fun read(
+            kind: OneTimeKind,
+            id: String,
+        ): String? = values[kind to id]
     }
 }

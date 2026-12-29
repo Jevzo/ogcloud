@@ -12,6 +12,7 @@ import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.moderation.Case
 import io.ogwars.cloud.domain.moderation.CaseComment
+import io.ogwars.cloud.domain.moderation.CaseFile
 import io.ogwars.cloud.domain.moderation.CaseFilter
 import io.ogwars.cloud.domain.moderation.CaseHolder
 import io.ogwars.cloud.domain.moderation.CaseOutcome
@@ -123,6 +124,9 @@ data class CaseDetailsView(
     val chatPending: Boolean,
     /** What moderators wrote for each other. */
     val comments: List<CaseCommentView>,
+    /** Pictures and videos they added. */
+    val files: List<CaseFileView>,
+    val fileLimits: CaseFileLimits,
 )
 
 fun CaseReport.toView() = CaseReportView(id, reporterUuid, reporterName, reason, reportedAt)
@@ -170,6 +174,7 @@ class CaseController(
     private val store: CaseStore,
     private val workers: CaseWorkers,
     private val joins: CaseJoins,
+    private val files: CaseFiles,
     private val announcements: Announcements,
     private val actors: CurrentActor,
     private val notes: AuditNotes,
@@ -208,9 +213,15 @@ class CaseController(
     @Operation(summary = "Count the cases that wait")
     @Requires(ApiPermission.MODERATION_READ)
     @GetMapping("/counts")
-    fun counts() = CaseCounts(cases.count(caller().holder, CaseFilter(states = setOf(CaseState.OPEN))))
+    fun counts(
+        @Parameter(description = "`true` when nobody looks at the answer: the caller then does not count as around")
+        @RequestParam(defaultValue = "false") background: Boolean,
+    ): CaseCounts {
+        val viewer = workers.caller(actors.current(), looking = !background).holder
+        return CaseCounts(cases.count(viewer, CaseFilter(states = setOf(CaseState.OPEN))))
+    }
 
-    @Operation(summary = "Get a case with its reports, chat and comments")
+    @Operation(summary = "Get a case with its reports, chat, comments and files")
     @Requires(ApiPermission.MODERATION_READ)
     @GetMapping("/{id}")
     fun get(
@@ -225,6 +236,8 @@ class CaseController(
             store.chat(id).map(ChatLine::toView),
             chatPending = reports.any { !it.chatAdded },
             store.comments(id).map(CaseComment::toView),
+            files.list(id).map(CaseFile::toView),
+            files.limits.run { CaseFileLimits(maxSize.toBytes(), maxPerCase) },
         )
     }
 
@@ -340,14 +353,14 @@ class CaseController(
 
     @Operation(
         summary = "Delete a case",
-        description = "Its reports, chat and comments go with it; what the player got for it stays.",
+        description = "Its reports, chat, comments and files go with it; what the player got for it stays.",
     )
     @Requires(ApiPermission.MODERATION_CONFIGURE)
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun delete(
         @PathVariable id: UUID,
-    ) = cases.delete(caller(), id)
+    ) = files.deleteCase(caller(), id)
 
     private fun caller() = workers.caller(actors.current())
 }

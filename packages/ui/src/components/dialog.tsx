@@ -6,6 +6,12 @@ import { useReturnFocus } from "../lib/return-focus.ts";
 import { Button } from "./button.tsx";
 import { Input } from "./input.tsx";
 
+const WIDTHS = {
+  regular: "w-dialog",
+  wide: "w-dialog-wide",
+  picture: "w-dialog-picture",
+} as const;
+
 interface DialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -14,8 +20,8 @@ interface DialogProps {
   children?: ReactNode;
   /** The actions, right-aligned with the primary one last (D-0210). */
   footer: ReactNode;
-  /** For one that holds a list to pick from. */
-  wide?: boolean;
+  /** Wide for one that holds a list to pick from, wider still for one that shows a picture. */
+  size?: keyof typeof WIDTHS;
   /** False keeps Escape and clicks outside from closing it, e.g. while it shows something only once. */
   dismissible?: boolean;
   /** Makes the dialog a form, which the footer's submit button and Enter in a field send. */
@@ -32,7 +38,7 @@ export function Dialog({
   description,
   children,
   footer,
-  wide = false,
+  size = "regular",
   dismissible = true,
   onSubmit,
 }: DialogProps) {
@@ -65,7 +71,7 @@ export function Dialog({
             : { onEscapeKeyDown: stay, onInteractOutside: stay })}
           className={cn(
             "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-(--spacing(8)))] max-w-[calc(100vw-(--spacing(8)))] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-popover border border-border bg-floating p-5 shadow-overlay outline-none data-[state=closed]:animate-dialog-out data-[state=open]:animate-dialog-in",
-            wide ? "w-dialog-wide" : "w-dialog",
+            WIDTHS[size],
           )}
         >
           <Primitive.Title className="text-title">{title}</Primitive.Title>

@@ -52,7 +52,7 @@
 	# (D-0235), and the modpack picker reads Modrinth's API (D-0268).
 	handle {
 		header Cache-Control no-store
-		header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'nonce-{http.request.uuid}'; img-src 'self' data: https://mc-heads.net; font-src 'self'; connect-src 'self' https://api.modrinth.com; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'nonce-{http.request.uuid}'; img-src 'self' data: https://mc-heads.net; media-src 'self'; font-src 'self'; connect-src 'self' https://api.modrinth.com; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 		rewrite * /index.html
 		templates
 		file_server

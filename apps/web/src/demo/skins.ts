@@ -58,7 +58,7 @@ function pixels(look: Look): { colour: string; x: number; y: number }[] {
   );
 }
 
-const asImage = (viewBox: string, shapes: string) =>
+export const asImage = (viewBox: string, shapes: string) =>
   `data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" shape-rendering="crispEdges">${shapes}</svg>`,
   )}`;

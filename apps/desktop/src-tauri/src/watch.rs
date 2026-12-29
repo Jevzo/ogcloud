@@ -65,6 +65,8 @@ pub enum News {
     Alert(AlertEvent),
     /// With what the job said last.
     JobFailed(String),
+    /// How many cases wait for a moderator, for somebody who may know.
+    Cases(i32),
 }
 
 /// How often a watcher looks and tries again.
@@ -144,6 +146,8 @@ async fn visit(
     // The stream first, so nothing falls between it and the overview.
     let mut events = api.events().await?;
     let mut look = Instant::now();
+    // None while no case has changed since they were counted.
+    let mut count = Some(look);
     loop {
         tokio::select! {
             event = events.next() => match event {
@@ -155,11 +159,28 @@ async fn visit(
                     look = look.min(Instant::now() + pace.gather);
                     tell(News::Alert(alert));
                 }
+                Some(Event::Case) => {
+                    count = count.or_else(|| Some(Instant::now() + pace.gather));
+                }
             },
             () = sleep_until(look) => {
                 let summary = api.overview().await?.map(Summary::from);
                 tell(News::Standing(Standing::Online(summary)));
                 look = Instant::now() + pace.refresh;
+            }
+            () = sleep_until(count.unwrap_or(look)), if count.is_some() => {
+                count = match api.waiting_cases().await {
+                    Ok(waiting) => {
+                        waiting.map(News::Cases).into_iter().for_each(tell);
+                        None
+                    }
+                    // Whether the network is there is for the overview to say.
+                    Err(error @ (AuthError::Unreachable { .. } | AuthError::Failed { .. })) => {
+                        log::info!("the cases of {} are not known: {error}", api.origin());
+                        Some(Instant::now() + pace.refresh)
+                    }
+                    Err(error) => return Err(error),
+                };
             }
             _ = logins.changed() => return Ok(()),
         }

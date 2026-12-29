@@ -194,6 +194,18 @@ for (const theme of THEMES) {
     await page.screenshot({ path: `${OUT}case-assign-${theme}.png` });
   });
 
+  test(`files of a case, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, `/cases/${cases[1]?.case.id}`, theme);
+    const picture = page.getByRole("button", { name: /14\.03\.10/ });
+    await picture.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}case-files-${theme}.png` });
+    await picture.click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}case-file-${theme}.png` });
+  });
+
   test(`closing a case, ${theme}`, async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await open(page, `/cases/${cases[1]?.case.id}`, theme);

@@ -34,6 +34,8 @@ enum class OneTimeKind(
     SSE_TICKET("sse-ticket"),
     /** Lets the browser download a template by itself, without the headers of an API call (D-0331). */
     TEMPLATE_DOWNLOAD("template-download"),
+    /** Lets the browser show a case's pictures and videos, which it asks for in pieces, for an hour (D-0363). */
+    CASE_FILES("case-files"),
     /** A code shown in game that links a web user to a Minecraft account (D-0106). */
     LINK_CODE("link-code"),
 }

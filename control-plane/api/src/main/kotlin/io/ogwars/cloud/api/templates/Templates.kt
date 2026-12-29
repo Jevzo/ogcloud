@@ -1,6 +1,7 @@
 package io.ogwars.cloud.api.templates
 
 import io.ogwars.cloud.api.events.Announcements
+import io.ogwars.cloud.api.web.Uploads
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.group.Group
@@ -26,6 +27,7 @@ class Templates(
     private val templates: TemplateVersionStore,
     private val objects: ObjectStore,
     private val uploads: Uploads,
+    private val properties: TemplateProperties,
     private val announcements: Announcements,
     private val ids: IdGenerator,
     private val clock: Clock,
@@ -46,7 +48,7 @@ class Templates(
         val group = group(groupId)
         val id = ids.next()
         val key = TemplateKeys.of(groupId, id)
-        val stored = uploads.store(key, UploadType.TEMPLATE, body, declaredLength)
+        val stored = uploads.store(key, UploadType.TEMPLATE, body, declaredLength, properties)
         val version =
             TemplateVersion(
                 id,

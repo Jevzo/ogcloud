@@ -1394,6 +1394,37 @@ export const CaseJoinResponse = zod.void()
 
 
 /**
+ * The body is the file itself: PNG, JPEG, WebP, MP4 or WebM, whatever its name says.
+ * @summary Add a picture or a video to a case
+ */
+export const CaseAddFileParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const caseAddFileQueryNameMin = 1;
+export const caseAddFileQueryNameMax = 200;
+
+
+
+export const CaseAddFileQueryParams = zod.object({
+  "name": zod.string().min(caseAddFileQueryNameMin).max(caseAddFileQueryNameMax)
+})
+
+export const CaseAddFileResponse = zod.void()
+
+
+/**
+ * It opens each of them at `/api/v1/case-files/{id}`, for an hour.
+ * @summary Get a ticket for a case's files
+ */
+export const CaseFileTicketParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CaseFileTicketResponse = zod.unknown()
+
+
+/**
  * Only the team reads it.
  * @summary Write a comment on a case
  */
@@ -1733,7 +1764,7 @@ export const CaseListResponse = zod.unknown()
 
 
 /**
- * @summary Get a case with its reports, chat and comments
+ * @summary Get a case with its reports, chat, comments and files
  */
 export const CaseGetParams = zod.object({
   "id": zod.uuid()
@@ -1743,7 +1774,7 @@ export const CaseGetResponse = zod.unknown()
 
 
 /**
- * Its reports, chat and comments go with it; what the player got for it stays.
+ * Its reports, chat, comments and files go with it; what the player got for it stays.
  * @summary Delete a case
  */
 export const CaseDeleteParams = zod.object({
@@ -1767,7 +1798,28 @@ export const CaseAssigneesResponse = zod.unknown()
 /**
  * @summary Count the cases that wait
  */
+export const caseCountsQueryBackgroundDefault = false;
+
+export const CaseCountsQueryParams = zod.object({
+  "background": zod.boolean().default(caseCountsQueryBackgroundDefault).describe('`true` when nobody looks at the answer: the caller then does not count as around')
+})
+
 export const CaseCountsResponse = zod.unknown()
+
+
+/**
+ * The answer is the picture or the video itself, or the part a `Range` header asks for.
+ * @summary Look at a file of a case with a ticket
+ */
+export const CaseFileGetParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CaseFileGetQueryParams = zod.object({
+  "ticket": zod.string()
+})
+
+export const CaseFileGetResponse = zod.unknown()
 
 
 /**
@@ -1823,6 +1875,17 @@ export const TemplateDeleteParams = zod.object({
 })
 
 export const TemplateDeleteResponse = zod.void()
+
+
+/**
+ * @summary Delete a file of a case
+ */
+export const CaseDeleteFileParams = zod.object({
+  "id": zod.uuid(),
+  "file": zod.uuid()
+})
+
+export const CaseDeleteFileResponse = zod.void()
 
 
 /**

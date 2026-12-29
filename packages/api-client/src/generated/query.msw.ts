@@ -26,6 +26,7 @@ import type {
   CaseCounts,
   CaseDetailsView,
   CaseEvent,
+  CaseFileView,
   CaseView,
   ChangePasswordRequest,
   CloseCaseRequest,
@@ -324,6 +325,10 @@ export const getCaseReleaseResponseModeratorViewMock = (overrideResponse: Partia
 
 export const getCaseReleaseResponseMock = (overrideResponse: Partial<Extract<CaseView, object>> = {}): CaseView => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.string.alpha({length: {min: 10, max: 20}}), state: faker.helpers.arrayElement(['OPEN','TAKEN','CLOSED'] as const), reports: faker.number.int(), reasons: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), openedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', holder: faker.helpers.arrayElement([{...getCaseReleaseResponseModeratorViewMock()},null,]), mine: faker.datatype.boolean(), takenAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedBy: faker.helpers.arrayElement([{...getCaseReleaseResponseModeratorViewMock()},null,]), outcome: faker.helpers.arrayElement([faker.helpers.arrayElement(['PUNISHED','HANDLED','NOTHING_FOUND'] as const), null]), ...overrideResponse})
 
+export const getCaseAddFileResponseMock = (overrideResponse: Partial<Extract<CaseFileView, object>> = {}): CaseFileView => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), type: faker.helpers.arrayElement(['PNG','JPEG','WEBP','MP4','WEBM'] as const), sizeBytes: faker.number.int(), addedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, addedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
+
+export const getCaseFileTicketResponseMock = (overrideResponse: Partial<Extract<Ticket, object>> = {}): Ticket => ({ticket: faker.string.alpha({length: {min: 10, max: 20}}), expiresAt: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
+
 export const getCaseCommentResponseMock = (overrideResponse: Partial<Extract<CaseCommentView, object>> = {}): CaseCommentView => ({id: faker.string.uuid(), text: faker.string.alpha({length: {min: 10, max: 20}}), writtenBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, writtenAt: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
 
 export const getCaseCloseResponseModeratorViewMock = (overrideResponse: Partial<ModeratorView> = {}): ModeratorView => ({...{actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
@@ -438,11 +443,13 @@ export const getCaseListResponseMock = (overrideResponse: Partial<Extract<PageCa
 
 export const getCaseGetResponseModeratorViewMock = (overrideResponse: Partial<ModeratorView> = {}): ModeratorView => ({...{actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
 
-export const getCaseGetResponseMock = (overrideResponse: Partial<Extract<CaseDetailsView, object>> = {}): CaseDetailsView => ({case: {id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.string.alpha({length: {min: 10, max: 20}}), state: faker.helpers.arrayElement(['OPEN','TAKEN','CLOSED'] as const), reports: faker.number.int(), reasons: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), openedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', holder: faker.helpers.arrayElement([{...getCaseGetResponseModeratorViewMock()},null,]), mine: faker.datatype.boolean(), takenAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedBy: faker.helpers.arrayElement([{...getCaseGetResponseModeratorViewMock()},null,]), outcome: faker.helpers.arrayElement([faker.helpers.arrayElement(['PUNISHED','HANDLED','NOTHING_FOUND'] as const), null])}, reports: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), reporterUuid: faker.helpers.arrayElement([faker.string.uuid(), null]), reporterName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), reason: faker.string.alpha({length: {min: 10, max: 20}}), reportedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), chat: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), serverName: faker.string.alpha({length: {min: 10, max: 20}}), playerUuid: faker.string.uuid(), playerName: faker.string.alpha({length: {min: 10, max: 20}}), recipientName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), text: faker.string.alpha({length: {min: 10, max: 20}}), saidAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), chatPending: faker.datatype.boolean(), comments: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), text: faker.string.alpha({length: {min: 10, max: 20}}), writtenBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, writtenAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), ...overrideResponse})
+export const getCaseGetResponseMock = (overrideResponse: Partial<Extract<CaseDetailsView, object>> = {}): CaseDetailsView => ({case: {id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.string.alpha({length: {min: 10, max: 20}}), state: faker.helpers.arrayElement(['OPEN','TAKEN','CLOSED'] as const), reports: faker.number.int(), reasons: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), openedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', holder: faker.helpers.arrayElement([{...getCaseGetResponseModeratorViewMock()},null,]), mine: faker.datatype.boolean(), takenAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), closedBy: faker.helpers.arrayElement([{...getCaseGetResponseModeratorViewMock()},null,]), outcome: faker.helpers.arrayElement([faker.helpers.arrayElement(['PUNISHED','HANDLED','NOTHING_FOUND'] as const), null])}, reports: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), reporterUuid: faker.helpers.arrayElement([faker.string.uuid(), null]), reporterName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), reason: faker.string.alpha({length: {min: 10, max: 20}}), reportedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), chat: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), serverName: faker.string.alpha({length: {min: 10, max: 20}}), playerUuid: faker.string.uuid(), playerName: faker.string.alpha({length: {min: 10, max: 20}}), recipientName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), text: faker.string.alpha({length: {min: 10, max: 20}}), saidAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), chatPending: faker.datatype.boolean(), comments: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), text: faker.string.alpha({length: {min: 10, max: 20}}), writtenBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, writtenAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), files: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), type: faker.helpers.arrayElement(['PNG','JPEG','WEBP','MP4','WEBM'] as const), sizeBytes: faker.number.int(), addedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, addedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), fileLimits: {maxSizeBytes: faker.number.int(), maxFiles: faker.number.int()}, ...overrideResponse})
 
 export const getCaseAssigneesResponseMock = (overrideResponse?: AssigneeView[]): AssigneeView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({who: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, around: faker.datatype.boolean()})))
 
 export const getCaseCountsResponseMock = (overrideResponse: Partial<Extract<CaseCounts, object>> = {}): CaseCounts => ({open: faker.number.int(), ...overrideResponse})
+
+export const getCaseFileGetResponseMock = (): Blob => (new Blob([new Uint8Array(faker.number.int({ min: 1, max: 64 }))]))
 
 
 export const getUserGetMockHandler = (overrideResponse?: UserView | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<UserView> | UserView), options?: RequestHandlerOptions) => {
@@ -1499,6 +1506,30 @@ export const getCaseJoinMockHandler = (overrideResponse?: void | ((info: Paramet
   }, options)
 }
 
+export const getCaseAddFileMockHandler = (overrideResponse?: CaseFileView | ((info: Parameters<HttpResponseResolver<{ id: string }, Blob>>[0]) => Promise<CaseFileView> | CaseFileView), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, Blob>('*/api/v1/cases/:id/files', async (info: Parameters<HttpResponseResolver<{ id: string }, Blob>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCaseAddFileResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getCaseFileTicketMockHandler = (overrideResponse?: Ticket | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<Ticket> | Ticket), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/api/v1/cases/:id/files/view-ticket', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCaseFileTicketResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getCaseCommentMockHandler = (overrideResponse?: CaseCommentView | ((info: Parameters<HttpResponseResolver<{ id: string }, CreateCaseCommentRequest>>[0]) => Promise<CaseCommentView> | CaseCommentView), options?: RequestHandlerOptions) => {
   return http.post<{ id: string }, CreateCaseCommentRequest>('*/api/v1/cases/:id/comments', async (info: Parameters<HttpResponseResolver<{ id: string }, CreateCaseCommentRequest>>[0]) => {
 
@@ -1920,6 +1951,19 @@ export const getCaseCountsMockHandler = (overrideResponse?: CaseCounts | ((info:
   }, options)
 }
 
+export const getCaseFileGetMockHandler = (overrideResponse?: Blob | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<Blob> | Blob), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/v1/case-files/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+  const binaryBody = overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCaseFileGetResponseMock();
+    return new HttpResponse(binaryBody,
+      { status: 200,
+        headers: { 'Content-Type': 'application/octet-stream' }
+      })
+  }, options)
+}
+
 export const getUserUnlinkMinecraftMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
   return http.delete<{ id: string }>('*/api/v1/users/:id/minecraft-link', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
@@ -1962,6 +2006,16 @@ export const getMeRevokeLoginMockHandler = (overrideResponse?: void | ((info: Pa
 
 export const getTemplateDeleteMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ groupId: string; versionId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
   return http.delete<{ groupId: string; versionId: string }>('*/api/v1/groups/:groupId/templates/:versionId', async (info: Parameters<HttpResponseResolver<{ groupId: string; versionId: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getCaseDeleteFileMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string; file: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ id: string; file: string }>('*/api/v1/cases/:id/files/:file', async (info: Parameters<HttpResponseResolver<{ id: string; file: string }>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
@@ -2072,6 +2126,8 @@ export const getOgCloudAPIMock = () => [
   getCaseTakeMockHandler(),
   getCaseReleaseMockHandler(),
   getCaseJoinMockHandler(),
+  getCaseAddFileMockHandler(),
+  getCaseFileTicketMockHandler(),
   getCaseCommentMockHandler(),
   getCaseCloseMockHandler(),
   getCaseAssignMockHandler(),
@@ -2107,10 +2163,12 @@ export const getOgCloudAPIMock = () => [
   getCaseDeleteMockHandler(),
   getCaseAssigneesMockHandler(),
   getCaseCountsMockHandler(),
+  getCaseFileGetMockHandler(),
   getUserUnlinkMinecraftMockHandler(),
   getUserRevokeLoginsMockHandler(),
   getNoteDeleteMockHandler(),
   getMeRevokeLoginMockHandler(),
   getTemplateDeleteMockHandler(),
+  getCaseDeleteFileMockHandler(),
   getCaseDeleteCommentMockHandler()
 ]

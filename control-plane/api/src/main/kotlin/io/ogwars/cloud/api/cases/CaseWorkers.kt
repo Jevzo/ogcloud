@@ -36,10 +36,13 @@ class CaseWorkers(
     private val sessions: SessionStore,
     private val ranks: PermissionGroupStore,
 ) {
-    /** Whoever asks. Dashboards do so all the time, so it also notes that they are around. */
-    fun caller(actor: Actor): CaseWorker {
+    /** Whoever asks. Dashboards do so all the time, so it also notes that they are around, if somebody is [looking]. */
+    fun caller(
+        actor: Actor,
+        looking: Boolean = true,
+    ): CaseWorker {
         val holder = moderators.caller(actor).holder
-        if (actor.type == ActorType.USER && ApiPermission.MODERATION_WRITE.scope in callerPermissions()) {
+        if (looking && actor.type == ActorType.USER && ApiPermission.MODERATION_WRITE.scope in callerPermissions()) {
             listOfNotNull(UUID.fromString(actor.id), holder.player).forEach(presence::seen)
         }
         return CaseWorker(holder, overrules = ApiPermission.MODERATION_CONFIGURE.scope in callerPermissions())

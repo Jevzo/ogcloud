@@ -109,9 +109,12 @@ class BodyLimitFilter : OncePerRequestFilter() {
         private val UPLOADS: RequestMatcher =
             PathPatternRequestMatcher.withDefaults().let { paths ->
                 OrRequestMatcher(
-                    listOf("", "/imports", "/imports/server-pack").map {
-                        paths.matcher(HttpMethod.POST, "/api/v1/groups/{groupId}/templates$it")
-                    },
+                    listOf(
+                        "/groups/{groupId}/templates",
+                        "/groups/{groupId}/templates/imports",
+                        "/groups/{groupId}/templates/imports/server-pack",
+                        "/cases/{id}/files",
+                    ).map { paths.matcher(HttpMethod.POST, "/api/v1$it") },
                 )
             }
     }

@@ -269,6 +269,18 @@ export const placeholderCaseDetails: CaseDetailsView = {
     5,
   ),
   chatPending: false,
+  files: placeholderRows(
+    {
+      id: ID,
+      name: "Screenshot.png",
+      type: "PNG",
+      sizeBytes: 0,
+      addedBy: MODERATOR,
+      addedAt: AT,
+    },
+    2,
+  ),
+  fileLimits: { maxSizeBytes: 0, maxFiles: 1 },
   comments: [
     { id: ID, text: "Talked to them", writtenBy: MODERATOR, writtenAt: AT },
   ],

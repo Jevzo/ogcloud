@@ -51,8 +51,8 @@ Questions, ideas or trouble with an install? Come to the [Discord](https://disco
   everybody back.
 - Mutes, kicks and bans by templates that last longer each time, or for a reason and a length of your own, in game and in
   the dashboard.
-- Reports with `/report` become cases with the chat before them, which one moderator at a time works on, in game or in the
-  dashboard.
+- Reports with `/report` become cases with the chat before them, pictures and videos, which one moderator at a time works
+  on, in game or in the dashboard.
 - Maintenance for the whole network or a single group.
 
 **Running it**
@@ -158,7 +158,7 @@ server.getLiveChannels().subscribe("party", message -> handle(message.payload())
 - [x] Nether and end portals that take players to another group, and `/hub`
 
 **In progress**
-- [ ] Moderation: mutes, kicks and bans work, and so do reports that become cases and joining a reported player unseen; next are pictures and videos in cases, and a chat filter
+- [ ] Moderation: mutes, kicks and bans work, and so do reports that become cases, joining a reported player unseen, and pictures and videos in cases; next is a chat filter
 - [ ] Bedrock with a real device and Xbox sign-in
 
 **Coming next**
