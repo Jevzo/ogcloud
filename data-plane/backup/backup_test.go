@@ -29,19 +29,21 @@ import (
 func TestBackups(t *testing.T) {
 	endpoint := tests3.Start(t)
 	for name, test := range map[string]func(t *testing.T, data, target *Bucket){
-		"a copy waits until its cluster is restored":                      copyWaitsForTheRestore,
-		"an archive that cannot be copied keeps no other back":            failureKeepsNoOtherBack,
-		"templates are copied, pruned long after they went, and restored": templatesComeAndGo,
-		"parts stay as long as a version names them":                      partsStayWhileNamed,
-		"a version whose parts cannot be copied is not there":             noListWithoutItsParts,
-		"a background save replaced meanwhile is no failure":              replacedMeanwhile,
-		"a restore brings versions back with their parts":                 restoreBringsParts,
-		"a restore does not come again with every upgrade":                restoredOnce,
-		"a copy that lacks a part keeps no restore from its end":          restoresBesideBrokenCopy,
-		"a version that lost parts gets them back":                        lostPartsComeBack,
-		"a part taken away while its version is copied comes again":       partTakenMeanwhile,
-		"what cannot be copied or read keeps nothing from being pruned":   pruningGoesOn,
-		"a group's parts go once all it has is copied":                    partsGoOnceAllIsCopied,
+		"a copy waits until its cluster is restored":                       copyWaitsForTheRestore,
+		"an archive that cannot be copied keeps no other back":             failureKeepsNoOtherBack,
+		"templates are copied, pruned long after they went, and restored":  templatesComeAndGo,
+		"parts stay as long as a version names them":                       partsStayWhileNamed,
+		"a version whose parts cannot be copied is not there":              noListWithoutItsParts,
+		"a background save replaced meanwhile is no failure":               replacedMeanwhile,
+		"a restore brings versions back with their parts":                  restoreBringsParts,
+		"a restore does not come again with every upgrade":                 restoredOnce,
+		"a copy that lacks a part keeps no restore from its end":           restoresBesideBrokenCopy,
+		"a version that lost parts gets them back":                         lostPartsComeBack,
+		"a part taken away while its version is copied comes again":        partTakenMeanwhile,
+		"what cannot be copied or read keeps nothing from being pruned":    pruningGoesOn,
+		"a group's parts go once all it has is copied":                     partsGoOnceAllIsCopied,
+		"files on cases are copied, pruned long after they went, and back": filesComeAndGo,
+		"files outlive a bucket that lost everything":                      filesOutliveTheirBucket,
 	} {
 		t.Run(name, func(t *testing.T) {
 			data, target := buckets(t, endpoint)
@@ -65,8 +67,8 @@ func buckets(t *testing.T, endpoint string) (data, target *Bucket) {
 	return bucket(), bucket()
 }
 
-func templates(data, target *Bucket) Templates {
-	return Templates{Data: data, Target: target, Logger: slog.New(slog.DiscardHandler)}
+func cluster(data, target *Bucket) Cluster {
+	return Cluster{Data: data, Target: target, Logger: slog.New(slog.DiscardHandler)}
 }
 
 func copierOf(from, to *Bucket) copier {
@@ -94,13 +96,13 @@ func copyWaitsForTheRestore(t *testing.T, data, target *Bucket) {
 	soon, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
 	// Another cluster's restore, whose name only begins the same.
-	if _, err := templates(data, target).Restore(t.Context(), "ogcloud-22"); err != nil {
+	if _, err := cluster(data, target).Restore(t.Context(), "ogcloud-22"); err != nil {
 		t.Fatal(err)
 	}
 	if err := AwaitRestore(soon, target, "ogcloud-2", 10*time.Millisecond); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("before its restore: %v, want it to wait", err)
 	}
-	if _, err := templates(data, target).Restore(t.Context(), "ogcloud-2"); err != nil {
+	if _, err := cluster(data, target).Restore(t.Context(), "ogcloud-2"); err != nil {
 		t.Fatal(err)
 	}
 	if err := AwaitRestore(t.Context(), target, "ogcloud-2", time.Hour); err != nil {
@@ -133,7 +135,7 @@ func templatesComeAndGo(t *testing.T, data, target *Bucket) {
 	put(t, data, "runtime/velocity/ViaVersion.jar", []byte("not a template"))
 	now := time.Now()
 
-	result, err := templates(data, target).BackUp(ctx, now, 14*24*time.Hour)
+	result, err := cluster(data, target).BackUp(ctx, now, 14*24*time.Hour)
 	if err != nil || result.Copied != 2 {
 		t.Fatalf("first run: %+v, %v", result, err)
 	}
@@ -143,7 +145,7 @@ func templatesComeAndGo(t *testing.T, data, target *Bucket) {
 	if listed, _ := target.List(ctx, "runtime/"); len(listed) != 0 {
 		t.Errorf("non-template objects were copied: %v", listed)
 	}
-	if again, err := templates(data, target).BackUp(ctx, now, 14*24*time.Hour); err != nil || again.Copied != 0 {
+	if again, err := cluster(data, target).BackUp(ctx, now, 14*24*time.Hour); err != nil || again.Copied != 0 {
 		t.Errorf("a second run copied %+v, %v", again, err)
 	}
 
@@ -152,10 +154,10 @@ func templatesComeAndGo(t *testing.T, data, target *Bucket) {
 	}
 	// The copies are new here, but what counts is how long ago their source went (D-0186).
 	later := now.Add(30 * 24 * time.Hour)
-	if marked, err := templates(data, target).BackUp(ctx, later, 14*24*time.Hour); err != nil || marked.Marked != 1 || marked.Pruned != 0 {
+	if marked, err := cluster(data, target).BackUp(ctx, later, 14*24*time.Hour); err != nil || marked.Marked != 1 || marked.Pruned != 0 {
 		t.Errorf("the copy of a template deleted just now: %+v, %v; want it marked and kept", marked, err)
 	}
-	if pruned, err := templates(data, target).BackUp(ctx, later.Add(15*24*time.Hour), 14*24*time.Hour); err != nil || pruned.Pruned != 1 {
+	if pruned, err := cluster(data, target).BackUp(ctx, later.Add(15*24*time.Hour), 14*24*time.Hour); err != nil || pruned.Pruned != 1 {
 		t.Errorf("a copy whose source went over 14 days ago was kept: %+v, %v", pruned, err)
 	}
 	if marks, _ := target.List(ctx, markPrefix); len(marks) != 0 {
@@ -165,19 +167,19 @@ func templatesComeAndGo(t *testing.T, data, target *Bucket) {
 	if err := data.delete(ctx, []string{"templates/lobby/large.tar.gz"}); err != nil {
 		t.Fatal(err)
 	}
-	if lost, err := templates(data, target).BackUp(ctx, later.Add(60*24*time.Hour), 14*24*time.Hour); !errors.Is(err, ErrSourceLost) {
+	if lost, err := cluster(data, target).BackUp(ctx, later.Add(60*24*time.Hour), 14*24*time.Hour); !errors.Is(err, ErrSourceLost) {
 		t.Errorf("a data bucket without any copied archive: %+v, %v; want ErrSourceLost", lost, err)
 	}
 	replacement := []byte("a template that came in since the last run")
 	put(t, data, "templates/lobby/new.tar.gz", replacement)
-	replaced, err := templates(data, target).BackUp(ctx, later.Add(60*24*time.Hour), 14*24*time.Hour)
+	replaced, err := cluster(data, target).BackUp(ctx, later.Add(60*24*time.Hour), 14*24*time.Hour)
 	if !errors.Is(err, ErrSourceLost) || replaced != (Result{Copied: 1}) {
 		t.Errorf("a data bucket of new archives only: %+v, %v; want one copied and ErrSourceLost", replaced, err)
 	}
 	if !bytes.Equal(read(t, target, "templates/lobby/new.tar.gz"), replacement) {
 		t.Error("the new archive was not backed up")
 	}
-	restored, err := templates(data, target).Restore(ctx, "ogcloud-2")
+	restored, err := cluster(data, target).Restore(ctx, "ogcloud-2")
 	if err != nil || restored.Copied != 1 {
 		t.Fatalf("restore: %+v, %v", restored, err)
 	}
@@ -194,7 +196,7 @@ func partsStayWhileNamed(t *testing.T, data, target *Bucket) {
 	now := time.Now()
 	run := func(want Result) {
 		t.Helper()
-		if got, err := templates(data, target).BackUp(ctx, now, 14*24*time.Hour); err != nil || got != want {
+		if got, err := cluster(data, target).BackUp(ctx, now, 14*24*time.Hour); err != nil || got != want {
 			t.Fatalf("BackUp = %+v, %v; want %+v", got, err, want)
 		}
 	}
@@ -261,7 +263,7 @@ func noListWithoutItsParts(t *testing.T, data, target *Bucket) {
 	// An earlier run got this far.
 	storePart(t, target, "smp", "world")
 
-	if _, err := templates(data, target).BackUp(ctx, time.Now(), time.Hour); err == nil || !strings.Contains(err.Error(), lost) {
+	if _, err := cluster(data, target).BackUp(ctx, time.Now(), time.Hour); err == nil || !strings.Contains(err.Error(), lost) {
 		t.Errorf("error = %v, want it to name the part that is missing", err)
 	}
 	if _, err := target.read(ctx, key, 1<<20); !errors.Is(err, errNotStored) {
@@ -273,7 +275,7 @@ func noListWithoutItsParts(t *testing.T, data, target *Bucket) {
 	}
 
 	storePart(t, data, "smp", "players")
-	if result, err := templates(data, target).BackUp(ctx, time.Now(), time.Hour); err != nil || result.Copied != 1 {
+	if result, err := cluster(data, target).BackUp(ctx, time.Now(), time.Hour); err != nil || result.Copied != 1 {
 		t.Errorf("the next run: %+v, %v", result, err)
 	}
 }
@@ -290,7 +292,7 @@ func replacedMeanwhile(t *testing.T, data, target *Bucket) {
 func restoreBringsParts(t *testing.T, data, target *Bucket) {
 	ctx := t.Context()
 	key := save(t, data, "smp", 1, true, "world", "players")
-	if _, err := templates(data, target).BackUp(ctx, time.Now(), time.Hour); err != nil {
+	if _, err := cluster(data, target).BackUp(ctx, time.Now(), time.Hour); err != nil {
 		t.Fatal(err)
 	}
 	world := templateparts.Key("smp", templateparts.SumOf([]byte("world")))
@@ -299,7 +301,7 @@ func restoreBringsParts(t *testing.T, data, target *Bucket) {
 		t.Fatal(err)
 	}
 
-	if restored, err := templates(data, target).Restore(ctx, "ogcloud-2"); err != nil || restored.Copied != 1 {
+	if restored, err := cluster(data, target).Restore(ctx, "ogcloud-2"); err != nil || restored.Copied != 1 {
 		t.Fatalf("restore: %+v, %v", restored, err)
 	}
 	if !bytes.Equal(read(t, data, world), stored) {
@@ -315,7 +317,7 @@ func restoresBesideBrokenCopy(t *testing.T, data, target *Bucket) {
 	ctx := t.Context()
 	broken := save(t, data, "smp", 1, false, "world")
 	whole := save(t, data, "bedwars", 2, false, "arena")
-	if _, err := templates(data, target).BackUp(ctx, time.Now(), time.Hour); err != nil {
+	if _, err := cluster(data, target).BackUp(ctx, time.Now(), time.Hour); err != nil {
 		t.Fatal(err)
 	}
 	world, arena := templateparts.Key("smp", templateparts.SumOf([]byte("world"))), templateparts.Key("bedwars", templateparts.SumOf([]byte("arena")))
@@ -323,7 +325,7 @@ func restoresBesideBrokenCopy(t *testing.T, data, target *Bucket) {
 		t.Fatal(err)
 	}
 
-	if restored, err := templates(data, target).Restore(ctx, "ogcloud-2"); err != nil || restored.Copied != 1 {
+	if restored, err := cluster(data, target).Restore(ctx, "ogcloud-2"); err != nil || restored.Copied != 1 {
 		t.Fatalf("restore: %+v, %v; want the whole version back and no failure", restored, err)
 	}
 	if _, err := data.read(ctx, broken, 1<<20); !errors.Is(err, errNotStored) {
@@ -339,10 +341,10 @@ func restoresBesideBrokenCopy(t *testing.T, data, target *Bucket) {
 func restoredOnce(t *testing.T, data, target *Bucket) {
 	ctx := t.Context()
 	key := save(t, data, "smp", 1, false, "world")
-	if _, err := templates(data, target).BackUp(ctx, time.Now(), time.Hour); err != nil {
+	if _, err := cluster(data, target).BackUp(ctx, time.Now(), time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := templates(data, target).Restore(ctx, "ogcloud-2"); err != nil {
+	if _, err := cluster(data, target).Restore(ctx, "ogcloud-2"); err != nil {
 		t.Fatal(err)
 	}
 	// Somebody deletes the version, and the controller has compared what came back.
@@ -350,13 +352,13 @@ func restoredOnce(t *testing.T, data, target *Bucket) {
 		t.Fatal(err)
 	}
 
-	if again, err := templates(data, target).Restore(ctx, "ogcloud-2"); err != nil || again != (Result{}) {
+	if again, err := cluster(data, target).Restore(ctx, "ogcloud-2"); err != nil || again != (Result{}) {
 		t.Errorf("the next upgrade: %+v, %v", again, err)
 	}
 	if _, err := data.read(ctx, templateobjects.RestoredMark, 1<<20); !errors.Is(err, errNotStored) {
 		t.Errorf("the next upgrade left its mark: %v", err)
 	}
-	if back, err := templates(data, target).BringBack(ctx); err != nil || back.Copied != 1 {
+	if back, err := cluster(data, target).BringBack(ctx); err != nil || back.Copied != 1 {
 		t.Errorf("BringBack: %+v, %v", back, err)
 	}
 }
@@ -365,7 +367,7 @@ func restoredOnce(t *testing.T, data, target *Bucket) {
 func lostPartsComeBack(t *testing.T, data, target *Bucket) {
 	ctx := t.Context()
 	save(t, data, "smp", 1, false, "world", "players")
-	if _, err := templates(data, target).BackUp(ctx, time.Now(), time.Hour); err != nil {
+	if _, err := cluster(data, target).BackUp(ctx, time.Now(), time.Hour); err != nil {
 		t.Fatal(err)
 	}
 	world := templateparts.Key("smp", templateparts.SumOf([]byte("world")))
@@ -373,8 +375,8 @@ func lostPartsComeBack(t *testing.T, data, target *Bucket) {
 		from *Bucket
 		run  func() (Result, error)
 	}{
-		"the backup":  {target, func() (Result, error) { return templates(data, target).BackUp(ctx, time.Now(), time.Hour) }},
-		"the restore": {data, func() (Result, error) { return templates(data, target).BringBack(ctx) }},
+		"the backup":  {target, func() (Result, error) { return cluster(data, target).BackUp(ctx, time.Now(), time.Hour) }},
+		"the restore": {data, func() (Result, error) { return cluster(data, target).BringBack(ctx) }},
 	} {
 		if err := test.from.delete(ctx, []string{world}); err != nil {
 			t.Fatal(err)
@@ -439,7 +441,7 @@ func pruningGoesOn(t *testing.T, data, target *Bucket) {
 	now := time.Now()
 	save(t, data, "smp", 1, false, "world")
 	old := save(t, data, "smp", 2, false, "old world")
-	if _, err := templates(data, target).BackUp(ctx, now, time.Hour); err != nil {
+	if _, err := cluster(data, target).BackUp(ctx, now, time.Hour); err != nil {
 		t.Fatal(err)
 	}
 	if err := data.delete(ctx, []string{old}); err != nil {
@@ -447,7 +449,7 @@ func pruningGoesOn(t *testing.T, data, target *Bucket) {
 	}
 	garbage := templateparts.ManifestKey("rogue", versionID(9))
 	put(t, data, garbage, []byte("no list"))
-	if result, err := templates(data, target).BackUp(ctx, now, time.Hour); err != nil || result != (Result{Marked: 1}) {
+	if result, err := cluster(data, target).BackUp(ctx, now, time.Hour); err != nil || result != (Result{Marked: 1}) {
 		t.Fatalf("beside an unreadable list: %+v, %v", result, err)
 	}
 	if _, err := target.read(ctx, garbage, 1<<20); !errors.Is(err, errNotStored) {
@@ -458,7 +460,7 @@ func pruningGoesOn(t *testing.T, data, target *Bucket) {
 		t.Fatal(err)
 	}
 
-	result, err := templates(data, target).BackUp(ctx, now.Add(2*time.Hour), time.Hour)
+	result, err := cluster(data, target).BackUp(ctx, now.Add(2*time.Hour), time.Hour)
 
 	if err == nil || result.Pruned != 1 {
 		t.Errorf("beside a version without its parts: %+v, %v; want the old copy pruned and a failure", result, err)
@@ -473,7 +475,7 @@ func partsGoOnceAllIsCopied(t *testing.T, data, target *Bucket) {
 	ctx := t.Context()
 	now := time.Now()
 	old := save(t, data, "smp", 1, true, "old world")
-	if _, err := templates(data, target).BackUp(ctx, now, time.Hour); err != nil {
+	if _, err := cluster(data, target).BackUp(ctx, now, time.Hour); err != nil {
 		t.Fatal(err)
 	}
 	stop := save(t, data, "smp", 2, false, "lost part")
@@ -482,14 +484,14 @@ func partsGoOnceAllIsCopied(t *testing.T, data, target *Bucket) {
 	if err := data.delete(ctx, []string{old, lost}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := templates(data, target).BackUp(ctx, now, time.Hour); err == nil {
+	if _, err := cluster(data, target).BackUp(ctx, now, time.Hour); err == nil {
 		t.Fatal("a save that lacks a part was copied")
 	}
 	if err := data.delete(ctx, []string{stop}); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := templates(data, target).BackUp(ctx, now, time.Hour); err != nil {
+	if _, err := cluster(data, target).BackUp(ctx, now, time.Hour); err != nil {
 		t.Fatal(err)
 	}
 
@@ -499,6 +501,72 @@ func partsGoOnceAllIsCopied(t *testing.T, data, target *Bucket) {
 	}
 	if len(parts) != 1 || !parts[templateparts.SumOf([]byte("new world"))] {
 		t.Errorf("%d parts are left, want the new world's alone", len(parts))
+	}
+}
+
+func filesComeAndGo(t *testing.T, data, target *Bucket) {
+	ctx := t.Context()
+	const deleted, kept = "case-files/c1/deleted", "case-files/c1/kept"
+	put(t, data, deleted, []byte("a picture"))
+	put(t, data, kept, bytes.Repeat([]byte("video"), partSize/4))
+	put(t, data, "runtime/velocity/ViaVersion.jar", []byte("not a file on a case"))
+	now := time.Now()
+
+	result, err := cluster(data, target).BackUp(ctx, now, time.Hour)
+	if err != nil || result != (Result{Copied: 2}) {
+		t.Fatalf("first run: %+v, %v", result, err)
+	}
+	if err := data.delete(ctx, []string{deleted, kept}); err != nil {
+		t.Fatal(err)
+	}
+	// Even the last one may go: the bucket still has other things.
+	if result, err = cluster(data, target).BackUp(ctx, now, time.Hour); err != nil || result != (Result{Marked: 2}) {
+		t.Fatalf("after both were deleted: %+v, %v", result, err)
+	}
+	if result, err = cluster(data, target).BringBack(ctx); err != nil || result.Copied != 2 {
+		t.Fatalf("brought back: %+v, %v", result, err)
+	}
+	if string(read(t, data, deleted)) != "a picture" || len(read(t, data, kept)) != partSize/4*5 {
+		t.Error("the files came back changed")
+	}
+	if err := data.delete(ctx, []string{deleted}); err != nil {
+		t.Fatal(err)
+	}
+	if result, err = cluster(data, target).BackUp(ctx, now.Add(2*time.Hour), time.Hour); err != nil || result != (Result{Pruned: 1}) {
+		t.Fatalf("past the retention: %+v, %v", result, err)
+	}
+	left, err := target.List(ctx, "case-files/")
+	if err != nil || len(left) != 1 || left[0].Key != kept {
+		t.Errorf("copies left: %v, %v, want the kept one's", left, err)
+	}
+}
+
+func filesOutliveTheirBucket(t *testing.T, data, target *Bucket) {
+	ctx := t.Context()
+	const file, template = "case-files/c1/f1", "templates/lobby/1.tar.gz"
+	backUp := func() (Result, error) { return cluster(data, target).BackUp(ctx, time.Now(), time.Hour) }
+	put(t, data, file, []byte("a picture"))
+	if _, err := backUp(); err != nil {
+		t.Fatal(err)
+	}
+	if err := data.delete(ctx, []string{file}); err != nil {
+		t.Fatal(err)
+	}
+	if result, err := backUp(); !errors.Is(err, ErrSourceLost) || result != (Result{}) {
+		t.Errorf("a bucket without anything: %+v, %v", result, err)
+	}
+
+	put(t, data, file, []byte("a picture"))
+	put(t, data, template, []byte("an archive"))
+	if _, err := backUp(); err != nil {
+		t.Fatal(err)
+	}
+	if err := data.delete(ctx, []string{file, template}); err != nil {
+		t.Fatal(err)
+	}
+	put(t, data, "case-files/c2/f2", []byte("another"))
+	if result, err := backUp(); !errors.Is(err, ErrSourceLost) || result != (Result{Copied: 1}) {
+		t.Errorf("without its templates: %+v, %v, want the new file copied and nothing marked", result, err)
 	}
 }
 

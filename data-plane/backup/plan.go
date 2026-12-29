@@ -1,6 +1,6 @@
-// Package backup copies template versions into the backup target and back (D-0166). Versions are immutable (D-0042), so a
-// key that exists with the same size is already copied. One is an archive, or a list of parts (D-0323); every run looks
-// whether the parts that lists name are there too.
+// Package backup copies template versions and the files on moderation cases into the backup target and back (D-0166,
+// D-0363). Both are immutable (D-0042), so a key that exists with the same size is already copied. A version is an
+// archive, or a list of parts (D-0323); every run looks whether the parts that lists name are there too.
 package backup
 
 import (
@@ -11,11 +11,11 @@ import (
 	"time"
 )
 
-// ErrSourceLost fails a run whose data bucket holds none of the copied versions: an emptied or wrongly configured
+// ErrSourceLost fails a run whose data bucket holds none of what was copied: an emptied or wrongly configured
 // bucket must not prune the copies a restore would need (D-0186). Versions it does hold are still copied (D-0298).
-var ErrSourceLost = errors.New("the data bucket lists none of the copied template versions; no copy was marked or deleted")
+var ErrSourceLost = errors.New("the data bucket lists nothing of what was copied; no copy was marked or deleted")
 
-// Object is one stored version.
+// Object is one stored version or file.
 type Object struct {
 	Key      string
 	Size     int64

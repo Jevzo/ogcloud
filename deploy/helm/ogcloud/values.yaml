@@ -453,6 +453,10 @@ moderation:
     window: 10m
     # How long somebody can be reported after they left the network.
     reportableFor: 1h
+  # Pictures and videos on cases, which stay until somebody deletes them or their case.
+  files:
+    maxSize: 500MB
+    maxPerCase: 20
   # A case is free again once its moderator was neither in game nor in the dashboard for this long.
   caseFreedAfter: 15m
 

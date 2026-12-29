@@ -13,14 +13,15 @@ import (
 )
 
 // markPrefix holds, in the target, one empty object per copy whose source is gone; its time starts the copy's
-// retention (D-0186).
+// retention (D-0186). Templates were all there was to copy when it got its name.
 const markPrefix = "templates-gone/"
 
 // restoredPrefix holds, in the target, one empty object per restored cluster, named like its PostgreSQL's archive.
 const restoredPrefix = "templates-restored/"
 
-// Templates are the template versions of a cluster and their copies.
-type Templates struct {
+// Cluster is what a cluster stores that nothing else has, its template versions and the files on moderation cases, and
+// the copies of both.
+type Cluster struct {
 	Data, Target *Bucket
 	Logger       *slog.Logger
 }
@@ -32,80 +33,100 @@ type Result struct {
 	Pruned int
 }
 
-// BackUp copies new template versions, marks copies whose source went, prunes those marked longer than retention ago and
-// background saves that a newer one replaced, and then the parts nothing names any more. A version that cannot be copied
-// fails the run at its end, and holds nothing else up.
-func (t Templates) BackUp(ctx context.Context, now time.Time, retention time.Duration) (Result, error) {
-	source, before, err := listBoth(ctx, t.Data, t.Target)
+func (r *Result) add(other Result) {
+	r.Copied += other.Copied
+	r.Marked += other.Marked
+	r.Pruned += other.Pruned
+}
+
+// BackUp copies what is new, marks copies whose source went and prunes those marked longer than retention ago. Trouble
+// with the templates holds no file up, but a bucket that lost them says nothing about which files were deleted.
+func (c Cluster) BackUp(ctx context.Context, now time.Time, retention time.Duration) (Result, error) {
+	result, err := c.backUpTemplates(ctx, now, retention)
+	files, filesErr := c.backUpFiles(ctx, now, retention, errors.Is(err, ErrSourceLost))
+	result.add(files)
+	return result, errors.Join(err, filesErr)
+}
+
+// backUpTemplates also prunes background saves that a newer one replaced, and then the parts nothing names any more. A
+// version that cannot be copied fails the run at its end, and holds nothing else up.
+func (c Cluster) backUpTemplates(ctx context.Context, now time.Time, retention time.Duration) (Result, error) {
+	source, before, err := listBoth(ctx, c.Data, c.Target, templateobjects.Prefix)
 	if err != nil {
 		return Result{}, err
 	}
 	var result Result
-	copied, copyErr := copier{from: t.Data, to: t.Target, logger: t.Logger}.copyAll(ctx, source, before)
+	copied, copyErr := copier{from: c.Data, to: c.Target, logger: c.Logger}.copyAll(ctx, source, before)
 	result.Copied = copied
-	copies, err := t.Target.List(ctx, templateobjects.Prefix)
+	copies, err := c.Target.List(ctx, templateobjects.Prefix)
 	if err != nil {
 		return result, errors.Join(copyErr, err)
 	}
-	background, err := t.backgroundSaves(ctx, source, copies)
+	background, err := c.backgroundSaves(ctx, source, copies)
 	if err != nil {
 		return result, errors.Join(copyErr, err)
 	}
 	if sourceLost(source, before, background) {
 		return result, errors.Join(ErrSourceLost, copyErr)
 	}
-	marks, err := listMarks(ctx, t.Target)
+	marks, err := listMarks(ctx, c.Target, templateobjects.Prefix)
 	if err != nil {
 		return result, errors.Join(copyErr, err)
 	}
 	plan := PlanPrune(source, copies, marks, background, now, retention)
-	return result, errors.Join(copyErr, t.prune(ctx, unfinishedGroups(source, copies), plan, &result))
+	return result, errors.Join(copyErr, c.prune(ctx, unfinishedGroups(source, copies), plan, &result))
 }
 
-func (t Templates) prune(ctx context.Context, unfinished map[string]bool, plan Plan, result *Result) error {
+func (c Cluster) prune(ctx context.Context, unfinished map[string]bool, plan Plan, result *Result) error {
 	// Their parts have to stay, and only a run that prunes a list looks for its parts.
 	plan.Prune = slices.DeleteFunc(plan.Prune, func(key string) bool { return isList(key) && unfinished[groupOf(key)] })
-	if err := t.Target.putEmpty(ctx, markKeys(plan.Mark)); err != nil {
+	if err := c.carryOut(ctx, plan, result); err != nil {
+		return err
+	}
+	return c.pruneParts(ctx, unfinished, plan.Prune)
+}
+
+func (c Cluster) carryOut(ctx context.Context, plan Plan, result *Result) error {
+	if err := c.Target.putEmpty(ctx, markKeys(plan.Mark)); err != nil {
 		return err
 	}
 	result.Marked = len(plan.Mark)
 	// The copy goes before its mark, so a failed run leaves the mark to prune the copy next time.
-	if err := t.Target.delete(ctx, plan.Prune); err != nil {
+	if err := c.Target.delete(ctx, plan.Prune); err != nil {
 		return err
 	}
 	result.Pruned = len(plan.Prune)
-	if err := t.Target.delete(ctx, markKeys(slices.Concat(plan.Prune, plan.Unmark))); err != nil {
-		return err
-	}
-	return t.pruneParts(ctx, unfinished, plan.Prune)
+	return c.Target.delete(ctx, markKeys(slices.Concat(plan.Prune, plan.Unmark)))
 }
 
 // Restore fills the bucket of the cluster restored as restoredAs, once: its values may stay in the install, and an
 // upgrade must not bring back what was deleted since. The mark it leaves in the target ends AwaitRestore too.
-func (t Templates) Restore(ctx context.Context, restoredAs string) (Result, error) {
-	if restored, err := isRestored(ctx, t.Target, restoredAs); err != nil || restored {
+func (c Cluster) Restore(ctx context.Context, restoredAs string) (Result, error) {
+	if restored, err := isRestored(ctx, c.Target, restoredAs); err != nil || restored {
 		return Result{}, err
 	}
-	result, err := t.BringBack(ctx)
+	result, err := c.BringBack(ctx)
 	if err != nil {
 		return result, err
 	}
-	return result, t.Target.putEmpty(ctx, []string{restoredPrefix + restoredAs})
+	return result, c.Target.putEmpty(ctx, []string{restoredPrefix + restoredAs})
 }
 
-// BringBack copies back what the data bucket lacks of the copied versions. Its mark there tells the controller to look
+// BringBack copies back what the data bucket lacks of the copies. Files deleted since they were copied come back too;
+// the cleanup takes those again that no case knows. Its mark there tells the controller to look
 // for versions that no backup had (D-0336).
-func (t Templates) BringBack(ctx context.Context) (Result, error) {
-	copies, present, err := listBoth(ctx, t.Target, t.Data)
+func (c Cluster) BringBack(ctx context.Context) (Result, error) {
+	files, filesErr := copyFiles(ctx, c.Target, c.Data)
+	copies, present, err := listBoth(ctx, c.Target, c.Data, templateobjects.Prefix)
 	if err != nil {
-		return Result{}, err
+		return Result{Copied: files}, errors.Join(filesErr, err)
 	}
-	copied, err := copier{from: t.Target, to: t.Data, logger: t.Logger, bringsBack: true}.copyAll(ctx, copies, present)
-	result := Result{Copied: copied}
-	if err != nil {
+	copied, err := copier{from: c.Target, to: c.Data, logger: c.Logger, bringsBack: true}.copyAll(ctx, copies, present)
+	result := Result{Copied: files + copied}
+	if err := errors.Join(filesErr, err); err != nil {
 		return result, err
 	}
-	return result, t.Data.putEmpty(ctx, []string{templateobjects.RestoredMark})
+	return result, c.Data.putEmpty(ctx, []string{templateobjects.RestoredMark})
 }
 
 func isRestored(ctx context.Context, target *Bucket, restoredAs string) (bool, error) {
@@ -130,21 +151,21 @@ func AwaitRestore(ctx context.Context, target *Bucket, restoredAs string, interv
 	}
 }
 
-func listBoth(ctx context.Context, from, to *Bucket) ([]Object, []Object, error) {
-	source, err := from.List(ctx, templateobjects.Prefix)
+func listBoth(ctx context.Context, from, to *Bucket, prefix string) ([]Object, []Object, error) {
+	source, err := from.List(ctx, prefix)
 	if err != nil {
 		return nil, nil, err
 	}
-	target, err := to.List(ctx, templateobjects.Prefix)
+	target, err := to.List(ctx, prefix)
 	if err != nil {
 		return nil, nil, err
 	}
 	return source, target, nil
 }
 
-// listMarks returns the marks keyed by the copy they mark.
-func listMarks(ctx context.Context, target *Bucket) ([]Object, error) {
-	marks, err := target.List(ctx, markPrefix+templateobjects.Prefix)
+// listMarks returns the marks of the copies under prefix, keyed by the copy they mark.
+func listMarks(ctx context.Context, target *Bucket, prefix string) ([]Object, error) {
+	marks, err := target.List(ctx, markPrefix+prefix)
 	if err != nil {
 		return nil, err
 	}

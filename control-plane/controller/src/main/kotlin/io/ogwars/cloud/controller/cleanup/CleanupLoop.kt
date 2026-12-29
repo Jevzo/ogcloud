@@ -9,10 +9,12 @@ import io.ogwars.cloud.controller.kube.PodSpecBuilder
 import io.ogwars.cloud.controller.leader.LeaderLoop
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.job.JobKinds
+import io.ogwars.cloud.domain.moderation.CaseFileObjects
 import io.ogwars.cloud.domain.retention.RetentionKind
 import io.ogwars.cloud.domain.retention.RetentionPolicy
 import io.ogwars.cloud.domain.runtime.RuntimeProfile
 import io.ogwars.cloud.domain.runtime.RuntimeProfiles
+import io.ogwars.cloud.domain.store.CaseFileStore
 import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.CrashFailureStore
 import io.ogwars.cloud.domain.store.GroupStore
@@ -38,6 +40,7 @@ import org.springframework.stereotype.Component
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.util.UUID
 
 /**
  * Nothing piles up (D-0043): old logs and jobs, surplus template versions, purged groups, replaced runtime files,
@@ -56,6 +59,7 @@ class CleanupLoop(
     private val readModels: ReadModelStore,
     private val unsaved: UnsavedWorldStore,
     private val failures: CrashFailureStore,
+    private val caseFiles: CaseFileStore,
     private val pods: PodGateway,
     private val properties: CleanupProperties,
     private val backups: BackupProperties,
@@ -80,6 +84,7 @@ class CleanupLoop(
             category("template-parts") { templateParts(now) }
         }
         category("staged-packs") { stagedPacks(now) }
+        category("case-files") { caseFiles(now) }
         category("volume-claims") { orphanVolumeClaims() }
         category("multipart-uploads") {
             if (properties.dryRun) 0 else objects.abortStaleUploads(now.minus(properties.orphanGrace))
@@ -291,6 +296,19 @@ class CleanupLoop(
             }
         return deleteObjects(orphans.map { it.key })
     }
+
+    /** Files whose case was deleted, or whose upload never got as far as its case (D-0363). */
+    private fun caseFiles(now: Instant): Int =
+        objects
+            .list(CaseFileObjects.PREFIX)
+            .filter { it.lastModified.isBefore(now.minus(properties.orphanGrace)) }
+            .map { it.key }
+            .chunked(properties.batchSize)
+            .sumOf { keys ->
+                val ids = keys.associateWith { UUID.fromString(it.substringAfterLast('/')) }
+                val known = caseFiles.known(ids.values)
+                deleteObjects(keys.filter { ids[it] !in known })
+            }
 
     /** Claims of groups that no longer exist at all; soft-deleted groups keep theirs until the purge. */
     private fun orphanVolumeClaims(): Int {

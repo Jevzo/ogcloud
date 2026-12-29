@@ -1,6 +1,7 @@
-// Command backup keeps the template versions in the backup target (D-0166): `templates` copies new ones and prunes
-// copies whose source has been gone for the retention (an hourly CronJob, D-0186), `restore-templates` copies them back
-// into a restored cluster, once, and `bring-templates-back` into any whose data bucket lost them.
+// Command backup keeps template versions and the files on moderation cases in the backup target (D-0166): `templates`
+// copies new ones and prunes copies whose source has been gone for the retention (an hourly CronJob, D-0186),
+// `restore-templates` copies them back into a restored cluster, once, and `bring-templates-back` into any whose data
+// bucket lost them.
 package main
 
 import (
@@ -60,18 +61,18 @@ func run(args []string) error {
 			return err
 		}
 	}
-	templates := backup.Templates{Data: data, Target: target, Logger: logger}
+	cluster := backup.Cluster{Data: data, Target: target, Logger: logger}
 	var result backup.Result
 	switch subcommand {
 	case "templates":
-		result, err = templates.BackUp(ctx, time.Now(), retention)
+		result, err = cluster.BackUp(ctx, time.Now(), retention)
 	case "restore-templates":
-		result, err = templates.Restore(ctx, restoredAs)
+		result, err = cluster.Restore(ctx, restoredAs)
 	default:
-		result, err = templates.BringBack(ctx)
+		result, err = cluster.BringBack(ctx)
 	}
 	if errors.Is(err, backup.ErrSourceLost) {
-		// The versions just copied would let a second try pass, and nobody would hear of the loss (D-0298).
+		// What was just copied would let a second try pass, and nobody would hear of the loss (D-0298).
 		return command.Final(err)
 	}
 	if err != nil {

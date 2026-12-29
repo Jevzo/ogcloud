@@ -430,6 +430,14 @@
             "reportableFor": { "$ref": "#/definitions/duration" }
           }
         },
+        "files": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxSize": { "$ref": "#/definitions/dataSize" },
+            "maxPerCase": { "type": "integer", "minimum": 1 }
+          }
+        },
         "caseFreedAfter": { "$ref": "#/definitions/duration" }
       }
     },

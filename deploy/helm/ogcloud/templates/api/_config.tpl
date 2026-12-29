@@ -34,6 +34,9 @@ ogcloud:
     allowed: {{ int .Values.moderation.reports.allowed }}
     window: {{ .Values.moderation.reports.window }}
     reportable-for: {{ .Values.moderation.reports.reportableFor }}
+  case-files:
+    max-size: {{ .Values.moderation.files.maxSize }}
+    max-per-case: {{ int .Values.moderation.files.maxPerCase }}
   {{- include "ogcloud.springDependencies" (dict "root" . "user" "api") | nindent 2 }}
 {{- include "ogcloud.springMonitoring" . }}
 {{- end -}}

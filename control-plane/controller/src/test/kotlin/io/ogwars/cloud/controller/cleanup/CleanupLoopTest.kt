@@ -18,8 +18,10 @@ import io.ogwars.cloud.domain.group.group
 import io.ogwars.cloud.domain.job.Job
 import io.ogwars.cloud.domain.job.JobKinds
 import io.ogwars.cloud.domain.job.JobState
+import io.ogwars.cloud.domain.moderation.CaseFile
 import io.ogwars.cloud.domain.retention.RetentionKind
 import io.ogwars.cloud.domain.runtime.RuntimeArtifact
+import io.ogwars.cloud.domain.store.CaseFileStore
 import io.ogwars.cloud.domain.store.ConflictException
 import io.ogwars.cloud.domain.store.GroupStore
 import io.ogwars.cloud.domain.store.InMemoryObjectStore
@@ -41,6 +43,8 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
+import io.mockk.every
+import io.mockk.mockk
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.Instant
@@ -53,6 +57,7 @@ class CleanupLoopTest {
     private val objects = InMemoryObjectStore()
     private val templates = InMemoryTemplateVersionStore()
     private val artifacts = InMemoryRuntimeArtifactStore()
+    private val files = mockk<CaseFileStore> { every { known(any()) } returns emptySet() }
     private val readModels = ValkeyReadModelStore(TestValkey.connection)
     private val jobs = JdbcJobStore(TestDatabase.jdbc, JsonCodec())
     private val records =
@@ -314,6 +319,20 @@ class CleanupLoopTest {
     }
 
     @Test
+    fun `files go once no case knows them`() {
+        val case = UUID.randomUUID()
+        val (known, forgotten, uploading) = List(3) { CaseFile.keyOf(case, UUID.randomUUID()) }
+        every { files.known(any()) } returns setOf(UUID.fromString(known.substringAfterLast('/')))
+        listOf(known, forgotten).forEach { objects.upload(it, "picture".byteInputStream()) }
+        objects.now = f.clock.instant()
+        objects.upload(uploading, "picture".byteInputStream())
+
+        loop().runOnce()
+
+        objects.objects.keys shouldContainExactlyInAnyOrder listOf(known, uploading)
+    }
+
+    @Test
     fun `an upload gets a day before it counts as abandoned`() {
         val grace = Duration.ofDays(1)
         objects.now = f.clock.instant().minus(grace)
@@ -409,6 +428,7 @@ class CleanupLoopTest {
         readModels,
         f.unsaved,
         f.failures,
+        files,
         f.pods,
         CleanupProperties(dryRun = dryRun),
         BackupProperties(restoredAs = restoredAs),
