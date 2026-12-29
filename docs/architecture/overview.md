@@ -69,7 +69,7 @@ Admin ─WireGuard (optional)─▶ internal Gateway ─▶ Infisical, Grafana  
 | `geyser` | Java (GeyserMC, pinned) | Bedrock players' way in, off by default (D-0283, D-0286): a StatefulSet whose pods answer joins, play with clients over UDP at their node's own address (one NodePort per pod) and log in to the proxies as Java clients. Floodgate on the proxies checks the player with a key both share from Infisical. |
 | `template-loader` | Go | Pod init container that pulls a template and the runtime bundle, plus a push agent that uploads new template versions; `fetch` downloads a Geyser build an operator names (D-0284). |
 | `bootstrap` | Go | Install and upgrade jobs that create the secrets root and set up Infisical. |
-| `web` | Caddy | Serves the dashboard's build behind the public Gateway's catch-all route (D-0214): every app route is `index.html`, sent with a strict CSP whose style nonce is fresh in every response and written into the page (D-0219), and which admits images from mc-heads.net for Minecraft heads (D-0235) and calls to api.modrinth.com for the modpack picker (D-0268); hashed assets are cached for a year. Reaches nothing; only Traefik reaches it. |
+| `web` | Caddy | Stands behind the public Gateway for everything (D-0214, D-0376): passes the API's paths (`/api`, `/oauth2`, `/.well-known`, `/login`, `/webauthn`) on to it, unbuffered and with the visitor's address as Traefik names it, and serves the dashboard's build: every app route is `index.html`, sent with a strict CSP whose style nonce is fresh in every response and written into the page (D-0219), and which admits images from mc-heads.net for Minecraft heads (D-0235) and calls to api.modrinth.com for the modpack picker (D-0268); hashed assets are cached for a year. Reaches the API alone; only Traefik reaches it. Where Infisical or Grafana are published, a second Deployment of the same image (`ogcloud-admin-proxy`) passes those on, so the public one has no way to them. |
 | Integrations | Kotlin/JVM | MIT-licensed SDK, a shaded gRPC node client, platform-neutral `node-core`, and thin adapters for Velocity, Paper (also on Folia, D-0135), PandaSpigot, Fabric and NeoForge. |
 | Apps | TypeScript, Rust | Web dashboard (Vite, React, TanStack) and a desktop app on Tauri that shows a network's own dashboard (D-0315, D-0316), both for screens from a 14-inch laptop to 32-inch monitors, the desktop window no smaller than the smallest layout (D-0170); an Expo mobile app is an optional goal after 2.0 (D-0145). |
 
@@ -138,9 +138,12 @@ backups, orphaned objects).
 - Workloads authenticate with projected Kubernetes service-account tokens; game pods hold no
   infrastructure credentials.
 - In-cluster traffic uses TLS from a cert-manager private CA.
-- NetworkPolicies deny everything in both namespaces and let each workload reach only what it uses (D-0154):
+- Traefik reads one namespace, `ogcloud-edge` (D-0376): its Gateway provider loads every Secret of the namespaces it
+  watches, so this one holds only the Gateways, their routes and certificates and the web app, and Traefik's rights are
+  written out in `platform-deps.yaml` instead of its chart's, which reach every Secret of the cluster.
+- NetworkPolicies deny everything in OgCloud's namespaces and let each workload reach only what it uses (D-0154):
   backends reach the gateway, S3 and DNS, and only proxies reach them; game pods also reach public :443 for
-  Mojang (D-0240); only Traefik reaches the API, and monitoring only the services' admin ports. The namespaces of cert-manager, the
+  Mojang (D-0240); only the web app reaches the API, and monitoring only the services' admin ports. The namespaces of cert-manager, the
   operators, Traefik and the monitoring stack deny by default too (D-0337, `networkPolicies.platformNamespaces`). Where the
   installer knows the API server's addresses, as on k3s and Hetzner, the policies name them instead of port 443 anywhere.
   The game namespace enforces the restricted Pod Security standard.
@@ -172,7 +175,7 @@ backups, orphaned objects).
     passwords, and `ogcloud-forwarding` in the game namespace.
   - cert-manager's private CA (a ClusterIssuer, D-0041) signs every in-cluster server certificate (gateway,
     controller, Kafka, PostgreSQL, both Valkeys, Infisical) from one helper, keys in PKCS#8; trust-manager publishes
-    the CA as ConfigMap `ogcloud-internal-ca` in both namespaces (D-0147).
+    the CA as ConfigMap `ogcloud-internal-ca` in all three of OgCloud's namespaces (D-0147).
   - Dependencies run in the release; only S3 may be elsewhere (D-0021, D-0334):
     - Strimzi `Kafka` on KRaft, with the generated topics and SCRAM users.
     - A CloudNativePG `Cluster` (PostgreSQL 18): Infisical's database from initdb, managed roles for the API and
@@ -192,8 +195,9 @@ backups, orphaned objects).
       after it, which a render test checks.
   - api, controller, gateway and load balancer run restricted (uid 1000, read-only root, no automounted token)
     with only the RBAC they use, which a test decides on a real API server (bootstrap may read, change and delete only
-    the objects its config names); the public Gateway routes `/api`, `/oauth2`, `/.well-known`, `/login` and
-    `/webauthn` to the API (D-0098).
+    the objects its config names). The public Gateway in `ogcloud-edge` leads to the web app alone, which passes the
+    API's paths on (D-0098, D-0376); the installers create that namespace (`deploy/edge-namespace.yaml`), since Traefik's
+    chart binds its role in it.
   - With `monitoring.enabled` (Hetzner) the API, the gateway and the controller send traces to Tempo, so a login shows from the
     proxy's call to the controller's answer (D-0335), and Prometheus scrapes every service through
     PodMonitors on their admin ports (8081; the Spring services' actuator lives only there, so monitoring never
@@ -203,8 +207,8 @@ backups, orphaned objects).
   - Replicated services spread over the nodes, softly. With `platformNodes` at three or more, as on Hetzner, no two of
     Kafka's or Valkey's replicas share a node, so losing any one leaves a majority, and services leave a dead node after
     a minute. The API gets 30 minutes to start, since it migrates the database first. A stopping service pod keeps listening for 5 seconds, until nobody is sent to it any more.
-  - Admin UIs (D-0045): with the VPN, Infisical and Grafana sit on the internal Gateway on Traefik's private
-    `admin` entrypoint; Grafana signs in through OgCloud as a confidential client (D-0153) that gets no refresh
+  - Admin UIs (D-0045): with the VPN, Infisical and Grafana sit behind the admin proxy on the internal Gateway, on Traefik's
+    private `admin` entrypoint; Grafana signs in through OgCloud as a confidential client (D-0153) that gets no refresh
     token; owners become Grafana Admins and readers of the logs Viewers (D-0303), and Grafana's access tokens carry no
     permissions: the API takes users' tokens only for its own apps (D-0185). Without it, a
     port-forward; a private test cluster may instead publish Grafana at a host of its own on the public Gateway

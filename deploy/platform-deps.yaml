@@ -86,8 +86,84 @@ charts:
           enabled: false
         kubernetesCRD:
           enabled: false
+        # It loads every Secret of the namespaces it watches, so it watches only the one that holds nothing of OgCloud's but
+        # the Gateways, their routes and certificates, and the dashboard's server (D-0376).
         kubernetesGateway:
           enabled: true
+          namespaces: [ogcloud-edge]
+          # Its own address in the Gateways' status, which nothing reads, would need rights in one more namespace.
+          statusAddress:
+            service:
+              enabled: false
+      # The chart's own would let it read every Secret of the cluster; what it needs stands here.
+      rbac:
+        enabled: false
+      extraObjects:
+        - apiVersion: rbac.authorization.k8s.io/v1
+          kind: ClusterRole
+          metadata:
+            name: '{{ include "traefik.fullname" . }}-gateway-classes'
+          rules:
+            - apiGroups: [""]
+              resources: [namespaces]
+              verbs: [list, watch]
+            - apiGroups: [gateway.networking.k8s.io]
+              resources: [gatewayclasses]
+              verbs: [get, list, watch]
+            - apiGroups: [gateway.networking.k8s.io]
+              resources: [gatewayclasses/status]
+              verbs: [update]
+        - apiVersion: rbac.authorization.k8s.io/v1
+          kind: ClusterRoleBinding
+          metadata:
+            name: '{{ include "traefik.fullname" . }}-gateway-classes'
+          roleRef:
+            apiGroup: rbac.authorization.k8s.io
+            kind: ClusterRole
+            name: '{{ include "traefik.fullname" . }}-gateway-classes'
+          subjects:
+            - kind: ServiceAccount
+              name: '{{ include "traefik.serviceAccountName" . }}'
+              namespace: '{{ include "traefik.namespace" . }}'
+        - apiVersion: rbac.authorization.k8s.io/v1
+          kind: Role
+          metadata:
+            name: '{{ include "traefik.fullname" . }}'
+            namespace: ogcloud-edge
+          rules:
+            - apiGroups: [""]
+              resources: [configmaps, secrets, services]
+              verbs: [get, list, watch]
+            - apiGroups: [discovery.k8s.io]
+              resources: [endpointslices]
+              verbs: [list, watch]
+            - apiGroups: [gateway.networking.k8s.io]
+              resources:
+                [backendtlspolicies, gateways, grpcroutes, httproutes, listenersets, referencegrants, tcproutes, tlsroutes]
+              verbs: [get, list, watch]
+            - apiGroups: [gateway.networking.k8s.io]
+              resources:
+                - backendtlspolicies/status
+                - gateways/status
+                - grpcroutes/status
+                - httproutes/status
+                - listenersets/status
+                - tcproutes/status
+                - tlsroutes/status
+              verbs: [update]
+        - apiVersion: rbac.authorization.k8s.io/v1
+          kind: RoleBinding
+          metadata:
+            name: '{{ include "traefik.fullname" . }}'
+            namespace: ogcloud-edge
+          roleRef:
+            apiGroup: rbac.authorization.k8s.io
+            kind: Role
+            name: '{{ include "traefik.fullname" . }}'
+          subjects:
+            - kind: ServiceAccount
+              name: '{{ include "traefik.serviceAccountName" . }}'
+              namespace: '{{ include "traefik.namespace" . }}'
       # OgCloud brings its own Gateways (D-0098, D-0045); Traefik only provides the class.
       gateway:
         enabled: false

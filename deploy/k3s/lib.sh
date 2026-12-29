@@ -115,7 +115,7 @@ save_logs() {
   local dir=$1 namespace node
   rm -rf "$dir"
   mkdir -p "$dir"
-  for namespace in ogcloud ogcloud-servers kube-system default; do
+  for namespace in ogcloud ogcloud-edge ogcloud-servers kube-system default; do
     kubectl get events --namespace "$namespace" --sort-by=.lastTimestamp >"$dir/$namespace-events.txt" 2>&1 || true
   done
   kubectl describe nodes >"$dir/nodes.txt" 2>&1 || true

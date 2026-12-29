@@ -167,8 +167,10 @@ ready() {
 ready kafka/ogcloud
 ready cluster.postgresql.cnpg.io/ogcloud-postgres
 # Rollouts, not Available, which the replaced pods still report during an upgrade.
-for workload in $(kubectl -n ogcloud get deployments,statefulsets -o name); do
-  kubectl -n ogcloud rollout status "$workload" --timeout="$(remaining)"
+for namespace in $release_namespaces; do
+  for workload in $(kubectl -n "$namespace" get deployments,statefulsets -o name); do
+    kubectl -n "$namespace" rollout status "$workload" --timeout="$(remaining)"
+  done
 done
 # Listed again each round, not kubectl wait: that follows the pods it found at the start, and one deleted meanwhile
 # keeps it waiting until the timeout.
@@ -182,4 +184,6 @@ done
 # Bootstrap deletes the seed when OgCloud's release upgrades. A run that changed nothing upgraded nothing, and Infisical
 # already holds this seed.
 kubectl -n ogcloud delete secret ogcloud-seed --ignore-not-found
+# Last, since a public issuer may take minutes, or refuse: without it only the dashboard is away.
+kubectl -n ogcloud-edge wait --for=condition=Ready certificate --all --timeout="$(remaining)"
 echo "OgCloud converged on k3s after $(elapsed)"

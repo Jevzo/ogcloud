@@ -29,9 +29,9 @@ run "renders_every_document_but_monitoring" {
   assert {
     condition = keys(output.documents) == [
       "cluster-priority-class.yaml", "helmchart-ogcloud.yaml", "helmchart-plain.yaml", "helmchart-tuned.yaml",
-      "manifest-crds.yaml", "namespace.yaml", "ogcloud-values.yaml",
+      "manifest-crds.yaml", "namespace-edge.yaml", "namespace.yaml", "ogcloud-values.yaml",
     ]
-    error_message = "the documents are not the priority class, the namespace, the manifest, each chart and OgCloud with its values"
+    error_message = "the documents are not the priority class, both namespaces, the manifest, each chart and OgCloud with its values"
   }
 
   assert {
@@ -232,6 +232,12 @@ run "installs_ogcloud_into_its_namespace_from_the_registry" {
   assert {
     condition     = yamldecode(output.documents["namespace.yaml"]).metadata.labels["pod-security.kubernetes.io/enforce"] == "restricted"
     error_message = "the release namespace does not enforce the restricted standard"
+  }
+
+  # Traefik's chart binds its role in it (D-0376).
+  assert {
+    condition     = yamldecode(output.documents["namespace-edge.yaml"]).metadata.name == "ogcloud-edge"
+    error_message = "the edge namespace is not created with the release's"
   }
 
   assert {

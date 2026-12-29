@@ -7,6 +7,8 @@ const run = promisify(execFile);
 
 /** Where game servers and proxies run (D-0056). */
 export const SERVERS_NAMESPACE = "ogcloud-servers";
+/** Where the web entry stands: the dashboard's server, which passes every call on to the API (D-0376). */
+export const EDGE_NAMESPACE = "ogcloud-edge";
 
 /** kubectl against the target's cluster, in OgCloud's namespace unless [namespace] names another. */
 export async function kubectl(

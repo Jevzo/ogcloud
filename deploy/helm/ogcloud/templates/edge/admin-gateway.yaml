@@ -1,7 +1,6 @@
 {{- /*
 The internal Gateway (D-0045) for the admin UIs, on Traefik's admin entrypoint, which only a private load balancer
-reaches: the VPN box forwards to it. Infisical is reached over its TLS sidecar, verified against the internal CA
-(D-0149); Grafana's route is grafana-route.yaml's.
+reaches: the VPN box forwards to it. Its routes lead to admin-proxy.yaml's; Grafana's is grafana-route.yaml's.
 */}}
 {{- $admin := .Values.admin }}
 {{- if $admin.gateway.enabled }}
@@ -13,7 +12,7 @@ apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: ogcloud-admin
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ include "ogcloud.edgeNamespace" . }}
   labels:
     {{- include "ogcloud.labels" . | nindent 4 }}
 spec:
@@ -32,7 +31,7 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: ogcloud-admin
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ include "ogcloud.edgeNamespace" . }}
   labels:
     {{- include "ogcloud.labels" . | nindent 4 }}
 spec:
@@ -52,40 +51,5 @@ spec:
           from: Same
     {{- end }}
 ---
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: ogcloud-infisical
-  namespace: {{ .Release.Namespace }}
-  labels:
-    {{- include "ogcloud.labels" . | nindent 4 }}
-spec:
-  parentRefs:
-    - name: ogcloud-admin
-      sectionName: infisical
-  hostnames:
-    - {{ $hosts.infisical }}
-  rules:
-    - backendRefs:
-        - name: ogcloud-infisical
-          port: 8443
----
-apiVersion: gateway.networking.k8s.io/v1
-kind: BackendTLSPolicy
-metadata:
-  name: ogcloud-infisical
-  namespace: {{ .Release.Namespace }}
-  labels:
-    {{- include "ogcloud.labels" . | nindent 4 }}
-spec:
-  targetRefs:
-    - group: ""
-      kind: Service
-      name: ogcloud-infisical
-  validation:
-    hostname: ogcloud-infisical.{{ .Release.Namespace }}.svc
-    caCertificateRefs:
-      - group: ""
-        kind: ConfigMap
-        name: ogcloud-internal-ca
+{{ include "ogcloud.adminRoute" (dict "root" . "name" "infisical" "gateway" "ogcloud-admin" "host" $hosts.infisical) }}
 {{- end }}

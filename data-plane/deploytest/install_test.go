@@ -62,17 +62,18 @@ func TestAChartIsInstalledOnlyOnceItsNewestReleaseIsDeployed(t *testing.T) {
 	}
 }
 
-// unreadyPods runs converged.sh's unready_pods against a kubectl that lists pods as name, deletion time and Ready
-// status, tab-separated, one per line, as its jsonpath prints them.
-func unreadyPods(t *testing.T, pods string) string {
+// unreadyPods runs converged.sh's unready_pods against a kubectl that lists the pods of OgCloud's namespace and of the
+// edge's as name, deletion time and Ready status, tab-separated, one per line, as its jsonpath prints them.
+func unreadyPods(t *testing.T, pods, edge string) string {
 	t.Helper()
 	dir, env := fakes(t,
 		map[string]string{"kubectl": `case "$*" in
-  *"get pods --field-selector=status.phase!=Succeeded,status.phase!=Failed "*) cat "$FAKE/pods" ;;
+  "-n ogcloud get pods --field-selector=status.phase!=Succeeded,status.phase!=Failed "*) cat "$FAKE/pods" ;;
+  "-n ogcloud-edge get pods --field-selector=status.phase!=Succeeded,status.phase!=Failed "*) cat "$FAKE/edge" ;;
   *) echo "unexpected kubectl $*" >&2; exit 1 ;;
 esac
 `},
-		map[string]string{"pods": pods})
+		map[string]string{"pods": pods, "edge": edge})
 	out, err := converged(t, dir, env, "unready_pods")
 	if err != nil {
 		t.Fatalf("unready_pods failed: %v: %s", err, out)
@@ -83,15 +84,16 @@ esac
 // install.sh's last wait: kubectl wait followed a replaced revision's pod that was shutting down, unready, until it
 // was deleted, and then until the timeout.
 func TestPodsBeingDeletedAreNotWaitedFor(t *testing.T) {
-	for _, tc := range []struct{ name, pods, want string }{
-		{name: "ready", pods: "api-new\t\tTrue\n"},
+	for _, tc := range []struct{ name, pods, edge, want string }{
+		{name: "ready", pods: "api-new\t\tTrue\n", edge: "web-new\t\tTrue\n"},
 		{name: "starting", pods: "api-new\t\tFalse\n", want: "api-new\n"},
 		{name: "no conditions yet", pods: "api-new\t\t\n", want: "api-new\n"},
 		{name: "shutting down", pods: "api-old\t2026-11-16T00:00:00Z\tFalse\napi-new\t\tTrue\n"},
 		{name: "some not ready", pods: "a\t\tTrue\nb\t\tFalse\nc\t\tFalse\n", want: "b\nc\n"},
+		{name: "the dashboard's server starting", pods: "api-new\t\tTrue\n", edge: "web-new\t\tFalse\n", want: "web-new\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := unreadyPods(t, tc.pods); got != tc.want {
+			if got := unreadyPods(t, tc.pods, tc.edge); got != tc.want {
 				t.Errorf("unready_pods printed %q, want %q", got, tc.want)
 			}
 		})

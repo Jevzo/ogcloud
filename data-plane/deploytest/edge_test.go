@@ -1,34 +1,22 @@
 package deploytest
 
 import (
-	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 )
 
-// Admin surfaces are never public (D-0045): the public Gateway routes only to the API and the dashboard, and
-// Infisical and Grafana attach to the internal Gateway alone; no value set publishes Grafana (D-0236 is opt-in).
+// Admin surfaces are never public (D-0045): the public Gateway leads to the dashboard alone, and what passes Infisical
+// and Grafana on attaches to the internal Gateway; no value set publishes Grafana (D-0236 is opt-in).
 func TestAdminSurfacesNeverAttachToThePublicGateway(t *testing.T) {
-	public := []string{"ogcloud-api", "ogcloud-web"}
 	for _, values := range valueSets(t) {
 		t.Run(values, func(t *testing.T) {
 			admin := 0
 			for _, route := range render(t, values).all("HTTPRoute") {
-				var parents, backends []string
-				refs, _ := get(route, "spec", "parentRefs").([]any)
-				for _, ref := range refs {
-					parents = append(parents, str(ref, "name"))
-				}
-				rules, _ := get(route, "spec", "rules").([]any)
-				for _, rule := range rules {
-					backendRefs, _ := get(rule, "backendRefs").([]any)
-					for _, backend := range backendRefs {
-						backends = append(backends, str(backend, "name"))
-					}
-				}
-				for _, backend := range backends {
-					if slices.Contains(parents, "ogcloud-public") && !slices.Contains(public, backend) {
+				parents := gatewaysOf(route)
+				for _, backend := range backendsOf(route) {
+					if slices.Contains(parents, "ogcloud-public") && backend != "ogcloud-web" {
 						t.Errorf("HTTPRoute %s puts %s on the public Gateway", route.name(), backend)
 					}
 				}
@@ -46,45 +34,115 @@ func TestAdminSurfacesNeverAttachToThePublicGateway(t *testing.T) {
 	}
 }
 
-// One host serves everything (D-0098): the sign-in and API paths go to the API, and the rest to the dashboard, which
-// Gateway API's longest-prefix rule keeps from taking the API's paths.
-func TestThePublicOriginIsSplitByPath(t *testing.T) {
-	want := map[string][]string{
-		"ogcloud-api": {"/.well-known", "/api", "/login", "/oauth2", "/webauthn"},
-		"ogcloud-web": {"/"},
-	}
+// Traefik loads every Secret of the namespaces it routes in, so all it reads stands in one that holds nothing else of
+// OgCloud's (D-0376): no route or Gateway outside it, and none that needs a grant to lead elsewhere.
+func TestWhatTraefikReadsStandsInTheEdgeNamespace(t *testing.T) {
+	routing := []string{"Gateway", "HTTPRoute", "TLSRoute", "TCPRoute", "GRPCRoute", "BackendTLSPolicy", "ListenerSet"}
+	publicGrafana := valuesFile(t, "monitoring: {enabled: true}\nadmin: {gateway: {enabled: false}, grafana: {publicHost: g.example.com}}\n")
+	installs := map[string][]string{"public Grafana": {hetznerValues, publicGrafana}}
 	for _, values := range valueSets(t) {
-		t.Run(values, func(t *testing.T) {
-			got := map[string][]string{}
-			for _, route := range render(t, values).all("HTTPRoute") {
-				refs, _ := get(route, "spec", "parentRefs").([]any)
-				if len(refs) == 0 || str(refs[0], "name") != "ogcloud-public" {
-					continue
+		installs[filepath.Base(values)] = []string{values}
+	}
+	for name, values := range installs {
+		t.Run(name, func(t *testing.T) {
+			objects := render(t, values...)
+			for _, o := range objects {
+				if slices.Contains(routing, o.kind()) && str(o, "metadata", "namespace") != edgeNamespace {
+					t.Errorf("%s %s is in %q, out of Traefik's reach", o.kind(), o.name(), str(o, "metadata", "namespace"))
 				}
-				rules, _ := get(route, "spec", "rules").([]any)
-				for _, rule := range rules {
-					backendRefs, _ := get(rule, "backendRefs").([]any)
-					matches, _ := get(rule, "matches").([]any)
-					for _, backend := range backendRefs {
-						for _, match := range matches {
-							if str(get(match, "path"), "type") != "PathPrefix" {
-								t.Errorf("route %s matches %v, want path prefixes", route.name(), match)
-							}
-							name := str(backend, "name")
-							got[name] = append(got[name], str(get(match, "path"), "value"))
-						}
+				if o.kind() == "ReferenceGrant" {
+					t.Errorf("ReferenceGrant %s lets a route lead out of the edge namespace", o.name())
+				}
+			}
+			for _, route := range objects.all("HTTPRoute") {
+				for _, backend := range backendsOf(route) {
+					if ns := str(objects.find(t, "Service", backend), "metadata", "namespace"); ns != edgeNamespace {
+						t.Errorf("HTTPRoute %s leads to %s in %q, where Traefik sees nothing", route.name(), backend, ns)
 					}
 				}
 			}
-			for backend, paths := range got {
-				slices.Sort(paths)
-				got[backend] = paths
-			}
-			if !maps.EqualFunc(got, want, slices.Equal) {
-				t.Errorf("the public Gateway routes %v, want %v", got, want)
+			for _, secret := range secretsIn(objects, edgeNamespace) {
+				if secret != "ogcloud-public-tls" && secret != "ogcloud-admin-tls" {
+					t.Errorf("Secret %s stands where Traefik reads it", secret)
+				}
 			}
 		})
 	}
+}
+
+// secretsIn names the Secrets of a namespace, whoever makes them: the chart, the Secrets Operator or cert-manager.
+func secretsIn(objects rendered, namespace string) []string {
+	var secrets []string
+	for _, o := range objects {
+		switch o.kind() {
+		case "Secret":
+			if str(o, "metadata", "namespace") == namespace {
+				secrets = append(secrets, o.name())
+			}
+		case "Certificate":
+			if str(o, "metadata", "namespace") == namespace {
+				secrets = append(secrets, str(o, "spec", "secretName"))
+			}
+		case "InfisicalStaticSecret":
+			targets, _ := get(o, "spec", "targets").([]any)
+			for _, target := range targets {
+				if str(target, "namespace") == namespace {
+					secrets = append(secrets, str(target, "name"))
+				}
+			}
+		}
+	}
+	return secrets
+}
+
+// One host serves everything (D-0098): Traefik hands it all to the dashboard's server, which passes the API's paths on
+// to the API (WebImageTest).
+func TestThePublicOriginGoesToTheDashboardsServerAndOnToTheAPI(t *testing.T) {
+	objects := render(t, hetznerValues)
+	var paths []string
+	for _, route := range objects.all("HTTPRoute") {
+		if !slices.Contains(backendsOf(route), "ogcloud-web") {
+			continue
+		}
+		rules, _ := get(route, "spec", "rules").([]any)
+		for _, rule := range rules {
+			matches, _ := get(rule, "matches").([]any)
+			for _, match := range matches {
+				paths = append(paths, str(match, "path", "type")+" "+str(match, "path", "value"))
+			}
+		}
+	}
+	if !slices.Equal(paths, []string{"PathPrefix /"}) {
+		t.Errorf("the dashboard's server gets %v, want everything", paths)
+	}
+	environment := podEnv(t, firstContainer(t, objects.find(t, "Deployment", "ogcloud-web")), nil)
+	if got, want := environment["OGCLOUD_API_ADDRESS"], "ogcloud-api."+namespace+".svc:8080"; got != want {
+		t.Errorf("the dashboard's server passes the API's paths to %q, want %q", got, want)
+	}
+	if str(objects.find(t, "Service", "ogcloud-api"), "metadata", "namespace") != namespace {
+		t.Error("the API left OgCloud's namespace")
+	}
+}
+
+func gatewaysOf(route object) []string {
+	var names []string
+	refs, _ := get(route, "spec", "parentRefs").([]any)
+	for _, ref := range refs {
+		names = append(names, str(ref, "name"))
+	}
+	return names
+}
+
+func backendsOf(route object) []string {
+	var names []string
+	rules, _ := get(route, "spec", "rules").([]any)
+	for _, rule := range rules {
+		refs, _ := get(rule, "backendRefs").([]any)
+		for _, ref := range refs {
+			names = append(names, str(ref, "name"))
+		}
+	}
+	return names
 }
 
 // The public Gateway answers for publicOrigin's host, also when the origin names a port, as minikube's does.

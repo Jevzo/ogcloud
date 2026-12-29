@@ -2,6 +2,9 @@
 # Sourced by install.sh: when a k3s HelmChart counts as installed and which of OgCloud's pods are not Ready yet. $work
 # holds changed.txt (the charts whose documents changed) and jobs-before.txt (each chart job's uid before the apply).
 
+# Where the pods of OgCloud's own release run; game servers are the controller's.
+release_namespaces="ogcloud ogcloud-edge"
+
 # The addresses of the API server, one CIDR per line: the kubernetes Service's and, behind it, the server's own.
 api_server_cidrs() {
   {
@@ -48,7 +51,11 @@ deployed() {
 # The names of OgCloud's pods that are not Ready yet, one per line. Pods being deleted are left out, such as a replaced
 # revision's that is still shutting down: it never turns Ready again and is gone a moment later. So are finished pods.
 unready_pods() {
-  kubectl -n ogcloud get pods --field-selector=status.phase!=Succeeded,status.phase!=Failed \
-    -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.metadata.deletionTimestamp}{"\t"}{.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}' |
-    awk -F '\t' '$2 == "" && $3 != "True" { print $1 }'
+  local namespace pods
+  for namespace in $release_namespaces; do
+    pods=$(kubectl -n "$namespace" get pods --field-selector=status.phase!=Succeeded,status.phase!=Failed \
+      -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.metadata.deletionTimestamp}{"\t"}{.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}') ||
+      return 1
+    awk -F '\t' '$1 != "" && $2 == "" && $3 != "True" { print $1 }' <<<"$pods"
+  done
 }
