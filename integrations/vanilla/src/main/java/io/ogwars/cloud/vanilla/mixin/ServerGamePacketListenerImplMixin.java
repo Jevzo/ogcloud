@@ -5,6 +5,7 @@ import io.ogwars.cloud.vanilla.VanillaHooks;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.PlayerChatMessage;
@@ -86,15 +87,17 @@ abstract class ServerGamePacketListenerImplMixin {
 
     @Inject(method = "updateBookContents", at = @At("HEAD"), cancellable = true)
     private void ogcloud$wroteBook(List<FilteredText> pages, int slot, CallbackInfo write) {
-        ogcloud$wrote(pages.stream(), write);
+        ogcloud$wrote(pages.stream(), slot, write);
     }
 
     @Inject(method = "signBook", at = @At("HEAD"), cancellable = true)
     private void ogcloud$signedBook(FilteredText title, List<FilteredText> pages, int slot, CallbackInfo write) {
-        ogcloud$wrote(Stream.concat(Stream.of(title), pages.stream()), write);
+        ogcloud$wrote(Stream.concat(Stream.of(title), pages.stream()), slot, write);
     }
 
-    private void ogcloud$wrote(Stream<FilteredText> parts, CallbackInfo write) {
+    private void ogcloud$wrote(Stream<FilteredText> parts, int slot, CallbackInfo write) {
+        // Minecraft takes nothing from a client that holds no book to write in.
+        if (!player.getInventory().getItem(slot).has(DataComponents.WRITABLE_BOOK_CONTENT)) return;
         VanillaHooks hooks = hooks();
         if (hooks == null || hooks.mayWrite(player, parts.map(FilteredText::raw).toList())) return;
         // The client shows what was typed already.

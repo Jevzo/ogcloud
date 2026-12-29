@@ -8,6 +8,7 @@ import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.text.ChatFilter
 import io.ogwars.cloud.text.RichText
+import io.ogwars.cloud.text.Written
 import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -42,12 +43,18 @@ class ChatRules(
     }
 
     /** What a player wrote lately on this server. */
-    private class Memory {
+    private inner class Memory {
         /** What they said last, newest at the end. */
         val said = ArrayDeque<Pair<String, Long>>()
 
         /** What the platform heard of already, and when, by rule and text. */
         val told = HashMap<Pair<String, String>, Long>()
+
+        /** Books and the like are judged on the server's own thread, and a client may send one after the other. */
+        val written = Allowance(most = 2 * LONGEST_BOOK, perSecond = LONGEST_BOOK / 10, nanoTime)
+
+        /** The gateway passes on no more either, and the session is there for others too. */
+        val telling = Allowance(most = 20, perSecond = 2, nanoTime)
     }
 
     private val kept = KeptList("the chat rules", queries::chatRules) { list -> rules = list.mapNotNull(::prepared) }
@@ -60,8 +67,14 @@ class ChatRules(
     /** For every change of them and every Welcome. */
     fun refresh() = kept.refresh()
 
-    /** Without them everything passes, so a failed load is not left until the next change. */
-    fun retry() = kept.retry()
+    /**
+     * Every now and then: without rules everything passes, so a failed load is not left until the next change. A message
+     * of a player who left may be judged after [forget], so whoever is not [here] is forgotten once more.
+     */
+    fun upkeep(here: Set<UUID>) {
+        kept.retry()
+        memories.keys.retainAll(here)
+    }
 
     fun forget(player: UUID) {
         memories.remove(player)
@@ -69,18 +82,19 @@ class ChatRules(
 
     /**
      * What [player] reads in place of what they said; null lets it pass. The same words to somebody else, as [to] tells
-     * them apart, are no repetition.
+     * them apart, are no repetition; it is null when nobody knows who reads them.
      */
     fun said(
         player: UUID,
         text: String,
-        to: String = "",
+        to: String? = "",
     ): RichText? {
         if (rules.isEmpty() || text.isBlank()) return null
-        val gist = ChatFilter.gist(text)?.let { "$to $it" }
+        val written = Written(text)
+        val gist = to?.let { ChatFilter.gist(written)?.let { said -> "$to $said" } }
         val memory = memories.computeIfAbsent(player) { Memory() }
         return synchronized(memory) {
-            val refused = held(player, text) { check -> refusal(check, text, gist, memory) }
+            val refused = held(player, text, memory) { check -> refusal(check, written, gist, memory) }
             if (refused == null && gist != null) memory.remember(gist)
             refused
         }
@@ -94,17 +108,29 @@ class ChatRules(
         if (rules.isEmpty()) return null
         val memory = memories.computeIfAbsent(player) { Memory() }
         return synchronized(memory) {
-            parts.filter(String::isNotBlank).firstNotNullOfOrNull { part ->
-                held(player, part, memory) { check ->
-                    (check as? Check.Text)?.takeUnless { it.onlyTalk }?.let { it.filter.find(part)?.let(it.refusal) }
-                }
+            if (!memory.written.take(parts.sumOf(String::length))) {
+                messages.text(Message.HELD_TOO_MUCH)
+            } else {
+                // Every part is judged, since a later one may be what a rule punishes for.
+                parts.filter(String::isNotBlank).mapNotNull { judged(player, it, memory) }.firstOrNull()
             }
+        }
+    }
+
+    private fun judged(
+        player: UUID,
+        part: String,
+        memory: Memory,
+    ): RichText? {
+        val written = Written(part)
+        return held(player, part, memory, again = false) { check ->
+            (check as? Check.Text)?.takeUnless { it.onlyTalk }?.let { it.filter.find(written)?.let(it.refusal) }
         }
     }
 
     private fun refusal(
         check: Check,
-        text: String,
+        text: Written,
         gist: String?,
         memory: Memory,
     ): RichText? =
@@ -120,17 +146,18 @@ class ChatRules(
             }
         }
 
-    /** With a [memory] the platform hears of the same text only once in a while: an anvil asks at every click. */
+    /** Unless it counts [again], the platform hears of the same text only once in a while: an anvil asks at every click. */
     private fun held(
         player: UUID,
         text: String,
-        memory: Memory? = null,
+        memory: Memory,
+        again: Boolean = true,
         judge: (Check) -> RichText?,
     ): RichText? {
         val refusals = rules.mapNotNull { rule -> judge(rule.check)?.let { rule to it } }
         refusals
             .map { it.first }
-            .filter { it.punishes && memory?.toldLately(it.id, text) != true }
+            .filter { it.punishes && (again || !memory.toldLately(it.id, text)) && memory.telling.take(1) }
             .forEach { tell(heldMessage(player, it.id, text)) }
         return refusals.firstOrNull()?.second
     }
@@ -204,6 +231,9 @@ class ChatRules(
     private companion object {
         /** Whoever writes other things in between has not said the same again and again. */
         const val MOST_REMEMBERED = 10
+
+        /** A hundred pages. */
+        const val LONGEST_BOOK = 100 * ChatFilter.MAX_TEXT
         val TOLD_FOR: Duration = Duration.ofSeconds(10)
     }
 }

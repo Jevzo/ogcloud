@@ -143,12 +143,13 @@ func (s *Service) heldMessage(ctx context.Context, session *Session, held *nodev
 		s.reject(session, messageHeldMessage, rejectInvalid)
 		return
 	}
-	if !s.limits.held.Take(player, s.Now()) {
-		s.reject(session, messageHeldMessage, errRateLimited.Error())
-		return
-	}
+	// Checked first, so that no server uses up what counts for a player of another one.
 	if refusal := s.checkOwnPlayer(ctx, session, player); refusal != "" {
 		s.reject(session, messageHeldMessage, refusal)
+		return
+	}
+	if !s.limits.held.Take(player, s.Now()) {
+		s.reject(session, messageHeldMessage, errRateLimited.Error())
 		return
 	}
 	s.emit(ctx, session, messageHeldMessage, kafkatopics.ChatHeld, player, events.System(component),

@@ -94,7 +94,8 @@ abstract class NodeRuntime(
         command: String,
     ): String? {
         val (label, recipient, message) = WHISPER.matchEntire(command)?.destructured ?: return null
-        if (TypedCommand(label).name !in WHISPERS) return null
+        // Other plugins ask the server whom a player sees.
+        if (!TypedCommand(label).isMinecraftsWhisper) return null
         val unseen = platform.onlinePlayers().any { it.isCalled(recipient) && !visibility.sees(player, it.uuid) }
         return if (unseen) "$label$NOBODY$message" else null
     }
@@ -293,9 +294,6 @@ abstract class NodeRuntime(
     }
 
     private companion object {
-        /** Minecraft's own; other plugins ask the server whom a player sees. */
-        val WHISPERS = setOf("msg", "tell", "w")
-
         /** The command, whom to and what; without a message the server explains the command, whoever is named. */
         val WHISPER = Regex("""(/?\s*\S+\s+)(\S+)(\s+\S.*)""")
 

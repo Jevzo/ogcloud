@@ -31,6 +31,7 @@ class WritingGuard(
         val spoken = typed.spoken
         return when {
             spoken is Spoken.To -> rulesFor(player)?.said(player, spoken.text, spoken.recipient.lowercase())
+            spoken is Spoken.Answer -> rulesFor(player)?.said(player, spoken.text, to = null)
             spoken != null -> rulesFor(player)?.said(player, spoken.text)
             typed.isListedIn(network) -> rulesFor(player)?.said(player, typed.arguments)
             else -> null

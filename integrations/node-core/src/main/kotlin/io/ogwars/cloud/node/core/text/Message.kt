@@ -135,6 +135,7 @@ enum class Message(
     HELD_LINK("held.link", "address"),
     HELD_REPEAT("held.repeat"),
     HELD_CAPITALS("held.capitals"),
+    HELD_TOO_MUCH("held.too-much"),
     PUNISH_SENT("punish.sent", "player"),
     PUNISH_LIST_EMPTY("punish.list.empty"),
     PUNISH_LIST_HEADER("punish.list.header", "player"),

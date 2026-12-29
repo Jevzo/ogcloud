@@ -4,14 +4,14 @@ package io.ogwars.cloud.text
 internal class ListedWord(
     val word: String,
 ) {
-    private val plain = ChatFilter.plain(word)
+    private val plain = Written(word).plain
     private val parts = plain.trim(ANYTHING).split(NO_LETTER).filter(String::isNotEmpty)
 
     init {
         require(word.length <= MAX_LENGTH) { "'$word' is longer than $MAX_LENGTH characters" }
         require(word == word.trim() && parts.isNotEmpty()) { "'$word' is no word" }
         require(plain.trim(ANYTHING).none { it == ANYTHING || it in SIGNS }) {
-            "'$word' holds a sign: write the letter itself, and * only at the start or the end"
+            "'$word' holds a sign: write the letter itself, and a * only at the start or the end"
         }
     }
 
@@ -27,12 +27,18 @@ internal class ListedWord(
         val written = parts.map { part -> part.map { "$it${LOOK_ALIKES[it].orEmpty()}" } }
         val asListed = written.reduce { phrase, next -> phrase + BETWEEN + next }
         val apart = written.first().flatMap { listOf(BETWEEN, it) }.drop(1)
-        ways = if (parts.size == 1 && apart.size > 1) listOf(asListed, apart) else listOf(asListed)
+        // Figures with something between them are another number: 1.8.8 holds no 88.
+        val isWord = parts.size == 1 && apart.size > 1 && !isNumber
+        ways = if (isWord) listOf(asListed, apart) else listOf(asListed)
+        require(ways.all { it.size <= Long.SIZE_BITS }) { "'$word' is too long" }
     }
 
     companion object {
         /** Set apart it takes twice the places, and a [WordScanner] has 64 for each way. */
         const val MAX_LENGTH = 32
+
+        /** No sign that may stand for a letter, but for the `*` at the ends. */
+        const val PATTERN = "^\\*?[^*@!|$+]+\\*?$"
 
         /** The place between two words. */
         const val BETWEEN = ""

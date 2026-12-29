@@ -26,6 +26,12 @@ internal class TypedCommand(
             else -> null
         }
 
+    /** Whether it is one with which Minecraft itself, 1.8 included, lets players whisper. */
+    val isMinecraftsWhisper: Boolean = name in WHISPERS
+
+    /** Whether it is any of Minecraft's own for talking. */
+    val isMinecrafts: Boolean = isMinecraftsWhisper || name in PUBLIC
+
     /** Whether the owner named it among the network's commands for talking. */
     fun isListedIn(network: NetworkState): Boolean {
         val listed = network.settings.punishments.mutedCommandsList
@@ -33,8 +39,10 @@ internal class TypedCommand(
     }
 
     private companion object {
-        /** Minecraft's own commands and the usual ones of plugins, by whom they name first. */
-        val PRIVATE = setOf("msg", "tell", "w", "whisper", "pm", "dm", "m")
+        val WHISPERS = setOf("msg", "tell", "w")
+
+        /** With the usual ones of plugins, which a mute leaves to the owner's list: `/m` may as well open a menu. */
+        val PRIVATE = WHISPERS + setOf("whisper", "pm", "dm", "m")
         val ANSWERS = setOf("r", "reply")
         val PUBLIC = setOf("me", "teammsg", "tm")
     }

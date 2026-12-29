@@ -16,6 +16,7 @@ import io.ogwars.cloud.node.core.query.FakeQueries
 import io.ogwars.cloud.node.core.state.NetworkState
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.text.ChatFilter
 import io.ogwars.cloud.text.toPlain
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -129,6 +130,8 @@ class WritingGuardTest {
         guard.said(steve, "gg") shouldBe null
         guard.ran(steve, "/msg Alex buy at my shop") shouldBe null
         (guard.ran(steve, "/tell alex buy at my shop") != null) shouldBe true
+        repeat(2) { guard.ran(steve, "/r come to spawn") shouldBe null }
+        guard.said(steve, "come to spawn") shouldBe null
         pass(Duration.ofSeconds(10))
         guard.said(steve, "buy at my shop") shouldBe null
 
@@ -139,11 +142,17 @@ class WritingGuardTest {
     @Test
     fun `whoever leaves starts anew`() {
         with(repeats(30))
-        guard.said(steve, "Buy at my shop") shouldBe null
+
+        fun offer() = guard.said(steve, "Buy at my shop")
+        offer() shouldBe null
 
         rules.forget(steve)
+        offer() shouldBe null
 
-        guard.said(steve, "Buy at my shop") shouldBe null
+        rules.upkeep(setOf(steve))
+        (offer() != null) shouldBe true
+        rules.upkeep(setOf(alex))
+        offer() shouldBe null
     }
 
     @Test
@@ -154,6 +163,38 @@ class WritingGuardTest {
         guard.wrote(steve, listOf("First page", "", "SHOP IS OPEN")) shouldBe null
         guard.wrote(steve, listOf("First page", "Rita is an idiot"))?.toPlain() shouldBe
             "You cannot write 'idiot' here."
+    }
+
+    @Test
+    fun `every page counts, also behind one that is held back for something else`() {
+        with(links(), words("idiot", punishes = true))
+
+        guard.wrote(steve, listOf("example.com", "Rita is an idiot"))?.toPlain() shouldBe
+            "You cannot write links here, such as example.com."
+        told.map { it.text } shouldContainExactly listOf("Rita is an idiot")
+    }
+
+    @Test
+    fun `whoever sends one book after the other has to wait`() {
+        with(words("idiot"))
+        val book = List(100) { "x".repeat(ChatFilter.MAX_TEXT) }
+
+        repeat(2) { guard.wrote(steve, book) shouldBe null }
+        guard.wrote(steve, listOf("One page"))?.toPlain() shouldBe "That is a lot at once. Try again in a moment."
+        guard.wrote(alex, book) shouldBe null
+        pass(Duration.ofSeconds(10))
+        guard.wrote(steve, book) shouldBe null
+    }
+
+    @Test
+    fun `the platform hears of no more than it counts`() {
+        with(words("idiot", punishes = true))
+
+        repeat(50) { (guard.said(steve, "idiot $it") != null) shouldBe true }
+        told.size shouldBe 20
+        pass(Duration.ofSeconds(1))
+        repeat(5) { guard.said(steve, "idiot $it") }
+        told.size shouldBe 22
     }
 
     @Test
@@ -203,11 +244,11 @@ class WritingGuardTest {
         guard.said(steve, "idiot") shouldBe null
 
         queries.down = false
-        rules.retry()
+        rules.upkeep(emptySet())
         (guard.said(steve, "idiot") != null) shouldBe true
 
         queries.chatRules.clear()
-        rules.retry()
+        rules.upkeep(emptySet())
         (guard.said(steve, "idiot") != null) shouldBe true
         rules.refresh()
         guard.said(steve, "idiot") shouldBe null

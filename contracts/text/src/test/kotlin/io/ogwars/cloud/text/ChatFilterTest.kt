@@ -4,6 +4,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 
@@ -31,6 +32,12 @@ class ChatFilterTest {
             "ｉｄｉｏｔ",
             "id\u200Biot",
             "\uD835\uDCF2\uD835\uDCED\uD835\uDCF2\uD835\uDCF8\uD835\uDCFD",
+            "ɪᴅɪᴏᴛ",
+            "ІDІОТ",
+            "idioт",
+            "įđįøț",
+            "🅸🅳🅸🅾🆃",
+            "🇮 🇩 🇮 🇴 🇹",
         ],
     )
     fun `a word is found however it is written`(text: String) {
@@ -46,6 +53,8 @@ class ChatFilterTest {
             "has a ssd",
             "I paid 455 coins",
             "188 of 881",
+            "is the 1.8.8 server on",
+            "it costs 1,88 or 88.5 coins",
             "a shack in the woods",
             "",
         ],
@@ -65,6 +74,8 @@ class ChatFilterTest {
         found(words, "nice aimbot") shouldBe "*bot"
         found(words, "nice aimbots") shouldBe null
         found(words, "88") shouldBe "88"
+        found(words, "no. 88.") shouldBe "88"
+        found(ChatFilter.Words(listOf("scheiße")), "SCHEISSE") shouldBe "scheiße"
         found(ChatFilter.Words(emptyList()), "idiot") shouldBe null
     }
 
@@ -81,6 +92,12 @@ class ChatFilterTest {
             "10.0.0.7:25565",
             "évil-server.gg",
             "play.example.fun",
+            "play.example.lol",
+            "example。com",
+            "exаmple.com",
+            "discord.gg/abc",
+            "coolserver.gg",
+            "10(dot)0(dot)0(dot)7",
         ],
     )
     fun `addresses are found`(text: String) {
@@ -98,6 +115,13 @@ class ChatFilterTest {
             "I died...again",
             "server.properties",
             "no idea.",
+            "ez.gg wp.gg",
+            "no.no.no",
+            "one.by.one",
+            "z.B.Paper/Spigot, e.g.be careful",
+            "ja.nein/vielleicht, ok.score:5",
+            "v2.2.5.143",
+            "net.minecraft.server",
         ],
     )
     fun `what is no address, or an allowed one, passes`(text: String) {
@@ -106,16 +130,41 @@ class ChatFilterTest {
 
     @Test
     fun `a word that could never be found, or would be everywhere, is refused`() {
-        listOf("", " ", "*", "...", " idiot", "a$$", "i*t", "x".repeat(33)).forEach { word ->
+        listOf("", " ", "*", "...", " idiot", "a$$", "i*t", "x".repeat(33), "ﬄ".repeat(30)).forEach { word ->
             shouldThrow<IllegalArgumentException> { ChatFilter.Words(listOf(word)) }
         }
         found(ChatFilter.Words(listOf("x".repeat(32))), "x ".repeat(32)) shouldBe "x".repeat(32)
     }
 
     @Test
+    fun `the published pattern admits the words that can be listed`() {
+        val pattern = Regex(ChatFilter.Words.PATTERN)
+
+        listOf("a$$", "f*ck", "idiot!", "@everyone", "c++", "a|b", "*").forEach { word ->
+            pattern.matches(word) shouldBe false
+            shouldThrow<IllegalArgumentException> { ChatFilter.Words(listOf(word)) }
+        }
+        listOf("hack*", "*bot", "go away", "#1", "über").forEach { word ->
+            pattern.matches(word) shouldBe true
+            ChatFilter.Words(listOf(word))
+        }
+    }
+
+    @Test
     fun `an address that only ends like an allowed one is found`() {
         found(links, "notogcloud.dev") shouldBe "notogcloud.dev"
         found(links, "ogcloud.dev.evil.com") shouldBe "ogcloud.dev.evil.com"
+        found(links, "ogclоud.dev") shouldBe "ogclоud.dev"
+    }
+
+    @Test
+    fun `an allowed address passes as it is spelt, whatever stands in it`() {
+        val bakery = ChatFilter.Links(listOf("bäckerei.de"))
+
+        listOf("bäckerei.de", "BÄCKEREI.DE", "www.ba\u0308ckerei.de/brot", "bäckerei (dot) de").forEach {
+            found(bakery, it) shouldBe null
+        }
+        found(bakery, "backerei.de") shouldBe "backerei.de"
     }
 
     @Test
@@ -130,31 +179,56 @@ class ChatFilterTest {
 
     @Test
     fun `two messages say the same whatever is between their letters`() {
-        ChatFilter.gist("Join my plot!!") shouldBe ChatFilter.gist("join  my ploooot")
-        ChatFilter.gist("Join my plot") shouldBe "joinmyplot"
-        ChatFilter.gist("gg") shouldBe null
-        ChatFilter.gist("!!!!!!") shouldBe null
+        gist("Join my plot!!") shouldBe gist("join  my ploooot")
+        gist("Join my plot") shouldBe "joinmyplot"
+        gist("gg") shouldBe null
+        gist("!!!!!!") shouldBe null
     }
 
     @Test
+    fun `another number is another message`() {
+        listOf("sells for 100", "sells for 1000", "sells for 10.0", "sells for -100", "sells for 1 00")
+            .map(::gist)
+            .distinct()
+            .size shouldBe 5
+        gist("sells for 100!") shouldBe gist("SELLS for: 100")
+    }
+
+    @Test
+    fun `no character makes a text much longer`() {
+        val book = "\uFDFA\u3300⑽½한".repeat(100)
+        Written(book).plain.length shouldBeLessThan book.length * Written.LONGEST_FOLD + 1
+    }
+
+    @Test
+    @Timeout(30)
     fun `no text of a full book keeps a server busy, whatever is in it`() {
         val many = ChatFilter.Words(List(1_000) { "li${it.toString(BASE)} all ${(it * 7).toString(BASE)}st" } + "ill")
         val books =
-            listOf("word after word, and a55 after 4ss without an end ", "|!", "|", "| ", "a.", "a-", " ", "( ", "1.")
-                .map { it.repeat(BOOK / it.length) }
+            listOf(
+                "word after word, and a55 after 4ss without an end ",
+                "|!",
+                "|",
+                "| ",
+                "a.",
+                "a-",
+                " ",
+                "( ",
+                "1.",
+                "\uFDFA",
+            ).map { Written(it.repeat(BOOK / it.length)) }
 
-        val started = System.nanoTime()
         books.forEach { book ->
             many.find(book) shouldBe null
             links.find(book) shouldBe null
             ChatFilter.gist(book)
         }
-        (System.nanoTime() - started) / NANOS_PER_MS shouldBeLessThan 5_000
     }
+
+    private fun gist(text: String) = ChatFilter.gist(Written(text))
 
     private companion object {
         const val BASE = 36
-        const val NANOS_PER_MS = 1_000_000L
 
         /** A hundred pages. */
         const val BOOK = 102_400

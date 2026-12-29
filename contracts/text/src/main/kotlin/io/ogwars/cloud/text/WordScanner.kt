@@ -28,6 +28,10 @@ internal class WordScanner(
     private val between: LongArray
     private val places = HashMap<Char, LongArray>()
 
+    /** Per character the slots in which a row can begin with it, at the start of a word and within one. */
+    private val beginnings: Map<Char, IntArray>
+    private val openBeginnings: Map<Char, IntArray>
+
     init {
         val ways = words.map(::ListedWord).flatMap { word -> word.ways.map { word to it } }
         // First fit, so that no row is split between two longs.
@@ -50,7 +54,12 @@ internal class WordScanner(
         numbers = LongArray(slots)
         between = LongArray(slots)
         ways.forEachIndexed { index, (word, way) -> add(word, way, positions[index].first, positions[index].second) }
+        beginnings = places.mapValues { (_, own) -> own.slotsWithAnyOf(starts) }
+        openBeginnings = places.mapValues { (_, own) -> own.slotsWithAnyOf(openStarts) }
     }
+
+    private fun LongArray.slotsWithAnyOf(other: LongArray): IntArray =
+        indices.filter { this[it] and other[it] != 0L }.toIntArray()
 
     private fun add(
         word: ListedWord,
@@ -77,26 +86,79 @@ internal class WordScanner(
     }
 
     /** The first listed word that stands in [plain], as it was listed. */
-    fun find(plain: String): String? {
-        val here = LongArray(slots)
-        // The same without what holds only figures and signs so far: 455 looks like a word but is a number.
-        val lettered = LongArray(slots)
-        plain.forEachIndexed { index, character ->
-            val own = places[character]
-            val solid = character.isLetterOrDigit()
-            val begins = index == 0 || !plain[index - 1].isLetterOrDigit()
-            val stops = index == plain.lastIndex || !plain[index + 1].isLetterOrDigit()
-            for (slot in 0 until slots) {
+    fun find(plain: String): String? = Pass(plain).find()
+
+    /** One look at one text. Hardly a row is under way at any time, so only slots with one are moved on. */
+    private inner class Pass(
+        private val plain: String,
+    ) {
+        private val here = LongArray(slots)
+
+        /** The same without what holds only figures and signs so far: 455 looks like a word but is a number. */
+        private val lettered = LongArray(slots)
+
+        /** The first [underWay] of these are the slots with a row under way. */
+        private val active = IntArray(slots)
+        private var underWay = 0
+
+        fun find(): String? {
+            for (index in plain.indices) {
+                val found = Step(index).run()
+                if (found != null) return found
+            }
+            return null
+        }
+
+        private inner class Step(
+            index: Int,
+        ) {
+            private val character = plain[index]
+            private val own = places[character]
+            private val solid = character.isLetterOrDigit()
+            private val begins = index == 0 || !plain[index - 1].isLetterOrDigit()
+            private val stops = index == plain.lastIndex || !plain[index + 1].isLetterOrDigit()
+
+            // What stands before or after the point of a longer number is no number of its own.
+            private val afterPoint = begins && hasFigureAndPoint(index - 2, index - 1)
+            private val beforePoint = stops && hasFigureAndPoint(index + 2, index + 1)
+
+            fun run(): String? {
+                val before = underWay
+                underWay = 0
+                for (at in 0 until before) move(active[at])?.let { return it }
+                val beginning = (if (begins) beginnings else openBeginnings)[character] ?: return null
+                for (slot in beginning) if (here[slot] == 0L) move(slot)?.let { return it }
+                return null
+            }
+
+            private fun move(slot: Int): String? {
                 val fits = (own?.get(slot) ?: 0L) or (if (solid) 0L else between[slot])
-                val next = (onward(here, slot) or (if (begins) starts else openStarts)[slot]) and fits
+                val first =
+                    when {
+                        !begins -> openStarts[slot]
+                        afterPoint -> starts[slot] and numbers[slot].inv()
+                        else -> starts[slot]
+                    }
+                val next = (onward(here, slot) or first) and fits
                 here[slot] = next
                 lettered[slot] =
                     if (character.isLetter()) next else (onward(lettered, slot) and fits) or (next and numbers[slot])
-                val found = lettered[slot] and (if (stops) ends else openEnds)[slot]
-                if (found != 0L) return rows.first { it.slot == slot && it.end and found != 0L }.word
+                if (next != 0L) active[underWay++] = slot
+                val last =
+                    when {
+                        !stops -> openEnds[slot]
+                        beforePoint -> ends[slot] and numbers[slot].inv()
+                        else -> ends[slot]
+                    }
+                val found = lettered[slot] and last
+                return if (found == 0L) null else rows.first { it.slot == slot && it.end and found != 0L }.word
             }
         }
-        return null
+
+        private fun hasFigureAndPoint(
+            figure: Int,
+            point: Int,
+        ): Boolean = plain.getOrNull(figure)?.isDigit() == true && (plain[point] == '.' || plain[point] == ',')
     }
 
     /** A place may be taken again and again, however long a letter is drawn out, and leads to the next one of its row. */

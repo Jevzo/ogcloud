@@ -273,6 +273,23 @@ func TestWhatWasHeldBackOfOnePlayerIsLimited(t *testing.T) {
 	}
 }
 
+func TestNoServerUsesUpWhatCountsForPlayersOfAnother(t *testing.T) {
+	h := start(t, patience)
+	h.state.sessions[visitorUUID] = &internalv1.PlayerSession{PlayerUuid: visitorUUID, PlayerName: "Steve", ProxyId: "s-proxy", ServerId: "s-other"}
+	lobby := h.welcomed(t, lobbyToken, eventsv1.NodeType_NODE_TYPE_BACKEND)
+	for range int(heldRate.Burst) {
+		send(t, lobby, held(ruleUUID, visitorUUID, "You idiot"))
+	}
+	h.settle(t, lobby)
+
+	h.state.sessions[visitorUUID] = &internalv1.PlayerSession{PlayerUuid: visitorUUID, PlayerName: "Steve", ProxyId: "s-proxy", ServerId: "s-lobby"}
+	send(t, lobby, held(ruleUUID, visitorUUID, "You idiot"))
+
+	if published := h.settle(t, lobby); len(published) != 1 {
+		t.Errorf("passed on %d", len(published))
+	}
+}
+
 func TestOnlyProxiesSendChatAndReadCases(t *testing.T) {
 	h := start(t, patience)
 	lobby := h.welcomed(t, lobbyToken, eventsv1.NodeType_NODE_TYPE_BACKEND)

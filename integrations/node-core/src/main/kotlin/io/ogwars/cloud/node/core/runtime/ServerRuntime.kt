@@ -70,7 +70,9 @@ class ServerRuntime(
 
     override fun startTasks() {
         every(HOLD_CHECK, "world hold", files, worldHold::check)
-        every(RULES_RETRY, "chat rules retry", task = chatRules::retry)
+        every(RULES_UPKEEP, "chat rules upkeep") {
+            chatRules.upkeep(platform.onlinePlayers().mapTo(HashSet(), OnlinePlayer::uuid))
+        }
     }
 
     /** On the server thread, before the server saves its worlds a last time; [close] may come after that. */
@@ -157,6 +159,6 @@ class ServerRuntime(
 
     private companion object {
         val HOLD_CHECK: Duration = Duration.ofSeconds(1)
-        val RULES_RETRY: Duration = Duration.ofSeconds(30)
+        val RULES_UPKEEP: Duration = Duration.ofSeconds(30)
     }
 }
