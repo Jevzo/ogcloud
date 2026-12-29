@@ -14,8 +14,13 @@ export interface CaseReportView {
   reason: string;
   reportedAt: string;
   /**
-     * What the player tried to write when a chat rule punished them for it, which is what the case is for then; `null` for a report by a player
+     * What the player tried to write when a chat rule punished them for it, which is what the case is for then; `null` for a report
      * @nullable
      */
   heldBack?: string | null;
+  /**
+     * The group whose server's plugin reported the player; `null` for a report by a player
+     * @nullable
+     */
+  pluginGroup?: string | null;
 }

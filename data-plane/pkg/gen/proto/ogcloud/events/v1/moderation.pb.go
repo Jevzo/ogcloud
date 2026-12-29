@@ -498,13 +498,15 @@ func (*CaseChanged_Assigned) isCaseChanged_News() {}
 
 type CaseReported struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Empty where a chat rule punished the player, which nobody reported (D-0366).
+	// Empty where a plugin reported the player, or a chat rule punished them (D-0366).
 	ReporterName string `protobuf:"bytes,1,opt,name=reporter_name,json=reporterName,proto3" json:"reporter_name,omitempty"`
 	Reason       string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
 	// This one included.
 	Reports uint32 `protobuf:"varint,3,opt,name=reports,proto3" json:"reports,omitempty"`
 	// Who works on the case already; empty while nobody does.
-	Moderator     string `protobuf:"bytes,4,opt,name=moderator,proto3" json:"moderator,omitempty"`
+	Moderator string `protobuf:"bytes,4,opt,name=moderator,proto3" json:"moderator,omitempty"`
+	// The group whose server's plugin reported the player (D-0364).
+	PluginGroup   string `protobuf:"bytes,5,opt,name=plugin_group,json=pluginGroup,proto3" json:"plugin_group,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -563,6 +565,13 @@ func (x *CaseReported) GetReports() uint32 {
 func (x *CaseReported) GetModerator() string {
 	if x != nil {
 		return x.Moderator
+	}
+	return ""
+}
+
+func (x *CaseReported) GetPluginGroup() string {
+	if x != nil {
+		return x.PluginGroup
 	}
 	return ""
 }
@@ -797,12 +806,13 @@ const file_ogcloud_events_v1_moderation_proto_rawDesc = "" +
 	"\breported\x18\x06 \x01(\v2\x1f.ogcloud.events.v1.CaseReportedH\x00R\breported\x124\n" +
 	"\x05freed\x18\a \x01(\v2\x1c.ogcloud.events.v1.CaseFreedH\x00R\x05freed\x12=\n" +
 	"\bassigned\x18\b \x01(\v2\x1f.ogcloud.events.v1.CaseAssignedH\x00R\bassignedB\x06\n" +
-	"\x04news\"\x83\x01\n" +
+	"\x04news\"\xa6\x01\n" +
 	"\fCaseReported\x12#\n" +
 	"\rreporter_name\x18\x01 \x01(\tR\freporterName\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x18\n" +
 	"\areports\x18\x03 \x01(\rR\areports\x12\x1c\n" +
-	"\tmoderator\x18\x04 \x01(\tR\tmoderator\"\v\n" +
+	"\tmoderator\x18\x04 \x01(\tR\tmoderator\x12!\n" +
+	"\fplugin_group\x18\x05 \x01(\tR\vpluginGroup\"\v\n" +
 	"\tCaseFreed\"/\n" +
 	"\fCaseAssigned\x12\x1f\n" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +

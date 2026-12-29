@@ -70,13 +70,15 @@ message CaseChanged {
 }
 
 message CaseReported {
-  // Empty where a chat rule punished the player, which nobody reported (D-0366).
+  // Empty where a plugin reported the player, or a chat rule punished them (D-0366).
   string reporter_name = 1;
   string reason = 2;
   // This one included.
   uint32 reports = 3;
   // Who works on the case already; empty while nobody does.
   string moderator = 4;
+  // The group whose server's plugin reported the player (D-0364).
+  string plugin_group = 5;
 }
 
 message CaseFreed {}

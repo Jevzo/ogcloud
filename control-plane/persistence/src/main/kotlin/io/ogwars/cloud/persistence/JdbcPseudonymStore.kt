@@ -42,6 +42,16 @@ private enum class Writing(
         shown = "false",
         byPlayers = true,
     ),
+
+    // The others carry a reason the owner configured. A plugin knows players alone.
+    PLUGIN_REPORTS(
+        MentionPlace.PLUGIN_REPORT,
+        "case_reports",
+        "reason",
+        "reported_at",
+        own = "plugin_group is not null",
+        byPlayers = true,
+    ),
     ;
 
     fun mentionsOf(person: Person) =

@@ -39,7 +39,7 @@ type adminChange struct {
 	targetGone error
 }
 
-// adminRequest publishes an in-game admin's change for the API and answers it with a result (D-0132).
+// adminRequest publishes an in-game admin's change, or what a plugin asks for, and answers it with a result (D-0132).
 func (s *Service) adminRequest(ctx context.Context, session *Session, request *nodev1.AdminRequest) {
 	result := &nodev1.AdminRequestResult{RequestId: request.GetRequestId()}
 	if err := s.issueAdminChange(ctx, session, request); err != nil {
@@ -50,9 +50,15 @@ func (s *Service) adminRequest(ctx context.Context, session *Session, request *n
 }
 
 func (s *Service) issueAdminChange(ctx context.Context, session *Session, request *nodev1.AdminRequest) error {
+	if request.GetRequestId() == "" {
+		return errInvalid
+	}
+	if plugin := request.GetPlugin(); plugin != nil {
+		return s.pluginModeration(ctx, session, plugin)
+	}
 	player := request.GetActingPlayerUuid()
 	change, ok := adminChangeOf(request)
-	if !ok || request.GetRequestId() == "" || !uuidText.MatchString(player) {
+	if !ok || !uuidText.MatchString(player) {
 		return errInvalid
 	}
 	if request.GetReport() != nil && !s.limits.reports.Take(player, s.Now()) {

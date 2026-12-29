@@ -52,6 +52,14 @@ data class ActingModerator(
 ) {
     /** As cases know them (D-0363). */
     val holder: CaseHolder get() = CaseHolder(who, player)
+
+    companion object {
+        /** Nobody in person, such as the chat filter: may punish everybody but the protected. */
+        fun automatic(
+            actor: Actor,
+            name: String,
+        ) = ActingModerator(Moderator(actor, name), PunishmentRight.entries.toSet() - PunishmentRight.OVERRIDE)
+    }
 }
 
 /** Who punishes, under the name others know them by, and what they may. */

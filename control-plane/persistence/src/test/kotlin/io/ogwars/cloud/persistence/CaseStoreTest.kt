@@ -10,6 +10,7 @@ import io.ogwars.cloud.domain.moderation.CaseHolder
 import io.ogwars.cloud.domain.moderation.CaseOutcome
 import io.ogwars.cloud.domain.moderation.CaseState
 import io.ogwars.cloud.domain.moderation.ChatLine
+import io.ogwars.cloud.domain.moderation.MAX_PLUGIN_REPORTS
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.punishment.Moderator
@@ -17,6 +18,7 @@ import io.ogwars.cloud.domain.punishment.PunishmentKind
 import io.ogwars.cloud.domain.punishment.Sentence
 import io.ogwars.cloud.domain.store.AlreadyReportedException
 import io.ogwars.cloud.domain.store.CaseStore
+import io.ogwars.cloud.domain.store.MentionPlace
 import io.ogwars.cloud.domain.store.NewReport
 import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.PseudonymStore
@@ -133,6 +135,48 @@ class CaseStoreTest(
         pseudonyms.pseudonymise(named, "erased-1")
         cases.reports(case.id).mapNotNull { it.heldBack }.distinct() shouldBe listOf("erased-1 is an idiot")
     }
+
+    @Test
+    fun `a plugin's report joins the case once, and names nobody who was erased`() {
+        val case = report(steve, rita, "Killaura")
+        listOf("bedwars", "lobby").map { byPlugin(it, "Killaura on Rita").id } shouldContainExactly
+            listOf(case.id, case.id)
+        shouldThrow<AlreadyReportedException> { byPlugin("bedwars", "Killaura on Rita") }
+
+        cases.reports(case.id).map { it.pluginGroup } shouldContainExactlyInAnyOrder listOf(null, "bedwars", "lobby")
+        val named = Person(rita.toString(), setOf("Rita"))
+        pseudonyms.mentions(named).map { it.place to it.text }.distinct() shouldContainExactly
+            listOf(MentionPlace.PLUGIN_REPORT to "Killaura on Rita")
+        pseudonyms.pseudonymise(named, "erased-1")
+        cases.find(case.id)?.reasons.orEmpty() shouldContainExactlyInAnyOrder
+            listOf("Killaura", "Killaura on erased-1")
+    }
+
+    @Test
+    fun `an erasure passes over a plugin's reasons that only named somebody differently`() {
+        val case = report(steve, rita, "Killaura")
+        listOf("Teaming with Rita", "Teaming with rita", "Teaming with $rita").forEach { byPlugin("bedwars", it) }
+
+        pseudonyms.pseudonymise(Person(rita.toString(), setOf("Rita")), "erased-1")
+
+        cases.reports(case.id).filter { it.pluginGroup != null }.map { it.reason } shouldContainExactly
+            List(3) { "Teaming with erased-1" }
+    }
+
+    @Test
+    fun `a group's plugins add only so much to one case`() {
+        val case = byPlugin("bedwars", "Killaura")
+        repeat(MAX_PLUGIN_REPORTS - 1) { byPlugin("bedwars", "Killaura, $it hits") }
+
+        shouldThrow<AlreadyReportedException> { byPlugin("bedwars", "Killaura, 99 hits") }
+        byPlugin("lobby", "Killaura").id shouldBe case.id
+        report(steve, rita, "Cheating").reports shouldBe MAX_PLUGIN_REPORTS + 2
+    }
+
+    private fun byPlugin(
+        group: String,
+        reason: String,
+    ) = cases.report(nextId(), steve, NewReport(nextId(), null, reason, NOW, pluginGroup = group))
 
     @Test
     fun `only whoever saw it as it is changes a case`() {

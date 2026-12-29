@@ -210,11 +210,12 @@ message PortalChangeRequest {
   }
 }
 
-// An in-game admin's change on behalf of a player connected through the sending proxy (D-0132).
+// An in-game admin's change on behalf of a player connected through the sending proxy (D-0132), or what a plugin asks the
+// moderation for, which any node may send.
 message AdminRequest {
   // Chosen by the node, unique per session; echoed in the AdminRequestResult.
   string request_id = 1;
-  // Must be connected through the sending proxy and hold the change's admin node.
+  // Must be connected through the sending proxy and hold the change's admin node; empty for a plugin.
   string acting_player_uuid = 2;
   oneof change {
     GroupMaintenanceChange group_maintenance = 3;
@@ -229,6 +230,7 @@ message AdminRequest {
     CaseCommand case_command = 10;
     ReportNotices report_notices = 11;
     HidingChange hiding = 12;
+    PluginModeration plugin = 13;
   }
 }
 

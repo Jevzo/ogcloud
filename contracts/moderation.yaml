@@ -1,0 +1,9 @@
+# What plugins may tell the moderation (D-0364): the gateway enforces it, the SDK checks it early for plugin authors.
+# Regenerate with `mise run gen` after editing.
+object: ModerationLimits
+doc: Limits of what plugins tell the moderation, shared by the gateway and the node integrations.
+constants:
+  - name: maxPluginReason
+    type: int
+    value: "100"
+    doc: The most characters of a plugin's own reason to report a player.

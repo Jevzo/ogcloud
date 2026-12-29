@@ -1,5 +1,6 @@
 package io.ogwars.cloud.node.core.moderation
 
+import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.node.core.permission.PermissionCache
 import io.ogwars.cloud.node.core.state.NetworkState
 import io.ogwars.cloud.text.RichText
@@ -24,10 +25,15 @@ class MuteGuard(
         val profile = permissions.rank(player)?.profile
         return when {
             profile == null -> if (permissions.isAwaiting(player)) texts.notKnownYet() else null
-            profile.hasMute() && profile.mute.runsAt(clock.instant()) -> texts.of(profile.mute, profile.playerName)
+            isMuted(profile) -> texts.of(profile.mute, profile.playerName)
             else -> null
         }
     }
+
+    /** Null while this node does not know the player. */
+    fun isMuted(player: UUID): Boolean? = permissions.rank(player)?.profile?.let(::isMuted)
+
+    fun isMuted(profile: PlayerProfile): Boolean = profile.hasMute() && profile.mute.runsAt(clock.instant())
 
     /** The same for a command, with or without its slash; only those for talking are refused. */
     fun refusal(

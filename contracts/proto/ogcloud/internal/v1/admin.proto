@@ -9,7 +9,8 @@ option java_multiple_files = true;
 option java_package = "io.ogwars.cloud.contracts.internal.v1";
 
 // Topic ogcloud.admin.change, key: the group id, "network", the player uuid or, for a punishment or report, their name, or
-// the case's number. A change from the game for the API to apply like a dashboard edit, with the player as actor (D-0132).
+// the case's number. A change from the game for the API to apply like a dashboard edit, with the player as actor (D-0132),
+// or, with the server as actor, what a plugin asks for (D-0364).
 message AdminChangeRequested {
   ogcloud.events.v1.EventMetadata metadata = 1;
   oneof change {
@@ -22,5 +23,14 @@ message AdminChangeRequested {
     ogcloud.node.v1.CaseCommand case_command = 8;
     ogcloud.node.v1.ReportNotices report_notices = 9;
     ogcloud.node.v1.HidingChange hiding = 10;
+    PluginRequest plugin = 11;
   }
+}
+
+message PluginRequest {
+  // Whose server the plugin runs on.
+  string group_id = 1;
+  ogcloud.node.v1.PluginModeration moderation = 2;
+  // That server's id, which the player is on too; empty for a proxy's plugin, who may ask about anybody.
+  string server_id = 3;
 }

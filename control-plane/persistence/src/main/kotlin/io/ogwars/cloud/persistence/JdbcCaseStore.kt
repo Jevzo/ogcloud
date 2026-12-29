@@ -10,6 +10,7 @@ import io.ogwars.cloud.domain.moderation.CaseOutcome
 import io.ogwars.cloud.domain.moderation.CaseReport
 import io.ogwars.cloud.domain.moderation.CaseState
 import io.ogwars.cloud.domain.moderation.ChatLine
+import io.ogwars.cloud.domain.moderation.MAX_PLUGIN_REPORTS
 import io.ogwars.cloud.domain.store.AlreadyReportedException
 import io.ogwars.cloud.domain.store.CaseStore
 import io.ogwars.cloud.domain.store.ChatWanted
@@ -39,13 +40,15 @@ class JdbcCaseStore(
         findByReport(report.id)?.let { return it }
         // Whoever closes it waits for this, or has closed it already and it is no longer found.
         val case = one("$OPEN_ABOUT for update of c", playerUuid) ?: opened(caseId, playerUuid, report.at)
+        report.pluginGroup?.let { requireNews(case, it, report.reason) }
         val added =
             jdbc
                 .sql(
                     """
-                    insert into case_reports (id, case_id, reporter_uuid, reason, reported_at, server_id, held_back)
-                    values (:id, :case, :reporter, :reason, :at, :server, :heldBack)
-                    on conflict (case_id, reporter_uuid, reason) do nothing
+                    insert into case_reports
+                        (id, case_id, reporter_uuid, reason, reported_at, server_id, held_back, plugin_group)
+                    values (:id, :case, :reporter, :reason, :at, :server, :heldBack, :pluginGroup)
+                    on conflict do nothing
                     """.trimIndent(),
                 ).param("id", report.id)
                 .param("case", case.id)
@@ -54,9 +57,29 @@ class JdbcCaseStore(
                 .param("at", report.at.toTimestamp())
                 .param("server", report.serverId)
                 .param("heldBack", report.heldBack)
+                .param("pluginGroup", report.pluginGroup)
                 .update()
-        if (added == 0) throw AlreadyReportedException("You reported ${case.playerName} for this already")
+        if (added == 0) throw AlreadyReportedException("${case.playerName} was reported for this already")
         return stored(case.id)
+    }
+
+    /** Checked here and not by an index, since an erasure may make two reasons that named somebody the same. */
+    private fun requireNews(
+        case: Case,
+        pluginGroup: String,
+        reason: String,
+    ) {
+        val told =
+            jdbc
+                .sql("select reason from case_reports where case_id = ? and plugin_group = ?")
+                .params(case.id, pluginGroup)
+                .query(String::class.java)
+                .list()
+        if (reason in told || told.size >= MAX_PLUGIN_REPORTS) {
+            throw AlreadyReportedException(
+                "Plugins on $pluginGroup reported ${case.playerName} for this or enough else",
+            )
+        }
     }
 
     private fun opened(
@@ -239,6 +262,7 @@ class JdbcCaseStore(
                     rs.instant("reported_at"),
                     rs.instantOrNull("chat_added_at") != null,
                     rs.getString("held_back"),
+                    rs.getString("plugin_group"),
                 )
             }.list()
 

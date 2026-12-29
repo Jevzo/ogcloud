@@ -84,7 +84,7 @@ fun Case.toView(viewer: CaseHolder?) =
 
 data class CaseReportView(
     val id: UUID,
-    /** Null once the reporter was erased, and where a chat rule punished the player. */
+    /** Null once the reporter was erased, and where no player reported them. */
     val reporterUuid: UUID?,
     val reporterName: String?,
     val reason: String,
@@ -92,9 +92,13 @@ data class CaseReportView(
     @field:Schema(
         description =
             "What the player tried to write when a chat rule punished them for it, which is what the case is for " +
-                "then; `null` for a report by a player",
+                "then; `null` for a report",
     )
     val heldBack: String?,
+    @field:Schema(
+        description = "The group whose server's plugin reported the player; `null` for a report by a player",
+    )
+    val pluginGroup: String?,
 )
 
 data class CaseChatLineView(
@@ -135,7 +139,7 @@ data class CaseDetailsView(
     val fileLimits: CaseFileLimits,
 )
 
-fun CaseReport.toView() = CaseReportView(id, reporterUuid, reporterName, reason, reportedAt, heldBack)
+fun CaseReport.toView() = CaseReportView(id, reporterUuid, reporterName, reason, reportedAt, heldBack, pluginGroup)
 
 fun ChatLine.toView() = CaseChatLineView(id, serverName, playerUuid, playerName, recipientName, text, saidAt)
 

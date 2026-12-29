@@ -678,6 +678,100 @@ func (x *ReportNotices) GetShown() bool {
 	return false
 }
 
+// What a plugin asks for (D-0364), a backend's only about players on it. What the API decides after the gateway took it
+// is told to nobody.
+type PluginModeration struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	PlayerUuid string                 `protobuf:"bytes,1,opt,name=player_uuid,json=playerUuid,proto3" json:"player_uuid,omitempty"`
+	// Types that are valid to be assigned to Request:
+	//
+	//	*PluginModeration_PunishTemplate
+	//	*PluginModeration_ReportReason
+	Request       isPluginModeration_Request `protobuf_oneof:"request"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PluginModeration) Reset() {
+	*x = PluginModeration{}
+	mi := &file_ogcloud_node_v1_admin_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PluginModeration) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PluginModeration) ProtoMessage() {}
+
+func (x *PluginModeration) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_admin_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PluginModeration.ProtoReflect.Descriptor instead.
+func (*PluginModeration) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_admin_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *PluginModeration) GetPlayerUuid() string {
+	if x != nil {
+		return x.PlayerUuid
+	}
+	return ""
+}
+
+func (x *PluginModeration) GetRequest() isPluginModeration_Request {
+	if x != nil {
+		return x.Request
+	}
+	return nil
+}
+
+func (x *PluginModeration) GetPunishTemplate() string {
+	if x != nil {
+		if x, ok := x.Request.(*PluginModeration_PunishTemplate); ok {
+			return x.PunishTemplate
+		}
+	}
+	return ""
+}
+
+func (x *PluginModeration) GetReportReason() string {
+	if x != nil {
+		if x, ok := x.Request.(*PluginModeration_ReportReason); ok {
+			return x.ReportReason
+		}
+	}
+	return ""
+}
+
+type isPluginModeration_Request interface {
+	isPluginModeration_Request()
+}
+
+type PluginModeration_PunishTemplate struct {
+	// Punishes by the template of this name, but nobody who is protected.
+	PunishTemplate string `protobuf:"bytes,2,opt,name=punish_template,json=punishTemplate,proto3,oneof"`
+}
+
+type PluginModeration_ReportReason struct {
+	// Tells the team, for a reason in the plugin's own words.
+	ReportReason string `protobuf:"bytes,3,opt,name=report_reason,json=reportReason,proto3,oneof"`
+}
+
+func (*PluginModeration_PunishTemplate) isPluginModeration_Request() {}
+
+func (*PluginModeration_ReportReason) isPluginModeration_Request() {}
+
 var File_ogcloud_node_v1_admin_proto protoreflect.FileDescriptor
 
 const file_ogcloud_node_v1_admin_proto_rawDesc = "" +
@@ -724,7 +818,13 @@ const file_ogcloud_node_v1_admin_proto_rawDesc = "" +
 	"\fHidingChange\x12\x16\n" +
 	"\x06hidden\x18\x01 \x01(\bR\x06hidden\"%\n" +
 	"\rReportNotices\x12\x14\n" +
-	"\x05shown\x18\x01 \x01(\bR\x05shownB\xc9\x01\n" +
+	"\x05shown\x18\x01 \x01(\bR\x05shown\"\x90\x01\n" +
+	"\x10PluginModeration\x12\x1f\n" +
+	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
+	"playerUuid\x12)\n" +
+	"\x0fpunish_template\x18\x02 \x01(\tH\x00R\x0epunishTemplate\x12%\n" +
+	"\rreport_reason\x18\x03 \x01(\tH\x00R\freportReasonB\t\n" +
+	"\arequestB\xc9\x01\n" +
 	"\x13com.ogcloud.node.v1B\n" +
 	"AdminProtoP\x01ZHgithub.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1;nodev1\xa2\x02\x03ONX\xaa\x02\x0fOgcloud.Node.V1\xca\x02\x0fOgcloud\\Node\\V1\xe2\x02\x1bOgcloud\\Node\\V1\\GPBMetadata\xea\x02\x11Ogcloud::Node::V1b\x06proto3"
 
@@ -740,7 +840,7 @@ func file_ogcloud_node_v1_admin_proto_rawDescGZIP() []byte {
 	return file_ogcloud_node_v1_admin_proto_rawDescData
 }
 
-var file_ogcloud_node_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_ogcloud_node_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_ogcloud_node_v1_admin_proto_goTypes = []any{
 	(*GroupMaintenanceChange)(nil),   // 0: ogcloud.node.v1.GroupMaintenanceChange
 	(*NetworkMaintenanceChange)(nil), // 1: ogcloud.node.v1.NetworkMaintenanceChange
@@ -752,17 +852,18 @@ var file_ogcloud_node_v1_admin_proto_goTypes = []any{
 	(*CaseCommand)(nil),              // 7: ogcloud.node.v1.CaseCommand
 	(*HidingChange)(nil),             // 8: ogcloud.node.v1.HidingChange
 	(*ReportNotices)(nil),            // 9: ogcloud.node.v1.ReportNotices
-	(*durationpb.Duration)(nil),      // 10: google.protobuf.Duration
-	(v1.PunishmentKind)(0),           // 11: ogcloud.events.v1.PunishmentKind
-	(v1.CaseOutcome)(0),              // 12: ogcloud.events.v1.CaseOutcome
+	(*PluginModeration)(nil),         // 10: ogcloud.node.v1.PluginModeration
+	(*durationpb.Duration)(nil),      // 11: google.protobuf.Duration
+	(v1.PunishmentKind)(0),           // 12: ogcloud.events.v1.PunishmentKind
+	(v1.CaseOutcome)(0),              // 13: ogcloud.events.v1.CaseOutcome
 }
 var file_ogcloud_node_v1_admin_proto_depIdxs = []int32{
-	10, // 0: ogcloud.node.v1.RankChange.duration:type_name -> google.protobuf.Duration
+	11, // 0: ogcloud.node.v1.RankChange.duration:type_name -> google.protobuf.Duration
 	4,  // 1: ogcloud.node.v1.PunishmentOrder.custom:type_name -> ogcloud.node.v1.CustomPunishment
-	11, // 2: ogcloud.node.v1.CustomPunishment.kind:type_name -> ogcloud.events.v1.PunishmentKind
-	10, // 3: ogcloud.node.v1.CustomPunishment.duration:type_name -> google.protobuf.Duration
-	11, // 4: ogcloud.node.v1.PunishmentLift.kind:type_name -> ogcloud.events.v1.PunishmentKind
-	12, // 5: ogcloud.node.v1.CaseCommand.close:type_name -> ogcloud.events.v1.CaseOutcome
+	12, // 2: ogcloud.node.v1.CustomPunishment.kind:type_name -> ogcloud.events.v1.PunishmentKind
+	11, // 3: ogcloud.node.v1.CustomPunishment.duration:type_name -> google.protobuf.Duration
+	12, // 4: ogcloud.node.v1.PunishmentLift.kind:type_name -> ogcloud.events.v1.PunishmentKind
+	13, // 5: ogcloud.node.v1.CaseCommand.close:type_name -> ogcloud.events.v1.CaseOutcome
 	6,  // [6:6] is the sub-list for method output_type
 	6,  // [6:6] is the sub-list for method input_type
 	6,  // [6:6] is the sub-list for extension type_name
@@ -786,13 +887,17 @@ func file_ogcloud_node_v1_admin_proto_init() {
 		(*CaseCommand_Close)(nil),
 		(*CaseCommand_Join)(nil),
 	}
+	file_ogcloud_node_v1_admin_proto_msgTypes[10].OneofWrappers = []any{
+		(*PluginModeration_PunishTemplate)(nil),
+		(*PluginModeration_ReportReason)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ogcloud_node_v1_admin_proto_rawDesc), len(file_ogcloud_node_v1_admin_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

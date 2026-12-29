@@ -87,3 +87,15 @@ message HidingChange {
 message ReportNotices {
   bool shown = 1;
 }
+
+// What a plugin asks for (D-0364), a backend's only about players on it. What the API decides after the gateway took it
+// is told to nobody.
+message PluginModeration {
+  string player_uuid = 1;
+  oneof request {
+    // Punishes by the template of this name, but nobody who is protected.
+    string punish_template = 2;
+    // Tells the team, for a reason in the plugin's own words.
+    string report_reason = 3;
+  }
+}

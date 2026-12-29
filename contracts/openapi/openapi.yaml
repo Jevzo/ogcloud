@@ -5685,6 +5685,7 @@ components:
           - CASE_FILE
           - CASE_CHAT
           - HELD_BACK
+          - PLUGIN_REPORT
         text:
           type: string
         writtenAt:
@@ -5817,8 +5818,13 @@ components:
           - string
           - "null"
           description: "What the player tried to write when a chat rule punished them\
-            \ for it, which is what the case is for then; `null` for a report by a\
-            \ player"
+            \ for it, which is what the case is for then; `null` for a report"
+        pluginGroup:
+          type:
+          - string
+          - "null"
+          description: The group whose server's plugin reported the player; `null`
+            for a report by a player
       required:
       - id
       - reason

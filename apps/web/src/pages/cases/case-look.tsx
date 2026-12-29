@@ -1,12 +1,15 @@
-import type { CaseView } from "@ogcloud/api-client";
+import type { CaseReportView, CaseView } from "@ogcloud/api-client";
 import { CaseViewState, CloseCaseRequestOutcome } from "@ogcloud/api-client";
 import { Badge, type Tone } from "@ogcloud/ui";
 import {
   CircleCheck,
   CircleDashed,
   CircleDot,
+  Flag,
   Gavel,
   type LucideIcon,
+  MessageSquareOff,
+  Puzzle,
   UserRoundCheck,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -48,6 +51,15 @@ export function caseEventLook(view: CaseView): {
 } {
   const { icon, tone } = LOOK[standingOf(view)];
   return { icon, tint: TINT[tone] };
+}
+
+/** Whether a player reported them, a plugin did, or the chat filter punished them. */
+export function reportIcon({
+  heldBack,
+  pluginGroup,
+}: CaseReportView): LucideIcon {
+  if (heldBack != null) return MessageSquareOff;
+  return pluginGroup == null ? Flag : Puzzle;
 }
 
 export function CaseBadge({ view }: { view: CaseView }) {

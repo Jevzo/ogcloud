@@ -252,6 +252,12 @@ for (const theme of THEMES) {
     await page.screenshot({ path: `${OUT}case-filtered-${theme}.png` });
   });
 
+  test(`a case of a plugin, ${theme}`, async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    await open(page, `/cases/${cases[3]?.case.id}`, theme);
+    await page.screenshot({ path: `${OUT}case-plugin-${theme}.png` });
+  });
+
   test(`moderation texts, ${theme}`, async ({ page }) => {
     await open(page, "/moderation?section=texts", theme);
     for (const viewport of VIEWPORTS) {
