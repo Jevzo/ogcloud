@@ -4,6 +4,7 @@ import io.ogwars.cloud.api.audit.AuditTrail
 import io.ogwars.cloud.apitest.ApiTest
 import io.ogwars.cloud.contracts.KafkaKeys
 import io.ogwars.cloud.contracts.events.v1.EventMetadata
+import io.ogwars.cloud.contracts.events.v1.HiddenArrival
 import io.ogwars.cloud.contracts.events.v1.KillServer
 import io.ogwars.cloud.contracts.events.v1.NodeCommand
 import io.ogwars.cloud.contracts.events.v1.Punishment
@@ -105,8 +106,9 @@ class InGameCommandAuditTest(
             console(actor) { setServerId(server) }
             move(actor) { setServerId(server) }
         }
-        // A kick is recorded where the API decided it (D-0364).
+        // A kick, and joining a player, are recorded where the API decided them (D-0363, D-0364).
         move(admin) { setPunishment(Punishment.getDefaultInstance()) }
+        move(admin) { setServerId(server).setHiddenArrival(HiddenArrival.getDefaultInstance()) }
         // The same keys, so these come last.
         command(admin) { setStop(StopServer.getDefaultInstance()) }
         console(admin) { setServerId(server) }

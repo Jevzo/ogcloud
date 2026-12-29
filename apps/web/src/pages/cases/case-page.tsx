@@ -63,7 +63,7 @@ export function CasePage() {
     },
   });
   const online = known.data?.data.session != null;
-  // Not everybody may read who is online, and then the API decides whether there is somebody to kick.
+  // Not everybody may read who is online, and then the API decides whether there is somebody to kick or to join.
   const maybeOnline = known.data === undefined || online;
   const standing = useStanding(view.playerUuid, !loading);
 
@@ -72,6 +72,7 @@ export function CasePage() {
 
   const take = actions.take(view);
   const close = actions.close(view);
+  const join = maybeOnline ? actions.join(view) : undefined;
   const others = actions.others(view);
   // Whoever punishes from here does so for this case, which only the one who has it can.
   const canPunish =
@@ -93,6 +94,15 @@ export function CasePage() {
             loading ? undefined : (
               <>
                 {others.length === 0 ? null : <MoreMenu groups={others} />}
+                {join === undefined ? null : (
+                  <Button
+                    icon={join.icon}
+                    onClick={join.onSelect}
+                    loading={actions.joining}
+                  >
+                    {join.label}
+                  </Button>
+                )}
                 {canPunish ? (
                   <Button icon={Gavel} onClick={() => setPunishing(true)}>
                     {t("players.actions.punish")}

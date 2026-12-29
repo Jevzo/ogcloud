@@ -59,6 +59,16 @@ message TransferRequested {
   }
   // Unset uses the network's routing strategy.
   RoutingStrategy routing_strategy = 7;
+  // A moderator joins the player a case is about (D-0363); only the API says so.
+  HiddenArrival hidden_arrival = 11;
+}
+
+// Somebody comes to a server whom only the team sees there.
+message HiddenArrival {
+  // Whom they stand beside.
+  string beside_player_uuid = 1;
+  // The version of their profile that hid them, since it may reach the nodes later than this.
+  uint64 profile_version = 2;
 }
 
 // The older connection of a player who logged in again on another proxy (D-0325). Their session names the new proxy, so

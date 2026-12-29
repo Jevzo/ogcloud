@@ -62,10 +62,14 @@ internal open class NodeApi(
         lookup(queries.server(serverId)) { Optional.ofNullable(it?.toSdk()) }
 
     override fun findPlayer(player: UUID): CompletableFuture<Optional<PlayerLocation>> =
-        lookup(queries.findPlayer(player)) { Optional.ofNullable(it?.let(ProtoPlayerLocation::toSdk)) }
+        lookup(queries.findPlayer(player), ::visible)
 
     override fun findPlayer(name: String): CompletableFuture<Optional<PlayerLocation>> =
-        lookup(queries.findPlayer(name)) { Optional.ofNullable(it?.let(ProtoPlayerLocation::toSdk)) }
+        lookup(queries.findPlayer(name), ::visible)
+
+    /** Whatever a plugin does with a moderator who hides, players might read it (D-0363). */
+    private fun visible(location: ProtoPlayerLocation?): Optional<PlayerLocation> =
+        Optional.ofNullable(location?.takeUnless { it.hidden }?.toSdk())
 
     override fun requestServer(groupId: String): CompletableFuture<String> =
         command(ServerCommandRequest.newBuilder().setRequest(RequestServer.newBuilder().setGroupId(groupId)))

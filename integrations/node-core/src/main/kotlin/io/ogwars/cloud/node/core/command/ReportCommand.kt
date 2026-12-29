@@ -10,6 +10,7 @@ import io.ogwars.cloud.node.core.state.NetworkState
 import io.ogwars.cloud.node.core.text.ChatAction
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
+import java.util.UUID
 
 /**
  * `/report <player>` for everybody, for one of the reasons the owner configured (D-0363). The API decides, whose answer
@@ -20,7 +21,7 @@ class ReportCommand(
     session: NodeSession,
     private val network: NetworkState,
     private val chat: ChatWatch,
-    private val onlinePlayers: () -> List<OnlinePlayer>,
+    private val onlinePlayers: (UUID?) -> List<OnlinePlayer>,
 ) : GatewayCommands(messages, session) {
     private val reasons: List<String> get() = network.settings.reportReasonsList
 
@@ -69,10 +70,13 @@ class ReportCommand(
     }
 
     /** What may follow what is typed: whom to report, then why. */
-    fun complete(words: List<String>): List<String> {
+    fun complete(
+        sender: CommandSender,
+        words: List<String>,
+    ): List<String> {
         val choices =
             if (words.size <= 1) {
-                onlinePlayers().map { it.name }
+                onlinePlayers(sender.player).map { it.name }
             } else {
                 reasons.mapNotNull { restOf(it, words.subList(1, words.lastIndex)) }
             }

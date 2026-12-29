@@ -1,6 +1,6 @@
 package io.ogwars.cloud.bukkit
 
-import io.ogwars.cloud.node.core.moderation.MuteGuard
+import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
@@ -18,7 +18,7 @@ import org.bukkit.inventory.ItemStack
  * these comes first, so no other plugin passes the text on.
  */
 class MuteListener(
-    private val mutes: MuteGuard,
+    private val runtime: ServerRuntime,
     private val line: BukkitLine,
 ) : Listener {
     /** Paper asks this event before its own newer one, which then comes cancelled, so older plugins hear nothing either. */
@@ -29,7 +29,7 @@ class MuteListener(
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     fun onCommand(event: PlayerCommandPreprocessEvent) {
-        val refusal = mutes.refusal(event.player.uniqueId, event.message) ?: return
+        val refusal = runtime.mutes.refusal(event.player.uniqueId, event.message) ?: return
         event.isCancelled = true
         line.send(event.player, refusal)
     }
@@ -58,7 +58,7 @@ class MuteListener(
     }
 
     private fun refused(player: Player): Boolean {
-        val refusal = mutes.refusal(player.uniqueId) ?: return false
+        val refusal = runtime.mutes.refusal(player.uniqueId) ?: return false
         line.send(player, refusal)
         return true
     }

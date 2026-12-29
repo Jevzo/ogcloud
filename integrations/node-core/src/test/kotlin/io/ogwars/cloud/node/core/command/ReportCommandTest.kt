@@ -90,7 +90,7 @@ class ReportCommandTest {
 
     @Test
     fun `names and reasons are completed, a reason word by word`() {
-        fun complete(line: String) = command.complete(line.split(" "))
+        fun complete(line: String) = command.complete(rita, line.split(" "))
 
         complete("st") shouldContainExactly listOf("Steve")
         complete("Steve ") shouldContainExactly listOf("Bad name", "Cheating")

@@ -21,5 +21,6 @@ message AdminChangeRequested {
     ogcloud.node.v1.PlayerReport report = 7;
     ogcloud.node.v1.CaseCommand case_command = 8;
     ogcloud.node.v1.ReportNotices report_notices = 9;
+    ogcloud.node.v1.HidingChange hiding = 10;
   }
 }

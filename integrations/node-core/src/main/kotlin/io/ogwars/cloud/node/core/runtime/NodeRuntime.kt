@@ -17,6 +17,7 @@ import io.ogwars.cloud.node.client.NodeSession
 import io.ogwars.cloud.node.client.SessionListener
 import io.ogwars.cloud.node.core.moderation.MuteGuard
 import io.ogwars.cloud.node.core.moderation.PunishmentTexts
+import io.ogwars.cloud.node.core.moderation.TypedCommand
 import io.ogwars.cloud.node.core.permission.PermissionCache
 import io.ogwars.cloud.node.core.permission.Rank
 import io.ogwars.cloud.node.core.query.NodeQueries
@@ -24,6 +25,7 @@ import io.ogwars.cloud.node.core.sdk.LiveChannelHub
 import io.ogwars.cloud.node.core.state.NetworkState
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.node.core.visibility.Visibility
 import io.ogwars.cloud.sdk.OgCloudNode
 import java.time.Clock
 import java.time.Duration
@@ -57,6 +59,9 @@ abstract class NodeRuntime(
 
     /** What muted players may not write here (D-0364). */
     val mutes = MuteGuard(permissions, network, punishments, clock)
+
+    /** Who hides here, and who sees them all the same (D-0363). */
+    val visibility = Visibility(permissions)
     protected val session: NodeSession = sessionOf(Listener())
     internal val live = LiveChannelHub(session, callbacks)
 
@@ -79,6 +84,30 @@ abstract class NodeRuntime(
         tasks.forEach { it.cancel(false) }
         session.close()
     }
+
+    /**
+     * [command] addressed to nobody, if [player] whispers with it to somebody they cannot see: the server then answers in
+     * its own words, as for any player who is not here (D-0363).
+     */
+    fun toNobody(
+        player: UUID,
+        command: String,
+    ): String? {
+        val (label, recipient, message) = WHISPER.matchEntire(command)?.destructured ?: return null
+        if (TypedCommand(label).name !in WHISPERS) return null
+        val unseen = platform.onlinePlayers().any { it.isCalled(recipient) && !visibility.sees(player, it.uuid) }
+        return if (unseen) "$label$NOBODY$message" else null
+    }
+
+    /** Minecraft takes a player's id in place of the name, and both in quotes. */
+    private fun OnlinePlayer.isCalled(typed: String): Boolean {
+        val given = typed.trim('"', '\'')
+        return name.equals(given, ignoreCase = true) || uuid == runCatching { UUID.fromString(given) }.getOrNull()
+    }
+
+    /** Whom players know to be here; hidden moderators count nowhere. */
+    protected fun visiblePlayers(): List<OnlinePlayer> =
+        platform.onlinePlayers().filterNot { visibility.isHidden(it.uuid) }
 
     /** A joined player's rank: the proxy passes the profile its login returned, a backend loads it. */
     protected fun loadRank(
@@ -172,7 +201,7 @@ abstract class NodeRuntime(
         val heartbeat =
             Heartbeat
                 .newBuilder()
-                .setPlayers(sample.players)
+                .setPlayers(visiblePlayers().size)
                 .setMaxPlayers(identity.maxPlayers)
                 .setTps(sample.tps)
                 .setMspt(sample.mspt)
@@ -258,6 +287,14 @@ abstract class NodeRuntime(
     }
 
     private companion object {
+        /** Minecraft's own; other plugins ask the server whom a player sees. */
+        val WHISPERS = setOf("msg", "tell", "w")
+
+        /** The command, whom to and what; without a message the server explains the command, whoever is named. */
+        val WHISPER = Regex("""(/?\s*\S+\s+)(\S+)(\s+\S.*)""")
+
+        /** What no player can be called, and every server takes as a name. */
+        const val NOBODY = "-"
         val HEARTBEAT: Duration = Duration.ofSeconds(5)
 
         /** Often, since a mute counts only once it is known (D-0364). */

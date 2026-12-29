@@ -56,5 +56,9 @@ message AdminOutcome {
     CaseInfo case = 9;
     // Whether reports show in the moderator's chat from now on.
     bool report_notices = 10;
+    // Whether the moderator is hidden from now on.
+    bool hidden = 11;
+    // The moderator is on their way to the player, hidden.
+    bool joining = 12;
   }
 }

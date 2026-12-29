@@ -73,7 +73,14 @@ message CaseCommand {
     // Another moderator who is online, by name.
     string assign_to = 4;
     ogcloud.events.v1.CaseOutcome close = 5;
+    // Brings the moderator beside the player, hidden; needs ogcloud.mod.vanish too.
+    bool join = 6;
   }
+}
+
+// Hides the moderator from everybody but the team, or shows them again; needs ogcloud.mod.vanish.
+message HidingChange {
+  bool hidden = 1;
 }
 
 // Whether new reports show in the moderator's chat; needs ogcloud.mod.reports.

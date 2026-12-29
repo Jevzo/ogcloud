@@ -80,8 +80,8 @@ class InGameCommandAudit(
     }
 
     private fun move(transfer: TransferRequested) {
-        // Recorded where it was decided.
-        if (transfer.hasPunishment()) return
+        // Recorded where they were decided.
+        if (transfer.hasPunishment() || transfer.hasHiddenArrival()) return
         trail.record(
             transfer.metadata,
             "POST $PLAYERS_PATH/{uuid}/transfer",

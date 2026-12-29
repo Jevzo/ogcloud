@@ -456,6 +456,7 @@ type CaseCommand struct {
 	//	*CaseCommand_Release
 	//	*CaseCommand_AssignTo
 	//	*CaseCommand_Close
+	//	*CaseCommand_Join
 	Command       isCaseCommand_Command `protobuf_oneof:"command"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -541,6 +542,15 @@ func (x *CaseCommand) GetClose() v1.CaseOutcome {
 	return v1.CaseOutcome(0)
 }
 
+func (x *CaseCommand) GetJoin() bool {
+	if x != nil {
+		if x, ok := x.Command.(*CaseCommand_Join); ok {
+			return x.Join
+		}
+	}
+	return false
+}
+
 type isCaseCommand_Command interface {
 	isCaseCommand_Command()
 }
@@ -563,6 +573,11 @@ type CaseCommand_Close struct {
 	Close v1.CaseOutcome `protobuf:"varint,5,opt,name=close,proto3,enum=ogcloud.events.v1.CaseOutcome,oneof"`
 }
 
+type CaseCommand_Join struct {
+	// Brings the moderator beside the player, hidden; needs ogcloud.mod.vanish too.
+	Join bool `protobuf:"varint,6,opt,name=join,proto3,oneof"`
+}
+
 func (*CaseCommand_Take) isCaseCommand_Command() {}
 
 func (*CaseCommand_Release) isCaseCommand_Command() {}
@@ -570,6 +585,53 @@ func (*CaseCommand_Release) isCaseCommand_Command() {}
 func (*CaseCommand_AssignTo) isCaseCommand_Command() {}
 
 func (*CaseCommand_Close) isCaseCommand_Command() {}
+
+func (*CaseCommand_Join) isCaseCommand_Command() {}
+
+// Hides the moderator from everybody but the team, or shows them again; needs ogcloud.mod.vanish.
+type HidingChange struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Hidden        bool                   `protobuf:"varint,1,opt,name=hidden,proto3" json:"hidden,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HidingChange) Reset() {
+	*x = HidingChange{}
+	mi := &file_ogcloud_node_v1_admin_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HidingChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HidingChange) ProtoMessage() {}
+
+func (x *HidingChange) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_admin_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HidingChange.ProtoReflect.Descriptor instead.
+func (*HidingChange) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_admin_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *HidingChange) GetHidden() bool {
+	if x != nil {
+		return x.Hidden
+	}
+	return false
+}
 
 // Whether new reports show in the moderator's chat; needs ogcloud.mod.reports.
 type ReportNotices struct {
@@ -581,7 +643,7 @@ type ReportNotices struct {
 
 func (x *ReportNotices) Reset() {
 	*x = ReportNotices{}
-	mi := &file_ogcloud_node_v1_admin_proto_msgTypes[8]
+	mi := &file_ogcloud_node_v1_admin_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -593,7 +655,7 @@ func (x *ReportNotices) String() string {
 func (*ReportNotices) ProtoMessage() {}
 
 func (x *ReportNotices) ProtoReflect() protoreflect.Message {
-	mi := &file_ogcloud_node_v1_admin_proto_msgTypes[8]
+	mi := &file_ogcloud_node_v1_admin_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -606,7 +668,7 @@ func (x *ReportNotices) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportNotices.ProtoReflect.Descriptor instead.
 func (*ReportNotices) Descriptor() ([]byte, []int) {
-	return file_ogcloud_node_v1_admin_proto_rawDescGZIP(), []int{8}
+	return file_ogcloud_node_v1_admin_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ReportNotices) GetShown() bool {
@@ -650,14 +712,17 @@ const file_ogcloud_node_v1_admin_proto_rawDesc = "" +
 	"\fPlayerReport\x12\x1f\n" +
 	"\vplayer_name\x18\x01 \x01(\tR\n" +
 	"playerName\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xb9\x01\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xcf\x01\n" +
 	"\vCaseCommand\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x04R\x06number\x12\x14\n" +
 	"\x04take\x18\x02 \x01(\bH\x00R\x04take\x12\x1a\n" +
 	"\arelease\x18\x03 \x01(\bH\x00R\arelease\x12\x1d\n" +
 	"\tassign_to\x18\x04 \x01(\tH\x00R\bassignTo\x126\n" +
-	"\x05close\x18\x05 \x01(\x0e2\x1e.ogcloud.events.v1.CaseOutcomeH\x00R\x05closeB\t\n" +
-	"\acommand\"%\n" +
+	"\x05close\x18\x05 \x01(\x0e2\x1e.ogcloud.events.v1.CaseOutcomeH\x00R\x05close\x12\x14\n" +
+	"\x04join\x18\x06 \x01(\bH\x00R\x04joinB\t\n" +
+	"\acommand\"&\n" +
+	"\fHidingChange\x12\x16\n" +
+	"\x06hidden\x18\x01 \x01(\bR\x06hidden\"%\n" +
 	"\rReportNotices\x12\x14\n" +
 	"\x05shown\x18\x01 \x01(\bR\x05shownB\xc9\x01\n" +
 	"\x13com.ogcloud.node.v1B\n" +
@@ -675,7 +740,7 @@ func file_ogcloud_node_v1_admin_proto_rawDescGZIP() []byte {
 	return file_ogcloud_node_v1_admin_proto_rawDescData
 }
 
-var file_ogcloud_node_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_ogcloud_node_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_ogcloud_node_v1_admin_proto_goTypes = []any{
 	(*GroupMaintenanceChange)(nil),   // 0: ogcloud.node.v1.GroupMaintenanceChange
 	(*NetworkMaintenanceChange)(nil), // 1: ogcloud.node.v1.NetworkMaintenanceChange
@@ -685,18 +750,19 @@ var file_ogcloud_node_v1_admin_proto_goTypes = []any{
 	(*PunishmentLift)(nil),           // 5: ogcloud.node.v1.PunishmentLift
 	(*PlayerReport)(nil),             // 6: ogcloud.node.v1.PlayerReport
 	(*CaseCommand)(nil),              // 7: ogcloud.node.v1.CaseCommand
-	(*ReportNotices)(nil),            // 8: ogcloud.node.v1.ReportNotices
-	(*durationpb.Duration)(nil),      // 9: google.protobuf.Duration
-	(v1.PunishmentKind)(0),           // 10: ogcloud.events.v1.PunishmentKind
-	(v1.CaseOutcome)(0),              // 11: ogcloud.events.v1.CaseOutcome
+	(*HidingChange)(nil),             // 8: ogcloud.node.v1.HidingChange
+	(*ReportNotices)(nil),            // 9: ogcloud.node.v1.ReportNotices
+	(*durationpb.Duration)(nil),      // 10: google.protobuf.Duration
+	(v1.PunishmentKind)(0),           // 11: ogcloud.events.v1.PunishmentKind
+	(v1.CaseOutcome)(0),              // 12: ogcloud.events.v1.CaseOutcome
 }
 var file_ogcloud_node_v1_admin_proto_depIdxs = []int32{
-	9,  // 0: ogcloud.node.v1.RankChange.duration:type_name -> google.protobuf.Duration
+	10, // 0: ogcloud.node.v1.RankChange.duration:type_name -> google.protobuf.Duration
 	4,  // 1: ogcloud.node.v1.PunishmentOrder.custom:type_name -> ogcloud.node.v1.CustomPunishment
-	10, // 2: ogcloud.node.v1.CustomPunishment.kind:type_name -> ogcloud.events.v1.PunishmentKind
-	9,  // 3: ogcloud.node.v1.CustomPunishment.duration:type_name -> google.protobuf.Duration
-	10, // 4: ogcloud.node.v1.PunishmentLift.kind:type_name -> ogcloud.events.v1.PunishmentKind
-	11, // 5: ogcloud.node.v1.CaseCommand.close:type_name -> ogcloud.events.v1.CaseOutcome
+	11, // 2: ogcloud.node.v1.CustomPunishment.kind:type_name -> ogcloud.events.v1.PunishmentKind
+	10, // 3: ogcloud.node.v1.CustomPunishment.duration:type_name -> google.protobuf.Duration
+	11, // 4: ogcloud.node.v1.PunishmentLift.kind:type_name -> ogcloud.events.v1.PunishmentKind
+	12, // 5: ogcloud.node.v1.CaseCommand.close:type_name -> ogcloud.events.v1.CaseOutcome
 	6,  // [6:6] is the sub-list for method output_type
 	6,  // [6:6] is the sub-list for method input_type
 	6,  // [6:6] is the sub-list for extension type_name
@@ -718,6 +784,7 @@ func file_ogcloud_node_v1_admin_proto_init() {
 		(*CaseCommand_Release)(nil),
 		(*CaseCommand_AssignTo)(nil),
 		(*CaseCommand_Close)(nil),
+		(*CaseCommand_Join)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -725,7 +792,7 @@ func file_ogcloud_node_v1_admin_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ogcloud_node_v1_admin_proto_rawDesc), len(file_ogcloud_node_v1_admin_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

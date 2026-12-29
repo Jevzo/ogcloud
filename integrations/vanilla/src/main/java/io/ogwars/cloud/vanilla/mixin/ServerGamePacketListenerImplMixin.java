@@ -3,6 +3,9 @@ package io.ogwars.cloud.vanilla.mixin;
 import io.ogwars.cloud.vanilla.OgCloudServer;
 import io.ogwars.cloud.vanilla.VanillaHooks;
 import java.util.Set;
+import net.minecraft.network.chat.ChatType;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.PlayerChatMessage;
 import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
@@ -22,8 +25,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Clicks on NPCs, which are no entities of the world, so vanilla drops them, clicks with the portal wand, teleports, and
- * the books of muted players.
+ * Clicks on NPCs, which are no entities of the world, so vanilla drops them, clicks with the portal wand, teleports, the
+ * books of muted players, and what hidden ones write.
  */
 @Mixin(ServerGamePacketListenerImpl.class)
 abstract class ServerGamePacketListenerImplMixin {
@@ -87,6 +90,15 @@ abstract class ServerGamePacketListenerImplMixin {
         write.cancel();
     }
 
+    /** A client knows nobody by whose name it could show the line, so it gets the words alone, as Paper has it. */
+    @Inject(method = "sendPlayerChatMessage", at = @At("HEAD"), cancellable = true)
+    private void ogcloud$chat(PlayerChatMessage message, ChatType.Bound chatType, CallbackInfo chat) {
+        ServerPlayer sender = player.level().getServer().getPlayerList().getPlayer(message.link().sender());
+        if (sender == null || OgCloudServer.sees(player, sender)) return;
+        sendDisguisedChatMessage(message.decoratedContent(), chatType);
+        chat.cancel();
+    }
+
     private void npcClicked(int entityId, boolean rightClick) {
         VanillaHooks hooks = hooks();
         if (hooks != null) hooks.npcClicked(player, entityId, rightClick);
@@ -98,6 +110,9 @@ abstract class ServerGamePacketListenerImplMixin {
 
     @Shadow
     public abstract void ackBlockChangesUpTo(int sequence);
+
+    @Shadow
+    public abstract void sendDisguisedChatMessage(Component message, ChatType.Bound chatType);
 
     private static final String ENSURE_ON_SERVER_THREAD =
         "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/server/level/ServerLevel;)V";

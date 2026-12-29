@@ -208,6 +208,7 @@
       "POST /api/v1/cases/{id}/assign": "Case handed on",
       "POST /api/v1/cases/{id}/close": "Case closed",
       "POST /api/v1/cases/{id}/comments": "Comment on a case added",
+      "POST /api/v1/cases/{id}/join": "Reported player joined",
       "POST /api/v1/cases/{id}/release": "Case given back",
       "POST /api/v1/cases/{id}/take": "Case taken",
       "POST /api/v1/commands": "Console command run",
@@ -411,6 +412,10 @@
       "OPEN": "nobody works on it yet",
       "PUNISHED": "punished by {{name}}",
       "TAKEN": "{{name}} works on it"
+    },
+    "join": {
+      "action": "Join player",
+      "done": "You are on your way to {{name}}, and players do not see you. /ogcloud vanish shows you again."
     },
     "never": "Never reported.",
     "noMatch": "No case matches",

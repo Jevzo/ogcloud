@@ -29,7 +29,9 @@ const (
 	ModProtected = "ogcloud.mod.protected"
 	ModOverride  = "ogcloud.mod.override"
 	// ModReports Hear of reports and work on their cases (D-0363).
-	ModReports        = "ogcloud.mod.reports"
+	ModReports = "ogcloud.mod.reports"
+	// ModVanish Hide from players, and see others who do.
+	ModVanish         = "ogcloud.mod.vanish"
 	MaintenanceBypass = "ogcloud.maintenance.bypass"
 	// Notify Receive admin notifications about server lifecycle events on the proxy.
 	Notify = "ogcloud.notify"

@@ -29,6 +29,8 @@ object PermissionNodes {
     const val MOD_OVERRIDE = "ogcloud.mod.override"
     /** Hear of reports and work on their cases (D-0363). */
     const val MOD_REPORTS = "ogcloud.mod.reports"
+    /** Hide from players, and see others who do. */
+    const val MOD_VANISH = "ogcloud.mod.vanish"
     const val MAINTENANCE_BYPASS = "ogcloud.maintenance.bypass"
     /** Receive admin notifications about server lifecycle events on the proxy. */
     const val NOTIFY = "ogcloud.notify"

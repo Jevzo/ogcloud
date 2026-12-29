@@ -14,6 +14,7 @@ import io.ogwars.cloud.contracts.node.v1.GroupInfo
 import io.ogwars.cloud.contracts.node.v1.GroupMaintenanceChange
 import io.ogwars.cloud.contracts.node.v1.NetworkMaintenanceChange
 import io.ogwars.cloud.contracts.node.v1.NodeCommandRequest
+import io.ogwars.cloud.contracts.node.v1.PlayerLocation
 import io.ogwars.cloud.contracts.node.v1.RankChange
 import io.ogwars.cloud.contracts.node.v1.ServerCommandRequest
 import io.ogwars.cloud.contracts.node.v1.ServerCommandResult
@@ -48,12 +49,13 @@ internal class ProxyCommands(
     session: NodeSession,
     private val network: NetworkState,
     private val directory: ServerDirectory,
-    private val onlinePlayers: () -> List<OnlinePlayer>,
+    onlinePlayers: (UUID?) -> List<OnlinePlayer>,
+    private val isTeam: (UUID) -> Boolean,
     private val permissionGroupIds: () -> Collection<String>,
     private val clock: Clock,
 ) : GatewayCommands(messages, session) {
     private val servers = Argument("server", suggestions = { directory.all().map { it.displayName } })
-    private val players = Argument("player", suggestions = { onlinePlayers().map { it.name } })
+    private val players = Argument("player", suggestions = { sender -> onlinePlayers(sender.player).map { it.name } })
     private val groups = Argument("group", suggestions = { network.groupIds() })
     private val permissionGroups = Argument("group", suggestions = { permissionGroupIds().toList() })
 
@@ -284,10 +286,19 @@ internal class ProxyCommands(
             reply(call, Message.GROUP_INFO_PLAYERS_PER_SERVER, "players" to group.playersPerServer)
         }
 
+    /** Whom the command names, unless they are not online as far as its sender may know (D-0363). */
+    private fun find(call: Invocation) =
+        queries.findPlayer(call.word("player")).thenApply { found -> found?.takeIf { mayKnow(call, it) } }
+
+    private fun mayKnow(
+        call: Invocation,
+        player: PlayerLocation,
+    ) = !player.hidden || call.sender.player?.let(isTeam) != false
+
     private fun findPlayer(call: Invocation) =
         answer(
             call,
-            queries.findPlayer(call.word("player")).thenCombine(names()) { location, names -> location to names },
+            find(call).thenCombine(names()) { location, names -> location to names },
         ) {
             val (location, names) = it
             if (location == null) return@answer reply(call, Message.PLAYER_NOT_FOUND, "player" to call.word("player"))
@@ -300,7 +311,8 @@ internal class ProxyCommands(
     private fun listPlayers(call: Invocation) =
         resolveServer(call, call.word("server")) { server ->
             answer(call, queries.players(server.serverId).thenCombine(names()) { players, names -> players to names }) {
-                val (players, names) = it
+                val (online, names) = it
+                val players = online.filter { player -> mayKnow(call, player) }
                 if (players.isEmpty()) {
                     return@answer reply(
                         call,
@@ -329,7 +341,7 @@ internal class ProxyCommands(
         val target = call.word("target")
         answer(
             call,
-            queries.findPlayer(call.word("player")).thenCombine(queries.servers()) { location, servers ->
+            find(call).thenCombine(queries.servers()) { location, servers ->
                 location to
                     servers
             },
@@ -411,7 +423,7 @@ internal class ProxyCommands(
         }
 
     private fun rankOf(call: Invocation) =
-        answer(call, queries.findPlayer(call.word("player"))) { location ->
+        answer(call, find(call)) { location ->
             if (location == null) return@answer reply(call, Message.PLAYER_NOT_FOUND, "player" to call.word("player"))
             answer(call, queries.profile(UUID.fromString(location.playerUuid))) { profile ->
                 reply(call, Message.PERM_PLAYER_HEADER, "player" to location.playerName)
@@ -437,7 +449,7 @@ internal class ProxyCommands(
             runCatching { TypedDurations.parse(text) }.getOrElse {
                 return reply(call, Message.DURATION_INVALID, "duration" to text)
             }
-        answer(call, queries.findPlayer(call.word("player"))) { location ->
+        answer(call, find(call)) { location ->
             if (location == null) return@answer reply(call, Message.PLAYER_NOT_FOUND, "player" to call.word("player"))
             val group = call.word("group")
             val rank =

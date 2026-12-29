@@ -526,11 +526,13 @@ func (x *FindPlayerResponse) GetLocation() *PlayerLocation {
 }
 
 type PlayerLocation struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PlayerUuid    string                 `protobuf:"bytes,1,opt,name=player_uuid,json=playerUuid,proto3" json:"player_uuid,omitempty"`
-	PlayerName    string                 `protobuf:"bytes,2,opt,name=player_name,json=playerName,proto3" json:"player_name,omitempty"`
-	ProxyId       string                 `protobuf:"bytes,3,opt,name=proxy_id,json=proxyId,proto3" json:"proxy_id,omitempty"`
-	ServerId      string                 `protobuf:"bytes,4,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	PlayerUuid string                 `protobuf:"bytes,1,opt,name=player_uuid,json=playerUuid,proto3" json:"player_uuid,omitempty"`
+	PlayerName string                 `protobuf:"bytes,2,opt,name=player_name,json=playerName,proto3" json:"player_name,omitempty"`
+	ProxyId    string                 `protobuf:"bytes,3,opt,name=proxy_id,json=proxyId,proto3" json:"proxy_id,omitempty"`
+	ServerId   string                 `protobuf:"bytes,4,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
+	// Offline for everybody but holders of ogcloud.mod.vanish (D-0363).
+	Hidden        bool `protobuf:"varint,5,opt,name=hidden,proto3" json:"hidden,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -591,6 +593,13 @@ func (x *PlayerLocation) GetServerId() string {
 		return x.ServerId
 	}
 	return ""
+}
+
+func (x *PlayerLocation) GetHidden() bool {
+	if x != nil {
+		return x.Hidden
+	}
+	return false
 }
 
 type GetPlayerProfileRequest struct {
@@ -696,8 +705,10 @@ type PlayerProfile struct {
 	Ban  *v1.Punishment `protobuf:"bytes,7,opt,name=ban,proto3" json:"ban,omitempty"`
 	// A moderator who does not want to read of new reports in the chat (D-0363).
 	ReportNoticesOff bool `protobuf:"varint,8,opt,name=report_notices_off,json=reportNoticesOff,proto3" json:"report_notices_off,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Only holders of ogcloud.mod.vanish see them, as long as they hold it themselves (D-0363).
+	Hidden        bool `protobuf:"varint,9,opt,name=hidden,proto3" json:"hidden,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PlayerProfile) Reset() {
@@ -782,6 +793,13 @@ func (x *PlayerProfile) GetBan() *v1.Punishment {
 func (x *PlayerProfile) GetReportNoticesOff() bool {
 	if x != nil {
 		return x.ReportNoticesOff
+	}
+	return false
+}
+
+func (x *PlayerProfile) GetHidden() bool {
+	if x != nil {
+		return x.Hidden
 	}
 	return false
 }
@@ -2750,19 +2768,20 @@ const file_ogcloud_node_v1_query_proto_rawDesc = "" +
 	"playerNameB\b\n" +
 	"\x06player\"Q\n" +
 	"\x12FindPlayerResponse\x12;\n" +
-	"\blocation\x18\x01 \x01(\v2\x1f.ogcloud.node.v1.PlayerLocationR\blocation\"\x8a\x01\n" +
+	"\blocation\x18\x01 \x01(\v2\x1f.ogcloud.node.v1.PlayerLocationR\blocation\"\xa2\x01\n" +
 	"\x0ePlayerLocation\x12\x1f\n" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
 	"playerUuid\x12\x1f\n" +
 	"\vplayer_name\x18\x02 \x01(\tR\n" +
 	"playerName\x12\x19\n" +
 	"\bproxy_id\x18\x03 \x01(\tR\aproxyId\x12\x1b\n" +
-	"\tserver_id\x18\x04 \x01(\tR\bserverId\":\n" +
+	"\tserver_id\x18\x04 \x01(\tR\bserverId\x12\x16\n" +
+	"\x06hidden\x18\x05 \x01(\bR\x06hidden\":\n" +
 	"\x17GetPlayerProfileRequest\x12\x1f\n" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
 	"playerUuid\"T\n" +
 	"\x18GetPlayerProfileResponse\x128\n" +
-	"\aprofile\x18\x01 \x01(\v2\x1e.ogcloud.node.v1.PlayerProfileR\aprofile\"\xf1\x02\n" +
+	"\aprofile\x18\x01 \x01(\v2\x1e.ogcloud.node.v1.PlayerProfileR\aprofile\"\x89\x03\n" +
 	"\rPlayerProfile\x12\x1f\n" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
 	"playerUuid\x12\x1f\n" +
@@ -2773,7 +2792,8 @@ const file_ogcloud_node_v1_query_proto_rawDesc = "" +
 	"\aversion\x18\x05 \x01(\x04R\aversion\x121\n" +
 	"\x04mute\x18\x06 \x01(\v2\x1d.ogcloud.events.v1.PunishmentR\x04mute\x12/\n" +
 	"\x03ban\x18\a \x01(\v2\x1d.ogcloud.events.v1.PunishmentR\x03ban\x12,\n" +
-	"\x12report_notices_off\x18\b \x01(\bR\x10reportNoticesOff\"K\n" +
+	"\x12report_notices_off\x18\b \x01(\bR\x10reportNoticesOff\x12\x16\n" +
+	"\x06hidden\x18\t \x01(\bR\x06hidden\"K\n" +
 	"\x19GetPermissionGroupRequest\x12.\n" +
 	"\x13permission_group_id\x18\x01 \x01(\tR\x11permissionGroupId\"i\n" +
 	"\x1aGetPermissionGroupResponse\x12K\n" +

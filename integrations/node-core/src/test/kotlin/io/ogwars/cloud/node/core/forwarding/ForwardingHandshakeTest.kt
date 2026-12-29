@@ -1,6 +1,7 @@
 package io.ogwars.cloud.node.core.forwarding
 
 import io.ogwars.cloud.node.core.MutableClock
+import io.ogwars.cloud.node.core.visibility.HiddenLogin
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
@@ -40,6 +41,27 @@ class ForwardingHandshakeTest {
             "lobby.example",
             handshake(skin).replace("[", "{"),
         ).forEach { ForwardingHandshake.verify(it, setOf("new")).shouldBeInstanceOf<HandshakeVerdict.Refused>() }
+    }
+
+    @Test
+    fun `what the proxy says of a hidden moderator is taken out, and counts only with a known token`() {
+        val target = UUID.randomUUID()
+        val marks =
+            HiddenLogin(7, target).toProperties().map { (name, value) ->
+                """{"name":"$name","value":"$value"}"""
+            }
+
+        val login =
+            ForwardingHandshake
+                .verify(handshake(skin, *marks.toTypedArray(), token("new")), setOf("new"))
+                .shouldBeInstanceOf<HandshakeVerdict.Accepted>()
+                .login
+        login.hidden shouldBe HiddenLogin(7, target)
+        login.propertiesJson shouldBe "[$skin]"
+
+        ForwardingHandshake
+            .verify(handshake(*marks.toTypedArray(), token("stolen")), setOf("new"))
+            .shouldBeInstanceOf<HandshakeVerdict.Refused>()
     }
 
     @Test

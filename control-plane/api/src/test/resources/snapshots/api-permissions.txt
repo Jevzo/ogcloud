@@ -68,6 +68,7 @@ GET /api/v1/users/{id} users:read
 POST /api/v1/cases/{id}/assign moderation:write
 POST /api/v1/cases/{id}/close moderation:write
 POST /api/v1/cases/{id}/comments moderation:write
+POST /api/v1/cases/{id}/join moderation:write
 POST /api/v1/cases/{id}/release moderation:write
 POST /api/v1/cases/{id}/take moderation:write
 POST /api/v1/commands servers:command

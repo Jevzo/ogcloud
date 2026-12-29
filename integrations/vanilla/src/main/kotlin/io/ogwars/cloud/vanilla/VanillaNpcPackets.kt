@@ -3,7 +3,6 @@ package io.ogwars.cloud.vanilla
 import io.ogwars.cloud.npc.NpcPackets
 import io.ogwars.cloud.npc.ShownNpc
 import io.ogwars.cloud.text.RichText
-import io.ogwars.cloud.vanilla.mixin.ClientboundPlayerInfoUpdatePacketAccessor
 import io.ogwars.cloud.vanilla.mixin.ClientboundRotateHeadPacketAccessor
 import io.ogwars.cloud.vanilla.mixin.EntityAccessor
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket
@@ -127,7 +126,6 @@ class VanillaNpcPackets : NpcPackets<ServerPlayer> {
                 ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER,
                 ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LISTED,
             )
-        val packet = ClientboundPlayerInfoUpdatePacket(actions, emptyList())
         val entry =
             ClientboundPlayerInfoUpdatePacket.Entry(
                 npc.profileId,
@@ -140,8 +138,7 @@ class VanillaNpcPackets : NpcPackets<ServerPlayer> {
                 0,
                 null,
             )
-        (packet as ClientboundPlayerInfoUpdatePacketAccessor).`ogcloud$setEntries`(listOf(entry))
-        return packet
+        return playerInfo(actions, listOf(entry))
     }
 
     private fun line(

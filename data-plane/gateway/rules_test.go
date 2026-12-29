@@ -238,13 +238,15 @@ func TestTransfersNameTheirDestinationInBounds(t *testing.T) {
 	send(t, proxy, transfer(&eventsv1.TransferRequested{Destination: &eventsv1.TransferRequested_KickMessage{KickMessage: strings.Repeat("ü", maxKickMessage+1)}}))
 	send(t, proxy, transfer(&eventsv1.TransferRequested{Destination: &eventsv1.TransferRequested_GroupId{GroupId: strings.Repeat("g", maxDestinationID+1)}}))
 	send(t, proxy, transfer(&eventsv1.TransferRequested{Destination: &eventsv1.TransferRequested_ServerId{ServerId: strings.Repeat("s", maxDestinationID+1)}}))
+	// Only the API hides whom it sends (D-0363).
+	send(t, proxy, transfer(beside("lobby-1")))
 	published := h.settle(t, proxy)
 
 	if len(published) != 1 {
 		t.Errorf("published %d transfers, want only the one within the bounds", len(published))
 	}
-	if got := testutil.ToFloat64(h.metrics.rejected.WithLabelValues(messageTransfer, rejectInvalid)); got != 3 {
-		t.Errorf("refusals = %v, want 3", got)
+	if got := testutil.ToFloat64(h.metrics.rejected.WithLabelValues(messageTransfer, rejectInvalid)); got != 4 {
+		t.Errorf("refusals = %v, want 4", got)
 	}
 }
 

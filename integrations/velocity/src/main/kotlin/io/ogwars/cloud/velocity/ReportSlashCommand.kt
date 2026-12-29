@@ -15,5 +15,7 @@ internal class ReportSlashCommand(
         reports.execute(VelocitySender(invocation.source()), invocation.arguments().toList())
 
     override fun suggestAsync(invocation: SimpleCommand.Invocation): CompletableFuture<List<String>> =
-        CompletableFuture.completedFuture(reports.complete(OgCloudCommand.words(invocation.arguments())))
+        CompletableFuture.completedFuture(
+            reports.complete(VelocitySender(invocation.source()), OgCloudCommand.words(invocation.arguments())),
+        )
 }

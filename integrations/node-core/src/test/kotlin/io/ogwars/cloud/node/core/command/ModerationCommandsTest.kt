@@ -52,7 +52,7 @@ class ModerationCommandsTest {
             messages,
             PunishmentTexts(messages, StoredTexts(), network, clock),
             queries,
-            CaseCommands(messages, queries, session, { emptyList() }, { _, _ -> false }),
+            CaseCommands(messages, queries, session, mockk(), { emptyList() }, { _, _ -> false }),
             session,
             { listOf(OnlinePlayer(UUID.randomUUID(), "Steve", null)) },
             clock,

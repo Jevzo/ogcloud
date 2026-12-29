@@ -25,6 +25,7 @@ import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.reason
 import io.ogwars.cloud.text.RichText
 import java.time.Clock
+import java.util.UUID
 
 /**
  * `/ogcloud punish`, `lift` and `history` (D-0364). The gateway checks the moderator and the API decides, whose answer
@@ -36,10 +37,10 @@ internal class ModerationCommands(
     private val queries: NodeQueries,
     private val cases: CaseCommands,
     session: NodeSession,
-    onlinePlayers: () -> List<OnlinePlayer>,
+    onlinePlayers: (UUID?) -> List<OnlinePlayer>,
     private val clock: Clock,
 ) : GatewayCommands(messages, session) {
-    private val player = Argument("player", suggestions = { onlinePlayers().map { it.name } })
+    private val player = Argument("player", suggestions = { sender -> onlinePlayers(sender.player).map { it.name } })
 
     /** The templates as last read, for tab completion alone. */
     @Volatile

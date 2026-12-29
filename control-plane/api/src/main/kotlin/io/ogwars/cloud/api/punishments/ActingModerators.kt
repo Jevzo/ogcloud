@@ -80,10 +80,16 @@ class ActingModerators(
     }
 
     /** Whether the player may work on cases in game. */
-    fun handlesReports(player: Player): Boolean = rankOf(player).grants(PermissionNodes.MOD_REPORTS)
+    fun handlesReports(player: Player): Boolean = isAllowed(player, PermissionNodes.MOD_REPORTS)
 
     /** Whom only holders of [PunishmentRight.OVERRIDE] may punish. */
-    fun isProtected(player: Player): Boolean = rankOf(player).grants(PermissionNodes.MOD_PROTECTED)
+    fun isProtected(player: Player): Boolean = isAllowed(player, PermissionNodes.MOD_PROTECTED)
+
+    /** Whether the player's rank holds [node]. */
+    fun isAllowed(
+        player: Player,
+        node: String,
+    ): Boolean = rankOf(player).grants(node)
 
     /** As a login resolves it: a rank that ended no longer counts, even before the controller took it away. */
     private fun rankOf(player: Player): PermissionGroup {

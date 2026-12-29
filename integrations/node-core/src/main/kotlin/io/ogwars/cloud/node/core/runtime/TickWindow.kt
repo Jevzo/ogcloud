@@ -1,5 +1,17 @@
 package io.ogwars.cloud.node.core.runtime
 
+/** How fast a server ticks. */
+interface Ticks {
+    /** Whether the server has ticked: until then it loads its worlds and lets nobody in. */
+    val started: Boolean
+
+    fun tps(): Double
+
+    fun mspt(): Double
+
+    fun sample() = HeartbeatSample.now(tps(), mspt())
+}
+
 /**
  * Ticks per second and milliseconds per tick over the last [WINDOW] ticks of a server's main thread, for heartbeats.
  * Measured up to now, not to the last tick, so a hung main thread shows as falling TPS. [nanoTime] is the monotonic
@@ -7,15 +19,14 @@ package io.ogwars.cloud.node.core.runtime
  */
 class TickWindow(
     private val nanoTime: () -> Long = System::nanoTime,
-) {
+) : Ticks {
     private val ends = LongArray(WINDOW)
     private val durations = DoubleArray(WINDOW)
     private var count = 0
     private var next = 0
 
-    /** Whether the server has ticked: until then it loads its worlds and lets nobody in. */
     @get:Synchronized
-    val started: Boolean get() = count > 0
+    override val started: Boolean get() = count > 0
 
     @Synchronized
     fun record(durationMillis: Double) {
@@ -26,7 +37,7 @@ class TickWindow(
     }
 
     @Synchronized
-    fun tps(): Double {
+    override fun tps(): Double {
         if (count < 2) return MAX_TPS
         val oldest = ends[if (count < WINDOW) 0 else next]
         val seconds = (nanoTime() - oldest) / NANOS_PER_SECOND
@@ -34,7 +45,7 @@ class TickWindow(
     }
 
     @Synchronized
-    fun mspt(): Double = if (count == 0) 0.0 else durations.take(count).average()
+    override fun mspt(): Double = if (count == 0) 0.0 else durations.take(count).average()
 
     companion object {
         /** Minecraft's tick rate; no server reports more. */

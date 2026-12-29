@@ -1,14 +1,19 @@
 package io.ogwars.cloud.node.core.runtime
 
+import io.ogwars.cloud.contracts.node.v1.Delivery
 import io.ogwars.cloud.contracts.node.v1.NpcChangeRequest
 import io.ogwars.cloud.contracts.node.v1.PortalChangeRequest
 import io.ogwars.cloud.contracts.node.v1.SessionRequest
 import io.ogwars.cloud.contracts.node.v1.Welcome
+import io.ogwars.cloud.node.client.DeliveryOutcome
 import io.ogwars.cloud.node.client.NodeSession
 import io.ogwars.cloud.node.client.SessionListener
+import io.ogwars.cloud.node.core.forwarding.ForwardedLogin
+import io.ogwars.cloud.node.core.permission.Rank
 import io.ogwars.cloud.node.core.query.NodeQueries
 import io.ogwars.cloud.node.core.sdk.ServerApi
 import io.ogwars.cloud.node.core.sdk.toProto
+import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.node.core.text.StoredTexts
 import io.ogwars.cloud.sdk.OgCloudServer
@@ -17,6 +22,8 @@ import java.nio.file.Path
 import java.time.Clock
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
 import java.util.concurrent.ScheduledExecutorService
 
@@ -46,6 +53,9 @@ class ServerRuntime(
         }
     override val api: OgCloudServer = server
     override val gameState get() = server.gameState.toProto()
+
+    // Hidden moderators on their way in, and whom they come to stand beside (D-0363). Every login says it anew.
+    private val besides = ConcurrentHashMap<UUID, UUID>()
     private val worldHold = WorldHold(data, platform, nanoTime)
 
     override fun startTasks() = every(HOLD_CHECK, "world hold", files, worldHold::check)
@@ -62,9 +72,53 @@ class ServerRuntime(
     /** On the server thread, before the server saves [world] and forgets it. */
     fun unloading(world: ServerWorld) = worldHold.unloading(world)
 
-    fun joined(player: UUID) = loadRank(player)
+    /** A proxy vouched for the player's login, before anybody here hears of them (D-0363). */
+    fun arriving(login: ForwardedLogin) {
+        visibility.forget(login.uuid)
+        besides.remove(login.uuid)
+        val hidden = login.hidden ?: return
+        visibility.hide(login.uuid, hidden.since)
+        hidden.beside?.let { besides[login.uuid] = it }
+    }
 
-    fun left(player: UUID) = permissions.unload(player)
+    /** Whether the player may come although the server calls itself full: hidden moderators take no place. */
+    fun admitsPastLimit(player: UUID): Boolean {
+        if (visibility.isHidden(player)) return true
+        val (hidden, others) =
+            platform.onlinePlayers().filter { it.uuid != player }.partition { visibility.isHidden(it.uuid) }
+        return hidden.isNotEmpty() && others.size < identity.maxPlayers
+    }
+
+    fun joined(player: UUID): CompletableFuture<Rank?> {
+        besides.remove(player)?.let { bringBeside(player, it) }
+        return loadRank(player)
+    }
+
+    fun left(player: UUID) {
+        // Whatever the server still says of them, it says after this.
+        visibility.hiddenSince(player)?.let { visibility.hide(player, it) }
+        permissions.unload(player)
+    }
+
+    private fun bringBeside(
+        player: UUID,
+        target: UUID,
+    ): CompletableFuture<Boolean> =
+        platform.bringBeside(player, target).whenComplete { there, error ->
+            if (error != null) log.log(System.Logger.Level.WARNING, "Bringing $player beside $target failed", error)
+            if (there != true) platform.message(player, messages.text(Message.CASE_JOIN_FAILED))
+        }
+
+    /** A moderator who is here already is to hide and stand beside somebody; their proxy brings everybody else. */
+    override fun deliverOther(delivery: Delivery): CompletableFuture<DeliveryOutcome> {
+        val transfer = delivery.transfer
+        if (!transfer.hasHiddenArrival()) return super.deliverOther(delivery)
+        val player = UUID.fromString(transfer.playerUuid)
+        visibility.hide(player, transfer.hiddenArrival.profileVersion)
+        ranksChanged(setOf(player))
+        return bringBeside(player, UUID.fromString(transfer.hiddenArrival.besidePlayerUuid))
+            .thenApply { there -> DeliveryOutcome(there, if (there) "" else "did not get there") }
+    }
 
     /** Sends an in-game admin's NPC change for the API (D-0129); false while the session is down. */
     fun requestNpcChange(change: NpcChangeRequest.Builder): Boolean =

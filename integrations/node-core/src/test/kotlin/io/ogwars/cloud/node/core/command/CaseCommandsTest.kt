@@ -19,9 +19,11 @@ import io.ogwars.cloud.node.core.runtime.FakeSession
 import io.ogwars.cloud.node.core.runtime.OnlinePlayer
 import io.ogwars.cloud.node.core.text.Message
 import io.ogwars.cloud.node.core.text.Messages
+import io.ogwars.cloud.node.core.visibility.Visibility
 import io.ogwars.cloud.text.toPlain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.Test
 import java.util.UUID
@@ -31,14 +33,16 @@ class CaseCommandsTest {
     private val queries = FakeQueries()
     private val session = FakeSession(mockk<SessionListener>())
     private val rita = RecordingSender(PermissionNodes.MOD_REPORTS, player = RITA)
-    private var mayPunish = true
+    private val allowed = mutableSetOf(PermissionNodes.MOD_KICK)
+    private val visibility = mockk<Visibility> { every { isHidden(any()) } returns false }
     private val commands =
         CaseCommands(
             messages,
             queries,
             session,
+            visibility,
             { listOf(OnlinePlayer(RITA, "Rita", null)) },
-            { player, node -> mayPunish && player == RITA && node == PermissionNodes.MOD_KICK },
+            { player, node -> player == RITA && node in allowed },
         )
     private val tree = CommandTree(messages, commands.subcommands, Message.INFO)
 
@@ -81,6 +85,7 @@ class CaseCommandsTest {
                     .setPlayerName("Steve")
                     .apply(change)
                     .build(),
+                RITA,
             ).read()
 
     private fun ChatNote?.read() = this?.text?.toPlain()?.removePrefix(PREFIX) to this?.actions?.map(::read)
@@ -214,9 +219,48 @@ class CaseCommandsTest {
 
     @Test
     fun `only who may punish is offered to`() {
-        mayPunish = false
+        allowed.clear()
 
         outcome { setCase(case(12, moderator = "Rita")) }.second shouldBe THEIRS.drop(1)
+    }
+
+    @Test
+    fun `whoever may hide can join the player, before they take the case too`() {
+        allowed += PermissionNodes.MOD_VANISH
+        val click = "[Join]" to "/ogcloud reports join 12"
+        val report =
+            CaseReported
+                .newBuilder()
+                .setReporterName("Alex")
+                .setReason("Insults")
+                .setReports(1)
+
+        news { setReported(report) }.second shouldBe listOf("[Take]" to "/ogcloud reports take 12", click)
+        outcome { setCase(case(12, moderator = "Rita")) }.second shouldBe listOf(click) + THEIRS
+
+        run("reports join 12")
+        session.adminRequests
+            .last()
+            .caseCommand
+            .run { number to join } shouldBe (12L to true)
+        outcome { setJoining(true) } shouldBe
+            ("You go to Steve. Only the team sees you." to listOf("[Show yourself]" to "/ogcloud vanish"))
+    }
+
+    @Test
+    fun `hiding is switched by one command, whose answer says how it stands`() {
+        val moderator = RecordingSender(PermissionNodes.MOD_VANISH, player = RITA)
+        tree.execute(moderator, listOf("vanish"))
+        every { visibility.isHidden(RITA) } returns true
+        tree.execute(moderator, listOf("vanish"))
+        run("vanish")
+
+        session.adminRequests.map { it.hiding.hidden } shouldContainExactly listOf(true, false)
+        rita.replies shouldContainExactly listOf("You may not do that.")
+        outcome { setHidden(true) } shouldBe
+            ("Only the team sees you now." to listOf("[Show yourself]" to "/ogcloud vanish"))
+        outcome { setHidden(false) } shouldBe
+            ("Everybody sees you again." to listOf("[Hide]" to "/ogcloud vanish"))
     }
 
     private companion object {

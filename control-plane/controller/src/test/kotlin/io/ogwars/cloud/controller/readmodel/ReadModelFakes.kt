@@ -169,6 +169,17 @@ class InMemoryPlayerStore : PlayerStore {
         }
     }
 
+    override fun setHidden(
+        uuid: UUID,
+        hidden: Boolean,
+        at: Instant,
+    ): Long {
+        val player = players.getValue(uuid)
+        val updated = player.copy(hiddenSince = at.takeIf { hidden }, rankVersion = player.rankVersion + 1)
+        players[uuid] = updated
+        return updated.rankVersion
+    }
+
     override fun updateRank(rank: PlayerRank): Long {
         val player = players.getValue(rank.playerUuid)
         val updated = player.copy(rank = rank, rankVersion = player.rankVersion + 1)

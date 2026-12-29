@@ -3,6 +3,7 @@ package io.ogwars.cloud.legacy
 import io.ogwars.cloud.bukkit.BackendNode
 import io.ogwars.cloud.bukkit.LegacyNpcPackets
 import io.ogwars.cloud.bukkit.enableOrStop
+import org.bukkit.entity.Player
 import org.bukkit.plugin.java.JavaPlugin
 
 /** OgCloud's PandaSpigot 1.8.8 plugin; everything it shares with Paper lives in the bukkit module (D-0138). */
@@ -22,15 +23,23 @@ class OgCloudLegacyPaper : JavaPlugin() {
                     ScoreboardTeams(server),
                     description.version,
                 ).also { node = it }
+            started.listen(HiddenPackets(server, started.runtime.visibility))
             started.start(
                 LegacyChat(started.runtime),
                 LegacyPortalEffects(started.portals),
-                PlayerLimit(server, started.identity.maxPlayers, started.runtime.messages),
+                PlayerLimit(server, started.runtime),
+                HiddenAchievements(started.runtime.visibility),
             )
+            // 1.8 does not keep plugins apart: a game that shows everybody shows whom OgCloud hides.
+            server.scheduler.runTaskTimer(this, { started.sight.repair(Player::canSee) }, SECOND_TICKS, SECOND_TICKS)
         }
 
     override fun onDisable() {
         node?.close()
         node = null
+    }
+
+    private companion object {
+        const val SECOND_TICKS = 20L
     }
 }

@@ -39,8 +39,11 @@ func report(told *nodev1.PlayerReport) (adminChange, bool) {
 // caseCommand is what an in-game moderator does with a case; false when it is malformed.
 func caseCommand(command *nodev1.CaseCommand) (adminChange, bool) {
 	valid := command.GetNumber() > 0
+	permissions := []string{permissionnodes.ModReports}
 	switch what := command.GetCommand().(type) {
 	case *nodev1.CaseCommand_Take, *nodev1.CaseCommand_Release:
+	case *nodev1.CaseCommand_Join:
+		permissions = append(permissions, permissionnodes.ModVanish)
 	case *nodev1.CaseCommand_AssignTo:
 		valid = valid && playerName.MatchString(what.AssignTo)
 	case *nodev1.CaseCommand_Close:
@@ -53,7 +56,7 @@ func caseCommand(command *nodev1.CaseCommand) (adminChange, bool) {
 		topic:       kafkatopics.AdminChange,
 		event:       forTheAPI(&internalv1.AdminChangeRequested{Change: &internalv1.AdminChangeRequested_CaseCommand{CaseCommand: command}}),
 		key:         strconv.FormatUint(command.GetNumber(), 10),
-		permissions: []string{permissionnodes.ModReports},
+		permissions: permissions,
 	}, valid
 }
 
@@ -64,6 +67,16 @@ func reportNotices(player string, notices *nodev1.ReportNotices) (adminChange, b
 		event:       forTheAPI(&internalv1.AdminChangeRequested{Change: &internalv1.AdminChangeRequested_ReportNotices{ReportNotices: notices}}),
 		key:         player,
 		permissions: []string{permissionnodes.ModReports},
+	}, true
+}
+
+// hiding hides the moderator who asks from everybody but the team, or shows them again (D-0363).
+func hiding(player string, change *nodev1.HidingChange) (adminChange, bool) {
+	return adminChange{
+		topic:       kafkatopics.AdminChange,
+		event:       forTheAPI(&internalv1.AdminChangeRequested{Change: &internalv1.AdminChangeRequested_Hiding{Hiding: change}}),
+		key:         player,
+		permissions: []string{permissionnodes.ModVanish},
 	}, true
 }
 

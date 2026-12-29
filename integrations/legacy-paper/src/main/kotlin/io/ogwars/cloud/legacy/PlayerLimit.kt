@@ -1,7 +1,7 @@
 package io.ogwars.cloud.legacy
 
+import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.node.core.text.Message
-import io.ogwars.cloud.node.core.text.Messages
 import io.ogwars.cloud.text.toLegacy
 import org.bukkit.Server
 import org.bukkit.event.EventHandler
@@ -9,19 +9,22 @@ import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerLoginEvent
 
-/** The group's players per server (D-0134): 1.8 cannot change its max players, so logins are checked here. */
+/**
+ * The group's players per server (D-0134): 1.8 cannot change its max players, so logins are checked here. Hidden
+ * moderators take no place (D-0363).
+ */
 internal class PlayerLimit(
     private val server: Server,
-    private val maxPlayers: Int,
-    private val messages: Messages,
+    private val runtime: ServerRuntime,
 ) : Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     fun onLogin(event: PlayerLoginEvent) {
         when {
-            server.onlinePlayers.size >= maxPlayers -> {
+            server.onlinePlayers.size >= runtime.identity.maxPlayers &&
+                !runtime.admitsPastLimit(event.player.uniqueId) -> {
                 event.disallow(
                     PlayerLoginEvent.Result.KICK_FULL,
-                    messages.text(Message.KICK_SERVER_FULL).toLegacy(),
+                    runtime.messages.text(Message.KICK_SERVER_FULL).toLegacy(),
                 )
             }
 

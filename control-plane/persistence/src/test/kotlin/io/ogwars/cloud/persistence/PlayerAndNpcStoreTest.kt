@@ -81,6 +81,20 @@ class PlayerAndNpcStoreTest(
     }
 
     @Test
+    fun `a moderator hides and shows again, and only a change raises the version`() {
+        players.recordSeen(uuid, "Jevzo", NOW, PlayerRank(uuid, "default", null))
+
+        val hidden = players.setHidden(uuid, true, NOW)
+
+        players.setHidden(uuid, true, NOW.plusSeconds(9)) shouldBe hidden
+        players.find(uuid)?.let { it.hiddenSince to it.rankVersion } shouldBe (NOW to hidden)
+        players.setHidden(uuid, false, NOW) shouldBe hidden + 1
+        players.setHidden(uuid, false, NOW) shouldBe hidden + 1
+        players.find(uuid)?.hidden shouldBe false
+        shouldThrow<NoSuchElementException> { players.setHidden(UUID(0, 9), true, NOW) }
+    }
+
+    @Test
     fun `names are looked up for many players at once`() {
         players.recordSeen(uuid, "Jevzo", NOW, PlayerRank(uuid, "default", null))
 

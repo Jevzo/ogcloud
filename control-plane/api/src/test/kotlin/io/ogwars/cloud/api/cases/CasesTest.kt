@@ -12,7 +12,9 @@ import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.contracts.events.v1.CaseChanged
 import io.ogwars.cloud.contracts.events.v1.PlayerActivity
 import io.ogwars.cloud.contracts.events.v1.PlayerSwitched
+import io.ogwars.cloud.contracts.events.v1.TransferRequested
 import io.ogwars.cloud.contracts.node.v1.CaseCommand
+import io.ogwars.cloud.contracts.node.v1.HidingChange
 import io.ogwars.cloud.contracts.node.v1.PlayerReport
 import io.ogwars.cloud.contracts.node.v1.ReportNotices
 import io.ogwars.cloud.domain.moderation.Case
@@ -42,6 +44,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.security.crypto.password.PasswordEncoder
+import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
@@ -297,6 +300,71 @@ class CasesTest(
     }
 
     @Test
+    fun `a moderator is taken beside the player a case is about, hidden`() {
+        val vanishing = people.rank(PermissionNodes.MOD_REPORTS, PermissionNodes.MOD_VANISH)
+        val player = online(vanishing)
+        val server = UUID.randomUUID()
+        val case = report()
+
+        fun refused(why: String) {
+            val answer = act(case, "join")
+            answer.statusCode() shouldBe CONFLICT
+            oauth.json(answer)["detail"] shouldBe why
+        }
+        refused("Link your Minecraft account to join players")
+        link(user, online())
+        val plain =
+            users
+                .find(user.id)
+                .shouldNotBeNull()
+                .value.linkedPlayerUuid
+        refused("The rank of ${players.find(plain.shouldNotBeNull())?.name} lacks ${PermissionNodes.MOD_VANISH}")
+        val away = people.create(vanishing, seenAt = now())
+        link(user, away)
+        refused("Join the network as ${away.name} first")
+        link(user, player)
+        refused("${reported.name} is not online")
+        players.find(player.uuid).shouldNotBeNull().hidden shouldBe false
+
+        people.goOnline(reported, server)
+        act(case, "join").statusCode() shouldBe ACCEPTED
+
+        val hidden = players.find(player.uuid).shouldNotBeNull()
+        hidden.hidden shouldBe true
+        broughtBeside(player, hidden.rankVersion, server) shouldBe true
+        audit.about(case.id.toString()).map { it.action } shouldContainExactly listOf("POST $CASES_PATH/{id}/join")
+
+        inGame.command(inGameAdmins.eventOf(player), command(case) { setJoin(true) })
+        inGameAdmins.told(player) { it.joining && it.subjectName == reported.name } shouldBe true
+        act(case, "take")
+        act(case, "close", mapOf("outcome" to "HANDLED"))
+        act(case, "join").statusCode() shouldBe CONFLICT
+    }
+
+    @Test
+    fun `whoever hides is gone for players after an hour, whenever they came, until they show themselves again`() {
+        val justCame = online(people.rank(PermissionNodes.MOD_VANISH))
+        players.setHidden(justCame.uuid, true, now().minus(Duration.ofHours(2)))
+
+        inGame.report(inGameAdmins.eventOf(reporter), about(justCame, CHEATING))
+
+        inGameAdmins.told(reporter) { it.refused == NodeErrors.NOT_SEEN_LATELY } shouldBe true
+        inGameAdmins.ask(justCame) { setHiding(HidingChange.newBuilder().setHidden(false)) }
+        inGameAdmins.told(justCame) { it.hasHidden() && !it.hidden } shouldBe true
+        inGameAdmins.ask(justCame) { setHiding(HidingChange.newBuilder().setHidden(true)) }
+        inGameAdmins.told(justCame) { it.hasHidden() && it.hidden } shouldBe true
+        report(justCame).playerUuid shouldBe justCame.uuid
+    }
+
+    @Test
+    fun `whoever lost the rank to hide can be reported, as everybody sees them`() {
+        val demoted = online(people.rank(PermissionNodes.MOD_REPORTS))
+        players.setHidden(demoted.uuid, true, now().minus(Duration.ofHours(2)))
+
+        report(demoted).playerUuid shouldBe demoted.uuid
+    }
+
+    @Test
     fun `comments stay in the team, and a deleted case takes them along`() {
         val case = report()
         val viewer = testUsers.token(testUsers.create(BuiltInRole.VIEWER.id))
@@ -395,6 +463,17 @@ class CasesTest(
         sent.caseId == case.id.toString() && news(sent)
     }
 
+    private fun broughtBeside(
+        moderator: Player,
+        hiddenSince: Long,
+        server: UUID,
+    ) = probe.received(KafkaTopics.PLAYER_TRANSFER) {
+        val sent = TransferRequested.parseFrom(it)
+        sent.playerUuid == moderator.uuid.toString() && sent.serverId == server.toString() &&
+            sent.hiddenArrival.besidePlayerUuid == reported.uuid.toString() &&
+            sent.hiddenArrival.profileVersion == hiddenSince
+    }
+
     private fun now() = Instant.now().truncatedTo(ChronoUnit.MILLIS)
 
     private companion object {
@@ -402,6 +481,7 @@ class CasesTest(
         const val INSULTS = "Insults"
         const val OK = 200
         const val CREATED = 201
+        const val ACCEPTED = 202
         const val NO_CONTENT = 204
         const val BAD_REQUEST = 400
         const val FORBIDDEN = 403

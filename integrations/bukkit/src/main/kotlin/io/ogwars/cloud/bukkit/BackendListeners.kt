@@ -5,6 +5,7 @@ import io.ogwars.cloud.node.core.forwarding.ForwardingTokens
 import io.ogwars.cloud.node.core.forwarding.HandshakeVerdict
 import io.ogwars.cloud.node.core.runtime.ServerRuntime
 import io.ogwars.cloud.node.core.text.Message
+import io.ogwars.cloud.node.core.visibility.Sight
 import io.ogwars.cloud.text.toLegacy
 import com.destroystokyo.paper.event.player.PlayerHandshakeEvent
 import org.bukkit.entity.Player
@@ -21,6 +22,7 @@ class BackendListeners(
     private val runtime: ServerRuntime,
     private val tokens: ForwardingTokens,
     private val tablist: TeamTablist<Player>,
+    private val sight: Sight<Player>,
     private val logger: Logger,
 ) : Listener {
     /** Only OgCloud's proxies may forward players here (D-0065); first, so no other plugin sees a forged login. */
@@ -34,6 +36,7 @@ class BackendListeners(
         when (val verdict = tokens.check(event.originalHandshake)) {
             is HandshakeVerdict.Accepted -> {
                 val login = verdict.login
+                runtime.arriving(login)
                 event.serverHostname = login.serverHostname
                 event.socketAddressHostname = login.address
                 event.uniqueId = login.uuid
@@ -57,6 +60,8 @@ class BackendListeners(
         PermissionInjector.inject(player) { p, node ->
             runtime.permissions.decide(p.uniqueId, node, runtime.network.settings.permissionSystemEnabled)
         }
+        // Before the server tells anybody else of them.
+        sight.joined(player)
         runtime.joined(player.uniqueId)
         tablist.show(player)
     }
@@ -64,6 +69,7 @@ class BackendListeners(
     @EventHandler(priority = EventPriority.MONITOR)
     fun onQuit(event: PlayerQuitEvent) {
         runtime.left(event.player.uniqueId)
+        sight.forget(event.player.uniqueId)
         tablist.remove(event.player)
     }
 

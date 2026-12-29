@@ -27,7 +27,8 @@ class OgCloudPaper : JavaPlugin() {
                     ticks = if (runningFolia()) RegionTicks() else TickSampler(),
                 ).also { node = it }
             server.maxPlayers = started.identity.maxPlayers
-            started.start(PaperChat(started.runtime), PortalEffects(started.portals))
+            started.listen(HiddenHats(started.runtime.visibility))
+            started.start(PaperChat(started.runtime), PortalEffects(started.portals), PaperHiding(started.runtime))
         }
 
     override fun onDisable() {

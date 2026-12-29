@@ -8,7 +8,10 @@ import io.ogwars.cloud.node.core.format.TablistPlayers
 import io.ogwars.cloud.node.core.format.TeamTablist
 import io.ogwars.cloud.node.core.permission.Rank
 import io.ogwars.cloud.node.core.text.StoredTexts
+import io.ogwars.cloud.node.core.visibility.Visibility
 import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockk
 import net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket
 import net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket.Action
 import net.minecraft.world.scores.PlayerTeam
@@ -50,6 +53,11 @@ class GameTeamsTest {
     private val online = mutableListOf(steve, alex)
     private val clients = mapOf(steve to Client(), alex to Client())
     private val admins = PermissionGroup.newBuilder().setPermissionGroupId("admin").build()
+    private val visibility =
+        mockk<Visibility> {
+            every { isHidden(any()) } returns false
+            every { sees(any(), any()) } returns true
+        }
     private val rankTeam = Tablist.teamName(admins)
 
     /** The server's scoreboard, which tells every client of its changes. */
@@ -92,6 +100,7 @@ class GameTeamsTest {
                 clients.getValue(viewer).handle(change.packet())
             },
             StoredTexts(),
+            { visibility },
         ) { Rank(PlayerProfile.getDefaultInstance(), admins) }
     private val game = server.addPlayerTeam("red")
 

@@ -1,5 +1,6 @@
 package io.ogwars.cloud.node.core.forwarding
 
+import io.ogwars.cloud.node.core.visibility.HiddenLogin
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParseException
@@ -11,8 +12,10 @@ data class ForwardedLogin(
     val serverHostname: String,
     val address: String,
     val uuid: UUID,
-    /** The player's properties, e.g. their skin, without the forwarding token. */
+    /** The player's properties, e.g. their skin, without the forwarding token and what is said of a hidden player. */
     val propertiesJson: String,
+    /** Set for a moderator who hides (D-0363). */
+    val hidden: HiddenLogin? = null,
 )
 
 /** Whether a handshake came from one of OgCloud's proxies. */
@@ -58,8 +61,16 @@ object ForwardingHandshake {
         ) {
             return HandshakeVerdict.Refused("unknown forwarding token")
         }
-        val kept = JsonArray().apply { properties.filterNot { it in sent }.forEach(::add) }
-        return HandshakeVerdict.Accepted(ForwardedLogin(host, address, uuid, kept.toString()))
+        val (ours, players) =
+            properties
+                .filterNot { it in sent }
+                .partition { it.asJsonObject.text("name") in HiddenLogin.PROPERTIES }
+        val kept = JsonArray().apply { players.forEach(::add) }
+        val hidden =
+            HiddenLogin.of(
+                ours.associate { it.asJsonObject.text("name").orEmpty() to it.asJsonObject.text("value") },
+            )
+        return HandshakeVerdict.Accepted(ForwardedLogin(host, address, uuid, kept.toString(), hidden))
     }
 
     /** A string member, or null for anything else, e.g. JSON null, which Gson cannot read as a string. */

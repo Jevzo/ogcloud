@@ -3823,6 +3823,43 @@ export const caseRelease = async (id: string, options?: Parameters<typeof reques
 
 
 
+export type caseJoinResponse202 = {
+  data: void
+  status: 202
+}
+
+export type caseJoinResponseSuccess = (caseJoinResponse202) & {
+  headers: Headers;
+};
+;
+
+export type caseJoinResponse = (caseJoinResponseSuccess)
+
+export const getCaseJoinUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/cases/${id}/join`
+}
+
+/**
+ * Takes the caller's linked Minecraft account, which has to be on the network and needs the rank permission `ogcloud.mod.vanish`, to the player's server and beside them. Only the team sees it from then on, until it shows itself again with `/ogcloud vanish`.
+ * @summary Join the player a case is about
+ */
+export const caseJoin = async (id: string, options?: Parameters<typeof request>[1]): Promise<caseJoinResponse> => {
+
+  return request<caseJoinResponse>(getCaseJoinUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
 export type caseCommentResponse201 = {
   data: CaseCommentView
   status: 201

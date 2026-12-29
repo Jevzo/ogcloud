@@ -1,10 +1,12 @@
 package io.ogwars.cloud.api.cases
 
 import io.ogwars.cloud.api.events.Announcements
+import io.ogwars.cloud.api.punishments.ActingModerators
 import io.ogwars.cloud.api.web.Cursors
 import io.ogwars.cloud.api.web.Page
 import io.ogwars.cloud.api.web.RefusedException
 import io.ogwars.cloud.contracts.NodeErrors
+import io.ogwars.cloud.contracts.PermissionNodes
 import io.ogwars.cloud.contracts.events.v1.CaseAssigned
 import io.ogwars.cloud.contracts.events.v1.CaseChanged
 import io.ogwars.cloud.contracts.events.v1.CaseFreed
@@ -68,6 +70,7 @@ class Cases(
     private val players: PlayerStore,
     private val sessions: SessionStore,
     private val network: NetworkSettingsStore,
+    private val moderators: ActingModerators,
     private val outcomes: ReportOutcomes,
     private val announcements: Announcements,
     private val ids: IdGenerator,
@@ -95,6 +98,12 @@ class Cases(
         viewer: CaseHolder,
         number: Long,
     ): Case = cases.findByNumber(number).visibleTo(viewer) ?: throw unknown("Case #$number does not exist")
+
+    /** Not one that is closed. */
+    fun unfinished(
+        viewer: CaseHolder,
+        id: UUID,
+    ): Case = get(viewer, id).also { if (it.state == CaseState.CLOSED) throw closed(it) }
 
     private fun Case?.visibleTo(viewer: CaseHolder) = this?.takeUnless { it.playerUuid == viewer.player }
 
@@ -155,8 +164,10 @@ class Cases(
         if (player.uuid == reporter) {
             throw refused(HttpStatus.CONFLICT, NodeErrors.OWN_REPORT, "Nobody can report themselves")
         }
-        val gone = player.lastSeenAt.isBefore(now.minus(properties.reportableFor))
-        if (gone && sessions.get(player.uuid) == null) {
+        // Since a moderator hid, nobody but the team saw them, whenever they came or left.
+        val hiddenSince = player.hiddenSince?.takeIf { moderators.isAllowed(player, PermissionNodes.MOD_VANISH) }
+        val gone = (hiddenSince ?: player.lastSeenAt).isBefore(now.minus(properties.reportableFor))
+        if (gone && (hiddenSince != null || sessions.get(player.uuid) == null)) {
             val message = "${player.name} was not online for a while"
             throw refused(HttpStatus.CONFLICT, NodeErrors.NOT_SEEN_LATELY, message)
         }
@@ -237,8 +248,7 @@ class Cases(
         var changed = false
         val result =
             retryOnStale(ATTEMPTS) {
-                val case = get(worker.holder, id)
-                if (case.state == CaseState.CLOSED && !closedToo) throw closed(case)
+                val case = if (closedToo) get(worker.holder, id) else unfinished(worker.holder, id)
                 act(case).also { changed = it != null } ?: case
             } ?: throw ConflictException("Case $id kept changing; try again")
         if (changed) announcements.case(worker.actor, result, news)

@@ -89,7 +89,7 @@ open class FakePlatform : NodePlatform {
     val messages = mutableListOf<Pair<UUID, RichText>>()
     val consoleCommands = mutableListOf<String>()
     val rankChanges = mutableListOf<Set<UUID>>()
-    var sample = HeartbeatSample(3, 19.9, 12.5, 512, 1024)
+    var sample = HeartbeatSample(19.9, 12.5, 512, 1024)
 
     /** Runs on the caller's thread at every permission check, so a test can hold a decision in the middle. */
     @Volatile
@@ -137,6 +137,9 @@ class FakeProxyPlatform :
     val connects = mutableListOf<Pair<UUID, String>>()
     val kicks = mutableListOf<Pair<UUID, RichText>>()
 
+    /** Runs as a connect begins, when Velocity asks what the server has to know. */
+    var connecting: () -> Unit = {}
+
     /** Players who are changing servers already, so Velocity drops another move. */
     val switching = mutableSetOf<UUID>()
 
@@ -162,6 +165,7 @@ class FakeProxyPlatform :
         backend: Backend,
     ): CompletableFuture<Boolean> {
         connects += player to backend.id
+        connecting()
         return CompletableFuture.completedFuture(player !in switching)
     }
 
@@ -184,6 +188,9 @@ class FakeServerPlatform :
     var portalChanges = 0
     val loadedWorlds = mutableListOf<FakeWorld>()
     val serverTasks = ArrayDeque<() -> Unit>()
+
+    /** Who was put beside whom, which works while both are here. */
+    val besides = mutableListOf<Pair<UUID, UUID>>()
     var worldsWritten = 0
     var writing: () -> Unit = {}
 
@@ -201,6 +208,15 @@ class FakeServerPlatform :
     override fun writeWorlds() {
         worldsWritten++
         writing()
+    }
+
+    override fun bringBeside(
+        player: UUID,
+        target: UUID,
+    ): CompletableFuture<Boolean> {
+        besides += player to target
+        val here = players.map { it.uuid }
+        return CompletableFuture.completedFuture(player in here && target in here)
     }
 
     override fun npcsChanged() {
