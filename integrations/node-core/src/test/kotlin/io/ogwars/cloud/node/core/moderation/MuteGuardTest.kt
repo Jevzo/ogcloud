@@ -17,6 +17,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
+import io.ogwars.cloud.contracts.events.v1.Punishment as PunishmentMessage
 
 class MuteGuardTest {
     private val clock = MutableClock(Instant.parse("2026-12-28T17:00:00Z"))
@@ -55,6 +56,16 @@ class MuteGuardTest {
         guard.refusal(unknown, "/spawn") shouldBe null
         clock.advance(Duration.ofSeconds(10))
         guard.refusal(unknown) shouldBe null
+    }
+
+    @Test
+    fun `a muted player who came just now writes nothing either, and reads why once this server knows`() {
+        val mute = PunishmentMessage.newBuilder().setKind(PUNISHMENT_KIND_MUTE)
+        val rita = UUID.randomUUID()
+        permissions.load(rita, profile("Rita").setMute(mute).setElsewhere(true).build())
+
+        guard.refusal(rita)?.toPlain() shouldBe "One moment, then you can write."
+        guard.isMuted(rita) shouldBe true
     }
 
     @Test

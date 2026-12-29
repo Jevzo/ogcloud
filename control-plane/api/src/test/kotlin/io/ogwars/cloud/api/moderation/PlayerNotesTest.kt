@@ -12,6 +12,7 @@ import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.BuiltInRole
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -60,6 +61,26 @@ class PlayerNotesTest(
     }
 
     @Test
+    fun `nobody learns what the team notes about them`() {
+        val own = users.find(user.id).shouldNotBeNull()
+        write("Watch them")
+        val note = listed().single() as Map<*, *>
+        users.update(own.revision, own.value.copy(linkedPlayerUuid = player))
+
+        listed().shouldBeEmpty()
+        oauth.call("DELETE", "${path(player)}/${note["id"]}", moderator).statusCode() shouldBe NOT_FOUND
+        write("I am nice").statusCode() shouldBe FORBIDDEN
+        logged(moderator).shouldBeEmpty()
+
+        val colleague = testUsers.token(testUsers.create(BuiltInRole.MODERATOR.id))
+        listed(colleague) shouldContainExactly listOf(note)
+        logged(colleague).size shouldBe 1
+    }
+
+    private fun logged(token: String) =
+        oauth.json(oauth.call("GET", "/api/v1/logs/audit?targetId=$player", token))["items"] as List<*>
+
+    @Test
     fun `lines end the same, whatever wrote them`() {
         oauth.json(write("Asked twice\r\nSaid no"))["text"] shouldBe "Asked twice\nSaid no"
     }
@@ -87,7 +108,7 @@ class PlayerNotesTest(
         token: String = moderator,
     ) = oauth.call("POST", path(about), token, mapOf("text" to text))
 
-    private fun listed() = oauth.jsonList(oauth.call("GET", path(player), moderator))
+    private fun listed(token: String = moderator) = oauth.jsonList(oauth.call("GET", path(player), token))
 
     private companion object {
         const val OK = 200

@@ -8,7 +8,7 @@ import { noteCreateBodyTextMax } from "@ogcloud/api-client/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { loadFailure } from "../../errors.ts";
-import { useCan } from "../../permissions.ts";
+import { useCan, useMe } from "../../permissions.ts";
 import { placeholderNote, placeholderRows } from "../../placeholders.ts";
 import { TeamTexts } from "./team-texts.tsx";
 
@@ -19,7 +19,7 @@ interface PlayerNotesProps {
   readOnly?: boolean;
 }
 
-/** What the team wrote down about a player, which the player never sees (D-0363). */
+/** What the team wrote down about a player, which the player never sees (D-0363), so none about oneself. */
 export function PlayerNotes({
   uuid,
   enabled,
@@ -27,7 +27,8 @@ export function PlayerNotes({
 }: PlayerNotesProps) {
   const { t } = useTranslation("web");
   const client = useQueryClient();
-  const canRead = useCan("moderation:read");
+  const isOwn = useMe().linkedPlayerUuid === uuid;
+  const canRead = useCan("moderation:read") && !isOwn;
   const canWrite = useCan("moderation:write");
   const notes = useNoteList(uuid, {
     query: { enabled: enabled && canRead },

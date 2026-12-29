@@ -1430,7 +1430,8 @@ paths:
       - Moderation
       summary: List the notes about a player
       description: "What moderators wrote for each other, the newest first. The player\
-        \ is not told of them."
+        \ is not told of them: the list about the caller's own Minecraft account is\
+        \ empty."
       operationId: noteList
       parameters:
       - name: uuid
@@ -2964,6 +2965,8 @@ paths:
       tags:
       - Activity
       summary: List who changed what
+      description: Without what was done on cases and notes about the caller's own
+        Minecraft account.
       operationId: logAudit
       parameters:
       - name: actor

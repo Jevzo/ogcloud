@@ -62,6 +62,7 @@ class JdbcAuditLogStore(
         match("target_id = :targetId", "targetId" to filter.targetId)
         match("occurred_at >= :from", "from" to filter.from?.toTimestamp())
         match("occurred_at < :until", "until" to filter.until?.toTimestamp())
+        match(NOT_ABOUT, "keptFrom" to filter.keptFrom?.toString())
         return jdbc
             .sql("select * from audit_log where ${conditions.joinToString(" and ")} order by id desc limit :limit")
             .params(params)
@@ -100,4 +101,18 @@ class JdbcAuditLogStore(
                 metadata = json.readStringMap(rs.getString("metadata")),
             )
         }
+
+    private companion object {
+        /** A case that is gone is known by the entry of its end. */
+        val NOT_ABOUT =
+            """
+            not (target_type = 'cases' and (
+                exists (select 1 from cases c
+                    where c.player_uuid = cast(:keptFrom as uuid) and cast(c.id as text) = audit_log.target_id)
+                or exists (select 1 from audit_log ended
+                    where ended.target_type = 'cases' and ended.target_id = audit_log.target_id
+                        and ended.metadata ->> '${AuditFilter.PLAYER}' = :keptFrom)))
+            and not (target_id = :keptFrom and action like '%/notes%')
+            """.trimIndent()
+    }
 }

@@ -9,6 +9,7 @@ import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.Cursors
 import io.ogwars.cloud.api.web.Page
 import io.ogwars.cloud.api.web.Requires
+import io.ogwars.cloud.domain.audit.AuditFilter
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.moderation.Case
 import io.ogwars.cloud.domain.moderation.CaseComment
@@ -370,7 +371,10 @@ class CaseController(
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun delete(
         @PathVariable id: UUID,
-    ) = files.deleteCase(caller(), id)
+    ) {
+        // Once the case is gone, only this says from whom the log keeps its entries.
+        notes.details(mapOf(AuditFilter.PLAYER to files.deleteCase(caller(), id).playerUuid.toString()))
+    }
 
     private fun caller() = workers.caller(actors.current())
 }

@@ -105,6 +105,19 @@ class PunishmentGrpcServiceTest {
     }
 
     @Test
+    fun `nobody reads what the team noted about them`() {
+        val rita = UUID.randomUUID()
+        players.recordSeen(rita, "Rita", T0, PlayerRank(rita, "default", null))
+        every { cases.list(any(), null, any()) } returns emptyList()
+        every { addresses.sharing(rita, any()) } returns emptyList()
+
+        service.getPunishments(of("Rita", rita), response)
+
+        verify { response.onNext(match { it.result.notesCount == 0 }) }
+        verify(exactly = 0) { notes.list(any(), any()) }
+    }
+
+    @Test
     fun `of many second accounts the banned ones come first`() {
         val rita = UUID.randomUUID()
         val accounts = List(7) { UUID.randomUUID() }

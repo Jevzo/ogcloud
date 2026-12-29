@@ -192,6 +192,13 @@ class CasesTest(
         act(case, "take", token = subject).statusCode() shouldBe NOT_FOUND
         oauth.call("DELETE", "$CASES_PATH/${case.id}", subject).statusCode() shouldBe NOT_FOUND
 
+        // Nor from the audit log, while it stands and once it is gone.
+        val admin = testUsers.token(testUsers.create(BuiltInRole.ADMIN.id))
+        act(case, "take")
+        listOf(moderator, subject).map { logged(case, it).size } shouldContainExactly listOf(1, 0)
+        oauth.call("DELETE", "$CASES_PATH/${case.id}", admin).statusCode() shouldBe NO_CONTENT
+        listOf(moderator, subject).map { logged(case, it).size } shouldContainExactly listOf(2, 0)
+
         val moderating = online(people.rank(PermissionNodes.MOD_REPORTS))
         val about = report(moderating)
         inGame.command(inGameAdmins.eventOf(moderating), command(about) { setTake(true) })
@@ -421,6 +428,13 @@ class CasesTest(
         inGame.report(inGameAdmins.eventOf(reporter), about(about, CHEATING))
         return caseAbout(about)
     }
+
+    private fun logged(
+        case: Case,
+        token: String,
+    ) = oauth.json(
+        oauth.call("GET", "/api/v1/logs/audit?targetType=cases&targetId=${case.id}", token),
+    )["items"] as List<*>
 
     private fun caseAbout(player: Player) = cases.openAbout(player.uuid).shouldNotBeNull()
 

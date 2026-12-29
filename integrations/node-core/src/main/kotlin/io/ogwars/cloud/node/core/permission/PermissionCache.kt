@@ -23,6 +23,12 @@ data class Rank(
     private val nodes = GrantedNodes(group.permissionsList)
 
     fun grants(node: String): Boolean = nodes.grants(node)
+
+    /** Whether it says nothing new next to [held], whatever OgCloud knew then of where the player is. */
+    fun isAs(held: Rank?): Boolean =
+        held != null && group == held.group && profile.withoutPlace() == held.profile.withoutPlace()
+
+    private fun PlayerProfile.withoutPlace() = if (elsewhere) toBuilder().clearElsewhere().build() else this
 }
 
 /** What OgCloud says about a permission; [DEFAULT] leaves it to the platform, e.g. with the permission system off. */
@@ -41,7 +47,8 @@ class PermissionCache(
     // Since when each player is here. A rank that finishes loading after its player left is dropped.
     private val present: ConcurrentMap<UUID, Instant> = ConcurrentHashMap()
 
-    // Present players whose rank could not be loaded or refreshed, e.g. while the gateway was unreachable.
+    // Present players whose rank could not be loaded or refreshed, e.g. while the gateway was unreachable, or came
+    // without all of it, since OgCloud did not see them here yet.
     private val pending = ConcurrentHashMap.newKeySet<UUID>()
 
     fun rank(player: UUID): Rank? = ranks[player]
@@ -135,7 +142,7 @@ class PermissionCache(
             players.map { player ->
                 val held = ranks[player]
                 fetch(player) { id -> groups.computeIfAbsent(id, queries::permissionGroup) }
-                    .thenApply { rank -> player.takeIf { rank != null && rank != held } }
+                    .thenApply { rank -> player.takeIf { rank != null && !rank.isAs(held) } }
             }
         return CompletableFuture
             .allOf(*loads.toTypedArray())
@@ -159,7 +166,8 @@ class PermissionCache(
                     }
                 }
             }.whenComplete { rank, error ->
-                if (player in present && (error != null || rank == null)) pending += player else pending -= player
+                val isWhole = error == null && rank != null && !rank.profile.elsewhere
+                if (player in present && !isWhole) pending += player else pending -= player
             }
     }
 
@@ -171,8 +179,14 @@ class PermissionCache(
         ranks.compute(player) { _, held ->
             when {
                 player !in present -> null
+
                 held != null && held.profile.version > rank.profile.version -> held
+
+                // The session is behind; what is known of a player who is here must not get lost.
+                held != null && rank.profile.elsewhere && !held.profile.elsewhere -> held
+
                 held != null && held.group.isNewerThan(rank.group) -> rank.copy(group = held.group)
+
                 else -> rank
             }
         }

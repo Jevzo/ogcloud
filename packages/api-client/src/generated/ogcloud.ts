@@ -2770,7 +2770,7 @@ export const getNoteListUrl = (uuid: string,) => {
 }
 
 /**
- * What moderators wrote for each other, the newest first. The player is not told of them.
+ * What moderators wrote for each other, the newest first. The player is not told of them: the list about the caller's own Minecraft account is empty.
  * @summary List the notes about a player
  */
 export const noteList = async (uuid: string, options?: Parameters<typeof request>[1]): Promise<noteListResponse> => {
@@ -5195,6 +5195,7 @@ export const getLogAuditUrl = (params?: LogAuditParams,) => {
 }
 
 /**
+ * Without what was done on cases and notes about the caller's own Minecraft account.
  * @summary List who changed what
  */
 export const logAudit = async (params?: LogAuditParams, options?: Parameters<typeof request>[1]): Promise<logAuditResponse> => {

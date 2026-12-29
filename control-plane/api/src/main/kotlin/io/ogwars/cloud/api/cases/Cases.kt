@@ -307,10 +307,11 @@ class Cases(
     fun delete(
         worker: CaseWorker,
         id: UUID,
-    ) {
+    ): Case {
         val case = get(worker.holder, id)
         cases.delete(id)
         announcements.case(worker.actor, case)
+        return case
     }
 
     private fun requireTheirs(

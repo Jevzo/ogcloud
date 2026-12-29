@@ -6668,7 +6668,7 @@ export const getNoteListUrl = (uuid: string,) => {
 }
 
 /**
- * What moderators wrote for each other, the newest first. The player is not told of them.
+ * What moderators wrote for each other, the newest first. The player is not told of them: the list about the caller's own Minecraft account is empty.
  * @summary List the notes about a player
  */
 export const useNoteListHook = (): (uuid: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<noteListResponse> => {
@@ -6722,7 +6722,7 @@ export type NoteListQueryError = unknown
 
 
 /**
- * What moderators wrote for each other, the newest first. The player is not told of them.
+ * What moderators wrote for each other, the newest first. The player is not told of them: the list about the caller's own Minecraft account is empty.
  * @summary List the notes about a player
  */
 export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError = unknown>(
@@ -6736,7 +6736,7 @@ export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNote
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError> }
 /**
- * What moderators wrote for each other, the newest first. The player is not told of them.
+ * What moderators wrote for each other, the newest first. The player is not told of them: the list about the caller's own Minecraft account is empty.
  * @summary List the notes about a player
  */
 export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError = unknown>(
@@ -6750,7 +6750,7 @@ export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNote
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError> }
 /**
- * What moderators wrote for each other, the newest first. The player is not told of them.
+ * What moderators wrote for each other, the newest first. The player is not told of them: the list about the caller's own Minecraft account is empty.
  * @summary List the notes about a player
  */
 export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError = unknown>(
@@ -6758,7 +6758,7 @@ export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNote
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError> }
 /**
- * What moderators wrote for each other, the newest first. The player is not told of them.
+ * What moderators wrote for each other, the newest first. The player is not told of them: the list about the caller's own Minecraft account is empty.
  * @summary List the notes about a player
  */
 export function useNoteList<TData = Awaited<ReturnType<ReturnType<typeof useNoteListHook>>>, TError = unknown>(
@@ -13656,6 +13656,7 @@ export const getLogAuditUrl = (params?: LogAuditParams,) => {
 }
 
 /**
+ * Without what was done on cases and notes about the caller's own Minecraft account.
  * @summary List who changed what
  */
 export const useLogAuditHook = (): (params?: LogAuditParams, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<logAuditResponse> => {
@@ -13708,7 +13709,10 @@ export type LogAuditQueryResult = NonNullable<Awaited<ReturnType<ReturnType<type
 export type LogAuditQueryError = unknown
 
 
-/** @summary List who changed what */
+/**
+ * Without what was done on cases and notes about the caller's own Minecraft account.
+ * @summary List who changed what
+ */
 export function useLogAudit<TData = Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError = unknown>(
  params: undefined |  LogAuditParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -13719,7 +13723,10 @@ export function useLogAudit<TData = Awaited<ReturnType<ReturnType<typeof useLogA
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError> }
-/** @summary List who changed what */
+/**
+ * Without what was done on cases and notes about the caller's own Minecraft account.
+ * @summary List who changed what
+ */
 export function useLogAudit<TData = Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError = unknown>(
  params?: LogAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -13730,12 +13737,18 @@ export function useLogAudit<TData = Awaited<ReturnType<ReturnType<typeof useLogA
       >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError> }
-/** @summary List who changed what */
+/**
+ * Without what was done on cases and notes about the caller's own Minecraft account.
+ * @summary List who changed what
+ */
 export function useLogAudit<TData = Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError = unknown>(
  params?: LogAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError> }
-/** @summary List who changed what */
+/**
+ * Without what was done on cases and notes about the caller's own Minecraft account.
+ * @summary List who changed what
+ */
 export function useLogAudit<TData = Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError = unknown>(
  params?: LogAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useLogAuditHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient

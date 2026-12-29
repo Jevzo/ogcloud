@@ -40,7 +40,8 @@ class ConsumerHandlersTest {
     private val gameStates = GameStateHandler(f.lifecycle)
     private val activity = PlayerActivityHandler(sessions, f.events)
     private val memory = ValkeyChatMemory(TestValkey.connection)
-    private val chat = ChatSaidHandler(f.servers, memory, f.clock)
+    private val players = InMemoryPlayerStore()
+    private val chat = ChatSaidHandler(f.servers, players, memory, f.clock)
 
     @Test
     fun `a request creates the server under the requested id`() {
@@ -299,6 +300,31 @@ class ConsumerHandlersTest {
                 ?.value
                 ?.displayName
         memory.between(names[1], names[0], now).map { it.recipientName }.toSet() shouldBe setOf(names[1])
+    }
+
+    @Test
+    fun `a private message to an id goes to whose it is, and one to nobody's is forgotten`() {
+        val server = running(bedwars, players = 2)
+        val now = f.clock.instant()
+        val (steve, rita) = List(2) { UUID.randomUUID() }
+        val names = listOf(steve, rita).map { "P${it.toString().take(8)}" }
+        players.recordSeen(rita, names[1], now, PlayerRank(rita, "default", null))
+
+        fun line(
+            text: String,
+            to: UUID,
+        ) = SaidLine
+            .newBuilder()
+            .setPlayerUuid(steve.toString())
+            .setPlayerName(names[0])
+            .setRecipientUuid(to.toString())
+            .setText(text)
+            .setSaidAt(now.toTimestamp())
+
+        chat.handle(events.chat(server, line("You noob", rita), line("Anybody?", UUID.randomUUID())))
+
+        memory.between(names[1], names[0], now).map { it.text } shouldContainExactly listOf("You noob")
+        memory.aroundPlayer(steve, current = null, now).map { it.text } shouldBe emptyList()
     }
 
     @Test

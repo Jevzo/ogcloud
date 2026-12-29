@@ -25,7 +25,12 @@ class MuteGuard(
         val profile = permissions.rank(player)?.profile
         return when {
             profile == null -> if (permissions.isAwaiting(player)) texts.notKnownYet() else null
-            isMuted(profile) -> texts.of(profile.mute, profile.playerName)
+
+            // Why, this server hears only once OgCloud sees the player here.
+            isMuted(
+                profile,
+            ) -> if (profile.elsewhere) texts.notKnownYet() else texts.of(profile.mute, profile.playerName)
+
             else -> null
         }
     }

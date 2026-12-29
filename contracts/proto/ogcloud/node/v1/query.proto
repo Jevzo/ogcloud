@@ -91,6 +91,9 @@ message PlayerProfile {
   bool report_notices_off = 8;
   // Only holders of ogcloud.mod.vanish see them, as long as they hold it themselves (D-0363).
   bool hidden = 9;
+  // Told to a game server on which OgCloud does not see the player (yet): only until when they are muted, not why or by
+  // whom, and nothing of whether they hide. A server they have just come to asks again.
+  bool elsewhere = 10;
 }
 
 message GetPermissionGroupRequest {

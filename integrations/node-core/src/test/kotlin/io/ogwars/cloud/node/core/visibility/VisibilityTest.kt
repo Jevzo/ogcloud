@@ -30,6 +30,7 @@ class VisibilityTest {
         team: Boolean,
         hidden: Boolean = false,
         version: Long = 1,
+        elsewhere: Boolean = false,
     ) {
         val nodes = if (team) listOf(PermissionNodes.MOD_VANISH) else emptyList()
         ranks[player] =
@@ -38,6 +39,7 @@ class VisibilityTest {
                     .newBuilder()
                     .setHidden(hidden)
                     .setVersion(version)
+                    .setElsewhere(elsewhere)
                     .build(),
                 PermissionGroup.newBuilder().addAllPermissions(nodes).build(),
             )
@@ -69,6 +71,16 @@ class VisibilityTest {
 
         // Something older that arrives late changes nothing.
         visibility.hide(moderator, 3)
+        visibility.isHidden(moderator) shouldBe false
+    }
+
+    @Test
+    fun `a profile from before OgCloud saw them here takes nothing back that the login said`() {
+        visibility.hide(moderator, 5)
+        rank(moderator, team = true, version = 5, elsewhere = true)
+        visibility.isHidden(moderator) shouldBe true
+
+        rank(moderator, team = true, version = 6)
         visibility.isHidden(moderator) shouldBe false
     }
 

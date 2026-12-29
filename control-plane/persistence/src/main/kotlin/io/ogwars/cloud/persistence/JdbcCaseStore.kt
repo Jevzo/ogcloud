@@ -360,7 +360,7 @@ class JdbcCaseStore(
                 where (r.chat_added_at is null and r.reported_at < :before)
                     or (r.chat_added_at - r.reported_at < interval '1 minute'
                         and r.reported_at < :aMinuteBefore)
-                order by r.reported_at
+                order by r.reporter_uuid is null, r.reported_at
                 """.trimIndent(),
             ).param("before", before.toTimestamp())
             .param("aMinuteBefore", before.minusSeconds(60).toTimestamp())

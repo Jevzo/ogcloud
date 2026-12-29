@@ -563,7 +563,7 @@ interface CaseStore {
 
     /**
      * Reports from before [before] whose chat nobody added yet, and those from a minute before it once more, since some
-     * lines take longer than the report.
+     * lines take longer than the report. Those of players come first, whatever plugins send.
      */
     fun reportsWithoutChat(before: Instant): List<ChatWanted>
 

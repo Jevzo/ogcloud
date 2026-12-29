@@ -104,6 +104,32 @@ class PermissionCacheTest {
         cache.reloadPending().join() shouldBe emptySet()
     }
 
+    // The gateway tells a server everything only once the player's session names it, a moment after they came.
+    @Test
+    fun `what a profile lacked at first is there after the next retry, and is not lost again`() {
+        val partial = profile("default", 1).toBuilder().setElsewhere(true).build()
+        queries.profiles[steve] = partial
+        cache.load(steve).join()
+        cache.decide(steve, "lobby.join", permissionSystemEnabled = true) shouldBe Decision.ALLOW
+        clock.advance(Duration.ofSeconds(10))
+
+        queries.profiles[steve] = profile("default", 1)
+        // Nothing new for whoever draws names and ranks.
+        cache.reloadPending().join() shouldBe emptySet()
+        cache.rank(steve)?.profile shouldBe profile("default", 1)
+
+        queries.profiles[steve] = partial
+        cache.reloadAll().join() shouldBe emptySet()
+        cache.rank(steve)?.profile shouldBe profile("default", 1)
+
+        val hidden = profile("default", 1).toBuilder().setHidden(true).build()
+        cache.unload(steve)
+        cache.load(steve).join()
+        queries.profiles[steve] = hidden
+        cache.reloadPending().join() shouldContainExactly setOf(steve)
+        cache.rank(steve)?.profile shouldBe hidden
+    }
+
     // The change went to the server they left, since their session still named it.
     @Test
     fun `a change that comes while a player switches here is there after the next retry`() {

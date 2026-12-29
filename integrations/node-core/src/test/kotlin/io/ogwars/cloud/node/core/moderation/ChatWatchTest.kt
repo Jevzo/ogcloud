@@ -70,6 +70,7 @@ class ChatWatchTest {
     @ParameterizedTest
     @CsvSource(
         "/msg Alex you noob,        Alex, false, you noob",
+        "/msg \"Alex\" you noob,      Alex, false, you noob",
         "minecraft:tell .Bedrock hi, .Bedrock, false, hi",
         "/R you  noob,              '',   true,  you  noob",
         "/me waves,                 '',   false, /me waves",
@@ -86,6 +87,16 @@ class ChatWatchTest {
 
         val said = written().single()
         Triple(said.recipientName, said.reply, said.text) shouldBe Triple(recipient, reply, text)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", "\"", "'"])
+    fun `a private message to a player's id says to which`(quote: String) {
+        watch.ran(steve, "/msg $quote${muted.uuid}$quote you noob")
+        watch.flush()
+
+        val said = written().single()
+        Triple(said.recipientUuid, said.recipientName, said.text) shouldBe Triple("${muted.uuid}", "", "you noob")
     }
 
     @ParameterizedTest

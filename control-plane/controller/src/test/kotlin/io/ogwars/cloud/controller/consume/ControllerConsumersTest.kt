@@ -64,7 +64,7 @@ class ControllerConsumersTest {
             GameStateHandler(f.lifecycle),
             PlayerActivityHandler(ValkeySessionStore(TestValkey.connection), f.events),
             LastSeenHandler(InMemoryPlayerStore()),
-            ChatSaidHandler(f.servers, ValkeyChatMemory(TestValkey.connection), f.clock),
+            ChatSaidHandler(f.servers, InMemoryPlayerStore(), ValkeyChatMemory(TestValkey.connection), f.clock),
             snapshotHandler(),
             configHandler(),
             JobRequestedHandler {},

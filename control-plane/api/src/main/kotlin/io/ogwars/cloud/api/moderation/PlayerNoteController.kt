@@ -17,6 +17,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.http.HttpStatus
+import org.springframework.security.access.AccessDeniedException
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -57,13 +58,15 @@ class PlayerNoteController(
 ) {
     @Operation(
         summary = "List the notes about a player",
-        description = "What moderators wrote for each other, the newest first. The player is not told of them.",
+        description =
+            "What moderators wrote for each other, the newest first. The player is not told of them: the list about " +
+                "the caller's own Minecraft account is empty.",
     )
     @Requires(ApiPermission.MODERATION_READ)
     @GetMapping
     fun list(
         @PathVariable uuid: UUID,
-    ): List<PlayerNoteView> = notes.list(uuid).map(PlayerNote::toView)
+    ): List<PlayerNoteView> = if (isCaller(uuid)) emptyList() else notes.list(uuid).map(PlayerNote::toView)
 
     @Operation(summary = "Write a note about a player")
     @Requires(ApiPermission.MODERATION_WRITE)
@@ -73,9 +76,10 @@ class PlayerNoteController(
         @PathVariable uuid: UUID,
         @RequestBody request: CreatePlayerNoteRequest,
     ): PlayerNoteView {
-        val author = moderators.caller(actors.current()).who
+        val author = moderators.caller(actors.current())
+        if (author.player == uuid) throw AccessDeniedException("Notes about you are for others to write")
         val text = TeamText.of(request.text).also(TeamText::requireValid)
-        val note = PlayerNote(ids.next(), uuid, text, author, clock.instant())
+        val note = PlayerNote(ids.next(), uuid, text, author.who, clock.instant())
         audit.details(mapOf("id" to note.id.toString()))
         return notes.add(note).toView()
     }
@@ -88,6 +92,9 @@ class PlayerNoteController(
         @PathVariable uuid: UUID,
         @PathVariable id: UUID,
     ) {
-        if (!notes.delete(uuid, id)) throw NoSuchElementException("Note $id does not exist")
+        if (isCaller(uuid) || !notes.delete(uuid, id)) throw NoSuchElementException("Note $id does not exist")
     }
+
+    /** Nobody learns what the team writes about them, as with cases (D-0363). */
+    private fun isCaller(player: UUID) = moderators.caller(actors.current()).player == player
 }

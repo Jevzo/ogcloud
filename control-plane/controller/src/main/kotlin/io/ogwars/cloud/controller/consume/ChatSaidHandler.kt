@@ -6,6 +6,7 @@ import io.ogwars.cloud.contracts.toInstant
 import io.ogwars.cloud.domain.common.compactHex
 import io.ogwars.cloud.domain.moderation.ChatLine
 import io.ogwars.cloud.domain.store.ChatMemory
+import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.ServerStateStore
 import io.ogwars.cloud.messaging.toUuid
 import org.springframework.stereotype.Component
@@ -18,6 +19,7 @@ import java.util.UUID
 @Component
 class ChatSaidHandler(
     private val servers: ServerStateStore,
+    private val players: PlayerStore,
     private val memory: ChatMemory,
     private val clock: Clock,
 ) {
@@ -28,8 +30,10 @@ class ChatSaidHandler(
         val now = clock.instant()
         val (answers, others) =
             said.linesList
-                .mapIndexed { index, line ->
-                    line to line(line, "${said.metadata.eventId}/$index", name, passedOn)
+                .mapIndexedNotNull { index, line ->
+                    // Nobody has read what went to an id that is no player's.
+                    val recipient = recipientOf(line) ?: return@mapIndexedNotNull null
+                    line to line(line, recipient, "${said.metadata.eventId}/$index", name, passedOn)
                 }.partition { (line, _) -> line.reply }
         memory.remember(server, others.map { it.second }, now)
         memory.remember(server, answers.mapNotNull { addressed(it.second, now) }, now)
@@ -47,8 +51,17 @@ class ChatSaidHandler(
             answer.copy(recipientName = it)
         }
 
+    /** Empty for what names nobody. */
+    private fun recipientOf(line: SaidLine): String? =
+        if (line.recipientUuid.isEmpty()) {
+            line.recipientName
+        } else {
+            players.find(line.recipientUuid.toUuid("recipient_uuid"))?.name
+        }
+
     private fun line(
         line: SaidLine,
+        recipient: String,
         key: String,
         serverName: String,
         passedOn: Instant,
@@ -58,7 +71,7 @@ class ChatSaidHandler(
         line.playerUuid.toUuid("player_uuid"),
         line.playerName,
         serverName,
-        line.recipientName.ifEmpty { null },
+        recipient.ifEmpty { null },
         line.text,
         // The proxy's own clock orders its lines, but may be wrong.
         line.saidAt.toInstant().coerceIn(passedOn.minus(LONGEST_WAY), passedOn),
