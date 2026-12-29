@@ -22,17 +22,24 @@ private enum class Writing(
     val writtenAt: String,
     /** Which rows hold words of their own. */
     val own: String = "true",
+    /** Which of those anybody may read whom they name. */
+    val shown: String = "true",
+    val byPlayers: Boolean = false,
 ) {
     // The others carry a template's name, which is nobody's.
     PUNISHMENTS(MentionPlace.PUNISHMENT, "punishments", "reason", "issued_at", own = "step is null"),
     NOTES(MentionPlace.NOTE, "player_notes", "text", "written_at"),
     COMMENTS(MentionPlace.CASE_COMMENT, "case_comments", "text", "written_at"),
     FILE_NAMES(MentionPlace.CASE_FILE, "case_files", "name", "added_at"),
-    CHAT(MentionPlace.CASE_CHAT, "case_chat", "text", "said_at"),
+    CHAT(MentionPlace.CASE_CHAT, "case_chat", "text", "said_at", shown = "not private", byPlayers = true),
     ;
 
     fun mentionsOf(person: Person) =
         if (this == FILE_NAMES) Mentions(person, Mentions.FILE_NAME_LETTERS) else Mentions(person)
+
+    companion object {
+        fun about(person: Person) = entries.filter { person.plays || !it.byPlayers }
+    }
 }
 
 /**
@@ -44,7 +51,7 @@ class JdbcPseudonymStore(
     private val json: JsonCodec,
 ) : PseudonymStore {
     override fun mentions(person: Person): List<Mention> =
-        Writing.entries.flatMap { mentionsIn(it, person) }.sortedBy(Mention::writtenAt)
+        Writing.about(person).flatMap { mentionsIn(it, person, it.shown) }.sortedBy(Mention::writtenAt)
 
     override fun pseudonymise(
         person: Person,
@@ -64,7 +71,7 @@ class JdbcPseudonymStore(
             ) +
                 update("update audit_log set target_id = :pseudonym where target_id = :id", identifier, pseudonym) +
                 replaceMentions(person, pseudonym) +
-                Writing.entries.sumOf { replaceIn(it, person, pseudonym) }
+                Writing.about(person).sumOf { replaceIn(it, person, pseudonym) }
         actors.forEach { (actor, replacement) ->
             changed += update("update jobs set created_by = :pseudonym where created_by = :id", actor, replacement)
             changed +=
@@ -152,13 +159,14 @@ class JdbcPseudonymStore(
     private fun mentionsIn(
         writing: Writing,
         person: Person,
+        which: String = "true",
     ): List<Mention> {
         val mentions = writing.mentionsOf(person)
         return jdbc
             .sql(
                 """
                 select distinct id, ${writing.column} as written, ${writing.writtenAt} as written_at from ${writing.table}
-                where ${writing.own} and exists (select 1 from unnest(array[:terms]::text[]) term
+                where ${writing.own} and $which and exists (select 1 from unnest(array[:terms]::text[]) term
                     where position(lower(term) in lower(${writing.column})) > 0)
                 """.trimIndent(),
             ).param("terms", mentions.terms)

@@ -13,7 +13,7 @@ class Mentions(
     private val letters: String = "\\w",
 ) {
     /** What to look for; blank names say nothing. */
-    val terms: Set<String> = termsBefore(Instant.MIN)
+    val terms: Set<String> = termsOf(person.names)
 
     private val patterns = mutableMapOf<Set<String>, Regex>()
 
@@ -35,7 +35,7 @@ class Mentions(
         key: String,
         writtenAt: Instant,
     ): Regex {
-        val terms = if (AuditEntry.isFreeText(key)) termsBefore(writtenAt) else setOf(person.identifier)
+        val terms = if (AuditEntry.isFreeText(key)) termsAt(writtenAt) else setOf(person.identifier)
         return patterns.getOrPut(terms) {
             Regex(
                 terms.joinToString("|", "(?<!$letters)(?:", ")(?!$letters)") { Regex.escape(it) },
@@ -45,10 +45,10 @@ class Mentions(
     }
 
     /** What could mean them in something written at [writtenAt]. */
-    private fun termsBefore(writtenAt: Instant): Set<String> {
-        val former = person.formerNames.filter { writtenAt < it.usedUntil }.map(FormerName::name)
-        return ((person.names + former).filter(String::isNotBlank) + person.identifier).toSet()
-    }
+    private fun termsAt(writtenAt: Instant) = termsOf(person.names.filter { it.wasTheirs(writtenAt) })
+
+    private fun termsOf(names: List<UsedName>): Set<String> =
+        (names.map(UsedName::name).filter(String::isNotBlank) + person.identifier).toSet()
 
     companion object {
         /** Files are called `Steve_fly.mp4`, so there an underscore ends a word, though names hold some. */

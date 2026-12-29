@@ -533,7 +533,10 @@ interface CaseStore {
 
     fun chat(caseId: UUID): List<ChatLine>
 
-    /** What somebody wrote, or read in private, as far as any case holds it. */
+    /**
+     * What somebody wrote, or read in private, as far as any case holds it. Of a case about them it leaves out whom they
+     * wrote with in private, since only whoever reported them comes into question.
+     */
     fun chatOf(playerUuid: UUID): List<ChatLine>
 
     /**
@@ -650,7 +653,7 @@ interface PseudonymStore {
     /** Takes the name off what somebody decided and wrote, which keeps their id; nobody works on their cases any more. */
     fun forgetName(actor: Actor)
 
-    /** Where people's own words name a user or player, the oldest first. */
+    /** Where people's own words name a user or player, the oldest first, but for private messages. */
     fun mentions(person: Person): List<Mention>
 }
 

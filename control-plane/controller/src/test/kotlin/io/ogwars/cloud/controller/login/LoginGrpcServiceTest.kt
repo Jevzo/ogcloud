@@ -16,6 +16,7 @@ import io.mockk.verifyOrder
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import org.springframework.dao.DataIntegrityViolationException
 import java.net.InetAddress
 import java.time.Clock
 import java.time.ZoneOffset
@@ -81,10 +82,20 @@ class LoginGrpcServiceTest {
         every { resolver.resolve(any(), any(), any()) } returns LoginResult.getDefaultInstance()
 
         service.resolveLogin(login("Steve"), response)
-        service(key = null).resolveLogin(login("Steve", address = HOME), response)
+        listOf(null, "").forEach { service(key = it).resolveLogin(login("Steve", address = HOME), response) }
 
-        verify(exactly = 2) { response.onCompleted() }
+        verify(exactly = 3) { response.onCompleted() }
         verify(exactly = 0) { addresses.record(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a player gets in although their address cannot be noted`() {
+        every { resolver.resolve(any(), any(), any()) } returns LoginResult.getDefaultInstance()
+        every { addresses.record(any(), any(), any()) } throws DataIntegrityViolationException("Erased meanwhile")
+
+        service.resolveLogin(login("Steve", address = HOME), response)
+
+        verify { response.onCompleted() }
     }
 
     @Test

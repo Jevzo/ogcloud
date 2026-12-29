@@ -30,7 +30,7 @@ func TestPostgresBacksUpIntoTheBackupTarget(t *testing.T) {
 		t.Fatalf("the backup credentials go to %d Secrets, want 1", len(targets))
 	}
 	for key, source := range map[string]string{"ACCESS_KEY_ID": "BACKUP_S3_ACCESS_KEY", "ACCESS_SECRET_KEY": "BACKUP_S3_SECRET_KEY"} {
-		if got := str(targets[0], "template", "data", key); !strings.Contains(got, "."+source+".") {
+		if got := str(targets[0], "template", "data", key); got != syncedFrom(source) {
 			t.Errorf("%s holds %q, want the seeded %s", key, got, source)
 		}
 	}

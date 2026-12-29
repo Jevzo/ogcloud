@@ -104,7 +104,7 @@ class JdbcPlayerStore(
                 renamed as (
                     insert into player_former_names (player_uuid, name, used_until)
                     select uuid, former_name, :at from seen where lower(former_name) <> lower(name)
-                    on conflict (player_uuid, name) do update set used_until = excluded.used_until
+                    on conflict do nothing
                 )
                 select * from seen
                 """.trimIndent(),

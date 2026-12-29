@@ -36,13 +36,32 @@ class MentionsTest {
 
     @Test
     fun `a name they gave up is theirs only in what was written before that`() {
-        val alex = Mentions(Person(id, setOf("Alex"), listOf(FormerName("Steve", usedUntil = T0))))
+        val names = UsedName.inTurn(T0.minusSeconds(60), listOf(FormerName("Steve", usedUntil = T0)), "Alex")
+        val alex = Mentions(Person(id, names))
         val note = mapOf("reason" to "Steve said sorry")
 
         alex.replaceIn(note, T0.minusSeconds(1), "erased") shouldBe mapOf("reason" to "erased said sorry")
         alex.replaceIn(note, T0, "erased") shouldBe note
         alex.areIn(mapOf("roleId" to "steve"), T0.minusSeconds(1)) shouldBe false
         alex.terms shouldBe setOf("Alex", "Steve", id)
+    }
+
+    @Test
+    fun `a name somebody had before them is theirs only since they took it`() {
+        val former = listOf(FormerName("Paul", usedUntil = T0), FormerName("P4ul", usedUntil = T0.minusSeconds(60)))
+        val paul = Mentions(Person(id, UsedName.inTurn(T0.minusSeconds(120), former, "Alex")))
+
+        fun means(
+            name: String,
+            secondsBefore: Long,
+        ) = paul.areIn(mapOf("reason" to "$name is Quinn, 14 years old"), T0.minusSeconds(secondsBefore))
+
+        listOf(121L, 120, 61, 60, 1, 0).map { means("Alex", it) } shouldBe
+            listOf(false, false, false, false, false, true)
+        listOf(121L, 120, 61, 60, 1, 0).map { means("Paul", it) } shouldBe
+            listOf(false, false, false, true, true, false)
+        listOf(121L, 120, 61, 60, 1, 0).map { means("P4ul", it) } shouldBe
+            listOf(false, true, true, false, false, false)
     }
 
     @Test

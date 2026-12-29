@@ -34,6 +34,7 @@ import io.ogwars.cloud.domain.player.Player
 import io.ogwars.cloud.domain.privacy.FormerName
 import io.ogwars.cloud.domain.privacy.Person
 import io.ogwars.cloud.domain.privacy.Pseudonymizer
+import io.ogwars.cloud.domain.privacy.UsedName
 import io.ogwars.cloud.domain.punishment.Moderator
 import io.ogwars.cloud.domain.punishment.PunishmentFilter
 import io.ogwars.cloud.domain.store.AddressStore
@@ -79,7 +80,7 @@ data class PlayerExport(
     val caseComments: List<CaseCommentView>,
     /** Those they sent. */
     val reports: List<CaseReportView>,
-    /** What cases hold of what they wrote, or read in private. */
+    /** What cases hold of what they wrote, or read in private; those about them do not say with whom. */
     val chat: List<CaseChatLineView>,
     val moderation: ModerationExport,
     /** Where people named them in what is not listed above. */
@@ -94,7 +95,7 @@ data class UserExport(
     val passkeys: List<PasskeyView>,
     val logins: List<ActiveLogin>,
     val moderation: ModerationExport,
-    /** Where people named them. */
+    /** Where the team named them. */
     val mentions: List<MentionView>,
     val auditEntries: List<AuditEntryView>,
 )
@@ -174,7 +175,7 @@ class Privacy(
         val export =
             PlayerExport(
                 player = player?.toView(sessions.get(uuid)?.value),
-                formerNames = person.formerNames.map { it.toView() },
+                formerNames = players.formerNames(uuid).map { it.toView() },
                 addresses = addresses.of(uuid).map { JoinedAddressView(it.fingerprint, it.joinedAt) },
                 linkedUserId = users.findByLinkedPlayer(uuid)?.value?.id,
                 reportNotices = player?.reportNotices ?: false,
@@ -197,7 +198,10 @@ class Privacy(
     private fun playerAs(
         uuid: UUID,
         player: Player?,
-    ) = Person(uuid.toString(), setOfNotNull(player?.name), players.formerNames(uuid))
+    ) = Person(
+        uuid.toString(),
+        player?.let { UsedName.inTurn(it.firstSeenAt, players.formerNames(uuid), it.name) }.orEmpty(),
+    )
 
     /** [player] is the account they play with. */
     private fun moderationBy(
@@ -268,7 +272,7 @@ class Privacy(
         val export =
             UserExport(
                 user = user.toView(links.linkedNames(listOf(user.value)).values.firstOrNull()),
-                formerNames = person.formerNames.map { it.toView() },
+                formerNames = users.formerNames(id).map { it.toView() },
                 totpEnabled = totp.isEnrolled(id),
                 passkeys = passkeys.list(id).map(PasskeyView::of),
                 logins = logins.stored(id),
@@ -298,7 +302,12 @@ class Privacy(
         }
     }
 
-    private fun WebUser.asPerson() = Person(id.toString(), setOf(username, email), users.formerNames(id))
+    private fun WebUser.asPerson(): Person {
+        // Only an email holds an @, and the two change apart.
+        val (emails, usernames) = users.formerNames(id).partition { '@' in it.name }
+        val names = UsedName.inTurn(createdAt, usernames, username) + UsedName.inTurn(createdAt, emails, email)
+        return Person(id.toString(), names, plays = false)
+    }
 
     private fun FormerName.toView() = FormerNameView(name, usedUntil)
 

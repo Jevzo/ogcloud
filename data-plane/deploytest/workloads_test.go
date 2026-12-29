@@ -548,9 +548,12 @@ func TestSecondAccountsCanBeSwitchedOff(t *testing.T) {
 			t.Errorf("enabled %t: %s is generated: %t", on, key, made)
 		}
 		controller := controllerSettings(t, objects)
-		want := "0s"
+		want, from := "0s", ""
 		if on {
-			want = "7d"
+			want, from = "7d", syncedFrom(key)
+		}
+		if synced := syncedInto(t, objects, "ogcloud-controller-config")["ogcloud.controller.addresses.key"]; synced != from {
+			t.Errorf("enabled %t: the controller gets its key from %q, want %q", on, synced, from)
 		}
 		if kept := get(controller, "ogcloud", "controller", "cleanup", "retention", "ages", "address"); kept != want {
 			t.Errorf("enabled %t: fingerprints are kept for %v, want %s", on, kept, want)

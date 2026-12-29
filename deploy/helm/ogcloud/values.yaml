@@ -460,7 +460,7 @@ moderation:
     maxSize: 500MB
     maxPerCase: 20
   # Shows moderators which players join from the same address as a banned one (D-0365). A fingerprint of each player's
-  # address is kept for that, never the address; switched off, the kept ones go within the hour.
+  # address is kept for that, never the address; switched off, the kept ones go with the next hourly cleanups.
   secondAccounts:
     enabled: true
     # An address of more players than this says nothing about them, as a school's or a mobile network's.

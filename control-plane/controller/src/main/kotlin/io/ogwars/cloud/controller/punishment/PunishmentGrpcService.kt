@@ -59,7 +59,13 @@ class PunishmentGrpcService(
                 .addAllPunishments(newest.map(Punishment::toProto))
                 .addAllNotes(notes.list(player.uuid, SHOWN_NOTES).map(::message))
                 .addAllCases(cases.list(about, before = null, limit = SHOWN_CASES).map(Case::toProto))
-                .addAllSecondAccounts(secondAccounts.of(player.uuid, now).take(SHOWN_ACCOUNTS).map(::message))
+                .addAllSecondAccounts(
+                    secondAccounts
+                        .of(player.uuid, now)
+                        .sortedBy { it.ban == null }
+                        .take(SHOWN_ACCOUNTS)
+                        .map(::message),
+                )
         response.onNext(GetPunishmentsResponse.newBuilder().setResult(history).build())
         response.onCompleted()
     }

@@ -52,6 +52,7 @@ import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.web.server.LocalServerPort
@@ -194,7 +195,9 @@ class PrivacyTest(
         ofReported.ids("caseComments") shouldBe cases.comments(case.id).map { it.id.toString() }
         ofReported["mentions"] shouldBe emptyList<Any>()
         ofReported.ids("reports").shouldBeEmpty()
-        ofReported.ids("chat") shouldBe listOf(whisper.id.toString())
+        ofReported.ids("chat").shouldBeEmpty()
+        val told = oauth.call("GET", "$PLAYERS/$reported", owner).body()
+        listOf(reporter.toString(), "p${reporter.toString().take(SUFFIX)}").forEach { told shouldNotContain it }
         ofReporter.ids("reports") shouldBe listOf(report.id.toString())
         ofReporter.ids("cases").shouldBeEmpty()
         ofModerator.moderation("caseCommentsWritten").map { it["text"] } shouldBe listOf("Asked them")

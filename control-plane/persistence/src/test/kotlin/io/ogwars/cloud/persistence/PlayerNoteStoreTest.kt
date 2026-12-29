@@ -4,8 +4,8 @@ import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.audit.ActorType
 import io.ogwars.cloud.domain.moderation.PlayerNote
 import io.ogwars.cloud.domain.permission.PlayerRank
-import io.ogwars.cloud.domain.privacy.FormerName
 import io.ogwars.cloud.domain.privacy.Person
+import io.ogwars.cloud.domain.privacy.UsedName
 import io.ogwars.cloud.domain.punishment.Moderator
 import io.ogwars.cloud.domain.store.Mention
 import io.ogwars.cloud.domain.store.MentionPlace
@@ -74,8 +74,8 @@ class PlayerNoteStoreTest(
     @Test
     fun `a note is about somebody under the name they had when it was written`() {
         val before = write(steve, "Plays with Rita")
-        val rita = Person(rita.toString(), setOf("Lumi"), listOf(FormerName("Rita", usedUntil = NOW.plusSeconds(1))))
-        val sinceThen = Person(rita.identifier, rita.names, listOf(FormerName("Rita", usedUntil = NOW)))
+        val rita = Person(rita.toString(), listOf(UsedName("Lumi"), UsedName("Rita", until = NOW.plusSeconds(1))))
+        val sinceThen = Person(rita.identifier, listOf(UsedName("Lumi"), UsedName("Rita", until = NOW)))
 
         pseudonyms.mentions(rita) shouldContainExactly
             listOf(Mention(before.id, MentionPlace.NOTE, "Plays with Rita", NOW))

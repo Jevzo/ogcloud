@@ -15,7 +15,8 @@ create table player_former_names (
     player_uuid  uuid        not null references players (uuid) on delete cascade,
     name         text        not null,
     used_until   timestamptz not null,
-    primary key (player_uuid, name)
+    -- Somebody may go back to a name and give it up again.
+    primary key (player_uuid, name, used_until)
 );
 
 -- The same for dashboard users, their email included.
@@ -23,7 +24,7 @@ create table web_user_former_names (
     user_id      uuid        not null references web_users (id) on delete cascade,
     name         text        not null,
     used_until   timestamptz not null,
-    primary key (user_id, name)
+    primary key (user_id, name, used_until)
 );
 
 -- As with every table of accounts (V2).

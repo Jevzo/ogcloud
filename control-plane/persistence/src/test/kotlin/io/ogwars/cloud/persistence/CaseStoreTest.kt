@@ -180,10 +180,32 @@ class CaseStoreTest(
 
         val stored = listOf(shout, whisper.copy(recipientName = "Rita"))
         cases.chat(case.id) shouldContainExactly stored
-        cases.chatOf(steve) shouldContainExactly stored
+        // The case is about him, and only Rita could have reported what he wrote to her.
+        cases.chatOf(steve) shouldContainExactly listOf(shout, whisper.copy(recipientName = ""))
         cases.chatOf(rita) shouldContainExactly stored.drop(1)
         cases.reportsBy(rita).map { it.caseId } shouldContainExactly listOf(case.id)
         cases.reportsWithoutChat(NOW.plusSeconds(1_000)).shouldBeEmpty()
+
+        val counter = report(rita, steve, "Spam")
+        val answer = line(rita, "Rita", "steve", "No")
+        cases.addChat(cases.reportsWithoutChat(NOW.plusSeconds(1)).single(), listOf(whisper, answer), NOW)
+        cases.chat(counter.id).size shouldBe 2
+        cases.chatOf(steve) shouldContainExactly stored + answer.copy(recipientName = "Steve")
+        cases.chatOf(rita).map { it.recipientName } shouldContainExactly listOf("Rita", "")
+    }
+
+    @Test
+    fun `whom chat names finds no private messages of others in it, but an erasure does`() {
+        val case = report(steve, rita, "Spam")
+        val lines = listOf(line(steve, "Steve", null, "Hi Thorsten"), line(steve, "Steve", "rita", "Thorsten is dumb"))
+        cases.addChat(cases.reportsWithoutChat(NOW.plusSeconds(1)).single(), lines, NOW)
+        val person = Person(thorsten.toString(), setOf("Thorsten"))
+
+        pseudonyms.mentions(person).map { it.text } shouldContainExactly listOf("Hi Thorsten")
+        pseudonyms.mentions(person.copy(plays = false)).shouldBeEmpty()
+        pseudonyms.pseudonymise(person.copy(plays = false), "erased-1") shouldBe 0
+        pseudonyms.pseudonymise(person, "erased-1") shouldBe 2
+        cases.chat(case.id).map { it.text } shouldContainExactly listOf("Hi erased-1", "erased-1 is dumb")
     }
 
     @Test

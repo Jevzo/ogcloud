@@ -156,7 +156,6 @@ class JdbcWebUserStore(
                 insert into web_user_former_names (user_id, name, used_until)
                 select id, former, :now from web_users, unnest(array[username, email]) former
                 where id = :id and version = :version and lower(former) not in (lower(:username), lower(:email))
-                on conflict (user_id, name) do update set used_until = excluded.used_until
                 """.trimIndent(),
             ).param("id", user.id)
             .param("version", expectedVersion)

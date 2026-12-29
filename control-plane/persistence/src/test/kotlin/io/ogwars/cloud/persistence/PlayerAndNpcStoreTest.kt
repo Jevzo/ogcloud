@@ -56,7 +56,9 @@ class PlayerAndNpcStoreTest(
         }
 
         players.formerNames(uuid) shouldContainExactly
-            listOf(FormerName("Jevzo", NOW.plusSeconds(4)), FormerName("NOTCH", NOW.plusSeconds(3)))
+            listOf("Jevzo" to 4L, "NOTCH" to 3L, "Jevzo" to 1L).map { (name, at) ->
+                FormerName(name, NOW.plusSeconds(at))
+            }
         players.delete(uuid)
         players.formerNames(uuid) shouldBe emptyList()
     }

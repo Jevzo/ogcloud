@@ -105,6 +105,30 @@ class PunishmentGrpcServiceTest {
     }
 
     @Test
+    fun `of many second accounts the banned ones come first`() {
+        val rita = UUID.randomUUID()
+        val accounts = List(7) { UUID.randomUUID() }
+        listOf(rita, accounts.last()).forEach { banned ->
+            players.recordSeen(banned, "p$banned".take(16), T0, PlayerRank(banned, "default", null))
+            punishments.add(UUID.randomUUID(), banned, MODERATOR, T0, null) {
+                Sentence(PunishmentKind.BAN, "Cheating", null)
+            }
+        }
+        players.recordSeen(rita, "Rita", T0, PlayerRank(rita, "default", null))
+        every { addresses.sharing(rita, 20) } returns accounts.mapIndexed { i, uuid -> Sharing(uuid, "Alt$i", T0) }
+        every { notes.list(rita, any()) } returns emptyList()
+        every { cases.list(any(), null, any()) } returns emptyList()
+
+        service.getPunishments(of("Rita"), response)
+
+        val answer = slot<GetPunishmentsResponse>()
+        verify { response.onNext(capture(answer)) }
+        answer.captured.result.secondAccountsList
+            .map { it.playerName } shouldBe
+            listOf("Alt6", "Alt0", "Alt1", "Alt2", "Alt3")
+    }
+
+    @Test
     fun `nobody has a history who was never here`() {
         service.getPunishments(of("Rita"), response)
 

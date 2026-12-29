@@ -118,7 +118,7 @@ func TestLetsEncryptSolvesDNS01WithTheSeededToken(t *testing.T) {
 	if got := str(targets[0], "namespace"); got != "cert-manager" {
 		t.Errorf("the Cloudflare token lands in %q, want cert-manager's namespace", got)
 	}
-	if got := str(targets[0], "template", "data", str(ref, "key")); got != "{{ .CLOUDFLARE_API_TOKEN.Value }}" {
+	if got := str(targets[0], "template", "data", str(ref, "key")); got != syncedFrom("CLOUDFLARE_API_TOKEN") {
 		t.Errorf("the solver's key holds %q, want the seeded CLOUDFLARE_API_TOKEN", got)
 	}
 	for _, certificate := range []string{"ogcloud-public", "ogcloud-admin"} {
