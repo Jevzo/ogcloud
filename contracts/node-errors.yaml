@@ -45,6 +45,9 @@ constants:
   - name: nothingToLift
     value: nothing_to_lift
     doc: No mute or ban of the player runs.
+  - name: ownPunishment
+    value: own_punishment
+    doc: Nobody ends or shortens their own punishment (D-0368).
   - name: unknownReason
     value: unknown_reason
     doc: Nobody configured this reason to report a player for (D-0363).

@@ -13,9 +13,10 @@ export function usePunishmentRights(): {
   kindsFor: (player: { online: boolean }) => PunishmentKind[];
   /** Whether a reason and a length of their own are allowed, beside templates. */
   custom: boolean;
-  lift: boolean;
+  /** Whether they may end what somebody got: nobody ends their own, but whoever may punish anyone (D-0368). */
+  mayEnd: (punished: { playerUuid: string }) => boolean;
 } {
-  const { permissions } = useMe();
+  const { permissions, linkedPlayerUuid } = useMe();
   return {
     kindsFor: ({ online }) =>
       PUNISHMENT_KINDS.filter(
@@ -23,6 +24,9 @@ export function usePunishmentRights(): {
           permissions.includes(RIGHT[kind]) && (online || kind !== "KICK"),
       ),
     custom: permissions.includes("punishments:custom"),
-    lift: permissions.includes("punishments:lift"),
+    mayEnd: ({ playerUuid }) =>
+      permissions.includes("punishments:lift") &&
+      (playerUuid !== linkedPlayerUuid ||
+        permissions.includes("punishments:override")),
   };
 }

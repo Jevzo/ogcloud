@@ -172,7 +172,7 @@ class Punishments(
         kind: PunishmentKind,
         ordered: Instant = clock.instant(),
     ) {
-        moderator.require(PunishmentRight.LIFT)
+        moderator.requireMayEnd(playerUuid)
         require(kind != PunishmentKind.KICK) { "A kick cannot be lifted" }
         if (punishments.lift(playerUuid, kind, moderator.who, ordered) == 0) {
             val message = "The player has no ${kind.name.lowercase()} that runs"
@@ -186,11 +186,19 @@ class Punishments(
         id: UUID,
         endsAt: Instant,
     ): Punishment {
-        moderator.require(PunishmentRight.LIFT)
+        moderator.requireMayEnd(get(id).playerUuid)
         val now = clock.instant()
         require(endsAt.isAfter(now)) { "endsAt has passed; lift the punishment instead" }
         return punishments.shorten(id, endsAt, now).also {
             announcements.playerProfiles(moderator.who.actor, listOf(it.playerUuid))
+        }
+    }
+
+    /** Nobody ends or shortens their own punishment, but whoever may punish anyone (D-0368). */
+    private fun ActingModerator.requireMayEnd(punished: UUID) {
+        require(PunishmentRight.LIFT)
+        if (punished == player && PunishmentRight.OVERRIDE !in rights) {
+            throw refused(HttpStatus.FORBIDDEN, NodeErrors.OWN_PUNISHMENT, "Nobody ends their own punishment")
         }
     }
 

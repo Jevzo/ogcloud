@@ -35,6 +35,7 @@ enum class Message(
     ERROR_UNKNOWN_PUNISHMENT("error.unknown-punishment"),
     ERROR_ALREADY_PUNISHED("error.already-punished"),
     ERROR_NOTHING_TO_LIFT("error.nothing-to-lift"),
+    ERROR_OWN_PUNISHMENT("error.own-punishment"),
     ERROR_UNKNOWN_REASON("error.unknown-reason"),
     ERROR_OWN_REPORT("error.own-report"),
     ERROR_NOT_SEEN_LATELY("error.not-seen-lately"),

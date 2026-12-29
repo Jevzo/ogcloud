@@ -38,12 +38,12 @@ export function usePunishmentActions(): {
   dialogs: ReactNode;
 } {
   const { t } = useTranslation("web");
-  const { lift } = usePunishmentRights();
+  const { mayEnd } = usePunishmentRights();
   const pending = usePendingAction<Action, Lasting>();
   const { target } = pending;
   return {
     itemsFor: (punishment) =>
-      lift && punishment.running && lasts(punishment)
+      punishment.running && lasts(punishment) && mayEnd(punishment)
         ? [
             {
               label: t("punishments.shorten.action"),

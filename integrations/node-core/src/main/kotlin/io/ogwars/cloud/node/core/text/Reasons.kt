@@ -19,6 +19,7 @@ fun Messages.reason(reason: String): RichText =
         NodeErrors.UNKNOWN_PUNISHMENT -> text(Message.ERROR_UNKNOWN_PUNISHMENT)
         NodeErrors.ALREADY_PUNISHED -> text(Message.ERROR_ALREADY_PUNISHED)
         NodeErrors.NOTHING_TO_LIFT -> text(Message.ERROR_NOTHING_TO_LIFT)
+        NodeErrors.OWN_PUNISHMENT -> text(Message.ERROR_OWN_PUNISHMENT)
         NodeErrors.UNKNOWN_REASON -> text(Message.ERROR_UNKNOWN_REASON)
         NodeErrors.OWN_REPORT -> text(Message.ERROR_OWN_REPORT)
         NodeErrors.NOT_SEEN_LATELY -> text(Message.ERROR_NOT_SEEN_LATELY)

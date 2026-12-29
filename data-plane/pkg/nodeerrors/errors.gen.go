@@ -30,6 +30,8 @@ const (
 	AlreadyPunished = "already_punished"
 	// NothingToLift No mute or ban of the player runs.
 	NothingToLift = "nothing_to_lift"
+	// OwnPunishment Nobody ends or shortens their own punishment (D-0368).
+	OwnPunishment = "own_punishment"
 	// UnknownReason Nobody configured this reason to report a player for (D-0363).
 	UnknownReason = "unknown_reason"
 	// OwnReport Players cannot report themselves.

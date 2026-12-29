@@ -69,7 +69,7 @@ import io.ogwars.cloud.contracts.events.v1.PunishmentKind as KindMessage
 @ApiTest
 class PunishmentsTest(
     @LocalServerPort port: Int,
-    @Autowired users: WebUserStore,
+    @Autowired private val users: WebUserStore,
     @Autowired passwords: PasswordEncoder,
     @Autowired private val players: PlayerStore,
     @Autowired private val sessions: SessionStore,
@@ -306,6 +306,30 @@ class PunishmentsTest(
                 "POST $PLAYER_PUNISHMENTS_PATH/lift",
                 "PUT $PUNISHMENTS_PATH/{id}/end",
             )
+    }
+
+    @Test
+    fun `nobody ends their own punishment, but holders of the override`() {
+        val linked = user.copy(linkedPlayerUuid = player.uuid)
+        users.update(users.find(user.id).shouldNotBeNull().revision, linked)
+        val overriding =
+            testUsers.token(
+                user,
+                listOf(ApiPermission.PUNISHMENTS_LIFT, ApiPermission.PUNISHMENTS_OVERRIDE),
+            )
+        punished(custom("MUTE", "Rude"))
+        val banned = punished(custom("BAN", "Cheats"))["id"]
+        val end = mapOf("endsAt" to in59Minutes().toString())
+
+        lift(player, "MUTE").statusCode() shouldBe FORBIDDEN
+        oauth.call("PUT", "$PUNISHMENTS_PATH/$banned/end", moderator, end).statusCode() shouldBe FORBIDDEN
+        lift(player, "MUTE", overriding).statusCode() shouldBe NO_CONTENT
+        oauth.call("PUT", "$PUNISHMENTS_PATH/$banned/end", overriding, end).statusCode() shouldBe OK
+
+        val admin = people.create(people.rank(PermissionNodes.MOD_LIFT))
+        punish(admin, custom("MUTE", "Rude")).statusCode() shouldBe CREATED
+        inGameAdmins.ask(admin) { setLift(liftOf(admin, KindMessage.PUNISHMENT_KIND_MUTE)) }
+        inGameAdmins.told(admin) { it.refused == NodeErrors.OWN_PUNISHMENT } shouldBe true
     }
 
     @Test

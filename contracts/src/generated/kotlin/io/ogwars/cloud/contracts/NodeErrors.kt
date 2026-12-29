@@ -29,6 +29,8 @@ object NodeErrors {
     const val ALREADY_PUNISHED = "already_punished"
     /** No mute or ban of the player runs. */
     const val NOTHING_TO_LIFT = "nothing_to_lift"
+    /** Nobody ends or shortens their own punishment (D-0368). */
+    const val OWN_PUNISHMENT = "own_punishment"
     /** Nobody configured this reason to report a player for (D-0363). */
     const val UNKNOWN_REASON = "unknown_reason"
     /** Players cannot report themselves. */
