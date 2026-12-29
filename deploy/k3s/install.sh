@@ -184,4 +184,6 @@ done
 # Bootstrap deletes the seed when OgCloud's release upgrades. A run that changed nothing upgraded nothing, and Infisical
 # already holds this seed.
 kubectl -n ogcloud delete secret ogcloud-seed --ignore-not-found
+# Last, since a public issuer may take minutes, or refuse: without it only the dashboard is away.
+kubectl -n ogcloud-edge wait --for=condition=Ready certificate --all --timeout="$(remaining)"
 echo "OgCloud converged on k3s after $(elapsed)"

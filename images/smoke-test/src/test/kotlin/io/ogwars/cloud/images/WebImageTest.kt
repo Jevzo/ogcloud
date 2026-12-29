@@ -8,6 +8,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.testcontainers.Testcontainers
 import org.testcontainers.containers.GenericContainer
@@ -205,13 +206,14 @@ class WebImageTest {
                 )
             }
         }) { web ->
-            val upload = { path: String ->
-                val body = HttpRequest.BodyPublishers.ofByteArray(ByteArray(UPLOAD_BYTES))
+            val piece = HttpRequest.BodyPublishers.ofByteArray(ByteArray(PIECE_BYTES))
+            val upload = { path: String, pieces: Int ->
+                val body = HttpRequest.BodyPublishers.concat(*Array(pieces) { piece })
                 http.send(request(web, path).POST(body).build(), HttpResponse.BodyHandlers.ofString())
             }
 
-            upload("/api/v1/taken").body() shouldBe UPLOAD_BYTES.toString()
-            repeat(REFUSALS) { upload("/api/v1/refused").body() shouldBe "too large" }
+            upload("/api/v1/taken", MORE_THAN_MEMORY).body() shouldBe "${MORE_THAN_MEMORY.toLong() * PIECE_BYTES}"
+            repeat(REFUSALS) { upload("/api/v1/refused", 1).body() shouldBe "too large" }
         }
     }
 
@@ -221,6 +223,17 @@ class WebImageTest {
             get(web, "/").statusCode() shouldBe OK
             get(web, "/healthz").statusCode() shouldBe OK
             get(web, "/api/v1/me").statusCode() shouldBe BAD_GATEWAY
+        }
+    }
+
+    // One for a case's files works for an hour, and whoever may read the logs need not see those (D-0365).
+    @Test
+    fun `a call that fails is logged without its ticket`() {
+        web(mapOf(UPSTREAM to "127.0.0.1:1")).use { web ->
+            get(web, "/api/v1/case-files?part=1&ticket=$TICKET").statusCode() shouldBe BAD_GATEWAY
+
+            web.logs shouldContain "/api/v1/case-files?part=1"
+            web.logs shouldNotContain TICKET
         }
     }
 
@@ -260,6 +273,8 @@ class WebImageTest {
             .withCreateContainerCmdModifier { command ->
                 command.hostConfig
                     ?.withReadonlyRootfs(true)
+                    ?.withMemory(MEMORY_BYTES)
+                    ?.withMemorySwap(MEMORY_BYTES)
                     ?.withCapDrop(Capability.ALL)
                     ?.withSecurityOpts(listOf("no-new-privileges"))
             }.waitingFor(Wait.forHttp("/healthz"))
@@ -295,7 +310,12 @@ class WebImageTest {
         const val VISITOR = "203.0.113.7"
         const val HOST = "cloud.example.com"
         const val PATIENCE_SECONDS = 10L
-        const val UPLOAD_BYTES = 64 * 1024 * 1024
+        const val TICKET = "aGlkZGVu"
+
+        /** The chart's limit (`web.resources`), which an upload held back in memory would break. */
+        const val MEMORY_BYTES = 256L * 1024 * 1024
+        const val PIECE_BYTES = 64 * 1024 * 1024
+        const val MORE_THAN_MEMORY = 5
         const val REFUSALS = 10
         const val SWALLOWED_BYTES = 2 * 1024 * 1024
         const val CSP = "Content-Security-Policy"

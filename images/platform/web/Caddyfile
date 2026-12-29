@@ -6,11 +6,17 @@
 	auto_https off
 	log {
 		output stdout
-		format json
+		# A call that fails is logged with its address, and a ticket in it may still open a case's files (D-0365).
+		format filter {
+			wrap json
+			request>uri query {
+				replace ticket REDACTED
+			}
+		}
 	}
 	servers {
 		# Only Traefik reaches this port, by the chart's network policy; what it says of a visitor is passed on.
-		trusted_proxies static private_ranges
+		trusted_proxies static private_ranges 100.64.0.0/10
 	}
 	# Event streams stay open for minutes; a pod told to stop does not wait for them.
 	grace_period 30s

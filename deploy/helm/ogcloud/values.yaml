@@ -480,7 +480,8 @@ edge:
     http: 8000
     https: 8443
   tls:
-    # A cert-manager issuer for the public certificate, unless letsEncrypt is on; an Issuer stands in namespaces.edge.
+    # A cert-manager issuer for the public certificate, unless letsEncrypt is on. Take a ClusterIssuer: an Issuer and its
+    # keys would stand in namespaces.edge, whose Secrets Traefik reads (D-0376), and Bedrock's in the release's namespace.
     issuer:
       kind: ClusterIssuer
       name: ""

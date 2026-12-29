@@ -32,7 +32,7 @@ CA (D-0149); both know themselves by the host people use. */}}
 	}
 	servers {
 		# Only Traefik reaches this port, by the chart's network policy.
-		trusted_proxies static private_ranges
+		trusted_proxies static private_ranges 100.64.0.0/10
 	}
 	grace_period 30s
 }

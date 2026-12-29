@@ -11,7 +11,9 @@ Read from your release upwards. What is new in each release is in the
 - The dashboard, the web API and Grafana are away for some minutes during this upgrade, until their new certificate is there.
   Players notice nothing of it.
 - What answers the web has a namespace of its own now, `ogcloud-edge`, so that the way in from the internet reads none of OgCloud's
-  passwords. If `edge.tls.issuer.kind` is `Issuer` in your settings, make that issuer in `ogcloud-edge` as well.
+  passwords. If you upgrade the charts with Helm yourself, [make that namespace first](/run/upgrades/#if-you-upgrade-the-charts-with-helm-yourself).
+- If `edge.tls.issuer.kind` is `Issuer` in your settings, change to a [`ClusterIssuer`](/install/domain/) before you upgrade. An
+  `Issuer` would have to stand in `ogcloud-edge`, and its keys with it.
 - Once the dashboard is back, delete the old certificates:
 
   ```sh

@@ -61,13 +61,38 @@ func TestWhatTraefikReadsStandsInTheEdgeNamespace(t *testing.T) {
 					}
 				}
 			}
-			for _, secret := range objects.all("Secret") {
-				if str(secret, "metadata", "namespace") == edgeNamespace {
-					t.Errorf("Secret %s stands where Traefik reads it", secret.name())
+			for _, secret := range secretsIn(objects, edgeNamespace) {
+				if secret != "ogcloud-public-tls" && secret != "ogcloud-admin-tls" {
+					t.Errorf("Secret %s stands where Traefik reads it", secret)
 				}
 			}
 		})
 	}
+}
+
+// secretsIn names the Secrets of a namespace, whoever makes them: the chart, the Secrets Operator or cert-manager.
+func secretsIn(objects rendered, namespace string) []string {
+	var secrets []string
+	for _, o := range objects {
+		switch o.kind() {
+		case "Secret":
+			if str(o, "metadata", "namespace") == namespace {
+				secrets = append(secrets, o.name())
+			}
+		case "Certificate":
+			if str(o, "metadata", "namespace") == namespace {
+				secrets = append(secrets, str(o, "spec", "secretName"))
+			}
+		case "InfisicalStaticSecret":
+			targets, _ := get(o, "spec", "targets").([]any)
+			for _, target := range targets {
+				if str(target, "namespace") == namespace {
+					secrets = append(secrets, str(target, "name"))
+				}
+			}
+		}
+	}
+	return secrets
 }
 
 // One host serves everything (D-0098): Traefik hands it all to the dashboard's server, which passes the API's paths on
