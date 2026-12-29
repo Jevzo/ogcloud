@@ -444,7 +444,7 @@ fi
 
 [tasks.gen]
 description = "Regenerate every generated source from contracts/"
-depends = ["gen:proto", "gen:profiles", "gen:topics", "gen:livestate", "gen:pod-labels", "gen:permission-nodes", "gen:kafka-keys", "gen:template-objects", "gen:case-file-objects", "gen:pod-env", "gen:live-channels", "gen:node-errors", "gen:player-names", "gen:session-keepalive", "gen:save-hold", "gen:api-client", "gen:desktop-api", "gen:tokens"]
+depends = ["gen:proto", "gen:profiles", "gen:topics", "gen:livestate", "gen:pod-labels", "gen:permission-nodes", "gen:kafka-keys", "gen:template-objects", "gen:case-file-objects", "gen:pod-env", "gen:live-channels", "gen:moderation", "gen:node-errors", "gen:player-names", "gen:session-keepalive", "gen:save-hold", "gen:api-client", "gen:desktop-api", "gen:tokens"]
 
 [tasks."gen:api-client"]
 description = "Generate the TypeScript API client from contracts/openapi/openapi.yaml (D-0163)"
@@ -514,6 +514,10 @@ run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/save-hold.yam
 description = "Generate the live-channel limits for Go and Kotlin from contracts/live-channels.yaml"
 run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/live-channels.yaml -go-package livechannels -go-out data-plane/pkg/livechannels/limits.gen.go -kotlin-package io.ogwars.cloud.contracts -kotlin-out contracts/src/generated/kotlin/io/ogwars/cloud/contracts/LiveChannelLimits.kt"
 
+[tasks."gen:moderation"]
+description = "Generate the limits of what plugins tell the moderation for Go and Kotlin from contracts/moderation.yaml"
+run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/moderation.yaml -go-package moderationlimits -go-out data-plane/pkg/moderationlimits/limits.gen.go -kotlin-package io.ogwars.cloud.contracts -kotlin-out contracts/src/generated/kotlin/io/ogwars/cloud/contracts/ModerationLimits.kt"
+
 [tasks."gen:player-names"]
 description = "Generate the rule for player names for Go and Kotlin from contracts/player-names.yaml"
 run = "go run ./data-plane/pkg/cmd/codegen constants -in contracts/player-names.yaml -go-package playernames -go-out data-plane/pkg/playernames/names.gen.go -kotlin-package io.ogwars.cloud.contracts -kotlin-out contracts/src/generated/kotlin/io/ogwars/cloud/contracts/PlayerNames.kt"
@@ -528,7 +532,7 @@ depends = ["gen"]
 shell = "bash -c"
 run = """
 set -euo pipefail
-generated=(data-plane/pkg/gen data-plane/pkg/runtimeprofiles/catalog.gen.go images/docker-bake.json deploy/helm/ogcloud/templates/kafka/topics.gen.yaml data-plane/pkg/kafkatopics data-plane/pkg/valkeykeys data-plane/pkg/podlabels data-plane/pkg/permissionnodes data-plane/pkg/playernames data-plane/pkg/kafkakeys data-plane/pkg/templateobjects data-plane/pkg/casefileobjects data-plane/pkg/podenv data-plane/pkg/livechannels data-plane/pkg/nodeerrors data-plane/pkg/sessionkeepalive data-plane/pkg/savehold contracts/src/generated control-plane/domain/src/generated control-plane/messaging/src/generated control-plane/livestate/src/generated control-plane/controller/src/generated packages/api-client/src/generated packages/tokens/src/generated apps/desktop/src-tauri/contract.gen.json)
+generated=(data-plane/pkg/gen data-plane/pkg/runtimeprofiles/catalog.gen.go images/docker-bake.json deploy/helm/ogcloud/templates/kafka/topics.gen.yaml data-plane/pkg/kafkatopics data-plane/pkg/valkeykeys data-plane/pkg/podlabels data-plane/pkg/permissionnodes data-plane/pkg/playernames data-plane/pkg/kafkakeys data-plane/pkg/templateobjects data-plane/pkg/casefileobjects data-plane/pkg/podenv data-plane/pkg/livechannels data-plane/pkg/moderationlimits data-plane/pkg/nodeerrors data-plane/pkg/sessionkeepalive data-plane/pkg/savehold contracts/src/generated control-plane/domain/src/generated control-plane/messaging/src/generated control-plane/livestate/src/generated control-plane/controller/src/generated packages/api-client/src/generated packages/tokens/src/generated apps/desktop/src-tauri/contract.gen.json)
 if [ -n "$(git status --porcelain --untracked-files=all -- "${generated[@]}")" ]; then
   git status --short -- "${generated[@]}"
   echo "Generated sources are out of date: run 'mise run gen' and commit the result." >&2

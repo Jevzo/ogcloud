@@ -10,6 +10,7 @@ import (
 	"github.com/jevzo/ogcloud/data-plane/pkg/nodeerrors"
 
 	eventsv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/events/v1"
+	internalv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1"
 	nodev1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/node/v1"
 	"github.com/jevzo/ogcloud/data-plane/pkg/permissionnodes"
 	"github.com/jevzo/ogcloud/data-plane/pkg/valkeykeys"
@@ -34,10 +35,9 @@ func (s *Service) actingAdmin(ctx context.Context, sender *Session, playerUUID s
 	if player == nil || where != sender.Peer.ServerID {
 		return errPlayerElsewhere
 	}
-	// A missing read model is an outage, not a group without permissions; either way the command is refused.
-	group := &nodev1.PermissionGroup{}
-	if err := s.readModel(ctx, valkeykeys.ReadModelPermissionGroup, player.GetPermissionGroupId(), group); err != nil {
-		return fmt.Errorf("permission group of %s: %w", playerUUID, err)
+	group, err := s.rankOf(ctx, player)
+	if err != nil {
+		return err
 	}
 	for _, permission := range permissions {
 		if !grants(group, permission) {
@@ -45,6 +45,15 @@ func (s *Service) actingAdmin(ctx context.Context, sender *Session, playerUUID s
 		}
 	}
 	return nil
+}
+
+// rankOf is an online player's permission group. A missing read model is an outage, not a group without permissions.
+func (s *Service) rankOf(ctx context.Context, player *internalv1.PlayerSession) (*nodev1.PermissionGroup, error) {
+	group := &nodev1.PermissionGroup{}
+	if err := s.readModel(ctx, valkeykeys.ReadModelPermissionGroup, player.GetPermissionGroupId(), group); err != nil {
+		return nil, fmt.Errorf("permission group of %s: %w", player.GetPlayerUuid(), err)
+	}
+	return group, nil
 }
 
 // adminCheck runs actingAdmin and reduces the outcome to a reason the node may see: the player is elsewhere or

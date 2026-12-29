@@ -128,14 +128,7 @@ func (s *Service) handle(ctx context.Context, session *Session, request *nodev1.
 			s.portalChange(ctx, session, message.PortalChange)
 		}
 	case *nodev1.SessionRequest_AdminRequest:
-		if s.permits(session, messageAdminRequest, proxies) {
-			if message.AdminRequest.GetReport() != nil {
-				// Anybody may send one, so it must not hold up the proxy's other messages while Kafka does not answer.
-				go s.adminRequest(ctx, session, message.AdminRequest)
-				return nil
-			}
-			s.adminRequest(ctx, session, message.AdminRequest)
-		}
+		s.handleAdminRequest(ctx, session, message.AdminRequest)
 	case *nodev1.SessionRequest_Chat:
 		if s.permits(session, messageChat, proxies) {
 			s.chat(ctx, session, message.Chat)
@@ -148,6 +141,22 @@ func (s *Service) handle(ctx context.Context, session *Session, request *nodev1.
 		s.reject(session, fmt.Sprintf("%T", message), rejectUnsupported)
 	}
 	return nil
+}
+
+func (s *Service) handleAdminRequest(ctx context.Context, session *Session, request *nodev1.AdminRequest) {
+	senders := proxies
+	if request.GetPlugin() != nil {
+		senders = proxiesAndBackends
+	}
+	if !s.permits(session, messageAdminRequest, senders) {
+		return
+	}
+	if request.GetReport() != nil || request.GetPlugin() != nil {
+		// Any player and plugin may send one, so it must not hold up the node's other messages while Kafka does not answer.
+		go s.adminRequest(ctx, session, request)
+		return
+	}
+	s.adminRequest(ctx, session, request)
 }
 
 func (s *Service) permits(session *Session, message string, nodeTypes []eventsv1.NodeType) bool {

@@ -47,6 +47,8 @@ var (
 	reportRate = tokenbucket.Limits{Burst: 5, PerSecond: 0.1}
 	// What chat rules held back of one player (D-0366). Nobody needs to write faster than this to be punished for it.
 	heldRate = tokenbucket.Limits{Burst: 20, PerSecond: 2}
+	// Reports and punishments by a server's plugins (D-0364): enough for an anticheat, but no flood of cases.
+	pluginRate = tokenbucket.Limits{Burst: 30, PerSecond: 0.5}
 )
 
 const (
@@ -58,7 +60,7 @@ const (
 
 // nodeLimits count by server id, so a new connection refills nothing, but reports and held messages by player.
 type nodeLimits struct {
-	sessions, messages, queries, chat, reports, held *tokenbucket.Buckets[string]
+	sessions, messages, queries, chat, reports, held, plugins *tokenbucket.Buckets[string]
 	// Queries with a limit of their own, by method.
 	special map[string]*tokenbucket.Buckets[string]
 }
@@ -72,6 +74,7 @@ func newNodeLimits() nodeLimits {
 		chat:     tokenbucket.NewBuckets[string](chatRate),
 		reports:  tokenbucket.NewBuckets[string](reportRate),
 		held:     tokenbucket.NewBuckets[string](heldRate),
+		plugins:  tokenbucket.NewBuckets[string](pluginRate),
 		special: map[string]*tokenbucket.Buckets[string]{
 			nodev1.GatewayService_ResolveLogin_FullMethodName:       tokenbucket.NewBuckets[string](loginRate),
 			nodev1.GatewayService_GetPlayerProfile_FullMethodName:   ranks,
