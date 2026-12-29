@@ -7,21 +7,27 @@ import { eventually } from "./wait.ts";
 /** Runs a command on the console of the server the player is on. */
 export type Console = (command: string) => Promise<void>;
 
-// What a server sends about signs and items; whatever it accepted comes back in one of them.
-const THINGS = ["tile_entity_data", "set_slot", "window_items"] as const;
+// Where an anvil shows its user what they would get; it is theirs only once they may take it.
+const ANVIL_RESULT = 2;
 
-/** Tells, from now on, whether the server has shown the player a sign or an item with a text on it. */
+/** Tells, from now on, whether the server has shown the player a sign or an item of theirs with a text on it. */
 export function watchThings(player: Player): (text: string) => boolean {
   const seen: string[] = [];
-  for (const packet of THINGS) {
-    player.bot._client.on(packet, (data: unknown) => {
-      seen.push(
-        JSON.stringify(data, (_, value) =>
-          typeof value === "bigint" ? String(value) : value,
-        ),
-      );
-    });
-  }
+  const see = (thing: unknown) => {
+    seen.push(
+      JSON.stringify(thing, (_, value) =>
+        typeof value === "bigint" ? String(value) : value,
+      ),
+    );
+  };
+  const { _client: client } = player.bot;
+  client.on("tile_entity_data", see);
+  client.on("set_slot", (one: { slot: number }) => {
+    if (one.slot !== ANVIL_RESULT) see(one);
+  });
+  client.on("window_items", (all: { items: unknown[] }) => {
+    see({ ...all, items: all.items.toSpliced(ANVIL_RESULT, 1) });
+  });
   return (text) => seen.some((thing) => thing.includes(text));
 }
 
