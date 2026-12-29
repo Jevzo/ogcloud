@@ -370,6 +370,37 @@ interface PunishmentStore {
     ): Int
 }
 
+/** Who joined from where, as fingerprints alone; they go with the player's record when that is erased (D-0365). */
+interface AddressStore {
+    /** Does nothing for a player without a record. */
+    fun record(
+        playerUuid: UUID,
+        fingerprint: ByteArray,
+        at: Instant,
+    )
+
+    /** Where a player joined from, the latest first. */
+    fun of(playerUuid: UUID): List<JoinedAddress>
+
+    /** Others who joined from there as well, the latest first; addresses of more than [maxAccounts] do not count. */
+    fun sharing(
+        playerUuid: UUID,
+        maxAccounts: Int,
+    ): List<Sharing>
+}
+
+data class JoinedAddress(
+    /** In hexadecimal digits. */
+    val fingerprint: String,
+    val joinedAt: Instant,
+)
+
+data class Sharing(
+    val playerUuid: UUID,
+    val playerName: String,
+    val joinedAt: Instant,
+)
+
 /** They go with the player's record when that is erased. */
 interface PlayerNoteStore {
     /** Returns it as it is stored; throws [NoSuchElementException] for a player who was never seen. */

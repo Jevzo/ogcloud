@@ -275,6 +275,8 @@ message ResolveLoginRequest {
   reserved "protocol", "remote_address";
   string player_uuid = 1;
   string player_name = 2;
+  // The address the player joins from, 4 or 16 bytes, of which only a fingerprint is stored (D-0365).
+  bytes client_address = 5;
 }
 
 message ResolveLoginResponse {

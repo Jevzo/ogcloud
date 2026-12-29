@@ -440,6 +440,8 @@ retention:
   auditLog: 90d
   scalingLog: 30d
   finishedJobs: 30d
+  # Fingerprints of the addresses players join from (moderation.secondAccounts).
+  addressFingerprints: 30d
   # PostgreSQL backups and template copies (D-0043).
   backups: 14d
   # Finished bootstrap Jobs are removed after this many seconds.
@@ -457,6 +459,12 @@ moderation:
   files:
     maxSize: 500MB
     maxPerCase: 20
+  # Shows moderators which players join from the same address as a banned one (D-0365). A fingerprint of each player's
+  # address is kept for that, never the address; switched off, the kept ones go within the hour.
+  secondAccounts:
+    enabled: true
+    # An address of more players than this says nothing about them, as a school's or a mobile network's.
+    maxAccounts: 20
   # A case is free again once its moderator was neither in game nor in the dashboard for this long.
   caseFreedAfter: 15m
 

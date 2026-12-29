@@ -7,6 +7,8 @@ import io.ogwars.cloud.contracts.toTimestamp
 import io.ogwars.cloud.domain.moderation.Case
 import io.ogwars.cloud.domain.moderation.CaseFilter
 import io.ogwars.cloud.domain.moderation.PlayerNote
+import io.ogwars.cloud.domain.moderation.SecondAccount
+import io.ogwars.cloud.domain.moderation.SecondAccounts
 import io.ogwars.cloud.domain.punishment.Punishment
 import io.ogwars.cloud.domain.punishment.PunishmentFilter
 import io.ogwars.cloud.domain.store.CaseStore
@@ -21,6 +23,7 @@ import org.springframework.stereotype.Service
 import java.time.Clock
 import io.ogwars.cloud.contracts.node.v1.GetPunishmentsResponse as History
 import io.ogwars.cloud.contracts.node.v1.PlayerNote as NoteMessage
+import io.ogwars.cloud.contracts.node.v1.SecondAccount as AccountMessage
 
 /** What moderators read about a player in game (internal gRPC, gateway only, D-0364). */
 @Service
@@ -29,6 +32,7 @@ class PunishmentGrpcService(
     private val punishments: PunishmentStore,
     private val notes: PlayerNoteStore,
     private val cases: CaseStore,
+    private val secondAccounts: SecondAccounts,
     private val clock: Clock,
 ) : PunishmentServiceGrpc.PunishmentServiceImplBase() {
     override fun getPunishments(
@@ -41,7 +45,8 @@ class PunishmentGrpcService(
             return
         }
         val filter = PunishmentFilter(playerUuid = player.uuid)
-        val newest = punishments.list(filter, clock.instant(), before = null, limit = SHOWN)
+        val now = clock.instant()
+        val newest = punishments.list(filter, now, before = null, limit = SHOWN)
         val asking =
             request.request.actingPlayerUuid
                 .takeIf(String::isNotEmpty)
@@ -54,6 +59,7 @@ class PunishmentGrpcService(
                 .addAllPunishments(newest.map(Punishment::toProto))
                 .addAllNotes(notes.list(player.uuid, SHOWN_NOTES).map(::message))
                 .addAllCases(cases.list(about, before = null, limit = SHOWN_CASES).map(Case::toProto))
+                .addAllSecondAccounts(secondAccounts.of(player.uuid, now).take(SHOWN_ACCOUNTS).map(::message))
         response.onNext(GetPunishmentsResponse.newBuilder().setResult(history).build())
         response.onCompleted()
     }
@@ -66,11 +72,20 @@ class PunishmentGrpcService(
             .setModerator(note.writtenBy.name.orEmpty())
             .build()
 
+    private fun message(account: SecondAccount): AccountMessage =
+        AccountMessage
+            .newBuilder()
+            .setPlayerName(account.playerName)
+            .setJoinedAt(account.joinedAt.toTimestamp())
+            .apply { account.ban?.let { setBan(it.toProto()) } }
+            .build()
+
     private companion object {
         /** As many as one can read in the chat; the dashboard has them all. */
         const val SHOWN = 20
         const val SHOWN_NOTES = 5
         const val SHOWN_CASES = 5
+        const val SHOWN_ACCOUNTS = 5
         const val SHOWN_TEXT = 200
     }
 }

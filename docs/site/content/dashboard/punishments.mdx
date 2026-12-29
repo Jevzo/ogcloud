@@ -78,6 +78,26 @@ A new network starts with these:
 A player's page has **Notes** for what your team should know, such as what somebody said about a ban. The player never sees them.
 `/ogcloud history` shows them in game.
 
+## Second accounts
+
+Somebody banned may come back with another account. Once an account joins from the address of a banned one, **From the same address** on
+its page, on its cases and in `/ogcloud history` names the banned account, and on the banned one's page the others.
+
+Nobody is banned for it, and it proves nothing by itself: a family, a school or a mobile network shares one address. Where more than 20
+accounts share one, OgCloud shows none of them.
+
+It keeps no address, only a fingerprint of it made with a secret of your network, for 30 days. To change that, set these in your
+[values](/install/server/#changing-a-setting-later):
+
+```yaml title="values.yaml"
+moderation:
+  secondAccounts:
+    enabled: true # false forgets every fingerprint
+    maxAccounts: 20
+retention:
+  addressFingerprints: 30d
+```
+
 ## Chat plugins
 
 A muted player cannot use Minecraft's own commands for talking, nor `/r`, `/reply`, `/whisper`, `/pm`, `/dm` and `/mail`. If your

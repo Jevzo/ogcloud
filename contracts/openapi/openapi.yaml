@@ -2607,6 +2607,34 @@ paths:
       security:
       - accessToken:
         - players:read
+  /api/v1/players/{uuid}/second-accounts:
+    get:
+      tags:
+      - Moderation
+      summary: List who joined from the same address as a player
+      description: "Only where one of the two is banned: of a banned player everybody,\
+        \ of another one the banned ones. People in one household, school or mobile\
+        \ network share an address, so it proves nothing by itself."
+      operationId: secondAccountList
+      parameters:
+      - name: uuid
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SecondAccountView"
+      security:
+      - accessToken:
+        - moderation:read
   /api/v1/players/{uuid}/punishments/choices:
     get:
       tags:
@@ -5574,6 +5602,25 @@ components:
           - "null"
       required:
       - items
+    SecondAccountView:
+      type: object
+      properties:
+        playerUuid:
+          type: string
+          format: uuid
+        playerName:
+          type: string
+        joinedAt:
+          type: string
+          format: date-time
+        ban:
+          oneOf:
+          - $ref: "#/components/schemas/PunishmentView"
+          - type: "null"
+      required:
+      - joinedAt
+      - playerName
+      - playerUuid
     PunishmentChoiceView:
       type: object
       properties:

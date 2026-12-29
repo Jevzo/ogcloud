@@ -11,6 +11,7 @@ import io.ogwars.cloud.contracts.node.v1.PlayerNote
 import io.ogwars.cloud.contracts.node.v1.PunishmentLift
 import io.ogwars.cloud.contracts.node.v1.PunishmentOrder
 import io.ogwars.cloud.contracts.node.v1.PunishmentTemplate
+import io.ogwars.cloud.contracts.node.v1.SecondAccount
 import io.ogwars.cloud.contracts.toInstant
 import io.ogwars.cloud.contracts.toJavaDuration
 import io.ogwars.cloud.contracts.toProtoDuration
@@ -210,11 +211,27 @@ internal class ModerationCommands(
                     found.casesList.forEach {
                         call.sender.reply(cases.history(it, punishments.date(it.openedAt.toInstant())))
                     }
+                    if (found.secondAccountsCount > 0) reply(call, Message.HISTORY_ACCOUNTS)
+                    found.secondAccountsList.forEach { call.sender.reply(line(it)) }
                     if (found.notesCount > 0) reply(call, Message.HISTORY_NOTES)
                     found.notesList.forEach { call.sender.reply(line(it)) }
                 }
             }
         }
+
+    private fun line(account: SecondAccount): RichText {
+        val player = "player" to account.playerName
+        if (!account.hasBan()) {
+            val joined = "date" to punishments.date(account.joinedAt.toInstant())
+            return messages.prefixed(Message.HISTORY_ACCOUNT, player, joined)
+        }
+        return messages.prefixed(
+            Message.HISTORY_ACCOUNT_BANNED,
+            player,
+            "length" to punishments.length(account.ban),
+            "reason" to account.ban.reason,
+        )
+    }
 
     private fun line(note: PlayerNote): RichText =
         messages.prefixed(

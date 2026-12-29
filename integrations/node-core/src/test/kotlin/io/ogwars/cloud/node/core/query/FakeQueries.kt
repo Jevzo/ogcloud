@@ -40,6 +40,7 @@ class FakeQueries : NodeQueries {
 
     /** The answer to logins; null fails them like a gateway outage. */
     var login: ResolveLoginResponse? = null
+    val logins = mutableListOf<ResolveLoginRequest>()
 
     override fun server(id: String): CompletableFuture<ServerInfo?> = lookup(servers.firstOrNull { it.serverId == id })
 
@@ -88,8 +89,10 @@ class FakeQueries : NodeQueries {
 
     override fun cases(moderator: UUID): CompletableFuture<ListCasesResponse> = lookup(cases)
 
-    override fun resolveLogin(request: ResolveLoginRequest): CompletableFuture<ResolveLoginResponse> =
-        login?.let { completedFuture(it) } ?: CompletableFuture.failedFuture(IllegalStateException("gateway down"))
+    override fun resolveLogin(request: ResolveLoginRequest): CompletableFuture<ResolveLoginResponse> {
+        logins += request
+        return login?.let { completedFuture(it) } ?: CompletableFuture.failedFuture(IllegalStateException("gateway down"))
+    }
 
     private fun <T> lookup(found: T): CompletableFuture<T> =
         if (down) CompletableFuture.failedFuture(IllegalStateException("gateway down")) else completedFuture(found)

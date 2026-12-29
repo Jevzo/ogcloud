@@ -91,6 +91,7 @@ import type {
   RuntimeProfileView,
   ScalingEvent,
   SearchResult,
+  SecondAccountView,
   ServerEvent,
   ServerView,
   ServerVitalsView,
@@ -388,6 +389,12 @@ export const getPlayerOnlineResponseMock = (overrideResponse: Partial<Extract<Pa
 export const getPlayerGetResponseSessionViewMock = (overrideResponse: Partial<SessionView> = {}): SessionView => ({...{proxyId: faker.string.uuid(), serverId: faker.helpers.arrayElement([faker.string.uuid(), null]), permissionGroupId: faker.string.alpha({length: {min: 10, max: 20}}), connectedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, ...overrideResponse});
 
 export const getPlayerGetResponseMock = (overrideResponse: Partial<Extract<PlayerView, object>> = {}): PlayerView => ({uuid: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), permissionGroupId: faker.string.alpha({length: {min: 10, max: 20}}), rankExpiresAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), firstSeenAt: faker.date.past().toISOString().slice(0, 19) + 'Z', lastSeenAt: faker.date.past().toISOString().slice(0, 19) + 'Z', session: faker.helpers.arrayElement([{...getPlayerGetResponseSessionViewMock()},null,]), ...overrideResponse})
+
+export const getSecondAccountListResponseModeratorViewMock = (overrideResponse: Partial<ModeratorView> = {}): ModeratorView => ({...{actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
+
+export const getSecondAccountListResponsePunishmentViewMock = (overrideResponse: Partial<PunishmentView> = {}): PunishmentView => ({...{id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), reason: faker.string.alpha({length: {min: 10, max: 20}}), templateId: faker.helpers.arrayElement([faker.string.uuid(), null]), step: faker.helpers.arrayElement([faker.number.int(), null]), issuedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', issuedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, endsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedBy: faker.helpers.arrayElement([{...getSecondAccountListResponseModeratorViewMock()},null,]), running: faker.datatype.boolean(), caseId: faker.helpers.arrayElement([faker.string.uuid(), null])}, ...overrideResponse});
+
+export const getSecondAccountListResponseMock = (overrideResponse?: SecondAccountView[]): SecondAccountView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({playerUuid: faker.string.uuid(), playerName: faker.string.alpha({length: {min: 10, max: 20}}), joinedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', ban: faker.helpers.arrayElement([{...getSecondAccountListResponsePunishmentViewMock()},null,])})))
 
 export const getPunishmentChoicesResponseMock = (overrideResponse?: PunishmentChoiceView[]): PunishmentChoiceView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({templateId: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), step: faker.number.int(), durationSeconds: faker.helpers.arrayElement([faker.number.int(), null]), running: faker.datatype.boolean()})))
 
@@ -1735,6 +1742,18 @@ export const getPlayerGetMockHandler = (overrideResponse?: PlayerView | ((info: 
   }, options)
 }
 
+export const getSecondAccountListMockHandler = (overrideResponse?: SecondAccountView[] | ((info: Parameters<HttpResponseResolver<{ uuid: string }>>[0]) => Promise<SecondAccountView[]> | SecondAccountView[]), options?: RequestHandlerOptions) => {
+  return http.get<{ uuid: string }>('*/api/v1/players/:uuid/second-accounts', async (info: Parameters<HttpResponseResolver<{ uuid: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getSecondAccountListResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getPunishmentChoicesMockHandler = (overrideResponse?: PunishmentChoiceView[] | ((info: Parameters<HttpResponseResolver<{ uuid: string }>>[0]) => Promise<PunishmentChoiceView[]> | PunishmentChoiceView[]), options?: RequestHandlerOptions) => {
   return http.get<{ uuid: string }>('*/api/v1/players/:uuid/punishments/choices', async (info: Parameters<HttpResponseResolver<{ uuid: string }>>[0]) => {
 
@@ -2145,6 +2164,7 @@ export const getOgCloudAPIMock = () => [
   getPortalListMockHandler(),
   getPlayerOnlineMockHandler(),
   getPlayerGetMockHandler(),
+  getSecondAccountListMockHandler(),
   getPunishmentChoicesMockHandler(),
   getPlayerKnownMockHandler(),
   getOverviewGetMockHandler(),

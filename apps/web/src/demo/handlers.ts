@@ -193,6 +193,9 @@ function moderationHandlers(
       api.getModerationSettingUpdateUrl(),
       ({ body }) => moderation.updateSettings(body.settings),
     ),
+    reads(api.getSecondAccountListUrl(":id"), ({ id }) =>
+      moderation.secondAccounts(id),
+    ),
     reads(api.getNoteListUrl(":id"), ({ id }) => moderation.notes(id)),
     change<CreatePlayerNoteRequest>(
       "post",

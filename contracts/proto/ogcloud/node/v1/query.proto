@@ -299,6 +299,15 @@ message GetPunishmentsResponse {
   repeated PlayerNote notes = 3;
   // Those about the player, the newest first.
   repeated ogcloud.events.v1.CaseInfo cases = 4;
+  // Others from the same address, where one of the two is banned (D-0365); who joined last comes first.
+  repeated SecondAccount second_accounts = 5;
+}
+
+message SecondAccount {
+  string player_name = 1;
+  google.protobuf.Timestamp joined_at = 2;
+  // What keeps them out now, if anything does.
+  ogcloud.events.v1.Punishment ban = 3;
 }
 
 // What a moderator wrote about a player for the others (D-0363).

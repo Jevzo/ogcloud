@@ -408,6 +408,7 @@
         "auditLog": { "$ref": "#/definitions/duration" },
         "scalingLog": { "$ref": "#/definitions/duration" },
         "finishedJobs": { "$ref": "#/definitions/duration" },
+        "addressFingerprints": { "$ref": "#/definitions/duration" },
         "backups": {
           "description": "Days, such as 14d.",
           "type": "string",
@@ -436,6 +437,14 @@
           "properties": {
             "maxSize": { "$ref": "#/definitions/dataSize" },
             "maxPerCase": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "secondAccounts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "maxAccounts": { "type": "integer", "minimum": 2 }
           }
         },
         "caseFreedAfter": { "$ref": "#/definitions/duration" }

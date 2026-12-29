@@ -1613,6 +1613,11 @@
     "batch": "Servers at a time",
     "batchHint": "More at once finishes sooner but needs more free memory and CPU while it runs."
   },
+  "secondAccounts": {
+    "free": "Not banned",
+    "hint": "A home or a school shares one address, so this proves nothing by itself.",
+    "title": "From the same address"
+  },
   "servers": {
     "actions": {
       "command": "Run command",

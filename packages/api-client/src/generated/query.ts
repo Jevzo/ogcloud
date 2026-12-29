@@ -109,6 +109,7 @@ import type {
   ScalingEvent,
   SearchFindParams,
   SearchResult,
+  SecondAccountView,
   ServerEvent,
   ServerListParams,
   ServerView,
@@ -11860,6 +11861,138 @@ export function usePlayerGet<TData = Awaited<ReturnType<ReturnType<typeof usePla
   const queryOptions = usePlayerGetQueryOptions(uuid,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof usePlayerGetHook>>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type secondAccountListResponse200 = {
+  data: SecondAccountView[]
+  status: 200
+}
+
+export type secondAccountListResponseSuccess = (secondAccountListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type secondAccountListResponse = (secondAccountListResponseSuccess)
+
+export const getSecondAccountListUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/second-accounts`
+}
+
+/**
+ * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself.
+ * @summary List who joined from the same address as a player
+ */
+export const useSecondAccountListHook = (): (uuid: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => Promise<secondAccountListResponse> => {
+
+      const customFetcher = useApiRequest();
+      return (uuid: string, options?: Parameters<ReturnType<typeof useApiRequest>>[1]) => {
+
+        return customFetcher(getSecondAccountListUrl(uuid),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);
+      }
+  }
+
+
+
+
+
+export const getSecondAccountListQueryKey = (uuid: string,) => {
+    const queryKey = [
+    `/api/v1/players/${uuid}/second-accounts`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, unknown>;
+    }
+
+
+export const useSecondAccountListQueryOptions = <TData = Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError = unknown>(uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSecondAccountListQueryKey(uuid);
+
+  const secondAccountList =  useSecondAccountListHook();
+
+    const queryFn: QueryFunction<Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>> = ({ signal }) => secondAccountList(uuid, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: uuid !== null && uuid !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError> }
+}
+
+export type SecondAccountListQueryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>>
+export type SecondAccountListQueryError = unknown
+
+
+/**
+ * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself.
+ * @summary List who joined from the same address as a player
+ */
+export function useSecondAccountList<TData = Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError = unknown>(
+ uuid: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError> }
+/**
+ * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself.
+ * @summary List who joined from the same address as a player
+ */
+export function useSecondAccountList<TData = Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError = unknown>(
+ uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>,
+          TError,
+          Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>
+        > , 'initialData'
+      >, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError> }
+/**
+ * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself.
+ * @summary List who joined from the same address as a player
+ */
+export function useSecondAccountList<TData = Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError = unknown>(
+ uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError> }
+/**
+ * Only where one of the two is banned: of a banned player everybody, of another one the banned ones. People in one household, school or mobile network share an address, so it proves nothing by itself.
+ * @summary List who joined from the same address as a player
+ */
+export function useSecondAccountList<TData = Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError = unknown>(
+ uuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError, TData>>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError> } {
+
+  const queryOptions = useSecondAccountListQueryOptions(uuid,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<ReturnType<typeof useSecondAccountListHook>>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

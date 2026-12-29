@@ -31,6 +31,7 @@ import {
 import { PunishDialog } from "../moderation/punish-dialog.tsx";
 import { usePunishmentActions } from "../moderation/punishment-actions.tsx";
 import { usePunishmentRights } from "../moderation/punishment-rights.ts";
+import { SecondAccounts } from "../moderation/second-accounts.tsx";
 import { TeamTexts } from "../moderation/team-texts.tsx";
 import { useCaseActions, useRereadCases } from "./case-actions.tsx";
 import { CaseChat } from "./case-chat.tsx";
@@ -160,6 +161,7 @@ export function CasePage() {
               actions={punishments}
               caseId={view.id}
             />
+            <SecondAccounts uuid={view.playerUuid} enabled={!loading} />
             <PlayerNotes uuid={view.playerUuid} enabled={!loading} readOnly />
           </div>
         </div>

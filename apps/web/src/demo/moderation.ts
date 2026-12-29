@@ -7,6 +7,7 @@ import type {
   PunishmentTemplateView,
   PunishmentView,
   PunishRequest,
+  SecondAccountView,
 } from "@ogcloud/api-client";
 import { HttpStatus } from "../http.ts";
 import * as first from "../mocks/moderation.ts";
@@ -173,6 +174,9 @@ export class Moderation {
     this.template(id);
     this.#templates = this.#templates.filter((template) => template.id !== id);
   }
+
+  secondAccounts = (uuid: string): SecondAccountView[] =>
+    first.secondAccountsOf(uuid, this.punishments());
 
   notes = (uuid: string): PlayerNoteView[] =>
     this.#notes.filter(({ playerUuid }) => playerUuid === uuid);

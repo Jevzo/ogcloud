@@ -52,7 +52,7 @@ internal class VelocityListeners(
         val player = event.player
         connections[player.uniqueId] = player
         val login =
-            runtime.login(player.uniqueId, player.username) {
+            runtime.login(player.uniqueId, player.username, player.remoteAddress.address) {
                 player.hasPermission(PermissionNodes.MAINTENANCE_BYPASS)
             }
         val decided =

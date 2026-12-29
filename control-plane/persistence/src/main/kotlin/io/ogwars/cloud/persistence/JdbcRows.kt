@@ -38,6 +38,9 @@ internal fun lockPlayer(
     .optional()
     .orElseThrow { NoSuchElementException("Player $uuid was never seen") }
 
+/** For the statements a login waits for (D-0181): read in a query, it holds for the enclosing transaction. */
+internal const val ASYNC_COMMIT = "async_commit as materialized (select set_config('synchronous_commit', 'off', true))"
+
 /** Sorts before every UUID, so an ascending first page starts at the first row. */
 internal val MIN_ID = UUID(0, 0)
 
