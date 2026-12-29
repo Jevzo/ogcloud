@@ -21,7 +21,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Clicks on NPCs, which are no entities of the world, so vanilla drops them, clicks with the portal wand, and teleports. */
+/**
+ * Clicks on NPCs, which are no entities of the world, so vanilla drops them, clicks with the portal wand, teleports, and
+ * the books of muted players.
+ */
 @Mixin(ServerGamePacketListenerImpl.class)
 abstract class ServerGamePacketListenerImplMixin {
     @Shadow
@@ -73,6 +76,15 @@ abstract class ServerGamePacketListenerImplMixin {
     private void ogcloud$teleported(PositionMoveRotation destination, Set<Relative> relatives, CallbackInfo teleport) {
         VanillaHooks hooks = hooks();
         if (hooks != null) hooks.teleported(player);
+    }
+
+    @Inject(method = {"updateBookContents", "signBook"}, at = @At("HEAD"), cancellable = true)
+    private void ogcloud$wroteBook(CallbackInfo write) {
+        VanillaHooks hooks = hooks();
+        if (hooks == null || hooks.mayWrite(player)) return;
+        // The client shows what was typed already.
+        player.containerMenu.sendAllDataToRemote();
+        write.cancel();
     }
 
     private void npcClicked(int entityId, boolean rightClick) {

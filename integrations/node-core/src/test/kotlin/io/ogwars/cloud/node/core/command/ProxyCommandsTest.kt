@@ -164,7 +164,7 @@ class ProxyCommandsTest {
         run("perm player set Steve vip 1d 12h")
         run("perm player set Steve vip -1")
 
-        admin.replies shouldContain said(Message.PERM_DURATION_INVALID, "duration" to "1x")
+        admin.replies shouldContain said(Message.DURATION_INVALID, "duration" to "1x")
         val (timed, permanent) = session.adminRequests.map { it.rank }
         timed.playerUuid shouldBe steve.toString()
         timed.duration.seconds shouldBe Duration.ofHours(36).seconds

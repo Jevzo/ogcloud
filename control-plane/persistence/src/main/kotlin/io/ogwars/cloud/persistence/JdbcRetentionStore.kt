@@ -42,5 +42,6 @@ class JdbcRetentionStore(
             RetentionKind.AUDIT_LOG -> "audit_log" to "occurred_at"
             RetentionKind.SCALING_LOG -> "scaling_log" to "occurred_at"
             RetentionKind.FINISHED_JOB -> "jobs" to "finished_at"
+            RetentionKind.ERASED_PUNISHMENT -> "punishments" to "erased_until"
         }
 }

@@ -11,6 +11,7 @@ import type {
   CreateGroupRequest,
   CreateOAuthClientRequest,
   CreatePermissionGroupRequest,
+  CreatePunishmentTemplateRequest,
   CreateRoleRequest,
   CreateUserRequest,
   CurrentPasswordRequest,
@@ -20,6 +21,7 @@ import type {
   JobEvent,
   JobListParams,
   JobView,
+  LiftRequest,
   LoadHistoryView,
   LogAuditParams,
   LogScalingParams,
@@ -29,6 +31,7 @@ import type {
   MeView,
   MinecraftLinkConfirmation,
   MinecraftLinkRequest,
+  ModerationSettingsView,
   ModrinthImportRequest,
   NetworkSettingsView,
   NpcListParams,
@@ -42,6 +45,7 @@ import type {
   PageJobView,
   PageOnlinePlayerView,
   PagePlayerView,
+  PagePunishmentView,
   PageScalingLogView,
   PageUserView,
   PasskeyRename,
@@ -55,6 +59,10 @@ import type {
   PortalListParams,
   PortalView,
   PromoteRequest,
+  PunishRequest,
+  PunishmentListParams,
+  PunishmentTemplateView,
+  PunishmentView,
   RankView,
   RequestServerRequest,
   RequestedServer,
@@ -70,6 +78,7 @@ import type {
   SetRankRequest,
   SetupRequest,
   SetupStatus,
+  ShortenRequest,
   SignInRulesView,
   TemplateDownloadGetParams,
   TemplateVersionView,
@@ -79,13 +88,16 @@ import type {
   TotpCodeRequest,
   TotpEnrollment,
   TotpSetup,
+  TransferAllRequest,
   TransferRequest,
   UpdateGroupRequest,
+  UpdateModerationSettingsRequest,
   UpdateNetworkSettingsRequest,
   UpdateNpcRequest,
   UpdateOAuthClientRequest,
   UpdatePermissionGroupRequest,
   UpdatePortalRequest,
+  UpdatePunishmentTemplateRequest,
   UpdateRoleRequest,
   UpdateUserRequest,
   UserExport,
@@ -806,6 +818,151 @@ export const roleDelete = async (id: string, options?: Parameters<typeof request
 
 
 
+export type punishmentShortenResponse200 = {
+  data: PunishmentView
+  status: 200
+}
+
+export type punishmentShortenResponseSuccess = (punishmentShortenResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentShortenResponse = (punishmentShortenResponseSuccess)
+
+export const getPunishmentShortenUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/punishments/${id}/end`
+}
+
+/**
+ * To end it at once, lift it.
+ * @summary Shorten a punishment
+ */
+export const punishmentShorten = async (id: string,
+    shortenRequest: ShortenRequest, options?: Parameters<typeof request>[1]): Promise<punishmentShortenResponse> => {
+
+  return request<punishmentShortenResponse>(getPunishmentShortenUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', shortenRequest, options?.headers)
+  }
+);}
+
+
+
+export type punishmentTemplateGetResponse200 = {
+  data: PunishmentTemplateView
+  status: 200
+}
+
+export type punishmentTemplateGetResponseSuccess = (punishmentTemplateGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentTemplateGetResponse = (punishmentTemplateGetResponseSuccess)
+
+export const getPunishmentTemplateGetUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/punishment-templates/${id}`
+}
+
+/**
+ * @summary Get a punishment template
+ */
+export const punishmentTemplateGet = async (id: string, options?: Parameters<typeof request>[1]): Promise<punishmentTemplateGetResponse> => {
+
+  return request<punishmentTemplateGetResponse>(getPunishmentTemplateGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type punishmentTemplateUpdateResponse200 = {
+  data: PunishmentTemplateView
+  status: 200
+}
+
+export type punishmentTemplateUpdateResponseSuccess = (punishmentTemplateUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentTemplateUpdateResponse = (punishmentTemplateUpdateResponseSuccess)
+
+export const getPunishmentTemplateUpdateUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/punishment-templates/${id}`
+}
+
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a punishment template
+ */
+export const punishmentTemplateUpdate = async (id: string,
+    updatePunishmentTemplateRequest: UpdatePunishmentTemplateRequest, options?: Parameters<typeof request>[1]): Promise<punishmentTemplateUpdateResponse> => {
+
+  return request<punishmentTemplateUpdateResponse>(getPunishmentTemplateUpdateUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', updatePunishmentTemplateRequest, options?.headers)
+  }
+);}
+
+
+
+export type punishmentTemplateDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type punishmentTemplateDeleteResponseSuccess = (punishmentTemplateDeleteResponse204) & {
+  headers: Headers;
+};
+;
+
+export type punishmentTemplateDeleteResponse = (punishmentTemplateDeleteResponseSuccess)
+
+export const getPunishmentTemplateDeleteUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/punishment-templates/${id}`
+}
+
+/**
+ * What it was used for stays, with the text of its kind.
+ * @summary Delete a punishment template
+ */
+export const punishmentTemplateDelete = async (id: string, options?: Parameters<typeof request>[1]): Promise<punishmentTemplateDeleteResponse> => {
+
+  return request<punishmentTemplateDeleteResponse>(getPunishmentTemplateDeleteUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
 export type portalGetResponse200 = {
   data: PortalView
   status: 200
@@ -1338,6 +1495,77 @@ export const networkSetMaintenance = async (maintenanceRequest: MaintenanceReque
   {
     ...options,
     ...jsonRequestOptions('PUT', maintenanceRequest, options?.headers)
+  }
+);}
+
+
+
+export type moderationSettingGetResponse200 = {
+  data: ModerationSettingsView
+  status: 200
+}
+
+export type moderationSettingGetResponseSuccess = (moderationSettingGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type moderationSettingGetResponse = (moderationSettingGetResponseSuccess)
+
+export const getModerationSettingGetUrl = () => {
+
+
+
+
+  return `/api/v1/moderation-settings`
+}
+
+/**
+ * @summary Get the moderation settings
+ */
+export const moderationSettingGet = async ( options?: Parameters<typeof request>[1]): Promise<moderationSettingGetResponse> => {
+
+  return request<moderationSettingGetResponse>(getModerationSettingGetUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type moderationSettingUpdateResponse200 = {
+  data: ModerationSettingsView
+  status: 200
+}
+
+export type moderationSettingUpdateResponseSuccess = (moderationSettingUpdateResponse200) & {
+  headers: Headers;
+};
+;
+
+export type moderationSettingUpdateResponse = (moderationSettingUpdateResponseSuccess)
+
+export const getModerationSettingUpdateUrl = () => {
+
+
+
+
+  return `/api/v1/moderation-settings`
+}
+
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change the moderation settings
+ */
+export const moderationSettingUpdate = async (updateModerationSettingsRequest: UpdateModerationSettingsRequest, options?: Parameters<typeof request>[1]): Promise<moderationSettingUpdateResponse> => {
+
+  return request<moderationSettingUpdateResponse>(getModerationSettingUpdateUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', updateModerationSettingsRequest, options?.headers)
   }
 );}
 
@@ -1911,12 +2139,12 @@ export const getServerTransferAllUrl = (id: string,) => {
  * @summary Move or kick everybody on a server
  */
 export const serverTransferAll = async (id: string,
-    transferRequest: TransferRequest, options?: Parameters<typeof request>[1]): Promise<serverTransferAllResponse> => {
+    transferAllRequest: TransferAllRequest, options?: Parameters<typeof request>[1]): Promise<serverTransferAllResponse> => {
 
   return request<serverTransferAllResponse>(getServerTransferAllUrl(id),
   {
     ...options,
-    ...jsonRequestOptions('POST', transferRequest, options?.headers)
+    ...jsonRequestOptions('POST', transferAllRequest, options?.headers)
   }
 );}
 
@@ -2138,6 +2366,76 @@ export const roleCreate = async (createRoleRequest: CreateRoleRequest, options?:
 
 
 
+export type punishmentTemplateListResponse200 = {
+  data: PunishmentTemplateView[]
+  status: 200
+}
+
+export type punishmentTemplateListResponseSuccess = (punishmentTemplateListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentTemplateListResponse = (punishmentTemplateListResponseSuccess)
+
+export const getPunishmentTemplateListUrl = () => {
+
+
+
+
+  return `/api/v1/punishment-templates`
+}
+
+/**
+ * @summary List the punishment templates
+ */
+export const punishmentTemplateList = async ( options?: Parameters<typeof request>[1]): Promise<punishmentTemplateListResponse> => {
+
+  return request<punishmentTemplateListResponse>(getPunishmentTemplateListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type punishmentTemplateCreateResponse201 = {
+  data: PunishmentTemplateView
+  status: 201
+}
+
+export type punishmentTemplateCreateResponseSuccess = (punishmentTemplateCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type punishmentTemplateCreateResponse = (punishmentTemplateCreateResponseSuccess)
+
+export const getPunishmentTemplateCreateUrl = () => {
+
+
+
+
+  return `/api/v1/punishment-templates`
+}
+
+/**
+ * @summary Create a punishment template
+ */
+export const punishmentTemplateCreate = async (createPunishmentTemplateRequest: CreatePunishmentTemplateRequest, options?: Parameters<typeof request>[1]): Promise<punishmentTemplateCreateResponse> => {
+
+  return request<punishmentTemplateCreateResponse>(getPunishmentTemplateCreateUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createPunishmentTemplateRequest, options?.headers)
+  }
+);}
+
+
+
 export type privacyEraseUserResponse204 = {
   data: void
   status: 204
@@ -2233,7 +2531,7 @@ export const getPlayerTransferUrl = (uuid: string,) => {
 }
 
 /**
- * @summary Move or kick a player
+ * @summary Move a player
  */
 export const playerTransfer = async (uuid: string,
     transferRequest: TransferRequest, options?: Parameters<typeof request>[1]): Promise<playerTransferResponse> => {
@@ -2242,6 +2540,77 @@ export const playerTransfer = async (uuid: string,
   {
     ...options,
     ...jsonRequestOptions('POST', transferRequest, options?.headers)
+  }
+);}
+
+
+
+export type punishmentCreateResponse201 = {
+  data: PunishmentView
+  status: 201
+}
+
+export type punishmentCreateResponseSuccess = (punishmentCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type punishmentCreateResponse = (punishmentCreateResponseSuccess)
+
+export const getPunishmentCreateUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/punishments`
+}
+
+/**
+ * It needs the permission for its kind. A reason of your own needs `punishments:custom` too, and a player whose rank protects them `punishments:override`. Only somebody online can be kicked.
+ * @summary Mute, kick or ban a player
+ */
+export const punishmentCreate = async (uuid: string,
+    punishRequest: PunishRequest, options?: Parameters<typeof request>[1]): Promise<punishmentCreateResponse> => {
+
+  return request<punishmentCreateResponse>(getPunishmentCreateUrl(uuid),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', punishRequest, options?.headers)
+  }
+);}
+
+
+
+export type punishmentLiftResponse204 = {
+  data: void
+  status: 204
+}
+
+export type punishmentLiftResponseSuccess = (punishmentLiftResponse204) & {
+  headers: Headers;
+};
+;
+
+export type punishmentLiftResponse = (punishmentLiftResponseSuccess)
+
+export const getPunishmentLiftUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/punishments/lift`
+}
+
+/**
+ * @summary End a player's mutes or bans
+ */
+export const punishmentLift = async (uuid: string,
+    liftRequest: LiftRequest, options?: Parameters<typeof request>[1]): Promise<punishmentLiftResponse> => {
+
+  return request<punishmentLiftResponse>(getPunishmentLiftUrl(uuid),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', liftRequest, options?.headers)
   }
 );}
 
@@ -3552,6 +3921,86 @@ export const getRolePermissionsUrl = () => {
 export const rolePermissions = async ( options?: Parameters<typeof request>[1]): Promise<rolePermissionsResponse> => {
 
   return request<rolePermissionsResponse>(getRolePermissionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type punishmentListResponse200 = {
+  data: PagePunishmentView
+  status: 200
+}
+
+export type punishmentListResponseSuccess = (punishmentListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentListResponse = (punishmentListResponseSuccess)
+
+export const getPunishmentListUrl = (params?: PunishmentListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/punishments?${stringifiedParams}` : `/api/v1/punishments`
+}
+
+/**
+ * The newest first.
+ * @summary List the punishments
+ */
+export const punishmentList = async (params?: PunishmentListParams, options?: Parameters<typeof request>[1]): Promise<punishmentListResponse> => {
+
+  return request<punishmentListResponse>(getPunishmentListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type punishmentGetResponse200 = {
+  data: PunishmentView
+  status: 200
+}
+
+export type punishmentGetResponseSuccess = (punishmentGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentGetResponse = (punishmentGetResponseSuccess)
+
+export const getPunishmentGetUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/punishments/${id}`
+}
+
+/**
+ * @summary Get a punishment
+ */
+export const punishmentGet = async (id: string, options?: Parameters<typeof request>[1]): Promise<punishmentGetResponse> => {
+
+  return request<punishmentGetResponse>(getPunishmentGetUrl(id),
   {
     ...options,
     method: 'GET'

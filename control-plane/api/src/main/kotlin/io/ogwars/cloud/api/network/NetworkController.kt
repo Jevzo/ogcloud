@@ -12,6 +12,7 @@ import io.ogwars.cloud.api.web.OwnersOnly
 import io.ogwars.cloud.api.web.REPLACES_ALL
 import io.ogwars.cloud.api.web.Requires
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.network.DateFormat
 import io.ogwars.cloud.domain.network.NetworkSettings
 import io.ogwars.cloud.domain.network.RoutingStrategy
 import io.ogwars.cloud.domain.store.Revisioned
@@ -46,13 +47,14 @@ data class NetworkSettingsFields(
     val maintenanceKickMessage: String,
     @field:Schema(description = "A 64 x 64 PNG in base64, at most 17 KiB; null shows Minecraft's default icon")
     val serverIcon: String?,
+    @field:Schema(description = "The zone of dates that players read, by its IANA name", examples = ["Europe/Vienna"])
+    val timeZone: String,
+    @field:Schema(description = "How dates look that players read")
+    val dateFormat: DateFormat,
 ) {
-    /**
-     * The EULA acceptance and the Minecraft link requirement (D-0229) are not edited here; [NetworkManagement.update]
-     * keeps the stored ones.
-     */
-    fun toDomain() =
-        NetworkSettings(
+    /** The EULA acceptance, the Minecraft link requirement (D-0229) and the moderation's part are not edited here. */
+    fun applyTo(stored: NetworkSettings) =
+        stored.copy(
             maintenance = maintenance,
             motd = motd,
             maintenanceMotd = maintenanceMotd,
@@ -66,8 +68,8 @@ data class NetworkSettingsFields(
             tablistFooter = tablistFooter,
             maintenanceKickMessage = maintenanceKickMessage,
             serverIcon = serverIcon,
-            eulaAcceptedAt = null,
-            requireMinecraftLink = false,
+            timeZone = timeZone,
+            dateFormat = dateFormat,
         )
 }
 
@@ -101,6 +103,8 @@ private fun Revisioned<NetworkSettings>.toView() =
                 tablistFooter,
                 maintenanceKickMessage,
                 serverIcon,
+                timeZone,
+                dateFormat,
             ),
             eulaAcceptedAt,
             revision,
@@ -129,7 +133,7 @@ class NetworkController(
         @RequestBody request: UpdateNetworkSettingsRequest,
     ): NetworkSettingsView {
         val before = network.get().toView()
-        return network.update(actors.current(), request.version, request.settings.toDomain()).toView().also {
+        return network.update(actors.current(), request.version, request.settings::applyTo).toView().also {
             notes.changed(before.settings, it.settings)
         }
     }

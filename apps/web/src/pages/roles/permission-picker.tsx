@@ -11,6 +11,8 @@ const AREAS = [
   "servers",
   "groups",
   "players",
+  "moderation",
+  "punishments",
   "network",
   "permissions",
   "templates",
@@ -22,19 +24,34 @@ const AREAS = [
   "oauth-clients",
   "privacy",
 ] as const;
-const ACTIONS = ["read", "write", "command", "export", "erase"] as const;
+const ACTIONS = [
+  "read",
+  "write",
+  "configure",
+  "command",
+  "mute",
+  "kick",
+  "ban",
+  "custom",
+  "lift",
+  "override",
+  "export",
+  "erase",
+] as const;
 const READ = "read";
 const PLACEHOLDER_CATALOG = AREAS.flatMap((area) => [
   `${area}:read`,
   `${area}:write`,
 ]);
-// Each action's column, so the boxes line up down the list: seeing first, then acting on it.
+// The column of what most areas have, so the boxes line up down the list: seeing first, then acting on it. The rest fills
+// both columns.
 const COLUMN: Record<string, string> = {
-  read: "col-start-2",
-  export: "col-start-2",
-  write: "col-start-3",
-  command: "col-start-3",
-  erase: "col-start-3",
+  read: "col-start-1",
+  export: "col-start-1",
+  write: "col-start-2",
+  configure: "col-start-2",
+  command: "col-start-2",
+  erase: "col-start-2",
 };
 
 type Area = (typeof AREAS)[number];
@@ -142,18 +159,20 @@ export function PermissionPicker({
                   </div>
                 ) : null}
               </div>
-              {actions.map((action) => (
-                <Checkbox
-                  key={action}
-                  className={cn("row-start-1 pt-0.5", COLUMN[action])}
-                  label={
-                    isAction(action) ? t(`access.actions.${action}`) : action
-                  }
-                  checked={held.has(`${area}:${action}`)}
-                  disabled={disabled}
-                  onCheckedChange={(on) => toggle(area, action, on === true)}
-                />
-              ))}
+              <div className="col-span-2 grid grid-cols-subgrid gap-y-1.5">
+                {actions.map((action) => (
+                  <Checkbox
+                    key={action}
+                    className={cn("pt-0.5", COLUMN[action])}
+                    label={
+                      isAction(action) ? t(`access.actions.${action}`) : action
+                    }
+                    checked={held.has(`${area}:${action}`)}
+                    disabled={disabled}
+                    onCheckedChange={(on) => toggle(area, action, on === true)}
+                  />
+                ))}
+              </div>
             </div>
           ),
         )}

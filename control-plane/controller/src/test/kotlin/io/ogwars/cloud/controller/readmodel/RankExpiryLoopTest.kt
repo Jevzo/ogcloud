@@ -3,6 +3,7 @@ package io.ogwars.cloud.controller.readmodel
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.controller.TestValkey
 import io.ogwars.cloud.controller.lifecycle.MutableClock
+import io.ogwars.cloud.controller.punishment.InMemoryPunishmentStore
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.domain.session.PlayerSession
@@ -24,9 +25,11 @@ class RankExpiryLoopTest {
         PlayerPermissions(
             players,
             InMemoryPermissionGroupStore(permissionGroup("default", isDefault = true)),
+            InMemoryPunishmentStore(players),
             sessions,
             readModels,
             broadcasts,
+            clock,
         )
 
     init {

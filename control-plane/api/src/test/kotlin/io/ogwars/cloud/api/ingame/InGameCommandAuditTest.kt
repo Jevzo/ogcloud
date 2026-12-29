@@ -6,6 +6,7 @@ import io.ogwars.cloud.contracts.KafkaKeys
 import io.ogwars.cloud.contracts.events.v1.EventMetadata
 import io.ogwars.cloud.contracts.events.v1.KillServer
 import io.ogwars.cloud.contracts.events.v1.NodeCommand
+import io.ogwars.cloud.contracts.events.v1.Punishment
 import io.ogwars.cloud.contracts.events.v1.PushTemplate
 import io.ogwars.cloud.contracts.events.v1.RequestServer
 import io.ogwars.cloud.contracts.events.v1.ServerCommand
@@ -104,6 +105,8 @@ class InGameCommandAuditTest(
             console(actor) { setServerId(server) }
             move(actor) { setServerId(server) }
         }
+        // A kick is recorded where the API decided it (D-0364).
+        move(admin) { setPunishment(Punishment.getDefaultInstance()) }
         // The same keys, so these come last.
         command(admin) { setStop(StopServer.getDefaultInstance()) }
         console(admin) { setServerId(server) }

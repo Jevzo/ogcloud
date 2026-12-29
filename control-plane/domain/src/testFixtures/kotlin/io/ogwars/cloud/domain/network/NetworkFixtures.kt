@@ -1,6 +1,7 @@
 package io.ogwars.cloud.domain.network
 
 import io.ogwars.cloud.domain.group.GroupId
+import io.ogwars.cloud.domain.punishment.ModerationSettings
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.time.Instant
@@ -20,6 +21,9 @@ fun networkSettings(
     maintenanceKickMessage: String = "<red>Maintenance",
     serverIcon: String? = null,
     eulaAcceptedAt: Instant? = null,
+    timeZone: String = "Europe/Vienna",
+    dateFormat: DateFormat = DateFormat.DAY_MONTH_YEAR_DOTS,
+    moderation: ModerationSettings = moderationSettings(),
 ) = NetworkSettings(
     maintenance = maintenance,
     motd = motd,
@@ -36,7 +40,18 @@ fun networkSettings(
     serverIcon = serverIcon,
     eulaAcceptedAt = eulaAcceptedAt,
     requireMinecraftLink = false,
+    timeZone = timeZone,
+    dateFormat = dateFormat,
+    moderation = moderation,
 )
+
+fun moderationSettings(
+    muteMessage: String = "<red>Muted: {reason}, until {until}",
+    kickMessage: String = "<red>Kicked: {reason}",
+    banMessage: String = "<red>Banned: {reason}, until {until}, {left} left",
+    permanentText: String = "for ever",
+    mutedCommands: List<String> = listOf("r"),
+) = ModerationSettings(muteMessage, kickMessage, banMessage, permanentText, mutedCommands)
 
 /** A picture of random pixels, which no PNG compresses, as the settings store it. */
 fun serverIcon(

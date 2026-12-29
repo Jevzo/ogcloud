@@ -67,6 +67,11 @@ type LoginResolver interface {
 	ResolveLogin(ctx context.Context, in *internalv1.ResolveLoginRequest, opts ...grpc.CallOption) (*internalv1.ResolveLoginResponse, error)
 }
 
+// PunishmentHistory is the controller's punishment service (internal gRPC, D-0364).
+type PunishmentHistory interface {
+	GetPunishments(ctx context.Context, in *internalv1.GetPunishmentsRequest, opts ...grpc.CallOption) (*internalv1.GetPunishmentsResponse, error)
+}
+
 // TemplateRegistry is the controller's template service (internal gRPC, D-0081).
 type TemplateRegistry interface {
 	RegisterTemplateVersion(ctx context.Context, in *internalv1.RegisterTemplateVersionRequest,
@@ -84,17 +89,18 @@ type ObjectStore interface {
 
 // Dependencies are what the gateway's parts share.
 type Dependencies struct {
-	Sessions  *Registry
-	State     State
-	Events    Publisher
-	Stamper   *events.Stamper
-	IDs       *ids.Generator
-	Metrics   *Metrics
-	Logger    *slog.Logger
-	Now       func() time.Time
-	Logins    LoginResolver
-	Templates TemplateRegistry
-	Objects   ObjectStore
+	Sessions    *Registry
+	State       State
+	Events      Publisher
+	Stamper     *events.Stamper
+	IDs         *ids.Generator
+	Metrics     *Metrics
+	Logger      *slog.Logger
+	Now         func() time.Time
+	Logins      LoginResolver
+	Punishments PunishmentHistory
+	Templates   TemplateRegistry
+	Objects     ObjectStore
 }
 
 // DefaultQueueSize lets the half of the queue that live messages may take hold two full bursts of them, since a router

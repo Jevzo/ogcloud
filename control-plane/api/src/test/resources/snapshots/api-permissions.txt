@@ -8,6 +8,7 @@ DELETE /api/v1/npcs/{id} npcs:write
 DELETE /api/v1/oauth-clients/{clientId} oauth-clients:write
 DELETE /api/v1/permission-groups/{id} permissions:write
 DELETE /api/v1/portals/{id} portals:write
+DELETE /api/v1/punishment-templates/{id} moderation:configure
 DELETE /api/v1/roles/{id} roles:write
 DELETE /api/v1/users/{id} users:write
 DELETE /api/v1/users/{id}/logins users:write
@@ -24,6 +25,7 @@ GET /api/v1/logs/scaling logs:read
 GET /api/v1/me any-caller
 GET /api/v1/me/logins any-caller
 GET /api/v1/me/passkeys any-caller
+GET /api/v1/moderation-settings moderation:read
 GET /api/v1/network network:read
 GET /api/v1/npcs npcs:read
 GET /api/v1/npcs/{id} npcs:read
@@ -39,6 +41,10 @@ GET /api/v1/portals portals:read
 GET /api/v1/portals/{id} portals:read
 GET /api/v1/privacy/players/{uuid} privacy:export
 GET /api/v1/privacy/users/{id} privacy:export
+GET /api/v1/punishment-templates moderation:read
+GET /api/v1/punishment-templates/{id} moderation:read
+GET /api/v1/punishments moderation:read
+GET /api/v1/punishments/{id} moderation:read
 GET /api/v1/roles roles:read
 GET /api/v1/roles/permissions roles:read
 GET /api/v1/runtime network:read
@@ -72,9 +78,12 @@ POST /api/v1/npcs npcs:write
 POST /api/v1/oauth-clients oauth-clients:write
 POST /api/v1/oauth-clients/{clientId}/secret oauth-clients:write
 POST /api/v1/permission-groups permissions:write
+POST /api/v1/players/{uuid}/punishments punishments:mute or punishments:kick or punishments:ban
+POST /api/v1/players/{uuid}/punishments/lift punishments:lift
 POST /api/v1/players/{uuid}/transfer players:write
 POST /api/v1/privacy/players/{uuid}/erasure privacy:erase
 POST /api/v1/privacy/users/{id}/erasure privacy:erase
+POST /api/v1/punishment-templates moderation:configure
 POST /api/v1/roles roles:write
 POST /api/v1/runtime/{profileId}/rollout network:write
 POST /api/v1/servers servers:command
@@ -90,6 +99,7 @@ PUT /api/v1/groups/{id} groups:write
 PUT /api/v1/groups/{id}/maintenance groups:write
 PUT /api/v1/me/passkeys/{id} any-caller
 PUT /api/v1/me/password any-caller
+PUT /api/v1/moderation-settings moderation:configure
 PUT /api/v1/network network:write
 PUT /api/v1/network/maintenance network:write
 PUT /api/v1/npcs/{id} npcs:write
@@ -97,6 +107,8 @@ PUT /api/v1/oauth-clients/{clientId} oauth-clients:write
 PUT /api/v1/permission-groups/{id} permissions:write
 PUT /api/v1/players/{uuid}/rank permissions:write
 PUT /api/v1/portals/{id} portals:write
+PUT /api/v1/punishment-templates/{id} moderation:configure
+PUT /api/v1/punishments/{id}/end punishments:lift
 PUT /api/v1/roles/{id} roles:write
 PUT /api/v1/users/sign-in-rules users:write
 PUT /api/v1/users/{id} users:write

@@ -38,6 +38,21 @@ abstract class PlayerListMixin {
     }
 
     /**
+     * Ahead of Fabric API's chat events, whose order is the usual 1000, so no other mod passes on what a muted player
+     * wrote (D-0364). NeoForge's come earlier, and its mod asks there.
+     */
+    @Inject(
+        method = "broadcastChatMessage(Lnet/minecraft/network/chat/PlayerChatMessage;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/chat/ChatType$Bound;)V",
+        at = @At("HEAD"),
+        cancellable = true,
+        order = 900
+    )
+    private void ogcloud$muted(PlayerChatMessage message, ServerPlayer sender, ChatType.Bound chatType, CallbackInfo broadcast) {
+        VanillaHooks hooks = ((OgCloudServer) server).ogcloud$hooks();
+        if (hooks != null && !hooks.mayWrite(sender)) broadcast.cancel();
+    }
+
+    /**
      * A chat line in the rank's format, unless a mod gave it a chat type of its own. It replaces only the last step, so
      * vanilla's spam check still runs, and so do Fabric API's chat events, through which mods mute players.
      */

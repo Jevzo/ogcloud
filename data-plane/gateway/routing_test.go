@@ -127,6 +127,8 @@ func TestEachRecordReachesOnlyTheSessionsThatNeedIt(t *testing.T) {
 			nil},
 		{"link code", kafkatopics.AccountLink, &eventsv1.LinkCodeIssued{PlayerUuid: playerUUID, Code: "123456"},
 			[]string{"proxy-1"}},
+		{"admin outcome", kafkatopics.AdminOutcome, &eventsv1.AdminOutcome{PlayerUuid: playerUUID, SubjectName: "Steve"},
+			[]string{"proxy-1"}},
 		{"template push", kafkatopics.ServerCommand, &eventsv1.ServerCommand{ServerId: "lobby-1", Command: &eventsv1.ServerCommand_PushTemplate{PushTemplate: &eventsv1.PushTemplate{}}},
 			[]string{"agent"}},
 		{"other server commands", kafkatopics.ServerCommand, &eventsv1.ServerCommand{ServerId: "lobby-1", Command: &eventsv1.ServerCommand_Stop{Stop: &eventsv1.StopServer{}}},

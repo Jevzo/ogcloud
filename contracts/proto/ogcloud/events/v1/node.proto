@@ -57,6 +57,23 @@ message NetworkSettingsUpdated {
   string tablist_footer = 13;
   string maintenance_kick_message = 14;
   ServerListTexts server_list = 15;
+  PunishmentSettings punishments = 16;
+}
+
+// How punished players are told, and what a muted one cannot do (D-0364).
+message PunishmentSettings {
+  // Tag texts for punishments without one of their own.
+  string mute_message = 1;
+  string kick_message = 2;
+  string ban_message = 3;
+  // Stands for the end of a punishment that never ends.
+  string permanent_text = 4;
+  // An IANA name, e.g. Europe/Vienna.
+  string time_zone = 5;
+  // A pattern of java.time's DateTimeFormatter.
+  string date_pattern = 6;
+  // Commands without their slash, beside those every server has for talking.
+  repeated string muted_commands = 7;
 }
 
 // Status-ping texts the controller renders, so the load balancer parses no tags (D-0202): MOTDs as JSON for 1.16+ and

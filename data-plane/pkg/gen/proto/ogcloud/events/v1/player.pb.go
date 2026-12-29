@@ -308,6 +308,7 @@ type TransferRequested struct {
 	//	*TransferRequested_ServerId
 	//	*TransferRequested_GroupId
 	//	*TransferRequested_KickMessage
+	//	*TransferRequested_Punishment
 	Destination isTransferRequested_Destination `protobuf_oneof:"destination"`
 	// Unset uses the network's routing strategy.
 	RoutingStrategy RoutingStrategy `protobuf:"varint,7,opt,name=routing_strategy,json=routingStrategy,proto3,enum=ogcloud.events.v1.RoutingStrategy" json:"routing_strategy,omitempty"`
@@ -420,6 +421,15 @@ func (x *TransferRequested) GetKickMessage() string {
 	return ""
 }
 
+func (x *TransferRequested) GetPunishment() *Punishment {
+	if x != nil {
+		if x, ok := x.Destination.(*TransferRequested_Punishment); ok {
+			return x.Punishment
+		}
+	}
+	return nil
+}
+
 func (x *TransferRequested) GetRoutingStrategy() RoutingStrategy {
 	if x != nil {
 		return x.RoutingStrategy
@@ -468,11 +478,18 @@ type TransferRequested_KickMessage struct {
 	KickMessage string `protobuf:"bytes,6,opt,name=kick_message,json=kickMessage,proto3,oneof"`
 }
 
+type TransferRequested_Punishment struct {
+	// Disconnect one player for this kick (D-0364).
+	Punishment *Punishment `protobuf:"bytes,10,opt,name=punishment,proto3,oneof"`
+}
+
 func (*TransferRequested_ServerId) isTransferRequested_Destination() {}
 
 func (*TransferRequested_GroupId) isTransferRequested_Destination() {}
 
 func (*TransferRequested_KickMessage) isTransferRequested_Destination() {}
+
+func (*TransferRequested_Punishment) isTransferRequested_Destination() {}
 
 // The older connection of a player who logged in again on another proxy (D-0325). Their session names the new proxy, so
 // this names the old one.
@@ -716,7 +733,7 @@ var File_ogcloud_events_v1_player_proto protoreflect.FileDescriptor
 
 const file_ogcloud_events_v1_player_proto_rawDesc = "" +
 	"\n" +
-	"\x1eogcloud/events/v1/player.proto\x12\x11ogcloud.events.v1\x1a\x1eogcloud/events/v1/common.proto\"\xcd\x02\n" +
+	"\x1eogcloud/events/v1/player.proto\x12\x11ogcloud.events.v1\x1a\x1eogcloud/events/v1/common.proto\x1a\"ogcloud/events/v1/punishment.proto\"\xcd\x02\n" +
 	"\x0ePlayerActivity\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12\x1f\n" +
 	"\vplayer_uuid\x18\x02 \x01(\tR\n" +
@@ -736,7 +753,7 @@ const file_ogcloud_events_v1_player_proto_rawDesc = "" +
 	"toServerId\x12\x19\n" +
 	"\bproxy_id\x18\x03 \x01(\tR\aproxyId\"/\n" +
 	"\x12PlayerDisconnected\x12\x19\n" +
-	"\bproxy_id\x18\x01 \x01(\tR\aproxyId\"\xbf\x03\n" +
+	"\bproxy_id\x18\x01 \x01(\tR\aproxyId\"\x80\x04\n" +
 	"\x11TransferRequested\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12!\n" +
 	"\vplayer_uuid\x18\x02 \x01(\tH\x00R\n" +
@@ -745,7 +762,11 @@ const file_ogcloud_events_v1_player_proto_rawDesc = "" +
 	"\x0ereplaced_login\x18\t \x01(\v2 .ogcloud.events.v1.ReplacedLoginH\x00R\rreplacedLogin\x12\x1d\n" +
 	"\tserver_id\x18\x04 \x01(\tH\x01R\bserverId\x12\x1b\n" +
 	"\bgroup_id\x18\x05 \x01(\tH\x01R\agroupId\x12#\n" +
-	"\fkick_message\x18\x06 \x01(\tH\x01R\vkickMessage\x12M\n" +
+	"\fkick_message\x18\x06 \x01(\tH\x01R\vkickMessage\x12?\n" +
+	"\n" +
+	"punishment\x18\n" +
+	" \x01(\v2\x1d.ogcloud.events.v1.PunishmentH\x01R\n" +
+	"punishment\x12M\n" +
 	"\x10routing_strategy\x18\a \x01(\x0e2\".ogcloud.events.v1.RoutingStrategyR\x0froutingStrategyB\t\n" +
 	"\asubjectB\r\n" +
 	"\vdestinationJ\x04\b\b\x10\tR\x06reason\"K\n" +
@@ -794,7 +815,8 @@ var file_ogcloud_events_v1_player_proto_goTypes = []any{
 	(*ProxyPlayersSnapshot)(nil), // 7: ogcloud.events.v1.ProxyPlayersSnapshot
 	(*SnapshotPlayer)(nil),       // 8: ogcloud.events.v1.SnapshotPlayer
 	(*EventMetadata)(nil),        // 9: ogcloud.events.v1.EventMetadata
-	(RoutingStrategy)(0),         // 10: ogcloud.events.v1.RoutingStrategy
+	(*Punishment)(nil),           // 10: ogcloud.events.v1.Punishment
+	(RoutingStrategy)(0),         // 11: ogcloud.events.v1.RoutingStrategy
 }
 var file_ogcloud_events_v1_player_proto_depIdxs = []int32{
 	9,  // 0: ogcloud.events.v1.PlayerActivity.metadata:type_name -> ogcloud.events.v1.EventMetadata
@@ -803,15 +825,16 @@ var file_ogcloud_events_v1_player_proto_depIdxs = []int32{
 	3,  // 3: ogcloud.events.v1.PlayerActivity.disconnected:type_name -> ogcloud.events.v1.PlayerDisconnected
 	9,  // 4: ogcloud.events.v1.TransferRequested.metadata:type_name -> ogcloud.events.v1.EventMetadata
 	5,  // 5: ogcloud.events.v1.TransferRequested.replaced_login:type_name -> ogcloud.events.v1.ReplacedLogin
-	10, // 6: ogcloud.events.v1.TransferRequested.routing_strategy:type_name -> ogcloud.events.v1.RoutingStrategy
-	9,  // 7: ogcloud.events.v1.LinkCodeIssued.metadata:type_name -> ogcloud.events.v1.EventMetadata
-	9,  // 8: ogcloud.events.v1.ProxyPlayersSnapshot.metadata:type_name -> ogcloud.events.v1.EventMetadata
-	8,  // 9: ogcloud.events.v1.ProxyPlayersSnapshot.players:type_name -> ogcloud.events.v1.SnapshotPlayer
-	10, // [10:10] is the sub-list for method output_type
-	10, // [10:10] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	10, // 6: ogcloud.events.v1.TransferRequested.punishment:type_name -> ogcloud.events.v1.Punishment
+	11, // 7: ogcloud.events.v1.TransferRequested.routing_strategy:type_name -> ogcloud.events.v1.RoutingStrategy
+	9,  // 8: ogcloud.events.v1.LinkCodeIssued.metadata:type_name -> ogcloud.events.v1.EventMetadata
+	9,  // 9: ogcloud.events.v1.ProxyPlayersSnapshot.metadata:type_name -> ogcloud.events.v1.EventMetadata
+	8,  // 10: ogcloud.events.v1.ProxyPlayersSnapshot.players:type_name -> ogcloud.events.v1.SnapshotPlayer
+	11, // [11:11] is the sub-list for method output_type
+	11, // [11:11] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_events_v1_player_proto_init() }
@@ -820,6 +843,7 @@ func file_ogcloud_events_v1_player_proto_init() {
 		return
 	}
 	file_ogcloud_events_v1_common_proto_init()
+	file_ogcloud_events_v1_punishment_proto_init()
 	file_ogcloud_events_v1_player_proto_msgTypes[0].OneofWrappers = []any{
 		(*PlayerActivity_Connected)(nil),
 		(*PlayerActivity_Switched)(nil),
@@ -832,6 +856,7 @@ func file_ogcloud_events_v1_player_proto_init() {
 		(*TransferRequested_ServerId)(nil),
 		(*TransferRequested_GroupId)(nil),
 		(*TransferRequested_KickMessage)(nil),
+		(*TransferRequested_Punishment)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

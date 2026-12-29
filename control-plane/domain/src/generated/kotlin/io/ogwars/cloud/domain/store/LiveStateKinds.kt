@@ -10,7 +10,7 @@ enum class ReadModelKind(
     SERVER_ICON("server-icon"),
     GROUP("group"),
     PERMISSION_GROUP("permission-group"),
-    /** The rank of a player; the one kind that expires, since anybody may join. */
+    /** A player's rank, mute and ban; the one kind that expires, since anybody may join. */
     PLAYER_PROFILE("player-profile"),
     NPCS_BY_GROUP("npcs-by-group"),
     PORTALS_BY_GROUP("portals-by-group"),
@@ -18,6 +18,8 @@ enum class ReadModelKind(
     GROUP_LIST("group-list"),
     /** Every permission group, for the gateway's ListPermissionGroups (D-0132). */
     PERMISSION_GROUP_LIST("permission-group-list"),
+    /** Every punishment template, for the gateway's checks and ListPunishmentTemplates (D-0364). */
+    PUNISHMENT_TEMPLATE_LIST("punishment-template-list"),
     /** A profile's bundle manifest for the gateway's GetPodAssets (D-0080). */
     RUNTIME_BUNDLE("runtime-bundle"),
     /** A group's active template for the gateway's GetPodAssets (D-0081). */

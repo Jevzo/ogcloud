@@ -11,7 +11,7 @@ import {
 import { createCodeUsageGeneratorRegistry } from "fumadocs-openapi/requests/generators";
 import { curl } from "fumadocs-openapi/requests/generators/curl";
 import { createOpenAPIPage } from "fumadocs-openapi/ui";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { anchor, loadContract } from "../api/contract.ts";
 
 /** The files that are a call's whole body or answer, by their type. */
@@ -85,7 +85,7 @@ function CallText() {
           {path}
         </p>
         <p className="my-0! text-fd-muted-foreground">
-          <Access scopes={security[0]?.[0]?.scopes} />
+          <Access ways={security} />
         </p>
         {call.parameters.map((group) => (
           <Part key={group.in} title={parameterTitles[group.in]}>
@@ -120,15 +120,21 @@ function CallText() {
   );
 }
 
-/** Without scopes no token is asked for; with an empty list of them, any will do. */
-function Access({ scopes }: { scopes: string[] | undefined }) {
-  if (!scopes) return "Needs no token";
-  return scopes[0] ? (
+/** Any one of the ways in will do: one without a scope takes every token, and without any way no token is asked for. */
+function Access({ ways }: { ways: { scopes: string[] }[][] }) {
+  if (ways.length === 0) return "Needs no token";
+  const scopes = ways.flatMap(([way]) => way?.scopes ?? []);
+  if (scopes.length === 0) return "Needs a token, whatever it may do";
+  return (
     <>
-      Needs <code>{scopes[0]}</code>
+      Needs{" "}
+      {scopes.map((scope, index) => (
+        <Fragment key={scope}>
+          {index > 0 && (index === scopes.length - 1 ? " or " : ", ")}
+          <code>{scope}</code>
+        </Fragment>
+      ))}
     </>
-  ) : (
-    "Needs a token, whatever it may do"
   );
 }
 

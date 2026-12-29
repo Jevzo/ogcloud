@@ -3,7 +3,7 @@ title: Colours in texts
 description: The tags for colours, gradients and styles in every text OgCloud shows in game.
 ---
 
-Ranks, the server list, the tablist, kick messages and NPC titles all use the same tags. If you know MiniMessage, you know most of
+Ranks, the server list, the tablist, what punished players read and NPC titles all use the same tags. If you know MiniMessage, you know most of
 them.
 
 ```text
@@ -42,6 +42,7 @@ colours in through their name.
 | A rank's name format | `{name}`, which it must have |
 | Header and footer of the tablist | `{server}` `{group}` `{proxy}` `{onlinePlayers}` `{maxPlayers}` `{ping}` `{permissionGroup}` |
 | Titles of NPCs from the dashboard | `{players}` `{servers}`, counted live in the group the NPC sends to |
+| What [punished players](/dashboard/punishments/#what-players-read) read | `{name}` `{reason}` `{id}` `{moderator}`, and but for kicks `{until}` `{left}` |
 | Everything else | None |
 
 Capitals matter here. Any other `{` is just a brace.

@@ -14,11 +14,16 @@ import io.ogwars.cloud.domain.job.Job
 import io.ogwars.cloud.domain.job.JobState
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.privacy.Pseudonymizer
+import io.ogwars.cloud.domain.punishment.Moderator
+import io.ogwars.cloud.domain.punishment.PunishmentFilter
+import io.ogwars.cloud.domain.punishment.PunishmentKind
+import io.ogwars.cloud.domain.punishment.Sentence
 import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.JobStore
 import io.ogwars.cloud.domain.store.PlayerStore
+import io.ogwars.cloud.domain.store.PunishmentStore
 import io.ogwars.cloud.domain.store.ReadModelKind
 import io.ogwars.cloud.domain.store.ReadModelStore
 import io.ogwars.cloud.domain.store.SessionStore
@@ -41,6 +46,7 @@ import org.springframework.security.web.webauthn.management.PublicKeyCredentialU
 import org.springframework.security.web.webauthn.management.UserCredentialRepository
 import org.springframework.session.FindByIndexNameSessionRepository
 import org.springframework.session.Session
+import java.time.Instant
 import java.util.UUID
 
 /** Export and erasure leave nothing that names the person (D-0049, D-0107). */
@@ -51,6 +57,7 @@ class PrivacyTest(
     @Autowired passwords: PasswordEncoder,
     @Autowired private val players: PlayerStore,
     @Autowired private val sessions: SessionStore,
+    @Autowired private val punishments: PunishmentStore,
     @Autowired private val readModels: ReadModelStore,
     @Autowired private val audit: AuditLogStore,
     @Autowired private val jobs: JobStore,
@@ -81,12 +88,14 @@ class PrivacyTest(
         audit.append(
             AuditEntry(UUID.randomUUID(), T0, Actor.system("test"), "POST /x", "commands", "all", command),
         )
+        punishments.kick(uuid, "Rude")
         readModels.put(ReadModelKind.PLAYER_PROFILE, uuid.toString(), byteArrayOf(1))
 
         val export = oauth.json(oauth.call("GET", "$PLAYERS/$uuid", owner))
         (export["player"] as Map<*, *>)["name"] shouldBe name
         export["linkedUserId"] shouldBe linked.id.toString()
         (export["auditEntries"] as List<*>).size shouldBe 2
+        (export["punishments"] as List<*>).map { (it as Map<*, *>)["reason"] } shouldBe listOf("Rude")
 
         oauth.call("POST", "$PLAYERS/$uuid/erasure", owner).statusCode() shouldBe NO_CONTENT
 
@@ -101,6 +110,41 @@ class PrivacyTest(
         readModels.put(ReadModelKind.PLAYER_PROFILE, uuid.toString(), byteArrayOf(1))
         oauth.call("POST", "$PLAYERS/$uuid/erasure", owner).statusCode() shouldBe NOT_FOUND
         readModels.get(ReadModelKind.PLAYER_PROFILE, uuid.toString()) shouldBe null
+    }
+
+    @Test
+    fun `a ban that still runs outlives its player's erasure, but neither their name nor what is over does`() {
+        val (banned, moderator) = List(2) { UUID.randomUUID() }
+        for (uuid in listOf(banned, moderator)) {
+            players.recordSeen(uuid, "p${uuid.toString().take(SUFFIX)}", T0, PlayerRank(uuid, DEFAULT_GROUP, null))
+        }
+        val by = Moderator(Actor(ActorType.PLAYER, moderator.toString()), "p${moderator.toString().take(SUFFIX)}")
+        punishments.kick(banned, "Rude")
+        val ban =
+            punishments.add(UUID.randomUUID(), banned, by, T0, null) { Sentence(PunishmentKind.BAN, "Cheats", null) }
+
+        val given = oauth.json(oauth.call("GET", "$PLAYERS/$moderator", owner))["punishmentsGiven"] as List<*>
+        given.map { (it as Map<*, *>)["id"] } shouldContain ban.id.toString()
+
+        for (uuid in listOf(banned, moderator)) {
+            oauth.call("POST", "$PLAYERS/$uuid/erasure", owner).statusCode() shouldBe NO_CONTENT
+        }
+
+        val left = punishments.list(PunishmentFilter(banned), Instant.now(), before = null, limit = 10).single()
+        left.id shouldBe ban.id
+        left.playerName shouldBe null
+        left.issuedBy shouldBe
+            Moderator(Actor(ActorType.PLAYER, pseudonymizer.pseudonym(moderator.toString())), null)
+        traces(moderator) shouldBe 0
+
+        val export = oauth.json(oauth.call("GET", "$PLAYERS/$banned", owner))
+        export["player"] shouldBe null
+        (export["punishments"] as List<*>).map { (it as Map<*, *>)["id"] } shouldBe listOf(ban.id.toString())
+        val lift = "/api/v1/players/$banned/punishments/lift"
+        oauth.call("POST", lift, owner, mapOf("kind" to "BAN")).statusCode() shouldBe NO_CONTENT
+        punishments.running(banned, Instant.now()).shouldBeEmpty()
+        audit.about(pseudonymizer.pseudonym(banned.toString())).map { it.action } shouldContain
+            "POST /api/v1/players/{uuid}/punishments/lift"
     }
 
     @Test
@@ -183,6 +227,13 @@ class PrivacyTest(
                 .single()
         }
 
+    private fun PunishmentStore.kick(
+        uuid: UUID,
+        reason: String,
+    ) = add(UUID.randomUUID(), uuid, Moderator(Actor.system("test"), null), T0, null) {
+        Sentence(PunishmentKind.KICK, reason, null)
+    }
+
     private fun job(actor: Actor) =
         Job(
             id = UUID.randomUUID(),
@@ -218,6 +269,7 @@ class PrivacyTest(
                 "audit_log",
                 "jobs",
                 "template_versions",
+                "punishments",
             )
     }
 }

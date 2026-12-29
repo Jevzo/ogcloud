@@ -5,6 +5,8 @@ import io.ogwars.cloud.contracts.node.v1.FindPlayerResponse
 import io.ogwars.cloud.contracts.node.v1.GatewayServiceGrpc.GatewayServiceFutureStub
 import io.ogwars.cloud.contracts.node.v1.GetPermissionGroupRequest
 import io.ogwars.cloud.contracts.node.v1.GetPlayerProfileRequest
+import io.ogwars.cloud.contracts.node.v1.GetPunishmentsRequest
+import io.ogwars.cloud.contracts.node.v1.GetPunishmentsResponse
 import io.ogwars.cloud.contracts.node.v1.GetServerRequest
 import io.ogwars.cloud.contracts.node.v1.GroupInfo
 import io.ogwars.cloud.contracts.node.v1.ListGroupsRequest
@@ -12,12 +14,14 @@ import io.ogwars.cloud.contracts.node.v1.ListNpcsRequest
 import io.ogwars.cloud.contracts.node.v1.ListPermissionGroupsRequest
 import io.ogwars.cloud.contracts.node.v1.ListPlayersRequest
 import io.ogwars.cloud.contracts.node.v1.ListPortalsRequest
+import io.ogwars.cloud.contracts.node.v1.ListPunishmentTemplatesRequest
 import io.ogwars.cloud.contracts.node.v1.ListServersRequest
 import io.ogwars.cloud.contracts.node.v1.Npc
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerLocation
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.contracts.node.v1.Portal
+import io.ogwars.cloud.contracts.node.v1.PunishmentTemplate
 import io.ogwars.cloud.contracts.node.v1.ResolveLoginRequest
 import io.ogwars.cloud.contracts.node.v1.ResolveLoginResponse
 import io.ogwars.cloud.contracts.node.v1.ServerInfo
@@ -57,6 +61,12 @@ interface NodeQueries {
     fun npcs(groupId: String): CompletableFuture<List<Npc>>
 
     fun portals(groupId: String): CompletableFuture<List<Portal>>
+
+    /** Proxies only, as the next one: what moderators may punish with. */
+    fun punishmentTemplates(): CompletableFuture<List<PunishmentTemplate>>
+
+    /** A player's newest punishments; null when nobody of that name was ever here. */
+    fun punishments(playerName: String): CompletableFuture<GetPunishmentsResponse?>
 
     /** Proxies only: whether a joining player may log in, with their rank. */
     fun resolveLogin(request: ResolveLoginRequest): CompletableFuture<ResolveLoginResponse>
@@ -115,6 +125,14 @@ class GrpcNodeQueries(
 
     override fun portals(groupId: String) =
         call { listPortals(ListPortalsRequest.newBuilder().setGroupId(groupId).build()) }.thenApply { it.portalsList }
+
+    override fun punishmentTemplates() =
+        call {
+            listPunishmentTemplates(ListPunishmentTemplatesRequest.getDefaultInstance())
+        }.thenApply { it.templatesList }
+
+    override fun punishments(playerName: String) =
+        callOrNull { getPunishments(GetPunishmentsRequest.newBuilder().setPlayerName(playerName).build()) }
 
     override fun resolveLogin(request: ResolveLoginRequest) = call { resolveLogin(request) }
 

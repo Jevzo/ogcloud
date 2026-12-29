@@ -220,10 +220,22 @@ internal class VelocityListeners(
             }
     }
 
-    /** `/ogcloud npc` and its like belong to the backend's plugin, so the proxy passes them on (v1 bug 4). */
+    /**
+     * `/ogcloud npc` and its like belong to the backend's plugin, so the proxy passes them on (v1 bug 4). A muted player's
+     * commands for talking are refused by whoever runs them, here only the proxy's own (D-0364).
+     */
     @Subscribe
     fun onCommand(event: CommandExecuteEvent) {
-        if (isBackendCommand(event.command)) event.result = CommandExecuteEvent.CommandResult.forwardToServer()
+        if (isBackendCommand(event.command)) {
+            event.result = CommandExecuteEvent.CommandResult.forwardToServer()
+            return
+        }
+        val player = event.commandSource as? Player ?: return
+        val name = event.command.trimStart().substringBefore(' ')
+        if (!proxy.commandManager.hasCommand(name, player)) return
+        val refusal = runtime.mutes.refusal(player.uniqueId, event.command) ?: return
+        event.result = CommandExecuteEvent.CommandResult.denied()
+        player.sendMessage(refusal.toComponent())
     }
 
     private fun text(message: Message) = runtime.messages.text(message).toComponent()

@@ -23,8 +23,8 @@ import org.springframework.stereotype.Component
 import java.util.UUID
 
 /**
- * `ogcloud.admin.change`: maintenance and rank changes of in-game admins, applied like dashboard edits and audited
- * as the player with the dashboard's action names (D-0132).
+ * `ogcloud.admin.change`: maintenance, ranks and punishments by in-game admins, applied like dashboard edits and
+ * audited as the player with the dashboard's action names (D-0132, D-0364).
  */
 @Component
 class InGameAdminChanges(
@@ -33,6 +33,7 @@ class InGameAdminChanges(
     private val groups: GroupManagement,
     private val network: NetworkManagement,
     private val ranks: PermissionGroups,
+    private val punishments: InGamePunishments,
     private val trail: AuditTrail,
 ) : ListenerContainers() {
     override val containers =
@@ -70,6 +71,14 @@ class InGameAdminChanges(
                     val duration = if (rank.hasDuration()) rank.duration.toJavaDuration() else null
                     val set = ranks.setRank(actor, player, rank.permissionGroupId, duration)
                     trail.record(change.metadata, "PUT $RANK_PATH", "players", player.toString(), set.auditDetails())
+                }
+
+                ChangeCase.PUNISH -> {
+                    punishments.punish(change.metadata, change.punish)
+                }
+
+                ChangeCase.LIFT -> {
+                    punishments.lift(change.metadata, change.lift)
                 }
 
                 ChangeCase.CHANGE_NOT_SET, null -> {

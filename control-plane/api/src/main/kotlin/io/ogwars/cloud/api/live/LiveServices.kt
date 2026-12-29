@@ -11,6 +11,7 @@ import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.group.GroupType
+import io.ogwars.cloud.domain.network.RoutingStrategy
 import io.ogwars.cloud.domain.player.Player
 import io.ogwars.cloud.domain.server.Server
 import io.ogwars.cloud.domain.server.ServerState
@@ -162,43 +163,50 @@ class Transfers(
         actor: Actor,
         uuid: UUID,
         request: TransferRequest,
-    ) = commands.transferPlayer(actor, players.session(uuid).playerUuid, destination(request))
+    ) {
+        require(
+            listOfNotNull(request.serverId, request.groupId).size == 1,
+        ) { "Give exactly one of serverId and groupId" }
+        val destination = place(request.serverId, request.groupId, request.routingStrategy)
+        commands.transferPlayer(actor, players.session(uuid).playerUuid, destination)
+    }
 
     fun everyoneOn(
         actor: Actor,
         serverId: UUID,
-        request: TransferRequest,
-    ) = commands.transferAll(actor, servers.get(serverId).id, destination(request))
+        request: TransferAllRequest,
+    ) {
+        require(listOfNotNull(request.serverId, request.groupId, request.kickMessage).size == 1) {
+            "Give exactly one of serverId, groupId and kickMessage"
+        }
+        val destination =
+            request.kickMessage?.let(::kick) ?: place(request.serverId, request.groupId, request.routingStrategy)
+        commands.transferAll(actor, servers.get(serverId).id, destination)
+    }
+
+    private fun place(
+        serverId: UUID?,
+        groupId: String?,
+        strategy: RoutingStrategy?,
+    ): TransferDestination {
+        if (groupId == null) {
+            require(strategy == null) { "routingStrategy picks a server of a groupId" }
+            val server = servers.get(requireNotNull(serverId))
+            group(server.groupId)?.requireBackend()
+            return TransferDestination.Server(server.id)
+        }
+        val id = GroupId(groupId)
+        val group = group(id) ?: throw NoSuchElementException("Group $id does not exist")
+        group.requireBackend()
+        return TransferDestination.Group(id, strategy)
+    }
 
     private fun group(id: GroupId) = groups.find(id)?.value
 
-    private fun destination(request: TransferRequest): TransferDestination {
-        val given = listOfNotNull(request.serverId, request.groupId, request.kickMessage)
-        require(given.size == 1) { "Give exactly one of serverId, groupId and kickMessage" }
-        require(
-            request.routingStrategy == null || request.groupId != null,
-        ) { "routingStrategy picks a server of a groupId" }
-        return when {
-            request.serverId != null -> {
-                val server = servers.get(request.serverId)
-                group(server.groupId)?.requireBackend()
-                TransferDestination.Server(server.id)
-            }
-
-            request.groupId != null -> {
-                val id = GroupId(request.groupId)
-                val group = group(id) ?: throw NoSuchElementException("Group $id does not exist")
-                group.requireBackend()
-                TransferDestination.Group(id, request.routingStrategy)
-            }
-
-            else -> {
-                val message = request.kickMessage.orEmpty()
-                // An empty kick message is the network's shutdown text on the proxies, never an admin's kick.
-                require(message.isNotBlank()) { "kickMessage must not be blank" }
-                requireTexts(FieldText("kickMessage", TextField.KICK_MESSAGE, message))
-                TransferDestination.Kick(message)
-            }
-        }
+    private fun kick(message: String): TransferDestination {
+        // An empty kick message is the network's shutdown text on the proxies, never an admin's kick.
+        require(message.isNotBlank()) { "kickMessage must not be blank" }
+        requireTexts(FieldText("kickMessage", TextField.KICK_MESSAGE, message))
+        return TransferDestination.Kick(message)
     }
 }

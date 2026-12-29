@@ -1,0 +1,89 @@
+package io.ogwars.cloud.api.punishments
+
+import io.ogwars.cloud.api.auth.clients.OAuthClientManagement
+import io.ogwars.cloud.api.web.callerPermissions
+import io.ogwars.cloud.contracts.PermissionNodes
+import io.ogwars.cloud.domain.audit.Actor
+import io.ogwars.cloud.domain.audit.ActorType
+import io.ogwars.cloud.domain.permission.PermissionGroup
+import io.ogwars.cloud.domain.player.Player
+import io.ogwars.cloud.domain.punishment.Moderator
+import io.ogwars.cloud.domain.punishment.PunishmentKind
+import io.ogwars.cloud.domain.store.PermissionGroupStore
+import io.ogwars.cloud.domain.store.PlayerStore
+import io.ogwars.cloud.domain.store.WebUserStore
+import io.ogwars.cloud.domain.user.ApiPermission
+import org.springframework.stereotype.Component
+import java.time.Clock
+import java.util.UUID
+
+/** What a moderator may do, by a permission of the dashboard or one of the game (D-0364). */
+enum class PunishmentRight(
+    val permission: ApiPermission,
+    val node: String,
+) {
+    MUTE(ApiPermission.PUNISHMENTS_MUTE, PermissionNodes.MOD_MUTE),
+    KICK(ApiPermission.PUNISHMENTS_KICK, PermissionNodes.MOD_KICK),
+    BAN(ApiPermission.PUNISHMENTS_BAN, PermissionNodes.MOD_BAN),
+
+    /** A reason and a length of one's own. */
+    CUSTOM(ApiPermission.PUNISHMENTS_CUSTOM, PermissionNodes.MOD_CUSTOM),
+    LIFT(ApiPermission.PUNISHMENTS_LIFT, PermissionNodes.MOD_LIFT),
+
+    /** Also those who are protected from it. */
+    OVERRIDE(ApiPermission.PUNISHMENTS_OVERRIDE, PermissionNodes.MOD_OVERRIDE),
+}
+
+val PunishmentKind.right: PunishmentRight
+    get() =
+        when (this) {
+            PunishmentKind.MUTE -> PunishmentRight.MUTE
+            PunishmentKind.KICK -> PunishmentRight.KICK
+            PunishmentKind.BAN -> PunishmentRight.BAN
+        }
+
+data class ActingModerator(
+    val who: Moderator,
+    val rights: Set<PunishmentRight>,
+)
+
+/** Who punishes, under the name others know them by, and what they may. */
+@Component
+class ActingModerators(
+    private val users: WebUserStore,
+    private val clients: OAuthClientManagement,
+    private val players: PlayerStore,
+    private val groups: PermissionGroupStore,
+    private val clock: Clock,
+) {
+    /** Somebody at the dashboard, or a script, with the rights of their access token. */
+    fun caller(actor: Actor): ActingModerator {
+        val granted = callerPermissions()
+        val rights = PunishmentRight.entries.filter { it.permission.scope in granted }
+        return ActingModerator(Moderator(actor, nameOf(actor)), rights.toSet())
+    }
+
+    /** A player with the rights of their rank. */
+    fun inGame(actor: Actor): ActingModerator {
+        val player = players.find(UUID.fromString(actor.id))
+        val rank = player?.let(::rankOf)
+        val rights = PunishmentRight.entries.filter { rank?.grants(it.node) == true }
+        return ActingModerator(Moderator(actor, player?.name), rights.toSet())
+    }
+
+    /** Whom only holders of [PunishmentRight.OVERRIDE] may punish. */
+    fun isProtected(player: Player): Boolean = rankOf(player).grants(PermissionNodes.MOD_PROTECTED)
+
+    /** As a login resolves it: a rank that ended no longer counts, even before the controller took it away. */
+    private fun rankOf(player: Player): PermissionGroup {
+        val held = player.rank.takeUnless { it.isExpired(clock.instant()) }?.let { groups.find(it.groupId) }
+        return (held ?: groups.findDefault()).value
+    }
+
+    private fun nameOf(actor: Actor): String? =
+        when (actor.type) {
+            ActorType.USER -> users.find(UUID.fromString(actor.id))?.value?.username
+            ActorType.CLIENT -> clients.get(actor.id).name
+            ActorType.PLAYER, ActorType.SYSTEM -> null
+        }
+}

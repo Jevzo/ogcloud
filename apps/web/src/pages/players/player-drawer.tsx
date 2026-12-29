@@ -47,15 +47,15 @@ export function PlayerDrawer({
       }
       actions={
         <>
+          {actions.can.kick && player.online ? (
+            <Button icon={LogOut} onClick={() => run("kick")}>
+              {t("players.actions.kick")}
+            </Button>
+          ) : null}
           {actions.can.move && player.online ? (
-            <>
-              <Button icon={LogOut} onClick={() => run("kick")}>
-                {t("players.actions.kick")}
-              </Button>
-              <Button icon={ArrowRightLeft} onClick={() => run("transfer")}>
-                {t("players.actions.transfer")}
-              </Button>
-            </>
+            <Button icon={ArrowRightLeft} onClick={() => run("transfer")}>
+              {t("players.actions.transfer")}
+            </Button>
           ) : null}
           {actions.can.rank ? (
             <Button icon={Crown} onClick={() => run("rank")}>

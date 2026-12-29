@@ -12,6 +12,11 @@ Read from your release upwards. What is new in each release is in the
   on a game server no longer run. Give those another name.
 - [Portals](/dashboard/portals/) can take players to another group. Portals in your worlds stay as they are. Roles of your own and
   OAuth clients see and change them only once you give them the two permissions.
+- OgCloud can [mute, kick and ban](/dashboard/punishments/). If a plugin of yours does it already, both work side by side, and neither
+  knows of the other's bans.
+- Kicking one player is a punishment now. Roles of your own and OAuth clients that kicked players with `players:write` need
+  `punishments:kick` and `punishments:custom` for it. Scripts use `POST /api/v1/players/{uuid}/punishments`, since moving a player
+  takes no `kickMessage` any more. Moderators got the new permissions by themselves.
 
 ## From 2.0.0-alpha.14 or older
 

@@ -1,6 +1,7 @@
-import type {
-  NetworkSettingsFields,
-  NetworkSettingsView,
+import {
+  type NetworkSettingsFields,
+  NetworkSettingsFieldsDateFormat,
+  type NetworkSettingsView,
 } from "@ogcloud/api-client";
 import {
   getNetworkGetQueryKey,
@@ -393,6 +394,31 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
             </form.AppField>
           </div>
         </Card>
+        <Card id="network-dates" title={t("network.form.dates")}>
+          <div className="grid grid-cols-2 gap-4">
+            <form.AppField name="settings.timeZone">
+              {(field) => (
+                <field.ComboboxField
+                  label={t("network.form.timeZone")}
+                  hint={t("network.form.timeZoneHint")}
+                  placeholder={t("network.form.timeZonePick")}
+                  options={TIME_ZONES}
+                />
+              )}
+            </form.AppField>
+            <form.AppField name="settings.dateFormat">
+              {(field) => (
+                <field.SelectField
+                  label={t("network.form.dateFormat")}
+                  options={DATE_FORMATS.map((format) => ({
+                    value: format,
+                    label: t(`network.dateFormats.${format}`),
+                  }))}
+                />
+              )}
+            </form.AppField>
+          </div>
+        </Card>
         <RuntimeCard anchor="network-runtimes" />
       </EditorForm>
       <ConfirmDialog
@@ -437,12 +463,19 @@ function NetworkEditor({ view }: { view: NetworkSettingsView }) {
   );
 }
 
+const DATE_FORMATS = Object.values(NetworkSettingsFieldsDateFormat);
+// The browser's list leaves out UTC, which a new network has.
+const TIME_ZONES = [
+  ...new Set(["UTC", ...Intl.supportedValuesOf("timeZone")]),
+].map((zone) => ({ value: zone, label: zone.replaceAll("_", " ") }));
+
 // The form's sections in page order; the one being read picks what the preview shows.
 const SECTION_IDS = [
   "network-server-list",
   "network-maintenance",
   "network-tablist",
   "network-players",
+  "network-dates",
   "network-runtimes",
 ];
 // The sections whose texts the preview shows.

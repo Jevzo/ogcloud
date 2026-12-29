@@ -15,6 +15,7 @@ const (
 	deliveryCommand      deliveryKind = "command"
 	deliveryLinkCode     deliveryKind = "link_code"
 	deliveryPushTemplate deliveryKind = "push_template"
+	deliveryAdminOutcome deliveryKind = "admin_outcome"
 )
 
 type pendingDelivery struct {

@@ -124,6 +124,72 @@ export const RoleDeleteResponse = zod.void()
 
 
 /**
+ * To end it at once, lift it.
+ * @summary Shorten a punishment
+ */
+export const PunishmentShortenParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const PunishmentShortenBody = zod.object({
+  "endsAt": zod.iso.datetime({"offset":true})
+})
+
+export const PunishmentShortenResponse = zod.unknown()
+
+
+/**
+ * @summary Get a punishment template
+ */
+export const PunishmentTemplateGetParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const PunishmentTemplateGetResponse = zod.unknown()
+
+
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change a punishment template
+ */
+export const PunishmentTemplateUpdateParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const punishmentTemplateUpdateBodySettingsNameMin = 1;
+export const punishmentTemplateUpdateBodySettingsNameMax = 200;
+
+export const punishmentTemplateUpdateBodySettingsStepsItemDurationSecondsMin = 1;
+
+
+
+export const PunishmentTemplateUpdateBody = zod.object({
+  "settings": zod.object({
+  "name": zod.string().min(punishmentTemplateUpdateBodySettingsNameMin).max(punishmentTemplateUpdateBodySettingsNameMax),
+  "kind": zod.enum(['MUTE', 'KICK', 'BAN']),
+  "message": zod.string().nullish().describe('An in-game text of its own; `null` shows the one of its kind'),
+  "steps": zod.array(zod.object({
+  "durationSeconds": zod.int().min(punishmentTemplateUpdateBodySettingsStepsItemDurationSecondsMin).nullish().describe('`null` for one that never ends')
+})).describe('How long it lasts the first time, the second and so on; the last one repeats. Empty for a kick')
+}),
+  "version": zod.int()
+})
+
+export const PunishmentTemplateUpdateResponse = zod.unknown()
+
+
+/**
+ * What it was used for stays, with the text of its kind.
+ * @summary Delete a punishment template
+ */
+export const PunishmentTemplateDeleteParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const PunishmentTemplateDeleteResponse = zod.void()
+
+
+/**
  * @summary Get a portal
  */
 export const PortalGetParams = zod.object({
@@ -350,7 +416,9 @@ export const NetworkUpdateBody = zod.object({
   "tablistHeader": zod.string(),
   "tablistFooter": zod.string(),
   "maintenanceKickMessage": zod.string(),
-  "serverIcon": zod.string().nullish().describe('A 64 x 64 PNG in base64, at most 17 KiB; null shows Minecraft\'s default icon')
+  "serverIcon": zod.string().nullish().describe('A 64 x 64 PNG in base64, at most 17 KiB; null shows Minecraft\'s default icon'),
+  "timeZone": zod.string().describe('The zone of dates that players read, by its IANA name'),
+  "dateFormat": zod.enum(['YEAR_MONTH_DAY', 'DAY_MONTH_YEAR_DOTS', 'DAY_MONTH_YEAR_SLASHES', 'MONTH_DAY_YEAR']).describe('How dates look that players read')
 }),
   "version": zod.int()
 })
@@ -366,6 +434,33 @@ export const NetworkSetMaintenanceBody = zod.object({
 })
 
 export const NetworkSetMaintenanceResponse = zod.unknown()
+
+
+/**
+ * @summary Get the moderation settings
+ */
+export const ModerationSettingGetResponse = zod.unknown()
+
+
+/**
+ * It replaces all settings: one that is left out counts as `null`.
+ * @summary Change the moderation settings
+ */
+export const moderationSettingUpdateBodySettingsMutedCommandsItemRegExp = new RegExp('^[a-z0-9_.:-]{1,64}$');
+
+
+export const ModerationSettingUpdateBody = zod.object({
+  "settings": zod.object({
+  "muteMessage": zod.string().describe('What a muted player reads whenever they try to write'),
+  "kickMessage": zod.string(),
+  "banMessage": zod.string().describe('What a banned player reads when they join'),
+  "permanentText": zod.string().describe('Stands for the end of a punishment that never ends'),
+  "mutedCommands": zod.array(zod.string().regex(moderationSettingUpdateBodySettingsMutedCommandsItemRegExp)).describe('Commands a muted player cannot use, without their slash, beside those every server has for talking')
+}),
+  "version": zod.int()
+})
+
+export const ModerationSettingUpdateResponse = zod.unknown()
 
 
 /**
@@ -573,7 +668,7 @@ export const UserCreateResponse = zod.void()
  */
 export const TextPreviewBody = zod.object({
   "text": zod.string(),
-  "field": zod.enum(['CHAT_PREFIX', 'CHAT_SUFFIX', 'TAB_PREFIX', 'NAME_FORMAT', 'MOTD', 'MAINTENANCE_MOTD', 'MAINTENANCE_VERSION_NAME', 'TABLIST_HEADER', 'TABLIST_FOOTER', 'MAINTENANCE_KICK_MESSAGE', 'KICK_MESSAGE', 'NPC_TITLE', 'NPC_SUBTITLE']),
+  "field": zod.enum(['CHAT_PREFIX', 'CHAT_SUFFIX', 'TAB_PREFIX', 'NAME_FORMAT', 'MOTD', 'MAINTENANCE_MOTD', 'MAINTENANCE_VERSION_NAME', 'TABLIST_HEADER', 'TABLIST_FOOTER', 'MAINTENANCE_KICK_MESSAGE', 'KICK_MESSAGE', 'MUTE_MESSAGE', 'PUNISHMENT_KICK_MESSAGE', 'BAN_MESSAGE', 'PERMANENT_TEXT', 'NPC_TITLE', 'NPC_SUBTITLE']),
   "values": zod.record(zod.string(), zod.string()).nullish()
 })
 
@@ -724,6 +819,36 @@ export const RoleCreateResponse = zod.void()
 
 
 /**
+ * @summary List the punishment templates
+ */
+export const PunishmentTemplateListResponse = zod.unknown()
+
+
+/**
+ * @summary Create a punishment template
+ */
+export const punishmentTemplateCreateBodySettingsNameMin = 1;
+export const punishmentTemplateCreateBodySettingsNameMax = 200;
+
+export const punishmentTemplateCreateBodySettingsStepsItemDurationSecondsMin = 1;
+
+
+
+export const PunishmentTemplateCreateBody = zod.object({
+  "settings": zod.object({
+  "name": zod.string().min(punishmentTemplateCreateBodySettingsNameMin).max(punishmentTemplateCreateBodySettingsNameMax),
+  "kind": zod.enum(['MUTE', 'KICK', 'BAN']),
+  "message": zod.string().nullish().describe('An in-game text of its own; `null` shows the one of its kind'),
+  "steps": zod.array(zod.object({
+  "durationSeconds": zod.int().min(punishmentTemplateCreateBodySettingsStepsItemDurationSecondsMin).nullish().describe('`null` for one that never ends')
+})).describe('How long it lasts the first time, the second and so on; the last one repeats. Empty for a kick')
+})
+})
+
+export const PunishmentTemplateCreateResponse = zod.void()
+
+
+/**
  * Only owners can do this to an owner.
  * @summary Erase a user
  */
@@ -746,7 +871,7 @@ export const PrivacyErasePlayerResponse = zod.void()
 
 
 /**
- * @summary Move or kick a player
+ * @summary Move a player
  */
 export const PlayerTransferParams = zod.object({
   "uuid": zod.uuid()
@@ -755,11 +880,51 @@ export const PlayerTransferParams = zod.object({
 export const PlayerTransferBody = zod.object({
   "serverId": zod.uuid().nullish(),
   "groupId": zod.string().nullish(),
-  "routingStrategy": zod.union([zod.literal('LEAST_FILLED'),zod.literal('MOST_FILLED'),zod.literal('BALANCED'),zod.literal('ROUND_ROBIN'),zod.literal(null)]).nullish().describe('How a server of the group is picked; the network\'s own way when it is left out'),
-  "kickMessage": zod.string().nullish().describe('Disconnects them with this in-game text instead of moving them')
-}).describe('Exactly one of `serverId`, `groupId` and `kickMessage`.')
+  "routingStrategy": zod.union([zod.literal('LEAST_FILLED'),zod.literal('MOST_FILLED'),zod.literal('BALANCED'),zod.literal('ROUND_ROBIN'),zod.literal(null)]).nullish().describe('How a server of the group is picked; the network\'s own way when it is left out')
+}).describe('Exactly one of `serverId` and `groupId`.')
 
 export const PlayerTransferResponse = zod.void()
+
+
+/**
+ * It needs the permission for its kind. A reason of your own needs `punishments:custom` too, and a player whose rank protects them `punishments:override`. Only somebody online can be kicked.
+ * @summary Mute, kick or ban a player
+ */
+export const PunishmentCreateParams = zod.object({
+  "uuid": zod.uuid()
+})
+
+export const punishmentCreateBodyCustomOneReasonMin = 1;
+export const punishmentCreateBodyCustomOneReasonMax = 200;
+
+export const punishmentCreateBodyCustomOneDurationSecondsMin = 1;
+
+
+
+export const PunishmentCreateBody = zod.object({
+  "templateId": zod.uuid().nullish().describe('It knows the reason, and the length from how often the player had it before'),
+  "custom": zod.union([zod.object({
+  "kind": zod.enum(['MUTE', 'KICK', 'BAN']),
+  "reason": zod.string().min(punishmentCreateBodyCustomOneReasonMin).max(punishmentCreateBodyCustomOneReasonMax).describe('What the player reads'),
+  "durationSeconds": zod.int().min(punishmentCreateBodyCustomOneDurationSecondsMin).nullish().describe('`null` or left out for one that never ends, and for a kick')
+}),zod.null()]).optional()
+}).describe('Exactly one of `templateId` and `custom`.')
+
+export const PunishmentCreateResponse = zod.void()
+
+
+/**
+ * @summary End a player's mutes or bans
+ */
+export const PunishmentLiftParams = zod.object({
+  "uuid": zod.uuid()
+})
+
+export const PunishmentLiftBody = zod.object({
+  "kind": zod.enum(['MUTE', 'BAN']).describe('Every running one of this kind ends')
+})
+
+export const PunishmentLiftResponse = zod.void()
 
 
 /**
@@ -1220,6 +1385,31 @@ export const RuntimeListResponse = zod.unknown()
  * @summary List every permission a role can have
  */
 export const RolePermissionsResponse = zod.unknown()
+
+
+/**
+ * The newest first.
+ * @summary List the punishments
+ */
+export const PunishmentListQueryParams = zod.object({
+  "playerUuid": zod.uuid().optional(),
+  "kind": zod.enum(['MUTE', 'KICK', 'BAN']).optional(),
+  "running": zod.boolean().optional().describe('`true` for those that still run, `false` for those that are over'),
+  "cursor": zod.string().optional(),
+  "limit": zod.int().optional()
+})
+
+export const PunishmentListResponse = zod.unknown()
+
+
+/**
+ * @summary Get a punishment
+ */
+export const PunishmentGetParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const PunishmentGetResponse = zod.unknown()
 
 
 /**

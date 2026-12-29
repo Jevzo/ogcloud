@@ -55,7 +55,7 @@ class PermissionCatalogTest(
         handler: HandlerMethod,
     ): List<Endpoint> {
         val access =
-            handler.getMethodAnnotation(Requires::class.java)?.permission?.scope
+            handler.getMethodAnnotation(Requires::class.java)?.scopes()?.joinToString(" or ")
                 ?: when {
                     handler.hasMethodAnnotation(AnyCaller::class.java) -> "any-caller"
                     handler.hasMethodAnnotation(Anonymous::class.java) -> "anonymous"

@@ -1,0 +1,89 @@
+---
+title: Mute, kick and ban
+description: Punish players by templates that grow with every time, or for a reason and a length of your own.
+---
+
+A punishment counts on the whole network, and for the Minecraft account: a new name does not end it.
+
+| | What it does |
+| --- | --- |
+| **Mute** | The player cannot write: no chat, no private messages, no `/me`, no signs, books or names from an anvil. They read why and until when whenever they try |
+| **Kick** | They are disconnected and read why. They can join again at once |
+| **Ban** | They are disconnected, and read why and until when each time they try to join |
+
+## Punish somebody in game
+
+```text
+/ogcloud punish TestoThorsten
+```
+
+lists what you may choose: click a line, or type the rest of it. A template already knows the reason and the length:
+
+```text
+/ogcloud punish TestoThorsten Spam
+```
+
+For a reason and a length of your own, name the kind as well:
+
+```text
+/ogcloud punish TestoThorsten ban 30d Sold his account
+/ogcloud punish TestoThorsten kick Please read the rules
+```
+
+Lengths are written [as for ranks](/dashboard/commands/#players-and-ranks), and `-1` never ends. Mutes and bans work while the player
+is offline too. `/ogcloud lift TestoThorsten mute` ends one early, and `/ogcloud history TestoThorsten` shows the last ones.
+
+In the dashboard, **Players › the player › Kick** asks for the reason.
+
+## Templates
+
+With a template the same offence costs everybody the same, and more each time. OgCloud counts how often the player was punished by it
+and takes the next length; the last one repeats. Punishments somebody lifted do not count, and while
+one still runs, the same template cannot be used on that player again.
+
+A new network starts with these:
+
+| Template | Kind | First | Then | After that |
+| --- | --- | --- | --- | --- |
+| Spam | Mute | 1 hour | 1 day | 7 days |
+| Insults | Mute | 1 day | 7 days | 30 days |
+| Advertising | Mute | 7 days | 30 days | for ever |
+| Griefing | Ban | 3 days | 14 days | for ever |
+| Cheating | Ban | 30 days | for ever | for ever |
+
+You change them and the texts players read through the [web API](/api/moderation/) for now.
+
+## Chat plugins
+
+A muted player cannot use Minecraft's own commands for talking, nor `/r`, `/reply`, `/whisper`, `/pm`, `/dm` and `/mail`. If your
+plugins have others, add each of their names to `mutedCommands` in the [settings](/api/moderation/).
+
+Your game servers hold the messages back, so plugins there hear nothing of them. One on a proxy that passes chat on, to Discord for
+example, still does.
+
+## What players read
+
+The texts take [colours](/plugins/texts/) and these placeholders:
+
+| Placeholder | What it shows |
+| --- | --- |
+| `{reason}` | The reason: the template's name, or yours |
+| `{until}` | When it ends. Not for kicks |
+| `{left}` | How much time is left. Not for kicks |
+| `{id}` | The punishment's number, to ask about it |
+| `{name}` | The player |
+| `{moderator}` | Who did it |
+
+**Network › Dates in game** sets the time zone and the format of `{until}`.
+
+## Who may do what
+
+In game, a [rank](/dashboard/players/#ranks) needs the [permission](/dashboard/commands/#permissions) for each kind, one more for a
+reason and length of its own, and others for lifting and for seeing a history. Nobody can punish players with `ogcloud.mod.protected`, but
+for those with `ogcloud.mod.override`.
+
+In the dashboard the [role](/dashboard/users/) decides: moderators may do everything here but change templates and texts, or punish
+protected players.
+
+Every punishment stands under [Activity](/dashboard/users/#who-did-what). It stays in the player's history until you
+[erase](/run/privacy/) them, and a running mute or ban even then, without a name, until it ends.

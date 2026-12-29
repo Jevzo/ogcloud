@@ -3,6 +3,7 @@ syntax = "proto3";
 package ogcloud.node.v1;
 
 import "google/protobuf/duration.proto";
+import "ogcloud/events/v1/punishment.proto";
 
 option java_multiple_files = true;
 option java_package = "io.ogwars.cloud.contracts.node.v1";
@@ -26,4 +27,30 @@ message RankChange {
   string permission_group_id = 2;
   // Unset for a permanent rank.
   google.protobuf.Duration duration = 3;
+}
+
+// Needs ogcloud.mod.mute, .kick or .ban (D-0364). The API picks the length of a template's punishment, refuses protected
+// players and tells the admin with an AdminOutcome.
+message PunishmentOrder {
+  // Also one who is offline.
+  string player_name = 1;
+  oneof sentence {
+    // A template by its name.
+    string template_name = 2;
+    CustomPunishment custom = 3;
+  }
+}
+
+// Needs ogcloud.mod.custom too.
+message CustomPunishment {
+  ogcloud.events.v1.PunishmentKind kind = 1;
+  string reason = 2;
+  // Unset for one that never ends, and for kicks.
+  google.protobuf.Duration duration = 3;
+}
+
+// Ends every mute or ban of the player that still runs; needs ogcloud.mod.lift.
+message PunishmentLift {
+  string player_name = 1;
+  ogcloud.events.v1.PunishmentKind kind = 2;
 }

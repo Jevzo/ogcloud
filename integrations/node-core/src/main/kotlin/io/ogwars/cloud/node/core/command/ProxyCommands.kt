@@ -1,7 +1,7 @@
 package io.ogwars.cloud.node.core.command
 
 import io.ogwars.cloud.contracts.PermissionNodes
-import io.ogwars.cloud.contracts.RankDurations
+import io.ogwars.cloud.contracts.TypedDurations
 import io.ogwars.cloud.contracts.events.v1.GroupType
 import io.ogwars.cloud.contracts.events.v1.KillServer
 import io.ogwars.cloud.contracts.events.v1.NodeCommand
@@ -37,30 +37,28 @@ import java.util.UUID
 import java.util.concurrent.CompletableFuture
 
 /**
- * The proxy's `/ogcloud` command with every v1 subcommand (D-0132). Reads ask the gateway; gateway-checked changes
+ * The proxy's `/ogcloud` subcommands v1 had (D-0132). Reads ask the gateway; gateway-checked changes
  * carry the acting player (D-0115, D-0117, D-0132), so only players run them, but for moves, which the console may ask
  * for too.
  */
-class ProxyCommands(
-    private val messages: Messages,
+internal class ProxyCommands(
+    messages: Messages,
     private val texts: StoredTexts,
     private val queries: NodeQueries,
-    private val session: NodeSession,
+    session: NodeSession,
     private val network: NetworkState,
     private val directory: ServerDirectory,
     private val onlinePlayers: () -> List<OnlinePlayer>,
     private val permissionGroupIds: () -> Collection<String>,
     private val clock: Clock,
-) {
-    private val log = System.getLogger(ProxyCommands::class.java.name)
+) : GatewayCommands(messages, session) {
     private val servers = Argument("server", suggestions = { directory.all().map { it.displayName } })
     private val players = Argument("player", suggestions = { onlinePlayers().map { it.name } })
     private val groups = Argument("group", suggestions = { network.groupIds() })
     private val permissionGroups = Argument("group", suggestions = { permissionGroupIds().toList() })
 
-    // Built last: it reads the shared arguments above.
-    val tree =
-        CommandTree(messages, server() + group() + player() + network() + permissions() + console(), Message.INFO)
+    // Built last: they read the shared arguments above.
+    val subcommands = server() + group() + player() + network() + permissions() + console()
 
     private fun server() =
         listOf(
@@ -429,15 +427,15 @@ class ProxyCommands(
                             clock.instant(),
                             profile.rankExpiresAt.toInstant(),
                         ).coerceAtLeast(Duration.ZERO)
-                reply(call, Message.PERM_PLAYER_EXPIRES, "remaining" to RankDurations.format(left))
+                reply(call, Message.PERM_PLAYER_EXPIRES, "remaining" to TypedDurations.format(left))
             }
         }
 
     private fun setRank(call: Invocation) {
         val text = call.word("duration")
         val duration =
-            runCatching { RankDurations.parse(text) }.getOrElse {
-                return reply(call, Message.PERM_DURATION_INVALID, "duration" to text)
+            runCatching { TypedDurations.parse(text) }.getOrElse {
+                return reply(call, Message.DURATION_INVALID, "duration" to text)
             }
         answer(call, queries.findPlayer(call.word("player"))) { location ->
             if (location == null) return@answer reply(call, Message.PLAYER_NOT_FOUND, "player" to call.word("player"))
@@ -454,7 +452,7 @@ class ProxyCommands(
                     Message.PERM_PLAYER_SET,
                     "player" to location.playerName,
                     "group" to group,
-                    "duration" to RankDurations.format(duration),
+                    "duration" to TypedDurations.format(duration),
                 )
             }
         }
@@ -494,45 +492,11 @@ class ProxyCommands(
         if (it.error.isEmpty()) done(it) else failed(call, messages.reason(it.error))
     }
 
-    private fun admin(
-        call: Invocation,
-        request: AdminRequest.Builder,
-        done: () -> Unit,
-    ) = answer(call, session.adminRequest(request.setActingPlayerUuid(call.player.toString()))) {
-        if (it.error.isEmpty()) done() else failed(call, messages.reason(it.error))
-    }
-
     private fun sendOrFail(
         call: Invocation,
         request: SessionRequest,
         done: () -> Unit,
     ) = if (session.send(request)) done() else failed(call, messages.text(Message.ERROR_NOT_CONNECTED))
-
-    /** Runs [then] with the answer; a failed query tells the sender instead. */
-    private fun <T> answer(
-        call: Invocation,
-        future: CompletableFuture<T>,
-        then: (T) -> Unit,
-    ) {
-        future.whenComplete { value, error ->
-            val failure = error ?: runCatching { then(value) }.exceptionOrNull()
-            if (failure != null) {
-                log.log(System.Logger.Level.WARNING, "An /ogcloud command failed", failure)
-                failed(call, messages.text(Message.ERROR_UNAVAILABLE))
-            }
-        }
-    }
-
-    private fun failed(
-        call: Invocation,
-        error: RichText,
-    ) = reply(call, Message.FAILED, "error" to error)
-
-    private fun reply(
-        call: Invocation,
-        message: Message,
-        vararg values: Pair<String, Any?>,
-    ) = call.sender.say(messages, message, *values)
 
     private fun status(enabled: Boolean) =
         messages.text(if (enabled) Message.STATUS_ENABLED else Message.STATUS_DISABLED)

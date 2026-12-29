@@ -251,9 +251,9 @@ func (s *Service) transfer(ctx context.Context, session *Session, transfer *even
 	s.settleTransfer(ctx, session, transfer, refusal)
 }
 
-// validMove reports whether a transfer names one player and a destination within bounds.
+// validMove reports whether a transfer names one player and a destination within bounds. Only the API punishes (D-0364).
 func validMove(transfer *eventsv1.TransferRequested) bool {
-	return uuidText.MatchString(transfer.GetPlayerUuid()) && transfer.GetDestination() != nil && len(transfer.GetServerId()) <= maxDestinationID &&
+	return uuidText.MatchString(transfer.GetPlayerUuid()) && transfer.GetDestination() != nil && transfer.GetPunishment() == nil && len(transfer.GetServerId()) <= maxDestinationID &&
 		len(transfer.GetGroupId()) <= maxDestinationID && utf8.RuneCountInString(transfer.GetKickMessage()) <= maxKickMessage
 }
 

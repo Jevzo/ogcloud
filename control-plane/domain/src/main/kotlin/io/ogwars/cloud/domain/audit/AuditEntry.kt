@@ -22,6 +22,7 @@ data class AuditEntry(
         private val FREE_TEXTS =
             setOf(
                 "command",
+                "reason",
                 "kickMessage",
                 "name",
                 "title",
@@ -34,6 +35,10 @@ data class AuditEntry(
                 "maintenanceKickMessage",
                 "tablistHeader",
                 "tablistFooter",
+                "message",
+                "muteMessage",
+                "banMessage",
+                "permanentText",
             )
     }
 }

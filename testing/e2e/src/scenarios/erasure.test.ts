@@ -29,7 +29,7 @@ test("an erased player leaves nothing to export", async () => {
     200,
     `Exporting ${name}`,
   );
-  assert.equal(stored.player.name, name);
+  assert.equal(stored.player?.name, name);
   expectStatus(
     await privacyErasePlayer(uuid, context.api),
     204,

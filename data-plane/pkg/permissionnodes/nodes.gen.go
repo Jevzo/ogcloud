@@ -12,9 +12,22 @@ const (
 	AdminNetwork    = "ogcloud.admin.network"
 	AdminPermission = "ogcloud.admin.permission"
 	// AdminCommand Run console commands on other servers.
-	AdminCommand      = "ogcloud.admin.command"
-	AdminNpc          = "ogcloud.admin.npc"
-	AdminPortal       = "ogcloud.admin.portal"
+	AdminCommand = "ogcloud.admin.command"
+	AdminNpc     = "ogcloud.admin.npc"
+	AdminPortal  = "ogcloud.admin.portal"
+	// ModMute Mute players with a template (D-0364); the same goes for the next two.
+	ModMute = "ogcloud.mod.mute"
+	ModKick = "ogcloud.mod.kick"
+	ModBan  = "ogcloud.mod.ban"
+	// ModCustom Punish for a reason and a length of one's own.
+	ModCustom = "ogcloud.mod.custom"
+	// ModLift End mutes and bans early.
+	ModLift = "ogcloud.mod.lift"
+	// ModHistory See how a player was punished before.
+	ModHistory = "ogcloud.mod.history"
+	// ModProtected Cannot be punished, but by holders of the next one.
+	ModProtected      = "ogcloud.mod.protected"
+	ModOverride       = "ogcloud.mod.override"
 	MaintenanceBypass = "ogcloud.maintenance.bypass"
 	// Notify Receive admin notifications about server lifecycle events on the proxy.
 	Notify = "ogcloud.notify"

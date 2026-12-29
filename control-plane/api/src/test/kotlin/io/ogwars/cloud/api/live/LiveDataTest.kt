@@ -178,26 +178,34 @@ class LiveDataTest(
         online(player, "Mover${player.toString().take(6)}")
         val offline = UUID.randomUUID()
 
-        oauth.call("POST", "$PLAYERS/$player/transfer", admin, transfer(groupId = groupId)).statusCode() shouldBe
-            ACCEPTED
-        oauth
-            .call(
-                "POST",
-                "$PLAYERS/$player/transfer",
-                admin,
-                transfer(groupId = groupId, kick = "bye"),
-            ).statusCode() shouldBe
-            BAD_REQUEST
-        oauth.call("POST", "$PLAYERS/$offline/transfer", admin, transfer(kick = "bye")).statusCode() shouldBe CONFLICT
-        // A kick message is a tag text, checked like a stored one (D-0206), and never blank.
-        val invalid = oauth.call("POST", "$PLAYERS/$player/transfer", admin, transfer(kick = "<frog>bye"))
-        invalid.statusCode() shouldBe BAD_REQUEST
-        (oauth.json(invalid)["textErrors"] as Map<*, *>).keys shouldBe setOf("kickMessage")
-        oauth.call("POST", "$PLAYERS/$player/transfer", admin, transfer(kick = " ")).statusCode() shouldBe BAD_REQUEST
+        move(player, transfer(groupId)) shouldBe ACCEPTED
+        move(offline, transfer(groupId)) shouldBe CONFLICT
+        move(player, transfer()) shouldBe BAD_REQUEST
+        move(player, transfer(groupId) + ("serverId" to UUID.randomUUID())) shouldBe BAD_REQUEST
         probe.received(
             KafkaTopics.PLAYER_TRANSFER,
         ) { TransferRequested.parseFrom(it).playerUuid == player.toString() } shouldBe
             true
+    }
+
+    @Test
+    fun `everybody on a server is moved or kicked with a text the game can show`() {
+        val from = server(group = groupId, id = UUID.randomUUID()).also(servers::create)
+        val path = "$SERVERS/${from.id}/transfer-all"
+
+        fun kick(message: String) = transfer() + ("kickMessage" to message)
+
+        oauth.call("POST", path, admin, kick("<red>bye")).statusCode() shouldBe ACCEPTED
+        oauth.call("POST", path, admin, kick("bye") + ("groupId" to groupId)).statusCode() shouldBe BAD_REQUEST
+        // A tag text, checked like a stored one (D-0206), and never blank.
+        val invalid = oauth.call("POST", path, admin, kick("<frog>bye"))
+        invalid.statusCode() shouldBe BAD_REQUEST
+        (oauth.json(invalid)["textErrors"] as Map<*, *>).keys shouldBe setOf("kickMessage")
+        oauth.call("POST", path, admin, kick(" ")).statusCode() shouldBe BAD_REQUEST
+        probe.received(KafkaTopics.PLAYER_TRANSFER) {
+            val sent = TransferRequested.parseFrom(it)
+            sent.fromServerId == from.id.toString() && sent.kickMessage == "<red>bye"
+        } shouldBe true
     }
 
     @Test
@@ -230,9 +238,10 @@ class LiveDataTest(
         val proxy = server(group = proxies, id = UUID.randomUUID(), groupType = GroupType.PROXY)
         servers.create(proxy)
 
-        listOf(transfer(groupId = proxies), transfer() + ("serverId" to proxy.id)).forEach { destination ->
-            oauth.call("POST", "$PLAYERS/$player/transfer", admin, destination).statusCode() shouldBe BAD_REQUEST
-        }
+        listOf(
+            transfer(proxies),
+            transfer() + ("serverId" to proxy.id),
+        ).forEach { move(player, it) shouldBe BAD_REQUEST }
     }
 
     @Test
@@ -311,10 +320,13 @@ class LiveDataTest(
         command: String,
     ) = mapOf("target" to target, "id" to id, "command" to command)
 
-    private fun transfer(
-        groupId: String? = null,
-        kick: String? = null,
-    ) = mapOf("serverId" to null, "groupId" to groupId, "routingStrategy" to null, "kickMessage" to kick)
+    private fun transfer(groupId: String? = null) =
+        mapOf("serverId" to null, "groupId" to groupId, "routingStrategy" to null)
+
+    private fun move(
+        player: UUID,
+        destination: Map<String, Any?>,
+    ) = oauth.call("POST", "$PLAYERS/$player/transfer", admin, destination).statusCode()
 
     private companion object {
         const val SERVERS = "/api/v1/servers"

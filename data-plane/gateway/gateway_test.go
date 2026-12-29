@@ -197,6 +197,10 @@ type fakeController struct {
 	err           error
 }
 
+func (f *fakeController) GetPunishments(_ context.Context, in *internalv1.GetPunishmentsRequest, _ ...grpc.CallOption) (*internalv1.GetPunishmentsResponse, error) {
+	return &internalv1.GetPunishmentsResponse{Result: &nodev1.GetPunishmentsResponse{PlayerName: in.GetRequest().GetPlayerName()}}, f.err
+}
+
 func (f *fakeController) ResolveLogin(_ context.Context, in *internalv1.ResolveLoginRequest, _ ...grpc.CallOption) (*internalv1.ResolveLoginResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -290,7 +294,7 @@ func start(t *testing.T, helloTimeout time.Duration) *harness {
 	dependencies := testDependencies(state, publisher, clock)
 	controller := &fakeController{}
 	objects := &fakeObjects{}
-	dependencies.Logins, dependencies.Templates, dependencies.Objects = controller, controller, objects
+	dependencies.Logins, dependencies.Punishments, dependencies.Templates, dependencies.Objects = controller, controller, controller, objects
 	options := testOptions()
 	options.HelloTimeout = helloTimeout
 	service, err := NewService(dependencies, options)

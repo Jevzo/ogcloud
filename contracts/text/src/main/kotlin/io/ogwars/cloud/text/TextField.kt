@@ -31,8 +31,16 @@ enum class TextField(
     TABLIST_FOOTER(TABLIST_SAMPLES),
     MAINTENANCE_KICK_MESSAGE,
 
-    /** What players see when an API transfer kicks them (D-0206). */
+    /** What players see when everybody on their server is kicked (D-0206). */
     KICK_MESSAGE,
+
+    /** What a muted player reads who tries to write, and the next two what others punished read (D-0364). */
+    MUTE_MESSAGE(PUNISHMENT_SAMPLES + ENDING_SAMPLES),
+    PUNISHMENT_KICK_MESSAGE(PUNISHMENT_SAMPLES),
+    BAN_MESSAGE(PUNISHMENT_SAMPLES + ENDING_SAMPLES),
+
+    /** Stands for the end of a punishment that never ends. */
+    PERMANENT_TEXT,
     NPC_TITLE(NPC_SAMPLES),
     NPC_SUBTITLE(NPC_SAMPLES),
     ;
@@ -144,12 +152,38 @@ private val TABLIST_SAMPLES =
         Placeholders.PERMISSION_GROUP to "VIP",
     )
 
+private val PUNISHMENT_SAMPLES =
+    mapOf(
+        Placeholders.NAME to "Steve",
+        Placeholders.REASON to "Cheating",
+        Placeholders.ID to "1042",
+        Placeholders.MODERATOR to "Alex",
+    )
+
+private val ENDING_SAMPLES =
+    mapOf(Placeholders.UNTIL to "2027-01-31 18:00", Placeholders.LEFT to "6 days 23 hours")
+
 private val NPC_SAMPLES = mapOf(Placeholders.PLAYERS to "42", Placeholders.SERVERS to "3")
 
 /** The placeholder names the stored texts are shown with; node-core and the npc module fill them, so they live here. */
 object Placeholders {
-    /** A permission group's name format: the player's name. */
+    /** The player's name, in a permission group's name format and in what punished players read. */
     const val NAME = "name"
+
+    /** Why a player was punished. */
+    const val REASON = "reason"
+
+    /** The number people call a punishment by. */
+    const val ID = "id"
+
+    /** Who punished them. */
+    const val MODERATOR = "moderator"
+
+    /** Date and time at which a mute or ban ends, in the network's time zone. */
+    const val UNTIL = "until"
+
+    /** The time until then. */
+    const val LEFT = "left"
     const val SERVER = "server"
     const val GROUP = "group"
     const val PROXY = "proxy"

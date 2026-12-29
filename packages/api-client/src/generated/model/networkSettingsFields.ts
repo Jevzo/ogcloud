@@ -4,6 +4,7 @@
  * OgCloud API
  * OpenAPI spec version: v1
  */
+import type { NetworkSettingsFieldsDateFormat } from './networkSettingsFieldsDateFormat.ts';
 import type { NetworkSettingsFieldsRoutingStrategy } from './networkSettingsFieldsRoutingStrategy.ts';
 
 export interface NetworkSettingsFields {
@@ -25,4 +26,8 @@ export interface NetworkSettingsFields {
      * @nullable
      */
   serverIcon?: string | null;
+  /** The zone of dates that players read, by its IANA name */
+  timeZone: string;
+  /** How dates look that players read */
+  dateFormat: NetworkSettingsFieldsDateFormat;
 }

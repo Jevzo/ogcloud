@@ -21,8 +21,8 @@ var (
 )
 
 // actingAdmin checks an in-game admin command (D-0115, D-0117, D-0129, D-0132): the player must be connected
-// through the proxy, or play on the backend, that sent it and hold permission.
-func (s *Service) actingAdmin(ctx context.Context, sender *Session, playerUUID, permission string) error {
+// through the proxy, or play on the backend, that sent it and hold every one of permissions.
+func (s *Service) actingAdmin(ctx context.Context, sender *Session, playerUUID string, permissions []string) error {
 	player, err := s.State.Session(ctx, playerUUID)
 	if err != nil {
 		return fmt.Errorf("session of %s: %w", playerUUID, err)
@@ -39,16 +39,18 @@ func (s *Service) actingAdmin(ctx context.Context, sender *Session, playerUUID, 
 	if err := s.readModel(ctx, valkeykeys.ReadModelPermissionGroup, player.GetPermissionGroupId(), group); err != nil {
 		return fmt.Errorf("permission group of %s: %w", playerUUID, err)
 	}
-	if !grants(group, permission) {
-		return errNotPermitted
+	for _, permission := range permissions {
+		if !grants(group, permission) {
+			return errNotPermitted
+		}
 	}
 	return nil
 }
 
 // adminCheck runs actingAdmin and reduces the outcome to a reason the node may see: the player is elsewhere or
-// lacks the permission, or the check itself failed, which is logged and reported as unavailable.
-func (s *Service) adminCheck(ctx context.Context, sender *Session, playerUUID, permission string) error {
-	err := s.actingAdmin(ctx, sender, playerUUID, permission)
+// lacks a permission, or the check itself failed, which is logged and reported as unavailable.
+func (s *Service) adminCheck(ctx context.Context, sender *Session, playerUUID string, permissions ...string) error {
+	err := s.actingAdmin(ctx, sender, playerUUID, permissions)
 	if err == nil || errors.Is(err, errPlayerElsewhere) || errors.Is(err, errNotPermitted) {
 		return err
 	}

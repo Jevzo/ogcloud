@@ -48,7 +48,7 @@ class OpenApiConfiguration {
     fun operationAccess(): OperationCustomizer =
         OperationCustomizer { operation, handler ->
             checkNotNull(operation.summary) { "${handler.shortLogMessage} needs an @Operation summary" }
-            scopes(handler)?.let { operation.addSecurityItem(SecurityRequirement().addList(TOKEN, it)) }
+            access(handler).forEach { operation.addSecurityItem(SecurityRequirement().addList(TOKEN, it)) }
             if (handler.hasMethodAnnotation(OwnersOnly::class.java)) {
                 operation.addExtension(OWNERS_ONLY, true)
                 operation.description = listOfNotNull("Only owners can.", operation.description).joinToString(" ")
@@ -56,10 +56,13 @@ class OpenApiConfiguration {
             operation
         }
 
-    /** Null without an access token: anybody may call it, or the sign-in pages' session decides. */
-    private fun scopes(handler: HandlerMethod): List<String>? =
-        handler.getMethodAnnotation(Requires::class.java)?.let { listOf(it.permission.scope) }
-            ?: emptyList<String>().takeIf { handler.hasMethodAnnotation(AnyCaller::class.java) }
+    /**
+     * The scopes of each token that will do. None at all means no token: anybody may call it, or the sign-in pages'
+     * session decides.
+     */
+    private fun access(handler: HandlerMethod): List<List<String>> =
+        handler.getMethodAnnotation(Requires::class.java)?.scopes()?.map(::listOf)
+            ?: if (handler.hasMethodAnnotation(AnyCaller::class.java)) listOf(emptyList()) else emptyList()
 
     private fun machineClients(): SecurityScheme {
         val scopes = Scopes()

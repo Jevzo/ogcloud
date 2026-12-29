@@ -28,7 +28,9 @@ func legacyProtocol(t *testing.T) uint32 {
 func TestQueriesAnswerFromLiveStateAndReadModels(t *testing.T) {
 	h := start(t, patience)
 	h.state.sessions[visitorUUID] = &internalv1.PlayerSession{PlayerUuid: visitorUUID, PlayerName: "Jevzo", ProxyId: "s-proxy", ServerId: "s-lobby"}
-	h.state.models[string(valkeykeys.ReadModelPlayerProfile)+":"+visitorUUID] = marshal(t, &nodev1.PlayerProfile{PlayerUuid: visitorUUID, PermissionGroupId: "vip"})
+	h.state.models[string(valkeykeys.ReadModelPlayerProfile)+":"+visitorUUID] = marshal(t, &nodev1.PlayerProfile{
+		PlayerUuid: visitorUUID, PermissionGroupId: "vip", Mute: &eventsv1.Punishment{Reason: "Spam"}, Ban: &eventsv1.Punishment{Reason: "Cheating"},
+	})
 	h.state.models[string(valkeykeys.ReadModelPermissionGroup)+":vip"] = marshal(t, &nodev1.PermissionGroup{PermissionGroupId: "vip", Weight: 5})
 	h.state.models[string(valkeykeys.ReadModelPortalsByGroup)+":lobby"] = marshal(t, &nodev1.ListPortalsResponse{Portals: []*nodev1.Portal{{PortalId: "p-1"}}})
 	h.state.models[string(valkeykeys.ReadModelNpcsByGroup)+":lobby"] = marshal(t, &nodev1.ListNpcsResponse{Npcs: []*nodev1.Npc{{NpcId: "n-1"}}})
@@ -57,6 +59,13 @@ func TestQueriesAnswerFromLiveStateAndReadModels(t *testing.T) {
 	profile, err := h.client.GetPlayerProfile(ctx, &nodev1.GetPlayerProfileRequest{PlayerUuid: visitorUUID})
 	if err != nil || profile.GetProfile().GetPermissionGroupId() != "vip" {
 		t.Errorf("GetPlayerProfile = %v, %v", profile, err)
+	}
+	if profile.GetProfile().GetMute() == nil || profile.GetProfile().GetBan() != nil {
+		t.Errorf("a server hears of a mute, not of a ban: %v", profile)
+	}
+	onTheProxy, err := h.client.GetPlayerProfile(as(t, proxyToken), &nodev1.GetPlayerProfileRequest{PlayerUuid: visitorUUID})
+	if err != nil || onTheProxy.GetProfile().GetBan().GetReason() != "Cheating" {
+		t.Errorf("GetPlayerProfile from a proxy = %v, %v", onTheProxy, err)
 	}
 	group, err := h.client.GetPermissionGroup(ctx, &nodev1.GetPermissionGroupRequest{PermissionGroupId: "vip"})
 	if err != nil || group.GetPermissionGroup().GetWeight() != 5 {

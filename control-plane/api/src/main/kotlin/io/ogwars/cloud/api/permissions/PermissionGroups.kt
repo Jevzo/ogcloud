@@ -1,7 +1,7 @@
 package io.ogwars.cloud.api.permissions
 
 import io.ogwars.cloud.api.events.Announcements
-import io.ogwars.cloud.contracts.RankDurations
+import io.ogwars.cloud.contracts.TypedDurations
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.permission.PermissionGroup
 import io.ogwars.cloud.domain.permission.PlayerRank
@@ -58,9 +58,7 @@ class PermissionGroups(
     ) {
         val moved = groups.delete(id)
         announcements.permissionGroup(actor, id, deleted = true)
-        val fallback = groups.findDefault().value.id
-        val online = sessions.onlinePlayers()
-        announcements.playerRanks(actor, (moved intersect online).map { PlayerRank(it, fallback, null) })
+        announcements.playerProfiles(actor, moved intersect sessions.onlinePlayers())
     }
 
     fun setRank(
@@ -70,12 +68,12 @@ class PermissionGroups(
         /** Null for a permanent rank. */
         duration: Duration?,
     ): PlayerRank {
-        duration?.let(RankDurations::requireSensible)
+        duration?.let(TypedDurations::requireSensible)
         get(groupId)
         players.find(playerUuid) ?: throw NoSuchElementException("Player $playerUuid was never seen")
         val rank = PlayerRank.assign(playerUuid, groupId, duration, clock.instant())
         players.updateRank(rank)
-        announcements.playerRanks(actor, listOf(rank))
+        announcements.playerProfiles(actor, listOf(playerUuid))
         return rank
     }
 

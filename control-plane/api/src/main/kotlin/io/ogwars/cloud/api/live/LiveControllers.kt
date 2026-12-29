@@ -108,7 +108,7 @@ class ServerController(
     @ResponseStatus(HttpStatus.ACCEPTED)
     fun transferAll(
         @PathVariable id: UUID,
-        @RequestBody request: TransferRequest,
+        @RequestBody request: TransferAllRequest,
     ) {
         notes.details(request.auditDetails())
         transfers.everyoneOn(actors.current(), id, request)
@@ -193,7 +193,7 @@ class PlayerController(
         @PathVariable uuid: UUID,
     ): PlayerView = players.get(uuid).let { (player, session) -> player.toView(session) }
 
-    @Operation(summary = "Move or kick a player")
+    @Operation(summary = "Move a player")
     @Requires(ApiPermission.PLAYERS_WRITE)
     @PostMapping("/{uuid}/transfer")
     @ResponseStatus(HttpStatus.ACCEPTED)

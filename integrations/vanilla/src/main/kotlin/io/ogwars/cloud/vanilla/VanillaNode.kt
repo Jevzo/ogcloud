@@ -187,6 +187,22 @@ class VanillaNode(
 
     private fun giveWand(player: UUID) = server.onItsThread { players[player]?.let(portalClicks::give) }
 
+    override fun mayWrite(player: ServerPlayer): Boolean =
+        guard.ask("a mute", true) { allowed(player, runtime.mutes.refusal(player.uuid)) }
+
+    override fun mayRun(
+        player: ServerPlayer,
+        command: String,
+    ): Boolean = guard.ask("a mute", true) { allowed(player, runtime.mutes.refusal(player.uuid, command)) }
+
+    private fun allowed(
+        player: ServerPlayer,
+        refusal: RichText?,
+    ): Boolean {
+        refusal?.let { player.sendSystemMessage(it.toMinecraft()) }
+        return refusal == null
+    }
+
     /** The rank's head, then the message as typed in the head's end colour, as on Paper. */
     override fun chat(
         player: ServerPlayer,

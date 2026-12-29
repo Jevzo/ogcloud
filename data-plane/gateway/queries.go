@@ -82,6 +82,10 @@ func (s *Service) GetPlayerProfile(ctx context.Context, request *nodev1.GetPlaye
 	if err := s.readModel(ctx, valkeykeys.ReadModelPlayerProfile, request.GetPlayerUuid(), profile); err != nil {
 		return nil, err
 	}
+	if proxiesOnly(ctx) != nil {
+		// Only proxies end a session for a ban, and other plugins' servers need not know of one (D-0364).
+		profile.Ban = nil
+	}
 	return &nodev1.GetPlayerProfileResponse{Profile: profile}, nil
 }
 

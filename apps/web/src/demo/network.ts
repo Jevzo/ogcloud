@@ -25,6 +25,7 @@ import type {
   ServerView,
   SetRankRequest,
   TemplateVersionView,
+  TransferAllRequest,
   TransferRequest,
   UserView,
 } from "@ogcloud/api-client";
@@ -337,18 +338,22 @@ export class DemoNetwork {
   }
 
   /** Moves everybody on a server or behind a proxy, or disconnects them when no target is named. */
-  transferAll(id: string, target: TransferRequest): void {
+  transferAll(id: string, target: TransferAllRequest): void {
     const now = this.#settle();
     for (const person of [...this.#world.peopleOn(this.#machine(id))])
-      this.#transfer(person, target, now);
+      if (target.kickMessage == null) this.#move(person, target);
+      else this.#world.kick(person, now);
   }
 
   transfer(uuid: string, target: TransferRequest): void {
+    this.#settle();
+    this.#move(this.#online(uuid), target);
+  }
+
+  /** The demo plays along with kicks only, as it keeps no history of punishments yet. */
+  kick(uuid: string): void {
     const now = this.#settle();
-    const found = this.#world
-      .online()
-      .find(({ person }) => person.uuid === uuid);
-    this.#transfer(found?.person ?? gone("player"), target, now);
+    this.#world.kick(this.#online(uuid), now);
   }
 
   setRank(
@@ -675,11 +680,16 @@ export class DemoNetwork {
     );
   }
 
-  #transfer(person: Person, target: TransferRequest, now: number): void {
-    const { serverId, groupId } = target;
+  #online(uuid: string): Person {
+    const found = this.#world
+      .online()
+      .find(({ person }) => person.uuid === uuid);
+    return found?.person ?? gone("player");
+  }
+
+  #move(person: Person, { serverId, groupId }: TransferRequest): void {
     if (serverId) this.#world.move(person, { serverId });
     else if (groupId) this.#world.move(person, { groupId });
-    else this.#world.kick(person, now);
   }
 
   #mayPass(rankId: string): boolean {

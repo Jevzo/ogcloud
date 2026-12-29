@@ -1,7 +1,9 @@
 import type { TextPreviewRequestField } from "@ogcloud/api-client";
 import {
+  Combobox,
   Field,
   Input,
+  type ListOption,
   Select,
   type SelectOption,
   Switch,
@@ -172,10 +174,10 @@ function NumberField({ label, hint, suffix, scale = 1 }: NumberFieldProps) {
 }
 
 /** The options with the value that is set, which a role that may not read the others would miss. */
-function withCurrent(
-  options: readonly SelectOption<string>[],
+function withCurrent<O extends { value: string }>(
+  options: readonly O[],
   value: string | undefined,
-): readonly SelectOption<string>[] {
+): readonly (O | { value: string; label: string })[] {
   return !value || options.some((option) => option.value === value)
     ? options
     : [...options, { value, label: value }];
@@ -206,6 +208,36 @@ function SelectField({
           placeholder={placeholder}
           disabled={disabled}
           value={field.state.value === "" ? undefined : field.state.value}
+          onValueChange={field.handleChange}
+        />
+      )}
+    </Field>
+  );
+}
+
+interface ComboboxFieldProps {
+  label: string;
+  hint?: string;
+  options: readonly ListOption<string>[];
+  placeholder: string;
+}
+
+/** One value from a list too long to read through. */
+function ComboboxField({
+  label,
+  hint,
+  options,
+  placeholder,
+}: ComboboxFieldProps) {
+  const field = useFieldContext<string>();
+  return (
+    <Field label={label} hint={hint} error={useFieldError()}>
+      {(control) => (
+        <Combobox
+          {...control}
+          options={withCurrent(options, field.state.value)}
+          placeholder={placeholder}
+          value={field.state.value}
           onValueChange={field.handleChange}
         />
       )}
@@ -308,6 +340,7 @@ export const { useAppForm, withFieldGroup } = createFormHook({
     TextField,
     NumberField,
     SelectField,
+    ComboboxField,
     SwitchField,
     TagTextFormField,
   },

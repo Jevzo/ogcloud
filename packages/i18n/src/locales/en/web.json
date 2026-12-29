@@ -1,9 +1,16 @@
 {
   "access": {
     "actions": {
+      "ban": "Ban",
       "command": "Command",
+      "configure": "Configure",
+      "custom": "Own reasons",
       "erase": "Erase",
       "export": "Export",
+      "kick": "Kick",
+      "lift": "Lift",
+      "mute": "Mute",
+      "override": "Protected",
       "read": "View",
       "write": "Change"
     },
@@ -15,6 +22,10 @@
       "logs": {
         "description": "The audit and scaling logs and jobs.",
         "name": "Activity"
+      },
+      "moderation": {
+        "description": "Punishments and their templates; configuring covers templates, texts and muted commands.",
+        "name": "Moderation"
       },
       "network": {
         "description": "Network texts, maintenance, limits, runtimes and the EULA.",
@@ -37,7 +48,7 @@
         "name": "Permission groups"
       },
       "players": {
-        "description": "Players and their sessions; changing covers moves and kicks.",
+        "description": "Players and their sessions; changing covers moves.",
         "name": "Players"
       },
       "portals": {
@@ -47,6 +58,10 @@
       "privacy": {
         "description": "A person's data: exports and erasure.",
         "name": "Privacy"
+      },
+      "punishments": {
+        "description": "What somebody may do to players. Own reasons work without a template, and Protected reaches players whose rank protects them.",
+        "name": "Punishments"
       },
       "roles": {
         "description": "Roles and their permissions.",
@@ -180,6 +195,7 @@
       "DELETE /api/v1/oauth-clients/{clientId}": "OAuth client deleted",
       "DELETE /api/v1/permission-groups/{id}": "Permission group deleted",
       "DELETE /api/v1/portals/{id}": "Portal deleted",
+      "DELETE /api/v1/punishment-templates/{id}": "Punishment template deleted",
       "DELETE /api/v1/roles/{id}": "Role deleted",
       "DELETE /api/v1/users/{id}": "User deleted",
       "DELETE /api/v1/users/{id}/logins": "User signed out everywhere",
@@ -206,10 +222,13 @@
       "POST /api/v1/oauth-clients": "OAuth client created",
       "POST /api/v1/oauth-clients/{clientId}/secret": "OAuth client secret replaced",
       "POST /api/v1/permission-groups": "Permission group created",
-      "POST /api/v1/players/{uuid}/transfer": "Player moved or kicked",
+      "POST /api/v1/players/{uuid}/punishments": "Player punished",
+      "POST /api/v1/players/{uuid}/punishments/lift": "Punishments lifted",
+      "POST /api/v1/players/{uuid}/transfer": "Player moved",
       "POST /api/v1/portals": "Portal created",
       "POST /api/v1/privacy/players/{uuid}/erasure": "Player's data erased",
       "POST /api/v1/privacy/users/{id}/erasure": "User's data erased",
+      "POST /api/v1/punishment-templates": "Punishment template created",
       "POST /api/v1/roles": "Role created",
       "POST /api/v1/runtime/{profileId}/rollout": "Rollout started",
       "POST /api/v1/servers": "Server requested",
@@ -224,6 +243,7 @@
       "PUT /api/v1/groups/{id}/maintenance": "Group maintenance switched",
       "PUT /api/v1/me/passkeys/{id}": "Passkey renamed",
       "PUT /api/v1/me/password": "Own password changed",
+      "PUT /api/v1/moderation-settings": "Moderation settings changed",
       "PUT /api/v1/network": "Network settings changed",
       "PUT /api/v1/network/maintenance": "Network maintenance switched",
       "PUT /api/v1/npcs/{id}": "NPC changed",
@@ -231,6 +251,8 @@
       "PUT /api/v1/permission-groups/{id}": "Permission group changed",
       "PUT /api/v1/players/{uuid}/rank": "Rank changed",
       "PUT /api/v1/portals/{id}": "Portal changed",
+      "PUT /api/v1/punishment-templates/{id}": "Punishment template changed",
+      "PUT /api/v1/punishments/{id}/end": "Punishment shortened",
       "PUT /api/v1/roles/{id}": "Role changed",
       "PUT /api/v1/users/sign-in-rules": "Sign-in rules changed",
       "PUT /api/v1/users/{id}": "User changed",
@@ -629,6 +651,12 @@
     "users": "Users"
   },
   "network": {
+    "dateFormats": {
+      "DAY_MONTH_YEAR_DOTS": "31.01.2027 18:00",
+      "DAY_MONTH_YEAR_SLASHES": "31/01/2027 18:00",
+      "MONTH_DAY_YEAR": "01/31/2027 6:00 PM",
+      "YEAR_MONTH_DAY": "2027-01-31 18:00"
+    },
     "eula": {
       "accept": "Accept the EULA",
       "acceptedAt": "Accepted",
@@ -637,6 +665,8 @@
       "title": "Minecraft EULA"
     },
     "form": {
+      "dateFormat": "Date format",
+      "dates": "Dates in game",
       "defaultGroup": "Default group",
       "defaultGroupHint": "Where players land when they join, and where they go when their server stops.",
       "footer": "Footer",
@@ -663,6 +693,9 @@
       "tablist": "Tablist",
       "tablistEnabled": "Show OgCloud's tablist",
       "tablistEnabledHint": "Off, the servers keep their own tablists.",
+      "timeZone": "Time zone",
+      "timeZoneHint": "For dates that players read, such as until when a ban lasts.",
+      "timeZonePick": "Pick a time zone",
       "versionName": "Version name"
     },
     "look": {
@@ -980,10 +1013,12 @@
     "ends": "ends <ago/>",
     "everyone": "Everyone",
     "kick": {
-      "description": "They are disconnected and see this message; they can join again.",
+      "description": "They are disconnected and can join again. It stands in their history.",
       "done": "Kicked {{name}}",
       "message": "Message",
       "preview": "What the player sees",
+      "reason": "Reason",
+      "reasonHint": "They read it in the network's kick message.",
       "submit": "Kick",
       "title": "Kick {{name}}?"
     },

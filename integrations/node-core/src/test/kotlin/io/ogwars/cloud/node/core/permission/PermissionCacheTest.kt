@@ -4,17 +4,21 @@ import io.ogwars.cloud.contracts.events.v1.PermissionGroupUpdated
 import io.ogwars.cloud.contracts.events.v1.PlayerPermissionsUpdated
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
+import io.ogwars.cloud.node.core.MutableClock
 import io.ogwars.cloud.node.core.query.FakeQueries
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 
 class PermissionCacheTest {
     private val queries = FakeQueries()
-    private val cache = PermissionCache(queries)
+    private val clock = MutableClock(Instant.parse("2026-12-28T17:00:00Z"))
+    private val cache = PermissionCache(queries, clock)
     private val steve = UUID.randomUUID()
 
     private fun group(
@@ -97,6 +101,20 @@ class PermissionCacheTest {
         cache.reloadPending().join() shouldContainExactly setOf(steve)
 
         cache.rank(steve)?.group?.permissionGroupId shouldBe "default"
+        cache.reloadPending().join() shouldBe emptySet()
+    }
+
+    // The change went to the server they left, since their session still named it.
+    @Test
+    fun `a change that comes while a player switches here is there after the next retry`() {
+        queries.profiles[steve] = profile("default", 1)
+        cache.load(steve).join()
+        queries.profiles[steve] = profile("admin", 2)
+
+        cache.reloadPending().join() shouldContainExactly setOf(steve)
+
+        clock.advance(Duration.ofSeconds(10))
+        queries.profiles[steve] = profile("default", 3)
         cache.reloadPending().join() shouldBe emptySet()
     }
 

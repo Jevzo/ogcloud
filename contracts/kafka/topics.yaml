@@ -89,7 +89,7 @@ topics:
     consumers: [api]
     deadLetter: true
 
-  # In-game admin changes: maintenance and ranks, applied by the API (D-0132).
+  # In-game admin changes: maintenance, ranks and punishments, applied by the API (D-0132, D-0364).
   - name: ogcloud.admin.change
     message: ogcloud.internal.v1.AdminChangeRequested
     key: subject
@@ -97,6 +97,15 @@ topics:
     producers: [gateway]
     consumers: [api]
     deadLetter: true
+
+  # What became of an in-game admin's request that the API decided, for them to read (D-0364).
+  - name: ogcloud.admin.outcome
+    message: ogcloud.events.v1.AdminOutcome
+    key: player_uuid
+    partitions: 3
+    retention: 1h
+    producers: [api]
+    consumers: [gateway]
 
   - name: ogcloud.player.transfer
     message: ogcloud.events.v1.TransferRequested

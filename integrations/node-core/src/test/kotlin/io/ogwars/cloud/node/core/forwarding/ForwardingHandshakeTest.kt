@@ -1,5 +1,6 @@
 package io.ogwars.cloud.node.core.forwarding
 
+import io.ogwars.cloud.node.core.MutableClock
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
@@ -43,17 +44,9 @@ class ForwardingHandshakeTest {
 
     @Test
     fun `tokens are read again once they are older than the cache`() {
-        var now = Instant.parse("2026-11-03T12:00:00Z")
+        val clock = MutableClock(Instant.parse("2026-11-03T12:00:00Z"))
         var content = "old\n"
         var reads = 0
-        val clock =
-            object : Clock() {
-                override fun getZone() = ZoneOffset.UTC
-
-                override fun withZone(zone: java.time.ZoneId?) = this
-
-                override fun instant() = now
-            }
         val tokens =
             ForwardingTokens(Path.of("tokens"), clock, Duration.ofSeconds(5)) {
                 reads++
@@ -63,7 +56,7 @@ class ForwardingHandshakeTest {
         tokens.current() shouldBe setOf("old")
         content = "old\nnew\n"
         tokens.current() shouldBe setOf("old")
-        now = now.plusSeconds(5)
+        clock.advance(Duration.ofSeconds(5))
         tokens.current() shouldBe setOf("old", "new")
         reads shouldBe 2
     }

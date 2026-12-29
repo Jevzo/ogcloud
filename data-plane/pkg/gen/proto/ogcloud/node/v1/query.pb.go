@@ -10,6 +10,7 @@ import (
 	v1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/events/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	durationpb "google.golang.org/protobuf/types/known/durationpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
@@ -680,7 +681,7 @@ func (x *GetPlayerProfileResponse) GetProfile() *PlayerProfile {
 	return nil
 }
 
-// What a node needs to apply a player's rank: permissions, chat and tablist display.
+// What a node needs to apply a player's rank (permissions, chat and tablist display) and what they may not do.
 type PlayerProfile struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	PlayerUuid        string                 `protobuf:"bytes,1,opt,name=player_uuid,json=playerUuid,proto3" json:"player_uuid,omitempty"`
@@ -689,7 +690,10 @@ type PlayerProfile struct {
 	// Unset for permanent ranks.
 	RankExpiresAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=rank_expires_at,json=rankExpiresAt,proto3" json:"rank_expires_at,omitempty"`
 	// Read-model version; nodes ignore older updates.
-	Version       uint64 `protobuf:"varint,5,opt,name=version,proto3" json:"version,omitempty"`
+	Version uint64 `protobuf:"varint,5,opt,name=version,proto3" json:"version,omitempty"`
+	// The mute and the ban that end last, if any runs (D-0364). They run out by themselves.
+	Mute          *v1.Punishment `protobuf:"bytes,6,opt,name=mute,proto3" json:"mute,omitempty"`
+	Ban           *v1.Punishment `protobuf:"bytes,7,opt,name=ban,proto3" json:"ban,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -757,6 +761,20 @@ func (x *PlayerProfile) GetVersion() uint64 {
 		return x.Version
 	}
 	return 0
+}
+
+func (x *PlayerProfile) GetMute() *v1.Punishment {
+	if x != nil {
+		return x.Mute
+	}
+	return nil
+}
+
+func (x *PlayerProfile) GetBan() *v1.Punishment {
+	if x != nil {
+		return x.Ban
+	}
+	return nil
 }
 
 type GetPermissionGroupRequest struct {
@@ -2202,11 +2220,305 @@ func (x *ListPlayersResponse) GetPlayers() []*PlayerLocation {
 	return nil
 }
 
+type ListPunishmentTemplatesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPunishmentTemplatesRequest) Reset() {
+	*x = ListPunishmentTemplatesRequest{}
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPunishmentTemplatesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPunishmentTemplatesRequest) ProtoMessage() {}
+
+func (x *ListPunishmentTemplatesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPunishmentTemplatesRequest.ProtoReflect.Descriptor instead.
+func (*ListPunishmentTemplatesRequest) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{34}
+}
+
+// Also the punishment-template-list read model, which the controller keeps current (D-0364).
+type ListPunishmentTemplatesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Templates     []*PunishmentTemplate  `protobuf:"bytes,1,rep,name=templates,proto3" json:"templates,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPunishmentTemplatesResponse) Reset() {
+	*x = ListPunishmentTemplatesResponse{}
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPunishmentTemplatesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPunishmentTemplatesResponse) ProtoMessage() {}
+
+func (x *ListPunishmentTemplatesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPunishmentTemplatesResponse.ProtoReflect.Descriptor instead.
+func (*ListPunishmentTemplatesResponse) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *ListPunishmentTemplatesResponse) GetTemplates() []*PunishmentTemplate {
+	if x != nil {
+		return x.Templates
+	}
+	return nil
+}
+
+type PunishmentTemplate struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	TemplateId string                 `protobuf:"bytes,1,opt,name=template_id,json=templateId,proto3" json:"template_id,omitempty"`
+	// Also the reason players read.
+	Name string            `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Kind v1.PunishmentKind `protobuf:"varint,3,opt,name=kind,proto3,enum=ogcloud.events.v1.PunishmentKind" json:"kind,omitempty"`
+	// How long it lasts each time, the last one also every time after; none for kicks.
+	Steps         []*PunishmentStep `protobuf:"bytes,4,rep,name=steps,proto3" json:"steps,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PunishmentTemplate) Reset() {
+	*x = PunishmentTemplate{}
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PunishmentTemplate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PunishmentTemplate) ProtoMessage() {}
+
+func (x *PunishmentTemplate) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PunishmentTemplate.ProtoReflect.Descriptor instead.
+func (*PunishmentTemplate) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *PunishmentTemplate) GetTemplateId() string {
+	if x != nil {
+		return x.TemplateId
+	}
+	return ""
+}
+
+func (x *PunishmentTemplate) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *PunishmentTemplate) GetKind() v1.PunishmentKind {
+	if x != nil {
+		return x.Kind
+	}
+	return v1.PunishmentKind(0)
+}
+
+func (x *PunishmentTemplate) GetSteps() []*PunishmentStep {
+	if x != nil {
+		return x.Steps
+	}
+	return nil
+}
+
+type PunishmentStep struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset when it never ends.
+	Duration      *durationpb.Duration `protobuf:"bytes,1,opt,name=duration,proto3" json:"duration,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PunishmentStep) Reset() {
+	*x = PunishmentStep{}
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PunishmentStep) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PunishmentStep) ProtoMessage() {}
+
+func (x *PunishmentStep) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PunishmentStep.ProtoReflect.Descriptor instead.
+func (*PunishmentStep) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *PunishmentStep) GetDuration() *durationpb.Duration {
+	if x != nil {
+		return x.Duration
+	}
+	return nil
+}
+
+type GetPunishmentsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Also one who is offline.
+	PlayerName    string `protobuf:"bytes,1,opt,name=player_name,json=playerName,proto3" json:"player_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPunishmentsRequest) Reset() {
+	*x = GetPunishmentsRequest{}
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPunishmentsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPunishmentsRequest) ProtoMessage() {}
+
+func (x *GetPunishmentsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPunishmentsRequest.ProtoReflect.Descriptor instead.
+func (*GetPunishmentsRequest) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *GetPunishmentsRequest) GetPlayerName() string {
+	if x != nil {
+		return x.PlayerName
+	}
+	return ""
+}
+
+type GetPunishmentsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// As the player writes it.
+	PlayerName    string           `protobuf:"bytes,1,opt,name=player_name,json=playerName,proto3" json:"player_name,omitempty"`
+	Punishments   []*v1.Punishment `protobuf:"bytes,2,rep,name=punishments,proto3" json:"punishments,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPunishmentsResponse) Reset() {
+	*x = GetPunishmentsResponse{}
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPunishmentsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPunishmentsResponse) ProtoMessage() {}
+
+func (x *GetPunishmentsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ogcloud_node_v1_query_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPunishmentsResponse.ProtoReflect.Descriptor instead.
+func (*GetPunishmentsResponse) Descriptor() ([]byte, []int) {
+	return file_ogcloud_node_v1_query_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *GetPunishmentsResponse) GetPlayerName() string {
+	if x != nil {
+		return x.PlayerName
+	}
+	return ""
+}
+
+func (x *GetPunishmentsResponse) GetPunishments() []*v1.Punishment {
+	if x != nil {
+		return x.Punishments
+	}
+	return nil
+}
+
 var File_ogcloud_node_v1_query_proto protoreflect.FileDescriptor
 
 const file_ogcloud_node_v1_query_proto_rawDesc = "" +
 	"\n" +
-	"\x1bogcloud/node/v1/query.proto\x12\x0fogcloud.node.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eogcloud/events/v1/common.proto\"\xe2\x03\n" +
+	"\x1bogcloud/node/v1/query.proto\x12\x0fogcloud.node.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eogcloud/events/v1/common.proto\x1a\"ogcloud/events/v1/punishment.proto\"\xe2\x03\n" +
 	"\n" +
 	"ServerInfo\x12\x1b\n" +
 	"\tserver_id\x18\x01 \x01(\tR\bserverId\x12\x19\n" +
@@ -2254,7 +2566,7 @@ const file_ogcloud_node_v1_query_proto_rawDesc = "" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
 	"playerUuid\"T\n" +
 	"\x18GetPlayerProfileResponse\x128\n" +
-	"\aprofile\x18\x01 \x01(\v2\x1e.ogcloud.node.v1.PlayerProfileR\aprofile\"\xdf\x01\n" +
+	"\aprofile\x18\x01 \x01(\v2\x1e.ogcloud.node.v1.PlayerProfileR\aprofile\"\xc3\x02\n" +
 	"\rPlayerProfile\x12\x1f\n" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
 	"playerUuid\x12\x1f\n" +
@@ -2262,7 +2574,9 @@ const file_ogcloud_node_v1_query_proto_rawDesc = "" +
 	"playerName\x12.\n" +
 	"\x13permission_group_id\x18\x03 \x01(\tR\x11permissionGroupId\x12B\n" +
 	"\x0frank_expires_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\rrankExpiresAt\x12\x18\n" +
-	"\aversion\x18\x05 \x01(\x04R\aversion\"K\n" +
+	"\aversion\x18\x05 \x01(\x04R\aversion\x121\n" +
+	"\x04mute\x18\x06 \x01(\v2\x1d.ogcloud.events.v1.PunishmentR\x04mute\x12/\n" +
+	"\x03ban\x18\a \x01(\v2\x1d.ogcloud.events.v1.PunishmentR\x03ban\"K\n" +
 	"\x19GetPermissionGroupRequest\x12.\n" +
 	"\x13permission_group_id\x18\x01 \x01(\tR\x11permissionGroupId\"i\n" +
 	"\x1aGetPermissionGroupResponse\x12K\n" +
@@ -2379,7 +2693,25 @@ const file_ogcloud_node_v1_query_proto_rawDesc = "" +
 	"\x12ListPlayersRequest\x12\x1b\n" +
 	"\tserver_id\x18\x01 \x01(\tR\bserverId\"P\n" +
 	"\x13ListPlayersResponse\x129\n" +
-	"\aplayers\x18\x01 \x03(\v2\x1f.ogcloud.node.v1.PlayerLocationR\aplayers*r\n" +
+	"\aplayers\x18\x01 \x03(\v2\x1f.ogcloud.node.v1.PlayerLocationR\aplayers\" \n" +
+	"\x1eListPunishmentTemplatesRequest\"d\n" +
+	"\x1fListPunishmentTemplatesResponse\x12A\n" +
+	"\ttemplates\x18\x01 \x03(\v2#.ogcloud.node.v1.PunishmentTemplateR\ttemplates\"\xb7\x01\n" +
+	"\x12PunishmentTemplate\x12\x1f\n" +
+	"\vtemplate_id\x18\x01 \x01(\tR\n" +
+	"templateId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x125\n" +
+	"\x04kind\x18\x03 \x01(\x0e2!.ogcloud.events.v1.PunishmentKindR\x04kind\x125\n" +
+	"\x05steps\x18\x04 \x03(\v2\x1f.ogcloud.node.v1.PunishmentStepR\x05steps\"G\n" +
+	"\x0ePunishmentStep\x125\n" +
+	"\bduration\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\bduration\"8\n" +
+	"\x15GetPunishmentsRequest\x12\x1f\n" +
+	"\vplayer_name\x18\x01 \x01(\tR\n" +
+	"playerName\"z\n" +
+	"\x16GetPunishmentsResponse\x12\x1f\n" +
+	"\vplayer_name\x18\x01 \x01(\tR\n" +
+	"playerName\x12?\n" +
+	"\vpunishments\x18\x02 \x03(\v2\x1d.ogcloud.events.v1.PunishmentR\vpunishments*r\n" +
 	"\n" +
 	"PortalKind\x12\x1b\n" +
 	"\x17PORTAL_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
@@ -2402,84 +2734,100 @@ func file_ogcloud_node_v1_query_proto_rawDescGZIP() []byte {
 }
 
 var file_ogcloud_node_v1_query_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_ogcloud_node_v1_query_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
+var file_ogcloud_node_v1_query_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
 var file_ogcloud_node_v1_query_proto_goTypes = []any{
-	(PortalKind)(0),                      // 0: ogcloud.node.v1.PortalKind
-	(*ServerInfo)(nil),                   // 1: ogcloud.node.v1.ServerInfo
-	(*GetServerRequest)(nil),             // 2: ogcloud.node.v1.GetServerRequest
-	(*GetServerResponse)(nil),            // 3: ogcloud.node.v1.GetServerResponse
-	(*ListServersRequest)(nil),           // 4: ogcloud.node.v1.ListServersRequest
-	(*ListServersResponse)(nil),          // 5: ogcloud.node.v1.ListServersResponse
-	(*FindPlayerRequest)(nil),            // 6: ogcloud.node.v1.FindPlayerRequest
-	(*FindPlayerResponse)(nil),           // 7: ogcloud.node.v1.FindPlayerResponse
-	(*PlayerLocation)(nil),               // 8: ogcloud.node.v1.PlayerLocation
-	(*GetPlayerProfileRequest)(nil),      // 9: ogcloud.node.v1.GetPlayerProfileRequest
-	(*GetPlayerProfileResponse)(nil),     // 10: ogcloud.node.v1.GetPlayerProfileResponse
-	(*PlayerProfile)(nil),                // 11: ogcloud.node.v1.PlayerProfile
-	(*GetPermissionGroupRequest)(nil),    // 12: ogcloud.node.v1.GetPermissionGroupRequest
-	(*GetPermissionGroupResponse)(nil),   // 13: ogcloud.node.v1.GetPermissionGroupResponse
-	(*PermissionGroup)(nil),              // 14: ogcloud.node.v1.PermissionGroup
-	(*ListNpcsRequest)(nil),              // 15: ogcloud.node.v1.ListNpcsRequest
-	(*ListNpcsResponse)(nil),             // 16: ogcloud.node.v1.ListNpcsResponse
-	(*Npc)(nil),                          // 17: ogcloud.node.v1.Npc
-	(*NpcPatch)(nil),                     // 18: ogcloud.node.v1.NpcPatch
-	(*Location)(nil),                     // 19: ogcloud.node.v1.Location
-	(*NpcAction)(nil),                    // 20: ogcloud.node.v1.NpcAction
-	(*NpcTransfer)(nil),                  // 21: ogcloud.node.v1.NpcTransfer
-	(*ListPortalsRequest)(nil),           // 22: ogcloud.node.v1.ListPortalsRequest
-	(*ListPortalsResponse)(nil),          // 23: ogcloud.node.v1.ListPortalsResponse
-	(*Portal)(nil),                       // 24: ogcloud.node.v1.Portal
-	(*PortalPlace)(nil),                  // 25: ogcloud.node.v1.PortalPlace
-	(*PortalTarget)(nil),                 // 26: ogcloud.node.v1.PortalTarget
-	(*PortalPatch)(nil),                  // 27: ogcloud.node.v1.PortalPatch
-	(*ListGroupsRequest)(nil),            // 28: ogcloud.node.v1.ListGroupsRequest
-	(*ListGroupsResponse)(nil),           // 29: ogcloud.node.v1.ListGroupsResponse
-	(*GroupInfo)(nil),                    // 30: ogcloud.node.v1.GroupInfo
-	(*ListPermissionGroupsRequest)(nil),  // 31: ogcloud.node.v1.ListPermissionGroupsRequest
-	(*ListPermissionGroupsResponse)(nil), // 32: ogcloud.node.v1.ListPermissionGroupsResponse
-	(*ListPlayersRequest)(nil),           // 33: ogcloud.node.v1.ListPlayersRequest
-	(*ListPlayersResponse)(nil),          // 34: ogcloud.node.v1.ListPlayersResponse
-	(v1.GroupType)(0),                    // 35: ogcloud.events.v1.GroupType
-	(v1.ServerState)(0),                  // 36: ogcloud.events.v1.ServerState
-	(v1.GameState)(0),                    // 37: ogcloud.events.v1.GameState
-	(*timestamppb.Timestamp)(nil),        // 38: google.protobuf.Timestamp
-	(v1.RoutingStrategy)(0),              // 39: ogcloud.events.v1.RoutingStrategy
+	(PortalKind)(0),                         // 0: ogcloud.node.v1.PortalKind
+	(*ServerInfo)(nil),                      // 1: ogcloud.node.v1.ServerInfo
+	(*GetServerRequest)(nil),                // 2: ogcloud.node.v1.GetServerRequest
+	(*GetServerResponse)(nil),               // 3: ogcloud.node.v1.GetServerResponse
+	(*ListServersRequest)(nil),              // 4: ogcloud.node.v1.ListServersRequest
+	(*ListServersResponse)(nil),             // 5: ogcloud.node.v1.ListServersResponse
+	(*FindPlayerRequest)(nil),               // 6: ogcloud.node.v1.FindPlayerRequest
+	(*FindPlayerResponse)(nil),              // 7: ogcloud.node.v1.FindPlayerResponse
+	(*PlayerLocation)(nil),                  // 8: ogcloud.node.v1.PlayerLocation
+	(*GetPlayerProfileRequest)(nil),         // 9: ogcloud.node.v1.GetPlayerProfileRequest
+	(*GetPlayerProfileResponse)(nil),        // 10: ogcloud.node.v1.GetPlayerProfileResponse
+	(*PlayerProfile)(nil),                   // 11: ogcloud.node.v1.PlayerProfile
+	(*GetPermissionGroupRequest)(nil),       // 12: ogcloud.node.v1.GetPermissionGroupRequest
+	(*GetPermissionGroupResponse)(nil),      // 13: ogcloud.node.v1.GetPermissionGroupResponse
+	(*PermissionGroup)(nil),                 // 14: ogcloud.node.v1.PermissionGroup
+	(*ListNpcsRequest)(nil),                 // 15: ogcloud.node.v1.ListNpcsRequest
+	(*ListNpcsResponse)(nil),                // 16: ogcloud.node.v1.ListNpcsResponse
+	(*Npc)(nil),                             // 17: ogcloud.node.v1.Npc
+	(*NpcPatch)(nil),                        // 18: ogcloud.node.v1.NpcPatch
+	(*Location)(nil),                        // 19: ogcloud.node.v1.Location
+	(*NpcAction)(nil),                       // 20: ogcloud.node.v1.NpcAction
+	(*NpcTransfer)(nil),                     // 21: ogcloud.node.v1.NpcTransfer
+	(*ListPortalsRequest)(nil),              // 22: ogcloud.node.v1.ListPortalsRequest
+	(*ListPortalsResponse)(nil),             // 23: ogcloud.node.v1.ListPortalsResponse
+	(*Portal)(nil),                          // 24: ogcloud.node.v1.Portal
+	(*PortalPlace)(nil),                     // 25: ogcloud.node.v1.PortalPlace
+	(*PortalTarget)(nil),                    // 26: ogcloud.node.v1.PortalTarget
+	(*PortalPatch)(nil),                     // 27: ogcloud.node.v1.PortalPatch
+	(*ListGroupsRequest)(nil),               // 28: ogcloud.node.v1.ListGroupsRequest
+	(*ListGroupsResponse)(nil),              // 29: ogcloud.node.v1.ListGroupsResponse
+	(*GroupInfo)(nil),                       // 30: ogcloud.node.v1.GroupInfo
+	(*ListPermissionGroupsRequest)(nil),     // 31: ogcloud.node.v1.ListPermissionGroupsRequest
+	(*ListPermissionGroupsResponse)(nil),    // 32: ogcloud.node.v1.ListPermissionGroupsResponse
+	(*ListPlayersRequest)(nil),              // 33: ogcloud.node.v1.ListPlayersRequest
+	(*ListPlayersResponse)(nil),             // 34: ogcloud.node.v1.ListPlayersResponse
+	(*ListPunishmentTemplatesRequest)(nil),  // 35: ogcloud.node.v1.ListPunishmentTemplatesRequest
+	(*ListPunishmentTemplatesResponse)(nil), // 36: ogcloud.node.v1.ListPunishmentTemplatesResponse
+	(*PunishmentTemplate)(nil),              // 37: ogcloud.node.v1.PunishmentTemplate
+	(*PunishmentStep)(nil),                  // 38: ogcloud.node.v1.PunishmentStep
+	(*GetPunishmentsRequest)(nil),           // 39: ogcloud.node.v1.GetPunishmentsRequest
+	(*GetPunishmentsResponse)(nil),          // 40: ogcloud.node.v1.GetPunishmentsResponse
+	(v1.GroupType)(0),                       // 41: ogcloud.events.v1.GroupType
+	(v1.ServerState)(0),                     // 42: ogcloud.events.v1.ServerState
+	(v1.GameState)(0),                       // 43: ogcloud.events.v1.GameState
+	(*timestamppb.Timestamp)(nil),           // 44: google.protobuf.Timestamp
+	(*v1.Punishment)(nil),                   // 45: ogcloud.events.v1.Punishment
+	(v1.RoutingStrategy)(0),                 // 46: ogcloud.events.v1.RoutingStrategy
+	(v1.PunishmentKind)(0),                  // 47: ogcloud.events.v1.PunishmentKind
+	(*durationpb.Duration)(nil),             // 48: google.protobuf.Duration
 }
 var file_ogcloud_node_v1_query_proto_depIdxs = []int32{
-	35, // 0: ogcloud.node.v1.ServerInfo.group_type:type_name -> ogcloud.events.v1.GroupType
-	36, // 1: ogcloud.node.v1.ServerInfo.state:type_name -> ogcloud.events.v1.ServerState
-	37, // 2: ogcloud.node.v1.ServerInfo.game_state:type_name -> ogcloud.events.v1.GameState
+	41, // 0: ogcloud.node.v1.ServerInfo.group_type:type_name -> ogcloud.events.v1.GroupType
+	42, // 1: ogcloud.node.v1.ServerInfo.state:type_name -> ogcloud.events.v1.ServerState
+	43, // 2: ogcloud.node.v1.ServerInfo.game_state:type_name -> ogcloud.events.v1.GameState
 	1,  // 3: ogcloud.node.v1.GetServerResponse.server:type_name -> ogcloud.node.v1.ServerInfo
 	1,  // 4: ogcloud.node.v1.ListServersResponse.servers:type_name -> ogcloud.node.v1.ServerInfo
 	8,  // 5: ogcloud.node.v1.FindPlayerResponse.location:type_name -> ogcloud.node.v1.PlayerLocation
 	11, // 6: ogcloud.node.v1.GetPlayerProfileResponse.profile:type_name -> ogcloud.node.v1.PlayerProfile
-	38, // 7: ogcloud.node.v1.PlayerProfile.rank_expires_at:type_name -> google.protobuf.Timestamp
-	14, // 8: ogcloud.node.v1.GetPermissionGroupResponse.permission_group:type_name -> ogcloud.node.v1.PermissionGroup
-	17, // 9: ogcloud.node.v1.ListNpcsResponse.npcs:type_name -> ogcloud.node.v1.Npc
-	19, // 10: ogcloud.node.v1.Npc.location:type_name -> ogcloud.node.v1.Location
-	20, // 11: ogcloud.node.v1.Npc.left_click:type_name -> ogcloud.node.v1.NpcAction
-	20, // 12: ogcloud.node.v1.Npc.right_click:type_name -> ogcloud.node.v1.NpcAction
-	19, // 13: ogcloud.node.v1.NpcPatch.location:type_name -> ogcloud.node.v1.Location
-	20, // 14: ogcloud.node.v1.NpcPatch.left_click:type_name -> ogcloud.node.v1.NpcAction
-	20, // 15: ogcloud.node.v1.NpcPatch.right_click:type_name -> ogcloud.node.v1.NpcAction
-	21, // 16: ogcloud.node.v1.NpcAction.transfer:type_name -> ogcloud.node.v1.NpcTransfer
-	39, // 17: ogcloud.node.v1.NpcTransfer.routing_strategy:type_name -> ogcloud.events.v1.RoutingStrategy
-	24, // 18: ogcloud.node.v1.ListPortalsResponse.portals:type_name -> ogcloud.node.v1.Portal
-	25, // 19: ogcloud.node.v1.Portal.place:type_name -> ogcloud.node.v1.PortalPlace
-	26, // 20: ogcloud.node.v1.Portal.target:type_name -> ogcloud.node.v1.PortalTarget
-	0,  // 21: ogcloud.node.v1.PortalPlace.kind:type_name -> ogcloud.node.v1.PortalKind
-	39, // 22: ogcloud.node.v1.PortalTarget.routing_strategy:type_name -> ogcloud.events.v1.RoutingStrategy
-	25, // 23: ogcloud.node.v1.PortalPatch.place:type_name -> ogcloud.node.v1.PortalPlace
-	26, // 24: ogcloud.node.v1.PortalPatch.target:type_name -> ogcloud.node.v1.PortalTarget
-	30, // 25: ogcloud.node.v1.ListGroupsResponse.groups:type_name -> ogcloud.node.v1.GroupInfo
-	35, // 26: ogcloud.node.v1.GroupInfo.group_type:type_name -> ogcloud.events.v1.GroupType
-	14, // 27: ogcloud.node.v1.ListPermissionGroupsResponse.permission_groups:type_name -> ogcloud.node.v1.PermissionGroup
-	8,  // 28: ogcloud.node.v1.ListPlayersResponse.players:type_name -> ogcloud.node.v1.PlayerLocation
-	29, // [29:29] is the sub-list for method output_type
-	29, // [29:29] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	44, // 7: ogcloud.node.v1.PlayerProfile.rank_expires_at:type_name -> google.protobuf.Timestamp
+	45, // 8: ogcloud.node.v1.PlayerProfile.mute:type_name -> ogcloud.events.v1.Punishment
+	45, // 9: ogcloud.node.v1.PlayerProfile.ban:type_name -> ogcloud.events.v1.Punishment
+	14, // 10: ogcloud.node.v1.GetPermissionGroupResponse.permission_group:type_name -> ogcloud.node.v1.PermissionGroup
+	17, // 11: ogcloud.node.v1.ListNpcsResponse.npcs:type_name -> ogcloud.node.v1.Npc
+	19, // 12: ogcloud.node.v1.Npc.location:type_name -> ogcloud.node.v1.Location
+	20, // 13: ogcloud.node.v1.Npc.left_click:type_name -> ogcloud.node.v1.NpcAction
+	20, // 14: ogcloud.node.v1.Npc.right_click:type_name -> ogcloud.node.v1.NpcAction
+	19, // 15: ogcloud.node.v1.NpcPatch.location:type_name -> ogcloud.node.v1.Location
+	20, // 16: ogcloud.node.v1.NpcPatch.left_click:type_name -> ogcloud.node.v1.NpcAction
+	20, // 17: ogcloud.node.v1.NpcPatch.right_click:type_name -> ogcloud.node.v1.NpcAction
+	21, // 18: ogcloud.node.v1.NpcAction.transfer:type_name -> ogcloud.node.v1.NpcTransfer
+	46, // 19: ogcloud.node.v1.NpcTransfer.routing_strategy:type_name -> ogcloud.events.v1.RoutingStrategy
+	24, // 20: ogcloud.node.v1.ListPortalsResponse.portals:type_name -> ogcloud.node.v1.Portal
+	25, // 21: ogcloud.node.v1.Portal.place:type_name -> ogcloud.node.v1.PortalPlace
+	26, // 22: ogcloud.node.v1.Portal.target:type_name -> ogcloud.node.v1.PortalTarget
+	0,  // 23: ogcloud.node.v1.PortalPlace.kind:type_name -> ogcloud.node.v1.PortalKind
+	46, // 24: ogcloud.node.v1.PortalTarget.routing_strategy:type_name -> ogcloud.events.v1.RoutingStrategy
+	25, // 25: ogcloud.node.v1.PortalPatch.place:type_name -> ogcloud.node.v1.PortalPlace
+	26, // 26: ogcloud.node.v1.PortalPatch.target:type_name -> ogcloud.node.v1.PortalTarget
+	30, // 27: ogcloud.node.v1.ListGroupsResponse.groups:type_name -> ogcloud.node.v1.GroupInfo
+	41, // 28: ogcloud.node.v1.GroupInfo.group_type:type_name -> ogcloud.events.v1.GroupType
+	14, // 29: ogcloud.node.v1.ListPermissionGroupsResponse.permission_groups:type_name -> ogcloud.node.v1.PermissionGroup
+	8,  // 30: ogcloud.node.v1.ListPlayersResponse.players:type_name -> ogcloud.node.v1.PlayerLocation
+	37, // 31: ogcloud.node.v1.ListPunishmentTemplatesResponse.templates:type_name -> ogcloud.node.v1.PunishmentTemplate
+	47, // 32: ogcloud.node.v1.PunishmentTemplate.kind:type_name -> ogcloud.events.v1.PunishmentKind
+	38, // 33: ogcloud.node.v1.PunishmentTemplate.steps:type_name -> ogcloud.node.v1.PunishmentStep
+	48, // 34: ogcloud.node.v1.PunishmentStep.duration:type_name -> google.protobuf.Duration
+	45, // 35: ogcloud.node.v1.GetPunishmentsResponse.punishments:type_name -> ogcloud.events.v1.Punishment
+	36, // [36:36] is the sub-list for method output_type
+	36, // [36:36] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_ogcloud_node_v1_query_proto_init() }
@@ -2502,7 +2850,7 @@ func file_ogcloud_node_v1_query_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ogcloud_node_v1_query_proto_rawDesc), len(file_ogcloud_node_v1_query_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   34,
+			NumMessages:   40,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

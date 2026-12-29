@@ -10,6 +10,7 @@ import type {
   SetRankRequest,
   SignInRulesView,
   TextPreviewRequest,
+  TransferAllRequest,
   TransferRequest,
   UpdateGroupRequest,
   UpdateNetworkSettingsRequest,
@@ -150,7 +151,7 @@ export function handlersOf(network: DemoNetwork) {
     change("post", api.getServerKillUrl(":id"), ({ id }) =>
       network.killServer(id),
     ),
-    change<TransferRequest>(
+    change<TransferAllRequest>(
       "post",
       api.getServerTransferAllUrl(":id"),
       ({ id, body }) => network.transferAll(id, body),
@@ -235,6 +236,9 @@ export function handlersOf(network: DemoNetwork) {
       "post",
       api.getPlayerTransferUrl(":id"),
       ({ id, body }) => network.transfer(id, body),
+    ),
+    change("post", api.getPunishmentCreateUrl(":id"), ({ id }) =>
+      network.kick(id),
     ),
 
     reads(api.getPermissionGroupListUrl(), network.ranks),
