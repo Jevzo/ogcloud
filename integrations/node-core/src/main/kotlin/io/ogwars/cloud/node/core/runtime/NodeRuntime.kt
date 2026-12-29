@@ -75,6 +75,7 @@ abstract class NodeRuntime(
     fun start() {
         session.start()
         every(HEARTBEAT, "heartbeat", task = ::heartbeat)
+        every(ARRIVAL_RETRY, "arrivals' rank retry") { permissions.reloadArrivals().whenComplete(::retried) }
         every(RANK_RETRY, "rank retry") { permissions.reloadPending().whenComplete(::retried) }
         every(RANK_REFRESH, "rank refresh") { permissions.reloadAll().whenComplete(::reloaded) }
         startTasks()
@@ -300,6 +301,9 @@ abstract class NodeRuntime(
         /** What no player can be called, and every server takes as a name. */
         const val NOBODY = "-"
         val HEARTBEAT: Duration = Duration.ofSeconds(5)
+
+        /** A player's session names their new server a moment after they came. */
+        val ARRIVAL_RETRY: Duration = Duration.ofSeconds(1)
 
         /** Often, since a mute counts only once it is known (D-0364). */
         val RANK_RETRY: Duration = Duration.ofSeconds(5)

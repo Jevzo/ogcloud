@@ -1,6 +1,8 @@
 package io.ogwars.cloud.api.moderation
 
+import io.ogwars.cloud.api.audit.CurrentActor
 import io.ogwars.cloud.api.live.PLAYERS_PATH
+import io.ogwars.cloud.api.punishments.ActingModerators
 import io.ogwars.cloud.api.punishments.PunishmentView
 import io.ogwars.cloud.api.punishments.toView
 import io.ogwars.cloud.api.web.ApiArea
@@ -28,13 +30,18 @@ data class SecondAccountView(
     val ban: PunishmentView?,
 )
 
-private fun SecondAccount.toView(now: Instant) = SecondAccountView(playerUuid, playerName, joinedAt, ban?.toView(now))
+private fun SecondAccount.toView(
+    now: Instant,
+    viewer: UUID?,
+) = SecondAccountView(playerUuid, playerName, joinedAt, ban?.toView(now, viewer))
 
 @Tag(name = ApiArea.MODERATION)
 @RestController
 @RequestMapping("$PLAYERS_PATH/{uuid}/second-accounts")
 class SecondAccountController(
     private val accounts: SecondAccounts,
+    private val moderators: ActingModerators,
+    private val actors: CurrentActor,
     private val clock: Clock,
 ) {
     @Operation(
@@ -51,6 +58,7 @@ class SecondAccountController(
         @PathVariable uuid: UUID,
     ): List<SecondAccountView> {
         val now = clock.instant()
-        return accounts.of(uuid, now).map { it.toView(now) }
+        val viewer = moderators.caller(actors.current()).player
+        return accounts.of(uuid, now).map { it.toView(now, viewer) }
     }
 }

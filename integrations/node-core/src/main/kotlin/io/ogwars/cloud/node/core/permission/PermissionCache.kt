@@ -28,8 +28,23 @@ data class Rank(
     fun isAs(held: Rank?): Boolean =
         held != null && group == held.group && profile.withoutPlace() == held.profile.withoutPlace()
 
+    /** This one with what it lacks and [held] still tells: a newer copy of the group, and that somebody hides. */
+    fun over(held: Rank): Rank =
+        when {
+            profile.elsewhere && !held.profile.elsewhere && profile.version == held.profile.version -> held.over(this)
+            else -> copy(profile = profile.hiddenAs(held.profile), group = group.newer(held.group))
+        }
+
+    private fun PlayerProfile.hiddenAs(held: PlayerProfile) =
+        if (elsewhere && held.hidden) toBuilder().setHidden(true).build() else this
+
+    private fun PermissionGroup.newer(other: PermissionGroup) = if (other.isNewerThan(this)) other else this
+
     private fun PlayerProfile.withoutPlace() = if (elsewhere) toBuilder().clearElsewhere().build() else this
 }
+
+private fun PermissionGroup.isNewerThan(other: PermissionGroup): Boolean =
+    permissionGroupId == other.permissionGroupId && version > other.version
 
 /** What OgCloud says about a permission; [DEFAULT] leaves it to the platform, e.g. with the permission system off. */
 enum class Decision { ALLOW, DENY, DEFAULT }
@@ -83,6 +98,10 @@ class PermissionCache(
     fun reloadPending(): CompletableFuture<Set<UUID>> =
         reload(pending + (present.keys - ranks.keys) + present.filterValues(::isRecent).keys)
 
+    /** Loads the ranks again of those who have just come and of whom this node was not told all yet. */
+    fun reloadArrivals(): CompletableFuture<Set<UUID>> =
+        reload(present.filterValues(::isRecent).keys.filterTo(mutableSetOf()) { ranks[it]?.profile?.elsewhere == true })
+
     fun unload(player: UUID) {
         present.remove(player)
         pending.remove(player)
@@ -132,9 +151,6 @@ class PermissionCache(
         return replaced
     }
 
-    private fun PermissionGroup.isNewerThan(other: PermissionGroup): Boolean =
-        permissionGroupId == other.permissionGroupId && version > other.version
-
     private fun reload(players: Set<UUID>): CompletableFuture<Set<UUID>> {
         // Many players share few groups, and every node of a restarted gateway asks at once.
         val groups = ConcurrentHashMap<String, CompletableFuture<PermissionGroup?>>()
@@ -179,15 +195,9 @@ class PermissionCache(
         ranks.compute(player) { _, held ->
             when {
                 player !in present -> null
-
-                held != null && held.profile.version > rank.profile.version -> held
-
-                // The session is behind; what is known of a player who is here must not get lost.
-                held != null && rank.profile.elsewhere && !held.profile.elsewhere -> held
-
-                held != null && held.group.isNewerThan(rank.group) -> rank.copy(group = held.group)
-
-                else -> rank
+                held == null -> rank
+                held.profile.version > rank.profile.version -> held
+                else -> rank.over(held)
             }
         }
 

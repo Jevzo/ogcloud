@@ -52,7 +52,7 @@ class MuteGuardTest {
         val unknown = UUID.randomUUID()
         permissions.load(unknown)
 
-        guard.refusal(unknown)?.toPlain() shouldBe "One moment, then you can write."
+        guard.refusal(unknown)?.toPlain() shouldBe WAIT
         guard.refusal(unknown, "/spawn") shouldBe null
         clock.advance(Duration.ofSeconds(10))
         guard.refusal(unknown) shouldBe null
@@ -64,7 +64,7 @@ class MuteGuardTest {
         val rita = UUID.randomUUID()
         permissions.load(rita, profile("Rita").setMute(mute).setElsewhere(true).build())
 
-        guard.refusal(rita)?.toPlain() shouldBe "One moment, then you can write."
+        guard.refusal(rita)?.toPlain() shouldBe WAIT
         guard.isMuted(rita) shouldBe true
     }
 
@@ -92,5 +92,9 @@ class MuteGuardTest {
     @ValueSource(strings = ["/hub", "/message", "/shout hi", "/spawn msg", "/", ""])
     fun `other commands go on working`(command: String) {
         guard.refusal(steve, command) shouldBe null
+    }
+
+    private companion object {
+        const val WAIT = "One moment, this server is still checking whether you can write."
     }
 }

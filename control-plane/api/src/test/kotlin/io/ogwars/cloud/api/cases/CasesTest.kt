@@ -216,6 +216,11 @@ class CasesTest(
         val given = oauth.json(oauth.call("POST", path, moderator, mute))
 
         given["caseId"] shouldBe case.id.toString()
+        // Whoever got it reads what they got, but not that a case holds more.
+        val subject = testUsers.token(link(testUsers.create(BuiltInRole.MODERATOR.id), reported))
+        val own = oauth.json(oauth.call("GET", "/api/v1/punishments?playerUuid=${reported.uuid}", subject))["items"]
+        (own as List<*>).map { (it as Map<*, *>)["caseId"] } shouldBe listOf(null, null)
+        oauth.json(oauth.call("GET", "/api/v1/punishments/${given["id"]}", subject))["caseId"] shouldBe null
     }
 
     @Test

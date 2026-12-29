@@ -75,6 +75,11 @@ class PlayerNotesTest(
         val colleague = testUsers.token(testUsers.create(BuiltInRole.MODERATOR.id))
         listed(colleague) shouldContainExactly listOf(note)
         logged(colleague).size shouldBe 1
+
+        // However somebody writes the id.
+        val shouted = path(player).replace("$player", "$player".uppercase())
+        oauth.call("POST", shouted, colleague, mapOf("text" to "Still here")).statusCode() shouldBe CREATED
+        listOf(colleague, moderator).map { logged(it).size } shouldContainExactly listOf(2, 0)
     }
 
     private fun logged(token: String) =

@@ -2,6 +2,8 @@ package io.ogwars.cloud.node.core.permission
 
 import io.ogwars.cloud.contracts.events.v1.PermissionGroupUpdated
 import io.ogwars.cloud.contracts.events.v1.PlayerPermissionsUpdated
+import io.ogwars.cloud.contracts.events.v1.Punishment
+import io.ogwars.cloud.contracts.events.v1.PunishmentKind
 import io.ogwars.cloud.contracts.node.v1.PermissionGroup
 import io.ogwars.cloud.contracts.node.v1.PlayerProfile
 import io.ogwars.cloud.node.core.MutableClock
@@ -128,6 +130,37 @@ class PermissionCacheTest {
         queries.profiles[steve] = hidden
         cache.reloadPending().join() shouldContainExactly setOf(steve)
         cache.rank(steve)?.profile shouldBe hidden
+    }
+
+    // The session of somebody who is here can be missing for a moment, as after a failover, while the team acts.
+    @Test
+    fun `what is new counts although the rest comes later, and nobody who hides shows meanwhile`() {
+        val mute = Punishment.newBuilder().setKind(PunishmentKind.PUNISHMENT_KIND_MUTE).build()
+        queries.profiles[steve] = profile("default", 1).toBuilder().setHidden(true).build()
+        cache.load(steve).join()
+        clock.advance(Duration.ofSeconds(10))
+        val muted = profile("admin", 2).toBuilder().setMute(mute).setElsewhere(true)
+        queries.profiles[steve] = muted.build()
+
+        repeat(2) { cache.reloadAll().join() }
+
+        cache.rank(steve)?.profile shouldBe muted.setHidden(true).build()
+        cache.decide(steve, "anything", permissionSystemEnabled = true) shouldBe Decision.ALLOW
+        val whole = profile("admin", 2).toBuilder().setMute(mute.toBuilder().setReason("Spam")).build()
+        queries.profiles[steve] = whole
+        cache.reloadPending().join() shouldContainExactly setOf(steve)
+        cache.rank(steve)?.profile shouldBe whole
+    }
+
+    @Test
+    fun `only those who have just come are asked for again at once`() {
+        queries.profiles[steve] = profile("default", 1).toBuilder().setElsewhere(true).build()
+        cache.load(steve).join()
+        queries.profiles[steve] = profile("admin", 2)
+
+        cache.reloadArrivals().join() shouldContainExactly setOf(steve)
+        queries.profiles[steve] = profile("default", 3)
+        cache.reloadArrivals().join() shouldBe emptySet()
     }
 
     // The change went to the server they left, since their session still named it.
