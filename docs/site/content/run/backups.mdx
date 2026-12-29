@@ -10,7 +10,8 @@ or at least in another city.
   between.
 - **Templates and worlds** are copied every hour. A static server saves its files every 30 minutes while it runs, so a lost
   world is at most about an hour and a half old.
-- Both are kept for 14 days (`retention.backups`). Only of the saves a static server makes while it runs is just the newest one
+- **Pictures and videos on [cases](/dashboard/reports/#pictures-and-videos)** are copied with them.
+- All of it is kept for 14 days (`retention.backups`), and so is what somebody deleted. Only of the saves a static server makes while it runs is just the newest one
   kept.
 
 Every copy also checks that nothing of the worlds already copied is missing, and copies again what is.
@@ -69,7 +70,8 @@ Prometheus as `OgCloudBackupProblem` if you run the [monitoring](/run/monitoring
 
 ## Bringing the templates back
 
-When only the data bucket lost its templates, the cluster stays as it is. One job copies back whatever is missing:
+When only the data bucket lost its templates, the cluster stays as it is. One job copies back whatever is missing, the files of cases
+too:
 
 ```sh
 kubectl -n ogcloud create job bring-templates-back --from=cronjob/ogcloud-backup-templates --dry-run=client -o json \
