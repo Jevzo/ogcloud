@@ -455,7 +455,7 @@ description = "Cut what the desktop app reads of the API's answers out of contra
 run = """
 go run ./data-plane/pkg/cmd/codegen schemas -in contracts/openapi/openapi.yaml -out apps/desktop/src-tauri/contract.gen.json \
   OverviewView:playersOnline,maxPlayers,maintenance,serversByState,problems ProblemView:kind Ticket:ticket \
-  JobEvent:state,message AlertEvent:subjectId,kind,attributes
+  JobEvent:state,message AlertEvent:subjectId,kind,attributes CaseCounts:open
 """
 
 [tasks."gen:tokens"]

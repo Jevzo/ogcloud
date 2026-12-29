@@ -8,7 +8,7 @@ use tauri_plugin_log::log;
 
 use crate::{
     auth::{AuthError, Session},
-    contract::{OverviewView, Ticket},
+    contract::{CaseCounts, OverviewView, Ticket},
     events::{Event, EventReader},
     http::{self, NoAnswer},
     origin::Origin,
@@ -18,6 +18,7 @@ use crate::{
 const OVERVIEW: &str = "/api/v1/overview";
 const TICKETS: &str = "/api/v1/events/tickets";
 const EVENTS: &str = "/api/v1/events";
+const CASES: &str = "/api/v1/cases/counts";
 
 const LARGEST_EVENT: usize = 1024 * 1024;
 
@@ -50,6 +51,20 @@ impl Api {
                 ..
             }) => Ok(None),
             answered => read(OVERVIEW, answered?).await.map(Some),
+        }
+    }
+
+    /// How many cases wait for a moderator; none for somebody who may not know, or from a network without cases.
+    pub async fn waiting_cases(&self) -> Result<Option<i32>, AuthError> {
+        match self.ask(Method::GET, CASES).await {
+            Err(AuthError::Failed {
+                status: StatusCode::FORBIDDEN | StatusCode::NOT_FOUND,
+                ..
+            }) => Ok(None),
+            answered => {
+                let CaseCounts { open } = read(CASES, answered?).await?;
+                Ok(Some(open))
+            }
         }
     }
 

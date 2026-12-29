@@ -6,7 +6,13 @@ import { type AllSettings, app, type Network, type Wishes } from "./app.ts";
 import { useFailureToast } from "./failure-toast.ts";
 import { showPage } from "./own-page.ts";
 
-const KINDS = ["alerts", "failedJobs", "connection", "downloads"] as const;
+const KINDS = [
+  "alerts",
+  "failedJobs",
+  "reports",
+  "connection",
+  "downloads",
+] as const;
 
 /** Every change counts at once, so there is nothing to save. */
 export function SettingsPage({ networks }: { networks: readonly Network[] }) {

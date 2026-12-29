@@ -140,6 +140,20 @@ async fn events_bring_news_and_a_fresh_look() {
 }
 
 #[tokio::test]
+async fn cases_are_counted_first_and_with_each_change() {
+    let network = FakeNetwork::start().await;
+    network.has_cases(1);
+    let mut watcher = Watcher::signed_in(&network);
+    watcher.hears_until(&News::Cases(1)).await;
+
+    network.has_cases(2);
+    for _ in 0..3 {
+        network.sends("case", &json!({ "caseId": NETWORK }));
+    }
+    watcher.hears_until(&News::Cases(2)).await;
+}
+
+#[tokio::test]
 async fn the_counts_are_read_again_without_an_event() {
     let network = FakeNetwork::start().await;
     network.counts(5, &[]);

@@ -11,6 +11,8 @@ pub enum Event {
     Changed,
     Job(JobEvent),
     Alert(AlertEvent),
+    /// A case was opened, changed or deleted.
+    Case,
 }
 
 /// Puts events together from whatever pieces the connection brings (the format of Server-Sent Events).
@@ -68,6 +70,7 @@ fn understood(name: &str, data: &str) -> Option<Event> {
         "server" | "scaling" => Some(Event::Changed),
         "job" => parsed(name, data).map(Event::Job),
         "alert" => parsed(name, data).map(Event::Alert),
+        "case" => Some(Event::Case),
         // A newer network may send more.
         _ => None,
     }
@@ -119,8 +122,8 @@ mod tests {
     fn what_nobody_knows_is_skipped_and_the_rest_still_read() {
         let mut reader = EventReader::default();
         let events = reader.read(
-            b"event: later\ndata: {}\n\nevent: alert\ndata: {\"kind\":1}\n\ndata: {}\n\nevent: scaling\ndata: {}\n\n",
+            b"event: later\ndata: {}\n\nevent: alert\ndata: {\"kind\":1}\n\ndata: {}\n\nevent: scaling\ndata: {}\n\nevent: case\ndata: {}\n\n",
         );
-        assert_eq!(events, [Event::Changed]);
+        assert_eq!(events, [Event::Changed, Event::Case]);
     }
 }

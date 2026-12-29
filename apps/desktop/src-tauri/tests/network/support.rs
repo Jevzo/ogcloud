@@ -55,6 +55,8 @@ struct State {
     issued: u32,
     /// What the overview answers; without one, nobody may read it.
     overview: Option<String>,
+    /// How many cases wait; without a number, the network knows no cases.
+    cases: Option<i32>,
     tickets: u32,
     /// The open event stream; dropping it ends the stream.
     stream: Option<mpsc::UnboundedSender<String>>,
@@ -135,6 +137,10 @@ impl FakeNetwork {
             "somethingNewer": {},
         });
         self.state().overview = Some(overview.to_string());
+    }
+
+    pub fn has_cases(&self, waiting: i32) {
+        self.state().cases = Some(waiting);
     }
 
     /// Sends an event to whoever has the stream open.
@@ -244,6 +250,9 @@ impl State {
         match (request.path.as_str(), &self.overview) {
             ("/api/v1/overview", Some(overview)) => (200, overview.clone()),
             ("/api/v1/overview", None) => (403, String::new()),
+            ("/api/v1/cases/counts", _) if let Some(open) = self.cases => {
+                (200, json!({ "open": open }).to_string())
+            }
             ("/api/v1/events/tickets", _) => {
                 self.tickets += 1;
                 (

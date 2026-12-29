@@ -56,6 +56,10 @@ struct NoticeTexts {
     job_failed: String,
     lost: String,
     problem: String,
+    #[serde(rename = "reports_one")]
+    one_report: String,
+    #[serde(rename = "reports_other")]
+    reports: String,
     signed_out: String,
     update: String,
 }
@@ -182,6 +186,7 @@ impl Texts {
                 filled(&texts.problem, &[("problem", title)])
             }
             Notice::JobFailed(message) => filled(&texts.job_failed, &[("message", message)]),
+            Notice::Reports(waiting) => counted(*waiting, &texts.one_report, &texts.reports),
             Notice::Lost => texts.lost.clone(),
             Notice::Back => texts.back.clone(),
             Notice::SignedOut => texts.signed_out.clone(),

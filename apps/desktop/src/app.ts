@@ -7,6 +7,7 @@ export interface Wishes {
   on: boolean;
   alerts: boolean;
   failedJobs: boolean;
+  reports: boolean;
   connection: boolean;
   downloads: boolean;
 }
