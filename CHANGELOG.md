@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.0.0-alpha.18](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.17...v2.0.0-alpha.18) (2026-12-29)
+
+
+### Features
+
+* a chat filter that may punish ([#172](https://github.com/Jevzo/ogcloud/issues/172)) ([1be95a8](https://github.com/Jevzo/ogcloud/commit/1be95a8850ae33d0f9dd131ae39a8dda4fee4db1))
+* **landing:** show how a report becomes a case ([baa98b1](https://github.com/Jevzo/ogcloud/commit/baa98b1c70645b66b9d21bd65b5bc714f5bce223))
+* moderators join reported players without being seen ([#168](https://github.com/Jevzo/ogcloud/issues/168)) ([10af071](https://github.com/Jevzo/ogcloud/commit/10af07125eec68267ebdec071c086b2887ee981e))
+* pictures and videos on cases ([#170](https://github.com/Jevzo/ogcloud/issues/170)) ([58c34d4](https://github.com/Jevzo/ogcloud/commit/58c34d4eb07242300ea2354b8983b4cb3c56b465))
+* **sdk:** plugins ask, report and punish ([#173](https://github.com/Jevzo/ogcloud/issues/173)) ([1f71939](https://github.com/Jevzo/ogcloud/commit/1f71939cb510754e92d30a34f52a4b396c732650))
+* second accounts, export and erasure ([#171](https://github.com/Jevzo/ogcloud/issues/171)) ([7fa2e3b](https://github.com/Jevzo/ogcloud/commit/7fa2e3bcb5a508bc772a355e0fdf23eb89421106))
+
+
+### Bug Fixes
+
+* what the moderation's security review found ([#174](https://github.com/Jevzo/ogcloud/issues/174)) ([1ef6c72](https://github.com/Jevzo/ogcloud/commit/1ef6c7250bb75fb0e28dda44d3a3ccc0eb51f355))
+
 ## [2.0.0-alpha.17](https://github.com/Jevzo/ogcloud/compare/v2.0.0-alpha.16...v2.0.0-alpha.17) (2026-12-29)
 
 
