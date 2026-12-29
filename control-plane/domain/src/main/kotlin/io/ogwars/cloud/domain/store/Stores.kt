@@ -594,7 +594,7 @@ interface CaseStore {
 
 data class NewReport(
     val id: UUID,
-    /** Null when a chat rule punished for [heldBack]. */
+    /** Null when a chat rule punished for [heldBack], and for a plugin's of [pluginGroup]. */
     val reporter: UUID?,
     val reason: String,
     val at: Instant,
@@ -602,6 +602,8 @@ data class NewReport(
     val serverId: UUID? = null,
     /** What they tried to write (D-0366). */
     val heldBack: String? = null,
+    /** Whose server the plugin runs on that reported them (D-0364). */
+    val pluginGroup: String? = null,
 )
 
 /** A report whose case still lacks what was written before it. */
@@ -691,7 +693,7 @@ data class Mention(
     val writtenAt: Instant,
 )
 
-enum class MentionPlace { PUNISHMENT, NOTE, CASE_COMMENT, CASE_FILE, CASE_CHAT, HELD_BACK }
+enum class MentionPlace { PUNISHMENT, NOTE, CASE_COMMENT, CASE_FILE, CASE_CHAT, HELD_BACK, PLUGIN_REPORT }
 
 interface ScalingLogStore {
     fun append(entry: ScalingLogEntry)

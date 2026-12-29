@@ -17,6 +17,7 @@ import io.ogwars.cloud.domain.punishment.PunishmentKind
 import io.ogwars.cloud.domain.punishment.Sentence
 import io.ogwars.cloud.domain.store.AlreadyReportedException
 import io.ogwars.cloud.domain.store.CaseStore
+import io.ogwars.cloud.domain.store.MentionPlace
 import io.ogwars.cloud.domain.store.NewReport
 import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.PseudonymStore
@@ -132,6 +133,25 @@ class CaseStoreTest(
         players.delete(rita)
         pseudonyms.pseudonymise(named, "erased-1")
         cases.reports(case.id).mapNotNull { it.heldBack }.distinct() shouldBe listOf("erased-1 is an idiot")
+    }
+
+    @Test
+    fun `a plugin's report joins the case once, and names nobody who was erased`() {
+        val case = report(steve, rita, "Killaura")
+
+        fun byPlugin(group: String) =
+            cases.report(nextId(), steve, NewReport(nextId(), null, "Killaura on Rita", NOW, pluginGroup = group))
+
+        listOf("bedwars", "lobby").map(::byPlugin).map { it.id } shouldContainExactly listOf(case.id, case.id)
+        shouldThrow<AlreadyReportedException> { byPlugin("bedwars") }
+
+        cases.reports(case.id).map { it.pluginGroup } shouldContainExactlyInAnyOrder listOf(null, "bedwars", "lobby")
+        val named = Person(rita.toString(), setOf("Rita"))
+        pseudonyms.mentions(named).map { it.place to it.text }.distinct() shouldContainExactly
+            listOf(MentionPlace.PLUGIN_REPORT to "Killaura on Rita")
+        pseudonyms.pseudonymise(named, "erased-1")
+        cases.find(case.id)?.reasons.orEmpty() shouldContainExactlyInAnyOrder
+            listOf("Killaura", "Killaura on erased-1")
     }
 
     @Test

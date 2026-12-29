@@ -131,16 +131,36 @@ class Cases(
         if (cases.countReports(reporter, now.minus(properties.window)) >= properties.allowed) {
             throw refused(HttpStatus.TOO_MANY_REQUESTS, NodeErrors.RATE_LIMITED, "Too many reports; try again later")
         }
-        val case =
-            try {
-                val server = sessions.get(player.uuid)?.value?.serverId
-                cases.report(ids.next(), player.uuid, NewReport(id, reporter, configured, now, server))
-            } catch (e: AlreadyReportedException) {
-                throw refused(HttpStatus.CONFLICT, NodeErrors.ALREADY_REPORTED, e.message.orEmpty())
-            }
+        val case = add(player, NewReport(id, reporter, configured, now, serverOf(player)))
         announceReport(Actor(ActorType.PLAYER, reporter.toString()), case, configured, players.find(reporter)?.name)
         return case
     }
+
+    /** What a plugin on one of [group]'s servers noticed (D-0364). */
+    fun reportByPlugin(
+        id: UUID,
+        actor: Actor,
+        group: String,
+        player: Player,
+        reason: String,
+    ): Case {
+        cases.findByReport(id)?.let { return it }
+        val report =
+            NewReport(id, reporter = null, reason, clock.instant(), serverOf(player), pluginGroup = group)
+        return add(player, report).also { announceReport(actor, it, reason, pluginGroup = group) }
+    }
+
+    private fun serverOf(player: Player): UUID? = sessions.get(player.uuid)?.value?.serverId
+
+    private fun add(
+        player: Player,
+        report: NewReport,
+    ): Case =
+        try {
+            cases.report(ids.next(), player.uuid, report)
+        } catch (e: AlreadyReportedException) {
+            throw refused(HttpStatus.CONFLICT, NodeErrors.ALREADY_REPORTED, e.message.orEmpty())
+        }
 
     /** What the chat filter punished the player for; [announceReport] tells the team once that is done (D-0366). */
     fun reportHeldBack(
@@ -160,11 +180,13 @@ class Cases(
         case: Case,
         reason: String,
         reporterName: String? = null,
+        pluginGroup: String? = null,
     ) {
         val news =
             CaseReported
                 .newBuilder()
                 .setReporterName(reporterName.orEmpty())
+                .setPluginGroup(pluginGroup.orEmpty())
                 .setReason(reason)
                 .setReports(case.reports)
                 .setModerator(

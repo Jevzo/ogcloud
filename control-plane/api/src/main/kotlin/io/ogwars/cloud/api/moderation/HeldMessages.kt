@@ -3,7 +3,6 @@ package io.ogwars.cloud.api.moderation
 import io.ogwars.cloud.api.cases.Cases
 import io.ogwars.cloud.api.punishments.ActingModerator
 import io.ogwars.cloud.api.punishments.Order
-import io.ogwars.cloud.api.punishments.PunishmentRight
 import io.ogwars.cloud.api.punishments.Punishments
 import io.ogwars.cloud.api.web.RefusedException
 import io.ogwars.cloud.contracts.events.v1.ChatHeld
@@ -11,7 +10,6 @@ import io.ogwars.cloud.contracts.toInstant
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.moderation.ChatRule
 import io.ogwars.cloud.domain.player.Player
-import io.ogwars.cloud.domain.punishment.Moderator
 import io.ogwars.cloud.domain.punishment.PunishmentTemplate
 import io.ogwars.cloud.domain.store.ChatRuleStore
 import io.ogwars.cloud.domain.store.HeldMessageCounter
@@ -74,11 +72,7 @@ class HeldMessages(
     }
 
     private companion object {
-        val FILTER =
-            ActingModerator(
-                Moderator(Actor.system("chat-filter"), "Chat filter"),
-                PunishmentRight.entries.toSet() - PunishmentRight.OVERRIDE,
-            )
+        val FILTER = ActingModerator.automatic(Actor.system("chat-filter"), "Chat filter")
         val log = LoggerFactory.getLogger(HeldMessages::class.java)
     }
 }

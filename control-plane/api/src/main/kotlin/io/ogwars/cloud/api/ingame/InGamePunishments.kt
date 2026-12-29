@@ -44,10 +44,7 @@ class InGamePunishments(
 
     private fun order(order: PunishmentOrder): Order {
         if (order.hasCustom()) return Order.Custom(order.custom.toDomain())
-        val template =
-            templates.findByName(order.templateName)
-                ?: throw refused(NodeErrors.UNKNOWN_PUNISHMENT, "Nobody made a template ${order.templateName}")
-        return Order.ByTemplate(template.value)
+        return templates.orderBy(order.templateName)
     }
 
     fun lift(
@@ -67,7 +64,7 @@ class InGamePunishments(
     ) {
         val player = players.findByName(playerName)
         answers.answer(event, player?.name ?: playerName) {
-            act(player ?: throw refused(NodeErrors.UNKNOWN_PLAYER, "$playerName was never seen"))
+            act(player ?: throw unknown(NodeErrors.UNKNOWN_PLAYER, "$playerName was never seen"))
         }
     }
 
@@ -77,9 +74,15 @@ class InGamePunishments(
         player: Player,
         details: Map<String, String>,
     ) = trail.record(event, "POST $PLAYER_PUNISHMENTS_PATH$path", "players", player.uuid.toString(), details)
-
-    private fun refused(
-        reason: String,
-        message: String,
-    ) = RefusedException(HttpStatus.NOT_FOUND, reason, message)
 }
+
+/** Whoever orders in the game names the template. */
+internal fun PunishmentTemplateStore.orderBy(name: String): Order =
+    Order.ByTemplate(
+        findByName(name)?.value ?: throw unknown(NodeErrors.UNKNOWN_PUNISHMENT, "Nobody made a template $name"),
+    )
+
+internal fun unknown(
+    reason: String,
+    message: String,
+) = RefusedException(HttpStatus.NOT_FOUND, reason, message)

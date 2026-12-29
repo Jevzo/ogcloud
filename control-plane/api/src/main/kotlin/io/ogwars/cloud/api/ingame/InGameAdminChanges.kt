@@ -24,7 +24,8 @@ import java.util.UUID
 
 /**
  * `ogcloud.admin.change`: maintenance, ranks, punishments and work on cases by in-game admins, applied like dashboard
- * edits and audited as the player with the dashboard's action names (D-0132, D-0364), and what players report (D-0363).
+ * edits and audited as the player with the dashboard's action names (D-0132, D-0364), and what players report (D-0363)
+ * and plugins ask for.
  */
 @Component
 class InGameAdminChanges(
@@ -35,6 +36,7 @@ class InGameAdminChanges(
     private val ranks: PermissionGroups,
     private val punishments: InGamePunishments,
     private val cases: InGameCases,
+    private val plugins: PluginRequests,
     private val trail: AuditTrail,
 ) : ListenerContainers() {
     override val containers =
@@ -96,6 +98,10 @@ class InGameAdminChanges(
 
                 ChangeCase.HIDING -> {
                     cases.hide(change.metadata, change.hiding)
+                }
+
+                ChangeCase.PLUGIN -> {
+                    plugins.handle(change.metadata, change.plugin)
                 }
 
                 ChangeCase.CHANGE_NOT_SET, null -> {

@@ -15,4 +15,5 @@ export const MentionViewPlace = {
   CASE_FILE: 'CASE_FILE',
   CASE_CHAT: 'CASE_CHAT',
   HELD_BACK: 'HELD_BACK',
+  PLUGIN_REPORT: 'PLUGIN_REPORT',
 } as const;

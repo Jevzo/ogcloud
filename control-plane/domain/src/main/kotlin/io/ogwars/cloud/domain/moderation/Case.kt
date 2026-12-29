@@ -66,7 +66,7 @@ data class Case(
 data class CaseReport(
     val id: UUID,
     val caseId: UUID,
-    /** Null once they were erased, as is their name, and where a chat rule punished. */
+    /** Null once they were erased, as is their name, and where no player reported: a chat rule punished, or a plugin did. */
     val reporterUuid: UUID?,
     val reporterName: String?,
     val reason: String,
@@ -75,6 +75,8 @@ data class CaseReport(
     val chatAdded: Boolean,
     /** What the player tried to write when a chat rule punished them for it (D-0366). */
     val heldBack: String? = null,
+    /** The group whose server's plugin reported the player (D-0364). */
+    val pluginGroup: String? = null,
 )
 
 data class CaseComment(
