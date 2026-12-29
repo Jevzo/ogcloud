@@ -188,7 +188,7 @@
   },
   "standing": {
     "title": "Where it stands",
-    "lead": "OgCloud 2 is in alpha. A public test network runs on it, and things will still change before 2.0.",
+    "lead": "OgCloud 2.0 is out, and a public test network runs on it. It replaces 1.x, which gets no further updates.",
     "doneTitle": "Works today",
     "done": {
       "core": "Scaling, updates, backups and restores, tested with every change",

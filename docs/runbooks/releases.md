@@ -1,7 +1,6 @@
 # Releasing OgCloud
 
-The whole platform shares one version (D-0029). Until 2.0 every release is a pre-release `2.0.0-alpha.N` (D-0193).
-Each release publishes:
+The whole platform shares one version (D-0029). Each release publishes:
 
 - every image for linux/amd64 and linux/arm64 (D-0194): the platform images as `ghcr.io/jevzo/ogcloud/<name>:<version>`
   and the server images as `ghcr.io/jevzo/ogcloud/<platform>:<platform version>-<version>`, each with an SBOM and
@@ -9,20 +8,21 @@ Each release publishes:
 - the chart as `oci://ghcr.io/jevzo/ogcloud/charts/ogcloud` at `<version>`;
 - the desktop app for macOS, Windows and Linux ([its page](../site/content/run/desktop-app.mdx)) on the GitHub release, with an SBOM and
   signed checksums;
-- the SDK as `io.ogwars.cloud:ogcloud-sdk` on Maven Central, for real releases only (D-0195, D-0198).
+- the SDK as `io.ogwars.cloud:ogcloud-sdk` on Maven Central with a page for every class and method (D-0373), for real
+  releases only (D-0195, D-0198).
 
 Images and the chart are signed keyless with cosign by the publish workflow (D-0197).
 
 ## Cutting a release
 
-1. Every push to `v2` updates release-please's pull request, which bumps `.release-please-manifest.json` and
+1. Every push to `main` updates release-please's pull request, which bumps `.release-please-manifest.json` and
    `CHANGELOG.md` from the Conventional Commits since the last release.
-2. Check `v2` before merging. The newest commit that changed more than documentation must have a finished `Heavy tests`
+2. Check `main` before merging. The newest commit that changed more than documentation must have a finished `Heavy tests`
    run with every job green, `images` on both architectures included, and the newest commit a green `CI` run:
 
    ```sh
-   gh run list --branch v2 --workflow heavy.yml --limit 3
-   gh run list --branch v2 --workflow ci.yml --limit 3
+   gh run list --branch main --workflow heavy.yml --limit 3
+   gh run list --branch main --workflow ci.yml --limit 3
    ```
 
    Pushes that touch only `docs/`, the landing page or a Markdown file at the root start no heavy tests (D-0339). A merge cancels a run
@@ -36,7 +36,7 @@ Images and the chart are signed keyless with cosign by the publish workflow (D-0
 5. After approval it builds each architecture on its own runner, merges the images into one manifest list per tag,
    pushes the chart, signs the lists and the chart, and verifies every signature, SBOM and provenance. Beside that it
    signs the desktop packages with the key for updates (D-0345).
-6. A real release, or a dry run, then asks once more, for the SDK: what is on Maven Central can never be taken back.
+6. It then asks once more, for the SDK: what is on Maven Central can never be taken back.
 7. Last, the desktop packages go into the draft, the release becomes public, and the branch `desktop-updates` tells
    installed apps of it (D-0347). This repository's releases are immutable: from then on nothing in it can change.
 8. The docs are published again, since they name the newest release that is out.
@@ -46,7 +46,7 @@ Images and the chart are signed keyless with cosign by the publish workflow (D-0
 - **An outage** (a registry or a download answering with an error): rerun the failed jobs of the same Release run. Record
   it in `docs/testing/flaky-tests.md`.
 - **The tagged commit cannot build:** a rerun builds the same commit and fails again. Never move the tag. Fix it on
-  `v2`, release the next version, and delete the broken release's draft; its tag stays. `v2.0.0-alpha.6` failed this way
+  `main`, release the next version, and delete the broken release's draft; its tag stays. `v2.0.0-alpha.6` failed this way
   before releases were drafts: Fabric Loom adds a repository on Linux arm64 only, which the build refuses, and CI had
   built the images on amd64 only.
 - **The release is public, but installed desktop apps hear nothing of it:** rerun the `release` job. It leaves the public
@@ -58,7 +58,7 @@ Images and the chart are signed keyless with cosign by the publish workflow (D-0
 
 ## Dry run
 
-Start the Release workflow by hand on `v2` (`gh workflow run release.yml --ref v2`) and approve it. It publishes the
+Start the Release workflow by hand on `main` (`gh workflow run release.yml --ref main`) and approve it. It publishes the
 images and the chart as `0.0.0-dryrun-<commit>`, verifies them, and uploads the SDK to the Central Portal as a
 deployment that is never released: drop it under Deployments in the Portal afterwards. The weekly cleanup deletes the
 dry run's images and chart. The desktop packages, signed and with their `updates.json`, stay with the run as the artifact
@@ -89,15 +89,13 @@ it before every release.
 ## Cleanup
 
 `GHCR cleanup` runs every Monday (D-0043, D-0196). It deletes dry-run tags, keeps the newest 10 pre-releases per package
-and every real release, and deletes untagged images that no kept image refers to. GitHub runs schedules only from the
-default branch, so until 2.0 the `Schedules` workflow on `main` starts it, together with the weekly plugin and server
-bump (D-0199). Started by hand (`gh workflow run schedules.yml --ref main`), the cleanup only logs what it would delete
-unless you untick the dry run; the bump runs either way and may open its pull request. GitHub never deletes a
+and every real release, and deletes untagged images that no kept image refers to. Started by hand
+(`gh workflow run ghcr-cleanup.yml`), it only logs what it would delete unless you untick the dry run. GitHub never deletes a
 package's last version, so a package that held only dry runs keeps one piece until a release lands in it.
 
 ## One-time setup
 
-- **The `release` environment** names you as its required reviewer and admits `v2` and `main` only.
+- **The `release` environment** names you as its required reviewer and admits `main` only.
 - **The key for desktop updates** (D-0345) was made with `tauri signer generate`. The environment holds its private half as
   `DESKTOP_SIGNING_KEY` and the password as `DESKTOP_SIGNING_KEY_PASSWORD`; the public half stands in
   `apps/desktop/src-tauri/tauri.conf.json`. Keep both private parts in your password manager as well: GitHub never shows a

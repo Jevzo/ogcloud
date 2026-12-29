@@ -39,7 +39,7 @@ Terraform creates the machines, network, load balancers, DNS records and storage
    ```
 
 3. Copy `terraform.tfvars.example` to `terraform.tfvars` in
-   [`deploy/terraform/examples/hetzner-basic`](https://github.com/Jevzo/ogcloud/blob/v2/deploy/terraform/examples/hetzner-basic)
+   [`deploy/terraform/examples/hetzner-basic`](https://github.com/Jevzo/ogcloud/blob/main/deploy/terraform/examples/hetzner-basic)
    and fill it in. `admin_allowlist` holds your own address: nobody else can reach the machines or Kubernetes. The file
    `variables.tf` beside it says what each one is. With `minecraft_eula_accepted = true` you accept the
    [Minecraft EULA](https://www.minecraft.net/eula) here, and the setup wizard does not ask again.
@@ -77,7 +77,7 @@ Terraform's state file holds all of these secrets. Keep it as safe as a password
 
 A small extra machine can run a WireGuard VPN, for about 20 euros a month more. Kubernetes, SSH, Infisical and Grafana then answer
 only inside of it.
-[`deploy/terraform/envs/prod`](https://github.com/Jevzo/ogcloud/blob/v2/deploy/terraform/envs/prod) shows that setup. Decide before
+[`deploy/terraform/envs/prod`](https://github.com/Jevzo/ogcloud/blob/main/deploy/terraform/envs/prod) shows that setup. Decide before
 the first `apply`: a cluster cannot change over later.
 
 [Running a cluster on Hetzner](/run/hetzner/) says how to upgrade Kubernetes, and how to remove everything again.
