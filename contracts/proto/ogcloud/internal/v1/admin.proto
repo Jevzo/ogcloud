@@ -31,4 +31,6 @@ message PluginRequest {
   // Whose server the plugin runs on.
   string group_id = 1;
   ogcloud.node.v1.PluginModeration moderation = 2;
+  // That server's id, which the player is on too; empty for a proxy's plugin, who may ask about anybody.
+  string server_id = 3;
 }

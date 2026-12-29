@@ -79,6 +79,9 @@ data class CaseReport(
     val pluginGroup: String? = null,
 )
 
+/** So many different reasons a group's plugins may add to one case, so none of them floods the team. */
+const val MAX_PLUGIN_REPORTS = 10
+
 data class CaseComment(
     val id: UUID,
     val caseId: UUID,

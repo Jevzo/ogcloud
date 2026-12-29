@@ -72,9 +72,14 @@ class ModerationTest {
     }
 
     @Test
+    fun `nobody is called free to write whom OgCloud has forgotten`() {
+        refusal(moderation.isMuted(steve)) shouldBe messages.text(Message.ERROR_PLAYER_OFFLINE).toPlain()
+    }
+
+    @Test
     fun `punishments and reports go out in the plugin's own name`() {
         moderation.punish(steve, "Killaura").join()
-        moderation.report(steve, "14 hits in 2 s").join()
+        moderation.report(steve, " 14 hits in 2 s ").join()
 
         session.adminRequests.map { it.actingPlayerUuid } shouldContainExactly listOf("", "")
         session.adminRequests.map { it.plugin.playerUuid }.distinct() shouldBe listOf(steve.toString())
@@ -97,8 +102,9 @@ class ModerationTest {
     }
 
     @Test
-    fun `a reason is one line of some length`() {
-        listOf(" ", "a\nb", "x".repeat(ModerationLimits.MAX_PLUGIN_REASON + 1)).forEach {
+    fun `a reason is one line of some length that everybody can read`() {
+        val hidden = listOf("\u200B", "\u202Earuallik", "§cKillaura", "a\u2028b")
+        (hidden + listOf(" ", "a\nb", "x".repeat(ModerationLimits.MAX_PLUGIN_REASON + 1))).forEach {
             shouldThrow<IllegalArgumentException> { moderation.report(steve, it) }
         }
         shouldThrow<IllegalArgumentException> { moderation.punish(steve, " ") }

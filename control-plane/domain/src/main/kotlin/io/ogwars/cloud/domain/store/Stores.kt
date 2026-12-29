@@ -630,7 +630,7 @@ data class ReportOutcome(
     val outcome: CaseOutcome,
 )
 
-/** The same player reported the same person for the same reason, and that case is not closed yet. */
+/** The same player or plugin reported the same person for the same reason, or a plugin too often, while the case is open. */
 class AlreadyReportedException(
     message: String,
 ) : ConflictException(message)

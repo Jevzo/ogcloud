@@ -23,10 +23,17 @@ func (s *Service) pluginModeration(ctx context.Context, session *Session, asked 
 	if !validPluginModeration(asked) {
 		return errInvalid
 	}
-	if !s.limits.plugins.Take(session.Peer.ServerID, s.Now()) {
+	// Apart from each other, so a check that reports on every hit leaves room for the punishment.
+	limit := s.limits.pluginReports
+	if asked.GetPunishTemplate() != "" {
+		limit = s.limits.pluginPunishments
+	}
+	if !limit.Take(session.Peer.ServerID, s.Now()) {
 		return errRateLimited
 	}
+	request := &internalv1.PluginRequest{GroupId: session.Peer.GroupID, Moderation: asked}
 	if !isProxy(session) {
+		request.ServerId = session.Peer.ServerID
 		refusal := s.checkOwnPlayer(ctx, session, asked.GetPlayerUuid())
 		if refusal == rejectNotOwnServer {
 			refusal = s.awaitArrival(ctx, session, asked.GetPlayerUuid())
@@ -45,7 +52,6 @@ func (s *Service) pluginModeration(ctx context.Context, session *Session, asked 
 	}
 	metadata, err := s.Stamper.Metadata(actingServer(session))
 	if err == nil {
-		request := &internalv1.PluginRequest{GroupId: session.Peer.GroupID, Moderation: asked}
 		err = s.Events.Publish(ctx, kafkatopics.AdminChange, asked.GetPlayerUuid(),
 			&internalv1.AdminChangeRequested{Metadata: metadata, Change: &internalv1.AdminChangeRequested_Plugin{Plugin: request}})
 	}
@@ -60,9 +66,16 @@ func validPluginModeration(asked *nodev1.PluginModeration) bool {
 	if !uuidText.MatchString(asked.GetPlayerUuid()) {
 		return false
 	}
-	reason := asked.GetReportReason()
-	return asked.GetPunishTemplate() != "" || strings.TrimSpace(reason) != "" && utf8.RuneCountInString(reason) <= moderationlimits.MaxPluginReason &&
-		!strings.ContainsFunc(reason, unicode.IsControl)
+	return asked.GetPunishTemplate() != "" || plainReason(asked.GetReportReason())
+}
+
+// plainReason tells whether moderators read a reason as it is: one line without colour codes, nothing invisible in it and
+// no space around it.
+func plainReason(reason string) bool {
+	return reason != "" && reason == strings.TrimSpace(reason) && utf8.RuneCountInString(reason) <= moderationlimits.MaxPluginReason &&
+		!strings.ContainsFunc(reason, func(r rune) bool {
+			return r == '§' || unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp)
+		})
 }
 
 // unprotected refuses an online player whom no plugin may punish. The API decides about everybody else.

@@ -361,7 +361,7 @@
     "chat": {
       "everybody": "Everybody",
       "filtered": "Held back for {{reason}}",
-      "none": "Nothing was written where they were in the 15 minutes before.",
+      "none": "No chat from the 15 minutes before was kept.",
       "pending": "The chat is being collected, which takes some seconds.",
       "player": "Only {{name}}",
       "private": "privately",

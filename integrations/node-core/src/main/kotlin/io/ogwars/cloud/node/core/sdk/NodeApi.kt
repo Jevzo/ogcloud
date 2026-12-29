@@ -145,7 +145,11 @@ internal open class NodeApi(
             override fun isMuted(player: UUID): CompletableFuture<Boolean> {
                 if (!reaches(player)) return failure(Message.ERROR_NOT_OWN_SERVER)
                 mutes.isMuted(player)?.let { return CompletableFuture.completedFuture(it) }
-                return lookup(queries.profile(player)) { it != null && mutes.isMuted(it) }
+                return lookup(queries.profile(player)) {
+                    // Nobody keeps the profile of a player who is long gone, and "no" might be wrong then.
+                    if (it == null) throw refusal(Message.ERROR_PLAYER_OFFLINE)
+                    mutes.isMuted(it)
+                }
             }
 
             override fun punish(
@@ -160,11 +164,14 @@ internal open class NodeApi(
                 player: UUID,
                 reason: String,
             ): CompletableFuture<Void> {
-                require(reason.isNotBlank() && reason.length <= ModerationLimits.MAX_PLUGIN_REASON) {
+                val plain = reason.trim()
+                require(plain.length in 1..ModerationLimits.MAX_PLUGIN_REASON) {
                     "The reason must be 1 to ${ModerationLimits.MAX_PLUGIN_REASON} characters"
                 }
-                require(reason.none(Char::isISOControl)) { "The reason must be one line" }
-                return moderate(player) { setReportReason(reason) }
+                require(plain.none { it == '§' || it.category in UNREADABLE }) {
+                    "The reason must be one line without '§' and invisible characters"
+                }
+                return moderate(player) { setReportReason(plain) }
             }
         }
 
@@ -193,8 +200,20 @@ internal open class NodeApi(
         }
     }
 
-    private fun <T> failure(reason: Message): CompletableFuture<T> =
-        CompletableFuture.failedFuture(OgCloudException(messages.text(reason).toPlain()))
+    private fun <T> failure(reason: Message): CompletableFuture<T> = CompletableFuture.failedFuture(refusal(reason))
+
+    private fun refusal(reason: Message) = OgCloudException(messages.text(reason).toPlain())
+
+    private companion object {
+        /** Line breaks and what turns text around or hides in it; the gateway refuses the same. */
+        val UNREADABLE =
+            setOf(
+                CharCategory.CONTROL,
+                CharCategory.FORMAT,
+                CharCategory.LINE_SEPARATOR,
+                CharCategory.PARAGRAPH_SEPARATOR,
+            )
+    }
 }
 
 /** A game server's SDK on any platform; the platform adapter brings the runtime NPCs. */

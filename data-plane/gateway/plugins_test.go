@@ -58,6 +58,10 @@ func TestABackendsPluginsModerateOnlyThePlayersOnIt(t *testing.T) {
 		"no player":           {pluginReport("Steve", "Killaura"), rejectInvalid},
 		"no reason":           {pluginReport(visitorUUID, " "), rejectInvalid},
 		"a reason of lines":   {pluginReport(visitorUUID, "a\nb"), rejectInvalid},
+		"a colour code":       {pluginReport(visitorUUID, "§cKillaura"), rejectInvalid},
+		"an invisible one":    {pluginReport(visitorUUID, "\u200b"), rejectInvalid},
+		"one written back":    {pluginReport(visitorUUID, "\u202earuallik"), rejectInvalid},
+		"a space around it":   {pluginReport(visitorUUID, "Killaura "), rejectInvalid},
 		"a reason too long":   {pluginReport(visitorUUID, strings.Repeat("ü", moderationlimits.MaxPluginReason+1)), rejectInvalid},
 		"nothing":             {&nodev1.PluginModeration{PlayerUuid: visitorUUID}, rejectInvalid},
 	} {
@@ -74,6 +78,7 @@ func TestABackendsPluginsModerateOnlyThePlayersOnIt(t *testing.T) {
 		event := request.event.(*internalv1.AdminChangeRequested)
 		asked := event.GetPlugin()
 		if request.topic != kafkatopics.AdminChange || request.key != asked.GetModeration().GetPlayerUuid() || asked.GetGroupId() != "lobby" ||
+			asked.GetServerId() != "s-lobby" ||
 			event.GetMetadata().GetActor().GetSystem() != "server s-lobby" {
 			t.Errorf("published %+v", request)
 		}
@@ -92,6 +97,26 @@ func TestAProxysPluginsModerateAnybody(t *testing.T) {
 		if got := h.asPlugin(t, proxy, id, asked); got != "" {
 			t.Errorf("%s: error %q", id, got)
 		}
+	}
+	for _, published := range h.settle(t, proxy) {
+		if server := published.event.(*internalv1.AdminChangeRequested).GetPlugin().GetServerId(); server != "" {
+			t.Errorf("a proxy named %q as where the player is", server)
+		}
+	}
+	if got := h.asPlugin(t, proxy, "protected", pluginPunishment(adminUUID, "Cheating")); got != errPlayerProtected.Error() {
+		t.Errorf("a protected player: error %q", got)
+	}
+}
+
+func TestATemplateAgentModeratesNobody(t *testing.T) {
+	h, _, _ := plugins(t)
+	agent := h.welcomed(t, lobbyToken, eventsv1.NodeType_NODE_TYPE_TEMPLATE_AGENT)
+	request := &nodev1.AdminRequest{RequestId: "r", Change: &nodev1.AdminRequest_Plugin{Plugin: pluginReport(visitorUUID, "Killaura")}}
+	send(t, agent, &nodev1.SessionRequest{Message: &nodev1.SessionRequest_AdminRequest{AdminRequest: request}})
+
+	h.awaitRefusals(t, messageAdminRequest, rejectNodeType, 1)
+	if len(h.published.events) != 0 {
+		t.Errorf("published %+v", <-h.published.events)
 	}
 }
 
@@ -116,5 +141,8 @@ func TestAServersPluginsAskOnlySoOften(t *testing.T) {
 
 	if refused != 2 {
 		t.Errorf("%d refused, want 2", refused)
+	}
+	if got := h.asPlugin(t, lobby, "report", pluginReport(visitorUUID, "Killaura")); got != "" {
+		t.Errorf("punishments left no room for a report: error %q", got)
 	}
 }

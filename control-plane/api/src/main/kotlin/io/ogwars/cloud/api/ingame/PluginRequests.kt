@@ -58,7 +58,8 @@ class PluginRequests(
             }
 
             RequestCase.REPORT_REASON -> {
-                cases.reportByPlugin(id, event.actor(), request.groupId, player, asked.reportReason)
+                val serverId = request.serverId.takeIf(String::isNotEmpty)?.toUuid("server_id")
+                cases.reportByPlugin(id, event.actor(), request.groupId, serverId, player, asked.reportReason)
             }
 
             RequestCase.REQUEST_NOT_SET, null -> {

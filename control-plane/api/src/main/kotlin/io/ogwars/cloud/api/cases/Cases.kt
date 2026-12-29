@@ -136,17 +136,21 @@ class Cases(
         return case
     }
 
-    /** What a plugin on one of [group]'s servers noticed (D-0364). */
+    /**
+     * What a plugin on one of [group]'s servers noticed (D-0364). A game server names itself, since the player may be gone
+     * by now; a proxy cannot say where they were.
+     */
     fun reportByPlugin(
         id: UUID,
         actor: Actor,
         group: String,
+        serverId: UUID?,
         player: Player,
         reason: String,
     ): Case {
         cases.findByReport(id)?.let { return it }
         val report =
-            NewReport(id, reporter = null, reason, clock.instant(), serverOf(player), pluginGroup = group)
+            NewReport(id, reporter = null, reason, clock.instant(), serverId ?: serverOf(player), pluginGroup = group)
         return add(player, report).also { announceReport(actor, it, reason, pluginGroup = group) }
     }
 

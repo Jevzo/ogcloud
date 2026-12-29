@@ -110,6 +110,23 @@ class PluginRequestsTest(
         } shouldBe true
     }
 
+    @Test
+    fun `a game server names itself, since the player may be gone by now, and is heard once`() {
+        val here = UUID.randomUUID()
+        val event = event()
+        val report =
+            request(player) { setReportReason("Killaura") }
+                .toBuilder()
+                .setServerId(here.toString())
+                .build()
+
+        repeat(2) { plugins.handle(event, report) }
+
+        val case = cases.openAbout(player.uuid).shouldNotBeNull()
+        case.reports shouldBe 1
+        cases.reportsWithoutChat(Instant.now()).single { it.caseId == case.id }.serverId shouldBe here
+    }
+
     private fun event(): EventMetadata = metadata.create(ACTOR)
 
     private fun punish(whom: Player) = request(whom) { setPunishTemplate(template.name.uppercase()) }

@@ -247,8 +247,10 @@ func (*AdminChangeRequested_Plugin) isAdminChangeRequested_Change() {}
 type PluginRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Whose server the plugin runs on.
-	GroupId       string                `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	Moderation    *v11.PluginModeration `protobuf:"bytes,2,opt,name=moderation,proto3" json:"moderation,omitempty"`
+	GroupId    string                `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	Moderation *v11.PluginModeration `protobuf:"bytes,2,opt,name=moderation,proto3" json:"moderation,omitempty"`
+	// That server's id, which the player is on too; empty for a proxy's plugin, who may ask about anybody.
+	ServerId      string `protobuf:"bytes,3,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -297,6 +299,13 @@ func (x *PluginRequest) GetModeration() *v11.PluginModeration {
 	return nil
 }
 
+func (x *PluginRequest) GetServerId() string {
+	if x != nil {
+		return x.ServerId
+	}
+	return ""
+}
+
 var File_ogcloud_internal_v1_admin_proto protoreflect.FileDescriptor
 
 const file_ogcloud_internal_v1_admin_proto_rawDesc = "" +
@@ -315,12 +324,13 @@ const file_ogcloud_internal_v1_admin_proto_rawDesc = "" +
 	"\x06hiding\x18\n" +
 	" \x01(\v2\x1d.ogcloud.node.v1.HidingChangeH\x00R\x06hiding\x12<\n" +
 	"\x06plugin\x18\v \x01(\v2\".ogcloud.internal.v1.PluginRequestH\x00R\x06pluginB\b\n" +
-	"\x06change\"m\n" +
+	"\x06change\"\x8a\x01\n" +
 	"\rPluginRequest\x12\x19\n" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12A\n" +
 	"\n" +
 	"moderation\x18\x02 \x01(\v2!.ogcloud.node.v1.PluginModerationR\n" +
-	"moderationB\xe8\x01\n" +
+	"moderation\x12\x1b\n" +
+	"\tserver_id\x18\x03 \x01(\tR\bserverIdB\xe8\x01\n" +
 	"\x17com.ogcloud.internal.v1B\n" +
 	"AdminProtoP\x01ZSgithub.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1;internalv1\xa2\x02\x03OIX\xaa\x02\x13Ogcloud.Internal.V1\xca\x02\x13Ogcloud\\Internal\\V1\xe2\x02\x1fOgcloud\\Internal\\V1\\GPBMetadata\xea\x02\x15Ogcloud::Internal::V1b\x06proto3"
 
