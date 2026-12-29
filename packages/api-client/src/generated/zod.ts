@@ -2054,6 +2054,7 @@ export const UserRevokeLoginsResponse = zod.void()
 
 
 /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
  * @summary Delete a note about a player
  */
 export const NoteDeleteParams = zod.object({
@@ -2087,6 +2088,7 @@ export const TemplateDeleteResponse = zod.void()
 
 
 /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
  * @summary Delete a file of a case
  */
 export const CaseDeleteFileParams = zod.object({
@@ -2098,6 +2100,7 @@ export const CaseDeleteFileResponse = zod.void()
 
 
 /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
  * @summary Delete a comment on a case
  */
 export const CaseDeleteCommentParams = zod.object({

@@ -2,8 +2,10 @@ package io.ogwars.cloud.api.moderation
 
 import io.ogwars.cloud.api.audit.AuditNotes
 import io.ogwars.cloud.api.audit.CurrentActor
+import io.ogwars.cloud.api.cases.CaseWorker
+import io.ogwars.cloud.api.cases.CaseWorkers
+import io.ogwars.cloud.api.cases.ONLY_ONES_OWN
 import io.ogwars.cloud.api.live.PLAYERS_PATH
-import io.ogwars.cloud.api.punishments.ActingModerators
 import io.ogwars.cloud.api.punishments.ModeratorView
 import io.ogwars.cloud.api.punishments.toView
 import io.ogwars.cloud.api.web.ApiArea
@@ -50,7 +52,7 @@ data class CreatePlayerNoteRequest(
 @RequestMapping("$PLAYERS_PATH/{uuid}/notes")
 class PlayerNoteController(
     private val notes: PlayerNoteStore,
-    private val moderators: ActingModerators,
+    private val workers: CaseWorkers,
     private val actors: CurrentActor,
     private val audit: AuditNotes,
     private val ids: IdGenerator,
@@ -66,7 +68,7 @@ class PlayerNoteController(
     @GetMapping
     fun list(
         @PathVariable uuid: UUID,
-    ): List<PlayerNoteView> = if (isCaller(uuid)) emptyList() else notes.list(uuid).map(PlayerNote::toView)
+    ): List<PlayerNoteView> = notesAbout(uuid, caller()).map(PlayerNote::toView)
 
     @Operation(summary = "Write a note about a player")
     @Requires(ApiPermission.MODERATION_WRITE)
@@ -76,7 +78,7 @@ class PlayerNoteController(
         @PathVariable uuid: UUID,
         @RequestBody request: CreatePlayerNoteRequest,
     ): PlayerNoteView {
-        val author = moderators.caller(actors.current())
+        val author = caller().holder
         if (author.player == uuid) throw AccessDeniedException("Notes about you are for others to write")
         val text = TeamText.of(request.text).also(TeamText::requireValid)
         val note = PlayerNote(ids.next(), uuid, text, author.who, clock.instant())
@@ -84,7 +86,7 @@ class PlayerNoteController(
         return notes.add(note).toView()
     }
 
-    @Operation(summary = "Delete a note about a player")
+    @Operation(summary = "Delete a note about a player", description = ONLY_ONES_OWN)
     @Requires(ApiPermission.MODERATION_WRITE)
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -92,9 +94,16 @@ class PlayerNoteController(
         @PathVariable uuid: UUID,
         @PathVariable id: UUID,
     ) {
-        if (isCaller(uuid) || !notes.delete(uuid, id)) throw NoSuchElementException("Note $id does not exist")
+        val caller = caller()
+        val note = notesAbout(uuid, caller).find { it.id == id }?.also { caller.requireMayDelete(it.writtenBy) }
+        if (note == null || !notes.delete(uuid, id)) throw NoSuchElementException("Note $id does not exist")
     }
 
     /** Nobody learns what the team writes about them, as with cases (D-0363). */
-    private fun isCaller(player: UUID) = moderators.caller(actors.current()).player == player
+    private fun notesAbout(
+        player: UUID,
+        caller: CaseWorker,
+    ) = if (caller.holder.player == player) emptyList() else notes.list(player)
+
+    private fun caller() = workers.caller(actors.current())
 }

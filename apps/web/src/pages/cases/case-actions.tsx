@@ -32,7 +32,7 @@ import { useDeleteRecord } from "../../delete-action.tsx";
 import { loadFailure, useFailureToast } from "../../errors.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { usePendingAction } from "../../pending-action.ts";
-import { useCan, useMe } from "../../permissions.ts";
+import { useCan, useMe, useOwnActor } from "../../permissions.ts";
 import { invalidatePaths } from "../../queries.ts";
 import { useModeratorName } from "../moderation/punishment-look.tsx";
 import { CASE_OUTCOMES, type CaseOutcome, caseName } from "./case-look.tsx";
@@ -288,7 +288,7 @@ function AssignDialog({ open, onOpenChange, view }: DialogProps) {
   const toast = useToast();
   const failed = useFailureToast();
   const moderatorName = useModeratorName();
-  const me = useMe();
+  const own = useOwnActor();
   const assignees = useCaseAssignees(view.id, {
     query: { enabled: open, staleTime: 0 },
   });
@@ -296,7 +296,7 @@ function AssignDialog({ open, onOpenChange, view }: DialogProps) {
   const [chosen, setChosen] = useState<string>();
   useOnOpen(open, () => setChosen(undefined));
   // Neither whoever has it already nor oneself, who takes it.
-  const others = [view.holder?.actor, `user:${me.id}`];
+  const others = [view.holder?.actor, own];
   const people = (assignees.data?.data ?? [])
     .filter(({ who }) => !others.includes(who.actor))
     .toSorted((a, b) => Number(b.around) - Number(a.around));

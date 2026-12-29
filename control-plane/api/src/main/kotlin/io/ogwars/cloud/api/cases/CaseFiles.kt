@@ -116,6 +116,7 @@ class CaseFiles(
     ) {
         val case = cases.get(worker.holder, caseId)
         val file = get(caseId, id)
+        worker.requireMayDelete(file.addedBy)
         files.delete(id)
         discard(listOf(file.objectKey))
         announcements.case(worker.actor, case)

@@ -22,6 +22,7 @@ import io.ogwars.cloud.domain.moderation.CaseOutcome
 import io.ogwars.cloud.domain.moderation.CaseState
 import io.ogwars.cloud.domain.moderation.ChatRule
 import io.ogwars.cloud.domain.player.Player
+import io.ogwars.cloud.domain.punishment.Moderator
 import io.ogwars.cloud.domain.store.AlreadyReportedException
 import io.ogwars.cloud.domain.store.CaseStore
 import io.ogwars.cloud.domain.store.ConflictException
@@ -32,6 +33,7 @@ import io.ogwars.cloud.domain.store.SessionStore
 import io.ogwars.cloud.domain.store.retryOnStale
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.http.HttpStatus
+import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Service
 import java.time.Clock
 import java.time.Duration
@@ -59,6 +61,14 @@ data class CaseWorker(
     val overrules: Boolean = false,
 ) {
     val actor: Actor get() = holder.who.actor
+
+    /** What the team writes or adds for each other is deleted by whoever did, or by whoever [overrules] (D-0369). */
+    fun requireMayDelete(author: Moderator) {
+        if (overrules || author.actor == actor) return
+        throw AccessDeniedException(
+            "Only whoever wrote or added this can delete it, or holders of moderation:configure",
+        )
+    }
 }
 
 /**

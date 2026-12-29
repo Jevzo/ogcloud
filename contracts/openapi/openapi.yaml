@@ -3356,6 +3356,8 @@ paths:
       tags:
       - Moderation
       summary: Delete a note about a player
+      description: Only one's own; holders of `moderation:configure` can delete those
+        of others too.
       operationId: noteDelete
       parameters:
       - name: uuid
@@ -3423,6 +3425,8 @@ paths:
       tags:
       - Moderation
       summary: Delete a file of a case
+      description: Only one's own; holders of `moderation:configure` can delete those
+        of others too.
       operationId: caseDeleteFile
       parameters:
       - name: id
@@ -3448,6 +3452,8 @@ paths:
       tags:
       - Moderation
       summary: Delete a comment on a case
+      description: Only one's own; holders of `moderation:configure` can delete those
+        of others too.
       operationId: caseDeleteComment
       parameters:
       - name: id

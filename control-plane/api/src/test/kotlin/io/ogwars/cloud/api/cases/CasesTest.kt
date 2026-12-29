@@ -402,6 +402,22 @@ class CasesTest(
     }
 
     @Test
+    fun `a comment is deleted by whoever wrote it, or by those who may configure`() {
+        val path = "$CASES_PATH/${report().id}/comments"
+        val (first, second) =
+            listOf(
+                "One",
+                "Two",
+            ).map { "$path/${oauth.json(oauth.call("POST", path, moderator, mapOf("text" to it)))["id"]}" }
+        val (colleague, admin) =
+            listOf(BuiltInRole.MODERATOR, BuiltInRole.ADMIN).map { testUsers.token(testUsers.create(it.id)) }
+
+        oauth.call("DELETE", first, colleague).statusCode() shouldBe FORBIDDEN
+        oauth.call("DELETE", first, moderator).statusCode() shouldBe NO_CONTENT
+        oauth.call("DELETE", second, admin).statusCode() shouldBe NO_CONTENT
+    }
+
+    @Test
     fun `only who works on cases counts as being at the dashboard`() {
         val viewer = testUsers.create(BuiltInRole.VIEWER.id)
         link(user, reporter)

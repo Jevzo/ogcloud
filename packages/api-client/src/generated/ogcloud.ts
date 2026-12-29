@@ -5757,6 +5757,7 @@ export const getNoteDeleteUrl = (uuid: string,
 }
 
 /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
  * @summary Delete a note about a player
  */
 export const noteDelete = async (uuid: string,
@@ -5870,6 +5871,7 @@ export const getCaseDeleteFileUrl = (id: string,
 }
 
 /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
  * @summary Delete a file of a case
  */
 export const caseDeleteFile = async (id: string,
@@ -5908,6 +5910,7 @@ export const getCaseDeleteCommentUrl = (id: string,
 }
 
 /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
  * @summary Delete a comment on a case
  */
 export const caseDeleteComment = async (id: string,

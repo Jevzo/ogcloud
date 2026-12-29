@@ -15224,6 +15224,7 @@ export const getNoteDeleteUrl = (uuid: string,
 }
 
 /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
  * @summary Delete a note about a player
  */
 export const useNoteDeleteHook = (): (uuid: string,
@@ -15282,7 +15283,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type NoteDeleteMutationError = unknown
     export type NoteDeleteMutationVariables = {uuid: string;id: string}
 
-    /** @summary Delete a note about a player */
+    /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
+ * @summary Delete a note about a player
+ */
 export const useNoteDelete = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useNoteDeleteHook>>>, TError,NoteDeleteMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -15501,6 +15505,7 @@ export const getCaseDeleteFileUrl = (id: string,
 }
 
 /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
  * @summary Delete a file of a case
  */
 export const useCaseDeleteFileHook = (): (id: string,
@@ -15559,7 +15564,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CaseDeleteFileMutationError = unknown
     export type CaseDeleteFileMutationVariables = {id: string;file: string}
 
-    /** @summary Delete a file of a case */
+    /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
+ * @summary Delete a file of a case
+ */
 export const useCaseDeleteFile = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseDeleteFileHook>>>, TError,CaseDeleteFileMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -15593,6 +15601,7 @@ export const getCaseDeleteCommentUrl = (id: string,
 }
 
 /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
  * @summary Delete a comment on a case
  */
 export const useCaseDeleteCommentHook = (): (id: string,
@@ -15651,7 +15660,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CaseDeleteCommentMutationError = unknown
     export type CaseDeleteCommentMutationVariables = {id: string;comment: string}
 
-    /** @summary Delete a comment on a case */
+    /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
+ * @summary Delete a comment on a case
+ */
 export const useCaseDeleteComment = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<ReturnType<typeof useCaseDeleteCommentHook>>>, TError,CaseDeleteCommentMutationVariables, TContext>, request?: SecondParameter<ReturnType<typeof useApiRequest>>}
  , queryClient?: QueryClient): UseMutationResult<

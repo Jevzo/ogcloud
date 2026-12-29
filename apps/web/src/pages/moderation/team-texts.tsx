@@ -19,6 +19,7 @@ import { UnsavedGuard } from "../../editing.tsx";
 import { useConfirmFailure, useFailureToast } from "../../errors.ts";
 import { LoadFailed } from "../../load-failed.tsx";
 import { usePendingAction } from "../../pending-action.ts";
+import { useMayDelete } from "../../permissions.ts";
 import { useModeratorName } from "./punishment-look.tsx";
 
 /** What a moderator wrote for the others. */
@@ -38,7 +39,7 @@ interface TeamTextsProps {
   texts: readonly TeamText[];
   loading: boolean;
   failure?: TableFailure | undefined;
-  /** For those who may write and delete here. */
+  /** For those who may write here, and delete what they wrote. */
   edit?:
     | {
         longest: number;
@@ -59,6 +60,7 @@ export function TeamTexts({
   const { t } = useTranslation("web");
   const toast = useToast();
   const keepOpen = useConfirmFailure();
+  const mayDelete = useMayDelete();
   const pending = usePendingAction<"delete", TeamText>();
   return (
     <Card title={t(`${area}.title`)}>
@@ -79,9 +81,9 @@ export function TeamTexts({
                   area={area}
                   text={text}
                   onDelete={
-                    edit === undefined
-                      ? undefined
-                      : () => pending.open("delete", text)
+                    edit !== undefined && mayDelete(text.writtenBy)
+                      ? () => pending.open("delete", text)
+                      : undefined
                   }
                 />
               ))}

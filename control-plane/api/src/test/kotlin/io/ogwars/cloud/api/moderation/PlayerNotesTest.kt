@@ -86,6 +86,19 @@ class PlayerNotesTest(
         oauth.json(oauth.call("GET", "/api/v1/logs/audit?targetId=$player", token))["items"] as List<*>
 
     @Test
+    fun `a note is deleted by whoever wrote it, or by those who may configure`() {
+        val note = "${path(player)}/${oauth.json(write("Says it was their brother"))["id"]}"
+        val (colleague, admin) =
+            listOf(BuiltInRole.MODERATOR, BuiltInRole.ADMIN).map { testUsers.token(testUsers.create(it.id)) }
+
+        val refused = oauth.call("DELETE", note, colleague)
+        refused.statusCode() shouldBe FORBIDDEN
+        oauth.json(refused)["detail"] shouldBe
+            "Only whoever wrote or added this can delete it, or holders of moderation:configure"
+        oauth.call("DELETE", note, admin).statusCode() shouldBe NO_CONTENT
+    }
+
+    @Test
     fun `lines end the same, whatever wrote them`() {
         oauth.json(write("Asked twice\r\nSaid no"))["text"] shouldBe "Asked twice\nSaid no"
     }

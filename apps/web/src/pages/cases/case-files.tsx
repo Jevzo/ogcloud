@@ -26,7 +26,7 @@ import { useConfirmFailure, useFailureToast } from "../../errors.ts";
 import { uploadWithProgress } from "../../files.ts";
 import { useFormat } from "../../format.ts";
 import { useGoneSignal } from "../../leave-guard.tsx";
-import { useCan } from "../../permissions.ts";
+import { useCan, useMayDelete } from "../../permissions.ts";
 import { UploadGuard } from "../../upload-guard.tsx";
 import { useModeratorName } from "../moderation/punishment-look.tsx";
 import { useRereadCases } from "./case-actions.tsx";
@@ -89,7 +89,7 @@ export function CaseFiles({
       <Viewer
         caseId={id}
         file={open}
-        canDelete={canWrite}
+        canWrite={canWrite}
         onClose={() => setOpen(undefined)}
       />
     </Card>
@@ -206,12 +206,12 @@ function FileTile({
 function Viewer({
   caseId,
   file,
-  canDelete,
+  canWrite,
   onClose,
 }: {
   caseId: string;
   file: CaseFileView | undefined;
-  canDelete: boolean;
+  canWrite: boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation("web");
@@ -220,6 +220,7 @@ function Viewer({
   const toast = useToast();
   const keepOpen = useConfirmFailure();
   const moderatorName = useModeratorName();
+  const mayDelete = useMayDelete();
   const reread = useRereadCases();
   const remove = useCaseDeleteFile({ mutation: { onSettled: reread } });
   const [deleting, setDeleting] = useState(false);
@@ -242,7 +243,7 @@ function Viewer({
         })}
         footer={
           <>
-            {canDelete ? (
+            {canWrite && mayDelete(last.addedBy) ? (
               <Button icon={Trash2} onClick={() => setDeleting(true)}>
                 {t("cases.files.delete.action")}
               </Button>
