@@ -2,11 +2,14 @@ package gateway
 
 import (
 	"testing"
+	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	eventsv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/events/v1"
 	internalv1 "github.com/jevzo/ogcloud/data-plane/pkg/gen/proto/ogcloud/internalapi/v1"
@@ -108,7 +111,7 @@ func TestWhoHidesIsMarkedWhileTheirRankAllowsIt(t *testing.T) {
 	h := start(t, patience)
 	h.state.sessions[visitorUUID] = &internalv1.PlayerSession{PlayerUuid: visitorUUID, PlayerName: "Mod", ServerId: "s-lobby", PermissionGroupId: "mod"}
 	h.state.models[string(valkeykeys.ReadModelPlayerProfile)+":"+visitorUUID] = marshal(t, &nodev1.PlayerProfile{PlayerUuid: visitorUUID, Hidden: true})
-	ctx := as(t, lobbyToken)
+	ctx, onServer := as(t, proxyToken), as(t, lobbyToken)
 
 	for rank, hidden := range map[string]bool{permissionnodes.ModVanish: true, permissionnodes.ModReports: false} {
 		h.state.models[string(valkeykeys.ReadModelPermissionGroup)+":mod"] = marshal(t, &nodev1.PermissionGroup{Permissions: []string{rank}})
@@ -120,6 +123,55 @@ func TestWhoHidesIsMarkedWhileTheirRankAllowsIt(t *testing.T) {
 		if err != nil || len(listed.GetPlayers()) != 1 || listed.GetPlayers()[0].GetHidden() != hidden {
 			t.Errorf("ListPlayers with %s = %v, %v", rank, listed, err)
 		}
+		found, err = h.client.FindPlayer(onServer, &nodev1.FindPlayerRequest{Player: &nodev1.FindPlayerRequest_PlayerName{PlayerName: "mod"}})
+		if err != nil || (found.GetLocation() == nil) != hidden {
+			t.Errorf("a server's FindPlayer with %s = %v, %v", rank, found, err)
+		}
+		listed, err = h.client.ListPlayers(onServer, &nodev1.ListPlayersRequest{ServerId: "s-lobby"})
+		if err != nil || (len(listed.GetPlayers()) == 0) != hidden {
+			t.Errorf("a server's ListPlayers with %s = %v, %v", rank, listed, err)
+		}
+	}
+}
+
+// A game server runs plugins of others, so it hears neither who hides nor what the team decided about players elsewhere.
+func TestAServerHearsLittleOfPlayersElsewhere(t *testing.T) {
+	h := start(t, patience)
+	ends := timestamppb.New(time.Unix(2_000_000_000, 0))
+	h.state.sessions[visitorUUID] = &internalv1.PlayerSession{PlayerUuid: visitorUUID, PlayerName: "Mod", ServerId: "s-lobby", PermissionGroupId: "mod"}
+	h.state.models[string(valkeykeys.ReadModelPermissionGroup)+":mod"] = marshal(t, &nodev1.PermissionGroup{Permissions: []string{permissionnodes.ModVanish}})
+	h.state.models[string(valkeykeys.ReadModelPlayerProfile)+":"+visitorUUID] = marshal(t, &nodev1.PlayerProfile{
+		PlayerUuid: visitorUUID, PermissionGroupId: "mod", Version: 7, Hidden: true, ReportNoticesOff: true,
+		Mute: &eventsv1.Punishment{Number: 7, Kind: eventsv1.PunishmentKind_PUNISHMENT_KIND_MUTE, Reason: "Spam", Moderator: "Admin", EndsAt: ends},
+	})
+	ask := func(token string) *nodev1.PlayerProfile {
+		t.Helper()
+		answer, err := h.client.GetPlayerProfile(as(t, token), &nodev1.GetPlayerProfileRequest{PlayerUuid: visitorUUID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return answer.GetProfile()
+	}
+
+	here := ask(lobbyToken)
+	if here.GetElsewhere() || !here.GetHidden() || here.GetMute().GetReason() != "Spam" || here.GetReportNoticesOff() {
+		t.Errorf("the server they are on hears %v", here)
+	}
+	if onProxy := ask(proxyToken); onProxy.GetElsewhere() || !onProxy.GetHidden() || !onProxy.GetReportNoticesOff() {
+		t.Errorf("a proxy hears %v", onProxy)
+	}
+
+	h.state.sessions[visitorUUID].ServerId = "s-other"
+	want := &nodev1.PlayerProfile{
+		PlayerUuid: visitorUUID, PermissionGroupId: "mod", Version: 7, Elsewhere: true,
+		Mute: &eventsv1.Punishment{Kind: eventsv1.PunishmentKind_PUNISHMENT_KIND_MUTE, EndsAt: ends},
+	}
+	if elsewhere := ask(lobbyToken); !proto.Equal(elsewhere, want) {
+		t.Errorf("another server hears %v", elsewhere)
+	}
+	delete(h.state.sessions, visitorUUID)
+	if offline := ask(lobbyToken); !proto.Equal(offline, want) {
+		t.Errorf("of somebody offline a server hears %v", offline)
 	}
 }
 

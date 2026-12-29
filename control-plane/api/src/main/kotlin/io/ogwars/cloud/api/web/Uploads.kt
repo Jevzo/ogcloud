@@ -24,12 +24,21 @@ data class StoredUpload(
     val sizeBytes: Long,
 )
 
+/** Who shares the places for uploads; the files of cases never take them all, or no template would come in. */
+enum class UploadShare(
+    val places: Int,
+) {
+    TEMPLATES(Uploads.MAX_AT_ONCE),
+    CASE_FILES(4),
+}
+
 /** Request bodies streamed into object storage while they are checked, counted and hashed (D-0087). */
 @Component
 class Uploads(
     private val objects: ObjectStore,
 ) {
     private val places = Semaphore(MAX_AT_ONCE)
+    private val shares = UploadShare.entries.associateWith { Semaphore(it.places) }
 
     /**
      * [declaredLength] is -1 when the client sent none; [check] gets the first [headSize] bytes and throws to refuse the
@@ -41,14 +50,19 @@ class Uploads(
         declaredLength: Long,
         limit: DataSize,
         headSize: Int,
+        share: UploadShare = UploadShare.TEMPLATES,
         check: (ByteArray) -> Unit,
     ): StoredUpload {
         if (declaredLength > limit.toBytes()) throw UploadTooLargeException(limit)
-        if (!places.tryAcquire()) throw TooManyUploadsException()
+        return shares.getValue(share).held { places.held { stream(key, body, limit, headSize, check) } }
+    }
+
+    private fun <T> Semaphore.held(block: () -> T): T {
+        if (!tryAcquire()) throw TooManyUploadsException()
         try {
-            return stream(key, body, limit, headSize, check)
+            return block()
         } finally {
-            places.release()
+            release()
         }
     }
 

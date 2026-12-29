@@ -2770,7 +2770,7 @@ export const getNoteListUrl = (uuid: string,) => {
 }
 
 /**
- * What moderators wrote for each other, the newest first. The player is not told of them.
+ * What moderators wrote for each other, the newest first. The player is not told of them: the list about the caller's own Minecraft account is empty.
  * @summary List the notes about a player
  */
 export const noteList = async (uuid: string, options?: Parameters<typeof request>[1]): Promise<noteListResponse> => {
@@ -5195,6 +5195,7 @@ export const getLogAuditUrl = (params?: LogAuditParams,) => {
 }
 
 /**
+ * Without what was done on cases and notes about the caller's own Minecraft account.
  * @summary List who changed what
  */
 export const logAudit = async (params?: LogAuditParams, options?: Parameters<typeof request>[1]): Promise<logAuditResponse> => {
@@ -5756,6 +5757,7 @@ export const getNoteDeleteUrl = (uuid: string,
 }
 
 /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
  * @summary Delete a note about a player
  */
 export const noteDelete = async (uuid: string,
@@ -5869,6 +5871,7 @@ export const getCaseDeleteFileUrl = (id: string,
 }
 
 /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
  * @summary Delete a file of a case
  */
 export const caseDeleteFile = async (id: string,
@@ -5907,6 +5910,7 @@ export const getCaseDeleteCommentUrl = (id: string,
 }
 
 /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
  * @summary Delete a comment on a case
  */
 export const caseDeleteComment = async (id: string,

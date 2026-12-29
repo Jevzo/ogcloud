@@ -109,7 +109,7 @@ class CaseFileController(
         @PathVariable id: UUID,
     ): Ticket = tickets.issue(OneTimeKind.CASE_FILES, cases.get(caller().holder, id).id.toString(), TICKET_LIFETIME)
 
-    @Operation(summary = "Delete a file of a case")
+    @Operation(summary = "Delete a file of a case", description = ONLY_ONES_OWN)
     @Requires(ApiPermission.MODERATION_WRITE)
     @DeleteMapping("/{id}/files/{file}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

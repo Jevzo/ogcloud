@@ -144,6 +144,9 @@ class CaseFilesTest(
     @Test
     fun `a file goes by itself, with its case or with the player the case is about`() {
         val (first, _) = List(2) { oauth.json(add("$it.png", PICTURE)) }
+        val colleague = testUsers.token(testUsers.create(BuiltInRole.MODERATOR.id))
+        oauth.call("DELETE", "$files/${first["id"]}", colleague).statusCode() shouldBe FORBIDDEN
+        stored().size shouldBe 2
         oauth.call("DELETE", "$files/${first["id"]}", moderator).statusCode() shouldBe NO_CONTENT
         oauth.call("DELETE", "$files/${first["id"]}", moderator).statusCode() shouldBe NOT_FOUND
         stored().size shouldBe 1

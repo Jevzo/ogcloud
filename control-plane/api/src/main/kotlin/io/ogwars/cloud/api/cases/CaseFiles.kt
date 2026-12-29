@@ -1,9 +1,11 @@
 package io.ogwars.cloud.api.cases
 
 import io.ogwars.cloud.api.events.Announcements
+import io.ogwars.cloud.api.web.UploadShare
 import io.ogwars.cloud.api.web.Uploads
 import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.common.IdGenerator
+import io.ogwars.cloud.domain.moderation.Case
 import io.ogwars.cloud.domain.moderation.CaseFile
 import io.ogwars.cloud.domain.moderation.CaseFileType
 import io.ogwars.cloud.domain.store.CaseFileStore
@@ -63,7 +65,14 @@ class CaseFiles(
         val key = CaseFile.keyOf(caseId, id)
         lateinit var type: CaseFileType
         val stored =
-            uploads.store(key, body, declaredLength, limits.maxSize, CaseFileType.HEAD_BYTES) { head ->
+            uploads.store(
+                key,
+                body,
+                declaredLength,
+                limits.maxSize,
+                CaseFileType.HEAD_BYTES,
+                UploadShare.CASE_FILES,
+            ) { head ->
                 type = requireNotNull(CaseFileType.of(head)) { NOT_ONE }
             }
         val file = CaseFile(id, caseId, name, type, stored.sizeBytes, worker.holder.who, clock.instant())
@@ -107,6 +116,7 @@ class CaseFiles(
     ) {
         val case = cases.get(worker.holder, caseId)
         val file = get(caseId, id)
+        worker.requireMayDelete(file.addedBy)
         files.delete(id)
         discard(listOf(file.objectKey))
         announcements.case(worker.actor, case)
@@ -115,10 +125,11 @@ class CaseFiles(
     fun deleteCase(
         worker: CaseWorker,
         caseId: UUID,
-    ) {
+    ): Case {
         val held = files.list(caseId)
-        cases.delete(worker, caseId)
+        val case = cases.delete(worker, caseId)
         discard(held.map(CaseFile::objectKey))
+        return case
     }
 
     /** Deletes files whose records are gone; what storage does not take now, the controller's cleanup deletes later. */

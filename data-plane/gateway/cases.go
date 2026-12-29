@@ -128,10 +128,16 @@ func (s *Service) chat(ctx context.Context, session *Session, written *nodev1.Ch
 // validLine admits what Minecraft lets players write. PostgreSQL, where a report keeps it, takes no control characters.
 func validLine(line *nodev1.ChatLine) bool {
 	said := line.GetSaid()
-	recipient := said.GetRecipientName()
+	addressed := 0
+	for _, isSet := range []bool{said.GetRecipientName() != "", said.GetRecipientUuid() != "", said.GetReply()} {
+		if isSet {
+			addressed++
+		}
+	}
 	length := utf8.RuneCountInString(said.GetText())
 	return uuidText.MatchString(line.GetServerId()) && uuidText.MatchString(said.GetPlayerUuid()) && playerName.MatchString(said.GetPlayerName()) &&
-		(recipient == "" || !said.GetReply() && playerName.MatchString(recipient)) && said.GetSaidAt().IsValid() &&
+		addressed <= 1 && (said.GetRecipientName() == "" || playerName.MatchString(said.GetRecipientName())) &&
+		(said.GetRecipientUuid() == "" || uuidText.MatchString(said.GetRecipientUuid())) && said.GetSaidAt().IsValid() &&
 		length > 0 && length <= maxChatText && !strings.ContainsFunc(said.GetText(), unicode.IsControl)
 }
 

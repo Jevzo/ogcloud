@@ -235,7 +235,7 @@ class Privacy(
 
     private fun punishments(filter: PunishmentFilter): List<PunishmentView> {
         val now = clock.instant()
-        return punishments.list(filter, now, before = null, limit = Int.MAX_VALUE).map { it.toView(now) }
+        return punishments.list(filter, now, before = null, limit = Int.MAX_VALUE).map { it.toView(now, viewer = null) }
     }
 
     /**

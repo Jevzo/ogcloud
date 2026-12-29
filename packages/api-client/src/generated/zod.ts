@@ -1017,7 +1017,7 @@ export const PunishmentLiftResponse = zod.void()
 
 
 /**
- * What moderators wrote for each other, the newest first. The player is not told of them.
+ * What moderators wrote for each other, the newest first. The player is not told of them: the list about the caller's own Minecraft account is empty.
  * @summary List the notes about a player
  */
 export const NoteListParams = zod.object({
@@ -1898,6 +1898,7 @@ export const LogScalingResponse = zod.unknown()
 
 
 /**
+ * Without what was done on cases and notes about the caller's own Minecraft account.
  * @summary List who changed what
  */
 export const LogAuditQueryParams = zod.object({
@@ -2053,6 +2054,7 @@ export const UserRevokeLoginsResponse = zod.void()
 
 
 /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
  * @summary Delete a note about a player
  */
 export const NoteDeleteParams = zod.object({
@@ -2086,6 +2088,7 @@ export const TemplateDeleteResponse = zod.void()
 
 
 /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
  * @summary Delete a file of a case
  */
 export const CaseDeleteFileParams = zod.object({
@@ -2097,6 +2100,7 @@ export const CaseDeleteFileResponse = zod.void()
 
 
 /**
+ * Only one's own; holders of `moderation:configure` can delete those of others too.
  * @summary Delete a comment on a case
  */
 export const CaseDeleteCommentParams = zod.object({

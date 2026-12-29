@@ -198,7 +198,9 @@ type SaidLine struct {
 	Text          string                 `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
 	SaidAt        *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=said_at,json=saidAt,proto3" json:"said_at,omitempty"`
 	// A private answer that names nobody, as /r writes it; the controller works out whom it went to.
-	Reply         bool `protobuf:"varint,6,opt,name=reply,proto3" json:"reply,omitempty"`
+	Reply bool `protobuf:"varint,6,opt,name=reply,proto3" json:"reply,omitempty"`
+	// In place of the name, where its writer typed the player's id; the controller knows whose it is.
+	RecipientUuid string `protobuf:"bytes,7,opt,name=recipient_uuid,json=recipientUuid,proto3" json:"recipient_uuid,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -273,6 +275,13 @@ func (x *SaidLine) GetReply() bool {
 		return x.Reply
 	}
 	return false
+}
+
+func (x *SaidLine) GetRecipientUuid() string {
+	if x != nil {
+		return x.RecipientUuid
+	}
+	return ""
 }
 
 // Topic ogcloud.chat.held, key player_uuid. A message that a chat rule which punishes held back (D-0366); the API counts them.
@@ -778,7 +787,7 @@ const file_ogcloud_events_v1_moderation_proto_rawDesc = "" +
 	"\bChatSaid\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12\x1b\n" +
 	"\tserver_id\x18\x02 \x01(\tR\bserverId\x121\n" +
-	"\x05lines\x18\x03 \x03(\v2\x1b.ogcloud.events.v1.SaidLineR\x05lines\"\xd2\x01\n" +
+	"\x05lines\x18\x03 \x03(\v2\x1b.ogcloud.events.v1.SaidLineR\x05lines\"\xf9\x01\n" +
 	"\bSaidLine\x12\x1f\n" +
 	"\vplayer_uuid\x18\x01 \x01(\tR\n" +
 	"playerUuid\x12\x1f\n" +
@@ -787,7 +796,8 @@ const file_ogcloud_events_v1_moderation_proto_rawDesc = "" +
 	"\x0erecipient_name\x18\x03 \x01(\tR\rrecipientName\x12\x12\n" +
 	"\x04text\x18\x04 \x01(\tR\x04text\x123\n" +
 	"\asaid_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06saidAt\x12\x14\n" +
-	"\x05reply\x18\x06 \x01(\bR\x05reply\"\xb3\x01\n" +
+	"\x05reply\x18\x06 \x01(\bR\x05reply\x12%\n" +
+	"\x0erecipient_uuid\x18\a \x01(\tR\rrecipientUuid\"\xb3\x01\n" +
 	"\bChatHeld\x12<\n" +
 	"\bmetadata\x18\x01 \x01(\v2 .ogcloud.events.v1.EventMetadataR\bmetadata\x12\x1b\n" +
 	"\tserver_id\x18\x02 \x01(\tR\bserverId\x12\x17\n" +

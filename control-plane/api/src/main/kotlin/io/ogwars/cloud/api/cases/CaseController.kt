@@ -9,6 +9,7 @@ import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.Cursors
 import io.ogwars.cloud.api.web.Page
 import io.ogwars.cloud.api.web.Requires
+import io.ogwars.cloud.domain.audit.AuditFilter
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.moderation.Case
 import io.ogwars.cloud.domain.moderation.CaseComment
@@ -172,6 +173,8 @@ data class CreateCaseCommentRequest(
 )
 
 const val CASES_PATH = "/api/v1/cases"
+
+const val ONLY_ONES_OWN = "Only one's own; holders of `moderation:configure` can delete those of others too."
 
 private const val ONE_AT_A_TIME =
     "One moderator at a time works on a case. Holders of `moderation:configure` can do this to the cases of others."
@@ -347,7 +350,7 @@ class CaseController(
         return comment.toView()
     }
 
-    @Operation(summary = "Delete a comment on a case")
+    @Operation(summary = "Delete a comment on a case", description = ONLY_ONES_OWN)
     @Requires(ApiPermission.MODERATION_WRITE)
     @DeleteMapping("/{id}/comments/{comment}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -357,7 +360,10 @@ class CaseController(
     ) {
         val worker = caller()
         val case = cases.get(worker.holder, id)
-        if (!store.deleteComment(id, comment)) throw NoSuchElementException("Comment $comment does not exist")
+        val written = store.comments(id).find { it.id == comment }?.also { worker.requireMayDelete(it.writtenBy) }
+        if (written == null || !store.deleteComment(id, comment)) {
+            throw NoSuchElementException("Comment $comment does not exist")
+        }
         announcements.case(worker.actor, case)
     }
 
@@ -370,7 +376,10 @@ class CaseController(
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun delete(
         @PathVariable id: UUID,
-    ) = files.deleteCase(caller(), id)
+    ) {
+        // Once the case is gone, only this says from whom the log keeps its entries.
+        notes.details(mapOf(AuditFilter.PLAYER to files.deleteCase(caller(), id).playerUuid.toString()))
+    }
 
     private fun caller() = workers.caller(actors.current())
 }

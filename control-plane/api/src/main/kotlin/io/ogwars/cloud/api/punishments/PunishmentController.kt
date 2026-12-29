@@ -64,30 +64,33 @@ data class PunishmentView(
     val liftedAt: Instant?,
     val liftedBy: ModeratorView?,
     val running: Boolean,
-    /** Set when whoever gave it worked on a case about the player. */
+    /** Set when whoever gave it worked on a case about the player; kept from the player themselves. */
     val caseId: UUID?,
 )
 
 fun Moderator.toView() = ModeratorView(actor.toString(), name)
 
-fun Punishment.toView(now: Instant) =
-    PunishmentView(
-        id,
-        number,
-        playerUuid,
-        playerName,
-        kind,
-        reason,
-        template?.templateId,
-        template?.step,
-        issuedAt,
-        issuedBy.toView(),
-        endsAt,
-        lift?.at,
-        lift?.by?.toView(),
-        isRunning(now),
-        caseId,
-    )
+/** [viewer] is the account the caller plays with, since nobody learns of a case about themselves (D-0363). */
+fun Punishment.toView(
+    now: Instant,
+    viewer: UUID?,
+) = PunishmentView(
+    id,
+    number,
+    playerUuid,
+    playerName,
+    kind,
+    reason,
+    template?.templateId,
+    template?.step,
+    issuedAt,
+    issuedBy.toView(),
+    endsAt,
+    lift?.at,
+    lift?.by?.toView(),
+    isRunning(now),
+    caseId.takeIf { playerUuid != viewer },
+)
 
 data class CustomPunishment(
     val kind: PunishmentKind,
@@ -189,9 +192,10 @@ class PlayerPunishmentController(
         @RequestBody request: PunishRequest,
     ): PunishmentView {
         val (player) = players.get(uuid)
-        val given = punishments.punish(moderators.caller(actors.current()), player, orderOf(request))
+        val moderator = moderators.caller(actors.current())
+        val given = punishments.punish(moderator, player, orderOf(request))
         notes.details(given.auditDetails())
-        return given.toView(clock.instant())
+        return given.toView(clock.instant(), moderator.player)
     }
 
     private fun orderOf(request: PunishRequest): Order {
@@ -274,7 +278,8 @@ class PunishmentController(
             PunishmentFilter(playerUuid, kind, running, namePrefix = name?.takeIf(String::isNotBlank))
         val page = punishments.list(filter, cursor?.let(Cursors::decode), Cursors.limit(limit))
         val now = clock.instant()
-        return Page(page.items.map { it.toView(now) }, page.nextCursor)
+        val viewer = viewer()
+        return Page(page.items.map { it.toView(now, viewer) }, page.nextCursor)
     }
 
     @Operation(summary = "Get a punishment")
@@ -282,7 +287,7 @@ class PunishmentController(
     @GetMapping("/{id}")
     fun get(
         @PathVariable id: UUID,
-    ): PunishmentView = punishments.get(id).toView(clock.instant())
+    ): PunishmentView = punishments.get(id).toView(clock.instant(), viewer())
 
     @Operation(summary = "Shorten a punishment", description = "To end it at once, lift it.")
     @Requires(ApiPermission.PUNISHMENTS_LIFT)
@@ -291,8 +296,11 @@ class PunishmentController(
         @PathVariable id: UUID,
         @RequestBody request: ShortenRequest,
     ): PunishmentView {
-        val shorter = punishments.shorten(moderators.caller(actors.current()), id, request.endsAt)
+        val moderator = moderators.caller(actors.current())
+        val shorter = punishments.shorten(moderator, id, request.endsAt)
         punished.note(shorter.playerUuid, shorter.auditDetails())
-        return shorter.toView(clock.instant())
+        return shorter.toView(clock.instant(), moderator.player)
     }
+
+    private fun viewer() = moderators.caller(actors.current()).player
 }

@@ -1,5 +1,7 @@
 package io.ogwars.cloud.api.logs
 
+import io.ogwars.cloud.api.audit.CurrentActor
+import io.ogwars.cloud.api.punishments.ActingModerators
 import io.ogwars.cloud.api.web.ApiArea
 import io.ogwars.cloud.api.web.Cursors
 import io.ogwars.cloud.api.web.Page
@@ -57,8 +59,13 @@ fun AuditEntry.toView() = AuditEntryView(id, occurredAt, actor.toString(), actio
 class LogController(
     private val audit: AuditLogStore,
     private val scaling: ScalingLogStore,
+    private val moderators: ActingModerators,
+    private val actors: CurrentActor,
 ) {
-    @Operation(summary = "List who changed what")
+    @Operation(
+        summary = "List who changed what",
+        description = "Without what was done on cases and notes about the caller's own Minecraft account.",
+    )
     @Requires(ApiPermission.LOGS_READ)
     @GetMapping("/audit")
     fun audit(
@@ -80,6 +87,7 @@ class LogController(
                 targetId.orLeftOut(),
                 from,
                 until,
+                moderators.caller(actors.current()).player,
             )
         val size = Cursors.limit(limit)
         val page = Cursors.page(audit.list(filter, cursor?.let(Cursors::decode), size + 1), size) { it.id }

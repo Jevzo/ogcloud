@@ -21,6 +21,7 @@ import io.grpc.Status
 import io.grpc.stub.StreamObserver
 import org.springframework.stereotype.Service
 import java.time.Clock
+import java.util.UUID
 import io.ogwars.cloud.contracts.node.v1.GetPunishmentsResponse as History
 import io.ogwars.cloud.contracts.node.v1.PlayerNote as NoteMessage
 import io.ogwars.cloud.contracts.node.v1.SecondAccount as AccountMessage
@@ -57,7 +58,7 @@ class PunishmentGrpcService(
                 .newBuilder()
                 .setPlayerName(player.name)
                 .addAllPunishments(newest.map(Punishment::toProto))
-                .addAllNotes(notes.list(player.uuid, SHOWN_NOTES).map(::message))
+                .addAllNotes(notesAbout(player.uuid, asking).map(::message))
                 .addAllCases(cases.list(about, before = null, limit = SHOWN_CASES).map(Case::toProto))
                 .addAllSecondAccounts(
                     secondAccounts
@@ -69,6 +70,12 @@ class PunishmentGrpcService(
         response.onNext(GetPunishmentsResponse.newBuilder().setResult(history).build())
         response.onCompleted()
     }
+
+    /** Nobody learns what the team writes about them, as with cases. */
+    private fun notesAbout(
+        player: UUID,
+        asking: UUID?,
+    ) = if (player == asking) emptyList() else notes.list(player, SHOWN_NOTES)
 
     private fun message(note: PlayerNote): NoteMessage =
         NoteMessage

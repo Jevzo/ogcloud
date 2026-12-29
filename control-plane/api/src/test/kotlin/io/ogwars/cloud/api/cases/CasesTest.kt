@@ -192,6 +192,13 @@ class CasesTest(
         act(case, "take", token = subject).statusCode() shouldBe NOT_FOUND
         oauth.call("DELETE", "$CASES_PATH/${case.id}", subject).statusCode() shouldBe NOT_FOUND
 
+        // Nor from the audit log, while it stands and once it is gone.
+        val admin = testUsers.token(testUsers.create(BuiltInRole.ADMIN.id))
+        act(case, "take")
+        listOf(moderator, subject).map { logged(case, it).size } shouldContainExactly listOf(1, 0)
+        oauth.call("DELETE", "$CASES_PATH/${case.id}", admin).statusCode() shouldBe NO_CONTENT
+        listOf(moderator, subject).map { logged(case, it).size } shouldContainExactly listOf(2, 0)
+
         val moderating = online(people.rank(PermissionNodes.MOD_REPORTS))
         val about = report(moderating)
         inGame.command(inGameAdmins.eventOf(moderating), command(about) { setTake(true) })
@@ -209,6 +216,11 @@ class CasesTest(
         val given = oauth.json(oauth.call("POST", path, moderator, mute))
 
         given["caseId"] shouldBe case.id.toString()
+        // Whoever got it reads what they got, but not that a case holds more.
+        val subject = testUsers.token(link(testUsers.create(BuiltInRole.MODERATOR.id), reported))
+        val own = oauth.json(oauth.call("GET", "/api/v1/punishments?playerUuid=${reported.uuid}", subject))["items"]
+        (own as List<*>).map { (it as Map<*, *>)["caseId"] } shouldBe listOf(null, null)
+        oauth.json(oauth.call("GET", "/api/v1/punishments/${given["id"]}", subject))["caseId"] shouldBe null
     }
 
     @Test
@@ -390,6 +402,22 @@ class CasesTest(
     }
 
     @Test
+    fun `a comment is deleted by whoever wrote it, or by those who may configure`() {
+        val path = "$CASES_PATH/${report().id}/comments"
+        val (first, second) =
+            listOf(
+                "One",
+                "Two",
+            ).map { "$path/${oauth.json(oauth.call("POST", path, moderator, mapOf("text" to it)))["id"]}" }
+        val (colleague, admin) =
+            listOf(BuiltInRole.MODERATOR, BuiltInRole.ADMIN).map { testUsers.token(testUsers.create(it.id)) }
+
+        oauth.call("DELETE", first, colleague).statusCode() shouldBe FORBIDDEN
+        oauth.call("DELETE", first, moderator).statusCode() shouldBe NO_CONTENT
+        oauth.call("DELETE", second, admin).statusCode() shouldBe NO_CONTENT
+    }
+
+    @Test
     fun `only who works on cases counts as being at the dashboard`() {
         val viewer = testUsers.create(BuiltInRole.VIEWER.id)
         link(user, reporter)
@@ -421,6 +449,13 @@ class CasesTest(
         inGame.report(inGameAdmins.eventOf(reporter), about(about, CHEATING))
         return caseAbout(about)
     }
+
+    private fun logged(
+        case: Case,
+        token: String,
+    ) = oauth.json(
+        oauth.call("GET", "/api/v1/logs/audit?targetType=cases&targetId=${case.id}", token),
+    )["items"] as List<*>
 
     private fun caseAbout(player: Player) = cases.openAbout(player.uuid).shouldNotBeNull()
 

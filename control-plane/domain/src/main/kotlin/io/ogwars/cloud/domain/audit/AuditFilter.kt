@@ -1,6 +1,7 @@
 package io.ogwars.cloud.domain.audit
 
 import java.time.Instant
+import java.util.UUID
 
 /** Narrows the audit log (D-0213): every field that is set must match. */
 data class AuditFilter(
@@ -12,6 +13,8 @@ data class AuditFilter(
     val from: Instant? = null,
     /** Exclusive. */
     val until: Instant? = null,
+    /** Leaves out what the team does about this player and keeps from them: cases and notes (D-0363). */
+    val keptFrom: UUID? = null,
 ) {
     init {
         if (from != null && until != null) require(from < until) { "The time range ends before it starts" }
@@ -19,5 +22,8 @@ data class AuditFilter(
 
     companion object {
         val NONE = AuditFilter()
+
+        /** The detail by which the entry of a deleted case still says whom it was about. */
+        const val PLAYER = "player"
     }
 }

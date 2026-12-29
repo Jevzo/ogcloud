@@ -173,6 +173,16 @@ class CaseStoreTest(
         report(steve, rita, "Cheating").reports shouldBe MAX_PLUGIN_REPORTS + 2
     }
 
+    @Test
+    fun `the chat of players' reports comes before that of plugins'`() {
+        val byPlugin = byPlugin("bedwars", "Killaura")
+        val byPlayer =
+            cases.report(nextId(), thorsten, NewReport(nextId(), rita, "Spam", NOW.plusSeconds(3)))
+
+        cases.reportsWithoutChat(NOW.plusSeconds(5)).map { it.caseId } shouldContainExactly
+            listOf(byPlayer.id, byPlugin.id)
+    }
+
     private fun byPlugin(
         group: String,
         reason: String,

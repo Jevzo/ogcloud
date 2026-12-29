@@ -176,6 +176,7 @@ func TestChatIsPassedOnByServerWithoutWhatMakesNoSense(t *testing.T) {
 	send(t, proxy, &nodev1.SessionRequest{Message: &nodev1.SessionRequest_Chat{Chat: &nodev1.ChatLines{Lines: []*nodev1.ChatLine{
 		line(lobbyUUID, asIs),
 		line(bedwarsUUID, func(said *eventsv1.SaidLine) { said.RecipientName = ".Bedrock_1" }),
+		line(bedwarsUUID, func(said *eventsv1.SaidLine) { said.RecipientUuid = visitorUUID }),
 		line(lobbyUUID, func(said *eventsv1.SaidLine) { said.Text = strings.Repeat("ü", maxChatText) }),
 		line("lobby", asIs),
 		line(lobbyUUID, func(said *eventsv1.SaidLine) { said.PlayerUuid = "nobody" }),
@@ -186,6 +187,8 @@ func TestChatIsPassedOnByServerWithoutWhatMakesNoSense(t *testing.T) {
 		line(lobbyUUID, func(said *eventsv1.SaidLine) { said.SaidAt = nil }),
 		line(lobbyUUID, func(said *eventsv1.SaidLine) { said.Text = "Hi\x00" }),
 		line(lobbyUUID, func(said *eventsv1.SaidLine) { said.RecipientName, said.Reply = "Rita", true }),
+		line(lobbyUUID, func(said *eventsv1.SaidLine) { said.RecipientName, said.RecipientUuid = "Rita", visitorUUID }),
+		line(lobbyUUID, func(said *eventsv1.SaidLine) { said.RecipientUuid = "Rita" }),
 	}}}})
 
 	passedOn := map[string]int{}
@@ -196,11 +199,11 @@ func TestChatIsPassedOnByServerWithoutWhatMakesNoSense(t *testing.T) {
 		}
 		passedOn[sent.key] = len(said.GetLines())
 	}
-	if len(passedOn) != 2 || passedOn[lobbyUUID] != 2 || passedOn[bedwarsUUID] != 1 {
+	if len(passedOn) != 2 || passedOn[lobbyUUID] != 2 || passedOn[bedwarsUUID] != 2 {
 		t.Errorf("passed on %v", passedOn)
 	}
-	if got := testutil.ToFloat64(h.metrics.rejected.WithLabelValues(messageChat, rejectInvalid)); got != 9 {
-		t.Errorf("%v lines rejected, want 9", got)
+	if got := testutil.ToFloat64(h.metrics.rejected.WithLabelValues(messageChat, rejectInvalid)); got != 11 {
+		t.Errorf("%v lines rejected, want 11", got)
 	}
 }
 

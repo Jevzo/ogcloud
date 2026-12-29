@@ -32,7 +32,7 @@ class Visibility(
     fun isHidden(player: UUID): Boolean {
         val since = ahead[player]
         val profile = permissions.rank(player)?.profile ?: return since != null
-        val saidSince = since != null && since > profile.version
+        val saidSince = since != null && (profile.elsewhere || since > profile.version)
         return (profile.hidden || saidSince) && isTeam(player)
     }
 

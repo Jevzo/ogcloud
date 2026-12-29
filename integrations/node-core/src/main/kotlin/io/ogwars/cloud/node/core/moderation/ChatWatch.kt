@@ -10,6 +10,7 @@ import io.ogwars.cloud.node.core.runtime.OnlinePlayer
 import io.ogwars.cloud.node.core.state.NetworkState
 import java.time.Clock
 import java.time.Duration
+import java.util.UUID
 
 /**
  * What this proxy's players write, passed on once a second for the reports of the next minutes (D-0365). It is read on
@@ -41,8 +42,13 @@ class ChatWatch(
         val typed = TypedCommand(command)
         when (val spoken = typed.spoken) {
             is Spoken.To -> {
-                if (!spoken.recipient.matches(NAME)) return
-                add(player, spoken.text) { setRecipientName(spoken.recipient) }
+                // Minecraft also takes a player's id, and either in quotes.
+                val recipient = spoken.recipient.trim('"', '\'')
+                val id = runCatching { UUID.fromString(recipient) }.getOrNull()
+                when {
+                    id != null -> add(player, spoken.text) { setRecipientUuid(id.toString()) }
+                    recipient.matches(NAME) -> add(player, spoken.text) { setRecipientName(recipient) }
+                }
             }
 
             is Spoken.Answer -> {
