@@ -26,6 +26,7 @@ import io.ogwars.cloud.domain.store.StaleUpdateException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import org.junit.jupiter.api.BeforeEach
@@ -111,6 +112,24 @@ class CaseStoreTest(
         cases.findByReport(report.id) shouldBe case
         shouldThrow<AlreadyReportedException> { report(steve, rita, "Cheating") }
         shouldThrow<NoSuchElementException> { report(UUID.randomUUID(), rita, "Cheating") }
+    }
+
+    @Test
+    fun `what a chat rule held back stands in place of a reporter, as often as it happens`() {
+        val case = report(steve, rita, "Spam")
+        repeat(2) {
+            cases.report(nextId(), steve, NewReport(nextId(), null, "Insults", NOW, heldBack = "Rita is an idiot"))
+        }
+
+        cases.reports(case.id).map { it.heldBack to it.reporterName } shouldContainExactly
+            listOf(null to "Rita", "Rita is an idiot" to null, "Rita is an idiot" to null)
+        cases.find(case.id)?.reasons.orEmpty() shouldContainExactlyInAnyOrder listOf("Spam", "Insults")
+
+        val named = Person(rita.toString(), setOf("Rita"))
+        pseudonyms.mentions(named).shouldBeEmpty()
+        players.delete(rita)
+        pseudonyms.pseudonymise(named, "erased-1")
+        cases.reports(case.id).mapNotNull { it.heldBack }.distinct() shouldBe listOf("erased-1 is an idiot")
     }
 
     @Test
