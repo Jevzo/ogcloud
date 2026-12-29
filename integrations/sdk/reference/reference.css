@@ -1,0 +1,169 @@
+/* Dokka in the colours and typeface of the docs. The --og-* variables change with the theme, so Dokka's variables for
+   light and for dark (-dt) get the same ones. */
+:root,
+:root.theme-dark {
+  --top-navigation-height: 56px;
+  --font-family-default: var(--og-font-sans);
+  --font-family-mono: var(--og-font-mono);
+  --font-h1: 600 30px / 36px var(--font-family-default);
+  --font-h2: 600 20px / 26px var(--font-family-default);
+  --font-h3: 600 17px / 24px var(--font-family-default);
+  --font-code: 400 14.5px / 24px var(--font-family-mono);
+  --toc-font: 400 14px / 20px var(--font-family-default);
+  --toc-icon-size: 16px;
+
+  --background-color: var(--og-page);
+  --default-font-color: var(--og-text);
+  --border-color: var(--og-border);
+  --color-scrollbar: var(--og-border-strong);
+  --color-scrollbar-track: transparent;
+  --active-tab-border-color: var(--og-accent);
+  --text-color: var(--og-text);
+  --text-outline: var(--og-border-strong);
+  --focus-outline: 2px solid var(--og-accent);
+
+  --color-background: var(--og-page);
+  --color-background-hover: var(--og-surface-3);
+  --color-background-page: var(--og-page);
+  --color-background-page-dt: var(--og-floating);
+  --color-background-nav: var(--og-text-3);
+  --color-background-nav-dt: var(--og-floating);
+  --color-background-inline-code: var(--og-surface-3);
+  --color-background-code-block: var(--og-surface);
+  --color-text: var(--og-text);
+  --color-text-dt: var(--og-text);
+  --color-text-nav-dt: var(--og-text);
+  --color-text-light: var(--og-text-3);
+  --color-text-light-dt: var(--og-text-3);
+  --color-key-blue: var(--og-accent-soft);
+  --color-key-blue-hover: var(--og-accent-soft);
+  --color-key-blue-50: var(--og-accent);
+  --color-b08: var(--og-surface-3);
+  --color-b20: var(--og-border);
+  --color-w08: var(--og-surface-3);
+  --color-w10: var(--og-surface-3);
+  --color-w16: var(--og-border);
+  --color-w50: var(--og-surface-3);
+  --color-w70: var(--og-text-3);
+  --copy-icon-color: var(--og-text-3);
+  --copy-icon-hover-color: var(--og-text);
+  --toc-color: var(--og-text-2);
+  --toc-hover-color: var(--og-surface-3);
+  --toc-link-hover-gradient: var(--og-surface-3);
+  --toc-button-hover-gradient: var(--og-surface-3);
+}
+
+h1 {
+  font: var(--font-h1);
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  font: var(--font-h2);
+}
+
+.navigation,
+.theme-dark .navigation {
+  border-bottom: 1px solid var(--og-border);
+  background: var(--og-page);
+  color: var(--og-text);
+}
+
+.library-name--link {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: inherit;
+}
+
+.library-name--link::before {
+  display: none;
+}
+
+.library-name--link img {
+  width: 28px;
+  height: 28px;
+}
+
+.library-version {
+  background: none;
+  color: var(--og-text-3);
+  font: 400 14px / 20px var(--og-font-mono);
+}
+
+@media (width < 900px) {
+  .library-version {
+    display: none;
+  }
+}
+
+.reference-links {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-left: auto;
+}
+
+.reference-links a {
+  color: var(--og-text-2);
+  text-decoration: none;
+}
+
+.reference-links a:hover {
+  color: var(--og-text);
+}
+
+/* Dokka draws these icons in white, for its dark bar. */
+:root:not(.theme-dark) :is(.navigation-controls--btn, .dropdown--header .ui-kit-icon) {
+  filter: invert(1);
+}
+
+.sidebar {
+  border-right-color: var(--og-border);
+  background: var(--og-page);
+}
+
+.toc--part[data-active] > .toc--row :is(.toc--link, .toc--button, .toc--link:hover, .toc--button:hover) {
+  background: var(--og-accent-soft);
+  color: var(--og-accent);
+}
+
+.main-content a:not([data-name]) {
+  border-bottom-color: var(--og-border-strong);
+}
+
+/* Every type is for the JVM. */
+.platform-tags {
+  display: none;
+}
+
+.footer,
+.theme-dark .footer {
+  background: none;
+  color: var(--og-text-3);
+}
+
+.footer--container {
+  gap: 4px;
+  justify-content: flex-start;
+}
+
+code .token {
+  white-space: pre;
+}
+
+.token.keyword {
+  color: var(--og-accent);
+}
+
+.token.function {
+  color: var(--og-info);
+}
+
+.token:is(.punctuation, .operator) {
+  color: var(--og-text-3);
+}
+
+.token:is(.string, .number, .constant, .boolean) {
+  color: var(--og-success);
+}

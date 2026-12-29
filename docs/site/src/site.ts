@@ -6,3 +6,5 @@ export const repositoryUrl = "https://github.com/Jevzo/ogcloud";
 export const sourceUrl = `${repositoryUrl}/blob/v2`;
 export const discordUrl = "https://discord.gg/pE9gCBm822";
 export const searchIndex = "/search.json";
+/** Where the SDK's pages by Dokka are (D-0373). */
+export const sdkReference = "/sdk/";

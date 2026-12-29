@@ -1,6 +1,13 @@
 plugins {
     id("ogcloud.kotlin-library")
+    // Its reference goes to Central as the -javadoc.jar, and into the docs (D-0373).
+    id("org.jetbrains.dokka")
     id("com.vanniktech.maven.publish")
+}
+
+dokka {
+    moduleName = "ogcloud-${project.name}"
+    moduleVersion = platformVersion()
 }
 
 mavenPublishing {

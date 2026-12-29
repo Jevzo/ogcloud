@@ -11,3 +11,45 @@ dependencies {
     "bcv-rt-jvm-cp"(libs.asm)
     "bcv-rt-jvm-cp"(libs.asm.tree)
 }
+
+// What Dokka's pages load for its search and highlighter, which reference/base.ftl leaves out, and its logo.
+val unusedInReference =
+    listOf(
+        "images/logo-icon.svg",
+        "scripts/main.js",
+        "scripts/pages.json",
+        "scripts/prism.js",
+        "scripts/sourceset_dependencies.js",
+        "styles/logo-styles.css",
+        "styles/main.css",
+        "styles/prism.css",
+        "ui-kit/fonts",
+    )
+
+dokka {
+    dokkaSourceSets.configureEach {
+        includes.from("reference/module.md")
+    }
+    pluginsConfiguration.html {
+        templatesDir = layout.projectDirectory.dir("reference")
+        customStyleSheets.from(
+            rootDir.resolve("packages/tokens/src/generated/variables.css"),
+            "reference/reference.css",
+        )
+        customAssets.from(rootDir.resolve("packages/ui/src/assets/mascot-256.png"))
+    }
+}
+
+tasks.dokkaGeneratePublicationHtml {
+    val pages = outputDirectory
+    val unused = unusedInReference
+    doLast {
+        unused.forEach { name ->
+            pages
+                .get()
+                .asFile
+                .resolve(name)
+                .deleteRecursively()
+        }
+    }
+}

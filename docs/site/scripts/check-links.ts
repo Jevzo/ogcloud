@@ -15,9 +15,10 @@ const attributes = (html: string, name: string) =>
     ([, value = ""]) => value.replaceAll("&amp;", "&"),
   );
 
-// 404.html is the frame without a page, whose links every other page has too.
+// Not pages of their own: the frame of all others, and what Dokka's pages load as their sidebar.
+const frames = ["404.html", "sdk/navigation.html"];
 const pages = new Map(
-  globSync("**/*.html", { cwd: site, exclude: ["404.html"] }).map((file) => [
+  globSync("**/*.html", { cwd: site, exclude: frames }).map((file) => [
     `/${file.replace(/(^|\/)index\.html$/, "$1")}`,
     readFileSync(join(site, file), "utf8"),
   ]),
@@ -40,7 +41,7 @@ function problem(link: string, from: string): string | undefined {
   }
   if (!/^[/#.]/.test(link)) return undefined;
   const { pathname, hash } = new URL(link, `https://site${from}`);
-  const target = pages.get(pathname);
+  const target = pages.get(pathname.replace(/\/index\.html$/, "/"));
   if (target === undefined)
     return existsSync(join(site, pathname)) && !pathname.endsWith("/")
       ? undefined
@@ -53,7 +54,9 @@ function problem(link: string, from: string): string | undefined {
 
 /** Every link of the built site that leads nowhere: to a page, a heading, the docs, or a file of this repository. */
 const broken = [...pages].flatMap(([from, html]) =>
-  [...new Set(attributes(html, "href"))].flatMap((link) => {
+  [
+    ...new Set([...attributes(html, "href"), ...attributes(html, "src")]),
+  ].flatMap((link) => {
     const reason = problem(link, from);
     return reason ? [`${from}: ${link} (${reason})`] : [];
   }),
