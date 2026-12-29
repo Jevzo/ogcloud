@@ -1,9 +1,12 @@
 import {
   Button,
   focusFirstInvalid,
+  type MenuItem,
   Note,
+  PageHeader,
   SaveBar,
   useToast,
+  Value,
 } from "@ogcloud/ui";
 import {
   type QueryClient,
@@ -17,6 +20,7 @@ import { useFailureToast } from "./errors.ts";
 import type { Versioned } from "./form.tsx";
 import { HttpStatus, statusOf } from "./http.ts";
 import { LeaveGuard } from "./leave-guard.tsx";
+import { MoreMenu } from "./more-menu.tsx";
 import { invalidatePaths } from "./queries.ts";
 
 interface EditGuardProps {
@@ -27,17 +31,24 @@ interface EditGuardProps {
 
 /** An in-place editor's save bar, and a question before leaving with unsaved changes (D-0210). */
 function EditGuard({ changes, saving, onDiscard }: EditGuardProps) {
-  const { t } = useTranslation("web");
   return (
     <>
       <SaveBar changes={changes} saving={saving} onDiscard={onDiscard} />
-      <LeaveGuard
-        when={() => changes > 0}
-        title={t("editing.leaveTitle")}
-        description={t("editing.leaveDescription", { count: changes })}
-        confirmLabel={t("editing.leave")}
-      />
+      <UnsavedGuard changes={changes} />
     </>
+  );
+}
+
+/** Asks before leaving with changes that nobody saved. */
+export function UnsavedGuard({ changes }: Pick<EditGuardProps, "changes">) {
+  const { t } = useTranslation("web");
+  return (
+    <LeaveGuard
+      when={() => changes > 0}
+      title={t("editing.leaveTitle")}
+      description={t("editing.leaveDescription", { count: changes })}
+      confirmLabel={t("editing.leave")}
+    />
   );
 }
 
@@ -137,11 +148,29 @@ export const editorColumns =
   "grid grid-cols-[minmax(0,2fr)_minmax(var(--container-aside-min),1fr)] items-start gap-6";
 
 /** The side panel stays in view below the top bar while the form scrolls. */
-export const editorAside = "sticky top-18 flex min-w-0 flex-col gap-6";
+const editorAside = "sticky top-18 flex min-w-0 flex-col gap-6";
 
 /** An editor or create page: its header over the form and side panel, at the full width (D-0235). */
 export function EditorPage({ children }: { children: ReactNode }) {
   return <div className="flex flex-col gap-6">{children}</div>;
+}
+
+/** The header of a record named by itself, with what deletes it in the ⋯ menu for those who may. */
+export function RecordHeader({
+  title,
+  remove,
+}: {
+  title: string;
+  remove: MenuItem | undefined;
+}) {
+  return (
+    <PageHeader
+      title={<Value>{title}</Value>}
+      actions={
+        remove === undefined ? undefined : <MoreMenu groups={[[remove]]} />
+      }
+    />
+  );
 }
 
 interface PageForm {
@@ -151,7 +180,7 @@ interface PageForm {
 }
 
 /** A page form's submit, once at a time. A field that keeps it from going out gets the focus, so it is seen. */
-export function submitOnce(form: Omit<PageForm, "reset">) {
+function submitOnce(form: Omit<PageForm, "reset">) {
   return (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (form.state.isSubmitting) return;
@@ -226,41 +255,57 @@ export function EditorForm({
   );
 }
 
-/** Asks before a create page's filled form is lost (D-0332); `filled` is asked as somebody is about to leave. */
-export function CreateGuard({ filled }: { filled: () => boolean }) {
-  const { t } = useTranslation("web");
-  return (
-    <LeaveGuard
-      when={filled}
-      title={t("editing.createLeaveTitle")}
-      description={t("editing.createLeaveDescription")}
-      confirmLabel={t("editing.createLeave")}
-    />
-  );
+interface CreatePageProps {
+  title: string;
+  form: Omit<PageForm, "reset">;
+  /** Whether something would be lost, asked as somebody is about to leave. */
+  filled: () => boolean;
+  submitting: boolean;
+  submitLabel: string;
+  onCancel: () => void;
+  /** Beside the form, such as a preview. */
+  aside: ReactNode;
+  children: ReactNode;
 }
 
 /**
- * A create page's actions in a footer that sticks to the bottom like the save bar, so they never sit a screen away:
- * Cancel, then the action itself, last (D-0210, D-0231).
+ * A page that creates something: its form and side panel, a question before what is filled in gets lost (D-0332), and
+ * the actions in a footer that sticks to the bottom like the save bar, the creating one last (D-0210, D-0231).
  */
-export function CreateActions({
-  onCancel,
-  submitLabel,
+export function CreatePage({
+  title,
+  form,
+  filled,
   submitting,
-}: {
-  onCancel: () => void;
-  submitLabel: string;
-  submitting: boolean;
-}) {
+  submitLabel,
+  onCancel,
+  aside,
+  children,
+}: CreatePageProps) {
   const { t } = useTranslation("web");
   return (
-    <div className="sticky bottom-4 z-30 flex h-14 items-center justify-end gap-2 rounded-popover border border-border bg-floating px-3 shadow-popover">
-      <Button kind="secondary" onClick={onCancel}>
-        {t("editing.cancel")}
-      </Button>
-      <Button kind="primary" type="submit" loading={submitting}>
-        {submitLabel}
-      </Button>
-    </div>
+    <EditorPage>
+      <PageHeader title={title} />
+      <LeaveGuard
+        when={filled}
+        title={t("editing.createLeaveTitle")}
+        description={t("editing.createLeaveDescription")}
+        confirmLabel={t("editing.createLeave")}
+      />
+      <form className={editorColumns} noValidate onSubmit={submitOnce(form)}>
+        <div className="flex min-w-0 flex-col gap-6">
+          {children}
+          <div className="sticky bottom-4 z-30 flex h-14 items-center justify-end gap-2 rounded-popover border border-border bg-floating px-3 shadow-popover">
+            <Button kind="secondary" onClick={onCancel}>
+              {t("editing.cancel")}
+            </Button>
+            <Button kind="primary" type="submit" loading={submitting}>
+              {submitLabel}
+            </Button>
+          </div>
+        </div>
+        <div className={editorAside}>{aside}</div>
+      </form>
+    </EditorPage>
   );
 }

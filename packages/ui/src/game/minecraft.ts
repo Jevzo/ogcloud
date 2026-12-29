@@ -34,6 +34,8 @@ export const gameLook = {
   /** Stands for the picture the game shows for a server without an icon. */
   noIcon: "#808080",
   text: "#FFFFFF",
+  /** The screen that says why a connection ended. */
+  disconnect: { title: "#AAAAAA", button: "#6F6F6F" },
   /** The blocks of the two kinds of portals. */
   portals: {
     nether: { base: "#8A3FE8", light: "#C08BFF", dark: "#5C1FB4" },

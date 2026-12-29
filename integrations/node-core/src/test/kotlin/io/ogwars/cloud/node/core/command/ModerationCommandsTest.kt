@@ -9,6 +9,7 @@ import io.ogwars.cloud.contracts.events.v1.PunishmentKind.PUNISHMENT_KIND_KICK
 import io.ogwars.cloud.contracts.events.v1.PunishmentKind.PUNISHMENT_KIND_MUTE
 import io.ogwars.cloud.contracts.node.v1.AdminRequestResult
 import io.ogwars.cloud.contracts.node.v1.GetPunishmentsResponse
+import io.ogwars.cloud.contracts.node.v1.PlayerNote
 import io.ogwars.cloud.contracts.node.v1.PunishmentStep
 import io.ogwars.cloud.contracts.node.v1.PunishmentTemplate
 import io.ogwars.cloud.contracts.toProtoDuration
@@ -217,7 +218,13 @@ class ModerationCommandsTest {
                 .addPunishments(punishment(PUNISHMENT_KIND_MUTE, now.minus(day), day, 2))
                 .addPunishments(punishment(PUNISHMENT_KIND_KICK, now, null, 1))
                 .build()
-        queries.punishments["Alex"] = GetPunishmentsResponse.newBuilder().setPlayerName("Alex").build()
+        val note = PlayerNote.newBuilder().setText("Says it was\nthe brother").setWrittenAt(now.toTimestamp())
+        queries.punishments["Alex"] =
+            GetPunishmentsResponse
+                .newBuilder()
+                .setPlayerName("Alex")
+                .addNotes(note.setModerator("Rita"))
+                .build()
 
         run("history Steve")
         run("history Alex")
@@ -231,6 +238,8 @@ class ModerationCommandsTest {
                 "- #2 27.12.2026 18:00 mute (1 day): Spam by Alex, over",
                 "- #1 28.12.2026 18:00 kick: Spam by Alex",
                 "Alex was never punished.",
+                "Notes:",
+                "- 28.12.2026 18:00 Says it was the brother by Rita",
                 "Nobody called 'Nobody' was ever here.",
             )
     }

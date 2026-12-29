@@ -7,6 +7,7 @@ import io.ogwars.cloud.contracts.events.v1.Punishment
 import io.ogwars.cloud.contracts.events.v1.PunishmentKind
 import io.ogwars.cloud.contracts.node.v1.AdminRequest
 import io.ogwars.cloud.contracts.node.v1.CustomPunishment
+import io.ogwars.cloud.contracts.node.v1.PlayerNote
 import io.ogwars.cloud.contracts.node.v1.PunishmentLift
 import io.ogwars.cloud.contracts.node.v1.PunishmentOrder
 import io.ogwars.cloud.contracts.node.v1.PunishmentTemplate
@@ -197,16 +198,23 @@ internal class ModerationCommands(
                     reply(call, Message.PLAYER_UNKNOWN, "player" to call.word("player"))
                 }
 
-                found.punishmentsCount == 0 -> {
-                    reply(call, Message.HISTORY_EMPTY, "player" to found.playerName)
-                }
-
                 else -> {
-                    reply(call, Message.HISTORY_HEADER, "player" to found.playerName)
+                    val any = if (found.punishmentsCount == 0) Message.HISTORY_EMPTY else Message.HISTORY_HEADER
+                    reply(call, any, "player" to found.playerName)
                     found.punishmentsList.forEach { call.sender.reply(line(it)) }
+                    if (found.notesCount > 0) reply(call, Message.HISTORY_NOTES)
+                    found.notesList.forEach { call.sender.reply(line(it)) }
                 }
             }
         }
+
+    private fun line(note: PlayerNote): RichText =
+        messages.prefixed(
+            Message.HISTORY_NOTE,
+            "date" to punishments.date(note.writtenAt.toInstant()),
+            "text" to note.text.replace('\n', ' '),
+            "moderator" to punishments.moderator(note.moderator),
+        )
 
     private fun line(punishment: Punishment): RichText {
         val kind = Kind.of(punishment.kind)
@@ -216,7 +224,7 @@ internal class ModerationCommands(
                 "date" to punishments.date(punishment.issuedAt.toInstant()),
                 "kind" to kind?.let { messages.text(it.text) },
                 "reason" to punishment.reason,
-                "moderator" to punishments.moderator(punishment),
+                "moderator" to punishments.moderator(punishment.moderator),
             )
         if (kind?.lasts != true) return messages.prefixed(Message.HISTORY_KICK, *said.toTypedArray())
         val state =

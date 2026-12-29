@@ -15,11 +15,11 @@ import { useStore } from "@tanstack/react-form";
 import { useParams } from "@tanstack/react-router";
 import { Shield, Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
 import { useDeleteAction } from "../../delete-action.tsx";
 import { DetailPage } from "../../detail-page.tsx";
 import { EditorForm, EditorPage, useDetailSave } from "../../editing.tsx";
-import { contractSchema, useViewSettingsForm } from "../../form.tsx";
+import { settingsSchema, useViewSettingsForm } from "../../form.tsx";
+import { LookCard } from "../../look-card.tsx";
 import { MoreMenu } from "../../more-menu.tsx";
 import { useCan } from "../../permissions.ts";
 import { placeholderPermissionGroup } from "../../placeholders.ts";
@@ -27,8 +27,8 @@ import { useTextValidator } from "../../texts.ts";
 import { invalidNode, PermissionsEditor } from "./permissions-editor.tsx";
 import { RankLook } from "./rank-look.tsx";
 
-const SettingsForm = contractSchema<{ settings: PermissionGroupSettings }>(
-  z.object({ settings: PermissionGroupUpdateBody.shape.settings }),
+const SettingsForm = settingsSchema<PermissionGroupSettings>(
+  PermissionGroupUpdateBody,
 );
 
 /** One permission group's page: its look and nodes edited in place, previewed as the game shows them. */
@@ -112,9 +112,9 @@ function PermissionGroupEditor({ view }: { view: PermissionGroupView }) {
         changes={changes}
         saving={saving}
         aside={
-          <Card title={t("permissions.look.title")}>
+          <LookCard>
             <RankLook display={display} />
-          </Card>
+          </LookCard>
         }
       >
         <Card title={t("permissions.form.basics")}>

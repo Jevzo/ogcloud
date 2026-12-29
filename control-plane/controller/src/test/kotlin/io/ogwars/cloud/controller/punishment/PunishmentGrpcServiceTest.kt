@@ -2,26 +2,33 @@ package io.ogwars.cloud.controller.punishment
 
 import io.ogwars.cloud.contracts.internal.v1.GetPunishmentsRequest
 import io.ogwars.cloud.contracts.internal.v1.GetPunishmentsResponse
+import io.ogwars.cloud.contracts.toTimestamp
 import io.ogwars.cloud.controller.lifecycle.MutableClock
 import io.ogwars.cloud.controller.readmodel.InMemoryPlayerStore
+import io.ogwars.cloud.domain.moderation.PlayerNote
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.punishment.MODERATOR
+import io.ogwars.cloud.domain.punishment.Moderator
 import io.ogwars.cloud.domain.punishment.PunishmentKind
 import io.ogwars.cloud.domain.punishment.Sentence
 import io.ogwars.cloud.domain.server.T0
+import io.ogwars.cloud.domain.store.PlayerNoteStore
 import io.grpc.Status
 import io.grpc.stub.StreamObserver
 import io.kotest.matchers.shouldBe
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import org.junit.jupiter.api.Test
 import java.util.UUID
+import io.ogwars.cloud.contracts.node.v1.PlayerNote as NoteMessage
 
 class PunishmentGrpcServiceTest {
     private val players = InMemoryPlayerStore()
     private val punishments = InMemoryPunishmentStore(players)
-    private val service = PunishmentGrpcService(players, punishments, MutableClock(T0))
+    private val notes = mockk<PlayerNoteStore>()
+    private val service = PunishmentGrpcService(players, punishments, notes, MutableClock(T0))
     private val response = mockk<StreamObserver<GetPunishmentsResponse>>(relaxed = true)
 
     @Test
@@ -34,6 +41,10 @@ class PunishmentGrpcServiceTest {
             }
         }
 
+        val note = PlayerNote(UUID.randomUUID(), rita, "Says sorry", Moderator(MODERATOR.actor, null), T0)
+        val long = note.copy(text = "x".repeat(PlayerNote.MAX_LENGTH))
+        every { notes.list(rita, 5) } returns listOf(note, long)
+
         service.getPunishments(of("rITA"), response)
 
         val answer = slot<GetPunishmentsResponse>()
@@ -41,6 +52,15 @@ class PunishmentGrpcServiceTest {
         answer.captured.result.playerName shouldBe "Rita"
         answer.captured.result.punishmentsList
             .map { it.reason } shouldBe (25 downTo 6).map { "Rude $it" }
+        // The end of a long one is read in the dashboard.
+        answer.captured.result.notesList shouldBe
+            listOf("Says sorry", "x".repeat(200) + "\u2026").map {
+                NoteMessage
+                    .newBuilder()
+                    .setText(it)
+                    .setWrittenAt(T0.toTimestamp())
+                    .build()
+            }
     }
 
     @Test

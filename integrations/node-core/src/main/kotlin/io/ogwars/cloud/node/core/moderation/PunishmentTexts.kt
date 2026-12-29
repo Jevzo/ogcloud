@@ -40,7 +40,7 @@ class PunishmentTexts(
                 Placeholders.NAME to RichText.plain(playerName),
                 Placeholders.REASON to RichText.plain(punishment.reason),
                 Placeholders.ID to RichText.plain(punishment.number.toString()),
-                Placeholders.MODERATOR to moderator(punishment),
+                Placeholders.MODERATOR to moderator(punishment.moderator),
                 Placeholders.UNTIL to end(punishment) { RichText.plain(date(it)) },
                 Placeholders.LEFT to end(punishment) { messages.timeSpan(until(clock.instant(), it)) },
             ),
@@ -57,9 +57,9 @@ class PunishmentTexts(
     /** The length of a template's step, which has none when it never ends. */
     fun length(duration: Duration?): RichText = duration?.let(messages::timeSpan) ?: permanent()
 
-    /** Who decided it, as far as that is still known. */
-    fun moderator(punishment: Punishment): RichText =
-        punishment.moderator.ifEmpty { null }?.let(RichText::plain) ?: messages.text(Message.PUNISHMENT_BY_NOBODY)
+    /** What a moderator is called, as far as that is still known. */
+    fun moderator(name: String): RichText =
+        name.ifEmpty { null }?.let(RichText::plain) ?: messages.text(Message.PUNISHMENT_BY_NOBODY)
 
     // Nothing of the network is known yet when a server admits players before its first Welcome.
     fun date(at: Instant): String =

@@ -47,6 +47,7 @@ export interface Rules {
   /** Whether the whole network is in maintenance. */
   readonly closed: () => boolean;
   readonly mayPass: (person: Person) => boolean;
+  readonly banned: (person: Person) => boolean;
   /** Whether a group gets no servers because its last ones kept failing. */
   readonly paused: (groupId: string) => boolean;
   readonly rolling: (groupId: string) => boolean;
@@ -75,7 +76,7 @@ export class World {
   constructor(rules: Rules, now: number) {
     this.#rules = rules;
     this.#lobby = rules.defaultGroupId();
-    const { machines, away } = firstMachines(SPARE);
+    const { machines, away } = firstMachines(SPARE, rules.banned);
     this.#machines = machines;
     this.#away = away;
     away.forEach((person, index) => {
@@ -447,6 +448,7 @@ export class World {
     const waiting = this.#away.filter(
       (person) =>
         person.backAt <= now &&
+        !this.#rules.banned(person) &&
         (!this.#rules.closed() || this.#rules.mayPass(person)) &&
         this.#admits(home, person),
     );

@@ -3,6 +3,9 @@ title: Mute, kick and ban
 description: Punish players by templates that grow with every time, or for a reason and a length of your own.
 ---
 
+import dark from "../../../images/dashboard-template-dark.png";
+import light from "../../../images/dashboard-template-light.png";
+
 A punishment counts on the whole network, and for the Minecraft account: a new name does not end it.
 
 | | What it does |
@@ -11,7 +14,15 @@ A punishment counts on the whole network, and for the Minecraft account: a new n
 | **Kick** | They are disconnected and read why. They can join again at once |
 | **Ban** | They are disconnected, and read why and until when each time they try to join |
 
-## Punish somebody in game
+## Punish somebody
+
+**Players › the player › Punish.** Pick a template, or **Own reason** with a kind and a length of your own. Before you press the
+button you read what it does, and how often the player had it before. Mutes and bans work while the player is offline too.
+
+**Punishments** lists all of them, also those that are over. There, and on the player's page, you **lift** a mute or ban or
+**shorten** it to an earlier end.
+
+### In game
 
 ```text
 /ogcloud punish TestoThorsten
@@ -30,10 +41,8 @@ For a reason and a length of your own, name the kind as well:
 /ogcloud punish TestoThorsten kick Please read the rules
 ```
 
-Lengths are written [as for ranks](/dashboard/commands/#players-and-ranks), and `-1` never ends. Mutes and bans work while the player
-is offline too. `/ogcloud lift TestoThorsten mute` ends one early, and `/ogcloud history TestoThorsten` shows the last ones.
-
-In the dashboard, **Players › the player › Kick** asks for the reason.
+Lengths are written [as for ranks](/dashboard/commands/#players-and-ranks), and `-1` never ends.
+`/ogcloud lift TestoThorsten mute` ends one early, and `/ogcloud history TestoThorsten` shows the last ones.
 
 ## Templates
 
@@ -51,19 +60,33 @@ A new network starts with these:
 | Griefing | Ban | 3 days | 14 days | for ever |
 | Cheating | Ban | 30 days | for ever | for ever |
 
-You change them and the texts players read through the [web API](/api/moderation/) for now.
+**Moderation settings › Templates** is where you change them and make more.
+
+<Picture
+  light={light}
+  dark={dark}
+  alt="The page of a template for cheating: a ban of 30 days the first time and for ever the second, and on the right what a banned player reads."
+  width={1280}
+  height={800}
+  framed
+/>
+
+## Notes about players
+
+A player's page has **Notes** for what your team should know, such as what somebody said about a ban. The player never sees them.
+`/ogcloud history` shows them in game.
 
 ## Chat plugins
 
 A muted player cannot use Minecraft's own commands for talking, nor `/r`, `/reply`, `/whisper`, `/pm`, `/dm` and `/mail`. If your
-plugins have others, add each of their names to `mutedCommands` in the [settings](/api/moderation/).
+plugins have others, add them under **Moderation settings › Texts and commands**.
 
 Your game servers hold the messages back, so plugins there hear nothing of them. One on a proxy that passes chat on, to Discord for
 example, still does.
 
 ## What players read
 
-The texts take [colours](/plugins/texts/) and these placeholders:
+The texts stand under **Moderation settings › Texts and commands**, and a template can have one of its own. They take [colours](/plugins/texts/) and these placeholders:
 
 | Placeholder | What it shows |
 | --- | --- |

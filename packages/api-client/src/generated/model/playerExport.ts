@@ -5,6 +5,7 @@
  * OpenAPI spec version: v1
  */
 import type { AuditEntryView } from './auditEntryView.ts';
+import type { PlayerNoteView } from './playerNoteView.ts';
 import type { PlayerView } from './playerView.ts';
 import type { PunishmentView } from './punishmentView.ts';
 
@@ -14,5 +15,7 @@ export interface PlayerExport {
   linkedUserId?: string | null;
   punishments: PunishmentView[];
   punishmentsGiven: PunishmentView[];
+  notes: PlayerNoteView[];
+  notesWritten: PlayerNoteView[];
   auditEntries: AuditEntryView[];
 }

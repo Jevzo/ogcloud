@@ -3,8 +3,11 @@ package io.ogwars.cloud.controller.punishment
 import io.ogwars.cloud.contracts.internal.v1.GetPunishmentsRequest
 import io.ogwars.cloud.contracts.internal.v1.GetPunishmentsResponse
 import io.ogwars.cloud.contracts.internal.v1.PunishmentServiceGrpc
+import io.ogwars.cloud.contracts.toTimestamp
+import io.ogwars.cloud.domain.moderation.PlayerNote
 import io.ogwars.cloud.domain.punishment.Punishment
 import io.ogwars.cloud.domain.punishment.PunishmentFilter
+import io.ogwars.cloud.domain.store.PlayerNoteStore
 import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.PunishmentStore
 import io.ogwars.cloud.livestate.toProto
@@ -13,12 +16,14 @@ import io.grpc.stub.StreamObserver
 import org.springframework.stereotype.Service
 import java.time.Clock
 import io.ogwars.cloud.contracts.node.v1.GetPunishmentsResponse as History
+import io.ogwars.cloud.contracts.node.v1.PlayerNote as NoteMessage
 
 /** What moderators read about a player in game (internal gRPC, gateway only, D-0364). */
 @Service
 class PunishmentGrpcService(
     private val players: PlayerStore,
     private val punishments: PunishmentStore,
+    private val notes: PlayerNoteStore,
     private val clock: Clock,
 ) : PunishmentServiceGrpc.PunishmentServiceImplBase() {
     override fun getPunishments(
@@ -37,12 +42,23 @@ class PunishmentGrpcService(
                 .newBuilder()
                 .setPlayerName(player.name)
                 .addAllPunishments(newest.map(Punishment::toProto))
+                .addAllNotes(notes.list(player.uuid, SHOWN_NOTES).map(::message))
         response.onNext(GetPunishmentsResponse.newBuilder().setResult(history).build())
         response.onCompleted()
     }
 
+    private fun message(note: PlayerNote): NoteMessage =
+        NoteMessage
+            .newBuilder()
+            .setText(if (note.text.length > SHOWN_TEXT) note.text.take(SHOWN_TEXT) + "\u2026" else note.text)
+            .setWrittenAt(note.writtenAt.toTimestamp())
+            .setModerator(note.writtenBy.name.orEmpty())
+            .build()
+
     private companion object {
         /** As many as one can read in the chat; the dashboard has them all. */
         const val SHOWN = 20
+        const val SHOWN_NOTES = 5
+        const val SHOWN_TEXT = 200
     }
 }

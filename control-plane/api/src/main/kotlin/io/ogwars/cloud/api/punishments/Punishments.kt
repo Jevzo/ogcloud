@@ -10,6 +10,7 @@ import io.ogwars.cloud.contracts.NodeErrors
 import io.ogwars.cloud.contracts.TypedDurations
 import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.player.Player
+import io.ogwars.cloud.domain.punishment.Choice
 import io.ogwars.cloud.domain.punishment.Punishment
 import io.ogwars.cloud.domain.punishment.PunishmentFilter
 import io.ogwars.cloud.domain.punishment.PunishmentKind
@@ -66,6 +67,17 @@ class Punishments(
     fun get(id: UUID): Punishment =
         punishments.find(id) ?: throw NoSuchElementException("Punishment $id does not exist")
 
+    /** What those of the templates [among] that the moderator may use would give the player. */
+    fun choices(
+        moderator: ActingModerator,
+        player: Player,
+        among: List<PunishmentTemplate>,
+    ): List<Choice> {
+        val now = clock.instant()
+        val earlier = punishments.list(PunishmentFilter(player.uuid), now, before = null, limit = Int.MAX_VALUE)
+        return among.filter { it.kind.right in moderator.rights }.map { it.next(earlier, now) }
+    }
+
     /** An order of the same [id] that comes again punishes nobody twice. */
     fun punish(
         moderator: ActingModerator,
@@ -111,12 +123,13 @@ class Punishments(
         return when (order) {
             is Order.ByTemplate -> {
                 punishments.add(id, player.uuid, moderator.who, now, order.template.id) { earlier ->
+                    val next = order.template.next(earlier, now)
                     // Two moderators saw the same offence, which must not cost the player the next step.
-                    if (earlier.any { it.isRunning(now) }) {
+                    if (next.running) {
                         val message = "'${order.template.name}' still runs for ${player.name}"
                         throw refused(HttpStatus.CONFLICT, NodeErrors.ALREADY_PUNISHED, message)
                     }
-                    order.template.sentence(earlier.size)
+                    next.sentence
                 }
             }
 

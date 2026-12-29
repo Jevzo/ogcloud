@@ -287,4 +287,13 @@ message GetPunishmentsResponse {
   // As the player writes it.
   string player_name = 1;
   repeated ogcloud.events.v1.Punishment punishments = 2;
+  repeated PlayerNote notes = 3;
+}
+
+// What a moderator wrote about a player for the others (D-0363).
+message PlayerNote {
+  string text = 1;
+  google.protobuf.Timestamp written_at = 2;
+  // Empty once they were erased.
+  string moderator = 3;
 }

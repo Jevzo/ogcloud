@@ -13,6 +13,9 @@ enum class ApiPermission(
     PLAYERS_WRITE("players:write"),
     MODERATION_READ("moderation:read"),
 
+    /** What moderators write for each other (D-0363). */
+    MODERATION_WRITE("moderation:write"),
+
     /** Punishment templates and how players are told (D-0364). */
     MODERATION_CONFIGURE("moderation:configure"),
     PUNISHMENTS_MUTE("punishments:mute"),
@@ -81,6 +84,7 @@ enum class BuiltInRole(
             ApiPermission.PLAYERS_READ,
             ApiPermission.PLAYERS_WRITE,
             ApiPermission.MODERATION_READ,
+            ApiPermission.MODERATION_WRITE,
             ApiPermission.PUNISHMENTS_MUTE,
             ApiPermission.PUNISHMENTS_KICK,
             ApiPermission.PUNISHMENTS_BAN,

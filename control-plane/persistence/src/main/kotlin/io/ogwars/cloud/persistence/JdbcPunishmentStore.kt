@@ -1,6 +1,5 @@
 package io.ogwars.cloud.persistence
 
-import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.punishment.Lift
 import io.ogwars.cloud.domain.punishment.Moderator
 import io.ogwars.cloud.domain.punishment.Punishment
@@ -14,7 +13,6 @@ import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
-import java.sql.ResultSet
 import java.time.Instant
 import java.util.UUID
 
@@ -73,7 +71,7 @@ class JdbcPunishmentStore(
         templateId: UUID,
     ): List<Punishment> =
         jdbc
-            .sql("$SELECT where p.player_uuid = ? and p.template_id = ? and p.lifted_at is null")
+            .sql("$SELECT where p.player_uuid = ? and p.template_id = ?")
             .param(playerUuid)
             .param(templateId)
             .query(PUNISHMENT)
@@ -194,6 +192,10 @@ class JdbcPunishmentStore(
             conditions += ":moderator in (p.issued_by, p.lifted_by)"
             params["moderator"] = it.toString()
         }
+        filter.namePrefix?.let {
+            conditions += "lower(pl.name) like :name escape '\\'"
+            params["name"] = likePrefix(it.lowercase())
+        }
         filter.running?.let { conditions += if (it) RUNNING else "not ($RUNNING)" }
         return jdbc
             .sql("$SELECT where ${conditions.joinToString(" and ")} order by p.id desc limit :limit")
@@ -247,7 +249,5 @@ class JdbcPunishmentStore(
                     lift = rs.instantOrNull("lifted_at")?.let { Lift(it, rs.moderator("lifted_by")) },
                 )
             }
-
-        fun ResultSet.moderator(column: String) = Moderator(Actor.parse(getString(column)), getString("${column}_name"))
     }
 }

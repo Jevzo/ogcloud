@@ -25,6 +25,7 @@ import type {
   CreateGroupRequest,
   CreateOAuthClientRequest,
   CreatePermissionGroupRequest,
+  CreatePlayerNoteRequest,
   CreatePunishmentTemplateRequest,
   CreateRoleRequest,
   CreateUserRequest,
@@ -63,10 +64,12 @@ import type {
   PasswordRequest,
   PermissionGroupView,
   PlayerExport,
+  PlayerNoteView,
   PlayerView,
   PortalView,
   PromoteRequest,
   PunishRequest,
+  PunishmentChoiceView,
   PunishmentTemplateView,
   PunishmentView,
   RankView,
@@ -127,9 +130,9 @@ export const getPunishmentShortenResponseModeratorViewMock = (overrideResponse: 
 
 export const getPunishmentShortenResponseMock = (overrideResponse: Partial<Extract<PunishmentView, object>> = {}): PunishmentView => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), reason: faker.string.alpha({length: {min: 10, max: 20}}), templateId: faker.helpers.arrayElement([faker.string.uuid(), null]), step: faker.helpers.arrayElement([faker.number.int(), null]), issuedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', issuedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, endsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedBy: faker.helpers.arrayElement([{...getPunishmentShortenResponseModeratorViewMock()},null,]), running: faker.datatype.boolean(), ...overrideResponse})
 
-export const getPunishmentTemplateGetResponseMock = (overrideResponse: Partial<Extract<PunishmentTemplateView, object>> = {}): PunishmentTemplateView => ({id: faker.string.uuid(), settings: {name: faker.string.alpha({length: {min: 1, max: 200}}), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), message: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), steps: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({durationSeconds: faker.helpers.arrayElement([faker.number.int({min: 1}), null])}))}, version: faker.number.int(), ...overrideResponse})
+export const getPunishmentTemplateGetResponseMock = (overrideResponse: Partial<Extract<PunishmentTemplateView, object>> = {}): PunishmentTemplateView => ({id: faker.string.uuid(), settings: {name: faker.string.alpha({length: {min: 1, max: 200}}), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), message: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), steps: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({durationSeconds: faker.helpers.arrayElement([faker.number.int({min: 1, max: 3155760000}), null])}))}, version: faker.number.int(), ...overrideResponse})
 
-export const getPunishmentTemplateUpdateResponseMock = (overrideResponse: Partial<Extract<PunishmentTemplateView, object>> = {}): PunishmentTemplateView => ({id: faker.string.uuid(), settings: {name: faker.string.alpha({length: {min: 1, max: 200}}), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), message: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), steps: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({durationSeconds: faker.helpers.arrayElement([faker.number.int({min: 1}), null])}))}, version: faker.number.int(), ...overrideResponse})
+export const getPunishmentTemplateUpdateResponseMock = (overrideResponse: Partial<Extract<PunishmentTemplateView, object>> = {}): PunishmentTemplateView => ({id: faker.string.uuid(), settings: {name: faker.string.alpha({length: {min: 1, max: 200}}), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), message: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), steps: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({durationSeconds: faker.helpers.arrayElement([faker.number.int({min: 1, max: 3155760000}), null])}))}, version: faker.number.int(), ...overrideResponse})
 
 export const getPortalGetResponseMock = (overrideResponse: Partial<Extract<PortalView, object>> = {}): PortalView => ({id: faker.string.uuid(), groupId: faker.string.alpha({length: {min: 10, max: 20}}), settings: {name: faker.helpers.fromRegExp("^[A-Za-z0-9_-]{1,32}$"), targetGroupId: faker.string.alpha({length: {min: 10, max: 20}}), routingStrategy: faker.helpers.arrayElement([faker.helpers.arrayElement(['LEAST_FILLED','MOST_FILLED','BALANCED','ROUND_ROBIN'] as const), null])}, place: {kind: faker.helpers.arrayElement(['NETHER_X','NETHER_Z','END'] as const), world: faker.string.alpha({length: {min: 10, max: 20}}), x: faker.number.int(), y: faker.number.int(), z: faker.number.int(), rows: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}})))}, version: faker.number.int(), ...overrideResponse})
 
@@ -215,13 +218,17 @@ export const getRoleListResponseMock = (overrideResponse?: RoleView[]): RoleView
 
 export const getRoleCreateResponseMock = (overrideResponse: Partial<Extract<RoleView, object>> = {}): RoleView => ({id: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), builtIn: faker.datatype.boolean(), permissions: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), version: faker.number.int(), ...overrideResponse})
 
-export const getPunishmentTemplateListResponseMock = (overrideResponse?: PunishmentTemplateView[]): PunishmentTemplateView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), settings: {name: faker.string.alpha({length: {min: 1, max: 200}}), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), message: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), steps: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({durationSeconds: faker.helpers.arrayElement([faker.number.int({min: 1}), null])}))}, version: faker.number.int()})))
+export const getPunishmentTemplateListResponseMock = (overrideResponse?: PunishmentTemplateView[]): PunishmentTemplateView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), settings: {name: faker.string.alpha({length: {min: 1, max: 200}}), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), message: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), steps: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({durationSeconds: faker.helpers.arrayElement([faker.number.int({min: 1, max: 3155760000}), null])}))}, version: faker.number.int()})))
 
-export const getPunishmentTemplateCreateResponseMock = (overrideResponse: Partial<Extract<PunishmentTemplateView, object>> = {}): PunishmentTemplateView => ({id: faker.string.uuid(), settings: {name: faker.string.alpha({length: {min: 1, max: 200}}), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), message: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), steps: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({durationSeconds: faker.helpers.arrayElement([faker.number.int({min: 1}), null])}))}, version: faker.number.int(), ...overrideResponse})
+export const getPunishmentTemplateCreateResponseMock = (overrideResponse: Partial<Extract<PunishmentTemplateView, object>> = {}): PunishmentTemplateView => ({id: faker.string.uuid(), settings: {name: faker.string.alpha({length: {min: 1, max: 200}}), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), message: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), steps: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({durationSeconds: faker.helpers.arrayElement([faker.number.int({min: 1, max: 3155760000}), null])}))}, version: faker.number.int(), ...overrideResponse})
 
 export const getPunishmentCreateResponseModeratorViewMock = (overrideResponse: Partial<ModeratorView> = {}): ModeratorView => ({...{actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
 
 export const getPunishmentCreateResponseMock = (overrideResponse: Partial<Extract<PunishmentView, object>> = {}): PunishmentView => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), reason: faker.string.alpha({length: {min: 10, max: 20}}), templateId: faker.helpers.arrayElement([faker.string.uuid(), null]), step: faker.helpers.arrayElement([faker.number.int(), null]), issuedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', issuedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, endsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedBy: faker.helpers.arrayElement([{...getPunishmentCreateResponseModeratorViewMock()},null,]), running: faker.datatype.boolean(), ...overrideResponse})
+
+export const getNoteListResponseMock = (overrideResponse?: PlayerNoteView[]): PlayerNoteView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), playerUuid: faker.string.uuid(), text: faker.string.alpha({length: {min: 10, max: 20}}), writtenBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, writtenAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})))
+
+export const getNoteCreateResponseMock = (overrideResponse: Partial<Extract<PlayerNoteView, object>> = {}): PlayerNoteView => ({id: faker.string.uuid(), playerUuid: faker.string.uuid(), text: faker.string.alpha({length: {min: 10, max: 20}}), writtenBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, writtenAt: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
 
 export const getPermissionGroupListResponseMock = (overrideResponse?: PermissionGroupView[]): PermissionGroupView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), settings: {name: faker.string.alpha({length: {min: 10, max: 20}}), weight: faker.number.int(), defaultGroup: faker.datatype.boolean(), display: {chatPrefix: faker.string.alpha({length: {min: 10, max: 20}}), chatSuffix: faker.string.alpha({length: {min: 10, max: 20}}), nameFormat: faker.string.alpha({length: {min: 10, max: 20}}), tabPrefix: faker.string.alpha({length: {min: 10, max: 20}})}, permissions: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
@@ -327,7 +334,7 @@ export const getPunishmentGetResponseMock = (overrideResponse: Partial<Extract<P
 
 export const getPrivacyExportUserResponseModeratorViewMock = (overrideResponse: Partial<ModeratorView> = {}): ModeratorView => ({...{actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
 
-export const getPrivacyExportUserResponseMock = (overrideResponse: Partial<Extract<UserExport, object>> = {}): UserExport => ({user: {id: faker.string.uuid(), username: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), roleId: faker.string.alpha({length: {min: 10, max: 20}}), enabled: faker.datatype.boolean(), linkedPlayerUuid: faker.helpers.arrayElement([faker.string.uuid(), null]), linkedPlayerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', lastLoginAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), version: faker.number.int()}, totpEnabled: faker.datatype.boolean(), passkeys: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', lastUsedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), logins: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), clientId: faker.string.alpha({length: {min: 10, max: 20}}), grantType: faker.string.alpha({length: {min: 10, max: 20}}), signedInAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), lastActiveAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), expiresAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), address: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])})), punishmentsGiven: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), reason: faker.string.alpha({length: {min: 10, max: 20}}), templateId: faker.helpers.arrayElement([faker.string.uuid(), null]), step: faker.helpers.arrayElement([faker.number.int(), null]), issuedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', issuedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, endsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedBy: faker.helpers.arrayElement([{...getPrivacyExportUserResponseModeratorViewMock()},null,]), running: faker.datatype.boolean()})), auditEntries: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), occurredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', actor: faker.string.alpha({length: {min: 10, max: 20}}), action: faker.string.alpha({length: {min: 10, max: 20}}), targetType: faker.string.alpha({length: {min: 10, max: 20}}), targetId: faker.string.alpha({length: {min: 10, max: 20}}), metadata: {
+export const getPrivacyExportUserResponseMock = (overrideResponse: Partial<Extract<UserExport, object>> = {}): UserExport => ({user: {id: faker.string.uuid(), username: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), roleId: faker.string.alpha({length: {min: 10, max: 20}}), enabled: faker.datatype.boolean(), linkedPlayerUuid: faker.helpers.arrayElement([faker.string.uuid(), null]), linkedPlayerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', lastLoginAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), version: faker.number.int()}, totpEnabled: faker.datatype.boolean(), passkeys: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', lastUsedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), logins: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.alpha({length: {min: 10, max: 20}}), clientId: faker.string.alpha({length: {min: 10, max: 20}}), grantType: faker.string.alpha({length: {min: 10, max: 20}}), signedInAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), lastActiveAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), expiresAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), address: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])})), punishmentsGiven: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), reason: faker.string.alpha({length: {min: 10, max: 20}}), templateId: faker.helpers.arrayElement([faker.string.uuid(), null]), step: faker.helpers.arrayElement([faker.number.int(), null]), issuedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', issuedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, endsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedBy: faker.helpers.arrayElement([{...getPrivacyExportUserResponseModeratorViewMock()},null,]), running: faker.datatype.boolean()})), notesWritten: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), playerUuid: faker.string.uuid(), text: faker.string.alpha({length: {min: 10, max: 20}}), writtenBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, writtenAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), auditEntries: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), occurredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', actor: faker.string.alpha({length: {min: 10, max: 20}}), action: faker.string.alpha({length: {min: 10, max: 20}}), targetType: faker.string.alpha({length: {min: 10, max: 20}}), targetId: faker.string.alpha({length: {min: 10, max: 20}}), metadata: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }})), ...overrideResponse})
 
@@ -337,7 +344,7 @@ export const getPrivacyExportPlayerResponsePlayerViewMock = (overrideResponse: P
 
 export const getPrivacyExportPlayerResponseModeratorViewMock = (overrideResponse: Partial<ModeratorView> = {}): ModeratorView => ({...{actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, ...overrideResponse});
 
-export const getPrivacyExportPlayerResponseMock = (overrideResponse: Partial<Extract<PlayerExport, object>> = {}): PlayerExport => ({player: faker.helpers.arrayElement([{...getPrivacyExportPlayerResponsePlayerViewMock()},null,]), linkedUserId: faker.helpers.arrayElement([faker.string.uuid(), null]), punishments: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), reason: faker.string.alpha({length: {min: 10, max: 20}}), templateId: faker.helpers.arrayElement([faker.string.uuid(), null]), step: faker.helpers.arrayElement([faker.number.int(), null]), issuedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', issuedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, endsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedBy: faker.helpers.arrayElement([{...getPrivacyExportPlayerResponseModeratorViewMock()},null,]), running: faker.datatype.boolean()})), punishmentsGiven: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), reason: faker.string.alpha({length: {min: 10, max: 20}}), templateId: faker.helpers.arrayElement([faker.string.uuid(), null]), step: faker.helpers.arrayElement([faker.number.int(), null]), issuedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', issuedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, endsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedBy: faker.helpers.arrayElement([{...getPrivacyExportPlayerResponseModeratorViewMock()},null,]), running: faker.datatype.boolean()})), auditEntries: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), occurredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', actor: faker.string.alpha({length: {min: 10, max: 20}}), action: faker.string.alpha({length: {min: 10, max: 20}}), targetType: faker.string.alpha({length: {min: 10, max: 20}}), targetId: faker.string.alpha({length: {min: 10, max: 20}}), metadata: {
+export const getPrivacyExportPlayerResponseMock = (overrideResponse: Partial<Extract<PlayerExport, object>> = {}): PlayerExport => ({player: faker.helpers.arrayElement([{...getPrivacyExportPlayerResponsePlayerViewMock()},null,]), linkedUserId: faker.helpers.arrayElement([faker.string.uuid(), null]), punishments: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), reason: faker.string.alpha({length: {min: 10, max: 20}}), templateId: faker.helpers.arrayElement([faker.string.uuid(), null]), step: faker.helpers.arrayElement([faker.number.int(), null]), issuedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', issuedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, endsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedBy: faker.helpers.arrayElement([{...getPrivacyExportPlayerResponseModeratorViewMock()},null,]), running: faker.datatype.boolean()})), punishmentsGiven: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), number: faker.number.int(), playerUuid: faker.string.uuid(), playerName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), reason: faker.string.alpha({length: {min: 10, max: 20}}), templateId: faker.helpers.arrayElement([faker.string.uuid(), null]), step: faker.helpers.arrayElement([faker.number.int(), null]), issuedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', issuedBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, endsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), liftedBy: faker.helpers.arrayElement([{...getPrivacyExportPlayerResponseModeratorViewMock()},null,]), running: faker.datatype.boolean()})), notes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), playerUuid: faker.string.uuid(), text: faker.string.alpha({length: {min: 10, max: 20}}), writtenBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, writtenAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), notesWritten: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), playerUuid: faker.string.uuid(), text: faker.string.alpha({length: {min: 10, max: 20}}), writtenBy: {actor: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, writtenAt: faker.date.past().toISOString().slice(0, 19) + 'Z'})), auditEntries: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), occurredAt: faker.date.past().toISOString().slice(0, 19) + 'Z', actor: faker.string.alpha({length: {min: 10, max: 20}}), action: faker.string.alpha({length: {min: 10, max: 20}}), targetType: faker.string.alpha({length: {min: 10, max: 20}}), targetId: faker.string.alpha({length: {min: 10, max: 20}}), metadata: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }})), ...overrideResponse})
 
@@ -348,6 +355,8 @@ export const getPlayerOnlineResponseMock = (overrideResponse: Partial<Extract<Pa
 export const getPlayerGetResponseSessionViewMock = (overrideResponse: Partial<SessionView> = {}): SessionView => ({...{proxyId: faker.string.uuid(), serverId: faker.helpers.arrayElement([faker.string.uuid(), null]), permissionGroupId: faker.string.alpha({length: {min: 10, max: 20}}), connectedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, ...overrideResponse});
 
 export const getPlayerGetResponseMock = (overrideResponse: Partial<Extract<PlayerView, object>> = {}): PlayerView => ({uuid: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), permissionGroupId: faker.string.alpha({length: {min: 10, max: 20}}), rankExpiresAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), firstSeenAt: faker.date.past().toISOString().slice(0, 19) + 'Z', lastSeenAt: faker.date.past().toISOString().slice(0, 19) + 'Z', session: faker.helpers.arrayElement([{...getPlayerGetResponseSessionViewMock()},null,]), ...overrideResponse})
+
+export const getPunishmentChoicesResponseMock = (overrideResponse?: PunishmentChoiceView[]): PunishmentChoiceView[] => (overrideResponse ?? Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({templateId: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), kind: faker.helpers.arrayElement(['MUTE','KICK','BAN'] as const), step: faker.number.int(), durationSeconds: faker.helpers.arrayElement([faker.number.int(), null]), running: faker.datatype.boolean()})))
 
 export const getPlayerKnownResponseSessionViewMock = (overrideResponse: Partial<SessionView> = {}): SessionView => ({...{proxyId: faker.string.uuid(), serverId: faker.helpers.arrayElement([faker.string.uuid(), null]), permissionGroupId: faker.string.alpha({length: {min: 10, max: 20}}), connectedAt: faker.date.past().toISOString().slice(0, 19) + 'Z'}, ...overrideResponse});
 
@@ -1054,6 +1063,30 @@ export const getPunishmentLiftMockHandler = (overrideResponse?: void | ((info: P
   }, options)
 }
 
+export const getNoteListMockHandler = (overrideResponse?: PlayerNoteView[] | ((info: Parameters<HttpResponseResolver<{ uuid: string }>>[0]) => Promise<PlayerNoteView[]> | PlayerNoteView[]), options?: RequestHandlerOptions) => {
+  return http.get<{ uuid: string }>('*/api/v1/players/:uuid/notes', async (info: Parameters<HttpResponseResolver<{ uuid: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getNoteListResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getNoteCreateMockHandler = (overrideResponse?: PlayerNoteView | ((info: Parameters<HttpResponseResolver<{ uuid: string }, CreatePlayerNoteRequest>>[0]) => Promise<PlayerNoteView> | PlayerNoteView), options?: RequestHandlerOptions) => {
+  return http.post<{ uuid: string }, CreatePlayerNoteRequest>('*/api/v1/players/:uuid/notes', async (info: Parameters<HttpResponseResolver<{ uuid: string }, CreatePlayerNoteRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getNoteCreateResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
 export const getPermissionGroupListMockHandler = (overrideResponse?: PermissionGroupView[] | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PermissionGroupView[]> | PermissionGroupView[]), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/permission-groups', async (info: Parameters<HttpResponseResolver>[0]) => {
 
@@ -1559,6 +1592,18 @@ export const getPlayerGetMockHandler = (overrideResponse?: PlayerView | ((info: 
   }, options)
 }
 
+export const getPunishmentChoicesMockHandler = (overrideResponse?: PunishmentChoiceView[] | ((info: Parameters<HttpResponseResolver<{ uuid: string }>>[0]) => Promise<PunishmentChoiceView[]> | PunishmentChoiceView[]), options?: RequestHandlerOptions) => {
+  return http.get<{ uuid: string }>('*/api/v1/players/:uuid/punishments/choices', async (info: Parameters<HttpResponseResolver<{ uuid: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPunishmentChoicesResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getPlayerKnownMockHandler = (overrideResponse?: PagePlayerView | ((info: Parameters<HttpResponseResolver>[0]) => Promise<PagePlayerView> | PagePlayerView), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/players/known', async (info: Parameters<HttpResponseResolver>[0]) => {
 
@@ -1725,6 +1770,16 @@ export const getUserRevokeLoginsMockHandler = (overrideResponse?: void | ((info:
   }, options)
 }
 
+export const getNoteDeleteMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ uuid: string; id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ uuid: string; id: string }>('*/api/v1/players/:uuid/notes/:id', async (info: Parameters<HttpResponseResolver<{ uuid: string; id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
 export const getMeRevokeLoginMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
   return http.delete<{ id: string }>('*/api/v1/me/logins/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
@@ -1803,6 +1858,8 @@ export const getOgCloudAPIMock = () => [
   getPlayerTransferMockHandler(),
   getPunishmentCreateMockHandler(),
   getPunishmentLiftMockHandler(),
+  getNoteListMockHandler(),
+  getNoteCreateMockHandler(),
   getPermissionGroupListMockHandler(),
   getPermissionGroupCreateMockHandler(),
   getOauthClientListMockHandler(),
@@ -1846,6 +1903,7 @@ export const getOgCloudAPIMock = () => [
   getPortalListMockHandler(),
   getPlayerOnlineMockHandler(),
   getPlayerGetMockHandler(),
+  getPunishmentChoicesMockHandler(),
   getPlayerKnownMockHandler(),
   getOverviewGetMockHandler(),
   getOverviewHistoryMockHandler(),
@@ -1860,6 +1918,7 @@ export const getOgCloudAPIMock = () => [
   getEventStreamMockHandler(),
   getUserUnlinkMinecraftMockHandler(),
   getUserRevokeLoginsMockHandler(),
+  getNoteDeleteMockHandler(),
   getMeRevokeLoginMockHandler(),
   getTemplateDeleteMockHandler()
 ]

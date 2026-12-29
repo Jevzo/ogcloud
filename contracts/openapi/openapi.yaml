@@ -1352,6 +1352,61 @@ paths:
       security:
       - accessToken:
         - punishments:lift
+  /api/v1/players/{uuid}/notes:
+    get:
+      tags:
+      - Moderation
+      summary: List the notes about a player
+      description: "What moderators wrote for each other, the newest first. The player\
+        \ is not told of them."
+      operationId: noteList
+      parameters:
+      - name: uuid
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PlayerNoteView"
+      security:
+      - accessToken:
+        - moderation:read
+    post:
+      tags:
+      - Moderation
+      summary: Write a note about a player
+      operationId: noteCreate
+      parameters:
+      - name: uuid
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePlayerNoteRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PlayerNoteView"
+      security:
+      - accessToken:
+        - moderation:write
   /api/v1/permission-groups:
     get:
       tags:
@@ -2122,6 +2177,12 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: name
+        in: query
+        description: How the player's name begins
+        required: false
+        schema:
+          type: string
       - name: kind
         in: query
         required: false
@@ -2317,6 +2378,37 @@ paths:
       security:
       - accessToken:
         - players:read
+  /api/v1/players/{uuid}/punishments/choices:
+    get:
+      tags:
+      - Moderation
+      summary: List what each template would give a player now
+      description: Only templates of the kinds you may give. How often the player
+        had one already decides the length; punishments somebody lifted do not count.
+      operationId: punishmentChoices
+      parameters:
+      - name: uuid
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PunishmentChoiceView"
+      security:
+      - accessToken:
+        - punishments:mute
+      - accessToken:
+        - punishments:kick
+      - accessToken:
+        - punishments:ban
   /api/v1/players/known:
     get:
       tags:
@@ -2675,6 +2767,31 @@ paths:
       security:
       - accessToken:
         - users:write
+  /api/v1/players/{uuid}/notes/{id}:
+    delete:
+      tags:
+      - Moderation
+      summary: Delete a note about a player
+      operationId: noteDelete
+      parameters:
+      - name: uuid
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      security:
+      - accessToken:
+        - moderation:write
   /api/v1/me/logins/{id}:
     delete:
       tags:
@@ -2932,6 +3049,7 @@ components:
           - "null"
           format: int64
           description: '`null` for one that never ends'
+          maximum: 3155760000
           minimum: 1
     PunishmentTemplateSettings:
       type: object
@@ -4031,6 +4149,7 @@ components:
           - "null"
           format: int64
           description: "`null` or left out for one that never ends, and for a kick"
+          maximum: 3155760000
           minimum: 1
       required:
       - kind
@@ -4066,6 +4185,37 @@ components:
           - BAN
       required:
       - kind
+    CreatePlayerNoteRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          maxLength: 2000
+          minLength: 1
+      required:
+      - text
+    PlayerNoteView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        playerUuid:
+          type: string
+          format: uuid
+        text:
+          type: string
+        writtenBy:
+          $ref: "#/components/schemas/ModeratorView"
+        writtenAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - playerUuid
+      - text
+      - writtenAt
+      - writtenBy
     CreatePermissionGroupRequest:
       type: object
       properties:
@@ -4585,6 +4735,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PunishmentView"
+        notesWritten:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlayerNoteView"
         auditEntries:
           type: array
           items:
@@ -4592,6 +4746,7 @@ components:
       required:
       - auditEntries
       - logins
+      - notesWritten
       - passkeys
       - punishmentsGiven
       - totpEnabled
@@ -4616,12 +4771,22 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PunishmentView"
+        notes:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlayerNoteView"
+        notesWritten:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlayerNoteView"
         auditEntries:
           type: array
           items:
             $ref: "#/components/schemas/AuditEntryView"
       required:
       - auditEntries
+      - notes
+      - notesWritten
       - punishments
       - punishmentsGiven
     PlayerView:
@@ -4702,6 +4867,37 @@ components:
           - "null"
       required:
       - items
+    PunishmentChoiceView:
+      type: object
+      properties:
+        templateId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+          - MUTE
+          - KICK
+          - BAN
+        step:
+          type: integer
+          format: int32
+        durationSeconds:
+          type:
+          - integer
+          - "null"
+          format: int64
+        running:
+          type: boolean
+          description: "The last one still runs, so it is refused for now"
+      required:
+      - kind
+      - name
+      - running
+      - step
+      - templateId
     PagePlayerView:
       type: object
       properties:
@@ -5073,6 +5269,7 @@ components:
             players:read: ""
             players:write: ""
             moderation:read: ""
+            moderation:write: ""
             moderation:configure: ""
             punishments:mute: ""
             punishments:kick: ""

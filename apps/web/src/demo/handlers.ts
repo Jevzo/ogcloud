@@ -2,21 +2,28 @@ import type {
   ConsoleCommandRequest,
   CreateGroupRequest,
   CreatePermissionGroupRequest,
+  CreatePlayerNoteRequest,
+  CreatePunishmentTemplateRequest,
+  LiftRequest,
   MaintenanceRequest,
   ModrinthImportRequest,
   PromoteRequest,
+  PunishRequest,
   RequestServerRequest,
   RestartRequest,
   SetRankRequest,
+  ShortenRequest,
   SignInRulesView,
   TextPreviewRequest,
   TransferAllRequest,
   TransferRequest,
   UpdateGroupRequest,
+  UpdateModerationSettingsRequest,
   UpdateNetworkSettingsRequest,
   UpdateNpcRequest,
   UpdatePermissionGroupRequest,
   UpdatePortalRequest,
+  UpdatePunishmentTemplateRequest,
 } from "@ogcloud/api-client";
 import * as api from "@ogcloud/api-client";
 import { delay, HttpResponse, http } from "msw";
@@ -38,6 +45,8 @@ const REFUSED_FILE =
 interface Asked<B> {
   /** What the address names: a server, a group, a player … */
   readonly id: string;
+  /** The note an address names beside its player. */
+  readonly note: string;
   readonly query: URLSearchParams;
   readonly body: B;
 }
@@ -72,10 +81,13 @@ const actionOf = (method: string, url: string) => {
   const name = url.includes("/templates")
     ? "groupId"
     : (ID_NAMES[url.split("/")[3] ?? ""] ?? "id");
-  return `${method.toUpperCase()} ${url.replace(":id", `{${name}}`)}`;
+  return `${method.toUpperCase()} ${url.replace(":id", `{${name}}`).replace(":note", "{id}")}`;
 };
 
-const idOf = ({ id }: { id?: unknown }) => String(id ?? "");
+const named = ({ id, note }: { id?: unknown; note?: unknown }) => ({
+  id: String(id ?? ""),
+  note: String(note ?? ""),
+});
 
 /** One read of the API; the address is the client's own, with ":id" where it names something. */
 const reads = (url: string, answer: (asked: Asked<never>) => unknown) =>
@@ -83,7 +95,7 @@ const reads = (url: string, answer: (asked: Asked<never>) => unknown) =>
     await delay(ANSWER_MS);
     const { searchParams: query } = new URL(request.url);
     try {
-      const asked = { id: idOf(params), query, body: undefined as never };
+      const asked = { ...named(params), query, body: undefined as never };
       return HttpResponse.json(answer(asked) as object);
     } catch (error) {
       return refusalOf(error);
@@ -103,7 +115,7 @@ const changes =
       await delay(ANSWER_MS);
       const text = await request.text();
       const asked: Asked<B> = {
-        id: idOf(params),
+        ...named(params),
         query: new URL(request.url).searchParams,
         body: (text === "" ? undefined : JSON.parse(text)) as B,
       };
@@ -117,6 +129,73 @@ const changes =
         return refusalOf(error);
       }
     });
+
+/** Punishments, their templates and texts, and notes about players (D-0364). */
+function moderationHandlers(
+  network: DemoNetwork,
+  change: ReturnType<typeof changes>,
+) {
+  const { moderation } = network;
+  return [
+    reads(api.getPunishmentListUrl(), ({ query }) =>
+      page(moderation.punishments(query), query),
+    ),
+    reads(api.getPunishmentGetUrl(":id"), ({ id }) =>
+      moderation.punishment(id),
+    ),
+    reads(api.getPunishmentChoicesUrl(":id"), ({ id }) =>
+      moderation.choices(id),
+    ),
+    change<PunishRequest>(
+      "post",
+      api.getPunishmentCreateUrl(":id"),
+      ({ id, body }) => network.punish(id, body),
+    ),
+    change<LiftRequest>(
+      "post",
+      api.getPunishmentLiftUrl(":id"),
+      ({ id, body }) => moderation.lift(id, body.kind),
+      ({ body }) => ({ kind: body.kind }),
+    ),
+    change<ShortenRequest>(
+      "put",
+      api.getPunishmentShortenUrl(":id"),
+      ({ id, body }) => moderation.shorten(id, body.endsAt),
+    ),
+    reads(api.getPunishmentTemplateListUrl(), moderation.templates),
+    reads(api.getPunishmentTemplateGetUrl(":id"), ({ id }) =>
+      moderation.template(id),
+    ),
+    change<CreatePunishmentTemplateRequest>(
+      "post",
+      api.getPunishmentTemplateCreateUrl(),
+      ({ body }) => moderation.createTemplate(body.settings),
+    ),
+    change<UpdatePunishmentTemplateRequest>(
+      "put",
+      api.getPunishmentTemplateUpdateUrl(":id"),
+      ({ id, body }) => moderation.updateTemplate(id, body.settings),
+    ),
+    change("delete", api.getPunishmentTemplateDeleteUrl(":id"), ({ id }) =>
+      moderation.deleteTemplate(id),
+    ),
+    reads(api.getModerationSettingGetUrl(), moderation.settings),
+    change<UpdateModerationSettingsRequest>(
+      "put",
+      api.getModerationSettingUpdateUrl(),
+      ({ body }) => moderation.updateSettings(body.settings),
+    ),
+    reads(api.getNoteListUrl(":id"), ({ id }) => moderation.notes(id)),
+    change<CreatePlayerNoteRequest>(
+      "post",
+      api.getNoteCreateUrl(":id"),
+      ({ id, body }) => moderation.addNote(id, body.text),
+    ),
+    change("delete", api.getNoteDeleteUrl(":id", ":note"), ({ note }) =>
+      moderation.deleteNote(note),
+    ),
+  ];
+}
 
 /** The API as the demo has it: reads and the changes it plays along with, and a kind word for everything else. */
 export function handlersOf(network: DemoNetwork) {
@@ -237,9 +316,7 @@ export function handlersOf(network: DemoNetwork) {
       api.getPlayerTransferUrl(":id"),
       ({ id, body }) => network.transfer(id, body),
     ),
-    change("post", api.getPunishmentCreateUrl(":id"), ({ id }) =>
-      network.kick(id),
-    ),
+    ...moderationHandlers(network, change),
 
     reads(api.getPermissionGroupListUrl(), network.ranks),
     reads(api.getPermissionGroupGetUrl(":id"), ({ id }) => network.rank(id)),

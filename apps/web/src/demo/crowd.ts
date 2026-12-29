@@ -81,7 +81,7 @@ export function crowdOf(size: number): Person[] {
       familiar: true,
       firstSeenAt: Date.parse(player.firstSeenAt),
       connectedAt: MOCK_NOW - (3 + index * 11) * MINUTE_MS,
-      leftAt: MOCK_NOW,
+      leftAt: Date.parse(player.lastSeenAt),
       backAt: MOCK_NOW,
       proxyId: null,
       rankId: player.permissionGroupId,

@@ -11,7 +11,9 @@ import {
   getMeGetMockHandler,
   getMeListLoginsMockHandler,
   getMeListPasskeysMockHandler,
+  getModerationSettingGetMockHandler,
   getNetworkGetMockHandler,
+  getNoteListMockHandler,
   getNpcGetMockHandler,
   getNpcListMockHandler,
   getOauthClientListMockHandler,
@@ -25,6 +27,10 @@ import {
   getPlayerOnlineMockHandler,
   getPortalGetMockHandler,
   getPortalListMockHandler,
+  getPunishmentChoicesMockHandler,
+  getPunishmentListMockHandler,
+  getPunishmentTemplateGetMockHandler,
+  getPunishmentTemplateListMockHandler,
   getRoleListMockHandler,
   getRolePermissionsMockHandler,
   getRuntimeListMockHandler,
@@ -73,6 +79,15 @@ import {
   users,
 } from "./fixtures.ts";
 import { settingsWithIcon } from "./icon.ts";
+import {
+  choicesFor,
+  moderationSettings,
+  playerNotes,
+  punishments,
+  punishmentsBy,
+  punishmentTemplates,
+  templateById,
+} from "./moderation.ts";
 import { modrinthHandlers } from "./modrinth.ts";
 import { previewOf } from "./text.ts";
 
@@ -146,6 +161,26 @@ export async function startMocks(): Promise<void> {
     getMeListPasskeysMockHandler(passkeys),
     getMeListLoginsMockHandler(logins),
     getPlayerGetMockHandler(({ params }) => playerById(String(params.uuid))),
+    getPunishmentTemplateListMockHandler(punishmentTemplates),
+    getPunishmentTemplateGetMockHandler(({ params }) =>
+      templateById(String(params.id)),
+    ),
+    getPunishmentListMockHandler(({ request }) => {
+      const query = new URL(request.url).searchParams;
+      const found = punishmentsBy(punishments, query);
+      const limit = Number(query.get("limit") ?? found.length);
+      return {
+        items: found.slice(0, limit),
+        nextCursor: limit < found.length ? String(limit) : null,
+      };
+    }),
+    getPunishmentChoicesMockHandler(({ params }) =>
+      choicesFor(String(params.uuid), punishmentTemplates, punishments),
+    ),
+    getModerationSettingGetMockHandler(moderationSettings),
+    getNoteListMockHandler(({ params }) =>
+      playerNotes.filter(({ playerUuid }) => playerUuid === params.uuid),
+    ),
     getPermissionGroupListMockHandler(permissionGroups),
     getPermissionGroupGetMockHandler(({ params }) =>
       permissionGroupById(String(params.id)),

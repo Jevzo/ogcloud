@@ -14,6 +14,8 @@ import io.ogwars.cloud.api.live.PlayerView
 import io.ogwars.cloud.api.live.toView
 import io.ogwars.cloud.api.logs.AuditEntryView
 import io.ogwars.cloud.api.logs.toView
+import io.ogwars.cloud.api.moderation.PlayerNoteView
+import io.ogwars.cloud.api.moderation.toView
 import io.ogwars.cloud.api.punishments.PunishmentView
 import io.ogwars.cloud.api.punishments.toView
 import io.ogwars.cloud.domain.audit.Actor
@@ -22,6 +24,7 @@ import io.ogwars.cloud.domain.privacy.Pseudonymizer
 import io.ogwars.cloud.domain.punishment.PunishmentFilter
 import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.ConflictException
+import io.ogwars.cloud.domain.store.PlayerNoteStore
 import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.PseudonymStore
 import io.ogwars.cloud.domain.store.PunishmentStore
@@ -43,6 +46,10 @@ data class PlayerExport(
     val punishments: List<PunishmentView>,
     /** Those of others that they gave or lifted. */
     val punishmentsGiven: List<PunishmentView>,
+    /** What moderators wrote about them for each other. */
+    val notes: List<PlayerNoteView>,
+    /** What they wrote about others. */
+    val notesWritten: List<PlayerNoteView>,
     val auditEntries: List<AuditEntryView>,
 )
 
@@ -53,6 +60,8 @@ data class UserExport(
     val logins: List<ActiveLogin>,
     /** Those that they gave or lifted. */
     val punishmentsGiven: List<PunishmentView>,
+    /** What they wrote about players. */
+    val notesWritten: List<PlayerNoteView>,
     val auditEntries: List<AuditEntryView>,
 )
 
@@ -65,6 +74,7 @@ class Privacy(
     private val players: PlayerStore,
     private val sessions: SessionStore,
     private val punishments: PunishmentStore,
+    private val notes: PlayerNoteStore,
     private val users: WebUserStore,
     private val audit: AuditLogStore,
     private val pseudonyms: PseudonymStore,
@@ -94,6 +104,8 @@ class Privacy(
                 users.findByLinkedPlayer(uuid)?.value?.id,
                 punished,
                 givenBy(ActorType.PLAYER, uuid),
+                notes.list(uuid).map { it.toView() },
+                writtenBy(ActorType.PLAYER, uuid),
                 audit.about(uuid.toString(), setOfNotNull(player?.name)).map { it.toView() },
             )
         trail.record(actor, "GET $PRIVACY$PLAYER", TARGET_TYPE, uuid.toString())
@@ -104,6 +116,11 @@ class Privacy(
         type: ActorType,
         id: UUID,
     ) = punishments(PunishmentFilter(moderator = Actor(type, id.toString())))
+
+    private fun writtenBy(
+        type: ActorType,
+        id: UUID,
+    ) = notes.writtenBy(Actor(type, id.toString())).map { it.toView() }
 
     private fun punishments(filter: PunishmentFilter): List<PunishmentView> {
         val now = clock.instant()
@@ -148,6 +165,7 @@ class Privacy(
                 passkeys.list(id).map(PasskeyView::of),
                 logins.stored(id),
                 givenBy(ActorType.USER, id),
+                writtenBy(ActorType.USER, id),
                 audit.about(id.toString(), user.value.names()).map { it.toView() },
             )
         trail.record(actor, "GET $PRIVACY$USER", TARGET_TYPE, id.toString())

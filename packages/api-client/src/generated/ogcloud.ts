@@ -11,6 +11,7 @@ import type {
   CreateGroupRequest,
   CreateOAuthClientRequest,
   CreatePermissionGroupRequest,
+  CreatePlayerNoteRequest,
   CreatePunishmentTemplateRequest,
   CreateRoleRequest,
   CreateUserRequest,
@@ -54,12 +55,14 @@ import type {
   PermissionGroupView,
   PlayerExport,
   PlayerKnownParams,
+  PlayerNoteView,
   PlayerOnlineParams,
   PlayerView,
   PortalListParams,
   PortalView,
   PromoteRequest,
   PunishRequest,
+  PunishmentChoiceView,
   PunishmentListParams,
   PunishmentTemplateView,
   PunishmentView,
@@ -2616,6 +2619,78 @@ export const punishmentLift = async (uuid: string,
 
 
 
+export type noteListResponse200 = {
+  data: PlayerNoteView[]
+  status: 200
+}
+
+export type noteListResponseSuccess = (noteListResponse200) & {
+  headers: Headers;
+};
+;
+
+export type noteListResponse = (noteListResponseSuccess)
+
+export const getNoteListUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/notes`
+}
+
+/**
+ * What moderators wrote for each other, the newest first. The player is not told of them.
+ * @summary List the notes about a player
+ */
+export const noteList = async (uuid: string, options?: Parameters<typeof request>[1]): Promise<noteListResponse> => {
+
+  return request<noteListResponse>(getNoteListUrl(uuid),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type noteCreateResponse201 = {
+  data: PlayerNoteView
+  status: 201
+}
+
+export type noteCreateResponseSuccess = (noteCreateResponse201) & {
+  headers: Headers;
+};
+;
+
+export type noteCreateResponse = (noteCreateResponseSuccess)
+
+export const getNoteCreateUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/notes`
+}
+
+/**
+ * @summary Write a note about a player
+ */
+export const noteCreate = async (uuid: string,
+    createPlayerNoteRequest: CreatePlayerNoteRequest, options?: Parameters<typeof request>[1]): Promise<noteCreateResponse> => {
+
+  return request<noteCreateResponse>(getNoteCreateUrl(uuid),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', createPlayerNoteRequest, options?.headers)
+  }
+);}
+
+
+
 export type permissionGroupListResponse200 = {
   data: PermissionGroupView[]
   status: 200
@@ -4205,6 +4280,43 @@ export const playerGet = async (uuid: string, options?: Parameters<typeof reques
 
 
 
+export type punishmentChoicesResponse200 = {
+  data: PunishmentChoiceView[]
+  status: 200
+}
+
+export type punishmentChoicesResponseSuccess = (punishmentChoicesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type punishmentChoicesResponse = (punishmentChoicesResponseSuccess)
+
+export const getPunishmentChoicesUrl = (uuid: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/punishments/choices`
+}
+
+/**
+ * Only templates of the kinds you may give. How often the player had one already decides the length; punishments somebody lifted do not count.
+ * @summary List what each template would give a player now
+ */
+export const punishmentChoices = async (uuid: string, options?: Parameters<typeof request>[1]): Promise<punishmentChoicesResponse> => {
+
+  return request<punishmentChoicesResponse>(getPunishmentChoicesUrl(uuid),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type playerKnownResponse200 = {
   data: PagePlayerView
   status: 200
@@ -4785,6 +4897,44 @@ export const getUserRevokeLoginsUrl = (id: string,) => {
 export const userRevokeLogins = async (id: string, options?: Parameters<typeof request>[1]): Promise<userRevokeLoginsResponse> => {
 
   return request<userRevokeLoginsResponse>(getUserRevokeLoginsUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type noteDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type noteDeleteResponseSuccess = (noteDeleteResponse204) & {
+  headers: Headers;
+};
+;
+
+export type noteDeleteResponse = (noteDeleteResponseSuccess)
+
+export const getNoteDeleteUrl = (uuid: string,
+    id: string,) => {
+
+
+
+
+  return `/api/v1/players/${uuid}/notes/${id}`
+}
+
+/**
+ * @summary Delete a note about a player
+ */
+export const noteDelete = async (uuid: string,
+    id: string, options?: Parameters<typeof request>[1]): Promise<noteDeleteResponse> => {
+
+  return request<noteDeleteResponse>(getNoteDeleteUrl(uuid,id),
   {
     ...options,
     method: 'DELETE'

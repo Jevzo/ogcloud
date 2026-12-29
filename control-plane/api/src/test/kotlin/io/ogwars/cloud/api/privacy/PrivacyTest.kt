@@ -12,6 +12,7 @@ import io.ogwars.cloud.domain.audit.ActorType
 import io.ogwars.cloud.domain.audit.AuditEntry
 import io.ogwars.cloud.domain.job.Job
 import io.ogwars.cloud.domain.job.JobState
+import io.ogwars.cloud.domain.moderation.PlayerNote
 import io.ogwars.cloud.domain.permission.PlayerRank
 import io.ogwars.cloud.domain.privacy.Pseudonymizer
 import io.ogwars.cloud.domain.punishment.Moderator
@@ -22,6 +23,7 @@ import io.ogwars.cloud.domain.server.T0
 import io.ogwars.cloud.domain.session.PlayerSession
 import io.ogwars.cloud.domain.store.AuditLogStore
 import io.ogwars.cloud.domain.store.JobStore
+import io.ogwars.cloud.domain.store.PlayerNoteStore
 import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.PunishmentStore
 import io.ogwars.cloud.domain.store.ReadModelKind
@@ -58,6 +60,7 @@ class PrivacyTest(
     @Autowired private val players: PlayerStore,
     @Autowired private val sessions: SessionStore,
     @Autowired private val punishments: PunishmentStore,
+    @Autowired private val notes: PlayerNoteStore,
     @Autowired private val readModels: ReadModelStore,
     @Autowired private val audit: AuditLogStore,
     @Autowired private val jobs: JobStore,
@@ -89,6 +92,7 @@ class PrivacyTest(
             AuditEntry(UUID.randomUUID(), T0, Actor.system("test"), "POST /x", "commands", "all", command),
         )
         punishments.kick(uuid, "Rude")
+        notes.write(uuid, "Says sorry", Actor.system("test"))
         readModels.put(ReadModelKind.PLAYER_PROFILE, uuid.toString(), byteArrayOf(1))
 
         val export = oauth.json(oauth.call("GET", "$PLAYERS/$uuid", owner))
@@ -96,6 +100,7 @@ class PrivacyTest(
         export["linkedUserId"] shouldBe linked.id.toString()
         (export["auditEntries"] as List<*>).size shouldBe 2
         (export["punishments"] as List<*>).map { (it as Map<*, *>)["reason"] } shouldBe listOf("Rude")
+        (export["notes"] as List<*>).map { (it as Map<*, *>)["text"] } shouldBe listOf("Says sorry")
 
         oauth.call("POST", "$PLAYERS/$uuid/erasure", owner).statusCode() shouldBe NO_CONTENT
 
@@ -123,8 +128,12 @@ class PrivacyTest(
         val ban =
             punishments.add(UUID.randomUUID(), banned, by, T0, null) { Sentence(PunishmentKind.BAN, "Cheats", null) }
 
-        val given = oauth.json(oauth.call("GET", "$PLAYERS/$moderator", owner))["punishmentsGiven"] as List<*>
-        given.map { (it as Map<*, *>)["id"] } shouldContain ban.id.toString()
+        notes.write(banned, "Cheats with friends", by.actor)
+
+        val byModerator = oauth.json(oauth.call("GET", "$PLAYERS/$moderator", owner))
+        (byModerator["punishmentsGiven"] as List<*>).map { (it as Map<*, *>)["id"] } shouldContain ban.id.toString()
+        (byModerator["notesWritten"] as List<*>).map { (it as Map<*, *>)["playerUuid"] } shouldBe
+            listOf(banned.toString())
 
         for (uuid in listOf(banned, moderator)) {
             oauth.call("POST", "$PLAYERS/$uuid/erasure", owner).statusCode() shouldBe NO_CONTENT
@@ -166,8 +175,12 @@ class PrivacyTest(
         val login = signIn(user)
         authenticators.enroll(user)
         val passkeyEntity = passkeys.register(user.id)
+        val noted = UUID.randomUUID()
+        players.recordSeen(noted, "noted", T0, PlayerRank(noted, DEFAULT_GROUP, null))
+        notes.write(noted, "Rude", actor)
 
         val export = oauth.json(oauth.call("GET", "$USERS/${user.id}", owner))
+        (export["notesWritten"] as List<*>).map { (it as Map<*, *>)["playerUuid"] } shouldBe listOf(noted.toString())
         (export["user"] as Map<*, *>)["email"] shouldBe user.email
         export["totpEnabled"] shouldBe true
         (export["passkeys"] as List<*>).size shouldBe 1
@@ -227,6 +240,12 @@ class PrivacyTest(
                 .single()
         }
 
+    private fun PlayerNoteStore.write(
+        about: UUID,
+        text: String,
+        by: Actor,
+    ) = add(PlayerNote(UUID.randomUUID(), about, text, Moderator(by, null), T0))
+
     private fun PunishmentStore.kick(
         uuid: UUID,
         reason: String,
@@ -270,6 +289,7 @@ class PrivacyTest(
                 "jobs",
                 "template_versions",
                 "punishments",
+                "player_notes",
             )
     }
 }

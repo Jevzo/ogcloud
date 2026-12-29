@@ -30,7 +30,7 @@ class InMemoryPunishmentStore(
         sentence: (earlier: List<Punishment>) -> Sentence,
     ): Punishment {
         val player = players.find(playerUuid) ?: throw NoSuchElementException()
-        val ordered = sentence(punishments.values.filter { it.template?.templateId == templateId && it.lift == null })
+        val ordered = sentence(punishments.values.filter { it.template?.templateId == templateId })
         return save(
             Punishment(
                 id,

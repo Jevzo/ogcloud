@@ -49,8 +49,8 @@ Questions, ideas or trouble with an install? Come to the [Discord](https://disco
 - NPCs that send players to a group, with live player counts, set up in the dashboard or in game.
 - Nether and end portals of any shape that take players to a group, painted in game block by block. `/hub` brings
   everybody back.
-- Mutes, kicks and bans by templates that last longer each time, or for a reason and a length of your own, in game and over
-  the API.
+- Mutes, kicks and bans by templates that last longer each time, or for a reason and a length of your own, in game and in
+  the dashboard.
 - Maintenance for the whole network or a single group.
 
 **Running it**
@@ -156,7 +156,7 @@ server.getLiveChannels().subscribe("party", message -> handle(message.payload())
 - [x] Nether and end portals that take players to another group, and `/hub`
 
 **In progress**
-- [ ] Moderation: mutes, kicks and bans work; next are their pages in the dashboard, reports that become cases, and a chat filter
+- [ ] Moderation: mutes, kicks and bans work; next are reports that become cases, and a chat filter
 - [ ] Bedrock with a real device and Xbox sign-in
 
 **Coming next**

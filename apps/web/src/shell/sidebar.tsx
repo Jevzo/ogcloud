@@ -1,7 +1,7 @@
 import { useOverviewGet } from "@ogcloud/api-client/react";
 import { cn } from "@ogcloud/ui";
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useAlerts } from "../alerts.ts";
 import mascot from "../assets/mascot-64.png";
@@ -9,6 +9,7 @@ import { useFormat } from "../format.ts";
 import {
   ADMIN_NAV,
   allowed,
+  MODERATION_NAV,
   type NavItem,
   PRIMARY_NAV,
 } from "../navigation.ts";
@@ -16,7 +17,10 @@ import { useCan } from "../permissions.ts";
 import { useProblems } from "../problems.ts";
 import { LIVE_REFRESH_MS } from "../timing.ts";
 
-const ADMIN_LABEL = "nav-administration";
+const SECTIONS = [
+  { name: "moderating", items: MODERATION_NAV },
+  { name: "administration", items: ADMIN_NAV },
+] as const;
 
 interface SidebarProps {
   permissions: readonly string[];
@@ -27,7 +31,6 @@ interface SidebarProps {
 export function Sidebar({ permissions, account }: SidebarProps) {
   const { t } = useTranslation("web");
   const counts = useNavCounts();
-  const admin = allowed(ADMIN_NAV, permissions);
   return (
     <aside
       aria-label="OgCloud"
@@ -44,24 +47,25 @@ export function Sidebar({ permissions, account }: SidebarProps) {
             <NavLink key={item.path} item={item} count={counts[item.path]} />
           ))}
         </nav>
-        {admin.length === 0 ? null : (
-          <>
-            <div
-              id={ADMIN_LABEL}
-              className="px-2.5 pt-4.5 pb-1.5 font-label text-meta text-text-3"
-            >
-              {t("nav.administration")}
-            </div>
-            <nav
-              aria-labelledby={ADMIN_LABEL}
-              className="flex flex-col gap-0.5"
-            >
-              {admin.map((item) => (
-                <NavLink key={item.path} item={item} />
-              ))}
-            </nav>
-          </>
-        )}
+        {SECTIONS.map(({ name, items }) => {
+          const open = allowed(items, permissions);
+          const label = `nav-${name}`;
+          return open.length === 0 ? null : (
+            <Fragment key={name}>
+              <div
+                id={label}
+                className="px-2.5 pt-4.5 pb-1.5 font-label text-meta text-text-3"
+              >
+                {t(`nav.${name}`)}
+              </div>
+              <nav aria-labelledby={label} className="flex flex-col gap-0.5">
+                {open.map((item) => (
+                  <NavLink key={item.path} item={item} />
+                ))}
+              </nav>
+            </Fragment>
+          );
+        })}
       </div>
       <div className="mt-3 border-border-subtle border-t pt-2">{account}</div>
     </aside>

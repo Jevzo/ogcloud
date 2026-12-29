@@ -18,6 +18,7 @@ export function EventItem({
   title,
   detail,
   at,
+  onOpen,
 }: {
   icon: LucideIcon;
   /** The icon's background and colour, such as `bg-success-soft text-success`. */
@@ -25,6 +26,8 @@ export function EventItem({
   title: string;
   detail: string;
   at: string;
+  /** Shows the event in full; its title becomes the button. */
+  onOpen?: () => void;
 }) {
   return (
     <li className="flex items-start gap-3 py-1.5">
@@ -39,7 +42,18 @@ export function EventItem({
         <Icon size={14} strokeWidth={2} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col items-start wrap-anywhere">
-        <span data-skeleton="">{title}</span>
+        {onOpen === undefined ? (
+          <span data-skeleton="">{title}</span>
+        ) : (
+          <button
+            type="button"
+            data-skeleton=""
+            onClick={onOpen}
+            className="-my-0.5 cursor-pointer py-0.5 text-left hover:underline"
+          >
+            {title}
+          </button>
+        )}
         <span data-skeleton="" className="text-meta text-text-3">
           {detail}
         </span>
@@ -50,42 +64,40 @@ export function EventItem({
   );
 }
 
-/** Recent events in a card with the way to their tab of the Activity page, newest first; [empty] says why there are none. */
+export const ALL_LINK =
+  "inline-flex min-h-6 items-center font-label text-accent text-small hover:underline";
+
+/** The way from a card of recent events to the Activity tab that lists them all, for those who may open it. */
+export function ActivityLink({ section }: { section: ActivitySection }) {
+  const { t } = useTranslation("web");
+  return useCanOpen("/activity") ? (
+    <Link to="/activity" search={{ section }} className={ALL_LINK}>
+      {t("overview.scaling.all")}
+    </Link>
+  ) : null;
+}
+
+/** Recent events in a card with the way to all of them, newest first; [empty] says why there are none. */
 export function EventsCard({
   title,
   empty,
-  section,
+  all,
   loading = false,
   failure,
   children,
 }: {
   title: string;
   empty: string;
-  /** The Activity tab that lists these events in full. */
-  section: ActivitySection;
+  /** What leads to these events in full. */
+  all: ReactNode;
   loading?: boolean;
   /** Why the events did not load, which [empty] would hide. */
   failure?: TableFailure | undefined;
   /** The events, as [EventItem]s; none shows [empty]. */
   children: readonly ReactNode[];
 }) {
-  const { t } = useTranslation("web");
-  const canOpen = useCanOpen("/activity");
   return (
-    <Card
-      title={title}
-      actions={
-        canOpen ? (
-          <Link
-            to="/activity"
-            search={{ section }}
-            className="inline-flex min-h-6 items-center font-label text-accent text-small hover:underline"
-          >
-            {t("overview.scaling.all")}
-          </Link>
-        ) : undefined
-      }
-    >
+    <Card title={title} actions={all}>
       {children.length === 0 && failure !== undefined ? (
         <LoadFailed failure={failure} />
       ) : loading ? (

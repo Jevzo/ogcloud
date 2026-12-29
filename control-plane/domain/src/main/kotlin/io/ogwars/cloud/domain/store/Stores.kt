@@ -1,10 +1,12 @@
 package io.ogwars.cloud.domain.store
 
+import io.ogwars.cloud.domain.audit.Actor
 import io.ogwars.cloud.domain.audit.AuditEntry
 import io.ogwars.cloud.domain.audit.AuditFilter
 import io.ogwars.cloud.domain.group.Group
 import io.ogwars.cloud.domain.group.GroupId
 import io.ogwars.cloud.domain.job.Job
+import io.ogwars.cloud.domain.moderation.PlayerNote
 import io.ogwars.cloud.domain.network.NetworkSettings
 import io.ogwars.cloud.domain.npc.Npc
 import io.ogwars.cloud.domain.permission.PermissionGroup
@@ -282,7 +284,7 @@ interface PunishmentTemplateStore {
 /** Whoever is muted or banned gets a new rank version with every change, since their profile tells the nodes (D-0364). */
 interface PunishmentStore {
     /**
-     * Punishes a player for what [sentence] makes of their earlier punishments by [templateId] that nobody lifted, and
+     * Punishes a player for what [sentence] makes of their earlier punishments by [templateId], lifted ones included, and
      * returns it; what [sentence] throws refuses it. One whose [id] is there already stays as it is, as when an in-game
      * order is delivered again. Throws [NoSuchElementException] for a player who was never seen.
      */
@@ -337,6 +339,27 @@ interface PunishmentStore {
         playerUuid: UUID,
         now: Instant,
     ): Int
+}
+
+/** They go with the player's record when that is erased. */
+interface PlayerNoteStore {
+    /** Returns it as it is stored; throws [NoSuchElementException] for a player who was never seen. */
+    fun add(note: PlayerNote): PlayerNote
+
+    /** Newest first. */
+    fun list(
+        playerUuid: UUID,
+        limit: Int = Int.MAX_VALUE,
+    ): List<PlayerNote>
+
+    /** Those about others that somebody wrote, newest first. */
+    fun writtenBy(author: Actor): List<PlayerNote>
+
+    /** False when the player has no such note. */
+    fun delete(
+        playerUuid: UUID,
+        id: UUID,
+    ): Boolean
 }
 
 interface JobStore {

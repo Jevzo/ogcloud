@@ -46,7 +46,9 @@ import io.ogwars.cloud.messaging.KafkaTopics
 import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.comparables.shouldBeBetween
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -101,7 +103,7 @@ class PunishmentsTest(
 
         val first = punished(mapOf("templateId" to spam.id))
         val twice = punish(player, mapOf("templateId" to spam.id))
-        punishments.add(UUID.randomUUID(), other.uuid, by, T0, spam.id) { spam.sentence(it.size) }
+        punishments.add(UUID.randomUUID(), other.uuid, by, T0, spam.id) { spam.next(it, T0).sentence }
         val second = oauth.json(punish(other, mapOf("templateId" to spam.id)))
 
         first["reason"] shouldBe spam.name
@@ -119,6 +121,36 @@ class PunishmentsTest(
         val entry = audit.about(other.uuid.toString()).single()
         entry.action shouldBe "POST $PLAYER_PUNISHMENTS_PATH"
         entry.metadata shouldBe mapOf("kind" to "MUTE", "reason" to spam.name, "endsAt" to "never")
+    }
+
+    @Test
+    fun `whoever chooses a template sees what it gives this player now`() {
+        val spam = template(steps = listOf(Duration.ofHours(1), Duration.ofDays(1)))
+        val choice = {
+            val all = oauth.jsonList(oauth.call("GET", "/api/v1/players/${player.uuid}/punishments/choices", moderator))
+            all.map { it as Map<*, *> }.single { it["templateId"] == spam.id.toString() } - "templateId"
+        }
+        val expected = mapOf("name" to spam.name, "kind" to "MUTE")
+
+        choice() shouldBe expected + mapOf("step" to 1, "durationSeconds" to 3_600, "running" to false)
+        punished(mapOf("templateId" to spam.id))
+        choice() shouldBe expected + mapOf("step" to 2, "durationSeconds" to 86_400, "running" to true)
+        oauth.call("POST", "/api/v1/players/${player.uuid}/punishments/lift", moderator, mapOf("kind" to "MUTE"))
+        choice() shouldBe expected + mapOf("step" to 1, "durationSeconds" to 3_600, "running" to false)
+    }
+
+    @Test
+    fun `whoever may only mute reads nothing of a player's bans`() {
+        val (mute, ban) = listOf(PunishmentKind.MUTE, PunishmentKind.BAN).map { template(kind = it) }
+        val muting = testUsers.token(testUsers.create(), listOf(ApiPermission.PUNISHMENTS_MUTE))
+        val path = "/api/v1/players/${player.uuid}/punishments/choices"
+
+        val offered = oauth.jsonList(oauth.call("GET", path, muting)).map { (it as Map<*, *>)["templateId"] }
+
+        offered shouldContain mute.id.toString()
+        offered shouldNotContain ban.id.toString()
+        oauth.call("GET", path.replace("${player.uuid}", "${UUID.randomUUID()}"), muting).statusCode() shouldBe
+            NOT_FOUND
     }
 
     @Test
@@ -251,6 +283,8 @@ class PunishmentsTest(
         shorter.statusCode() shouldBe OK
         oauth.json(shorter)["running"] shouldBe true
         listed("running=true").map { it["id"] } shouldContainExactly listOf(banned)
+        listed("running=true&name=${player.name.uppercase()}").map { it["id"] } shouldContainExactly listOf(banned)
+        listed("name=x${player.name}").shouldBeEmpty()
         listed("running=false").map { it["id"] } shouldContainExactly muted.reversed()
         listed("kind=MUTE").mapNotNull { (it["liftedBy"] as Map<*, *>)["name"] }.toSet() shouldBe setOf(user.username)
         val later = mapOf("endsAt" to end.plusSeconds(60).toString())

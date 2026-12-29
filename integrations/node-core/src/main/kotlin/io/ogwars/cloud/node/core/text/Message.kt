@@ -141,6 +141,8 @@ enum class Message(
     HISTORY_RUNS("history.runs"),
     HISTORY_LIFTED("history.lifted"),
     HISTORY_OVER("history.over"),
+    HISTORY_NOTES("history.notes"),
+    HISTORY_NOTE("history.note", "date", "text", "moderator"),
     KICK_PROXY_FULL("kick.proxy-full"),
     KICK_SERVER_FULL("kick.server-full"),
     KICK_NO_SERVERS("kick.no-servers"),

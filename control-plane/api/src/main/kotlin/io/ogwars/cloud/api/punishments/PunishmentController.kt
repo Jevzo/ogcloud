@@ -66,7 +66,7 @@ data class PunishmentView(
     val running: Boolean,
 )
 
-private fun Moderator.toView() = ModeratorView(actor.toString(), name)
+fun Moderator.toView() = ModeratorView(actor.toString(), name)
 
 fun Punishment.toView(now: Instant) =
     PunishmentView(
@@ -90,7 +90,11 @@ data class CustomPunishment(
     val kind: PunishmentKind,
     @field:Schema(description = "What the player reads", minLength = 1, maxLength = MAX_REASON)
     val reason: String,
-    @field:Schema(description = "`null` or left out for one that never ends, and for a kick", minimum = "1")
+    @field:Schema(
+        description = "`null` or left out for one that never ends, and for a kick",
+        minimum = "1",
+        maximum = LONGEST_SECONDS,
+    )
     val durationSeconds: Long?,
 ) {
     fun toDomain() = Sentence(kind, reason, durationSeconds?.let(Duration::ofSeconds))
@@ -104,6 +108,20 @@ data class PunishRequest(
     @field:Schema(description = "It knows the reason, and the length from how often the player had it before")
     val templateId: UUID?,
     val custom: CustomPunishment?,
+)
+
+/** What a template would give a player right now. */
+data class PunishmentChoiceView(
+    val templateId: UUID,
+    /** Also the reason the player reads. */
+    val name: String,
+    val kind: PunishmentKind,
+    /** Which time it would be, from 1. */
+    val step: Int,
+    /** Null for one that never ends, and for a kick. */
+    val durationSeconds: Long?,
+    @field:Schema(description = "The last one still runs, so it is refused for now")
+    val running: Boolean,
 )
 
 data class LiftRequest(
@@ -181,6 +199,36 @@ class PlayerPunishmentController(
             ?: Order.ByTemplate(templates.get(requireNotNull(request.templateId)).value)
     }
 
+    @Operation(
+        summary = "List what each template would give a player now",
+        description =
+            "Only templates of the kinds you may give. How often the player had one already decides the length; " +
+                "punishments somebody lifted do not count.",
+    )
+    @Requires(ApiPermission.PUNISHMENTS_MUTE, ApiPermission.PUNISHMENTS_KICK, ApiPermission.PUNISHMENTS_BAN)
+    @GetMapping("/choices")
+    fun choices(
+        @PathVariable uuid: UUID,
+    ): List<PunishmentChoiceView> {
+        val (player) = players.get(uuid)
+        val choices =
+            punishments.choices(
+                moderators.caller(actors.current()),
+                player,
+                templates.list().map { it.value },
+            )
+        return choices.map { (template, sentence, running) ->
+            PunishmentChoiceView(
+                template.id,
+                template.name,
+                template.kind,
+                requireNotNull(sentence.template).step,
+                sentence.duration?.toSeconds(),
+                running,
+            )
+        }
+    }
+
     @Operation(summary = "End a player's mutes or bans")
     @Requires(ApiPermission.PUNISHMENTS_LIFT)
     @PostMapping("/lift")
@@ -211,13 +259,15 @@ class PunishmentController(
     @GetMapping
     fun list(
         @RequestParam playerUuid: UUID?,
+        @Parameter(description = "How the player's name begins")
+        @RequestParam name: String?,
         @RequestParam kind: PunishmentKind?,
         @Parameter(description = "`true` for those that still run, `false` for those that are over")
         @RequestParam running: Boolean?,
         @RequestParam cursor: String?,
         @RequestParam limit: Int?,
     ): Page<PunishmentView> {
-        val filter = PunishmentFilter(playerUuid, kind, running)
+        val filter = PunishmentFilter(playerUuid, kind, running, namePrefix = name?.takeIf(String::isNotBlank))
         val page = punishments.list(filter, cursor?.let(Cursors::decode), Cursors.limit(limit))
         val now = clock.instant()
         return Page(page.items.map { it.toView(now) }, page.nextCursor)

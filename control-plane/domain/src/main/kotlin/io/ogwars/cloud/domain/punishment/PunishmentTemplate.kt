@@ -4,6 +4,7 @@ import io.ogwars.cloud.domain.text.FieldText
 import io.ogwars.cloud.domain.text.requireTexts
 import io.ogwars.cloud.text.TextField
 import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 
 /** What moderators punish with, so the same offence costs everybody the same (D-0364). */
@@ -34,8 +35,17 @@ data class PunishmentTemplate(
         }
     }
 
+    /** What it gives a player with these [earlier] punishments; those somebody lifted count for nothing. */
+    fun next(
+        earlier: Collection<Punishment>,
+        now: Instant,
+    ): Choice {
+        val counted = earlier.filter { it.template?.templateId == id && it.lift == null }
+        return Choice(this, sentence(counted.size), counted.any { it.isRunning(now) })
+    }
+
     /** What a player gets whom [earlier] punishments by this template did not teach; the last step repeats. */
-    fun sentence(earlier: Int): Sentence {
+    internal fun sentence(earlier: Int): Sentence {
         val step = TemplateStep(id, earlier + 1)
         val duration = if (kind == PunishmentKind.KICK) null else steps[earlier.coerceAtMost(steps.lastIndex)]
         return Sentence(kind, name, duration, step)
@@ -45,6 +55,13 @@ data class PunishmentTemplate(
         const val MAX_STEPS = 20
     }
 }
+
+/** What [template] would give a player now; refused while an earlier one by it is [running]. */
+data class Choice(
+    val template: PunishmentTemplate,
+    val sentence: Sentence,
+    val running: Boolean,
+)
 
 /** The text that tells players of a punishment of this kind. */
 val PunishmentKind.textField: TextField

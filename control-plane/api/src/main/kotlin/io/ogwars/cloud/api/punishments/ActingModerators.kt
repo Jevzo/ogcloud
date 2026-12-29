@@ -13,6 +13,7 @@ import io.ogwars.cloud.domain.store.PermissionGroupStore
 import io.ogwars.cloud.domain.store.PlayerStore
 import io.ogwars.cloud.domain.store.WebUserStore
 import io.ogwars.cloud.domain.user.ApiPermission
+import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Component
 import java.time.Clock
 import java.util.UUID
@@ -82,8 +83,18 @@ class ActingModerators(
 
     private fun nameOf(actor: Actor): String? =
         when (actor.type) {
-            ActorType.USER -> users.find(UUID.fromString(actor.id))?.value?.username
-            ActorType.CLIENT -> clients.get(actor.id).name
-            ActorType.PLAYER, ActorType.SYSTEM -> null
+            // An erased user's token stays good for minutes, but nothing may name them again (D-0049).
+            ActorType.USER -> {
+                users.find(UUID.fromString(actor.id))?.value?.username
+                    ?: throw AccessDeniedException("This account no longer exists")
+            }
+
+            ActorType.CLIENT -> {
+                clients.get(actor.id).name
+            }
+
+            ActorType.PLAYER, ActorType.SYSTEM -> {
+                null
+            }
         }
 }

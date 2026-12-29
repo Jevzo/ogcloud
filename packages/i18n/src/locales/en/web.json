@@ -24,7 +24,7 @@
         "name": "Activity"
       },
       "moderation": {
-        "description": "Punishments and their templates; configuring covers templates, texts and muted commands.",
+        "description": "Punishments, their templates and notes about players. Changing covers the notes, configuring the templates, texts and muted commands.",
         "name": "Moderation"
       },
       "network": {
@@ -194,6 +194,7 @@
       "DELETE /api/v1/npcs/{id}": "NPC deleted",
       "DELETE /api/v1/oauth-clients/{clientId}": "OAuth client deleted",
       "DELETE /api/v1/permission-groups/{id}": "Permission group deleted",
+      "DELETE /api/v1/players/{uuid}/notes/{id}": "Note about a player deleted",
       "DELETE /api/v1/portals/{id}": "Portal deleted",
       "DELETE /api/v1/punishment-templates/{id}": "Punishment template deleted",
       "DELETE /api/v1/roles/{id}": "Role deleted",
@@ -222,6 +223,7 @@
       "POST /api/v1/oauth-clients": "OAuth client created",
       "POST /api/v1/oauth-clients/{clientId}/secret": "OAuth client secret replaced",
       "POST /api/v1/permission-groups": "Permission group created",
+      "POST /api/v1/players/{uuid}/notes": "Note about a player added",
       "POST /api/v1/players/{uuid}/punishments": "Player punished",
       "POST /api/v1/players/{uuid}/punishments/lift": "Punishments lifted",
       "POST /api/v1/players/{uuid}/transfer": "Player moved",
@@ -633,12 +635,74 @@
     "title": "Link your Minecraft account",
     "wrongCode": "That code is wrong or has expired. Send a new one."
   },
+  "moderation": {
+    "detail": {
+      "back": "Back to moderation settings",
+      "failed": "This template could not be loaded",
+      "gone": "This template does not exist",
+      "goneDescription": "It may have been deleted. What was given by it stays in the players' histories."
+    },
+    "shown": {
+      "BAN": "When they try to join",
+      "KICK": "When they are kicked",
+      "MUTE": "When they try to write"
+    },
+    "tabs": {
+      "templates": "Templates",
+      "texts": "Texts and commands"
+    },
+    "templates": {
+      "addStep": "Add a time",
+      "create": "Create template",
+      "createTitle": "Create punishment template",
+      "created": "Template created",
+      "delete": {
+        "action": "Delete template",
+        "description": "Nobody can be punished by it any more. What was given by it stays as it is.",
+        "done": "Template deleted",
+        "title": "Delete this template?"
+      },
+      "empty": "No templates yet",
+      "emptyDescription": "With a template, the same offence costs everybody the same, and more each time.",
+      "lengths": "{{first}}, then {{last}}",
+      "name": "Reason",
+      "nameHint": "Moderators choose it by this name, and the player reads it.",
+      "networkText": "The network's",
+      "own": "A text of its own",
+      "ownHint": {
+        "BAN": "Without one, players read the network's text for bans.",
+        "KICK": "Without one, players read the network's text for kicks.",
+        "MUTE": "Without one, players read the network's text for mutes."
+      },
+      "ownText": "Its own",
+      "removeStep": "Remove: {{step}}",
+      "steps": "Length",
+      "stepsHint": "Whoever does it again gets the next length. The last one repeats.",
+      "text": "What they read",
+      "what": "Punishment"
+    },
+    "texts": {
+      "BAN": "When banned",
+      "KICK": "When kicked",
+      "MUTE": "When muted",
+      "commands": "Commands",
+      "commandsHint": "One after the other, for example those of your chat plugins. Minecraft's own commands for talking are always blocked.",
+      "commandsPlaceholder": "/reply /mail",
+      "commandsTitle": "Commands muted players cannot use",
+      "noCommand": "/{{command}} is no command",
+      "permanent": "When it never ends",
+      "permanentHint": "Stands in place of {until} and {left}.",
+      "title": "What players read"
+    }
+  },
   "nav": {
     "activity": "Activity",
     "administration": "Administration",
     "clients": "OAuth clients",
     "groups": "Groups",
     "main": "Main",
+    "moderating": "Moderation",
+    "moderation": "Moderation settings",
     "network": "Network",
     "npcs": "NPCs",
     "overview": "Overview",
@@ -646,6 +710,7 @@
     "players": "Players",
     "portals": "Portals",
     "privacy": "Privacy",
+    "punishments": "Punishments",
     "roles": "Roles",
     "servers": "Servers",
     "users": "Users"
@@ -748,6 +813,20 @@
       "title": "Runtimes"
     },
     "typed": "network"
+  },
+  "notes": {
+    "add": "Add note",
+    "delete": {
+      "action": "Delete note",
+      "description": "It is gone for everybody.",
+      "done": "Note deleted",
+      "title": "Delete this note?"
+    },
+    "empty": "Write something first",
+    "hint": "Only your team sees it.",
+    "new": "New note",
+    "none": "Nobody wrote anything down yet.",
+    "title": "Notes"
   },
   "npcs": {
     "clicks": {
@@ -962,8 +1041,8 @@
   },
   "players": {
     "actions": {
-      "kick": "Kick",
       "open": "Open",
+      "punish": "Punish",
       "rank": "Set rank",
       "transfer": "Move"
     },
@@ -981,6 +1060,7 @@
       "changes": {
         "by": "by {{actor}}",
         "empty": "Nothing was changed about this player yet.",
+        "emptyLately": "Nothing else was changed lately.",
         "title": "Recent changes"
       },
       "connectedFor": "Connected for",
@@ -1013,14 +1093,8 @@
     "ends": "ends <ago/>",
     "everyone": "Everyone",
     "kick": {
-      "description": "They are disconnected and can join again. It stands in their history.",
-      "done": "Kicked {{name}}",
       "message": "Message",
-      "preview": "What the player sees",
-      "reason": "Reason",
-      "reasonHint": "They read it in the network's kick message.",
-      "submit": "Kick",
-      "title": "Kick {{name}}?"
+      "preview": "What the player sees"
     },
     "online": "Online",
     "rank": {
@@ -1180,6 +1254,158 @@
     "TEMPLATES_NOT_BACKED_UP": {
       "text": "The last good one is from {{when}}. The log of ogcloud-backup-templates says what went wrong.",
       "title": "The template backup failed or is late"
+    }
+  },
+  "punishments": {
+    "all": "Open punishments",
+    "columns": {
+      "at": "When",
+      "by": "By",
+      "end": "End",
+      "ended": "Ended",
+      "ends": "Ends",
+      "kind": "Kind",
+      "length": "Length",
+      "liftedBy": "Lifted by",
+      "player": "Player",
+      "reason": "Reason",
+      "state": "State",
+      "step": "How often"
+    },
+    "confirm": {
+      "BAN": "{{name}} cannot join for {{length}}, until {{until}}.",
+      "BAN_EVER": "{{name}} can never join again, unless somebody lifts it.",
+      "KICK": "{{name}} is disconnected and can join again at once.",
+      "MUTE": "{{name}} cannot write for {{length}}, until {{until}}.",
+      "MUTE_EVER": "{{name}} can never write again, unless somebody lifts it."
+    },
+    "done": {
+      "BAN": "Banned {{name}} for {{length}}",
+      "BAN_EVER": "Banned {{name}} for ever",
+      "KICK": "Kicked {{name}}",
+      "MUTE": "Muted {{name}} for {{length}}",
+      "MUTE_EVER": "Muted {{name}} for ever"
+    },
+    "empty": "Nobody was punished yet",
+    "emptyDescription": "Mutes, kicks and bans stand here, given on a player's page or in game with /ogcloud punish.",
+    "erased": "Erased",
+    "filters": {
+      "allKinds": "All kinds",
+      "states": {
+        "all": "All",
+        "over": "Over",
+        "running": "Running"
+      }
+    },
+    "forEver": "for ever",
+    "history": {
+      "BAN": "Banned for {{length}}: {{reason}}",
+      "BAN_EVER": "Banned for ever: {{reason}}",
+      "KICK": "Kicked: {{reason}}",
+      "MUTE": "Muted for {{length}}: {{reason}}",
+      "MUTE_EVER": "Muted for ever: {{reason}}",
+      "by": "by {{name}}",
+      "lifted": "by {{name}}, lifted since"
+    },
+    "kind": {
+      "BAN": "Ban",
+      "KICK": "Kick",
+      "MUTE": "Mute"
+    },
+    "length": {
+      "amount": "{{label}}: amount",
+      "missing": "Give a number above 0, and at most 100 years",
+      "unit": "{{label}}: unit",
+      "units": {
+        "days": "days",
+        "hours": "hours",
+        "minutes": "minutes",
+        "seconds": "seconds"
+      }
+    },
+    "lift": {
+      "action": {
+        "BAN": "Lift ban",
+        "MUTE": "Lift mute"
+      },
+      "description": {
+        "BAN": "Every ban of theirs ends, and they can join again at once.",
+        "MUTE": "Every mute of theirs ends, and they can write again at once."
+      },
+      "done": {
+        "BAN": "{{name}} can join again",
+        "MUTE": "{{name}} can write again"
+      },
+      "title": {
+        "BAN": "Lift the ban of {{name}}?",
+        "MUTE": "Lift the mute of {{name}}?"
+      }
+    },
+    "never": "never",
+    "noMatch": "No punishment matches",
+    "noMatchDescription": "Names match from their start; try fewer letters.",
+    "none": "Never punished.",
+    "openPlayer": "Open player",
+    "punish": {
+      "before_one": "One earlier punishment counts.",
+      "before_other": "{{count}} earlier punishments count.",
+      "before_zero": "Nothing earlier counts.",
+      "by": "Punish by",
+      "gives": {
+        "BAN": "Ban, {{length}}",
+        "KICK": "Kick",
+        "MUTE": "Mute, {{length}}"
+      },
+      "kind": "Kind",
+      "noTemplates": "There is no template you may use.",
+      "own": "Own reason",
+      "pick": "Pick a reason",
+      "reason": "Reason",
+      "reasonHint": "The player reads it.",
+      "runs": "still runs",
+      "stillRuns": "{{template}} still runs for {{name}}",
+      "template": "Template",
+      "title": "Punish {{name}}"
+    },
+    "shorten": {
+      "action": "Shorten",
+      "done": "It now ends {{at}}",
+      "end": "New end",
+      "longer": "It ends before that anyway",
+      "never": "It never ends so far.",
+      "now": "It ends {{at}} so far.",
+      "title": {
+        "BAN": "Shorten the ban of {{name}}",
+        "MUTE": "Shorten the mute of {{name}}"
+      }
+    },
+    "standing": {
+      "BAN": "Banned",
+      "KICK": "Kicked",
+      "MUTE": "Muted"
+    },
+    "stands": {
+      "BAN": "Banned until {{until}}.",
+      "BAN_EVER": "Banned for ever.",
+      "KICK": "Kicked.",
+      "KICK_EVER": "Kicked.",
+      "MUTE": "Muted until {{until}}.",
+      "MUTE_EVER": "Muted for ever."
+    },
+    "standsFor": "Reason: {{reason}}",
+    "state": {
+      "lifted": "Lifted",
+      "over": "Over",
+      "running": "Running"
+    },
+    "time_ordinal_few": "{{count}}rd time",
+    "time_ordinal_one": "{{count}}st time",
+    "time_ordinal_other": "{{count}}th time",
+    "time_ordinal_two": "{{count}}nd time",
+    "verb": {
+      "BAN": "Ban",
+      "KICK": "Kick",
+      "MUTE": "Mute"
     }
   },
   "roles": {
