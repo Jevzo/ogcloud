@@ -12,6 +12,7 @@ import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.punishment.MAX_REASON
 import io.ogwars.cloud.domain.punishment.PunishmentKind
 import io.ogwars.cloud.domain.punishment.PunishmentTemplate
+import io.ogwars.cloud.domain.store.ChatRuleStore
 import io.ogwars.cloud.domain.store.PunishmentTemplateStore
 import io.ogwars.cloud.domain.store.Revisioned
 import io.ogwars.cloud.domain.user.ApiPermission
@@ -99,6 +100,7 @@ private fun PunishmentTemplate.audited() =
 @Service
 class PunishmentTemplates(
     private val templates: PunishmentTemplateStore,
+    private val rules: ChatRuleStore,
     private val announcements: Announcements,
     private val ids: IdGenerator,
 ) {
@@ -133,8 +135,10 @@ class PunishmentTemplates(
         id: UUID,
     ) {
         get(id)
+        val punishing = rules.findAll().filter { it.value.punishment?.templateId == id }
         templates.delete(id)
         announcements.punishmentTemplate(actor, id, deleted = true)
+        punishing.forEach { announcements.chatRule(actor, it.value.id) }
     }
 
     private fun validated(template: PunishmentTemplate) =
@@ -192,7 +196,8 @@ class PunishmentTemplateController(
 
     @Operation(
         summary = "Delete a punishment template",
-        description = "What it was used for stays, with the text of its kind.",
+        description =
+            "What it was used for stays, with the text of its kind. Chat rules that punished by it only hold back.",
     )
     @Requires(ApiPermission.MODERATION_CONFIGURE)
     @DeleteMapping("/{id}")

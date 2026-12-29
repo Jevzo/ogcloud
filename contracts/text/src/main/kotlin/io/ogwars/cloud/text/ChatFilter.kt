@@ -22,6 +22,10 @@ sealed interface ChatFilter {
         private val scanner = WordScanner(words)
 
         override fun find(text: String): Found? = scanner.find(plain(text))?.let(::Found)
+
+        companion object {
+            const val MAX_LENGTH = ListedWord.MAX_LENGTH
+        }
     }
 
     /** Web and server addresses, but for those of [allowed] and what is below them. */
@@ -59,6 +63,9 @@ sealed interface ChatFilter {
     }
 
     companion object {
+        /** As much as a page of a book holds, the longest text a player writes at once. */
+        const val MAX_TEXT = 1_024
+
         /** Shorter ones may be said again and again, as a `gg` after every round. */
         private const val SHORTEST_REPEATED = 4
 

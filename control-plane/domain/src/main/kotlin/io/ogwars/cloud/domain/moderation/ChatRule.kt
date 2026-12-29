@@ -66,7 +66,7 @@ sealed interface ChatCheck {
     ) : ChatCheck {
         override fun requireValid() =
             require(within.isPositive && within <= LONGEST_REPEAT) {
-                "Messages can be kept apart for 1 to ${LONGEST_REPEAT.toSeconds()} seconds"
+                "Messages can be kept apart for 1 to $MAX_REPEAT_SECONDS seconds"
             }
     }
 
@@ -89,7 +89,8 @@ sealed interface ChatCheck {
         const val ADDRESS_PATTERN = "^[^\\s/:*.]{1,63}(\\.[^\\s/:*.]{1,63}){1,8}$"
         private val ADDRESS = Regex(ADDRESS_PATTERN)
 
-        val LONGEST_REPEAT: Duration = Duration.ofMinutes(10)
+        const val MAX_REPEAT_SECONDS = 600
+        val LONGEST_REPEAT: Duration = Duration.ofSeconds(MAX_REPEAT_SECONDS.toLong())
         const val ALL = 100
 
         /** As much as Minecraft lets somebody write at once. */
@@ -105,11 +106,12 @@ data class RulePunishment(
 ) {
     init {
         require(hits in 1..MAX_HITS) { "A rule punishes after 1 to $MAX_HITS messages" }
-        require(within.isPositive && within <= LONGEST) { "The time to count in is at most ${LONGEST.toHours()} hours" }
+        require(within.isPositive && within <= LONGEST) { "The time to count in is at most $MAX_MINUTES minutes" }
     }
 
     companion object {
         const val MAX_HITS = 100
-        val LONGEST: Duration = Duration.ofDays(1)
+        const val MAX_MINUTES = 1_440
+        val LONGEST: Duration = Duration.ofMinutes(MAX_MINUTES.toLong())
     }
 }

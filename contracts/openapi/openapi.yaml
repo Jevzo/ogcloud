@@ -277,7 +277,8 @@ paths:
       tags:
       - Moderation
       summary: Delete a punishment template
-      description: "What it was used for stays, with the text of its kind."
+      description: "What it was used for stays, with the text of its kind. Chat rules\
+        \ that punished by it only hold back."
       operationId: punishmentTemplateDelete
       parameters:
       - name: id
@@ -871,6 +872,77 @@ paths:
       security:
       - accessToken:
         - templates:write
+  /api/v1/chat-rules/{id}:
+    get:
+      tags:
+      - Moderation
+      summary: Get a chat rule
+      operationId: chatRuleGet
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ChatRuleView"
+      security:
+      - accessToken:
+        - moderation:read
+    put:
+      tags:
+      - Moderation
+      summary: Change a chat rule
+      description: "It replaces all settings: one that is left out counts as `null`."
+      operationId: chatRuleUpdate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateChatRuleRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ChatRuleView"
+      security:
+      - accessToken:
+        - moderation:configure
+    delete:
+      tags:
+      - Moderation
+      summary: Delete a chat rule
+      description: Its cases and punishments stay.
+      operationId: chatRuleDelete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+      security:
+      - accessToken:
+        - moderation:configure
   /api/v1/users:
     get:
       tags:
@@ -2034,6 +2106,70 @@ paths:
       security:
       - accessToken:
         - servers:command
+  /api/v1/chat-rules:
+    get:
+      tags:
+      - Moderation
+      summary: List the chat rules
+      description: What servers hold back of what players write.
+      operationId: chatRuleList
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatRuleView"
+      security:
+      - accessToken:
+        - moderation:read
+    post:
+      tags:
+      - Moderation
+      summary: Create a chat rule
+      operationId: chatRuleCreate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateChatRuleRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ChatRuleView"
+      security:
+      - accessToken:
+        - moderation:configure
+  /api/v1/chat-rules/try:
+    post:
+      tags:
+      - Moderation
+      summary: Try a message on a chat rule
+      description: "The rule need not be saved, and its name and punishment do not\
+        \ matter."
+      operationId: chatRuleAttempt
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TryChatRuleRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TryChatRuleView"
+      security:
+      - accessToken:
+        - moderation:configure
   /api/v1/cases/{id}/take:
     post:
       tags:
@@ -4316,6 +4452,124 @@ components:
       - sha256
       - sizeBytes
       - source
+    ChatRuleSettings:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 70
+          minLength: 1
+        enabled:
+          type: boolean
+        kind:
+          type: string
+          enum:
+          - WORDS
+          - LINKS
+          - REPEATS
+          - CAPITALS
+        words:
+          type: array
+          description: "For `WORDS`: words or phrases, found also where their letters\
+            \ are drawn out, replaced by look-alikes or set apart. A `*` at the start\
+            \ or the end stands for anything"
+          items:
+            type: string
+            maxLength: 32
+            minLength: 1
+          maxItems: 500
+        allowedAddresses:
+          type: array
+          description: "For `LINKS`: addresses that may be written, with whatever\
+            \ is below them"
+          items:
+            type: string
+            pattern: "^[^\\s/:*.]{1,63}(\\.[^\\s/:*.]{1,63}){1,8}$"
+          maxItems: 100
+        repeatSeconds:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: "For `REPEATS`: how long nobody may say the same again"
+          maximum: 600
+          minimum: 1
+        capitalPercent:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: "For `CAPITALS`: from which share of the letters on, in percent"
+          maximum: 100
+          minimum: 1
+        capitalLetters:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: "For `CAPITALS`: messages with fewer letters pass"
+          maximum: 256
+          minimum: 1
+        punishment:
+          description: What whoever keeps trying gets; `null` only holds the messages
+            back
+          oneOf:
+          - $ref: "#/components/schemas/RulePunishmentSettings"
+          - type: "null"
+      required:
+      - allowedAddresses
+      - enabled
+      - kind
+      - name
+      - words
+    RulePunishmentSettings:
+      type: object
+      properties:
+        templateId:
+          type: string
+          format: uuid
+        hits:
+          type: integer
+          format: int32
+          description: After how many messages
+          maximum: 100
+          minimum: 1
+        withinMinutes:
+          type: integer
+          format: int32
+          description: Within how long they count
+          maximum: 1440
+          minimum: 1
+      required:
+      - hits
+      - templateId
+      - withinMinutes
+    UpdateChatRuleRequest:
+      type: object
+      properties:
+        settings:
+          $ref: "#/components/schemas/ChatRuleSettings"
+        version:
+          type: integer
+          format: int64
+      required:
+      - settings
+      - version
+    ChatRuleView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        settings:
+          $ref: "#/components/schemas/ChatRuleSettings"
+        version:
+          type: integer
+          format: int64
+      required:
+      - id
+      - settings
+      - version
     CreateUserRequest:
       type: object
       properties:
@@ -4903,6 +5157,39 @@ components:
       required:
       - command
       - target
+    CreateChatRuleRequest:
+      type: object
+      properties:
+        settings:
+          $ref: "#/components/schemas/ChatRuleSettings"
+      required:
+      - settings
+    TryChatRuleRequest:
+      type: object
+      properties:
+        settings:
+          $ref: "#/components/schemas/ChatRuleSettings"
+        text:
+          type: string
+          maxLength: 1024
+      required:
+      - settings
+      - text
+    TryChatRuleView:
+      type: object
+      properties:
+        held:
+          type: boolean
+          description: "Whether the rule holds the message back; for `REPEATS`, when\
+            \ it is said again"
+        part:
+          type:
+          - string
+          - "null"
+          description: The listed word or the address it is held back for; `null`
+            for the message as a whole
+      required:
+      - held
     CaseView:
       type: object
       properties:
@@ -5396,6 +5683,7 @@ components:
           - CASE_COMMENT
           - CASE_FILE
           - CASE_CHAT
+          - HELD_BACK
         text:
           type: string
         writtenAt:
