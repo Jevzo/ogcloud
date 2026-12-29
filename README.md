@@ -158,7 +158,7 @@ server.getLiveChannels().subscribe("party", message -> handle(message.payload())
 - [x] Nether and end portals that take players to another group, and `/hub`
 
 **In progress**
-- [ ] Moderation: mutes, kicks and bans work, and so do reports that become cases; next are joining a reported player unseen, pictures and videos in cases, and a chat filter
+- [ ] Moderation: mutes, kicks and bans work, and so do reports that become cases and joining a reported player unseen; next are pictures and videos in cases, and a chat filter
 - [ ] Bedrock with a real device and Xbox sign-in
 
 **Coming next**
