@@ -20,6 +20,7 @@ import io.ogwars.cloud.domain.moderation.CaseFilter
 import io.ogwars.cloud.domain.moderation.CaseHolder
 import io.ogwars.cloud.domain.moderation.CaseOutcome
 import io.ogwars.cloud.domain.moderation.CaseState
+import io.ogwars.cloud.domain.moderation.ChatRule
 import io.ogwars.cloud.domain.player.Player
 import io.ogwars.cloud.domain.store.AlreadyReportedException
 import io.ogwars.cloud.domain.store.CaseStore
@@ -137,11 +138,34 @@ class Cases(
             } catch (e: AlreadyReportedException) {
                 throw refused(HttpStatus.CONFLICT, NodeErrors.ALREADY_REPORTED, e.message.orEmpty())
             }
+        announceReport(Actor(ActorType.PLAYER, reporter.toString()), case, configured, players.find(reporter)?.name)
+        return case
+    }
+
+    /** What the chat filter punished the player for; [announceReport] tells the team once that is done (D-0366). */
+    fun reportHeldBack(
+        id: UUID,
+        player: Player,
+        rule: ChatRule,
+        text: String,
+        serverId: UUID,
+    ): Case {
+        val report = NewReport(id, reporter = null, rule.name, clock.instant(), serverId, heldBack = text)
+        return cases.report(ids.next(), player.uuid, report)
+    }
+
+    /** [reporterName] is null when no player reported them. */
+    fun announceReport(
+        actor: Actor,
+        case: Case,
+        reason: String,
+        reporterName: String? = null,
+    ) {
         val news =
             CaseReported
                 .newBuilder()
-                .setReporterName(players.find(reporter)?.name.orEmpty())
-                .setReason(configured)
+                .setReporterName(reporterName.orEmpty())
+                .setReason(reason)
                 .setReports(case.reports)
                 .setModerator(
                     case.holder
@@ -149,8 +173,7 @@ class Cases(
                         ?.name
                         .orEmpty(),
                 )
-        announcements.case(Actor(ActorType.PLAYER, reporter.toString()), case) { setReported(news) }
-        return case
+        announcements.case(actor, case) { setReported(news) }
     }
 
     private fun reportable(

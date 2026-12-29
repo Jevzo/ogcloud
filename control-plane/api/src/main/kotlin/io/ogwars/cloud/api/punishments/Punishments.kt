@@ -73,18 +73,22 @@ class Punishments(
         return among.filter { it.kind.right in moderator.rights }.map { it.next(earlier, now) }
     }
 
-    /** An order of the same [id] that comes again punishes nobody twice. */
+    /**
+     * An order of the same [id] that comes again punishes nobody twice. It is for [case], which is asked in the
+     * transaction that punishes: by default the one the moderator has about the player.
+     */
     fun punish(
         moderator: ActingModerator,
         player: Player,
         order: Order,
         id: UUID = ids.next(),
+        case: () -> UUID? = { cases.openAbout(player.uuid)?.takeIf { it.isHeldBy(moderator.holder) }?.id },
     ): Punishment {
         val kind = checked(moderator, player, order)
-        if (kind == PunishmentKind.KICK) return kick(moderator, player, order, id)
-        return add(moderator, player, order, id).also {
-            announcements.playerProfiles(moderator.who.actor, listOf(player.uuid))
-        }
+        if (kind == PunishmentKind.KICK) return kick(moderator, player, order, id, case)
+        val added = transactions.execute { add(moderator, player, order, id, case()) }
+        announcements.playerProfiles(moderator.who.actor, listOf(player.uuid))
+        return checkNotNull(added)
     }
 
     /** Stands in the history only if the proxies hear of it. */
@@ -93,6 +97,7 @@ class Punishments(
         player: Player,
         order: Order,
         id: UUID,
+        case: () -> UUID?,
     ): Punishment {
         // Delivered again: whoever was kicked is offline, or back and kicked only once.
         punishments.find(id)?.let { return it }
@@ -101,7 +106,7 @@ class Punishments(
         }
         val kicked =
             transactions.execute {
-                add(moderator, player, order, id).also {
+                add(moderator, player, order, id, case()).also {
                     commands.transferPlayer(moderator.who.actor, player.uuid, TransferDestination.Punished(it))
                 }
             }
@@ -113,9 +118,9 @@ class Punishments(
         player: Player,
         order: Order,
         id: UUID,
+        case: UUID?,
     ): Punishment {
         val now = clock.instant()
-        val case = cases.openAbout(player.uuid)?.takeIf { it.isHeldBy(moderator.holder) }?.id
         return when (order) {
             is Order.ByTemplate -> {
                 punishments.add(id, player.uuid, moderator.who, now, order.template.id, case) { earlier ->

@@ -121,6 +121,23 @@ interface ScalingCooldownStore {
     )
 }
 
+/** How often chat rules held somebody's messages back (D-0366). */
+interface HeldMessageCounter {
+    /** Counts [messageId], once however often it is told, and returns how many there were in the [window] before [at]. */
+    fun count(
+        ruleId: UUID,
+        playerUuid: UUID,
+        messageId: UUID,
+        at: Instant,
+        window: Duration,
+    ): Int
+
+    fun forget(
+        ruleId: UUID,
+        playerUuid: UUID,
+    )
+}
+
 interface CrashFailureStore {
     /** Records [serverId]'s failure and forgets failures older than [window]. */
     fun record(

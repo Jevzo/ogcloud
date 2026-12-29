@@ -4,6 +4,7 @@ import io.ogwars.cloud.domain.common.IdGenerator
 import io.ogwars.cloud.domain.common.OutageDetector
 import io.ogwars.cloud.domain.store.ChatMemory
 import io.ogwars.cloud.domain.store.CrashFailureStore
+import io.ogwars.cloud.domain.store.HeldMessageCounter
 import io.ogwars.cloud.domain.store.LoadHistoryStore
 import io.ogwars.cloud.domain.store.LockManager
 import io.ogwars.cloud.domain.store.OneTimeStore
@@ -59,6 +60,9 @@ class LiveStateAutoConfiguration {
 
     @Bean
     fun crashFailureStore(valkey: ValkeyConnection): CrashFailureStore = ValkeyCrashFailureStore(valkey)
+
+    @Bean
+    fun heldMessageCounter(valkey: ValkeyConnection): HeldMessageCounter = ValkeyHeldMessageCounter(valkey)
 
     @Bean
     fun unsavedWorldStore(valkey: ValkeyConnection): UnsavedWorldStore = ValkeyUnsavedWorldStore(valkey)
