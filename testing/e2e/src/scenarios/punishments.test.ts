@@ -1,20 +1,17 @@
 import assert from "node:assert/strict";
-import { type TestContext, test } from "node:test";
+import { test } from "node:test";
 import {
   type CustomPunishment,
-  type PunishmentStep,
   type PunishmentView,
   punishmentCreate,
   punishmentLift,
-  punishmentList,
   punishmentShorten,
-  punishmentTemplateCreate,
-  punishmentTemplateDelete,
   secondAccountList,
 } from "@ogcloud/api-client";
 import { expectStatus } from "../api.ts";
 import { expectRefusal, join, message } from "../bots.ts";
-import { GROUPS } from "../seed.ts";
+import { muteTemplate, punishmentsOf } from "../moderation.ts";
+import { BACKENDS, GROUPS } from "../seed.ts";
 import {
   giveRank,
   meet,
@@ -25,26 +22,13 @@ import {
   scenario,
 } from "../suite.ts";
 import { eventually } from "../wait.ts";
-import {
-  nameAtAnvil,
-  watchThings,
-  writeInBook,
-  writeOnSign,
-} from "../writing.ts";
+import { expectRefusedEverywhere, expectWritable } from "../writing.ts";
 
 // Mutes, kicks and bans (D-0364), from the dashboard's API and in game.
 const { context } = scenario();
 
 const HOUR = 3600;
 const DAY = 24 * HOUR;
-
-const SERVERS = [
-  { name: "Paper", group: GROUPS.lobby },
-  { name: "Folia", group: GROUPS.folia },
-  { name: "PandaSpigot", group: GROUPS.legacy },
-  { name: "Fabric", group: GROUPS.fabric },
-  { name: "NeoForge", group: GROUPS.neoforge },
-] as const;
 
 async function punish(
   uuid: string,
@@ -64,24 +48,19 @@ const lift = async (uuid: string, kind: "MUTE" | "BAN") =>
     `Lifting the ${kind}`,
   );
 
-/** The player's punishments, the newest first. */
-const historyOf = async (uuid: string): Promise<PunishmentView[]> =>
-  expectStatus(
-    await punishmentList({ playerUuid: uuid }, context.api),
-    200,
-    "Listing the punishments",
-  ).items;
+const historyOf = (uuid: string) => punishmentsOf(context.api, uuid);
 
-for (const { name, group } of SERVERS) {
+for (const { name, group } of BACKENDS) {
   test(`a muted player writes nowhere on ${name} and stays there`, async (t) => {
     const reader = await playerOn(t, context, "read", group);
     const writer = await playerOn(t, context, "mute", group);
     await meet(context.api, writer, reader);
-    const console = (command: string) =>
-      runBeside(context.api, writer.name, command);
+    const players = {
+      writer,
+      reader,
+      run: (command: string) => runBeside(context.api, writer.name, command),
+    };
     const reason = playerName("quiet");
-    const words = playerName("w");
-    const isShown = watchThings(writer);
     await punish(writer.uuid, {
       kind: "MUTE",
       reason,
@@ -101,43 +80,16 @@ for (const { name, group } of SERVERS) {
       return undefined;
     });
 
-    const chat = (line: string) => async () => writer.bot.chat(line);
-    const ways: Record<string, () => Promise<void>> = {
-      chat: chat(words),
-      "/msg": chat(`/msg ${reader.name} ${words}`),
-      "/me": chat(`/me ${words}`),
-      "a book": () => writeInBook(writer, console, words),
-      // 1.8 opens a sign only for whoever placed it, and the bots cannot work its anvils.
-      ...(group === GROUPS.legacy
-        ? {}
-        : {
-            "a sign": () => writeOnSign(writer, console, words),
-            "an anvil": () => nameAtAnvil(writer, console, words),
-          }),
-    };
-    for (const [way, write] of Object.entries(ways)) {
-      const before = told();
-      await Promise.race([
-        eventually(`${way} to be refused`, () =>
-          told() > before ? true : undefined,
-        ),
-        // What was refused is waited for in vain; one that fails before says why nothing was refused.
-        write().then(() => new Promise(() => {})),
-      ]);
-    }
+    await expectRefusedEverywhere({
+      ...players,
+      words: playerName("w"),
+      told,
+      legacy: group === GROUPS.legacy,
+    });
 
     await lift(writer.uuid, "MUTE");
     await message(writer, /You can write again/);
-    const free = playerName("free");
-    writer.bot.chat(free);
-    await message(reader, new RegExp(free));
-    await writeInBook(writer, console, free);
-    assert.ok(isShown(free), "A book that may be written shows its text");
-    assert.ok(!isShown(words), "No sign, book or sword bears the words");
-    assert.deepEqual(
-      reader.messages.filter((text) => text.includes(words)),
-      [],
-    );
+    await expectWritable(players, playerName("free"));
   });
 }
 
@@ -192,32 +144,8 @@ test("whoever joins from a banned player's address is shown with them, until the
   assert.equal(await beside(other.uuid, banned.name), undefined);
 });
 
-/** A template for mutes that lasts longer each time, until [t] ends; returns its name. */
-async function muteTemplate(
-  t: TestContext,
-  steps: PunishmentStep[],
-): Promise<string> {
-  const name = `Noise ${playerName("")}`;
-  const { id } = expectStatus(
-    await punishmentTemplateCreate(
-      { settings: { name, kind: "MUTE", message: null, steps } },
-      context.api,
-    ),
-    201,
-    `Creating the template ${name}`,
-  );
-  t.after(async () =>
-    expectStatus(
-      await punishmentTemplateDelete(id, context.api),
-      204,
-      `Deleting the template ${name}`,
-    ),
-  );
-  return name;
-}
-
 test("a moderator punishes by a template in game, once at a time and longer the second time, and lifts it", async (t) => {
-  const template = await muteTemplate(t, [
+  const { name: template } = await muteTemplate(t, context.api, [
     { durationSeconds: HOUR },
     { durationSeconds: DAY },
   ]);

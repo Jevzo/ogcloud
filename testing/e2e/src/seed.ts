@@ -33,6 +33,15 @@ export const GROUPS = {
   neoforge: "neoforge",
 } as const;
 
+/** A group on each kind of game server. */
+export const BACKENDS = [
+  { name: "Paper", group: GROUPS.lobby },
+  { name: "Folia", group: GROUPS.folia },
+  { name: "PandaSpigot", group: GROUPS.legacy },
+  { name: "Fabric", group: GROUPS.fabric },
+  { name: "NeoForge", group: GROUPS.neoforge },
+] as const;
+
 // CI's k3d node has four CPUs, most of them requested by the platform; at 250m each, a crashing group's server could
 // no longer be scheduled once the lobby had scaled up, so it never failed and was never paused.
 const CPU_REQUEST = "100m";

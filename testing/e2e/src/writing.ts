@@ -1,5 +1,6 @@
+import assert from "node:assert/strict";
 import { once } from "node:events";
-import type { Player } from "./bots.ts";
+import { message, type Player } from "./bots.ts";
 import { eventually } from "./wait.ts";
 
 // What players write beside the chat, each with the thing it takes, which the server's console gives them.
@@ -11,7 +12,7 @@ export type Console = (command: string) => Promise<void>;
 const ANVIL_RESULT = 2;
 
 /** Tells, from now on, whether the server has shown the player a sign or an item of theirs with a text on it. */
-export function watchThings(player: Player): (text: string) => boolean {
+function watchThings(player: Player): (text: string) => boolean {
   const seen: string[] = [];
   const see = (thing: unknown) => {
     seen.push(
@@ -53,7 +54,7 @@ async function given(player: Player, run: Console, item: string) {
 }
 
 /** Writes [text] on a new sign. */
-export async function writeOnSign(
+async function writeOnSign(
   player: Player,
   run: Console,
   text: string,
@@ -68,7 +69,7 @@ export async function writeOnSign(
 }
 
 /** Writes [text] into a new book. */
-export async function writeInBook(
+async function writeInBook(
   player: Player,
   run: Console,
   text: string,
@@ -81,8 +82,72 @@ export async function writeInBook(
   await player.bot.writeBook(book.slot, [text]);
 }
 
+interface Attempts {
+  writer: Player;
+  reader: Player;
+  run: Console;
+  /** What nobody may get to read. */
+  words: string;
+  /** How often the writer was told that they cannot write that. */
+  told: () => number;
+  /** 1.8 opens a sign only for whoever placed it, and the bots cannot work its anvils. */
+  legacy: boolean;
+}
+
+/** Writes [words] in every way others could read them, each of which has to be refused. */
+export async function expectRefusedEverywhere({
+  writer,
+  reader,
+  run,
+  words,
+  told,
+  legacy,
+}: Attempts): Promise<void> {
+  const isShown = watchThings(writer);
+  const chat = (line: string) => async () => writer.bot.chat(line);
+  const ways: Record<string, () => Promise<void>> = {
+    chat: chat(words),
+    "/msg": chat(`/msg ${reader.name} ${words}`),
+    "/me": chat(`/me ${words}`),
+    "a book": () => writeInBook(writer, run, words),
+    ...(legacy
+      ? {}
+      : {
+          "a sign": () => writeOnSign(writer, run, words),
+          "an anvil": () => nameAtAnvil(writer, run, words),
+        }),
+  };
+  for (const [way, write] of Object.entries(ways)) {
+    const before = told();
+    await Promise.race([
+      eventually(`${way} to be refused`, () =>
+        told() > before ? true : undefined,
+      ),
+      // What was refused is waited for in vain; one that fails before says why nothing was refused.
+      write().then(() => new Promise(() => {})),
+    ]);
+  }
+  assert.ok(!isShown(words), "No sign, book or sword bears the words");
+  assert.deepEqual(
+    reader.messages.filter((text) => text.includes(words)),
+    [],
+  );
+}
+
+/** Writes [text] into the chat and a book, which both have to work. */
+export async function expectWritable(
+  { writer, reader, run }: Pick<Attempts, "writer" | "reader" | "run">,
+  text: string,
+): Promise<void> {
+  const isShown = watchThings(writer);
+  writer.bot.chat(text);
+  await message(reader, new RegExp(text));
+  await writeInBook(writer, run, text);
+  assert.ok(isShown(text), "A book that may be written shows its text");
+}
+
 /** Gives a sword the name [text] at an anvil and takes it, which a refused one never lets happen. */
-export async function nameAtAnvil(
+async function nameAtAnvil(
   player: Player,
   run: Console,
   text: string,
